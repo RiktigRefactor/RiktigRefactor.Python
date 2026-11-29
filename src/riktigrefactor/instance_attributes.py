@@ -174,7 +174,7 @@ def _uses_of_class_other_than_calls(
             yield use_file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
 
 
-def _find_dynamic_attribute_access(
+def find_dynamic_attribute_access(
     context: AnalyzedWorkspace, names: set[str]
 ) -> Iterator[tuple[DynamicAccess, str, Location]]:
     format_field = re.compile(r"\{[^{}]*\.(" + "|".join(map(re.escape, sorted(names))) + r")\b")
@@ -228,7 +228,7 @@ def check_dynamic_attribute_access(
     context: AnalyzedWorkspace, old_name: str, new_name: str, allowed: frozenset[DynamicAccess]
 ) -> list[RefactoringWarning]:
     warnings = []
-    for access, description, location in _find_dynamic_attribute_access(context, {old_name, new_name}):
+    for access, description, location in find_dynamic_attribute_access(context, {old_name, new_name}):
         message = f"{description} in {location.file} may use the attribute by its spelling"
         if access not in allowed:
             raise RefusalError(
