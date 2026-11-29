@@ -13,10 +13,8 @@ The tool refuses whenever it cannot prove that behavior is preserved; docs/extra
 import ast
 import bisect
 import builtins
-import io
 import re
 import symtable
-import tokenize
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
@@ -39,7 +37,7 @@ from riktigrefactor.semantics import (
     WorkspaceBindings,
     analyze_workspace,
 )
-from riktigrefactor.source_statements import is_trivia, parent_map, statement_fills_its_lines, statement_start, string_continuation_lines
+from riktigrefactor.source_statements import is_fully_parenthesized, is_trivia, parent_map, statement_fills_its_lines, statement_start, string_continuation_lines
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -532,28 +530,6 @@ class _Flow:
 # --------------------------------------------------------------------------------------------------------------------
 # The refactoring
 # --------------------------------------------------------------------------------------------------------------------
-
-
-def _fully_parenthesized(text: str) -> bool:
-    if not (text.startswith("(") and text.endswith(")")):
-        return False
-    try:
-        tokens = [
-            token
-            for token in tokenize.generate_tokens(io.StringIO(text).readline)
-            if token.type not in (tokenize.NEWLINE, tokenize.NL, tokenize.ENDMARKER, tokenize.COMMENT)
-        ]
-    except (tokenize.TokenError, SyntaxError):
-        return False
-    depth = 0
-    for position, token in enumerate(tokens):
-        if token.type == tokenize.OP and token.string in ("(", "[", "{"):
-            depth += 1
-        elif token.type == tokenize.OP and token.string in (")", "]", "}"):
-            depth -= 1
-            if depth == 0:
-                return position == len(tokens) - 1
-    return False
 
 
 @dataclass
@@ -1273,7 +1249,7 @@ class _Extraction:
         if not self.is_statements:
             expression = self.selection.expression
             body = self.text[self.start : self.end]
-            if isinstance(expression, ast.Tuple) and not _fully_parenthesized(body):
+            if isinstance(expression, ast.Tuple) and not is_fully_parenthesized(body):
                 body = f"({body})"
             parameter_text = f" {arguments}" if arguments else ""
             call = f"(lambda{parameter_text}: {body})({arguments})"

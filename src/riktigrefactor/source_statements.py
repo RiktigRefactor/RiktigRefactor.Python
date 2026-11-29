@@ -53,6 +53,28 @@ def lines_of_statement(file: SourceFile, statement: ast.stmt) -> tuple[int, int]
     return file.line_start_offset(first_line), len(file.text)
 
 
+def is_fully_parenthesized(text: str) -> bool:
+    if not (text.startswith("(") and text.endswith(")")):
+        return False
+    try:
+        tokens = [
+            token
+            for token in tokenize.generate_tokens(io.StringIO(text).readline)
+            if token.type not in (tokenize.NEWLINE, tokenize.NL, tokenize.ENDMARKER, tokenize.COMMENT)
+        ]
+    except (tokenize.TokenError, SyntaxError):
+        return False
+    depth = 0
+    for position, token in enumerate(tokens):
+        if token.type == tokenize.OP and token.string in ("(", "[", "{"):
+            depth += 1
+        elif token.type == tokenize.OP and token.string in (")", "]", "}"):
+            depth -= 1
+            if depth == 0:
+                return position == len(tokens) - 1
+    return False
+
+
 def string_continuation_lines(text: str) -> set[int]:
     """1-based numbers of lines that begin inside a string token (their text must not be re-indented)."""
     lines: set[int] = set()
