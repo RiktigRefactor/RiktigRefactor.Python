@@ -78,7 +78,9 @@ class _Mapper:
         renamed_symbols: Mapping[Symbol, str],
         returned_imports: frozenset[Symbol] = frozenset(),
         moved_symbols: Mapping[Symbol, Symbol] | None = None,
+        occurrences_keeping_their_name: frozenset[tuple[str, int]] = frozenset(),
     ) -> None:
+        self.occurrences_keeping_their_name = occurrences_keeping_their_name
         self.moved_symbols = moved_symbols or {}
         self.returned_imports = returned_imports
         self.before = before
@@ -124,6 +126,8 @@ class _Mapper:
         return chain[-1]
 
     def fingerprint(self, occurrence: Occurrence) -> _Fingerprint | None:
+        if (occurrence.file, occurrence.start_offset) in self.occurrences_keeping_their_name:
+            return _Fingerprint(occurrence.role, occurrence.symbol, occurrence.alternatives, occurrence.symbol)
         symbol = self.map_symbol(occurrence.symbol)
         origin = self.map_symbol(self._origin_before(occurrence.symbol))
         alternatives = [self.map_symbol(alternative) for alternative in occurrence.alternatives]
@@ -149,6 +153,7 @@ def verify_edits(
     edited_regions_are_rewritten: bool = False,
     returned_imports: frozenset[Symbol] = frozenset(),
     moved_symbols: Mapping[Symbol, Symbol] | None = None,
+    occurrences_keeping_their_name: frozenset[tuple[str, int]] = frozenset(),
 ) -> Workspace:
     """Returns the workspace after the edits, or raises `RefusalError` (internal-verification-failed).
 
@@ -159,6 +164,8 @@ def verify_edits(
     code) those regions, and symbols whose scopes start inside them, are not compared; the refactoring must check
     them itself. Occurrences outside the edited regions are always compared.
     `moved_symbols` maps each symbol that the refactoring moves to another scope to the symbol it becomes.
+    `occurrences_keeping_their_name` are the (file, start offset) of occurrences of a renamed symbol that are not
+    renamed, such as another class's `self.name`, which shares its symbol with the renamed attribute.
     `returned_imports` are import-bound symbols (as before the edits) that the refactoring turned into plain
     variables: they were bound by an import inside the edited text, which now returns the name, so they stop being
     import aliases. Any other change of an alias's origin is still a failure.
@@ -172,7 +179,7 @@ def verify_edits(
     except SemanticModelError as error:
         raise _verification_failed(f"The edited workspace cannot be analyzed: {error.message}") from error
     shifters = {path: OffsetShifter(spans) for path, spans in workspace.edit_spans(edits).items()}
-    mapper = _Mapper(before, shifters, renamed_symbols, returned_imports, moved_symbols)
+    mapper = _Mapper(before, shifters, renamed_symbols, returned_imports, moved_symbols, occurrences_keeping_their_name)
     for path in workspace.files:
         _compare_file(path, before, after, shifters.get(path, OffsetShifter([])), mapper, edited_regions_are_rewritten)
     return new_workspace
