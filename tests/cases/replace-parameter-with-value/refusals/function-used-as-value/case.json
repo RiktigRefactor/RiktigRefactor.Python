@@ -1,0 +1,8 @@
+{
+  "refuse": "calls-not-traced",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §8.7 Function definitions"
+  ]
+}

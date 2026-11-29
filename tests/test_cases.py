@@ -24,6 +24,7 @@ from naive import (
     naive_move_to_module_level,
     naive_remove_dead_assignment,
     naive_rename,
+    naive_replace_parameter_with_value,
     naive_return_from_each_branch,
 )
 from program_runner import run_program
@@ -39,6 +40,7 @@ from riktigrefactor.protocol import (
     Refused,
     RemoveDeadAssignmentRequest,
     RenameRequest,
+    ReplaceParameterWithValueRequest,
     Result,
     ReturnFromEachBranchRequest,
     Success,
@@ -47,6 +49,7 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.rename import rename
+from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
 from riktigrefactor.return_from_each_branch import return_from_each_branch
 from riktigrefactor.workspace import Workspace
 
@@ -98,6 +101,11 @@ REFACTORINGS = {
         lambda file, selection, options: ReturnFromEachBranchRequest(file, selection.start),
         return_from_each_branch,
         naive_return_from_each_branch,
+    ),
+    "replace-parameter-with-value": RefactoringUnderTest(
+        lambda file, selection, options: ReplaceParameterWithValueRequest(file, selection.start),
+        replace_parameter_with_value,
+        naive_replace_parameter_with_value,
     ),
 }
 

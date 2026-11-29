@@ -248,6 +248,10 @@ class ReturnFromEachBranchRequest(CursorRequest):
     refactoring = "return-from-each-branch"
 
 
+class ReplaceParameterWithValueRequest(CursorRequest):
+    refactoring = "replace-parameter-with-value"
+
+
 class RefusalError(Exception):
     """Raised anywhere inside a refactoring to refuse; `returning_refusals` turns it into a `Refused` result."""
 

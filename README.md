@@ -92,6 +92,11 @@ See [docs/inline-variable.md](docs/inline-variable.md).
 Replaces `name = value` at the end of each branch of an `if` statement with `return value`, when `return name` comes right after the `if`.
 See [docs/return-from-each-branch.md](docs/return-from-each-branch.md).
 
+### Replace parameter with value
+
+When every call passes the same literal for a parameter, assigns it in the body and drops the parameter and the arguments.
+See [docs/replace-parameter-with-value.md](docs/replace-parameter-with-value.md).
+
 ### Batch
 
 Batch runs several renames and extractions together, with every location referring to the original files.

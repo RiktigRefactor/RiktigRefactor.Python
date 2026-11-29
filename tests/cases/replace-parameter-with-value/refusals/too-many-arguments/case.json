@@ -1,0 +1,6 @@
+{
+  "refuse": "call-not-analyzable",
+  "spec": [
+    "Python §6.3.4 Calls"
+  ]
+}

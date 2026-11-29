@@ -1,0 +1,9 @@
+{
+  "refuse": "argument-values-differ",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §6.2.3 Literals",
+    "Python §3.2 The standard type hierarchy"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "refuse": "calls-not-traced",
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §8.8 Class definitions"
+  ]
+}

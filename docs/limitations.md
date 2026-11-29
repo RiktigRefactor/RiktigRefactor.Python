@@ -36,6 +36,12 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - The names of the strings given to `getattr`, `setattr`, `hasattr`, and `delattr` are checked against the new name too, since `hasattr(lib, "new")` would change its answer.
 - `__all__` is updated only when it is a list or tuple of plain string literals changed with `=`, `+=`, `.append`, and `.extend`.
 
+## Replace parameter with value
+
+- Only the files of the workspace are changed: a caller outside the workspace that passes the parameter would now fail.
+- The literal is created in the function's code instead of the caller's, so whether it is the same object as another equal literal (`is`, `id`) can differ; Python does not promise either way for immutable values.
+- The function's signature changes (`inspect.signature`, `__code__`, `__defaults__`, tracebacks), but the function is accepted only when nothing uses it other than by calling it.
+
 ## Extract IIFE
 
 - Statements become a nested `def`, so their `__qualname__` gains `<locals>` parts (and so does that of a lambda or function defined inside an extracted expression), which shows in `repr` and in `pickle` by name.

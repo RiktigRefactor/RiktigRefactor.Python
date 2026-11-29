@@ -24,12 +24,14 @@ from riktigrefactor.protocol import (
     Position,
     RefusalError,
     RenameRequest,
+    ReplaceParameterWithValueRequest,
     Result,
     ReturnFromEachBranchRequest,
     Success,
     to_json,
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
+from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
 from riktigrefactor.rename import rename
 from riktigrefactor.return_from_each_branch import return_from_each_branch
 from riktigrefactor.workspace import Workspace
@@ -47,6 +49,7 @@ _CURSOR_REFACTORINGS = {
     "move-to-module-level": (MoveToModuleLevelRequest, move_to_module_level),
     "remove-dead-assignment": (RemoveDeadAssignmentRequest, remove_dead_assignment),
     "return-from-each-branch": (ReturnFromEachBranchRequest, return_from_each_branch),
+    "replace-parameter-with-value": (ReplaceParameterWithValueRequest, replace_parameter_with_value),
 }
 
 
@@ -123,6 +126,9 @@ def build_argument_parser() -> argparse.ArgumentParser:
     add_cursor_command("inline-variable", "replace a variable that is assigned once with its value")
     add_cursor_command("remove-dead-assignment", "delete an assignment to a variable that is never read")
     add_cursor_command("return-from-each-branch", "return the value from each branch instead of assigning a variable")
+    add_cursor_command(
+        "replace-parameter-with-value", "drop a parameter that every call passes the same literal, assigning it in the body"
+    )
 
     extract_command = commands.add_parser("extract-iife", help="wrap a selection in an immediately-invoked function")
     add_common_arguments(extract_command)

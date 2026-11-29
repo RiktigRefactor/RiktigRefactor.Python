@@ -1,0 +1,8 @@
+{
+  "refuse": "argument-values-differ",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "The variable holds the same string, but the tool takes only literals written at the call."
+}

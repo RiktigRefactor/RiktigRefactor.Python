@@ -19,6 +19,7 @@ from riktigrefactor.protocol import (
     RefusalError,
     RemoveDeadAssignmentRequest,
     RenameRequest,
+    ReplaceParameterWithValueRequest,
     ReturnFromEachBranchRequest,
     Success,
     TextEdit,
@@ -174,6 +175,68 @@ def _ends_of_branches(if_statement: ast.If) -> list[ast.stmt]:
     if len(if_statement.orelse) == 1 and isinstance(if_statement.orelse[0], ast.If):
         return ends + _ends_of_branches(if_statement.orelse[0])
     return ends + if_statement.orelse[-1:]
+
+
+def naive_replace_parameter_with_value(
+    workspace: Workspace, request: ReplaceParameterWithValueRequest
+) -> dict[str, str]:
+    """Deletes the parameter at the cursor and the argument at that position (or keyword) of every call by the
+    function's name, then assigns the first call's argument first in the body, checking nothing."""
+    file = workspace.file(request.file)
+    function, index, parameter = next(
+        (node, index, parameter)
+        for node in ast.walk(file.tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        for index, parameter in enumerate(node.args.args)
+        if parameter.lineno == request.position.line
+        and parameter.col_offset <= request.position.column - 1 < parameter.end_col_offset
+    )
+    edits: dict[str, list[tuple[int, int, str]]] = {path: [] for path in workspace.files}
+    value = None
+    for path, other_file in workspace.files.items():
+        for call in ast.walk(other_file.tree):
+            callee = getattr(call, "func", None)
+            if getattr(callee, "id", getattr(callee, "attr", None)) != function.name:
+                continue
+            matching = [keyword for keyword in call.keywords if keyword.arg == parameter.arg]
+            if matching:
+                argument = matching[0]
+            elif index < len(call.args):
+                argument = call.args[index]
+            else:
+                continue
+            if value is None:
+                value = ast.get_source_segment(other_file.text, getattr(argument, "value", argument))
+            edits[path].append(_naive_deletion(other_file.text, [*call.args, *call.keywords], argument))
+    edits[file.path].append(_naive_deletion(file.text, function.args.args, parameter))
+    first = function.body[0]
+    insert_at = _naive_offset(file.text, first.lineno, 0)
+    edits[file.path].append((insert_at, insert_at, " " * first.col_offset + f"{parameter.arg} = {value}\n"))
+    changed = {}
+    for path, file_edits in edits.items():
+        if file_edits:
+            text = workspace.files[path].text
+            for start, end, replacement in sorted(file_edits, reverse=True):
+                text = text[:start] + replacement + text[end:]
+            changed[path] = text
+    return changed
+
+
+def _naive_offset(text: str, line: int, column: int) -> int:
+    return sum(len(each) for each in text.splitlines(keepends=True)[: line - 1]) + column
+
+
+def _naive_deletion(text: str, elements: list[ast.AST], element: ast.AST) -> tuple[int, int, str]:
+    """Deletes the element up to the next one, or from the previous one, so that one comma goes with it."""
+    elements = sorted(elements, key=lambda each: (each.lineno, each.col_offset))
+    position = elements.index(element)
+    start = _naive_offset(text, element.lineno, element.col_offset)
+    end = _naive_offset(text, element.end_lineno, element.end_col_offset)
+    if position + 1 < len(elements):
+        end = _naive_offset(text, elements[position + 1].lineno, elements[position + 1].col_offset)
+    elif position > 0:
+        start = _naive_offset(text, elements[position - 1].end_lineno, elements[position - 1].end_col_offset)
+    return start, end, ""
 
 
 def naive_batch(workspace: Workspace, actions: list[BatchAction]) -> dict[str, str]:
