@@ -10,7 +10,7 @@ renamed = rename(RenameRequest("src/order.py", Position(12, 5), "count"), worksp
 extracted = extract_iife(ExtractIifeRequest("src/order.py", Position(12, 19), Position(12, 30)), workspace)
 ```
 
-The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAssignmentRequest`, and `InlineVariableRequest`, each with the function of the matching module, such as `riktigrefactor.inline_variable.inline_variable`.
+The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAssignmentRequest`, `InlineVariableRequest`, and `UnrollLoopRequest`, each with the function of the matching module, such as `riktigrefactor.inline_variable.inline_variable`.
 
 Every request also takes `selection_pattern`, which makes the refactoring refuse a location that holds [something else](command-line.md#checking-the-location).
 

@@ -19,6 +19,7 @@ Its output is guaranteed to preserve behavior (unless you pass an `--allow-...` 
 | `inline-variable` | cursor on the variable | Replaces the uses of a variable that is assigned once with its value. |
 | `return-from-each-branch` | cursor on `name` in `return name` | Returns the value from each branch of the `if` before `return name`, instead of assigning `name`. |
 | `replace-parameter-with-value` | cursor on the parameter | Drops a parameter that every call passes the same literal, and assigns the literal in the body. |
+| `unroll-loop` | cursor on `for` | Replaces a small `for` over `range(...)` or a tuple of literals with a copy of its body per value. |
 
 ## Locations
 

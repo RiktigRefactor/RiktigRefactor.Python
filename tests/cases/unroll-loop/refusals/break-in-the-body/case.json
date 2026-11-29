@@ -1,0 +1,8 @@
+{
+  "refuse": "loop-break-or-continue",
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §7.9 The break statement"
+  ],
+  "naiveShouldFail": true
+}

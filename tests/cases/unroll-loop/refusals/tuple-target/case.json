@@ -1,0 +1,7 @@
+{
+  "refuse": "loop-target-not-a-name",
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §7.2 Assignment statements"
+  ]
+}

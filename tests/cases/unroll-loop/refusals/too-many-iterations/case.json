@@ -1,0 +1,6 @@
+{
+  "refuse": "loop-iteration-count",
+  "spec": [
+    "Python §8.3 The for statement"
+  ]
+}

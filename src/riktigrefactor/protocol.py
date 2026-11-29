@@ -252,6 +252,10 @@ class ReplaceParameterWithValueRequest(CursorRequest):
     refactoring = "replace-parameter-with-value"
 
 
+class UnrollLoopRequest(CursorRequest):
+    refactoring = "unroll-loop"
+
+
 class RefusalError(Exception):
     """Raised anywhere inside a refactoring to refuse; `returning_refusals` turns it into a `Refused` result."""
 

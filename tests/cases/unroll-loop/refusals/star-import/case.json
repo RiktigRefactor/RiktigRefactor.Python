@@ -1,0 +1,8 @@
+{
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §7.11 The import statement"
+  ],
+  "naiveShouldFail": true
+}

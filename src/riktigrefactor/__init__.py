@@ -22,6 +22,7 @@ from riktigrefactor.protocol import (
     ReturnFromEachBranchRequest,
     Success,
     TextEdit,
+    UnrollLoopRequest,
 )
 from riktigrefactor.workspace import Workspace
 
@@ -43,5 +44,6 @@ __all__ = [
     "ReturnFromEachBranchRequest",
     "Success",
     "TextEdit",
+    "UnrollLoopRequest",
     "Workspace",
 ]

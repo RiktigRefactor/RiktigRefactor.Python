@@ -28,12 +28,14 @@ from riktigrefactor.protocol import (
     Result,
     ReturnFromEachBranchRequest,
     Success,
+    UnrollLoopRequest,
     to_json,
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
 from riktigrefactor.rename import rename
 from riktigrefactor.return_from_each_branch import return_from_each_branch
+from riktigrefactor.unroll_loop import unroll_loop
 from riktigrefactor.workspace import Workspace
 
 EXIT_SUCCESS = 0
@@ -50,6 +52,7 @@ _CURSOR_REFACTORINGS = {
     "remove-dead-assignment": (RemoveDeadAssignmentRequest, remove_dead_assignment),
     "return-from-each-branch": (ReturnFromEachBranchRequest, return_from_each_branch),
     "replace-parameter-with-value": (ReplaceParameterWithValueRequest, replace_parameter_with_value),
+    "unroll-loop": (UnrollLoopRequest, unroll_loop),
 }
 
 
@@ -129,6 +132,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     add_cursor_command(
         "replace-parameter-with-value", "drop a parameter that every call passes the same literal, assigning it in the body"
     )
+    add_cursor_command("unroll-loop", "replace a small for loop over literal values with a copy of its body per value")
 
     extract_command = commands.add_parser("extract-iife", help="wrap a selection in an immediately-invoked function")
     add_common_arguments(extract_command)

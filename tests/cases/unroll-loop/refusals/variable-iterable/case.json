@@ -1,0 +1,6 @@
+{
+  "refuse": "loop-iterable-not-literal",
+  "spec": [
+    "Python §8.3 The for statement"
+  ]
+}

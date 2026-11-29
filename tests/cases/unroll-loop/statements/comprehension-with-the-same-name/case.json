@@ -1,0 +1,8 @@
+{
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §6.2.6 Comprehensions"
+  ],
+  "naiveShouldFail": true,
+  "notes": "A comprehension's own variable with the same spelling is a different variable; the body is copied unchanged."
+}

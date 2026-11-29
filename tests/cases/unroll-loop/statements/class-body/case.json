@@ -1,0 +1,8 @@
+{
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §8.8 Class definitions"
+  ],
+  "naiveShouldFail": true,
+  "notes": "In a class body the loop variable is a class attribute; the assignments keep it one."
+}

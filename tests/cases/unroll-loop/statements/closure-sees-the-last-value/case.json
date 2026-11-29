@@ -1,0 +1,9 @@
+{
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §6.14 Lambdas",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "naiveShouldFail": true,
+  "notes": "Lambdas made in the loop read the variable when called, so all see its last value; substituting the value would not."
+}

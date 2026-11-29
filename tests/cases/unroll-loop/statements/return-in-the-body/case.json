@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §7.6 The return statement"
+  ],
+  "notes": "A return leaves the function, so the later copies do not run, as the later iterations would not."
+}

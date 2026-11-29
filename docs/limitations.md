@@ -72,6 +72,13 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - Only an `if` statement with `elif` and `else` clauses is followed; an `else` block that holds another `if`, a `match` statement, and a `try` or `with` around the `if` are refused even where every path assigns the variable.
 - Earlier assignments to the variable stay, even when nothing reads them any more.
 
+## Unroll loop
+
+- Only a `for` over the builtin `range` with int literals, or over a tuple or list display of literals, that runs 1 to 10 times; see [Unroll loop](unroll-loop.md).
+- Each copy of the body is a separate piece of code, so functions and classes defined in the body get a code object per copy instead of one shared by all iterations, and comments in the body are repeated.
+- A value of `range` becomes a literal; only values from -5 to 256, which CPython shares, are accepted, so `is` cannot tell the difference.
+- Replacing `builtins.range` through `sys.modules` or `importlib` is not seen.
+
 ## Batch
 
 - Renames are applied first, and verified together on the original files; then each Extract IIFE runs again, in file and position order, on the result of the edits before it, with all its checks and its own verification.

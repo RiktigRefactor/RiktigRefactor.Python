@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §7.9 The break statement"
+  ],
+  "notes": "A break that belongs to a loop inside the body stays with that loop."
+}

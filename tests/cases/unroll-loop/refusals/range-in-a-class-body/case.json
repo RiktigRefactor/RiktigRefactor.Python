@@ -1,0 +1,9 @@
+{
+  "refuse": "loop-iterable-not-literal",
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §8.8 Class definitions",
+    "Python §3.3.3 Customizing class creation"
+  ],
+  "notes": "A class body looks names up in its namespace first, which a metaclass's __prepare__ can fill."
+}

@@ -23,6 +23,7 @@ from riktigrefactor.protocol import (
     ReturnFromEachBranchRequest,
     Success,
     TextEdit,
+    UnrollLoopRequest,
 )
 from riktigrefactor.rename import plan_rename
 from riktigrefactor.workspace import Workspace
@@ -237,6 +238,35 @@ def _naive_deletion(text: str, elements: list[ast.AST], element: ast.AST) -> tup
     elif position > 0:
         start = _naive_offset(text, elements[position - 1].end_lineno, elements[position - 1].end_col_offset)
     return start, end, ""
+
+
+def naive_unroll_loop(workspace: Workspace, request: UnrollLoopRequest) -> dict[str, str]:
+    """Copies the body once per value with the loop variable's tokens replaced by the value, checking nothing.
+
+    The values come from evaluating the iterable's text with the builtins; the variable is never assigned, `break`
+    and `continue` are kept, and the else clause is dropped.
+    """
+    file = workspace.file(request.file)
+    loop = next(node for node in ast.walk(file.tree) if isinstance(node, ast.For) and node.lineno == request.position.line)
+    values = list(eval(ast.get_source_segment(file.text, loop.iter), {"__builtins__": __builtins__}))
+    lines = file.text.splitlines(keepends=True)
+    body_lines = lines[loop.body[0].lineno - 1 : loop.body[-1].end_lineno]
+    extra = loop.body[0].col_offset - loop.col_offset
+    copies = []
+    for value in values:
+        for line in body_lines:
+            text = line[extra:]
+            tokens = []
+            try:
+                tokens.extend(tokenize.generate_tokens(io.StringIO(text).readline))
+            except (tokenize.TokenError, SyntaxError):
+                pass
+            for token in reversed(tokens):
+                if token.type == tokenize.NAME and token.string == loop.target.id:
+                    text = text[: token.start[1]] + repr(value) + text[token.end[1] :]
+            copies.append(text)
+    new_lines = lines[: loop.lineno - 1] + copies + lines[loop.end_lineno :]
+    return {file.path: "".join(new_lines)}
 
 
 def naive_batch(workspace: Workspace, actions: list[BatchAction]) -> dict[str, str]:

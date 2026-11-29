@@ -1,0 +1,9 @@
+{
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §5.2 Packages"
+  ],
+  "naiveShouldFail": true,
+  "notes": "Importing pkg.range sets the global range of the package's __init__."
+}

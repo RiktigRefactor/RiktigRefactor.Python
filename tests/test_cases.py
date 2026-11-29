@@ -26,6 +26,7 @@ from naive import (
     naive_rename,
     naive_replace_parameter_with_value,
     naive_return_from_each_branch,
+    naive_unroll_loop,
 )
 from program_runner import run_program
 from riktigrefactor import markers
@@ -44,6 +45,7 @@ from riktigrefactor.protocol import (
     Result,
     ReturnFromEachBranchRequest,
     Success,
+    UnrollLoopRequest,
     allow_open_class_from_options,
     allowed_dynamic_accesses_from_options,
 )
@@ -51,6 +53,7 @@ from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.rename import rename
 from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
 from riktigrefactor.return_from_each_branch import return_from_each_branch
+from riktigrefactor.unroll_loop import unroll_loop
 from riktigrefactor.workspace import Workspace
 
 CASES_ROOT = Path(__file__).parent / "cases"
@@ -106,6 +109,11 @@ REFACTORINGS = {
         lambda file, selection, options: ReplaceParameterWithValueRequest(file, selection.start),
         replace_parameter_with_value,
         naive_replace_parameter_with_value,
+    ),
+    "unroll-loop": RefactoringUnderTest(
+        lambda file, selection, options: UnrollLoopRequest(file, selection.start),
+        unroll_loop,
+        naive_unroll_loop,
     ),
 }
 

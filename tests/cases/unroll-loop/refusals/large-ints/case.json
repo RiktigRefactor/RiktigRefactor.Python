@@ -1,0 +1,8 @@
+{
+  "refuse": "loop-iterable-not-literal",
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "range makes a new int object for values CPython does not share, and a literal might be the same object as another equal literal."
+}

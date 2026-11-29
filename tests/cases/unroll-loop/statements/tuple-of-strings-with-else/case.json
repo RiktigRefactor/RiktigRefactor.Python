@@ -1,0 +1,8 @@
+{
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §6.2.3 Literals"
+  ],
+  "naiveShouldFail": true,
+  "notes": "With no break, the else clause always runs after the last iteration, so it follows the last copy."
+}

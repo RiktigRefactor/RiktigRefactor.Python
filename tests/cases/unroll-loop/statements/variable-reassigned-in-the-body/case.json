@@ -1,0 +1,8 @@
+{
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §7.2.1 Augmented assignment statements"
+  ],
+  "naiveShouldFail": true,
+  "notes": "The body changes the loop variable; the next copy assigns the next value, as the loop would."
+}

@@ -1,0 +1,7 @@
+{
+  "refuse": "loop-layout-not-supported",
+  "spec": [
+    "Python §8.3 The for statement"
+  ],
+  "notes": "The else line goes away, and its comment would be lost."
+}
