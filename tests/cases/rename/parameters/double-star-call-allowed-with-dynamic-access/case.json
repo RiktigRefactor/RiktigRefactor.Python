@@ -1,0 +1,14 @@
+{
+  "options": {
+    "newName": "y",
+    "allowDynamicAccess": true
+  },
+  "warnings": [
+    "dynamic-access"
+  ],
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §8.7 Function definitions"
+  ],
+  "notes": "The ** call is a pass-through decorator of another function."
+}

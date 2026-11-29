@@ -14,7 +14,7 @@ import ast
 import keyword
 import re
 import unicodedata
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
@@ -118,8 +118,11 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     if not request.allow_dynamic_access:
         _refuse_main_module_reach(context, symbols)
     _refuse_string_annotations(context, symbols, new_name)
-    for symbol in symbols:
-        _check_parameter(context, symbol)
+    parameter_warnings = [
+        warning
+        for symbol in symbols
+        for warning in _check_parameter(context, symbol, request.allow_dynamic_access)
+    ]
 
     edits = [
         workspace.edit(occurrence.file, occurrence.start_offset, occurrence.end_offset, new_name)
@@ -131,6 +134,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     warnings = _string_warnings(context, symbols, string_edits.updated_spans)
     if request.allow_dynamic_access:
         warnings.extend(_dynamic_access_warnings(context, symbols, new_name))
+        warnings.extend(parameter_warnings)
     renamed_symbols = {symbol: new_name for symbol in symbols}
     return RenamePlan(tuple(sorted(edits, key=_edit_order)), renamed_symbols, tuple(warnings))
 
@@ -422,9 +426,25 @@ def _refuse_main_module_reach(context: AnalyzedWorkspace, symbols: set[Symbol]) 
 # ---- parameters --------------------------------------------------------------------------------------------
 
 
-def _check_parameter(context: AnalyzedWorkspace, symbol: Symbol) -> None:
-    """A parameter can be passed by keyword: every call that may do so has to be known, or there must be none."""
+@dataclass(frozen=True)
+class _WhyCallsAreNotTraced:
+    description: str
+    location: Location | None = None
+
+
+def _check_parameter(context: AnalyzedWorkspace, symbol: Symbol, allow_dynamic_access: bool) -> list[RefactoringWarning]:
+    """A parameter can be passed by keyword: every call that may do so has to be known, or there must be none.
+
+    A `**` call passes names by their spelling, so `allow_dynamic_access` turns its refusal into a warning.
+    """
     bindings = context.bindings
+    warnings: list[RefactoringWarning] = []
+
+    def refuse_or_warn(message: str, location: Location) -> None:
+        if not allow_dynamic_access:
+            raise _refuse(RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE, message, location)
+        warnings.append(RefactoringWarning(DYNAMIC_ACCESS_WARNING, message, location))
+
     parameter_occurrences = [o for o in bindings.binding_occurrences_of(symbol) if o.role is OccurrenceRole.PARAMETER]
     for occurrence in parameter_occurrences:
         owner = occurrence.scope.node
@@ -438,39 +458,44 @@ def _check_parameter(context: AnalyzedWorkspace, symbol: Symbol) -> None:
         if not is_passed_by_keyword_possible:
             continue
         calls = _all_calls_of_function_if_known(context, owner)
-        if calls is not None:
-            for call in calls:
-                if any(keyword_argument.arg is None for keyword_argument in call.keywords):
-                    raise _refuse(
-                        RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
-                        f"The function is called with ** unpacking, which may pass {occurrence.source_name} by keyword.",
-                        _location_of(bindings, occurrence),
-                    )
+        if isinstance(calls, _WhyCallsAreNotTraced):
+            _check_untraced_calls(context, symbol, occurrence, calls, refuse_or_warn)
             continue
-        _refuse_if_keyword_use_possible(context, symbol, occurrence)
+        for file, call in calls:
+            if any(keyword_argument.arg is None for keyword_argument in call.keywords):
+                refuse_or_warn(
+                    f"The function is called with ** unpacking, which may pass {occurrence.source_name} by keyword.",
+                    file.location_of_node(call),
+                )
+    return warnings
 
 
-def _refuse_if_keyword_use_possible(context: AnalyzedWorkspace, symbol: Symbol, parameter_occurrence: Occurrence) -> None:
+def _check_untraced_calls(
+    context: AnalyzedWorkspace,
+    symbol: Symbol,
+    parameter_occurrence: Occurrence,
+    why: _WhyCallsAreNotTraced,
+    refuse_or_warn: Callable[[str, Location], None],
+) -> None:
     """The function may be called in ways the tool cannot trace: it must then be impossible to pass this name."""
     bindings = context.bindings
+    where = ""
+    if why.location is not None:
+        where = f" at {why.location.file}:{why.location.start.line}"
+    not_traced = f"The calls of the function cannot all be traced, because {why.description}{where}"
+    name = parameter_occurrence.source_name
     for occurrence in bindings.occurrences:
         if occurrence.symbol.kind is SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE and occurrence.symbol.name == symbol.name:
             raise _refuse(
                 RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
-                f"The function may be called in ways that are not traced (it is a method, a lambda, decorated, or "
-                f"used as a value), and {occurrence.source_name}= is passed by keyword to some callee.",
+                f"{not_traced}; and {name}= is passed by keyword to some callee.",
                 _location_of(bindings, occurrence),
             )
     for use in bindings.dynamic_name_uses():
-        if use.kind == "keyword-unpacking-call":
-            if _callee_is_builtin_name(context, use):
-                continue
-            file = context.file(use.file)
-            raise _refuse(
-                RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
-                f"The function may be called in ways that are not traced (it is a method, a lambda, decorated, or "
-                f"used as a value), and a call with ** unpacking may pass {parameter_occurrence.source_name} by keyword.",
-                file.location_of_offsets(use.start_offset, use.end_offset),
+        if use.kind == "keyword-unpacking-call" and not _callee_is_builtin_name(context, use):
+            refuse_or_warn(
+                f"{not_traced}; and this call with ** unpacking may pass {name} by keyword.",
+                context.file(use.file).location_of_offsets(use.start_offset, use.end_offset),
             )
 
 
@@ -484,10 +509,15 @@ def _callee_is_builtin_name(context: AnalyzedWorkspace, use: DynamicNameUse) -> 
     )
 
 
-def _all_calls_of_function_if_known(context: AnalyzedWorkspace, owner: ast.AST) -> list[ast.Call] | None:
-    """The calls of an undecorated, never-reassigned def that is only ever called by name; None if not provable."""
-    if not isinstance(owner, (ast.FunctionDef, ast.AsyncFunctionDef)) or owner.decorator_list:
-        return None
+def _all_calls_of_function_if_known(
+    context: AnalyzedWorkspace, owner: ast.AST
+) -> list[tuple[SourceFile, ast.Call]] | _WhyCallsAreNotTraced:
+    """The calls of an undecorated, never-reassigned def that is only ever called by name, else why that is not provable."""
+    why = _WhyCallsAreNotTraced
+    if isinstance(owner, ast.Lambda):
+        return why("it is a lambda")
+    if owner.decorator_list:
+        return why("it is decorated")
     bindings = context.bindings
     defining = [
         o
@@ -496,36 +526,37 @@ def _all_calls_of_function_if_known(context: AnalyzedWorkspace, owner: ast.AST) 
         if o.role is OccurrenceRole.DEFINITION
     ]
     if len(defining) != 1:
-        return None
+        return why("its definition cannot be identified")
     function_symbol = defining[0].symbol
-    if function_symbol.kind is not SymbolKind.BINDING:
-        return None
     if function_symbol.scope and function_symbol.scope[-1].kind is ScopeKind.CLASS:
-        return None
+        return why("it is a method")
+    if function_symbol.kind is not SymbolKind.BINDING:
+        return why("its name is not a plain binding")
     if len(bindings.binding_occurrences_of(function_symbol)) != 1:
-        return None
-    if any(find_dynamic_access(context, [function_symbol])):
-        return None
+        return why("its name is bound more than once")
+    for description, location in find_dynamic_access(context, [function_symbol]):
+        return why(f"{description} may use it by its spelling", location)
     if bindings.global_may_be_rebound_elsewhere(function_symbol):
-        return None
-    calls: list[ast.Call] = []
+        return why("its name may be rebound from elsewhere")
+    calls: list[tuple[SourceFile, ast.Call]] = []
     for occurrence in bindings.occurrences_with_origin(function_symbol):
+        location = _location_of(bindings, occurrence)
         if occurrence.alternatives:
-            return None
+            return why("a class body may look its name up", location)
         if occurrence.role is OccurrenceRole.IMPORT_SOURCE_NAME:
             for partner in _same_span_partners_or_alias_binding(context, occurrence):
                 if bindings.origin_of(partner.symbol) != function_symbol:
-                    return None
+                    return why("an import of it cannot be followed", location)
         elif occurrence.role in (OccurrenceRole.DEFINITION, OccurrenceRole.IMPORT_BINDING):
             continue
         elif occurrence.role in (OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ):
             file = context.file(occurrence.file)
             parent = context.parents.of(file, occurrence.node)
             if not (isinstance(parent, ast.Call) and parent.func is occurrence.node):
-                return None
-            calls.append(parent)
+                return why("it is used as a value", location)
+            calls.append((file, parent))
         else:
-            return None
+            return why("its name is used other than by calling it", location)
     return calls
 
 

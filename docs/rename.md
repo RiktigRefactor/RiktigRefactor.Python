@@ -27,6 +27,9 @@ For other parameters:
 - a function whose module-level name may be rebound from elsewhere (`lib.f = ...`, `setattr(lib, ...)`, `globals()[...] = ...`) counts as an untraced callee;
 - otherwise (methods, lambdas, decorated functions, functions used as values) the calls cannot be traced, and the rename is allowed only when no call anywhere in the workspace passes a keyword with that name to an unknown callee and no call uses `**` unpacking; a `**` call whose callee is an unshadowed builtin does not count.
 
+The refusal says which use made the calls untraceable.
+With `allowDynamicAccess`, a `**` call does not refuse the rename: each one gets the warning `dynamic-access`, and the program can fail if it does pass the old name.
+
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.

@@ -18,7 +18,7 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - Names read with `getattr` and its relatives are found only when the name is a string literal that equals the old name; a name computed at run time is not seen, and `dir()`, `sys.modules`, and `importlib` are not followed.
 - `getattr(Name, "x")` is accepted when `Name` is bound only by `class` statements.
 - Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with that name, and no `**` call, exists in the workspace.
-  Any `**` call in the workspace therefore blocks renaming such a parameter.
+  Any `**` call in the workspace therefore blocks renaming such a parameter, unless `allowDynamicAccess` is given.
 - A name that is bound in a class body and also read there, such as `x = x + 1` in a class body when `x` is also global, is refused: whether the read finds the class name or the global one depends on timing.
 - A self-documenting f-string, `f"{qq=}"`, prints the source text of its expression, so renaming `qq` rewrites it to keep its output: `f"qq={zz!r}"` (a format spec keeps `format`, `!s` and `!a` are kept).
   Text that cannot be copied into the literal part (it has a quote, a backslash, or a line break) and an `=` field inside a format spec are refused (`string-names-symbol`).
