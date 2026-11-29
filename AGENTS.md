@@ -20,13 +20,13 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `verification.py`: re-parse, compile, and the re-binding check that every refactoring runs before returning edits.
 - `dynamic_access.py`: finding code that may use a name by its spelling.
 - `source_statements.py`: where statements are in source text.
-- `rename.py` and `extract_iife.py`: the refactorings; `batch.py`: batch mode, which runs them together.
+- `rename.py` and `extract_iife.py`: the refactorings; `instance_attributes.py`: Rename of `self.name`; `batch.py`: batch mode, which runs them together.
 - `cli.py`: the `riktig-py` command; `markers.py`: test selection markers; `diff.py`: unified diffs.
 
 Decisions already made:
 
-- Rename v1 covers names only: locals, parameters, functions, classes, and module globals, including imports across workspace modules.
-  Attributes, methods, and fields (anything reached with `obj.name` other than a workspace module) are refused with a code, and this is documented in [docs/limitations.md](docs/limitations.md).
+- Rename covers names (locals, parameters, functions, classes, and module globals, including imports across workspace modules) and instance attributes reached only as `self.name` in a closed class.
+  Other attributes, methods, and fields are refused with a code, and this is documented in [docs/limitations.md](docs/limitations.md).
 - Extract IIFE (also called extract no-capture lambda) generates a lambda or nested function that captures nothing from enclosing function scopes: every local it reads is a parameter, and every local it writes that is read afterwards is returned and assigned back.
   Module globals and builtins are looked up by name, unless a local shadows them.
   The generated function must have no free variables (verify with `symtable`).

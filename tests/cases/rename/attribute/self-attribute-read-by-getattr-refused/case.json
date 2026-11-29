@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "player1_points"
+  },
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python §6.3.1 Attribute references",
+    "Python §3.2 The standard type hierarchy"
+  ]
+}

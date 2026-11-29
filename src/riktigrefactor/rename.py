@@ -18,6 +18,11 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
+from riktigrefactor.instance_attributes import (
+    check_dynamic_attribute_access,
+    class_whose_instance_attribute_is_at,
+    occurrences_of_instance_attribute,
+)
 from riktigrefactor.protocol import (
     Location,
     RefactoringWarning,
@@ -82,6 +87,9 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     if not at_cursor:
         raise _refuse(RefusalCodes.NO_SYMBOL, "There is no name at the cursor.")
     for occurrence in at_cursor:
+        class_node = class_whose_instance_attribute_is_at(context, occurrence)
+        if class_node is not None:
+            return _plan_instance_attribute_rename(context, class_node, occurrence, request)
         _refuse_unsupported_kind(context, occurrence, occurrence.symbol)
     symbols = _close_over_imports(context, {occurrence.symbol for occurrence in at_cursor})
     occurrences = _occurrences_to_rename(context, symbols)
@@ -119,6 +127,25 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
         warnings.extend(parameter_warnings)
     renamed_symbols = {symbol: new_name for symbol in symbols}
     return RenamePlan(tuple(sorted(edits, key=_edit_order)), renamed_symbols, tuple(warnings))
+
+
+def _plan_instance_attribute_rename(
+    context: AnalyzedWorkspace, class_node: ast.ClassDef, cursor: Occurrence, request: RenameRequest
+) -> RenamePlan:
+    new_name = request.new_name
+    _check_new_name(new_name)
+    _check_old_names(context, [cursor])
+    if cursor.source_name == new_name:
+        return RenamePlan((), {}, ())
+    occurrences = occurrences_of_instance_attribute(context, class_node, cursor, new_name)
+    _check_old_names(context, occurrences)
+    warnings = check_dynamic_attribute_access(context, cursor.symbol.name, new_name, request.allow_dynamic_access)
+    edits = [
+        context.workspace.edit(occurrence.file, occurrence.start_offset, occurrence.end_offset, new_name)
+        for occurrence in occurrences
+    ]
+    edits.extend(_edits_for_observable_source_text(context, occurrences))
+    return RenamePlan(tuple(sorted(edits, key=_edit_order)), {cursor.symbol: new_name}, tuple(warnings))
 
 
 def _edit_order(edit: TextEdit) -> tuple[str, int, int]:

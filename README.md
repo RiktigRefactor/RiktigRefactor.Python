@@ -17,6 +17,7 @@ The tool has these refactorings:
 ### Rename
 
 Rename renames a local, parameter, function, class, or module-level name and every reference to it across the workspace, including through imports.
+It also renames a `self.name` instance attribute when every use of it can be seen.
 
 #### Before
 

@@ -1,6 +1,6 @@
 # Rename
 
-Rename renames a local, parameter, function, class, or module-level name, and every reference to it across the workspace, including through imports: `from m import x`, `import m; m.x`, and `import m as k; k.x`.
+Rename renames a local, parameter, function, class, or module-level name or an [instance attribute](#instance-attributes), and every reference to it across the workspace, including through imports: `from m import x`, `import m; m.x`, and `import m as k; k.x`.
 It uses the tool's scope analysis (see [the semantic model](semantic-model.md)), and so follows Python's own rules: function, class, comprehension, lambda, and type-parameter scopes, `global` and `nonlocal`, class bodies whose names are not visible in methods, walrus targets in comprehensions, `except ... as`, and `match` captures.
 
 After renaming, the tool re-parses the result, compiles it, and re-binds every name in the workspace; it refuses if any name would refer to something else (a capture, an un-shadowing, or a merge of two variables).
@@ -16,6 +16,17 @@ After renaming, the tool re-parses the result, compiles it, and re-binds every n
 - The option `allowDynamicAccess` (`--allow-dynamic-access`; off by default) renames even when it would be refused with `dynamic-access-possible`: code such as `eval`, `getattr`, `locals()`, `globals()`, frames, or a star import may use the name by its spelling.
   Each such use gets the warning `dynamic-access`, and the program can behave differently or fail.
 - Other strings, comments, and docstrings are not changed; a string equal to the old name gives the warning `string-matches-name`.
+
+## Instance attributes
+
+With the cursor on `self.name` in a method, the attribute is renamed when the workspace shows which objects can have it:
+
+- every `.name` in the workspace is `self.name` in a method of one class, where `self` is the method's first positional parameter, never rebound, and the method is not decorated;
+- the class assigns `self.name`;
+- the class has no base other than `object`, no class keyword or decorator, defines neither the old nor the new name nor `__slots__` or an attribute hook in its body, and is used only by calling it (and importing it), so it has no subclasses;
+- no attribute has the new name, and no class pattern matches either name.
+
+Code that may use the attribute by its spelling is refused with `dynamic-access-possible`, unless `allowDynamicAccess` is given: a string equal to the old or new name (or a format field that reads it), `__dict__`, `__class__`, `eval`, `exec`, `compile`, `vars`, and `getattr` and its relatives with a name that is not a literal.
 
 ## Parameters and keyword arguments
 
@@ -34,7 +45,7 @@ With `allowDynamicAccess`, a `**` call does not refuse the rename: each one gets
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
-- Attributes, methods, and fields: anything reached with `obj.name` other than a workspace module, and every name bound in a class body (`attribute-not-supported`).
+- Methods, fields, and attributes other than the [instance attributes](#instance-attributes) above: anything else reached with `obj.name` other than a workspace module, and every name bound in a class body (`attribute-not-supported`).
 - Builtins, names from outside the workspace, modules (`import m` binds the module name; write `import m as k` first), and names that are not defined (`not-renameable`).
 - A new name that is not an identifier, is a keyword, or is not NFKC-normalized (`invalid-identifier`).
   Soft keywords (`match`, `case`, `type`, `_`) are accepted when the result still parses and binds the same.
