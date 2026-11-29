@@ -77,6 +77,11 @@ See more details in [docs/extract-iife.md](docs/extract-iife.md).
 Moves a nested function that captures nothing, such as one made by Extract IIFE, out to module level.
 See [docs/move-to-module-level.md](docs/move-to-module-level.md).
 
+### Remove dead assignment
+
+Deletes an assignment to a local variable that is never read.
+See [docs/remove-dead-assignment.md](docs/remove-dead-assignment.md).
+
 ### Batch
 
 Batch runs several renames and extractions together, with every location referring to the original files.

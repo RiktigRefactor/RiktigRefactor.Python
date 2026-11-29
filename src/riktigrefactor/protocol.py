@@ -181,6 +181,10 @@ class MoveToModuleLevelRequest(CursorRequest):
     refactoring = "move-to-module-level"
 
 
+class RemoveDeadAssignmentRequest(CursorRequest):
+    refactoring = "remove-dead-assignment"
+
+
 class RefusalError(Exception):
     """Raised anywhere inside a refactoring to refuse; `returning_refusals` turns it into a `Refused` result."""
 

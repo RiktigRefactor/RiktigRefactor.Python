@@ -15,6 +15,7 @@ from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
     MoveToModuleLevelRequest,
+    RemoveDeadAssignmentRequest,
     Position,
     RefusalError,
     RenameRequest,
@@ -22,6 +23,7 @@ from riktigrefactor.protocol import (
     Success,
     to_json,
 )
+from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.rename import rename
 from riktigrefactor.workspace import Workspace
 
@@ -35,6 +37,7 @@ _RANGE = re.compile(r"^(\d+):(\d+)-(\d+):(\d+)$")
 
 _CURSOR_REFACTORINGS = {
     "move-to-module-level": (MoveToModuleLevelRequest, move_to_module_level),
+    "remove-dead-assignment": (RemoveDeadAssignmentRequest, remove_dead_assignment),
 }
 
 
@@ -82,6 +85,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     )
 
     add_cursor_command("move-to-module-level", "move a nested function that captures nothing to module level")
+    add_cursor_command("remove-dead-assignment", "delete an assignment to a variable that is never read")
 
     extract_command = commands.add_parser("extract-iife", help="wrap a selection in an immediately-invoked function")
     add_common_arguments(extract_command)

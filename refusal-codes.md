@@ -42,13 +42,16 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `definition-time-behavior` | Move to module level: a decorator, type parameter, annotation, non-constant default, or mangled private name depends on where the function is defined. |
 | `function-used-as-value` | Move to module level: the function is used other than by calling it after its definition in the same block. |
 | `module-name-taken` | Move to module level: the module cannot have a new global with the function's name. |
+| `not-a-simple-assignment` | Remove dead assignment: the cursor is not on the target of a removable `name = value` of a function's local variable. |
+| `variable-is-used` | Remove dead assignment: the variable is read, deleted, or declared somewhere. |
+| `value-may-have-effects` | Remove dead assignment: evaluating the value may do something or raise. |
 | `not-renameable` | Rename: the name is a builtin, comes from outside the workspace, is a module (including a name bound by plain `import m`), or is not defined. |
 | `attribute-not-supported` | Rename: the name is an attribute of a class or object (anything reached with `obj.name`, or bound in a class body); Rename supports names only. |
 | `invalid-identifier` | Rename: the new name is not an identifier, is a keyword, is not NFKC-normalized, or a soft keyword that changes how the program parses. |
 | `runtime-protocol-name` | Rename: the old or the new name is a dunder name (`__x__`), which Python looks up by spelling. |
 | `private-name` | Rename: the old or the new name starts with two underscores, so Python mangles it inside classes. |
 | `binding-would-change` | Rename: after the rename a name would refer to something else (a capture, an un-shadowing, or a merge of two variables), the result would not compile, or a class-body name is looked up in the class and the global scope. |
-| `dynamic-access-possible` | Rename and Move to module level: `eval`, `exec`, `compile`, `locals`, `vars`, `globals`, `from m import *`, `getattr` and its relatives with the old or the new name, frames, `import __main__`, `dir()`, or `module.__dict__` may use the name by its spelling. |
+| `dynamic-access-possible` | Rename, Move to module level, and Remove dead assignment: `eval`, `exec`, `compile`, `locals`, `vars`, `globals`, `from m import *`, `getattr` and its relatives with the old or the new name, frames, `import __main__`, `dir()`, or `module.__dict__` may use the name by its spelling. |
 | `keyword-callee-unknown` | Rename: the cursor is on a keyword argument whose callee cannot be determined, so the parameter it names is unknown. |
 | `parameter-keyword-use-possible` | Rename: the parameter may be passed by keyword by a call that cannot be traced (a method, lambda, decorated function, or function used as a value), or by a call that uses `**` unpacking. |
 | `dunder-all-not-analyzable` | Rename: the module's `__all__` is not a list or tuple of plain string literals changed with `=`, `+=`, `.append`, and `.extend`, so the strings that name the renamed name cannot be found. |

@@ -1,0 +1,7 @@
+{
+  "refuse": "dynamic-access-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements"
+  ]
+}

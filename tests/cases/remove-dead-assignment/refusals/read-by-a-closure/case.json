@@ -1,0 +1,7 @@
+{
+  "refuse": "variable-is-used",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements"
+  ]
+}

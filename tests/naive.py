@@ -16,6 +16,7 @@ from riktigrefactor.protocol import (
     MoveToModuleLevelRequest,
     Position,
     RefusalError,
+    RemoveDeadAssignmentRequest,
     RenameRequest,
     Success,
     TextEdit,
@@ -117,6 +118,14 @@ def naive_move_to_module_level(workspace: Workspace, request: MoveToModuleLevelR
     first_statement_after_imports = next(n for n in file.tree.body if not isinstance(n, (ast.Import, ast.ImportFrom)))
     insert_at = first_statement_after_imports.lineno - 1
     return {file.path: "".join(remaining[:insert_at]) + moved + "".join(remaining[insert_at:])}
+
+
+def naive_remove_dead_assignment(workspace: Workspace, request: RemoveDeadAssignmentRequest) -> dict[str, str]:
+    """Deletes the line at the cursor, checking nothing."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    del lines[request.position.line - 1]
+    return {file.path: "".join(lines)}
 
 
 def naive_batch(workspace: Workspace, actions: list[BatchAction]) -> dict[str, str]:
