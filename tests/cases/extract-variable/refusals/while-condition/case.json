@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "item"
+  },
+  "refuse": "statement-not-supported",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.2 The while statement"
+  ]
+}

@@ -22,6 +22,7 @@ from naive import (
     naive_convert_to_instance_method,
     naive_extract_constant,
     naive_extract_iife,
+    naive_extract_variable,
     naive_inline_variable,
     naive_move_to_module_level,
     naive_remove_dead_assignment,
@@ -36,12 +37,14 @@ from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
 from riktigrefactor.convert_to_instance_method import convert_to_instance_method
 from riktigrefactor.extract_constant import extract_constant
 from riktigrefactor.extract_iife import extract_iife
+from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.inline_variable import inline_variable
 from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
     ConvertToInstanceMethodRequest,
     ExtractConstantRequest,
     ExtractIifeRequest,
+    ExtractVariableRequest,
     InlineVariableRequest,
     MoveToModuleLevelRequest,
     Refused,
@@ -91,6 +94,11 @@ REFACTORINGS = {
         lambda file, selection, options: ExtractIifeRequest(file, selection.start, selection.end),
         extract_iife,
         naive_extract_iife,
+    ),
+    "extract-variable": RefactoringUnderTest(
+        lambda file, selection, options: ExtractVariableRequest(file, selection.start, selection.end, options["newName"]),
+        extract_variable,
+        naive_extract_variable,
     ),
     "move-to-module-level": RefactoringUnderTest(
         lambda file, selection, options: MoveToModuleLevelRequest(file, selection.start),

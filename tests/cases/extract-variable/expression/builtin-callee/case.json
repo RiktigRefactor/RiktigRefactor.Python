@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "ordered"
+  },
+  "spec": [
+    "Python §6.16 Evaluation order",
+    "Python §4.2.5 Builtins and restricted execution"
+  ],
+  "notes": "Looking up a builtin that the program never replaces cannot be affected by the argument."
+}

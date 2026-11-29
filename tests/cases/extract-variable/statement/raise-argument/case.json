@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "message"
+  },
+  "spec": [
+    "Python §7.8 The raise statement",
+    "Python §6.16 Evaluation order"
+  ]
+}

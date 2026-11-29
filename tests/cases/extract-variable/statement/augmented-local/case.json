@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "item_cost"
+  },
+  "spec": [
+    "Python §7.2.1 Augmented assignment statements",
+    "Python §8.3 The for statement",
+    "Python §6.16 Evaluation order"
+  ],
+  "notes": "The local target is assigned before the statement, so reading it first or after the value is the same; in a loop the value is evaluated once per iteration, as before."
+}

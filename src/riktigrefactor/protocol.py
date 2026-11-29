@@ -317,6 +317,23 @@ def locations_from_json(values: Any) -> tuple[Location, ...]:
     return tuple(locations)
 
 
+@dataclass(frozen=True)
+class ExtractVariableRequest:
+    file: str
+    start: Position
+    end: Position
+    new_name: str
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        return {
+            "refactoring": "extract-variable",
+            "workspace": workspace,
+            "location": Location(self.file, self.start, self.end, self.selection_pattern).to_json(),
+            "options": {"newName": self.new_name},
+        }
+
+
 class RefusalError(Exception):
     """Raised anywhere inside a refactoring to refuse; `returning_refusals` turns it into a `Refused` result."""
 

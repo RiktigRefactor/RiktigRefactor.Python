@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "refuse": "evaluation-order-changes",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2.1 Augmented assignment statements",
+    "Python §6.16 Evaluation order"
+  ],
+  "notes": "The target's value is read before the right side runs."
+}

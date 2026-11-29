@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "limit"
+  },
+  "refuse": "name-already-used",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names",
+    "Python §8.7 Function definitions"
+  ],
+  "notes": "The nested function would find the new local instead of the global."
+}

@@ -15,6 +15,7 @@ from riktigrefactor.protocol import (
     ConvertToInstanceMethodRequest,
     ExtractConstantRequest,
     ExtractIifeRequest,
+    ExtractVariableRequest,
     InlineVariableRequest,
     MoveToModuleLevelRequest,
     Position,
@@ -107,6 +108,27 @@ def naive_extract_iife(workspace: Workspace, request: ExtractIifeRequest) -> dic
     body = first + "".join("\n" + ("    " + line if line.strip() else line) for line in rest)
     replacement = f"def _extracted1({arguments}):\n{prefix}    {body}\n{prefix}_extracted1({arguments})"
     return {path: text[: selection.start] + replacement + text[selection.end :]}
+
+
+def naive_extract_variable(workspace: Workspace, request: ExtractVariableRequest) -> dict[str, str]:
+    """Writes `name = <selected text>` above the line of the innermost statement around the selection, checking nothing."""
+    file = workspace.file(request.file)
+    text = file.text
+    start = file.offset_of_position(request.start)
+    end = file.offset_of_position(request.end)
+    statement = min(
+        (
+            node
+            for node in ast.walk(file.tree)
+            if isinstance(node, ast.stmt) and file.start_offset(node) <= start and end <= file.end_offset(node)
+        ),
+        key=lambda node: file.end_offset(node) - file.start_offset(node),
+    )
+    line_start = text.rfind("\n", 0, file.start_offset(statement)) + 1
+    indentation = text[line_start:file.start_offset(statement)]
+    indentation = indentation[: len(indentation) - len(indentation.lstrip(" \t"))]
+    assignment = f"{indentation}{request.new_name} = {text[start:end]}\n"
+    return {file.path: text[:line_start] + assignment + text[line_start:start] + request.new_name + text[end:]}
 
 
 def naive_move_to_module_level(workspace: Workspace, request: MoveToModuleLevelRequest) -> dict[str, str]:

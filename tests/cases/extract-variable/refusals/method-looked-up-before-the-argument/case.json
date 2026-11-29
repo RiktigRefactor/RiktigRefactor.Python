@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "name"
+  },
+  "refuse": "evaluation-order-changes",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.16 Evaluation order",
+    "Python §6.3.1 Attribute references"
+  ],
+  "notes": "The method is looked up before the argument runs."
+}

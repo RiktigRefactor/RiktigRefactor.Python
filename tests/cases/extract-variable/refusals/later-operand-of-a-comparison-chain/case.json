@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "limit"
+  },
+  "refuse": "evaluated-conditionally",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.10 Comparisons"
+  ]
+}

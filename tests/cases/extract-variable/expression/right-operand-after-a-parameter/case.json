@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "overtime"
+  },
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §6.16 Evaluation order"
+  ],
+  "notes": "The parameter read before the selection cannot be changed by it, so the order does not matter."
+}

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "charge"
+  },
+  "spec": [
+    "Python §6.16 Evaluation order",
+    "Python §6.3.1 Attribute references"
+  ]
+}

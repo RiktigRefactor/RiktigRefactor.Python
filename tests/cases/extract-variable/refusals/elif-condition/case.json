@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "negative"
+  },
+  "refuse": "statement-not-supported",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement"
+  ]
+}

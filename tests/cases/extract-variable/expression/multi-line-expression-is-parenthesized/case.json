@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "gross"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §2.1.6 Implicit line joining",
+    "Python §6.16 Evaluation order"
+  ],
+  "notes": "Out of the call's parentheses, the line break would end the statement, so the copy is parenthesized; the comment moves with it."
+}

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "value"
+  },
+  "refuse": "expression-not-extractable",
+  "spec": [
+    "Python §6.12 Assignment expressions"
+  ]
+}

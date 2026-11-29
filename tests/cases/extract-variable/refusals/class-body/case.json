@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "subtotal"
+  },
+  "refuse": "statement-not-supported",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.8 Class definitions"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "others"
+  },
+  "refuse": "evaluation-order-changes",
+  "spec": [
+    "Python §6.16 Evaluation order",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "Starred arguments are evaluated before keyword arguments written earlier; the tool does not model that."
+}

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "taken"
+  },
+  "spec": [
+    "Python §6.16 Evaluation order",
+    "Python §6.2.4 Displays for lists, sets and dictionaries"
+  ],
+  "notes": "A display of literals is evaluated to a new object either way."
+}

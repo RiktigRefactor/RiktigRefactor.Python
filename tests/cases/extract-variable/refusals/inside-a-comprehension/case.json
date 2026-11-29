@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "double"
+  },
+  "refuse": "evaluated-conditionally",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.6 Comprehensions"
+  ]
+}

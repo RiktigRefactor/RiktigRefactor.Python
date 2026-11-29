@@ -14,6 +14,7 @@ from riktigrefactor.convert_to_instance_method import convert_to_instance_method
 from riktigrefactor.diff import unified_diff
 from riktigrefactor.extract_constant import extract_constant
 from riktigrefactor.extract_iife import extract_iife
+from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.inline_variable import inline_variable
 from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
@@ -22,6 +23,7 @@ from riktigrefactor.protocol import (
     DynamicAccess,
     ExtractConstantRequest,
     ExtractIifeRequest,
+    ExtractVariableRequest,
     InlineVariableRequest,
     Location,
     MoveToModuleLevelRequest,
@@ -165,6 +167,15 @@ def build_argument_parser() -> argparse.ArgumentParser:
         help="another literal in the same file, written the same, to replace with the constant; may be repeated",
     )
 
+    extract_variable_command = commands.add_parser(
+        "extract-variable", help="assign an expression to a new variable just before its statement"
+    )
+    add_common_arguments(extract_variable_command)
+    extract_variable_command.add_argument(
+        "--range", help="the expression, LINE:COLUMN-LINE:COLUMN; omit it to use markers in the file"
+    )
+    extract_variable_command.add_argument("--new-name", required=True)
+
     batch_command = commands.add_parser("batch", help="run several refactorings together, from a JSON Lines file")
     batch_command.add_argument("--workspace", default=".", help="the project root directory (default: the current directory)")
     batch_command.add_argument("actions", help="the JSON Lines file of requests, with locations in the original files")
@@ -235,6 +246,11 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     elif arguments.command == "extract-iife":
         extract_request = ExtractIifeRequest(file, selection_start, selection_end, arguments.selection_pattern)
         result = extract_iife(extract_request, workspace)
+    elif arguments.command == "extract-variable":
+        extract_variable_request = ExtractVariableRequest(
+            file, selection_start, selection_end, arguments.new_name, arguments.selection_pattern
+        )
+        result = extract_variable(extract_variable_request, workspace)
     else:
         request_class, refactoring = _CURSOR_REFACTORINGS[arguments.command]
         result = refactoring(request_class(file, selection_start, arguments.selection_pattern), workspace)

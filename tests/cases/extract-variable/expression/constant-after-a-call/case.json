@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "tax_rate"
+  },
+  "spec": [
+    "Python §6.16 Evaluation order",
+    "Python §6.2.3 Literals"
+  ],
+  "notes": "A literal can be evaluated before the call that precedes it."
+}

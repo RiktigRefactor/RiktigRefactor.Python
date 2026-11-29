@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "numbers"
+  },
+  "spec": [
+    "Python §8.3 The for statement"
+  ],
+  "notes": "The iterable of a for statement is evaluated once."
+}

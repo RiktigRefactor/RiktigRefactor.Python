@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "doubled"
+  },
+  "spec": [
+    "Python §6.16 Evaluation order",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "A module function bound once, before the function that calls it, is looked up the same before or after the argument."
+}

@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "next_x"
+  },
+  "refuse": "expression-not-extractable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §2.6.2 Formatted string literals",
+    "Python feature: f-string = specifier"
+  ]
+}

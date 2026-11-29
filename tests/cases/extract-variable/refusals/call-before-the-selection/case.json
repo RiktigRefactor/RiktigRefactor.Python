@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "second"
+  },
+  "refuse": "evaluation-order-changes",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.16 Evaluation order"
+  ]
+}

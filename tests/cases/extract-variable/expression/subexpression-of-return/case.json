@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "subtotal"
+  },
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §6.16 Evaluation order"
+  ]
+}

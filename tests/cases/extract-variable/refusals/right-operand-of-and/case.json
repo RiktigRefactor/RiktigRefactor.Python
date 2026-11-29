@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "value"
+  },
+  "refuse": "evaluated-conditionally",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.11 Boolean operations"
+  ]
+}

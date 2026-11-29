@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "count"
+  },
+  "spec": [
+    "Python §6.16 Evaluation order"
+  ],
+  "notes": "Reading a parameter loads a reference, not a copy: the call's change to the list is seen in either order."
+}

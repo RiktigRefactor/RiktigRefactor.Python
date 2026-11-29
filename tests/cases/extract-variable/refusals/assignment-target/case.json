@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "position"
+  },
+  "refuse": "statement-not-supported",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §6.16 Evaluation order"
+  ],
+  "notes": "Targets are evaluated after the value."
+}

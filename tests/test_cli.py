@@ -267,3 +267,12 @@ def test_batch_with_a_bad_line_or_missing_file_is_an_error(tmp_path, capsys):
     assert cli.main(arguments) == cli.EXIT_ERROR
     assert "line 1" in capsys.readouterr().err
     assert cli.main([*arguments[:-1], str(tmp_path / "missing.jsonl")]) == cli.EXIT_ERROR
+
+
+def test_extract_variable_checks_the_pattern_and_applies(tmp_path):
+    (tmp_path / "app.py").write_text("def f(a, b):\n    return a * b + 1\n", encoding="utf-8", newline="")
+    arguments = ["extract-variable", "--workspace", str(tmp_path), "--file", "app.py", "--range", "2:12-2:17"]
+    arguments += ["--new-name", "product", "--apply"]
+    assert cli.main([*arguments, "--selection-pattern", "a \\+ b"]) == cli.EXIT_REFUSED
+    assert cli.main([*arguments, "--selection-pattern", "a \\* b"]) == cli.EXIT_SUCCESS
+    assert (tmp_path / "app.py").read_text() == "def f(a, b):\n    product = a * b\n    return product + 1\n"

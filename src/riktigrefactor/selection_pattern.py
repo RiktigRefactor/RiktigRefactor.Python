@@ -3,7 +3,15 @@
 import re
 from collections.abc import Iterator
 
-from riktigrefactor.protocol import CursorRequest, ExtractIifeRequest, Location, RefusalCodes, RefusalError, RenameRequest
+from riktigrefactor.protocol import (
+    CursorRequest,
+    ExtractIifeRequest,
+    ExtractVariableRequest,
+    Location,
+    RefusalCodes,
+    RefusalError,
+    RenameRequest,
+)
 from riktigrefactor.workspace import SourceFile, Workspace
 
 _LINE_BREAK = re.compile(r"\r\n|\r")
@@ -13,9 +21,11 @@ _LONGEST_SELECTION_QUOTED = 200
 Span = tuple[int, int]
 
 
-def check_selection_pattern(request: RenameRequest | ExtractIifeRequest | CursorRequest, workspace: Workspace) -> None:
+def check_selection_pattern(
+    request: RenameRequest | ExtractIifeRequest | ExtractVariableRequest | CursorRequest, workspace: Workspace
+) -> None:
     """Raises `RefusalError` unless the request has no pattern or the pattern describes the code at its location."""
-    if isinstance(request, ExtractIifeRequest):
+    if isinstance(request, (ExtractIifeRequest, ExtractVariableRequest)):
         start_position, end_position = request.start, request.end
     else:
         start_position = end_position = request.position

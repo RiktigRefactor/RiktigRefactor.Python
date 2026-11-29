@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "recorded"
+  },
+  "refuse": "evaluation-order-changes",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.16 Evaluation order",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "Reading x raises before the call runs."
+}
