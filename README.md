@@ -21,8 +21,12 @@ Rename renames a local, parameter, function, class, or module-level name and eve
 #### Before
 
 ```python
+# rename `total` to `grand_total`
 def total(items):
     return sum(items)
+
+def receipt(items):
+    return f"Total: {total(items)}"
 ```
 
 #### After
@@ -30,6 +34,9 @@ def total(items):
 ```python
 def grand_total(items):
     return sum(items)
+
+def receipt(items):
+    return f"Total: {grand_total(items)}"
 ```
 
 See more details in [docs/rename.md](docs/rename.md).
