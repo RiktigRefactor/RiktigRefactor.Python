@@ -2,7 +2,7 @@
 
 The package is not published yet; from a clone, run `./build-and-test` once, then use `.venv/bin/riktig-py` (`.venv/Scripts/riktig-py` on Windows) or `python -m riktigrefactor` in place of `riktig-py`.
 
-The commands are `rename`, `extract-iife`, `move-to-module-level`, `remove-dead-assignment`, `inline-variable`, and `batch`; each refactoring's page shows an example.
+The commands are `rename`, `extract-iife`, `move-to-module-level`, `remove-dead-assignment`, `inline-variable`, `batch`, and `skill`; each refactoring's page shows an example.
 
 ```shell
 riktig-py rename --workspace . --file src/order.py --at 12:5 --new-name count
@@ -35,6 +35,10 @@ riktig-py rename --file src/order.py --at 12:5 --selection-pattern '(count) = 0'
 
 The regular expression is Python `re`.
 With a capturing group, one match is tried from each starting point, so a group after a greedy `.*` finds only the last place it can; prefer `.*?` or specific context.
+
+## AI agents
+
+`riktig-py skill` prints instructions for AI agents ([SKILL.md](../src/riktigrefactor/SKILL.md)).
 
 ## Batch
 

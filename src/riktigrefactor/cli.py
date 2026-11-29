@@ -5,6 +5,7 @@ import json
 import re
 import sys
 from collections.abc import Sequence
+from importlib import resources
 from pathlib import Path
 
 from riktigrefactor import markers
@@ -72,7 +73,9 @@ def _command_line_flag(access: DynamicAccess) -> str:
 def build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="riktig-py",
-        description="Seriously safe refactorings for Python.",    )
+        description="Seriously safe refactorings for Python.",
+        epilog="AI agents: run `riktig-py skill` before using this tool.",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     def add_common_arguments(command: argparse.ArgumentParser) -> None:
@@ -129,6 +132,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     mode.add_argument("--best-effort", action="store_true", help="apply the actions that succeed without conflict")
     batch_command.add_argument("--apply", action="store_true", help="write the changes to disk instead of printing a diff")
     batch_command.add_argument("--json", action="store_true", help="print the batch result as JSON instead of a diff")
+    commands.add_parser("skill", help="print the instructions for AI agents (SKILL.md)")
     return parser
 
 
@@ -244,6 +248,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     arguments = build_argument_parser().parse_args(argv)
     if arguments.command == "batch":
         return _main_batch(arguments)
+    if arguments.command == "skill":
+        sys.stdout.write(resources.files("riktigrefactor").joinpath("SKILL.md").read_text(encoding="utf-8"))
+        return EXIT_SUCCESS
     try:
         original, workspace, result = _run(arguments)
     except (UsageError, RefusalError) as error:

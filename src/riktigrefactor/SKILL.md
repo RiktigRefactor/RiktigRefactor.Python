@@ -1,0 +1,71 @@
+---
+name: riktig-py
+description: Use when renaming, extracting, inlining, or moving Python code. riktig-py makes behavior-preserving refactorings, or refuses.
+---
+
+# riktig-py
+
+For the refactorings below, prefer this tool over editing by hand.
+Its output is guaranteed to preserve behavior (unless you pass an `--allow-...` option); a hand edit is not.
+
+## Refactorings
+
+| Command | Location | What it does |
+|---|---|---|
+| `rename --new-name NAME` | cursor | Renames a local, parameter, function, class, module-level name, or `self.name` attribute, with its references. |
+| `extract-iife` | range | Wraps an expression or whole statements in an immediately-invoked function that captures nothing. |
+| `move-to-module-level` | cursor on the function | Moves a nested function that captures nothing to module level. |
+| `remove-dead-assignment` | cursor on the target | Deletes an assignment to a local that is never read. |
+| `inline-variable` | cursor on the variable | Replaces the uses of a variable that is assigned once with its value. |
+
+## Locations
+
+```shell
+riktig-py rename --workspace . --file src/order.py --at 12:5 --selection-pattern totl --new-name total
+riktig-py extract-iife --workspace . --file src/order.py --range 12:5-14:20 --selection-pattern 'total = .*return total'
+```
+
+Lines and columns are 1-based; columns count characters.
+The end of a range is just after its last character.
+Instead of `--at` or `--range`, the file can hold a marker comment: `# |name` (cursor), `# [text]` (selection), or lines `# [` and `# ]` around whole statements.
+
+## Always pass --selection-pattern
+
+It is important to specify accurately the thing to be refactored: serious mistakes have been made by getting this wrong.
+A wrong location can still succeed, preserving behavior while changing the wrong code.
+Line and column numbers are easy to get wrong.
+In `selectionPattern`, give a regex for the code you intend to change: the identifier for a cursor, or the whole selection for a range.
+Write it from what you mean to change, not by reading back what is at your line and column, or it checks nothing.
+To say which occurrence you mean, include the surrounding code and put a group around the target, as in `var (count) = 0;`.
+The line and column still point at the target, not at the surrounding code.
+Use only one capturing group; write any others as `(?:...)`.
+Escape regex characters such as `(`, `.` and `[`.
+If the call is refused for a mismatch, correct the line and column; do not loosen the regex to something like `.*`.
+
+The regex is Python `re`; `.` also matches line breaks, which are matched as `\n`.
+
+## Results
+
+By default the command prints a diff and writes nothing; `--apply` writes the files, and `--json` prints the result as JSON.
+The exit code is 0 on success, 1 on a refusal, and 2 on an error.
+
+A refusal has a code, a message, usually a location, and sometimes a suggestion.
+Change the selection or the code as it says, then retry.
+Do not make the same change by hand to get around a refusal without telling the user that it is not verified.
+The `--allow-...` options of `rename` can change behavior; ask the user before using one.
+
+## Batch
+
+`riktig-py batch actions.jsonl` runs several renames and extractions together; use it when their locations come from the same version of the files.
+Each line is a request, with `selectionPattern` inside `location`:
+
+```json
+{"refactoring": "rename", "location": {"file": "src/order.py", "start": {"line": 12, "column": 5}, "selectionPattern": "totl"}, "options": {"newName": "total"}}
+```
+
+Every location refers to the files before the batch.
+Nothing is applied if any action is refused, unless you pass `--best-effort`.
+
+## Commits
+
+Commit refactorings separately from behavior changes.

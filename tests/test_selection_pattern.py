@@ -136,3 +136,16 @@ def test_the_command_line_checks_the_pattern(tmp_path, capsys):
     assert cli.main([*arguments, "--selection-pattern", "print"]) == cli.EXIT_REFUSED
     assert "selection-pattern-mismatch" in capsys.readouterr().err
     assert cli.main([*arguments, "--selection-pattern", "count"]) == cli.EXIT_SUCCESS
+
+
+def test_skill_prints_the_packaged_skill(capsys):
+    assert cli.main(["skill"]) == cli.EXIT_SUCCESS
+    printed = capsys.readouterr().out
+    assert printed.startswith("---\nname: ")
+    assert "--selection-pattern" in printed
+
+
+def test_help_tells_ai_agents_to_run_skill(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["--help"])
+    assert "riktig-py skill" in capsys.readouterr().out

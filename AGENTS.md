@@ -17,7 +17,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `workspace.py`: loading a project root, module names, and offset/position conversion (`ast` columns are UTF-8 bytes; protocol columns are Unicode scalar values).
 - `semantics.py`: the binding model; every name occurrence and the symbol it binds to.
   See [docs/semantic-model.md](docs/semantic-model.md).
-- `selection_pattern.py`: checking a location against its `selectionPattern`.
+- `selection_pattern.py`: checking a location against its `selectionPattern`; `SKILL.md`: what `riktig-py skill` prints.
 - `verification.py`: re-parse, compile, and the re-binding check that every refactoring runs before returning edits.
 - `dynamic_access.py`: finding code that may use a name by its spelling.
 - `source_statements.py`: where statements are in source text.
