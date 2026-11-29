@@ -93,6 +93,15 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - Code outside the workspace sees a new attribute of the module, and code that runs a function of the module with other globals (such as `types.FunctionType(f.__code__, {})`) would not find the constant.
 - With no imports at the top of the module, the constant goes above the first statement, under any comments above that statement.
 
+## Extract Variable
+
+- The new variable keeps the value alive until it is assigned again or the function returns, which can be later than before, so a finalizer (`__del__`), a weak reference callback, or anything else that depends on when an object is freed can run later.
+- Code outside the workspace that replaces a builtin or a module global (through `builtins`, `sys.modules`, `unittest.mock.patch`, or `builtins.__dict__`) is not seen, so a builtin or module function looked up before the expression is treated as stable; see [Extract Variable](extract-variable.md#evaluation-order).
+- Code run by `eval` or `exec` in another function, and code outside the workspace that reads a caller's frame, can see the new local.
+- Only expressions in a few kinds of statements of functions are supported; module level, class bodies, `while` and `elif` conditions, `with` items, `assert`, and definitions (decorators, defaults, annotations) are refused.
+- Many expressions are refused because something evaluated before them may have an effect, such as a method looked up before its argument (`obj.method(f())`) or an operand that is a call; select a larger expression.
+- Parentheses that the selection includes around the expression stay around the new name.
+
 ## Batch
 
 - Renames are applied first, and verified together on the original files; then each Extract IIFE runs again, in file and position order, on the result of the edits before it, with all its checks and its own verification.

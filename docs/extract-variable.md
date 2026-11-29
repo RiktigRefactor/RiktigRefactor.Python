@@ -1,0 +1,75 @@
+# Extract Variable
+
+Assigns a selected expression to a new local variable, in a statement inserted just before the expression's statement, and puts the variable in place of the expression.
+The caller gives the name (`newName`).
+Only the selected occurrence is replaced.
+The specification's page is `refactorings/extract-variable.md`.
+
+## Before
+
+```python
+def total_cost(price, qty, shipping):
+    return price * qty + shipping
+```
+
+## After
+
+```python
+def total_cost(price, qty, shipping):
+    subtotal = price * qty
+    return subtotal + shipping
+```
+
+## Where it applies
+
+The expression must be in a statement of a function (not at module level or directly in a class body), and that statement must start its line.
+It can be in the value of an expression statement, an assignment, an augmented assignment, `return`, or `raise`, the condition of an `if` (not an `elif`), or the iterable of a `for`.
+
+The expression is evaluated once each time the statement runs, both before and after, so it must not be where it might be evaluated zero times or many: after the first operand of `and` or `or`, in a branch of a conditional expression, after the second operand of a comparison chain, or in a lambda or comprehension.
+
+## Evaluation order
+
+The new statement evaluates the expression before anything else in its statement.
+That is accepted only when nothing that the statement evaluates before the expression could tell the difference, which the tool proves in one of three ways:
+
+- nothing is evaluated before it, as for the leftmost operand or the whole value;
+- everything evaluated before it is stable;
+- the expression itself is stable.
+
+Stable means that evaluating it has no effect, cannot raise, and gives the same value whatever runs around it:
+
+- a literal, a negative number, or a tuple or list of stable items;
+- a parameter, or a local assigned by an earlier `name = value` statement of a block that contains the statement, that is never deleted, bound by `except ... as`, or assigned by a nested function;
+- a module global of the same file bound once, by a top-level `def`, `class`, import, or `name = value` before the function's top-level statement, that no `global` statement names and that nothing rebinds from outside (an attribute write, `setattr`, `globals()`, and the like);
+- a builtin that the module does not bind and that the workspace never replaces (no attribute assignment or deletion with its name, and no `setattr` or `delattr` anywhere).
+
+For example, in `log("a") + log("b")`, extracting `log("b")` would call it first, so it is refused; in `describe(compute(x))`, `compute(x)` can be extracted when `describe` is a module function defined before.
+A method call such as `obj.method(f())` looks up `obj.method` before `f()` runs, so extracting `f()` is refused; extract the whole call instead.
+
+## Text
+
+The new statement has the indentation of the statement it precedes.
+The selection may include parentheses around the expression; they stay around the new name, and the expression is copied without them.
+An expression that spans lines is copied with its comments and parenthesized, so that its line breaks stay inside brackets.
+
+## Checks
+
+After the edit, the tool checks that the file compiles, that every other name binds to the same symbol as before, that every name in the copied expression binds as it did in the selection, and that the new name is one new local of the function, written once and read once.
+
+## What is refused
+
+See [refusal-codes.md](../refusal-codes.md) for the codes.
+
+- The new name is not an identifier, is a keyword, is not NFKC-normalized, or starts with two underscores (`invalid-identifier`).
+- The function, or code nested in it, already uses the name (`name-already-used`).
+- The selection is not one expression (`invalid-selection`), or it is a starred item, a slice, an assignment target, contains `:=`, a lambda, or a comprehension, or it is inside an f-string or template string (`expression-not-extractable`).
+- The statement is not one of those above, does not start its line, or is a docstring, or is at module level or in a class body (`statement-not-supported`).
+- The expression might not be evaluated exactly once (`evaluated-conditionally`).
+- Something evaluated before it in the statement is not stable, and neither is the expression; or a `:=` is evaluated before it; or a keyword argument is written before a positional one in a call around it (`evaluation-order-changes`).
+- The function uses `locals()`, `vars()`, `dir()`, `eval`, or `exec`, or the workspace uses frames, which could see the new variable (`dynamic-access-possible`).
+
+## Command
+
+```shell
+riktig-py extract-variable --workspace . --file src/order.py --range 12:12-12:23 --selection-pattern 'price \* qty' --new-name subtotal
+```

@@ -27,6 +27,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `unroll_loop.py`: Unroll loop.
 - `convert_to_instance_method.py`: Convert to instance method.
 - `extract_constant.py`: Extract Constant.
+- `extract_variable.py`: Extract Variable.
 - `cli.py`: the `riktig-py` command; `markers.py`: test selection markers; `diff.py`: unified diffs.
 
 Decisions already made:
