@@ -3,7 +3,7 @@
 import re
 from collections.abc import Iterator
 
-from riktigrefactor.protocol import CursorRequest, ExtractIifeRequest, RefusalCodes, RefusalError, RenameRequest
+from riktigrefactor.protocol import CursorRequest, ExtractIifeRequest, Location, RefusalCodes, RefusalError, RenameRequest
 from riktigrefactor.workspace import SourceFile, Workspace
 
 _LINE_BREAK = re.compile(r"\r\n|\r")
@@ -15,16 +15,21 @@ Span = tuple[int, int]
 
 def check_selection_pattern(request: RenameRequest | ExtractIifeRequest | CursorRequest, workspace: Workspace) -> None:
     """Raises `RefusalError` unless the request has no pattern or the pattern describes the code at its location."""
-    if request.selection_pattern is None:
-        return
-    file = workspace.file(request.file)
     if isinstance(request, ExtractIifeRequest):
         start_position, end_position = request.start, request.end
     else:
         start_position = end_position = request.position
-    location_start = file.offset_of_position(start_position)
-    location_end = file.offset_of_position(end_position)
-    pattern = _compile(request.selection_pattern)
+    check_location_pattern(Location(request.file, start_position, end_position, request.selection_pattern), workspace)
+
+
+def check_location_pattern(location: Location, workspace: Workspace) -> None:
+    """Raises `RefusalError` unless the location has no pattern or the pattern describes the code at it."""
+    if location.selection_pattern is None:
+        return
+    file = workspace.file(location.file)
+    location_start = file.offset_of_position(location.start)
+    location_end = file.offset_of_position(location.end)
+    pattern = _compile(location.selection_pattern)
 
     text = _with_newline_line_breaks(file.text)
     start = len(_with_newline_line_breaks(file.text[:location_start]))
