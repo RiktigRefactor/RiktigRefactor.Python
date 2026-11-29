@@ -13,9 +13,10 @@ After renaming, the tool re-parses the result, compiles it, and re-binds every n
 - `m.x` where `m` is a workspace module is a reference to the module-level name `x` of `m`.
 - A keyword argument `f(x=1)` is renamed with the parameter when the callee is provably the function (see below).
 - The strings of `__all__` that name a renamed module-level name are updated, when `__all__` is a list or tuple of string literals that is changed only with `=`, `+=`, `.append`, or `.extend`; otherwise the rename is refused.
-- The option `allowLocalsAccess` (`--allow-locals-access`; off by default) renames even if `locals()`, `vars()`, or `dir()` may see the name.
+- The option `allowLocalsAccess` (`--allow-locals-access`; off by default) renames even if `locals()`, `vars()`, `dir()`, or a frame may see the name.
+  Frames are `f_locals` and the ways to get a frame: `sys._getframe`, `inspect.currentframe`, `sys._current_frames`, and `f_back`.
   Each such use gets the warning `locals-access`, and the program can behave differently, such as when it reads `locals()["x"]`.
-  Other ways of reaching a name, such as `eval` and frames, are still refused.
+  Other ways of reaching a name, such as `eval` and `f_globals`, are still refused.
 - Other strings, comments, and docstrings are not changed; a string equal to the old name gives the warning `string-matches-name`.
 
 ## Parameters and keyword arguments

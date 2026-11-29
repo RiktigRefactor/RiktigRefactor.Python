@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "y",
+    "allowLocalsAccess": true
+  },
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python §4.2.6 Interaction with dynamic features"
+  ]
+}

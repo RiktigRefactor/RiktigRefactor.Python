@@ -14,7 +14,7 @@ import ast
 import keyword
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
 from riktigrefactor.protocol import (
@@ -355,9 +355,10 @@ def _find_dynamic_access(
             return f"a use of {builtin_name} in {occurrence.file}", file.location_of_offsets(
                 occurrence.start_offset, occurrence.end_offset
             )
-    found = _find_frame_introspection(context, bool(global_symbols))
-    if found is not None:
-        return found
+    for file, node in _frame_introspections(context, bool(global_symbols)):
+        if allow_locals_access and node.attr in _FRAME_ATTRIBUTES_REACHING_ANY_LOCALS:
+            continue
+        return f"the frame or namespace access .{node.attr} in {file.path}", file.location_of_node(node)
     if global_symbols:
         found = _find_name_strings_given_to_the_runtime(context, global_symbols, new_name)
         if found is not None:
@@ -418,7 +419,7 @@ def _is_builtins_namespace(context: _Context, attribute_occurrence: Occurrence) 
     return False
 
 
-def _find_frame_introspection(context: _Context, includes_module_globals: bool) -> tuple[str, Location | None] | None:
+def _frame_introspections(context: _Context, includes_module_globals: bool) -> Iterator[tuple[SourceFile, ast.Attribute]]:
     """Frames expose locals (of callers too, through `f_back`) and globals by spelling."""
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
@@ -427,8 +428,7 @@ def _find_frame_introspection(context: _Context, includes_module_globals: bool) 
             if node.attr in _FRAME_ATTRIBUTES_REACHING_ANY_LOCALS or (
                 includes_module_globals and node.attr in _FRAME_ATTRIBUTES_REACHING_GLOBALS
             ):
-                return f"the frame or namespace access .{node.attr} in {file.path}", file.location_of_node(node)
-    return None
+                yield file, node
 
 
 def _dynamic_builtin_may_use(
@@ -526,7 +526,15 @@ def _is_module_name(context: _Context, module, node: ast.AST) -> bool:
 
 
 def _locals_access_warnings(context: _Context, symbols: set[Symbol]) -> list[RefactoringWarning]:
-    return [
+    frame_warnings = [
+        RefactoringWarning(
+            LOCALS_ACCESS_WARNING,
+            f".{node.attr} here may see the renamed name; the rename can change what the program does.",
+            file.location_of_node(node),
+        )
+        for file, node in _frame_introspections(context, includes_module_globals=False)
+    ]
+    return frame_warnings + [
         RefactoringWarning(
             LOCALS_ACCESS_WARNING,
             f"{builtin_name} here may see the renamed name; the rename can change what the program does.",

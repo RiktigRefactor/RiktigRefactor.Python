@@ -67,7 +67,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     rename_command.add_argument(
         "--allow-locals-access",
         action="store_true",
-        help="rename even if locals(), vars(), or dir() may see the name; this can change behavior",
+        help="rename even if locals(), vars(), dir(), or a frame's f_locals may see the name; this can change behavior",
     )
 
     extract_command = commands.add_parser("extract-iife", help="wrap a selection in an immediately-invoked function")
