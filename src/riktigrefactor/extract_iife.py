@@ -39,6 +39,7 @@ from riktigrefactor.semantics import (
     WorkspaceBindings,
     analyze_workspace,
 )
+from riktigrefactor.source_statements import is_trivia, parent_map, statement_fills_its_lines, statement_start, string_continuation_lines
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -91,12 +92,7 @@ _TRY_LIKE_NODES = tuple(getattr(ast, name) for name in ("Try", "TryStar", "With"
 _OPAQUE_STRING_NODES = tuple(
     getattr(ast, name) for name in ("JoinedStr", "TemplateStr", "FormattedValue", "Interpolation") if hasattr(ast, name)
 )
-_TRIVIA = re.compile(r"(?:\s|#[^\r\n]*)*")
 _INDENT_UNIT = "    "
-
-
-def _is_trivia(text: str) -> bool:
-    return _TRIVIA.fullmatch(text) is not None
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -125,21 +121,6 @@ def _refuse(code: str, message: str, file: SourceFile | None = None, start: int 
     return RefusalError(code, message, location)
 
 
-def statement_start(file: SourceFile, statement: ast.stmt) -> int:
-    start = file.start_offset(statement)
-    for decorator in getattr(statement, "decorator_list", []):
-        start = min(start, file.text.rfind("@", 0, file.start_offset(decorator)))
-    return start
-
-
-def parent_map(tree: ast.AST) -> dict[int, ast.AST]:
-    parents: dict[int, ast.AST] = {}
-    for node in ast.walk(tree):
-        for child in ast.iter_child_nodes(node):
-            parents[id(child)] = node
-    return parents
-
-
 def _statement_blocks(tree: ast.AST) -> Iterable[list[ast.stmt]]:
     for node in ast.walk(tree):
         for _, value in ast.iter_fields(node):
@@ -160,14 +141,6 @@ def _is_docstring_statement(statement: ast.stmt, parents: dict[int, ast.AST]) ->
         and bool(parent.body)
         and parent.body[0] is statement
     )
-
-
-def _statement_fills_its_lines(file: SourceFile, statement: ast.stmt) -> bool:
-    start = statement_start(file, statement)
-    line_start = file.line_start_offset(file.position_of_offset(start).line)
-    end = file.end_offset(statement)
-    line_end = file.line_text_end_offset(file.position_of_offset(end).line)
-    return file.text[line_start:start].strip() == "" and _is_trivia(file.text[end:line_end])
 
 
 def locate_selection(request: ExtractIifeRequest, workspace: Workspace) -> Selection:
@@ -214,9 +187,9 @@ def locate_selection(request: ExtractIifeRequest, workspace: Workspace) -> Selec
         last_index = bisect.bisect_right([file.end_offset(s) for s in candidate], raw_end) - 1
         if last_index < first_index:
             continue
-        if not _is_trivia(text[raw_start : statement_start(file, candidate[first_index])]):
+        if not is_trivia(text[raw_start : statement_start(file, candidate[first_index])]):
             continue
-        if not _is_trivia(text[file.end_offset(candidate[last_index]) : raw_end]):
+        if not is_trivia(text[file.end_offset(candidate[last_index]) : raw_end]):
             continue
         statements = candidate[first_index : last_index + 1]
         break
@@ -225,7 +198,7 @@ def locate_selection(request: ExtractIifeRequest, workspace: Workspace) -> Selec
         only = statements[0]
         single_expression_statement = len(statements) == 1 and isinstance(only, ast.Expr) and expression is only.value
         use_statements = not single_expression_statement or (
-            _statement_fills_its_lines(file, only) and not isinstance(parents.get(id(only)), ast.ClassDef)
+            statement_fills_its_lines(file, only) and not isinstance(parents.get(id(only)), ast.ClassDef)
         )
         if use_statements:
             return Selection(
@@ -581,19 +554,6 @@ def _fully_parenthesized(text: str) -> bool:
             if depth == 0:
                 return position == len(tokens) - 1
     return False
-
-
-def _string_continuation_lines(text: str) -> set[int]:
-    """1-based numbers of lines that begin inside a string token (their text must not be re-indented)."""
-    lines: set[int] = set()
-    fstring_middle = getattr(tokenize, "FSTRING_MIDDLE", None)
-    try:
-        for token in tokenize.generate_tokens(io.StringIO(text).readline):
-            if token.type == tokenize.STRING or (fstring_middle is not None and token.type == fstring_middle):
-                lines.update(range(token.start[0] + 1, token.end[0] + 1))
-    except (tokenize.TokenError, SyntaxError):
-        raise _refuse(RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized.") from None
-    return lines
 
 
 @dataclass
@@ -1349,7 +1309,7 @@ class _Extraction:
             raise self.refuse(RefusalCodes.INVALID_SELECTION, "Another statement follows the selection on its last line.")
         region = self.text[self.start : self.region_end]
         newline = "\r\n" if "\r\n" in self.text else "\n"
-        continuation_lines = _string_continuation_lines(self.text)
+        continuation_lines = string_continuation_lines(self.text)
         unit = "\t" if "\t" in prefix else _INDENT_UNIT
         pieces = []
         for index, line in enumerate(region.splitlines(keepends=True)):

@@ -1,0 +1,51 @@
+"""Where statements are in source text, for refactorings that move or remove them."""
+
+import ast
+import io
+import re
+import tokenize
+
+from riktigrefactor.protocol import RefusalCodes, RefusalError
+from riktigrefactor.workspace import SourceFile
+
+_TRIVIA = re.compile(r"(?:\s|#[^\r\n]*)*")
+
+
+def is_trivia(text: str) -> bool:
+    return _TRIVIA.fullmatch(text) is not None
+
+
+def statement_start(file: SourceFile, statement: ast.stmt) -> int:
+    start = file.start_offset(statement)
+    for decorator in getattr(statement, "decorator_list", []):
+        start = min(start, file.text.rfind("@", 0, file.start_offset(decorator)))
+    return start
+
+
+def parent_map(tree: ast.AST) -> dict[int, ast.AST]:
+    parents: dict[int, ast.AST] = {}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            parents[id(child)] = node
+    return parents
+
+
+def statement_fills_its_lines(file: SourceFile, statement: ast.stmt) -> bool:
+    start = statement_start(file, statement)
+    line_start = file.line_start_offset(file.position_of_offset(start).line)
+    end = file.end_offset(statement)
+    line_end = file.line_text_end_offset(file.position_of_offset(end).line)
+    return file.text[line_start:start].strip() == "" and is_trivia(file.text[end:line_end])
+
+
+def string_continuation_lines(text: str) -> set[int]:
+    """1-based numbers of lines that begin inside a string token (their text must not be re-indented)."""
+    lines: set[int] = set()
+    fstring_middle = getattr(tokenize, "FSTRING_MIDDLE", None)
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.type == tokenize.STRING or (fstring_middle is not None and token.type == fstring_middle):
+                lines.update(range(token.start[0] + 1, token.end[0] + 1))
+    except (tokenize.TokenError, SyntaxError):
+        raise RefusalError(RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized.") from None
+    return lines
