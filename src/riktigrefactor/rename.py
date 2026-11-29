@@ -21,7 +21,7 @@ from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.instance_attributes import (
     check_dynamic_attribute_access,
     class_whose_instance_attribute_is_at,
-    occurrences_of_instance_attribute,
+    uses_of_instance_attribute,
 )
 from riktigrefactor.protocol import (
     DynamicAccess,
@@ -68,6 +68,7 @@ class RenamePlan:
     edits: tuple[TextEdit, ...]
     renamed_symbols: dict[Symbol, str]
     warnings: tuple[RefactoringWarning, ...]
+    occurrences_keeping_their_name: frozenset[tuple[str, int]] = frozenset()
 
 
 @returning_refusals
@@ -138,7 +139,8 @@ def _plan_instance_attribute_rename(
     _check_old_names(context, [cursor])
     if cursor.source_name == new_name:
         return RenamePlan((), {}, ())
-    occurrences = occurrences_of_instance_attribute(context, class_node, cursor, new_name)
+    uses = uses_of_instance_attribute(context, class_node, cursor, new_name, request.allow_open_class)
+    occurrences = uses.occurrences_to_rename
     _check_old_names(context, occurrences)
     warnings = check_dynamic_attribute_access(context, cursor.symbol.name, new_name, request.allowed_dynamic_accesses)
     edits = [
@@ -146,7 +148,12 @@ def _plan_instance_attribute_rename(
         for occurrence in occurrences
     ]
     edits.extend(_edits_for_observable_source_text(context, occurrences))
-    return RenamePlan(tuple(sorted(edits, key=_edit_order)), {cursor.symbol: new_name}, tuple(warnings))
+    return RenamePlan(
+        tuple(sorted(edits, key=_edit_order)),
+        {cursor.symbol: new_name},
+        (*uses.open_class_warnings, *warnings),
+        frozenset((occurrence.file, occurrence.start_offset) for occurrence in uses.other_classes_occurrences),
+    )
 
 
 def _edit_order(edit: TextEdit) -> tuple[str, int, int]:
@@ -159,7 +166,12 @@ def verify_rename_plan(workspace: Workspace, plan: RenamePlan) -> None:
         return
     new_name = next(iter(plan.renamed_symbols.values()))
     try:
-        verify_edits(workspace, plan.edits, renamed_symbols=plan.renamed_symbols)
+        verify_edits(
+            workspace,
+            plan.edits,
+            renamed_symbols=plan.renamed_symbols,
+            occurrences_keeping_their_name=plan.occurrences_keeping_their_name,
+        )
     except RefusalError as error:
         if error.code != RefusalCodes.INTERNAL_VERIFICATION_FAILED:
             raise

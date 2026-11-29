@@ -17,3 +17,4 @@ class RenameRefusalCodes:
 
 STRING_MATCHES_NAME_WARNING = "string-matches-name"
 DYNAMIC_ACCESS_WARNING = "dynamic-access"
+OPEN_CLASS_WARNING = "open-class"

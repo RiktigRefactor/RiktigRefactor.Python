@@ -32,6 +32,7 @@ from riktigrefactor.protocol import (
     RenameRequest,
     Result,
     Success,
+    allow_open_class_from_options,
     allowed_dynamic_accesses_from_options,
     TextEdit,
 )
@@ -153,9 +154,11 @@ def _action_from_json(line: int, request_json: Any, workspace: Workspace | None)
             raise fail("a rename needs the option \"newName\".")
         try:
             allowed_dynamic_accesses = allowed_dynamic_accesses_from_options(options)
+            allow_open_class = allow_open_class_from_options(options)
         except ValueError as error:
             raise fail(str(error)) from error
-        return BatchAction(line, refactoring, RenameRequest(location["file"], start, new_name, allowed_dynamic_accesses))
+        request = RenameRequest(location["file"], start, new_name, allowed_dynamic_accesses, allow_open_class)
+        return BatchAction(line, refactoring, request)
     return BatchAction(line, refactoring, ExtractIifeRequest(location["file"], start, end))
 
 
@@ -349,13 +352,23 @@ class _Batch:
         """None when the renames together pass the re-binding check, else the failure."""
         edits: list[TextEdit] = []
         renamed_symbols: dict[Symbol, str] = {}
+        kept_by_some_rename: set[tuple[str, int]] = set()
         for index in indexes:
             edits.extend(self.rename_plans[index].edits)
             renamed_symbols.update(self.rename_plans[index].renamed_symbols)
+            kept_by_some_rename.update(self.rename_plans[index].occurrences_keeping_their_name)
         if not edits:
             return None
+        renamed_by_some_rename = {
+            (edit.file, self.snapshot.file(edit.file).offset_of_position(edit.start)) for edit in edits
+        }
         try:
-            verify_edits(self.snapshot, edits, renamed_symbols=renamed_symbols)
+            verify_edits(
+                self.snapshot,
+                edits,
+                renamed_symbols=renamed_symbols,
+                occurrences_keeping_their_name=frozenset(kept_by_some_rename - renamed_by_some_rename),
+            )
         except RefusalError as failure:
             return failure
         return None

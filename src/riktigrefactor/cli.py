@@ -101,6 +101,12 @@ def build_argument_parser() -> argparse.ArgumentParser:
             help=f"the part of --allow-dynamic-access that the protocol calls {access.value}",
         )
 
+    rename_command.add_argument(
+        "--allow-open-class",
+        action="store_true",
+        help="rename self.name even if the class is used other than by calling it; this can change behavior",
+    )
+
     add_cursor_command("move-to-module-level", "move a nested function that captures nothing to module level")
     add_cursor_command("inline-variable", "replace a variable that is assigned once with its value")
     add_cursor_command("remove-dead-assignment", "delete an assignment to a variable that is never read")
@@ -155,7 +161,9 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
             allowed_dynamic_accesses = ALL_DYNAMIC_ACCESSES
         else:
             allowed_dynamic_accesses = frozenset(arguments.allowed_dynamic_accesses or ())
-        request = RenameRequest(file, selection_start, arguments.new_name, allowed_dynamic_accesses)
+        request = RenameRequest(
+            file, selection_start, arguments.new_name, allowed_dynamic_accesses, arguments.allow_open_class
+        )
         result = rename(request, workspace)
     elif arguments.command == "extract-iife":
         extract_request = ExtractIifeRequest(file, selection_start, selection_end)

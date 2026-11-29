@@ -49,7 +49,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `value-not-inlinable` | Inline Variable: evaluating the value at each use might differ from evaluating it once. |
 | `use-not-inlinable` | Inline Variable: a use might run before the assignment, or is inside an f-string or template string. |
 | `not-renameable` | Rename: the name is a builtin, comes from outside the workspace, is a module (including a name bound by plain `import m`), or is not defined. |
-| `attribute-not-supported` | Rename: the name is an attribute of a class or object (anything reached with `obj.name`, or bound in a class body); Rename supports names only. |
+| `attribute-not-supported` | Rename: the name is an attribute of a class or object (anything reached with `obj.name`, or bound in a class body); Rename supports names only, and [instance attributes](docs/rename.md#instance-attributes). |
 | `invalid-identifier` | Rename: the new name is not an identifier, is a keyword, is not NFKC-normalized, or a soft keyword that changes how the program parses. |
 | `runtime-protocol-name` | Rename: the old or the new name is a dunder name (`__x__`), which Python looks up by spelling. |
 | `private-name` | Rename: the old or the new name starts with two underscores, so Python mangles it inside classes. |

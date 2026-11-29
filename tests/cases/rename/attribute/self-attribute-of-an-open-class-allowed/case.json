@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "player1_points",
+    "allowOpenClass": true
+  },
+  "warnings": [
+    "open-class"
+  ],
+  "spec": [
+    "Python §6.3.1 Attribute references",
+    "Python §3.2 The standard type hierarchy"
+  ]
+}

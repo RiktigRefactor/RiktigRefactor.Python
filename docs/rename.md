@@ -48,6 +48,12 @@ With the cursor on `self.name` in a method, the attribute is renamed when the wo
 - the class has no base other than `object`, no class keyword or decorator, defines neither the old nor the new name nor `__slots__` or an attribute hook in its body, and is used only by calling it (and importing it), so it has no subclasses;
 - no attribute has the new name, and no class pattern matches either name.
 
+A class that is used other than by calling it (a value in a list, a base class) is refused, because the tool cannot follow it.
+With `allowOpenClass` (`--allow-open-class`), the attribute is renamed anyway, and each such use gets the warning `open-class`; the program can behave differently or fail.
+The option also leaves alone `self.name` in the methods of other classes that have no base other than `object` and no class keyword.
+The other conditions above still apply, so `.name` on anything but `self`, and `self.name` in a class with a base, are still refused.
+`allowDynamicAccess` does not include this option.
+
 Code that may use the attribute by its spelling is refused with `dynamic-access-possible`, unless the matching [option](#dynamic-access-options) is given: a string equal to the old or new name (or a format field that reads it), `__dict__`, `__class__`, `eval`, `exec`, `compile`, `vars`, and `getattr` and its relatives with a name that is not a literal.
 
 ## Parameters and keyword arguments

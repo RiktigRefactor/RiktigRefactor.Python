@@ -3,15 +3,25 @@
 An attribute is looked up on an object at run time, so this is accepted only when the whole program shows which
 objects can have it: every `.name` in the workspace is `self.name` in a method of one class, and that class is
 closed (no bases, subclasses, decorators or attribute hooks, and used only by calling it).
+
+With `allowOpenClass`, the class may be used in other ways, with a warning at each, and other classes that have no
+base keep their own `self.name`.
 """
 
 import ast
 import re
 from collections.abc import Iterator
+from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, access_of_builtin, suggestion_to_allow
-from riktigrefactor.protocol import DynamicAccess, Location, RefactoringWarning, RefusalError
-from riktigrefactor.rename_codes import DYNAMIC_ACCESS_WARNING, RenameRefusalCodes
+from riktigrefactor.protocol import (
+    ALLOW_OPEN_CLASS_OPTION,
+    DynamicAccess,
+    Location,
+    RefactoringWarning,
+    RefusalError,
+)
+from riktigrefactor.rename_codes import DYNAMIC_ACCESS_WARNING, OPEN_CLASS_WARNING, RenameRefusalCodes
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
 
@@ -55,14 +65,42 @@ def _class_of_self(context: AnalyzedWorkspace, file: SourceFile, occurrence: Occ
     return None
 
 
-def occurrences_of_instance_attribute(
-    context: AnalyzedWorkspace, class_node: ast.ClassDef, cursor: Occurrence, new_name: str
-) -> list[Occurrence]:
-    """Every occurrence to rename; raises `RefusalError` unless they are provably all the uses of the attribute."""
+@dataclass(frozen=True)
+class InstanceAttributeUses:
+    occurrences_to_rename: list[Occurrence]
+    other_classes_occurrences: list[Occurrence]
+    open_class_warnings: list[RefactoringWarning]
+
+
+def uses_of_instance_attribute(
+    context: AnalyzedWorkspace, class_node: ast.ClassDef, cursor: Occurrence, new_name: str, allow_open_class: bool
+) -> InstanceAttributeUses:
+    """Raises `RefusalError` unless the occurrences to rename are provably all the uses of the attribute.
+
+    With `allow_open_class`, objects that reach other code through the class are not proven.
+    """
     old_name = cursor.symbol.name
     class_file = context.file(cursor.file)
-    _check_class_is_closed(context, class_file, class_node, {old_name, new_name})
+    _check_class_definition_is_closed(context, class_file, class_node, {old_name, new_name})
+    uses_other_than_calls = _uses_of_class_other_than_calls(context, class_file, class_node)
+    open_class_warnings = []
+    for location in uses_other_than_calls:
+        message = (
+            f"{class_node.name} is used other than by calling it (such as a base class or a value), so objects "
+            "of other types may share the attribute"
+        )
+        if not allow_open_class:
+            raise RefusalError(
+                RenameRefusalCodes.ATTRIBUTE_NOT_SUPPORTED,
+                f"{message}.",
+                location,
+                f"To rename anyway, which can change behavior, set the option {ALLOW_OPEN_CLASS_OPTION}.",
+            )
+        open_class_warnings.append(
+            RefactoringWarning(OPEN_CLASS_WARNING, f"{message}; the rename can change what the program does.", location)
+        )
     occurrences: list[Occurrence] = []
+    other_classes_occurrences: list[Occurrence] = []
     for occurrence in context.bindings.occurrences:
         if occurrence.role not in _ATTRIBUTE_ROLES or occurrence.symbol.kind is not SymbolKind.ATTRIBUTE:
             continue
@@ -74,7 +112,11 @@ def occurrences_of_instance_attribute(
             )
         if occurrence.symbol.name != old_name:
             continue
-        if _class_of_self(context, file, occurrence) is not class_node:
+        class_of_self = _class_of_self(context, file, occurrence)
+        if allow_open_class and class_of_self not in (None, class_node) and not _has_base(class_of_self):
+            other_classes_occurrences.append(occurrence)
+            continue
+        if class_of_self is not class_node:
             raise _unsupported(
                 f".{old_name} is used on something other than self in a method of {class_node.name}, which may or "
                 "may not be an instance of it.",
@@ -87,36 +129,49 @@ def occurrences_of_instance_attribute(
         for node in ast.walk(file.tree):
             if isinstance(node, ast.MatchClass) and {old_name, new_name} & set(node.kwd_attrs):
                 raise _unsupported("A class pattern matches the attribute by name.", file.location_of_node(node))
-    return occurrences
+    return InstanceAttributeUses(occurrences, other_classes_occurrences, open_class_warnings)
 
 
-def _check_class_is_closed(
+def _has_base(class_node: ast.ClassDef) -> bool:
+    has_base_other_than_object = any(
+        not (isinstance(base, ast.Name) and base.id == "object") for base in class_node.bases
+    )
+    return has_base_other_than_object or bool(class_node.keywords)
+
+
+def _check_class_definition_is_closed(
     context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef, names: set[str]
 ) -> None:
     location = file.location_of_node(class_node)
-    has_other_base = any(not (isinstance(base, ast.Name) and base.id == "object") for base in class_node.bases)
-    if has_other_base or class_node.keywords or class_node.decorator_list:
+    if _has_base(class_node) or class_node.decorator_list:
         raise _unsupported(f"{class_node.name} has a base class, class keyword or decorator.", location)
     module = context.bindings.module_of_file(file.path)
     class_scope = module.scope_of(class_node)
     bound_in_class = class_scope.bound_names & (names | _ATTRIBUTE_HOOKS)
     if bound_in_class:
         raise _unsupported(f"{class_node.name} defines {sorted(bound_in_class)[0]} in its body.", location)
-    definitions = [o for o in module.occurrences_of_node(class_node) if o.role is OccurrenceRole.DEFINITION]
-    class_symbol: Symbol = definitions[0].symbol
+    class_symbol = _symbol_of_class(context, file, class_node)
     if len(context.bindings.binding_occurrences_of(class_symbol)) != 1:
         raise _unsupported(f"The name {class_node.name} is bound more than once.", location)
+
+
+def _symbol_of_class(context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef) -> Symbol:
+    module = context.bindings.module_of_file(file.path)
+    definitions = [o for o in module.occurrences_of_node(class_node) if o.role is OccurrenceRole.DEFINITION]
+    return definitions[0].symbol
+
+
+def _uses_of_class_other_than_calls(
+    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
+) -> Iterator[Location]:
+    class_symbol = _symbol_of_class(context, file, class_node)
     for occurrence in context.bindings.occurrences_with_origin(class_symbol):
         if occurrence.role in (OccurrenceRole.DEFINITION, OccurrenceRole.IMPORT_BINDING, OccurrenceRole.IMPORT_SOURCE_NAME):
             continue
         use_file = context.file(occurrence.file)
         parent = context.parents.of(use_file, occurrence.node)
         if not (isinstance(parent, ast.Call) and parent.func is occurrence.node):
-            raise _unsupported(
-                f"{class_node.name} is used other than by calling it (such as a base class or a value), so objects "
-                "of other types may share the attribute.",
-                use_file.location_of_offsets(occurrence.start_offset, occurrence.end_offset),
-            )
+            yield use_file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
 
 
 def _find_dynamic_attribute_access(

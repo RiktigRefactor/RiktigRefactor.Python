@@ -40,6 +40,7 @@ from riktigrefactor.protocol import (
     RenameRequest,
     Result,
     Success,
+    allow_open_class_from_options,
     allowed_dynamic_accesses_from_options,
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
@@ -61,7 +62,11 @@ class RefactoringUnderTest:
 REFACTORINGS = {
     "rename": RefactoringUnderTest(
         lambda file, selection, options: RenameRequest(
-            file, selection.start, options["newName"], allowed_dynamic_accesses_from_options(options)
+            file,
+            selection.start,
+            options["newName"],
+            allowed_dynamic_accesses_from_options(options),
+            allow_open_class_from_options(options),
         ),
         rename,
         naive_rename,

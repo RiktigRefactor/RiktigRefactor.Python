@@ -155,12 +155,24 @@ def allowed_dynamic_accesses_from_options(options: dict[str, Any]) -> frozenset[
     return frozenset(access for access in DynamicAccess if options.get(access))
 
 
+ALLOW_OPEN_CLASS_OPTION = "allowOpenClass"
+
+
+def allow_open_class_from_options(options: dict[str, Any]) -> bool:
+    """Raises `ValueError` for an option that is not true or false."""
+    allow_open_class = options.get(ALLOW_OPEN_CLASS_OPTION, False)
+    if not isinstance(allow_open_class, bool):
+        raise ValueError(f"the option \"{ALLOW_OPEN_CLASS_OPTION}\" is true or false.")
+    return allow_open_class
+
+
 @dataclass(frozen=True)
 class RenameRequest:
     file: str
     position: Position
     new_name: str
     allowed_dynamic_accesses: frozenset[DynamicAccess] = frozenset()
+    allow_open_class: bool = False
 
     def to_json(self, workspace: str) -> dict[str, Any]:
         location = Location(self.file, self.position, self.position)
@@ -169,6 +181,8 @@ class RenameRequest:
             options[ALL_DYNAMIC_ACCESSES_OPTION] = True
         else:
             options.update({access.value: True for access in sorted(self.allowed_dynamic_accesses)})
+        if self.allow_open_class:
+            options[ALLOW_OPEN_CLASS_OPTION] = True
         return {
             "refactoring": "rename",
             "workspace": workspace,
