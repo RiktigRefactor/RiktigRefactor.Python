@@ -60,9 +60,13 @@ def build_argument_parser() -> argparse.ArgumentParser:
         command.add_argument("--apply", action="store_true", help="write the changes to disk instead of printing a diff")
         command.add_argument("--json", action="store_true", help="print the protocol result as JSON instead of a diff")
 
-    rename_command = commands.add_parser("rename", help="rename a symbol and its references")
-    add_common_arguments(rename_command)
-    rename_command.add_argument("--at", help="the cursor, LINE:COLUMN; omit it to use a marker in the file")
+    def add_cursor_command(name: str, help_text: str) -> argparse.ArgumentParser:
+        command = commands.add_parser(name, help=help_text)
+        add_common_arguments(command)
+        command.add_argument("--at", help="the cursor, LINE:COLUMN; omit it to use a marker in the file")
+        return command
+
+    rename_command = add_cursor_command("rename", "rename a symbol and its references")
     rename_command.add_argument("--new-name", required=True)
     rename_command.add_argument(
         "--allow-dynamic-access",
@@ -101,7 +105,8 @@ def _marked_selection(workspace: Workspace, file: str | None) -> tuple[Workspace
 def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     original = Workspace.load(arguments.workspace)
     workspace = original
-    if arguments.command == "rename":
+    is_cursor_command = hasattr(arguments, "at")
+    if is_cursor_command:
         explicit = _parse_position(arguments.at) if arguments.at else None
         selection_start = selection_end = explicit
     else:
@@ -117,7 +122,7 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     if arguments.command == "rename":
         request = RenameRequest(file, selection_start, arguments.new_name, arguments.allow_dynamic_access)
         result = rename(request, workspace)
-    else:
+    elif arguments.command == "extract-iife":
         extract_request = ExtractIifeRequest(file, selection_start, selection_end)
         result = extract_iife(extract_request, workspace)
     return original, workspace, result
