@@ -107,6 +107,11 @@ See [docs/unroll-loop.md](docs/unroll-loop.md).
 Makes a module-level function a method of the class whose `self` every call passes, the reverse of Move to module level.
 See [docs/convert-to-instance-method.md](docs/convert-to-instance-method.md).
 
+### Extract Constant
+
+Moves a literal, such as a lookup table `{0: "Love", 1: "Fifteen"}[points]`, to a new module-level constant.
+See [docs/extract-constant.md](docs/extract-constant.md).
+
 ### Batch
 
 Batch runs several renames and extractions together, with every location referring to the original files.

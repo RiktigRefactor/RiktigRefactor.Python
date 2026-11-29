@@ -1,0 +1,11 @@
+{
+  "refuse": "constant-name-taken",
+  "options": {
+    "name": "LIMIT"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names",
+    "Python §4.2.1 Binding of names"
+  ]
+}

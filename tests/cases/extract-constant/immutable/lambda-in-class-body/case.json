@@ -1,0 +1,10 @@
+{
+  "options": {
+    "name": "GREETING"
+  },
+  "spec": [
+    "Python §6.14 Lambdas",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "A lambda body is a function scope, which does not see the class namespace."
+}

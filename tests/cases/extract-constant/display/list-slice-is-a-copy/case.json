@@ -1,0 +1,10 @@
+{
+  "options": {
+    "name": "LETTERS"
+  },
+  "spec": [
+    "Python §6.2.5.1 List displays",
+    "Python §6.3.2.1 Slicings"
+  ],
+  "notes": "A slice of the shared list is a new list each time, so changing it does not change the constant."
+}

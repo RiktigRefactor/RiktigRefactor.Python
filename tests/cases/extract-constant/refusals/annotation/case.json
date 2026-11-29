@@ -1,0 +1,9 @@
+{
+  "refuse": "literal-position-not-supported",
+  "options": {
+    "name": "INT"
+  },
+  "spec": [
+    "Python §8.11 Annotations"
+  ]
+}

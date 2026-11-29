@@ -1,0 +1,22 @@
+{
+  "refuse": "literal-position-not-supported",
+  "options": {
+    "name": "LIMIT",
+    "additionalOccurrences": [
+      {
+        "file": "main.py",
+        "start": {
+          "line": 4,
+          "column": 23
+        },
+        "end": {
+          "line": 4,
+          "column": 25
+        }
+      }
+    ]
+  },
+  "spec": [
+    "Python §7.11 The import statement"
+  ]
+}

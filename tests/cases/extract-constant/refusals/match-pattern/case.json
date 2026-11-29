@@ -1,0 +1,11 @@
+{
+  "refuse": "literal-position-not-supported",
+  "options": {
+    "name": "QUIT"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.6 The match statement"
+  ],
+  "notes": "A bare name in a pattern is a capture pattern, not a value."
+}

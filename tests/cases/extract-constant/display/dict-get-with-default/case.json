@@ -1,0 +1,9 @@
+{
+  "options": {
+    "name": "TIE_NAMES"
+  },
+  "spec": [
+    "Python §6.2.5.4 Dictionary displays",
+    "Python §6.3.3 Calls"
+  ]
+}

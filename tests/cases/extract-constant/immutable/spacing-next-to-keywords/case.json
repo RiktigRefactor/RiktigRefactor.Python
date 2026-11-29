@@ -1,0 +1,11 @@
+{
+  "options": {
+    "name": "YES"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §2.1.9 Whitespace between tokens",
+    "Python §6.13 Conditional expressions"
+  ],
+  "notes": "A name next to a keyword needs a space that a string literal does not."
+}

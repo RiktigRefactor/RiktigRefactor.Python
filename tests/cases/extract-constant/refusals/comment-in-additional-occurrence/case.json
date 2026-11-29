@@ -1,0 +1,23 @@
+{
+  "refuse": "comment-would-be-lost",
+  "options": {
+    "name": "LETTERS",
+    "additionalOccurrences": [
+      {
+        "file": "main.py",
+        "start": {
+          "line": 6,
+          "column": 12
+        },
+        "end": {
+          "line": 9,
+          "column": 6
+        }
+      }
+    ]
+  },
+  "spec": [
+    "Python §2.1.3 Comments",
+    "Python §6.2.5.4 Dictionary displays"
+  ]
+}

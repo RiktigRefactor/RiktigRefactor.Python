@@ -1,0 +1,24 @@
+{
+  "options": {
+    "name": "KNOWN_SIZES",
+    "additionalOccurrences": [
+      {
+        "file": "main.py",
+        "start": {
+          "line": 5,
+          "column": 20
+        },
+        "end": {
+          "line": 5,
+          "column": 38
+        }
+      }
+    ]
+  },
+  "spec": [
+    "Python §6.2.5.3 Tuple displays",
+    "Python §6.10.2 Membership test operations",
+    "Python §7.11 The import statement"
+  ],
+  "notes": "Module-level code that uses the constant runs after its definition."
+}

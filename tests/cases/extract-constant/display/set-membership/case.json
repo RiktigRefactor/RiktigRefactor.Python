@@ -1,0 +1,22 @@
+{
+  "options": {
+    "name": "VOWELS",
+    "additionalOccurrences": [
+      {
+        "file": "main.py",
+        "start": {
+          "line": 6,
+          "column": 26
+        },
+        "end": {
+          "line": 6,
+          "column": 51
+        }
+      }
+    ]
+  },
+  "spec": [
+    "Python §6.2.5.2 Set displays",
+    "Python §6.10.2 Membership test operations"
+  ]
+}

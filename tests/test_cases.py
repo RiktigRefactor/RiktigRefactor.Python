@@ -20,6 +20,7 @@ import pytest
 from naive import (
     naive_batch,
     naive_convert_to_instance_method,
+    naive_extract_constant,
     naive_extract_iife,
     naive_inline_variable,
     naive_move_to_module_level,
@@ -33,11 +34,13 @@ from program_runner import run_program
 from riktigrefactor import markers
 from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
 from riktigrefactor.convert_to_instance_method import convert_to_instance_method
+from riktigrefactor.extract_constant import extract_constant
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.inline_variable import inline_variable
 from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
     ConvertToInstanceMethodRequest,
+    ExtractConstantRequest,
     ExtractIifeRequest,
     InlineVariableRequest,
     MoveToModuleLevelRequest,
@@ -51,6 +54,7 @@ from riktigrefactor.protocol import (
     UnrollLoopRequest,
     allow_open_class_from_options,
     allowed_dynamic_accesses_from_options,
+    locations_from_json,
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.rename import rename
@@ -124,6 +128,17 @@ REFACTORINGS = {
         ),
         convert_to_instance_method,
         naive_convert_to_instance_method,
+    ),
+    "extract-constant": RefactoringUnderTest(
+        lambda file, selection, options: ExtractConstantRequest(
+            file,
+            selection.start,
+            selection.end,
+            options["name"],
+            locations_from_json(options.get("additionalOccurrences", [])),
+        ),
+        extract_constant,
+        naive_extract_constant,
     ),
 }
 

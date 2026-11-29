@@ -1,0 +1,9 @@
+{
+  "refuse": "invalid-constant-name",
+  "options": {
+    "name": "class"
+  },
+  "spec": [
+    "Python §2.3.1 Keywords"
+  ]
+}

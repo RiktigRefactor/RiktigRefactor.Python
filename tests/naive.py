@@ -13,6 +13,7 @@ from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.protocol import (
     ConvertToInstanceMethodRequest,
+    ExtractConstantRequest,
     ExtractIifeRequest,
     InlineVariableRequest,
     MoveToModuleLevelRequest,
@@ -306,6 +307,20 @@ def naive_convert_to_instance_method(workspace: Workspace, request: ConvertToIns
         lines[class_node.end_lineno : class_node.end_lineno] = ["\n", *method]
         del lines[function.lineno - 1 : function.end_lineno]
     return {file.path: "".join(lines)}
+
+
+def naive_extract_constant(workspace: Workspace, request: ExtractConstantRequest) -> dict[str, str]:
+    """Writes `NAME = <selected text>` as the first line, and the name over the selected and additional text."""
+    file = workspace.file(request.file)
+    selected = (file.offset_of_position(request.start), file.offset_of_position(request.end))
+    spans = [selected] + [
+        (file.offset_of_position(location.start), file.offset_of_position(location.end))
+        for location in request.additional_occurrences
+    ]
+    text = file.text
+    for start, end in sorted(spans, reverse=True):
+        text = text[:start] + request.name + text[end:]
+    return {file.path: f"{request.name} = {file.text[selected[0] : selected[1]]}\n" + text}
 
 
 def naive_batch(workspace: Workspace, actions: list[BatchAction]) -> dict[str, str]:

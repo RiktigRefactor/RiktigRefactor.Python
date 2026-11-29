@@ -12,6 +12,7 @@ from riktigrefactor import markers
 from riktigrefactor.batch import BatchRequestError, BatchResult, BatchStatus, parse_actions, run_batch
 from riktigrefactor.convert_to_instance_method import convert_to_instance_method
 from riktigrefactor.diff import unified_diff
+from riktigrefactor.extract_constant import extract_constant
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.inline_variable import inline_variable
 from riktigrefactor.move_to_module_level import move_to_module_level
@@ -19,8 +20,10 @@ from riktigrefactor.protocol import (
     ALL_DYNAMIC_ACCESSES,
     ConvertToInstanceMethodRequest,
     DynamicAccess,
+    ExtractConstantRequest,
     ExtractIifeRequest,
     InlineVariableRequest,
+    Location,
     MoveToModuleLevelRequest,
     RemoveDeadAssignmentRequest,
     Position,
@@ -149,6 +152,19 @@ def build_argument_parser() -> argparse.ArgumentParser:
     add_common_arguments(extract_command)
     extract_command.add_argument("--range", help="the selection, LINE:COLUMN-LINE:COLUMN; omit it to use markers in the file")
 
+    constant_command = commands.add_parser(
+        "extract-constant", help="move a literal to a new module-level constant, and use its name in its place"
+    )
+    add_common_arguments(constant_command)
+    constant_command.add_argument("--range", help="the literal, LINE:COLUMN-LINE:COLUMN; omit it to use markers in the file")
+    constant_command.add_argument("--name", required=True, help="the name of the new constant")
+    constant_command.add_argument(
+        "--also",
+        action="append",
+        metavar="RANGE",
+        help="another literal in the same file, written the same, to replace with the constant; may be repeated",
+    )
+
     batch_command = commands.add_parser("batch", help="run several refactorings together, from a JSON Lines file")
     batch_command.add_argument("--workspace", default=".", help="the project root directory (default: the current directory)")
     batch_command.add_argument("actions", help="the JSON Lines file of requests, with locations in the original files")
@@ -210,6 +226,12 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
             file, selection_start, arguments.receiver, arguments.allow_open_class, arguments.selection_pattern
         )
         result = convert_to_instance_method(convert_request, workspace)
+    elif arguments.command == "extract-constant":
+        also = tuple(Location(file, *_parse_range(text)) for text in arguments.also or ())
+        constant_request = ExtractConstantRequest(
+            file, selection_start, selection_end, arguments.name, also, arguments.selection_pattern
+        )
+        result = extract_constant(constant_request, workspace)
     elif arguments.command == "extract-iife":
         extract_request = ExtractIifeRequest(file, selection_start, selection_end, arguments.selection_pattern)
         result = extract_iife(extract_request, workspace)

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "name": "KNOWN_SIZES"
+  },
+  "spec": [
+    "Python §6.2.5.3 Tuple displays",
+    "Python §8.7 Function definitions"
+  ]
+}

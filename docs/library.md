@@ -12,6 +12,7 @@ extracted = extract_iife(ExtractIifeRequest("src/order.py", Position(12, 19), Po
 
 The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAssignmentRequest`, `InlineVariableRequest`, and `UnrollLoopRequest`, each with the function of the matching module, such as `riktigrefactor.inline_variable.inline_variable`.
 `ConvertToInstanceMethodRequest` takes a cursor, the `receiver`, and `allow_open_class`.
+`ExtractConstantRequest` takes a range, the `name`, and `additional_occurrences`, a tuple of `Location`s.
 
 Every request also takes `selection_pattern`, which makes the refactoring refuse a location that holds [something else](command-line.md#checking-the-location).
 

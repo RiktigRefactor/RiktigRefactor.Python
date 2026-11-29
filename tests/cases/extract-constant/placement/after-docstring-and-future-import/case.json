@@ -1,0 +1,11 @@
+{
+  "options": {
+    "name": "MINIMUM"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.11.1 Future statements",
+    "Python §6.6 Unary arithmetic and bitwise operations"
+  ],
+  "notes": "The constant goes after the docstring and imports: a future statement must come first, and a docstring must be the first statement."
+}

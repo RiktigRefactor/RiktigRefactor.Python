@@ -1,0 +1,10 @@
+{
+  "refuse": "mutable-literal-may-escape",
+  "options": {
+    "name": "COUNTS"
+  },
+  "spec": [
+    "Python §7.2.1 Augmented assignment statements",
+    "Python §6.3.2 Subscriptions and slicings"
+  ]
+}

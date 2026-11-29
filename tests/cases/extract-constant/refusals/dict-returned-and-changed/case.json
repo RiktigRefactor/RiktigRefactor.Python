@@ -1,0 +1,12 @@
+{
+  "refuse": "mutable-literal-may-escape",
+  "options": {
+    "name": "DEFAULTS"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.5.4 Dictionary displays",
+    "Python §6.2.3.1 Literals and object identity"
+  ],
+  "notes": "Each evaluation of a display makes a new dict; a constant is one dict that every caller would share."
+}

@@ -1,0 +1,9 @@
+{
+  "refuse": "not-a-literal",
+  "options": {
+    "name": "GREETING"
+  },
+  "spec": [
+    "Python §6.7 Binary arithmetic operations"
+  ]
+}

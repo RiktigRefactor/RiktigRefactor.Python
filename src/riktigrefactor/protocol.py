@@ -276,6 +276,47 @@ class ConvertToInstanceMethodRequest:
         }
 
 
+@dataclass(frozen=True)
+class ExtractConstantRequest:
+    file: str
+    start: Position
+    end: Position
+    name: str
+    additional_occurrences: tuple[Location, ...] = ()
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {"name": self.name}
+        if self.additional_occurrences:
+            options["additionalOccurrences"] = [location.to_json() for location in self.additional_occurrences]
+        return {
+            "refactoring": "extract-constant",
+            "workspace": workspace,
+            "location": Location(self.file, self.start, self.end, self.selection_pattern).to_json(),
+            "options": options,
+        }
+
+
+def locations_from_json(values: Any) -> tuple[Location, ...]:
+    """Reads a list of protocol locations; raises `ValueError` for anything else."""
+    if not isinstance(values, list):
+        raise ValueError("a list of locations is expected.")
+    locations = []
+    for value in values:
+        try:
+            pattern = value.get("selectionPattern")
+            if pattern is not None and not isinstance(pattern, str):
+                raise TypeError
+            start = Position(int(value["start"]["line"]), int(value["start"]["column"]))
+            end = Position(int(value["end"]["line"]), int(value["end"]["column"]))
+            if not isinstance(value["file"], str):
+                raise TypeError
+            locations.append(Location(value["file"], start, end, pattern))
+        except (AttributeError, KeyError, TypeError, ValueError) as error:
+            raise ValueError(f"{value!r} is not a location with file, start, and end.") from error
+    return tuple(locations)
+
+
 class RefusalError(Exception):
     """Raised anywhere inside a refactoring to refuse; `returning_refusals` turns it into a `Refused` result."""
 

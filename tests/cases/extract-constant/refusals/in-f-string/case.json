@@ -1,0 +1,12 @@
+{
+  "refuse": "literal-position-not-supported",
+  "options": {
+    "name": "AB"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §2.5.7 f-strings",
+    "Python feature: f-string = specifier"
+  ],
+  "notes": "The = specifier shows the source text of the expression."
+}

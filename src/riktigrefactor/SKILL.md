@@ -21,6 +21,7 @@ Its output is guaranteed to preserve behavior (unless you pass an `--allow-...` 
 | `replace-parameter-with-value` | cursor on the parameter | Drops a parameter that every call passes the same literal, and assigns the literal in the body. |
 | `unroll-loop` | cursor on `for` | Replaces a small `for` over `range(...)` or a tuple of literals with a copy of its body per value. |
 | `convert-to-instance-method --receiver NAME` | cursor on the function | Makes a module-level function a method of the class whose `self` every call passes as `NAME`. |
+| `extract-constant --name NAME [--also RANGE]...` | range | Moves a literal to a new module-level constant; `--also` replaces more copies of it in the same file. |
 
 ## Locations
 

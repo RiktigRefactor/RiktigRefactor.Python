@@ -1,0 +1,10 @@
+{
+  "refuse": "constant-name-taken",
+  "options": {
+    "name": "len"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.5 Builtins and restricted execution"
+  ]
+}

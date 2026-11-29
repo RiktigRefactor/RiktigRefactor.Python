@@ -86,6 +86,13 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - The module loses the function's name and the class gains it; code outside the workspace, `sys.modules`, `importlib`, `inspect`, and `gc` are not followed.
 - Any use of `type`, `dir`, `vars`, `.__class__`, `.__func__`, or `.__dict__` anywhere in the workspace is refused, even where it cannot reach the class.
 
+## Extract Constant
+
+- Only the occurrences the caller gives are replaced, and only in the file that gets the constant.
+- That a constant is the same object as the literal it replaces relies on CPython making one object of equal literals in a file; the language does not promise it.
+- Code outside the workspace sees a new attribute of the module, and code that runs a function of the module with other globals (such as `types.FunctionType(f.__code__, {})`) would not find the constant.
+- With no imports at the top of the module, the constant goes above the first statement, under any comments above that statement.
+
 ## Batch
 
 - Renames are applied first, and verified together on the original files; then each Extract IIFE runs again, in file and position order, on the result of the edits before it, with all its checks and its own verification.
