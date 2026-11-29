@@ -7,7 +7,7 @@ Every `file` is relative to the workspace root and uses "/" as the separator.
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import wraps
-from typing import Any
+from typing import Any, ClassVar
 
 
 class RefusalCodes:
@@ -158,6 +158,27 @@ class ExtractIifeRequest:
             "location": Location(self.file, self.start, self.end).to_json(),
             "options": {},
         }
+
+
+@dataclass(frozen=True)
+class CursorRequest:
+    """A request that is only a refactoring and a cursor."""
+
+    file: str
+    position: Position
+    refactoring: ClassVar[str]
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        return {
+            "refactoring": self.refactoring,
+            "workspace": workspace,
+            "location": Location(self.file, self.position, self.position).to_json(),
+            "options": {},
+        }
+
+
+class MoveToModuleLevelRequest(CursorRequest):
+    refactoring = "move-to-module-level"
 
 
 class RefusalError(Exception):

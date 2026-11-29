@@ -12,7 +12,7 @@ It uses only the Python standard library: `ast` for syntax and `symtable` for sc
 
 ## What it can do
 
-The tool has these refactorings:
+The tool has these refactorings, and Batch to run Rename and Extract IIFE together:
 
 ### Rename
 
@@ -71,6 +71,11 @@ def step(a, b):
 An expression becomes `(lambda subtotal, shipping: subtotal + shipping)(subtotal, shipping)`.
 
 See more details in [docs/extract-iife.md](docs/extract-iife.md).
+
+### Move to module level
+
+Moves a nested function that captures nothing, such as one made by Extract IIFE, out to module level.
+See [docs/move-to-module-level.md](docs/move-to-module-level.md).
 
 ### Batch
 

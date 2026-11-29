@@ -1,0 +1,8 @@
+{
+  "refuse": "module-name-taken",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §4.2.2 Resolution of names"
+  ]
+}

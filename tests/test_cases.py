@@ -17,12 +17,20 @@ from typing import Any
 
 import pytest
 
-from naive import naive_batch, naive_extract_iife, naive_rename
+from naive import naive_batch, naive_extract_iife, naive_move_to_module_level, naive_rename
 from program_runner import run_program
 from riktigrefactor import markers
 from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
 from riktigrefactor.extract_iife import extract_iife
-from riktigrefactor.protocol import ExtractIifeRequest, Refused, RenameRequest, Result, Success
+from riktigrefactor.move_to_module_level import move_to_module_level
+from riktigrefactor.protocol import (
+    ExtractIifeRequest,
+    MoveToModuleLevelRequest,
+    Refused,
+    RenameRequest,
+    Result,
+    Success,
+)
 from riktigrefactor.rename import rename
 from riktigrefactor.workspace import Workspace
 
@@ -50,6 +58,11 @@ REFACTORINGS = {
         lambda file, selection, options: ExtractIifeRequest(file, selection.start, selection.end),
         extract_iife,
         naive_extract_iife,
+    ),
+    "move-to-module-level": RefactoringUnderTest(
+        lambda file, selection, options: MoveToModuleLevelRequest(file, selection.start),
+        move_to_module_level,
+        naive_move_to_module_level,
     ),
 }
 

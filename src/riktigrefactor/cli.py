@@ -11,8 +11,10 @@ from riktigrefactor import markers
 from riktigrefactor.batch import BatchRequestError, BatchResult, BatchStatus, parse_actions, run_batch
 from riktigrefactor.diff import unified_diff
 from riktigrefactor.extract_iife import extract_iife
+from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
+    MoveToModuleLevelRequest,
     Position,
     RefusalError,
     RenameRequest,
@@ -29,6 +31,11 @@ EXIT_ERROR = 2
 
 _POSITION = re.compile(r"^(\d+):(\d+)$")
 _RANGE = re.compile(r"^(\d+):(\d+)-(\d+):(\d+)$")
+
+
+_CURSOR_REFACTORINGS = {
+    "move-to-module-level": (MoveToModuleLevelRequest, move_to_module_level),
+}
 
 
 class UsageError(Exception):
@@ -73,6 +80,8 @@ def build_argument_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="rename even if eval, getattr, locals(), or the like may use the name by its spelling; this can change behavior",
     )
+
+    add_cursor_command("move-to-module-level", "move a nested function that captures nothing to module level")
 
     extract_command = commands.add_parser("extract-iife", help="wrap a selection in an immediately-invoked function")
     add_common_arguments(extract_command)
@@ -125,6 +134,9 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     elif arguments.command == "extract-iife":
         extract_request = ExtractIifeRequest(file, selection_start, selection_end)
         result = extract_iife(extract_request, workspace)
+    else:
+        request_class, refactoring = _CURSOR_REFACTORINGS[arguments.command]
+        result = refactoring(request_class(file, selection_start), workspace)
     return original, workspace, result
 
 

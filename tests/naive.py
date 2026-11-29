@@ -11,7 +11,15 @@ import tokenize
 
 from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
-from riktigrefactor.protocol import ExtractIifeRequest, Position, RefusalError, RenameRequest, Success, TextEdit
+from riktigrefactor.protocol import (
+    ExtractIifeRequest,
+    MoveToModuleLevelRequest,
+    Position,
+    RefusalError,
+    RenameRequest,
+    Success,
+    TextEdit,
+)
 from riktigrefactor.rename import plan_rename
 from riktigrefactor.workspace import Workspace
 
@@ -92,6 +100,23 @@ def naive_extract_iife(workspace: Workspace, request: ExtractIifeRequest) -> dic
     body = first + "".join("\n" + ("    " + line if line.strip() else line) for line in rest)
     replacement = f"def _extracted1({arguments}):\n{prefix}    {body}\n{prefix}_extracted1({arguments})"
     return {path: text[: selection.start] + replacement + text[selection.end :]}
+
+
+def naive_move_to_module_level(workspace: Workspace, request: MoveToModuleLevelRequest) -> dict[str, str]:
+    """Moves the nested function at the cursor to the end of the module, dedented, checking nothing."""
+    file = workspace.file(request.file)
+    function = next(
+        node
+        for node in ast.walk(file.tree)
+        if isinstance(node, ast.FunctionDef) and node.lineno == request.position.line
+    )
+    lines = file.text.splitlines(keepends=True)
+    body = lines[function.lineno - 1 : function.end_lineno]
+    moved = "".join(line[function.col_offset :] for line in body)
+    remaining = lines[: function.lineno - 1] + lines[function.end_lineno :]
+    first_statement_after_imports = next(n for n in file.tree.body if not isinstance(n, (ast.Import, ast.ImportFrom)))
+    insert_at = first_statement_after_imports.lineno - 1
+    return {file.path: "".join(remaining[:insert_at]) + moved + "".join(remaining[insert_at:])}
 
 
 def naive_batch(workspace: Workspace, actions: list[BatchAction]) -> dict[str, str]:

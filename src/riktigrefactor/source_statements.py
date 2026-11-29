@@ -38,6 +38,21 @@ def statement_fills_its_lines(file: SourceFile, statement: ast.stmt) -> bool:
     return file.text[line_start:start].strip() == "" and is_trivia(file.text[end:line_end])
 
 
+def newline_of(text: str) -> str:
+    if "\r\n" in text:
+        return "\r\n"
+    return "\n"
+
+
+def lines_of_statement(file: SourceFile, statement: ast.stmt) -> tuple[int, int]:
+    """The offsets of the whole lines of a statement, including its last line ending."""
+    first_line = file.position_of_offset(statement_start(file, statement)).line
+    last_line = file.position_of_offset(file.end_offset(statement)).line
+    if last_line < file.line_count:
+        return file.line_start_offset(first_line), file.line_start_offset(last_line + 1)
+    return file.line_start_offset(first_line), len(file.text)
+
+
 def string_continuation_lines(text: str) -> set[int]:
     """1-based numbers of lines that begin inside a string token (their text must not be re-indented)."""
     lines: set[int] = set()
