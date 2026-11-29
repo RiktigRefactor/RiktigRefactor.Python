@@ -39,11 +39,13 @@ def inline_variable(request: InlineVariableRequest, workspace: Workspace) -> Res
     code = InlineVariableCodes.NOT_ASSIGNED_ONCE
     variable = local_variable_at(workspace, request.file, request.position, code)
     statement, assigned, uses = _only_assignment_and_uses(variable)
-    _check_value(variable, statement.value, assigned, uses)
+    replaces_a_whole_value = _is_only_use_evaluated_first_in_next_statement(variable, statement, uses)
+    if not replaces_a_whole_value:
+        _check_value(variable, statement.value, assigned, uses)
     _check_uses_follow_the_assignment(variable, statement, uses)
     edits = [edit_removing_statement(variable, statement, code)]
     for use in uses:
-        replacement = _value_text_for(variable, statement.value, use)
+        replacement = _value_text_for(variable, statement.value, use, replaces_a_whole_value)
         edits.append(workspace.edit(use.file, use.start_offset, use.end_offset, replacement))
     edits.sort(key=lambda edit: (edit.start.line, edit.start.column))
     verify_edits(workspace, edits, edited_regions_are_rewritten=True)
@@ -66,6 +68,23 @@ def _only_assignment_and_uses(variable: LocalVariableAtCursor) -> tuple[ast.Assi
         InlineVariableCodes.NOT_ASSIGNED_ONCE,
         "The variable is not bound exactly once, by `name = value`, with every other use a plain read.",
     )
+
+
+def _is_only_use_evaluated_first_in_next_statement(
+    variable: LocalVariableAtCursor, statement: ast.Assign, uses: list[Occurrence]
+) -> bool:
+    """Whether the use is all of `return name` or the value of `other = name`, so nothing runs in between."""
+    if len(uses) != 1:
+        return False
+    block = block_containing(variable, statement)
+    following = block[block.index(statement) + 1 :][:1]
+    for next_statement in following:
+        if isinstance(next_statement, ast.Return):
+            return next_statement.value is uses[0].node
+        if isinstance(next_statement, ast.Assign):
+            targets_are_plain_names = all(isinstance(target, ast.Name) for target in next_statement.targets)
+            return targets_are_plain_names and next_statement.value is uses[0].node
+    return False
 
 
 def _is_constant(value: ast.expr) -> bool:
@@ -93,7 +112,8 @@ def _check_value(
     raise RefusalError(
         InlineVariableCodes.VALUE_NOT_INLINABLE,
         "The value is not a constant, or a parameter that is never rebound and is used only in the same scope, so "
-        "evaluating it at each use might differ.",
+        "evaluating it at each use might differ. Any value can be inlined into a single use that is all of "
+        "`return name` or `other = name` in the very next statement.",
         variable.file.location_of_node(value),
     )
 
@@ -122,13 +142,18 @@ def _check_uses_follow_the_assignment(
             node = variable.context.parents.of(file, node)
 
 
-def _value_text_for(variable: LocalVariableAtCursor, value: ast.expr, use: Occurrence) -> str:
+def _value_text_for(
+    variable: LocalVariableAtCursor, value: ast.expr, use: Occurrence, replaces_a_whole_value: bool
+) -> str:
     file = variable.file
     text = file.text[file.start_offset(value) : file.end_offset(value)]
     is_atom = isinstance(value, (ast.Name, ast.Constant))
     is_number = isinstance(value, ast.Constant) and type(value.value) in (int, float, complex)
     is_attribute_base = isinstance(variable.context.parents.of(file, use.node), ast.Attribute)
     spans_lines = "\n" in text or "\r" in text
+    needs_parentheses_even_as_a_whole_value = isinstance(value, (ast.NamedExpr, ast.Yield, ast.YieldFrom))
+    if replaces_a_whole_value and not spans_lines and not needs_parentheses_even_as_a_whole_value:
+        return text
     if (is_atom and not spans_lines and not (is_number and is_attribute_base)) or is_fully_parenthesized(text):
         return text
     return f"({text})"

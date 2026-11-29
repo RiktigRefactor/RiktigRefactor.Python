@@ -1,0 +1,7 @@
+{
+  "refuse": "value-not-inlinable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.16 Evaluation order"
+  ]
+}
