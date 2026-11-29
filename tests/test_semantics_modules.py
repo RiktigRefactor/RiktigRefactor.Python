@@ -2,6 +2,7 @@
 
 import pytest
 
+from inline_approval import verify_inline
 from riktigrefactor.semantics import OccurrenceRole as Role
 from riktigrefactor.semantics import SymbolKind
 from semantics_helpers import (
@@ -236,6 +237,15 @@ def test_positional_only_parameter_is_not_matched_by_keyword():
 
 
 def test_dynamic_name_uses_are_reported():
+    """
+    dunder-all
+    dunder-dict
+    dynamic-builtin eval
+    dynamic-builtin getattr
+    dynamic-builtin globals
+    keyword-unpacking-call f
+    star-import lib
+    """
     bindings = analyze_sources(
         lib="x = 1\n",
         main="""
@@ -248,14 +258,8 @@ def test_dynamic_name_uses_are_reported():
         print(globals().__class__.__dict__)
         """,
     )
-    kinds = sorted((use.kind, use.detail) for use in bindings.dynamic_name_uses())
-    assert ("star-import", "lib") in kinds
-    assert ("dunder-all", "") in kinds
-    assert ("dynamic-builtin", "eval") in kinds
-    assert ("dynamic-builtin", "getattr") in kinds
-    assert ("dynamic-builtin", "globals") in kinds
-    assert ("keyword-unpacking-call", "f") in kinds
-    assert ("dunder-dict", "") in kinds
+    uses = sorted((use.kind, use.detail) for use in bindings.dynamic_name_uses())
+    verify_inline("\n".join(f"{kind} {detail}".rstrip() for kind, detail in uses))
 
 
 def test_occurrences_with_origin_collects_references_through_aliases():

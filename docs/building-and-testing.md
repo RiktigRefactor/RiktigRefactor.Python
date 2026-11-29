@@ -7,11 +7,18 @@ Mise provides Python and creates a virtual environment in `.venv`, so nothing el
 ./build-and-test
 ```
 
-`build-and-test` installs the package and pytest into the virtual environment and runs every test; `build-and-test.cmd` does the same on Windows through Git for Windows' Bash.
+`build-and-test` installs the package, pytest, and ApprovalTests into the virtual environment and runs every test; `build-and-test.cmd` does the same on Windows through Git for Windows' Bash.
 Without Mise, in a virtual environment: `python -m pip install -e ".[dev]"` and `python -m pytest`.
 
 The tool needs Python 3.13 or later and has no run-time dependencies: it uses only `ast` and `symtable` from the standard library.
 Tests run the programs of the test cases with the same interpreter that runs pytest.
+
+## Inline approvals
+
+Some tests compare multi-line output with [ApprovalTests](https://github.com/approvals/ApprovalTests.Python) inline approvals: the test's docstring is the approved text, and the test calls `verify_inline` from `tests/inline_approval.py`.
+For a new test, start with an empty docstring (the opening and closing quotes on separate lines), run it, read the received text, and approve it only if it is correct.
+A test can have only one approval, so parametrized tests keep plain asserts.
+The test cases below do not use ApprovalTests; their format is the specification's.
 
 ## Test cases
 

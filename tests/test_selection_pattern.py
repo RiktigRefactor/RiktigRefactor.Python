@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from inline_approval import verify_inline
 from riktigrefactor import cli
 from riktigrefactor.batch import BatchRequestError, parse_actions, run_batch
 from riktigrefactor.extract_iife import extract_iife
@@ -53,11 +54,14 @@ def test_a_cursor_refuses_a_pattern_for_something_else(pattern):
 
 
 def test_a_group_tells_occurrences_apart():
+    """
+    The selectionPattern '(count) = 0' does not describe the location. The text at the location is 'count'. It matches at 2:5-2:10.
+    """
     text = "def f():\n    count = 0\n    return count\n"
     assert refusal_code_and_message("(count) = 0", Position(2, 5), Position(2, 5), text)[0] is None
     code, message = refusal_code_and_message("(count) = 0", Position(3, 12), Position(3, 12), text)
     assert code == "selection-pattern-mismatch"
-    assert "2:5-2:10" in message
+    verify_inline(message)
 
 
 @pytest.mark.parametrize("line_break", ["\n", "\r\n", "\r"])
@@ -68,16 +72,20 @@ def test_dot_matches_line_breaks_which_are_matched_as_newline(line_break):
 
 
 def test_a_range_pattern_must_match_the_whole_selection():
+    """
+    The selectionPattern 'a \\\\+' does not describe the location. The text at the location is 'a +\\n            b + count + other'. It matches at 4:13-4:16.
+    """
     code, message = refusal_code_and_message("a \\+", *RANGE_OF_SUM)
     assert code == "selection-pattern-mismatch"
-    assert "'a +\\n            b + count + other'" in message
+    verify_inline(message)
 
 
 def test_a_mismatch_lists_where_the_pattern_matches():
+    """
+    The selectionPattern 'other' does not describe the location. The text at the location is 'count'. It matches at 3:5-3:10, 5:25-5:30.
+    """
     code, message = refusal_code_and_message("other", *CURSOR_ON_COUNT)
-    assert "'count'" in message
-    assert "3:5-3:10" in message
-    assert "5:25-5:30" in message
+    verify_inline(message)
 
 
 @pytest.mark.parametrize("pattern", ["(count", "(co)(unt)"])

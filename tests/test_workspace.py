@@ -1,5 +1,6 @@
 import pytest
 
+from inline_approval import verify_inline
 from riktigrefactor.protocol import Position, RefusalError, TextEdit
 from riktigrefactor.workspace import Workspace, module_name_for_path
 
@@ -13,6 +14,11 @@ def make_workspace(tmp_path, files: dict[str, str | bytes]) -> Workspace:
 
 
 def test_load_finds_python_files_and_skips_environments_and_hidden_directories(tmp_path):
+    """
+    app.py
+    pkg/__init__.py
+    pkg/mod.py
+    """
     workspace = make_workspace(
         tmp_path,
         {
@@ -27,17 +33,29 @@ def test_load_finds_python_files_and_skips_environments_and_hidden_directories(t
             "notes.txt": "not python",
         },
     )
-    assert sorted(workspace.files) == ["app.py", "pkg/__init__.py", "pkg/mod.py"]
+    verify_inline("\n".join(sorted(workspace.files)))
 
 
 def test_module_names_support_packages_and_src_layout():
-    assert module_name_for_path("app.py") == ("app", False)
-    assert module_name_for_path("pkg/__init__.py") == ("pkg", True)
-    assert module_name_for_path("pkg/sub/mod.py") == ("pkg.sub.mod", False)
-    assert module_name_for_path("src/pkg/mod.py") == ("pkg.mod", False)
-    assert module_name_for_path("src/pkg/__init__.py") == ("pkg", True)
-    assert module_name_for_path("my-dir/mod.py") == (None, False)
-    assert module_name_for_path("__init__.py") == (None, True)
+    """
+    app.py -> ('app', False)
+    pkg/__init__.py -> ('pkg', True)
+    pkg/sub/mod.py -> ('pkg.sub.mod', False)
+    src/pkg/mod.py -> ('pkg.mod', False)
+    src/pkg/__init__.py -> ('pkg', True)
+    my-dir/mod.py -> (None, False)
+    __init__.py -> (None, True)
+    """
+    paths = [
+        "app.py",
+        "pkg/__init__.py",
+        "pkg/sub/mod.py",
+        "src/pkg/mod.py",
+        "src/pkg/__init__.py",
+        "my-dir/mod.py",
+        "__init__.py",
+    ]
+    verify_inline("\n".join(f"{path} -> {module_name_for_path(path)}" for path in paths))
 
 
 def test_file_that_does_not_parse_is_refused_with_its_location(tmp_path):

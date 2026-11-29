@@ -1,5 +1,6 @@
 import json
 
+from inline_approval import verify_inline
 from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
 from riktigrefactor.cli import build_argument_parser
 from riktigrefactor.protocol import Position, Refused, RenameRequest
@@ -41,6 +42,19 @@ def test_command_line_has_the_flag():
 
 
 def test_batch_renames_the_attribute_of_an_open_class(tmp_path):
+    """
+    class C:
+        def __init__(self):
+            self.y = 1
+
+
+    class D:
+        def __init__(self):
+            self.x = 2
+
+
+    classes = [C]
+    """
     workspace = _workspace_with_an_escaping_class(tmp_path)
     request = RenameRequest("main.py", Position(3, 14), "y", allow_open_class=True)
     action = json.dumps(request.to_json(workspace.root_text))
@@ -49,4 +63,4 @@ def test_batch_renames_the_attribute_of_an_open_class(tmp_path):
 
     assert result.status == BatchStatus.SUCCESS, result.to_json()
     new_text = workspace.apply_edits(result.edits)["main.py"]
-    assert new_text == _PROGRAM_WITH_AN_ESCAPING_CLASS.replace("self.x = 1", "self.y = 1")
+    verify_inline(new_text)

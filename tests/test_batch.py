@@ -4,6 +4,7 @@ import json
 import pytest
 
 import riktigrefactor.batch as batch
+from inline_approval import verify_inline
 from riktigrefactor.batch import BatchRequestError, BatchStatus, parse_actions, run_batch
 from riktigrefactor.protocol import Reason, Refused, Success
 from riktigrefactor.workspace import Workspace
@@ -45,17 +46,33 @@ def codes(result):
 
 
 def test_renames_to_one_name_in_different_scopes_do_not_conflict():
+    """
+    def f(n, b):
+        return n - b
+
+
+    def g(n, y):
+        return n * y
+    """
     workspace, result = run([rename(1, 7, "n"), rename(5, 7, "n")])
     assert result.status == BatchStatus.SUCCESS
-    assert new_text(workspace, result) == PROGRAM.replace("a", "n", 1).replace("return a", "return n").replace("x", "n")
+    verify_inline(new_text(workspace, result))
 
 
 def test_renames_to_one_name_in_one_scope_conflict_and_name_the_other_line():
+    """
+    def f(c, b):
+        return c - b
+
+
+    def g(x, y):
+        return x * y
+    """
     workspace, result = run([rename(1, 7, "c"), rename(1, 10, "c")], best_effort=True)
     assert codes(result) == ["success", "batch-semantic-conflict"]
     assert result.actions[1].conflicts_with == (1,)
     assert result.status == BatchStatus.PARTIAL
-    assert new_text(workspace, result) == PROGRAM.replace("(a, b)", "(c, b)").replace("a - b", "c - b")
+    verify_inline(new_text(workspace, result))
 
 
 def test_atomic_batch_with_a_conflict_has_no_edits_but_reports_each_action():
@@ -72,9 +89,17 @@ def test_a_lone_rename_that_collides_keeps_its_own_refusal():
 
 
 def test_a_swap_with_an_unrelated_collision_still_succeeds():
+    """
+    def f(b, a):
+        return b - a
+
+
+    def g(x, y):
+        return x * y
+    """
     workspace, result = run([rename(1, 7, "b"), rename(1, 10, "a"), rename(5, 7, "y")], best_effort=True)
     assert codes(result) == ["success", "success", "binding-would-change"]
-    assert "def f(b, a):\n    return b - a\n" in new_text(workspace, result)
+    verify_inline(new_text(workspace, result))
 
 
 def test_an_action_refused_alone_keeps_its_own_code():
@@ -89,9 +114,17 @@ def test_overlapping_actions_refuse_the_later_one():
 
 
 def test_a_rename_inside_an_extraction_is_used_by_it():
+    """
+    def f(first, b):
+        return (lambda first, b: first - b)(first, b)
+
+
+    def g(x, y):
+        return x * y
+    """
     workspace, result = run([rename(1, 7, "first"), extract((2, 12), (2, 17))])
     assert result.status == BatchStatus.SUCCESS
-    assert "    return (lambda first, b: first - b)(first, b)\n" in new_text(workspace, result)
+    verify_inline(new_text(workspace, result))
     rename_result, extract_result = (action.result for action in result.actions)
     assert all(edit.start.line == 1 for edit in rename_result.edits)
     assert len(extract_result.edits) == 1
@@ -128,15 +161,77 @@ def test_an_unknown_refactoring_is_not_implemented():
 
 
 def test_json_has_one_result_per_line_with_its_line_number():
+    """
+    {
+      "status": "refused",
+      "edits": [],
+      "warnings": [],
+      "results": [
+        {
+          "line": 1,
+          "refactoring": "rename",
+          "status": "success",
+          "edits": [
+            {
+              "file": "main.py",
+              "start": {
+                "line": 1,
+                "column": 7
+              },
+              "end": {
+                "line": 1,
+                "column": 8
+              },
+              "newText": "c"
+            },
+            {
+              "file": "main.py",
+              "start": {
+                "line": 2,
+                "column": 12
+              },
+              "end": {
+                "line": 2,
+                "column": 13
+              },
+              "newText": "c"
+            }
+          ],
+          "warnings": []
+        },
+        {
+          "line": 3,
+          "refactoring": "rename",
+          "status": "refused",
+          "reasons": [
+            {
+              "code": "batch-semantic-conflict",
+              "message": "Together with line 1, the rename would change what a name refers to: main.py does not compile after the edits: duplicate parameter 'c' in function definition (main.py, line 1)",
+              "location": {
+                "file": "main.py",
+                "start": {
+                  "line": 1,
+                  "column": 10
+                },
+                "end": {
+                  "line": 1,
+                  "column": 10
+                }
+              }
+            }
+          ],
+          "conflictsWith": [
+            1
+          ]
+        }
+      ]
+    }
+    """
     workspace = Workspace.from_texts("/project", {"main.py": PROGRAM})
     text = json.dumps(rename(1, 7, "c")) + "\n\n" + json.dumps(rename(1, 10, "c")) + "\n"
     printed = run_batch(parse_actions(text), workspace).to_json()
-    assert printed["status"] == "refused"
-    assert printed["edits"] == []
-    assert [action["line"] for action in printed["results"]] == [1, 3]
-    assert printed["results"][1]["conflictsWith"] == [1]
-    assert printed["results"][1]["reasons"][0]["code"] == "batch-semantic-conflict"
-    assert "workspaceRoot" not in printed["results"][0]
+    del printed["workspaceRoot"]  # platform-specific
+    verify_inline(json.dumps(printed, indent=2))
 
 
 @pytest.mark.parametrize(
