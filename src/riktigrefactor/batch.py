@@ -150,10 +150,10 @@ def _action_from_json(line: int, request_json: Any, workspace: Workspace | None)
         new_name = options.get("newName")
         if not isinstance(new_name, str):
             raise fail("a rename needs the option \"newName\".")
-        allow_locals_access = options.get("allowLocalsAccess", False)
-        if not isinstance(allow_locals_access, bool):
-            raise fail("the option \"allowLocalsAccess\" is true or false.")
-        return BatchAction(line, refactoring, RenameRequest(location["file"], start, new_name, allow_locals_access))
+        allow_dynamic_access = options.get("allowDynamicAccess", False)
+        if not isinstance(allow_dynamic_access, bool):
+            raise fail("the option \"allowDynamicAccess\" is true or false.")
+        return BatchAction(line, refactoring, RenameRequest(location["file"], start, new_name, allow_dynamic_access))
     return BatchAction(line, refactoring, ExtractIifeRequest(location["file"], start, end))
 
 

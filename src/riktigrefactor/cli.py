@@ -65,9 +65,9 @@ def build_argument_parser() -> argparse.ArgumentParser:
     rename_command.add_argument("--at", help="the cursor, LINE:COLUMN; omit it to use a marker in the file")
     rename_command.add_argument("--new-name", required=True)
     rename_command.add_argument(
-        "--allow-locals-access",
+        "--allow-dynamic-access",
         action="store_true",
-        help="rename even if locals(), vars(), dir(), or a frame's f_locals may see the name; this can change behavior",
+        help="rename even if eval, getattr, locals(), or the like may use the name by its spelling; this can change behavior",
     )
 
     extract_command = commands.add_parser("extract-iife", help="wrap a selection in an immediately-invoked function")
@@ -115,7 +115,7 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
             raise UsageError("--file is required with --at or --range.")
         file = original.file(arguments.file).path
     if arguments.command == "rename":
-        request = RenameRequest(file, selection_start, arguments.new_name, arguments.allow_locals_access)
+        request = RenameRequest(file, selection_start, arguments.new_name, arguments.allow_dynamic_access)
         result = rename(request, workspace)
     else:
         extract_request = ExtractIifeRequest(file, selection_start, selection_end)

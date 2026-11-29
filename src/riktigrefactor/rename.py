@@ -59,7 +59,7 @@ class RenameRefusalCodes:
 
 
 STRING_MATCHES_NAME_WARNING = "string-matches-name"
-LOCALS_ACCESS_WARNING = "locals-access"
+DYNAMIC_ACCESS_WARNING = "dynamic-access"
 
 _SCOPE_BASED_DYNAMIC_BUILTINS = {"eval", "exec", "compile"}
 _LOCALS_BUILTINS = {"locals", "vars", "dir"}
@@ -145,9 +145,11 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
         return RenamePlan((), {}, ())
 
     _refuse_ambiguous_class_lookups(context, symbols)
-    _refuse_dynamic_access(context, symbols, new_name, request.allow_locals_access)
+    if not request.allow_dynamic_access:
+        _refuse_dynamic_access(context, symbols, new_name)
     _refuse_submodule_name_clash(context, symbols, new_name)
-    _refuse_main_module_reach(context, symbols)
+    if not request.allow_dynamic_access:
+        _refuse_main_module_reach(context, symbols)
     _refuse_string_annotations(context, symbols, new_name)
     for symbol in symbols:
         _check_parameter(context, symbol)
@@ -160,8 +162,8 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     string_edits = _dunder_all_edits(context, symbols, new_name)
     edits.extend(string_edits.edits)
     warnings = _string_warnings(context, symbols, string_edits.updated_spans)
-    if request.allow_locals_access:
-        warnings.extend(_locals_access_warnings(context, symbols))
+    if request.allow_dynamic_access:
+        warnings.extend(_dynamic_access_warnings(context, symbols, new_name))
     renamed_symbols = {symbol: new_name for symbol in symbols}
     return RenamePlan(tuple(sorted(edits, key=_edit_order)), renamed_symbols, tuple(warnings))
 
@@ -330,9 +332,9 @@ def _refuse_ambiguous_class_lookups(context: _Context, symbols: set[Symbol]) -> 
 
 
 def _find_dynamic_access(
-    context: _Context, symbols: Iterable[Symbol], new_name: str | None = None, allow_locals_access: bool = False
-) -> tuple[str, Location | None] | None:
-    """Returns a description (and where) of code that may use one of the symbols by its spelling, or None.
+    context: _Context, symbols: Iterable[Symbol], new_name: str | None = None
+) -> Iterator[tuple[str, Location | None]]:
+    """Yields a description (and where) of each code that may use one of the symbols by its spelling.
 
     `new_name` is also looked for in the strings that are given to the runtime: after the rename, those would
     find something else.
@@ -344,26 +346,19 @@ def _find_dynamic_access(
         file = context.file(use.file)
         if use.kind == "star-import":
             if global_symbols and (use.detail in global_modules or file.module_key in global_modules):
-                return f"a `from {use.detail} import *` in {use.file}", file.location_of_offsets(
+                yield f"a `from {use.detail} import *` in {use.file}", file.location_of_offsets(
                     use.start_offset, use.end_offset
                 )
     for builtin_name, occurrence in _dynamic_builtin_reads(context):
-        if allow_locals_access and builtin_name in _LOCALS_BUILTINS:
-            continue
         if _dynamic_builtin_may_use(context, builtin_name, occurrence, symbols):
             file = context.file(occurrence.file)
-            return f"a use of {builtin_name} in {occurrence.file}", file.location_of_offsets(
+            yield f"a use of {builtin_name} in {occurrence.file}", file.location_of_offsets(
                 occurrence.start_offset, occurrence.end_offset
             )
     for file, node in _frame_introspections(context, bool(global_symbols)):
-        if allow_locals_access and node.attr in _FRAME_ATTRIBUTES_REACHING_ANY_LOCALS:
-            continue
-        return f"the frame or namespace access .{node.attr} in {file.path}", file.location_of_node(node)
+        yield f"the frame or namespace access .{node.attr} in {file.path}", file.location_of_node(node)
     if global_symbols:
-        found = _find_name_strings_given_to_the_runtime(context, global_symbols, new_name)
-        if found is not None:
-            return found
-    return None
+        yield from _find_name_strings_given_to_the_runtime(context, global_symbols, new_name)
 
 
 def _dynamic_builtin_reads(context: _Context) -> list[tuple[str, Occurrence]]:
@@ -474,7 +469,7 @@ def _locals_of_scope_include(context: _Context, call_site: Occurrence, symbol: S
 
 def _find_name_strings_given_to_the_runtime(
     context: _Context, global_symbols: list[Symbol], new_name: str | None = None
-) -> tuple[str, Location | None] | None:
+) -> Iterator[tuple[str, Location | None]]:
     names = {symbol.name for symbol in global_symbols}
     if new_name is not None:
         names.add(new_name)
@@ -488,9 +483,9 @@ def _find_name_strings_given_to_the_runtime(
                         and argument.value in names
                         and not _is_workspace_class_name(context, module, node.args[0])
                     ):
-                        return f"{node.func.id}(..., {argument.value!r}) in {file.path}", file.location_of_node(node)
+                        yield f"{node.func.id}(..., {argument.value!r}) in {file.path}", file.location_of_node(node)
             if isinstance(node, ast.Attribute) and node.attr == "__dict__" and _is_module_name(context, module, node.value):
-                return f"the __dict__ of a module in {file.path}", file.location_of_node(node)
+                yield f"the __dict__ of a module in {file.path}", file.location_of_node(node)
             if (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Name)
@@ -498,8 +493,7 @@ def _find_name_strings_given_to_the_runtime(
                 and len(node.args) == 1
                 and _is_module_name(context, module, node.args[0])
             ):
-                return f"vars() of a module in {file.path}", file.location_of_node(node)
-    return None
+                yield f"vars() of a module in {file.path}", file.location_of_node(node)
 
 
 def _is_workspace_class_name(context: _Context, module, node: ast.AST) -> bool:
@@ -525,32 +519,21 @@ def _is_module_name(context: _Context, module, node: ast.AST) -> bool:
     return False
 
 
-def _locals_access_warnings(context: _Context, symbols: set[Symbol]) -> list[RefactoringWarning]:
-    frame_warnings = [
+def _dynamic_access_warnings(context: _Context, symbols: set[Symbol], new_name: str) -> list[RefactoringWarning]:
+    found = list(_find_dynamic_access(context, symbols, new_name))
+    found.extend(_find_main_module_reach(context, symbols))
+    return [
         RefactoringWarning(
-            LOCALS_ACCESS_WARNING,
-            f".{node.attr} here may see the renamed name; the rename can change what the program does.",
-            file.location_of_node(node),
+            DYNAMIC_ACCESS_WARNING,
+            f"{description} may use the name by its spelling; the rename can change what the program does.",
+            location,
         )
-        for file, node in _frame_introspections(context, includes_module_globals=False)
-    ]
-    return frame_warnings + [
-        RefactoringWarning(
-            LOCALS_ACCESS_WARNING,
-            f"{builtin_name} here may see the renamed name; the rename can change what the program does.",
-            _location_of(context.bindings, occurrence),
-        )
-        for builtin_name, occurrence in _dynamic_builtin_reads(context)
-        if builtin_name in _LOCALS_BUILTINS and _dynamic_builtin_may_use(context, builtin_name, occurrence, list(symbols))
+        for description, location in found
     ]
 
 
-def _refuse_dynamic_access(
-    context: _Context, symbols: set[Symbol], new_name: str, allow_locals_access: bool
-) -> None:
-    found = _find_dynamic_access(context, symbols, new_name, allow_locals_access)
-    if found is not None:
-        description, location = found
+def _refuse_dynamic_access(context: _Context, symbols: set[Symbol], new_name: str | None = None) -> None:
+    for description, location in _find_dynamic_access(context, symbols, new_name):
         raise _refuse(
             RenameRefusalCodes.DYNAMIC_ACCESS_POSSIBLE,
             f"{description} may use the name by its spelling, which Rename cannot follow.",
@@ -642,18 +625,22 @@ def _module_may_run_as_main(context: _Context, module_key: str) -> bool:
     return module_key not in _imported_module_keys(context)
 
 
-def _refuse_main_module_reach(context: _Context, symbols: set[Symbol]) -> None:
+def _find_main_module_reach(context: _Context, symbols: set[Symbol]) -> Iterator[tuple[str, Location | None]]:
     """`import __main__` reaches the globals of the script that runs, by attribute, from any module."""
     global_modules = sorted({symbol.module for symbol in symbols if symbol.is_module_global})
     if not global_modules or not _workspace_imports_dunder_main(context):
         return
     for module_key in global_modules:
         if _module_may_run_as_main(context, module_key):
-            raise _refuse(
-                RenameRefusalCodes.DYNAMIC_ACCESS_POSSIBLE,
-                f"The workspace imports __main__, which can be {module_key}; its globals would then be read by "
-                "their spelling as attributes that Rename cannot follow.",
-            )
+            yield f"the import of __main__, which can be {module_key},", None
+
+
+def _refuse_main_module_reach(context: _Context, symbols: set[Symbol]) -> None:
+    for description, _ in _find_main_module_reach(context, symbols):
+        raise _refuse(
+            RenameRefusalCodes.DYNAMIC_ACCESS_POSSIBLE,
+            f"{description} may read the name by its spelling as an attribute, which Rename cannot follow.",
+        )
 
 
 # ---- parameters --------------------------------------------------------------------------------------------
@@ -741,7 +728,7 @@ def _all_calls_of_function_if_known(context: _Context, owner: ast.AST) -> list[a
         return None
     if len(bindings.binding_occurrences_of(function_symbol)) != 1:
         return None
-    if _find_dynamic_access(context, [function_symbol]) is not None:
+    if any(_find_dynamic_access(context, [function_symbol])):
         return None
     if bindings.global_may_be_rebound_elsewhere(function_symbol):
         return None

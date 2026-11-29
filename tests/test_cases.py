@@ -41,7 +41,7 @@ class RefactoringUnderTest:
 REFACTORINGS = {
     "rename": RefactoringUnderTest(
         lambda file, selection, options: RenameRequest(
-            file, selection.start, options["newName"], options.get("allowLocalsAccess", False)
+            file, selection.start, options["newName"], options.get("allowDynamicAccess", False)
         ),
         rename,
         naive_rename,

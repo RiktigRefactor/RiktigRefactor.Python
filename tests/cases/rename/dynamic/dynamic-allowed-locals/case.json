@@ -1,10 +1,10 @@
 {
   "options": {
     "newName": "y",
-    "allowLocalsAccess": true
+    "allowDynamicAccess": true
   },
   "warnings": [
-    "locals-access"
+    "dynamic-access"
   ],
   "spec": [
     "Python §4.2.6 Interaction with dynamic features"
