@@ -12,6 +12,7 @@ from riktigrefactor.local_variables import (
     local_variable_at,
 )
 from riktigrefactor.protocol import RefusalError, RemoveDeadAssignmentRequest, Result, Success, returning_refusals
+from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import OccurrenceRole
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import Workspace
@@ -27,6 +28,7 @@ class RemoveDeadAssignmentCodes:
 
 @returning_refusals
 def remove_dead_assignment(request: RemoveDeadAssignmentRequest, workspace: Workspace) -> Result:
+    check_selection_pattern(request, workspace)
     code = RemoveDeadAssignmentCodes.NOT_A_SIMPLE_ASSIGNMENT
     variable = local_variable_at(workspace, request.file, request.position, code)
     statement = assignment_to_only_this_name(variable, variable.occurrence)

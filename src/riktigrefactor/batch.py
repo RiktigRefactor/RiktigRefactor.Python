@@ -145,6 +145,9 @@ def _action_from_json(line: int, request_json: Any, workspace: Workspace | None)
     end = start
     if location.get("end") is not None:
         end = _position_from_json(location.get("end"), fail)
+    selection_pattern = location.get("selectionPattern")
+    if selection_pattern is not None and not isinstance(selection_pattern, str):
+        raise fail("\"selectionPattern\" is not a string.")
     options = request_json.get("options") or {}
     if not isinstance(options, dict):
         raise fail("\"options\" is not an object.")
@@ -157,9 +160,11 @@ def _action_from_json(line: int, request_json: Any, workspace: Workspace | None)
             allow_open_class = allow_open_class_from_options(options)
         except ValueError as error:
             raise fail(str(error)) from error
-        request = RenameRequest(location["file"], start, new_name, allowed_dynamic_accesses, allow_open_class)
+        request = RenameRequest(
+            location["file"], start, new_name, allowed_dynamic_accesses, allow_open_class, selection_pattern
+        )
         return BatchAction(line, refactoring, request)
-    return BatchAction(line, refactoring, ExtractIifeRequest(location["file"], start, end))
+    return BatchAction(line, refactoring, ExtractIifeRequest(location["file"], start, end, selection_pattern))
 
 
 def _position_from_json(position_json: Any, fail) -> Position:

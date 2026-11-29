@@ -23,6 +23,8 @@ class RefusalCodes:
     AMBIGUOUS_MODULE_NAME = "ambiguous-module-name"
     UNSUPPORTED_SCOPING = "unsupported-scoping"
     NOT_IMPLEMENTED = "not-implemented"
+    SELECTION_PATTERN_MISMATCH = "selection-pattern-mismatch"
+    INVALID_SELECTION_PATTERN = "invalid-selection-pattern"
 
 
 @dataclass(frozen=True, order=True)
@@ -39,9 +41,13 @@ class Location:
     file: str
     start: Position
     end: Position
+    selection_pattern: str | None = None
 
     def to_json(self) -> dict[str, Any]:
-        return {"file": self.file, "start": self.start.to_json(), "end": self.end.to_json()}
+        result = {"file": self.file, "start": self.start.to_json(), "end": self.end.to_json()}
+        if self.selection_pattern is not None:
+            result["selectionPattern"] = self.selection_pattern
+        return result
 
 
 @dataclass(frozen=True)
@@ -173,9 +179,10 @@ class RenameRequest:
     new_name: str
     allowed_dynamic_accesses: frozenset[DynamicAccess] = frozenset()
     allow_open_class: bool = False
+    selection_pattern: str | None = None
 
     def to_json(self, workspace: str) -> dict[str, Any]:
-        location = Location(self.file, self.position, self.position)
+        location = Location(self.file, self.position, self.position, self.selection_pattern)
         options: dict[str, Any] = {"newName": self.new_name}
         if self.allowed_dynamic_accesses == ALL_DYNAMIC_ACCESSES:
             options[ALL_DYNAMIC_ACCESSES_OPTION] = True
@@ -196,12 +203,13 @@ class ExtractIifeRequest:
     file: str
     start: Position
     end: Position
+    selection_pattern: str | None = None
 
     def to_json(self, workspace: str) -> dict[str, Any]:
         return {
             "refactoring": "extract-iife",
             "workspace": workspace,
-            "location": Location(self.file, self.start, self.end).to_json(),
+            "location": Location(self.file, self.start, self.end, self.selection_pattern).to_json(),
             "options": {},
         }
 
@@ -212,13 +220,14 @@ class CursorRequest:
 
     file: str
     position: Position
+    selection_pattern: str | None = None
     refactoring: ClassVar[str]
 
     def to_json(self, workspace: str) -> dict[str, Any]:
         return {
             "refactoring": self.refactoring,
             "workspace": workspace,
-            "location": Location(self.file, self.position, self.position).to_json(),
+            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
             "options": {},
         }
 

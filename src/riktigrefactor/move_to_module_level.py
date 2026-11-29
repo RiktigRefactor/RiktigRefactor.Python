@@ -18,6 +18,7 @@ from riktigrefactor.protocol import (
     Success,
     returning_refusals,
 )
+from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, ScopeKind, Symbol, SymbolKind, analyze_workspace
 from riktigrefactor.source_statements import (
     lines_of_statement,
@@ -50,6 +51,7 @@ def _refuse(code: str, message: str, location: Location | None = None) -> Refusa
 
 @returning_refusals
 def move_to_module_level(request: MoveToModuleLevelRequest, workspace: Workspace) -> Result:
+    check_selection_pattern(request, workspace)
     file = workspace.file(request.file)
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
     function, symbol = _nested_function_at(context, file, file.offset_of_position(request.position))

@@ -13,6 +13,7 @@ from riktigrefactor.local_variables import (
     local_variable_at,
 )
 from riktigrefactor.protocol import InlineVariableRequest, RefusalError, Result, Success, returning_refusals
+from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import Occurrence, OccurrenceRole
 from riktigrefactor.source_statements import is_fully_parenthesized
 from riktigrefactor.verification import verify_edits
@@ -34,6 +35,7 @@ _STRING_WITH_SOURCE_TEXT_NODES = tuple(
 
 @returning_refusals
 def inline_variable(request: InlineVariableRequest, workspace: Workspace) -> Result:
+    check_selection_pattern(request, workspace)
     code = InlineVariableCodes.NOT_ASSIGNED_ONCE
     variable = local_variable_at(workspace, request.file, request.position, code)
     statement, assigned, uses = _only_assignment_and_uses(variable)

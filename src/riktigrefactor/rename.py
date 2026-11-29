@@ -36,6 +36,7 @@ from riktigrefactor.protocol import (
     returning_refusals,
 )
 from riktigrefactor.rename_codes import DYNAMIC_ACCESS_WARNING, STRING_MATCHES_NAME_WARNING, RenameRefusalCodes
+from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     DynamicNameUse,
     Occurrence,
@@ -80,6 +81,7 @@ def rename(request: RenameRequest, workspace: Workspace) -> Result:
 
 def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     """Checks every precondition except the re-binding check, and returns the edits; raises `RefusalError` to refuse."""
+    check_selection_pattern(request, workspace)
     file = workspace.file(request.file)
     offset = file.offset_of_position(request.position)
     bindings = analyze_workspace(workspace)

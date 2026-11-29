@@ -24,6 +24,18 @@ The markers are removed from the file when the changes are previewed or applied.
 The exit code is 0 on success, 1 when the refactoring is refused, and 2 on an error such as an unknown file or a file that does not parse.
 Each refusal has a code, listed in [refusal codes](../refusal-codes.md); see also [refusals and limitations](limitations.md).
 
+## Checking the location
+
+`--selection-pattern` takes a regular expression for the code you mean to change, and the command refuses if the location holds something else, as the specification's [Checking the location](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/protocol.md#checking-the-location) describes.
+In a protocol request it is `selectionPattern`, inside `location`.
+
+```shell
+riktig-py rename --file src/order.py --at 12:5 --selection-pattern '(count) = 0' --new-name total
+```
+
+The regular expression is Python `re`.
+With a capturing group, one match is tried from each starting point, so a group after a greedy `.*` finds only the last place it can; prefer `.*?` or specific context.
+
 ## Batch
 
 `batch` runs several refactorings together, following the specification's [batch mode](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/protocol.md#batch-mode).

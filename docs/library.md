@@ -12,6 +12,8 @@ extracted = extract_iife(ExtractIifeRequest("src/order.py", Position(12, 19), Po
 
 The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAssignmentRequest`, and `InlineVariableRequest`, each with the function of the matching module, such as `riktigrefactor.inline_variable.inline_variable`.
 
+Every request also takes `selection_pattern`, which makes the refactoring refuse a location that holds [something else](command-line.md#checking-the-location).
+
 The package is not published yet.
 The result follows the [protocol](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/protocol.md): a `Success` with edits (1-based lines and columns), or a `Refused` with reason codes; `riktigrefactor.protocol.to_json` gives the JSON form.
 The workspace is not modified; `Workspace.apply_edits(edits)` returns the new text of each changed file.

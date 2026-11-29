@@ -26,6 +26,7 @@ from riktigrefactor.protocol import (
     Success,
     returning_refusals,
 )
+from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     ModuleBindings,
     Occurrence,
@@ -1390,4 +1391,5 @@ class _Extraction:
 
 @returning_refusals
 def extract_iife(request: ExtractIifeRequest, workspace: Workspace) -> Result:
+    check_selection_pattern(request, workspace)
     return _Extraction(request, workspace).extract()

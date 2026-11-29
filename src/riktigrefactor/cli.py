@@ -70,7 +70,9 @@ def _command_line_flag(access: DynamicAccess) -> str:
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="riktig-py", description="Seriously safe refactorings for Python.")
+    parser = argparse.ArgumentParser(
+        prog="riktig-py",
+        description="Seriously safe refactorings for Python.",    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     def add_common_arguments(command: argparse.ArgumentParser) -> None:
@@ -78,6 +80,10 @@ def build_argument_parser() -> argparse.ArgumentParser:
         command.add_argument("--file", help="the file to refactor; optional when exactly one file has selection markers")
         command.add_argument("--apply", action="store_true", help="write the changes to disk instead of printing a diff")
         command.add_argument("--json", action="store_true", help="print the protocol result as JSON instead of a diff")
+        command.add_argument(
+            "--selection-pattern",
+            help="a regular expression for the code you mean to change; refuse if the location holds something else",
+        )
 
     def add_cursor_command(name: str, help_text: str) -> argparse.ArgumentParser:
         command = commands.add_parser(name, help=help_text)
@@ -162,15 +168,20 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
         else:
             allowed_dynamic_accesses = frozenset(arguments.allowed_dynamic_accesses or ())
         request = RenameRequest(
-            file, selection_start, arguments.new_name, allowed_dynamic_accesses, arguments.allow_open_class
+            file,
+            selection_start,
+            arguments.new_name,
+            allowed_dynamic_accesses,
+            arguments.allow_open_class,
+            arguments.selection_pattern,
         )
         result = rename(request, workspace)
     elif arguments.command == "extract-iife":
-        extract_request = ExtractIifeRequest(file, selection_start, selection_end)
+        extract_request = ExtractIifeRequest(file, selection_start, selection_end, arguments.selection_pattern)
         result = extract_iife(extract_request, workspace)
     else:
         request_class, refactoring = _CURSOR_REFACTORINGS[arguments.command]
-        result = refactoring(request_class(file, selection_start), workspace)
+        result = refactoring(request_class(file, selection_start, arguments.selection_pattern), workspace)
     return original, workspace, result
 
 
