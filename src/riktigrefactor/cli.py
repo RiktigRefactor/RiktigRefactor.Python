@@ -14,6 +14,8 @@ from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.inline_variable import inline_variable
 from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
+    ALL_DYNAMIC_ACCESSES,
+    DynamicAccess,
     ExtractIifeRequest,
     InlineVariableRequest,
     MoveToModuleLevelRequest,
@@ -63,6 +65,10 @@ def _parse_range(text: str) -> tuple[Position, Position]:
     return Position(line1, column1), Position(line2, column2)
 
 
+def _command_line_flag(access: DynamicAccess) -> str:
+    return "--" + re.sub("([A-Z])", r"-\1", access.value).lower()
+
+
 def build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="riktig-py", description="Seriously safe refactorings for Python.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -86,6 +92,14 @@ def build_argument_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="rename even if eval, getattr, locals(), or the like may use the name by its spelling; this can change behavior",
     )
+    for access in DynamicAccess:
+        rename_command.add_argument(
+            _command_line_flag(access),
+            action="append_const",
+            const=access,
+            dest="allowed_dynamic_accesses",
+            help=f"the part of --allow-dynamic-access that the protocol calls {access.value}",
+        )
 
     add_cursor_command("move-to-module-level", "move a nested function that captures nothing to module level")
     add_cursor_command("inline-variable", "replace a variable that is assigned once with its value")
@@ -137,7 +151,11 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
             raise UsageError("--file is required with --at or --range.")
         file = original.file(arguments.file).path
     if arguments.command == "rename":
-        request = RenameRequest(file, selection_start, arguments.new_name, arguments.allow_dynamic_access)
+        if arguments.allow_dynamic_access:
+            allowed_dynamic_accesses = ALL_DYNAMIC_ACCESSES
+        else:
+            allowed_dynamic_accesses = frozenset(arguments.allowed_dynamic_accesses or ())
+        request = RenameRequest(file, selection_start, arguments.new_name, allowed_dynamic_accesses)
         result = rename(request, workspace)
     elif arguments.command == "extract-iife":
         extract_request = ExtractIifeRequest(file, selection_start, selection_end)

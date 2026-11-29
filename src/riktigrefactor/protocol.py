@@ -6,6 +6,7 @@ Every `file` is relative to the workspace root and uses "/" as the separator.
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from enum import StrEnum
 from functools import wraps
 from typing import Any, ClassVar
 
@@ -125,18 +126,49 @@ def to_json(result: Result) -> dict[str, Any]:
     return result.to_json()
 
 
+class DynamicAccess(StrEnum):
+    """A kind of code that may use a name by its spelling; each value is the option that lets Rename proceed anyway."""
+
+    LOCALS = "allowLocalsAccess"
+    GLOBALS = "allowGlobalsAccess"
+    EVAL = "allowEvalAccess"
+    FRAMES = "allowFramesAccess"
+    GETATTR = "allowGetattrAccess"
+    NAMESPACE_DICT = "allowNamespaceDictAccess"
+    STAR_IMPORT = "allowStarImportAccess"
+    KWARGS = "allowKwargsAccess"
+    MATCHING_STRINGS = "allowMatchingStringsAccess"
+    MAIN_IMPORT = "allowMainImportAccess"
+
+
+ALL_DYNAMIC_ACCESSES = frozenset(DynamicAccess)
+ALL_DYNAMIC_ACCESSES_OPTION = "allowDynamicAccess"
+
+
+def allowed_dynamic_accesses_from_options(options: dict[str, Any]) -> frozenset[DynamicAccess]:
+    """Raises `ValueError` for an option that is not true or false."""
+    for name in (ALL_DYNAMIC_ACCESSES_OPTION, *DynamicAccess):
+        if not isinstance(options.get(name, False), bool):
+            raise ValueError(f"the option \"{name}\" is true or false.")
+    if options.get(ALL_DYNAMIC_ACCESSES_OPTION):
+        return ALL_DYNAMIC_ACCESSES
+    return frozenset(access for access in DynamicAccess if options.get(access))
+
+
 @dataclass(frozen=True)
 class RenameRequest:
     file: str
     position: Position
     new_name: str
-    allow_dynamic_access: bool = False
+    allowed_dynamic_accesses: frozenset[DynamicAccess] = frozenset()
 
     def to_json(self, workspace: str) -> dict[str, Any]:
         location = Location(self.file, self.position, self.position)
         options: dict[str, Any] = {"newName": self.new_name}
-        if self.allow_dynamic_access:
-            options["allowDynamicAccess"] = True
+        if self.allowed_dynamic_accesses == ALL_DYNAMIC_ACCESSES:
+            options[ALL_DYNAMIC_ACCESSES_OPTION] = True
+        else:
+            options.update({access.value: True for access in sorted(self.allowed_dynamic_accesses)})
         return {
             "refactoring": "rename",
             "workspace": workspace,

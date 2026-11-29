@@ -32,6 +32,7 @@ from riktigrefactor.protocol import (
     RenameRequest,
     Result,
     Success,
+    allowed_dynamic_accesses_from_options,
     TextEdit,
 )
 from riktigrefactor.rename import RenamePlan, RenameRefusalCodes, plan_rename, verify_rename_plan
@@ -150,10 +151,11 @@ def _action_from_json(line: int, request_json: Any, workspace: Workspace | None)
         new_name = options.get("newName")
         if not isinstance(new_name, str):
             raise fail("a rename needs the option \"newName\".")
-        allow_dynamic_access = options.get("allowDynamicAccess", False)
-        if not isinstance(allow_dynamic_access, bool):
-            raise fail("the option \"allowDynamicAccess\" is true or false.")
-        return BatchAction(line, refactoring, RenameRequest(location["file"], start, new_name, allow_dynamic_access))
+        try:
+            allowed_dynamic_accesses = allowed_dynamic_accesses_from_options(options)
+        except ValueError as error:
+            raise fail(str(error)) from error
+        return BatchAction(line, refactoring, RenameRequest(location["file"], start, new_name, allowed_dynamic_accesses))
     return BatchAction(line, refactoring, ExtractIifeRequest(location["file"], start, end))
 
 

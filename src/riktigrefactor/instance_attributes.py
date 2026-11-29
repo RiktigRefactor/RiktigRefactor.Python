@@ -9,8 +9,8 @@ import ast
 import re
 from collections.abc import Iterator
 
-from riktigrefactor.dynamic_access import AnalyzedWorkspace
-from riktigrefactor.protocol import Location, RefactoringWarning, RefusalError
+from riktigrefactor.dynamic_access import AnalyzedWorkspace, access_of_builtin, suggestion_to_allow
+from riktigrefactor.protocol import DynamicAccess, Location, RefactoringWarning, RefusalError
 from riktigrefactor.rename_codes import DYNAMIC_ACCESS_WARNING, RenameRefusalCodes
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
@@ -119,21 +119,43 @@ def _check_class_is_closed(
             )
 
 
-def _find_dynamic_attribute_access(context: AnalyzedWorkspace, names: set[str]) -> Iterator[tuple[str, Location]]:
+def _find_dynamic_attribute_access(
+    context: AnalyzedWorkspace, names: set[str]
+) -> Iterator[tuple[DynamicAccess, str, Location]]:
     format_field = re.compile(r"\{[^{}]*\.(" + "|".join(map(re.escape, sorted(names))) + r")\b")
     for file in context.workspace.files.values():
         module = context.bindings.module_of_file(file.path)
+        names_given_to_getattr_and_relatives = {
+            id(call.args[1])
+            for call in ast.walk(file.tree)
+            if isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Name)
+            and call.func.id in _BUILTINS_TAKING_AN_ATTRIBUTE_NAME
+            and len(call.args) >= 2
+        }
         for node in ast.walk(file.tree):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 if node.value in names or format_field.search(node.value):
-                    yield f"the string {node.value!r}", file.location_of_node(node)
+                    if id(node) in names_given_to_getattr_and_relatives:
+                        access = DynamicAccess.GETATTR
+                    else:
+                        access = DynamicAccess.MATCHING_STRINGS
+                    yield access, f"the string {node.value!r}", file.location_of_node(node)
             elif isinstance(node, ast.Attribute) and node.attr in _ATTRIBUTES_REACHING_ATTRIBUTE_NAMES:
-                yield f"the use of .{node.attr}", file.location_of_node(node)
+                if node.attr in ("__dict__", "__class__"):
+                    access = DynamicAccess.NAMESPACE_DICT
+                else:
+                    access = DynamicAccess.GETATTR
+                yield access, f"the use of .{node.attr}", file.location_of_node(node)
             elif isinstance(node, ast.Name):
-                if not any(o.symbol.kind is SymbolKind.BUILTIN for o in module.occurrences_of_node(node)):
+                builtin_occurrences = [
+                    o for o in module.occurrences_of_node(node) if o.symbol.kind is SymbolKind.BUILTIN
+                ]
+                if not builtin_occurrences:
                     continue
                 if node.id in _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES:
-                    yield f"a use of {node.id}", file.location_of_node(node)
+                    access = access_of_builtin(context, node.id, builtin_occurrences[0])
+                    yield access, f"a use of {node.id}", file.location_of_node(node)
                 elif node.id in _BUILTINS_TAKING_AN_ATTRIBUTE_NAME:
                     call = context.parents.of(file, node)
                     is_called_with_literal_name = (
@@ -143,18 +165,22 @@ def _find_dynamic_attribute_access(context: AnalyzedWorkspace, names: set[str]) 
                         and isinstance(call.args[1], ast.Constant)
                     )
                     if not is_called_with_literal_name:
-                        yield f"a use of {node.id} with a name that is not a literal", file.location_of_node(node)
+                        description = f"a use of {node.id} with a name that is not a literal"
+                        yield DynamicAccess.GETATTR, description, file.location_of_node(node)
 
 
 def check_dynamic_attribute_access(
-    context: AnalyzedWorkspace, old_name: str, new_name: str, allow_dynamic_access: bool
+    context: AnalyzedWorkspace, old_name: str, new_name: str, allowed: frozenset[DynamicAccess]
 ) -> list[RefactoringWarning]:
     warnings = []
-    for description, location in _find_dynamic_attribute_access(context, {old_name, new_name}):
+    for access, description, location in _find_dynamic_attribute_access(context, {old_name, new_name}):
         message = f"{description} in {location.file} may use the attribute by its spelling"
-        if not allow_dynamic_access:
+        if access not in allowed:
             raise RefusalError(
-                RenameRefusalCodes.DYNAMIC_ACCESS_POSSIBLE, f"{message}, which Rename cannot follow.", location
+                RenameRefusalCodes.DYNAMIC_ACCESS_POSSIBLE,
+                f"{message}, which Rename cannot follow.",
+                location,
+                suggestion_to_allow(access),
             )
         warnings.append(
             RefactoringWarning(

@@ -4,7 +4,7 @@ import ast
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
-from riktigrefactor.protocol import Location
+from riktigrefactor.protocol import DynamicAccess, Location
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, ScopeKind, Symbol, SymbolKind, WorkspaceBindings
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -46,8 +46,8 @@ class AnalyzedWorkspace:
 
 def find_dynamic_access(
     context: AnalyzedWorkspace, symbols: Iterable[Symbol], new_name: str | None = None
-) -> Iterator[tuple[str, Location | None]]:
-    """Yields a description (and where) of each code that may use one of the symbols by its spelling.
+) -> Iterator[tuple[DynamicAccess, str, Location | None]]:
+    """Yields the kind, a description, and the location of each code that may use one of the symbols by its spelling.
 
     `new_name` is also looked for in the strings that are given to the runtime: after the rename, those would
     find something else.
@@ -59,19 +59,41 @@ def find_dynamic_access(
         file = context.file(use.file)
         if use.kind == "star-import":
             if global_symbols and (use.detail in global_modules or file.module_key in global_modules):
-                yield f"a `from {use.detail} import *` in {use.file}", file.location_of_offsets(
+                yield DynamicAccess.STAR_IMPORT, f"a `from {use.detail} import *` in {use.file}", file.location_of_offsets(
                     use.start_offset, use.end_offset
                 )
     for builtin_name, occurrence in _dynamic_builtin_reads(context):
         if _dynamic_builtin_may_use(context, builtin_name, occurrence, symbols):
             file = context.file(occurrence.file)
-            yield f"a use of {builtin_name} in {occurrence.file}", file.location_of_offsets(
+            access = access_of_builtin(context, builtin_name, occurrence)
+            yield access, f"a use of {builtin_name} in {occurrence.file}", file.location_of_offsets(
                 occurrence.start_offset, occurrence.end_offset
             )
     for file, node in _frame_introspections(context, bool(global_symbols)):
-        yield f"the frame or namespace access .{node.attr} in {file.path}", file.location_of_node(node)
+        if node.attr in _FRAME_ATTRIBUTES_REACHING_GLOBALS:
+            access = DynamicAccess.GLOBALS
+        else:
+            access = DynamicAccess.FRAMES
+        yield access, f"the frame or namespace access .{node.attr} in {file.path}", file.location_of_node(node)
     if global_symbols:
         yield from _find_name_strings_given_to_the_runtime(context, global_symbols, new_name)
+
+
+def suggestion_to_allow(access: DynamicAccess) -> str:
+    return f"To rename anyway, which can change behavior, set the option {access.value}."
+
+
+def access_of_builtin(context: AnalyzedWorkspace, builtin_name: str, occurrence: Occurrence) -> DynamicAccess:
+    """The kind of access that a read of eval, exec, compile, globals, locals, vars, or dir is."""
+    if builtin_name in _SCOPE_BASED_DYNAMIC_BUILTINS:
+        return DynamicAccess.EVAL
+    if builtin_name == "globals":
+        return DynamicAccess.GLOBALS
+    if builtin_name == "vars":
+        parent = context.parents.of(context.file(occurrence.file), occurrence.node)
+        if isinstance(parent, ast.Call) and parent.func is occurrence.node and parent.args:
+            return DynamicAccess.NAMESPACE_DICT
+    return DynamicAccess.LOCALS
 
 
 def _dynamic_builtin_reads(context: AnalyzedWorkspace) -> list[tuple[str, Occurrence]]:
@@ -182,7 +204,7 @@ def _locals_of_scope_include(context: AnalyzedWorkspace, call_site: Occurrence, 
 
 def _find_name_strings_given_to_the_runtime(
     context: AnalyzedWorkspace, global_symbols: list[Symbol], new_name: str | None = None
-) -> Iterator[tuple[str, Location | None]]:
+) -> Iterator[tuple[DynamicAccess, str, Location | None]]:
     names = {symbol.name for symbol in global_symbols}
     if new_name is not None:
         names.add(new_name)
@@ -196,9 +218,10 @@ def _find_name_strings_given_to_the_runtime(
                         and argument.value in names
                         and not _is_workspace_class_name(context, module, node.args[0])
                     ):
-                        yield f"{node.func.id}(..., {argument.value!r}) in {file.path}", file.location_of_node(node)
+                        description = f"{node.func.id}(..., {argument.value!r}) in {file.path}"
+                        yield DynamicAccess.GETATTR, description, file.location_of_node(node)
             if isinstance(node, ast.Attribute) and node.attr == "__dict__" and _is_module_name(context, module, node.value):
-                yield f"the __dict__ of a module in {file.path}", file.location_of_node(node)
+                yield DynamicAccess.NAMESPACE_DICT, f"the __dict__ of a module in {file.path}", file.location_of_node(node)
             if (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Name)
@@ -206,7 +229,7 @@ def _find_name_strings_given_to_the_runtime(
                 and len(node.args) == 1
                 and _is_module_name(context, module, node.args[0])
             ):
-                yield f"vars() of a module in {file.path}", file.location_of_node(node)
+                yield DynamicAccess.NAMESPACE_DICT, f"vars() of a module in {file.path}", file.location_of_node(node)
 
 
 def _is_workspace_class_name(context: AnalyzedWorkspace, module, node: ast.AST) -> bool:

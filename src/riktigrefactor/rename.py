@@ -17,13 +17,14 @@ import unicodedata
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
-from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
+from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access, suggestion_to_allow
 from riktigrefactor.instance_attributes import (
     check_dynamic_attribute_access,
     class_whose_instance_attribute_is_at,
     occurrences_of_instance_attribute,
 )
 from riktigrefactor.protocol import (
+    DynamicAccess,
     Location,
     RefactoringWarning,
     RefusalCodes,
@@ -102,16 +103,16 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
         return RenamePlan((), {}, ())
 
     _refuse_ambiguous_class_lookups(context, symbols)
-    if not request.allow_dynamic_access:
-        _refuse_dynamic_access(context, symbols, new_name)
+    allowed = request.allowed_dynamic_accesses
+    _refuse_dynamic_access(context, symbols, new_name, allowed)
     _refuse_submodule_name_clash(context, symbols, new_name)
-    if not request.allow_dynamic_access:
+    if DynamicAccess.MAIN_IMPORT not in allowed:
         _refuse_main_module_reach(context, symbols)
     _refuse_string_annotations(context, symbols, new_name)
     parameter_warnings = [
         warning
         for symbol in symbols
-        for warning in _check_parameter(context, symbol, request.allow_dynamic_access)
+        for warning in _check_parameter(context, symbol, DynamicAccess.KWARGS in allowed)
     ]
 
     edits = [
@@ -122,7 +123,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     string_edits = _dunder_all_edits(context, symbols, new_name)
     edits.extend(string_edits.edits)
     warnings = _string_warnings(context, symbols, string_edits.updated_spans)
-    if request.allow_dynamic_access:
+    if allowed:
         warnings.extend(_dynamic_access_warnings(context, symbols, new_name))
         warnings.extend(parameter_warnings)
     renamed_symbols = {symbol: new_name for symbol in symbols}
@@ -139,7 +140,7 @@ def _plan_instance_attribute_rename(
         return RenamePlan((), {}, ())
     occurrences = occurrences_of_instance_attribute(context, class_node, cursor, new_name)
     _check_old_names(context, occurrences)
-    warnings = check_dynamic_attribute_access(context, cursor.symbol.name, new_name, request.allow_dynamic_access)
+    warnings = check_dynamic_attribute_access(context, cursor.symbol.name, new_name, request.allowed_dynamic_accesses)
     edits = [
         context.workspace.edit(occurrence.file, occurrence.start_offset, occurrence.end_offset, new_name)
         for occurrence in occurrences
@@ -309,7 +310,7 @@ def _refuse_ambiguous_class_lookups(context: AnalyzedWorkspace, symbols: set[Sym
 
 
 def _dynamic_access_warnings(context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str) -> list[RefactoringWarning]:
-    found = list(find_dynamic_access(context, symbols, new_name))
+    found = [(description, location) for _, description, location in find_dynamic_access(context, symbols, new_name)]
     found.extend(_find_main_module_reach(context, symbols))
     return [
         RefactoringWarning(
@@ -321,13 +322,17 @@ def _dynamic_access_warnings(context: AnalyzedWorkspace, symbols: set[Symbol], n
     ]
 
 
-def _refuse_dynamic_access(context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str | None = None) -> None:
-    for description, location in find_dynamic_access(context, symbols, new_name):
-        raise _refuse(
-            RenameRefusalCodes.DYNAMIC_ACCESS_POSSIBLE,
-            f"{description} may use the name by its spelling, which Rename cannot follow.",
-            location,
-        )
+def _refuse_dynamic_access(
+    context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str, allowed: frozenset[DynamicAccess]
+) -> None:
+    for access, description, location in find_dynamic_access(context, symbols, new_name):
+        if access not in allowed:
+            raise RefusalError(
+                RenameRefusalCodes.DYNAMIC_ACCESS_POSSIBLE,
+                f"{description} may use the name by its spelling, which Rename cannot follow.",
+                location,
+                suggestion_to_allow(access),
+            )
 
 
 # ---- modules and packages -----------------------------------------------------------------------------------
@@ -426,9 +431,10 @@ def _find_main_module_reach(context: AnalyzedWorkspace, symbols: set[Symbol]) ->
 
 def _refuse_main_module_reach(context: AnalyzedWorkspace, symbols: set[Symbol]) -> None:
     for description, _ in _find_main_module_reach(context, symbols):
-        raise _refuse(
+        raise RefusalError(
             RenameRefusalCodes.DYNAMIC_ACCESS_POSSIBLE,
             f"{description} may read the name by its spelling as an attribute, which Rename cannot follow.",
+            suggestion=suggestion_to_allow(DynamicAccess.MAIN_IMPORT),
         )
 
 
@@ -441,17 +447,22 @@ class _WhyCallsAreNotTraced:
     location: Location | None = None
 
 
-def _check_parameter(context: AnalyzedWorkspace, symbol: Symbol, allow_dynamic_access: bool) -> list[RefactoringWarning]:
+def _check_parameter(context: AnalyzedWorkspace, symbol: Symbol, is_kwargs_access_allowed: bool) -> list[RefactoringWarning]:
     """A parameter can be passed by keyword: every call that may do so has to be known, or there must be none.
 
-    A `**` call passes names by their spelling, so `allow_dynamic_access` turns its refusal into a warning.
+    A `**` call passes names by their spelling, so allowing that access turns its refusal into a warning.
     """
     bindings = context.bindings
     warnings: list[RefactoringWarning] = []
 
     def refuse_or_warn(message: str, location: Location) -> None:
-        if not allow_dynamic_access:
-            raise _refuse(RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE, message, location)
+        if not is_kwargs_access_allowed:
+            raise RefusalError(
+                RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
+                message,
+                location,
+                suggestion_to_allow(DynamicAccess.KWARGS),
+            )
         warnings.append(RefactoringWarning(DYNAMIC_ACCESS_WARNING, message, location))
 
     parameter_occurrences = [o for o in bindings.binding_occurrences_of(symbol) if o.role is OccurrenceRole.PARAMETER]
@@ -543,7 +554,7 @@ def _all_calls_of_function_if_known(
         return why("its name is not a plain binding")
     if len(bindings.binding_occurrences_of(function_symbol)) != 1:
         return why("its name is bound more than once")
-    for description, location in find_dynamic_access(context, [function_symbol]):
+    for _, description, location in find_dynamic_access(context, [function_symbol]):
         return why(f"{description} may use it by its spelling", location)
     if bindings.global_may_be_rebound_elsewhere(function_symbol):
         return why("its name may be rebound from elsewhere")

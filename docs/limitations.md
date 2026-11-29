@@ -19,7 +19,7 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - Names read with `getattr` and its relatives are found only when the name is a string literal that equals the old name; a name computed at run time is not seen, and `dir()`, `sys.modules`, and `importlib` are not followed.
 - `getattr(Name, "x")` is accepted when `Name` is bound only by `class` statements.
 - Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with that name, and no `**` call, exists in the workspace.
-  Any `**` call in the workspace therefore blocks renaming such a parameter, unless `allowDynamicAccess` is given.
+  Any `**` call in the workspace therefore blocks renaming such a parameter, unless `allowKwargsAccess` is given.
 - A name that is bound in a class body and also read there, such as `x = x + 1` in a class body when `x` is also global, is refused: whether the read finds the class name or the global one depends on timing.
 - A self-documenting f-string, `f"{qq=}"`, prints the source text of its expression, so renaming `qq` rewrites it to keep its output: `f"qq={zz!r}"` (a format spec keeps `format`, `!s` and `!a` are kept).
   Text that cannot be copied into the literal part (it has a quote, a backslash, or a line break) and an `=` field inside a format spec are refused (`string-names-symbol`).
@@ -28,7 +28,7 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
   Under `from __future__ import annotations` the annotations are code and are renamed, but `__annotations__` then holds the new spelling, and the names in `__type_params__`, `inspect.signature`, and `inspect.getmembers` change with the rename; the tool does not check for programs that read them.
 - Reflection that can reach the names of any module is refused for module-level names: `eval`, `exec`, and `compile` anywhere in the workspace, frames (`sys._getframe`, `inspect.currentframe`, `f_locals`, `f_globals`, `f_back`, `__globals__`), `builtins.globals` and the like, and `import __main__` when the renamed module may be the entry point.
   `locals()`, `vars()`, and `dir()` without arguments count as `locals()`, including inside comprehensions (which share the function's variables) and in nested functions that read the variable.
-  The option `allowDynamicAccess` gives up behavior preservation for all code that may use a name by its spelling: see [Rename](rename.md).
+  The [dynamic access options](rename.md#dynamic-access-options) give up behavior preservation for the code they cover.
   `sys.modules`, `importlib`, and `unittest.mock.patch` are not followed when renaming; for finding the callee of a keyword argument they count as rebinding any global.
 - Module globals can be rebound from outside (`lib.f = ...`, `setattr(lib, ...)`, `globals()[...] = ...`, a module passed around as a value): such a function is not singly defined, so its keyword arguments go to an unknown callee and a parameter that is passed by keyword is refused.
 - A global of a package's `__init__` whose old or new name is also a submodule of that package is refused (`binding-would-change`), because importing the submodule binds the same attribute.

@@ -13,9 +13,31 @@ After renaming, the tool re-parses the result, compiles it, and re-binds every n
 - `m.x` where `m` is a workspace module is a reference to the module-level name `x` of `m`.
 - A keyword argument `f(x=1)` is renamed with the parameter when the callee is provably the function (see below).
 - The strings of `__all__` that name a renamed module-level name are updated, when `__all__` is a list or tuple of string literals that is changed only with `=`, `+=`, `.append`, or `.extend`; otherwise the rename is refused.
-- The option `allowDynamicAccess` (`--allow-dynamic-access`; off by default) renames even when it would be refused with `dynamic-access-possible`: code such as `eval`, `getattr`, `locals()`, `globals()`, frames, or a star import may use the name by its spelling.
-  Each such use gets the warning `dynamic-access`, and the program can behave differently or fail.
+- The [dynamic access options](#dynamic-access-options) rename even when code may use the name by its spelling.
 - Other strings, comments, and docstrings are not changed; a string equal to the old name gives the warning `string-matches-name`.
+
+## Dynamic access options
+
+Each option is off by default, and lets Rename proceed past one kind of code that may use a name by its spelling.
+An option is named for the construct written in the code, not for what it can reach: `locals()` at module level needs `allowLocalsAccess`, although it reads the globals.
+Each use that is let through gets the warning `dynamic-access`, and the program can behave differently or fail.
+A refusal that an option would lift names it in its suggestion.
+
+| Option | Covers |
+|---|---|
+| `allowLocalsAccess` | `locals()`, and `vars()` and `dir()` without arguments |
+| `allowGlobalsAccess` | `globals()`, `__globals__`, `f_globals` |
+| `allowEvalAccess` | `eval`, `exec`, `compile` |
+| `allowFramesAccess` | `sys._getframe`, `inspect.currentframe`, `sys._current_frames`, `f_locals`, `f_back` |
+| `allowGetattrAccess` | `getattr`, `setattr`, `hasattr`, `delattr`, and for instance attributes `__getattribute__`, `__setattr__`, `__delattr__` |
+| `allowNamespaceDictAccess` | `__dict__`, `vars(x)`, and for instance attributes `__class__` |
+| `allowStarImportAccess` | `from m import *` |
+| `allowKwargsAccess` | a `**` call that may pass a renamed parameter |
+| `allowMatchingStringsAccess` | for instance attributes, another string or format field that names the old or new name |
+| `allowMainImportAccess` | `import __main__` reaching the script that runs |
+
+`allowDynamicAccess` (`--allow-dynamic-access`) is all of them.
+On the command line each option has its own flag, such as `--allow-eval-access`.
 
 ## Instance attributes
 
@@ -26,7 +48,7 @@ With the cursor on `self.name` in a method, the attribute is renamed when the wo
 - the class has no base other than `object`, no class keyword or decorator, defines neither the old nor the new name nor `__slots__` or an attribute hook in its body, and is used only by calling it (and importing it), so it has no subclasses;
 - no attribute has the new name, and no class pattern matches either name.
 
-Code that may use the attribute by its spelling is refused with `dynamic-access-possible`, unless `allowDynamicAccess` is given: a string equal to the old or new name (or a format field that reads it), `__dict__`, `__class__`, `eval`, `exec`, `compile`, `vars`, and `getattr` and its relatives with a name that is not a literal.
+Code that may use the attribute by its spelling is refused with `dynamic-access-possible`, unless the matching [option](#dynamic-access-options) is given: a string equal to the old or new name (or a format field that reads it), `__dict__`, `__class__`, `eval`, `exec`, `compile`, `vars`, and `getattr` and its relatives with a name that is not a literal.
 
 ## Parameters and keyword arguments
 
@@ -39,7 +61,7 @@ For other parameters:
 - otherwise (methods, lambdas, decorated functions, functions used as values) the calls cannot be traced, and the rename is allowed only when no call anywhere in the workspace passes a keyword with that name to an unknown callee and no call uses `**` unpacking; a `**` call whose callee is an unshadowed builtin does not count.
 
 The refusal says which use made the calls untraceable.
-With `allowDynamicAccess`, a `**` call does not refuse the rename: each one gets the warning `dynamic-access`, and the program can fail if it does pass the old name.
+With `allowKwargsAccess`, a `**` call does not refuse the rename: each one gets the warning `dynamic-access`, and the program can fail if it does pass the old name.
 
 ## What is refused
 

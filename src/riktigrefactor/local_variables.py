@@ -37,7 +37,7 @@ def local_variable_at(workspace: Workspace, path: str, position: Position, refus
     symbol = at_cursor[0].symbol
     if not (symbol.kind is SymbolKind.BINDING and symbol.scope and symbol.scope[-1].kind is ScopeKind.FUNCTION):
         raise RefusalError(refusal_code, "The cursor is not on a local variable of a function.")
-    for description, location in find_dynamic_access(context, [symbol]):
+    for _, description, location in find_dynamic_access(context, [symbol]):
         raise RefusalError(
             DYNAMIC_ACCESS_POSSIBLE, f"{description} may use the variable by its spelling.", location
         )
