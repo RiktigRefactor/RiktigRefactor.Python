@@ -12,6 +12,7 @@ import tokenize
 from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.protocol import (
+    ConvertToInstanceMethodRequest,
     ExtractIifeRequest,
     InlineVariableRequest,
     MoveToModuleLevelRequest,
@@ -267,6 +268,44 @@ def naive_unroll_loop(workspace: Workspace, request: UnrollLoopRequest) -> dict[
             copies.append(text)
     new_lines = lines[: loop.lineno - 1] + copies + lines[loop.end_lineno :]
     return {file.path: "".join(new_lines)}
+
+
+def naive_convert_to_instance_method(workspace: Workspace, request: ConvertToInstanceMethodRequest) -> dict[str, str]:
+    """Moves the function at the cursor to the end of the class that contains its first call, checking nothing.
+
+    Each call `f(first, rest)` becomes `first.f(rest)`, whatever `first` is.
+    """
+    file = workspace.file(request.file)
+    function = next(
+        node for node in file.tree.body if isinstance(node, ast.FunctionDef) and node.lineno == request.position.line
+    )
+    lines = file.text.splitlines(keepends=True)
+    calls = [
+        node
+        for node in ast.walk(file.tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == function.name and node.args
+    ]
+    for call in sorted(calls, key=lambda c: (c.lineno, c.col_offset), reverse=True):
+        first = ast.get_source_segment(file.text, call.args[0])
+        rest = ", ".join(
+            ast.get_source_segment(file.text, argument) for argument in [*call.args[1:], *call.keywords]
+        )
+        line = lines[call.lineno - 1]
+        lines[call.lineno - 1] = line[: call.col_offset] + f"{first}.{function.name}({rest})" + line[call.end_col_offset :]
+    first_call = min(calls, key=lambda c: (c.lineno, c.col_offset))
+    class_node = next(
+        node
+        for node in file.tree.body
+        if isinstance(node, ast.ClassDef) and node.lineno <= first_call.lineno <= node.end_lineno
+    )
+    method = ["    " + line if line.strip() else line for line in lines[function.lineno - 1 : function.end_lineno]]
+    if class_node.end_lineno < function.lineno:
+        del lines[function.lineno - 1 : function.end_lineno]
+        lines[class_node.end_lineno : class_node.end_lineno] = ["\n", *method]
+    else:
+        lines[class_node.end_lineno : class_node.end_lineno] = ["\n", *method]
+        del lines[function.lineno - 1 : function.end_lineno]
+    return {file.path: "".join(lines)}
 
 
 def naive_batch(workspace: Workspace, actions: list[BatchAction]) -> dict[str, str]:

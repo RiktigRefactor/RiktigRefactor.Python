@@ -256,6 +256,26 @@ class UnrollLoopRequest(CursorRequest):
     refactoring = "unroll-loop"
 
 
+@dataclass(frozen=True)
+class ConvertToInstanceMethodRequest:
+    file: str
+    position: Position
+    receiver: str
+    allow_open_class: bool = False
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {"receiver": self.receiver}
+        if self.allow_open_class:
+            options[ALLOW_OPEN_CLASS_OPTION] = True
+        return {
+            "refactoring": "convert-to-instance-method",
+            "workspace": workspace,
+            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "options": options,
+        }
+
+
 class RefusalError(Exception):
     """Raised anywhere inside a refactoring to refuse; `returning_refusals` turns it into a `Refused` result."""
 

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "receiver": "game"
+  },
+  "refuse": "call-not-convertible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls"
+  ]
+}

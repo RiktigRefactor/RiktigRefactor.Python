@@ -1,0 +1,10 @@
+{
+  "options": {
+    "receiver": "cls"
+  },
+  "refuse": "call-not-convertible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.1 Basic customization"
+  ]
+}

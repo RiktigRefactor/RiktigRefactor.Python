@@ -1,0 +1,9 @@
+{
+  "options": {
+    "receiver": "game"
+  },
+  "refuse": "receiver-not-first-parameter",
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

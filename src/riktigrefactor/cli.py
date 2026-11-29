@@ -10,12 +10,14 @@ from pathlib import Path
 
 from riktigrefactor import markers
 from riktigrefactor.batch import BatchRequestError, BatchResult, BatchStatus, parse_actions, run_batch
+from riktigrefactor.convert_to_instance_method import convert_to_instance_method
 from riktigrefactor.diff import unified_diff
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.inline_variable import inline_variable
 from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
     ALL_DYNAMIC_ACCESSES,
+    ConvertToInstanceMethodRequest,
     DynamicAccess,
     ExtractIifeRequest,
     InlineVariableRequest,
@@ -127,6 +129,15 @@ def build_argument_parser() -> argparse.ArgumentParser:
 
     add_cursor_command("move-to-module-level", "move a nested function that captures nothing to module level")
     add_cursor_command("inline-variable", "replace a variable that is assigned once with its value")
+    convert_command = add_cursor_command(
+        "convert-to-instance-method", "make a module-level function a method of the class whose self its calls pass"
+    )
+    convert_command.add_argument("--receiver", required=True, help="the parameter that becomes the receiver")
+    convert_command.add_argument(
+        "--allow-open-class",
+        action="store_true",
+        help="convert even if the class is used other than by calling it; this can change behavior",
+    )
     add_cursor_command("remove-dead-assignment", "delete an assignment to a variable that is never read")
     add_cursor_command("return-from-each-branch", "return the value from each branch instead of assigning a variable")
     add_cursor_command(
@@ -194,6 +205,11 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
             arguments.selection_pattern,
         )
         result = rename(request, workspace)
+    elif arguments.command == "convert-to-instance-method":
+        convert_request = ConvertToInstanceMethodRequest(
+            file, selection_start, arguments.receiver, arguments.allow_open_class, arguments.selection_pattern
+        )
+        result = convert_to_instance_method(convert_request, workspace)
     elif arguments.command == "extract-iife":
         extract_request = ExtractIifeRequest(file, selection_start, selection_end, arguments.selection_pattern)
         result = extract_iife(extract_request, workspace)

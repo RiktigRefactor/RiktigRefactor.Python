@@ -1,0 +1,10 @@
+{
+  "options": {
+    "receiver": "game"
+  },
+  "refuse": "class-not-closed",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.2.1 Customizing attribute access"
+  ]
+}

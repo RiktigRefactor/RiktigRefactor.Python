@@ -1,0 +1,10 @@
+{
+  "options": {
+    "receiver": "game"
+  },
+  "refuse": "dynamic-access-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.2 The standard type hierarchy"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "receiver": "game"
+  },
+  "refuse": "class-not-closed",
+  "spec": [
+    "Python §8.8 Class definitions"
+  ]
+}

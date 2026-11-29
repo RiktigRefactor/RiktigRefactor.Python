@@ -79,6 +79,13 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - A value of `range` becomes a literal; only values from -5 to 256, which CPython shares, are accepted, so `is` cannot tell the difference.
 - Replacing `builtins.range` through `sys.modules` or `importlib` is not seen.
 
+## Convert to instance method
+
+- Only a module-level function whose calls pass `self` of a method of one class, in the same file, is converted; a recursive function is refused.
+- With `allowOpenClass`, the class may be used other than by calling it, so its methods might receive other objects, and the conversion can change behavior.
+- The module loses the function's name and the class gains it; code outside the workspace, `sys.modules`, `importlib`, `inspect`, and `gc` are not followed.
+- Any use of `type`, `dir`, `vars`, `.__class__`, `.__func__`, or `.__dict__` anywhere in the workspace is refused, even where it cannot reach the class.
+
 ## Batch
 
 - Renames are applied first, and verified together on the original files; then each Extract IIFE runs again, in file and position order, on the result of the edits before it, with all its checks and its own verification.

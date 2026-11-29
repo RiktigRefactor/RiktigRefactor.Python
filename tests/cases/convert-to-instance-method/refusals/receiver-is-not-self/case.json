@@ -1,0 +1,10 @@
+{
+  "options": {
+    "receiver": "thing"
+  },
+  "refuse": "call-not-convertible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ]
+}

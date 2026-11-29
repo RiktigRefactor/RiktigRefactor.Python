@@ -1,0 +1,11 @@
+{
+  "options": {
+    "receiver": "game"
+  },
+  "refuse": "function-defined-after-class",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names",
+    "Python §8.7 Function definitions"
+  ]
+}
