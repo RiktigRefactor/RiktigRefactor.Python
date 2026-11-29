@@ -29,6 +29,7 @@ from riktigrefactor.protocol import (
     TextEdit,
     returning_refusals,
 )
+from riktigrefactor.rename_codes import DYNAMIC_ACCESS_WARNING, STRING_MATCHES_NAME_WARNING, RenameRefusalCodes
 from riktigrefactor.semantics import (
     DynamicNameUse,
     Occurrence,
@@ -42,25 +43,6 @@ from riktigrefactor.semantics import (
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
-
-class RenameRefusalCodes:
-    """The refusal codes of Rename; refusal-codes.md is the source of truth."""
-
-    NOT_RENAMEABLE = "not-renameable"
-    ATTRIBUTE_NOT_SUPPORTED = "attribute-not-supported"
-    INVALID_IDENTIFIER = "invalid-identifier"
-    RUNTIME_PROTOCOL_NAME = "runtime-protocol-name"
-    PRIVATE_NAME = "private-name"
-    BINDING_WOULD_CHANGE = "binding-would-change"
-    DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
-    KEYWORD_CALLEE_UNKNOWN = "keyword-callee-unknown"
-    PARAMETER_KEYWORD_USE_POSSIBLE = "parameter-keyword-use-possible"
-    DUNDER_ALL_NOT_ANALYZABLE = "dunder-all-not-analyzable"
-    STRING_NAMES_SYMBOL = "string-names-symbol"
-
-
-STRING_MATCHES_NAME_WARNING = "string-matches-name"
-DYNAMIC_ACCESS_WARNING = "dynamic-access"
 
 _BINDING_CHANGED_MARKERS = (" binds to ", "would be the same symbol", "do not bind to the same symbols")
 
