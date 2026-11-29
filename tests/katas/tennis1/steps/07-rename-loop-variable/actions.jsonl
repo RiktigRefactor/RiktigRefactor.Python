@@ -1,0 +1,1 @@
+{"refactoring":"rename","location":{"file":"tennis1.py","start":{"line":41,"column":21},"end":{"line":41,"column":21}},"options":{"newName":"player_number"}}

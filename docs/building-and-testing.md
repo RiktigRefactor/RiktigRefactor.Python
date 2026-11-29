@@ -53,3 +53,10 @@ Python's specification is the [Language Reference](https://docs.python.org/3/ref
 Following the [specification's citation table](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-format.md#citations), every test case lists, in its `spec` field, sections of the Language Reference, written as `Python §<number> <title>` with the number and title as on the page for the latest Python version, for example `Python §4.2.2 Resolution of names`.
 For a feature that has no section of its own, such as a PEP that the reference describes only in passing, write `Python feature: <name>`, for example `Python feature: PEP 695 type parameter scopes`.
 The runner rejects any other form.
+
+## Katas
+
+A kata, under `tests/katas/<kata>/`, is a chain of refactorings: an `input/` program and `steps/<name>/`, run in name order.
+Each step's `actions.jsonl` holds protocol requests with locations in the previous step's output; several requests in one step are a batch.
+Each step's `expected/` holds the files it changed, and the program must pass after every step.
+`tennis1` is from Emily Bache's [Tennis Refactoring Kata](https://github.com/emilybache/Tennis-Refactoring-Kata), under the MIT license in its directory.

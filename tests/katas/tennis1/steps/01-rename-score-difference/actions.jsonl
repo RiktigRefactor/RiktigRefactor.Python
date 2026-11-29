@@ -1,0 +1,1 @@
+{"refactoring":"rename","location":{"file":"tennis1.py","start":{"line":24,"column":13},"end":{"line":24,"column":13}},"options":{"newName":"score_difference"}}

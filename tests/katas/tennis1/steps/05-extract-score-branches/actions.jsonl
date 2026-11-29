@@ -1,0 +1,3 @@
+{"refactoring":"extract-iife","location":{"file":"tennis1.py","start":{"line":18,"column":13},"end":{"line":22,"column":48}},"options":{}}
+{"refactoring":"extract-iife","location":{"file":"tennis1.py","start":{"line":24,"column":13},"end":{"line":32,"column":43}},"options":{}}
+{"refactoring":"extract-iife","location":{"file":"tennis1.py","start":{"line":34,"column":13},"end":{"line":45,"column":26}},"options":{}}
