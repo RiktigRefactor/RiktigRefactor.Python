@@ -130,14 +130,18 @@ class RenameRequest:
     file: str
     position: Position
     new_name: str
+    allow_locals_access: bool = False
 
     def to_json(self, workspace: str) -> dict[str, Any]:
         location = Location(self.file, self.position, self.position)
+        options: dict[str, Any] = {"newName": self.new_name}
+        if self.allow_locals_access:
+            options["allowLocalsAccess"] = True
         return {
             "refactoring": "rename",
             "workspace": workspace,
             "location": location.to_json(),
-            "options": {"newName": self.new_name},
+            "options": options,
         }
 
 

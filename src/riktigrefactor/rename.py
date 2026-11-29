@@ -59,6 +59,7 @@ class RenameRefusalCodes:
 
 
 STRING_MATCHES_NAME_WARNING = "string-matches-name"
+LOCALS_ACCESS_WARNING = "locals-access"
 
 _SCOPE_BASED_DYNAMIC_BUILTINS = {"eval", "exec", "compile"}
 _LOCALS_BUILTINS = {"locals", "vars", "dir"}
@@ -144,7 +145,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
         return RenamePlan((), {}, ())
 
     _refuse_ambiguous_class_lookups(context, symbols)
-    _refuse_dynamic_access(context, symbols, new_name)
+    _refuse_dynamic_access(context, symbols, new_name, request.allow_locals_access)
     _refuse_submodule_name_clash(context, symbols, new_name)
     _refuse_main_module_reach(context, symbols)
     _refuse_string_annotations(context, symbols, new_name)
@@ -159,6 +160,8 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     string_edits = _dunder_all_edits(context, symbols, new_name)
     edits.extend(string_edits.edits)
     warnings = _string_warnings(context, symbols, string_edits.updated_spans)
+    if request.allow_locals_access:
+        warnings.extend(_locals_access_warnings(context, symbols))
     renamed_symbols = {symbol: new_name for symbol in symbols}
     return RenamePlan(tuple(sorted(edits, key=_edit_order)), renamed_symbols, tuple(warnings))
 
@@ -327,7 +330,7 @@ def _refuse_ambiguous_class_lookups(context: _Context, symbols: set[Symbol]) -> 
 
 
 def _find_dynamic_access(
-    context: _Context, symbols: Iterable[Symbol], new_name: str | None = None
+    context: _Context, symbols: Iterable[Symbol], new_name: str | None = None, allow_locals_access: bool = False
 ) -> tuple[str, Location | None] | None:
     """Returns a description (and where) of code that may use one of the symbols by its spelling, or None.
 
@@ -345,6 +348,8 @@ def _find_dynamic_access(
                     use.start_offset, use.end_offset
                 )
     for builtin_name, occurrence in _dynamic_builtin_reads(context):
+        if allow_locals_access and builtin_name in _LOCALS_BUILTINS:
+            continue
         if _dynamic_builtin_may_use(context, builtin_name, occurrence, symbols):
             file = context.file(occurrence.file)
             return f"a use of {builtin_name} in {occurrence.file}", file.location_of_offsets(
@@ -520,8 +525,22 @@ def _is_module_name(context: _Context, module, node: ast.AST) -> bool:
     return False
 
 
-def _refuse_dynamic_access(context: _Context, symbols: set[Symbol], new_name: str | None = None) -> None:
-    found = _find_dynamic_access(context, symbols, new_name)
+def _locals_access_warnings(context: _Context, symbols: set[Symbol]) -> list[RefactoringWarning]:
+    return [
+        RefactoringWarning(
+            LOCALS_ACCESS_WARNING,
+            f"{builtin_name} here may see the renamed name; the rename can change what the program does.",
+            _location_of(context.bindings, occurrence),
+        )
+        for builtin_name, occurrence in _dynamic_builtin_reads(context)
+        if builtin_name in _LOCALS_BUILTINS and _dynamic_builtin_may_use(context, builtin_name, occurrence, list(symbols))
+    ]
+
+
+def _refuse_dynamic_access(
+    context: _Context, symbols: set[Symbol], new_name: str, allow_locals_access: bool
+) -> None:
+    found = _find_dynamic_access(context, symbols, new_name, allow_locals_access)
     if found is not None:
         description, location = found
         raise _refuse(
