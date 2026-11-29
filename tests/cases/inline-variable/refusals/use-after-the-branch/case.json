@@ -1,0 +1,7 @@
+{
+  "refuse": "use-not-inlinable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements"
+  ]
+}

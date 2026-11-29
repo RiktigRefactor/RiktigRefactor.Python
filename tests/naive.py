@@ -13,6 +13,7 @@ from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
+    InlineVariableRequest,
     MoveToModuleLevelRequest,
     Position,
     RefusalError,
@@ -125,6 +126,23 @@ def naive_remove_dead_assignment(workspace: Workspace, request: RemoveDeadAssign
     file = workspace.file(request.file)
     lines = file.text.splitlines(keepends=True)
     del lines[request.position.line - 1]
+    return {file.path: "".join(lines)}
+
+
+def naive_inline_variable(workspace: Workspace, request: InlineVariableRequest) -> dict[str, str]:
+    """Writes the assigned text in place of every later load of the name, and deletes the assignment's line."""
+    file = workspace.file(request.file)
+    assignment = next(
+        node for node in ast.walk(file.tree) if isinstance(node, ast.Assign) and node.lineno == request.position.line
+    )
+    name = assignment.targets[0].id
+    value = ast.get_source_segment(file.text, assignment.value)
+    lines = file.text.splitlines(keepends=True)
+    loads = [n for n in ast.walk(file.tree) if isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Load)]
+    for load in sorted(loads, key=lambda n: (n.lineno, n.col_offset), reverse=True):
+        line = lines[load.lineno - 1]
+        lines[load.lineno - 1] = line[: load.col_offset] + value + line[load.end_col_offset :]
+    del lines[assignment.lineno - 1]
     return {file.path: "".join(lines)}
 
 

@@ -82,6 +82,11 @@ See [docs/move-to-module-level.md](docs/move-to-module-level.md).
 Deletes an assignment to a local variable that is never read.
 See [docs/remove-dead-assignment.md](docs/remove-dead-assignment.md).
 
+### Inline Variable
+
+Replaces the uses of a variable that is assigned once with its value.
+See [docs/inline-variable.md](docs/inline-variable.md).
+
 ### Batch
 
 Batch runs several renames and extractions together, with every location referring to the original files.

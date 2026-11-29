@@ -185,6 +185,10 @@ class RemoveDeadAssignmentRequest(CursorRequest):
     refactoring = "remove-dead-assignment"
 
 
+class InlineVariableRequest(CursorRequest):
+    refactoring = "inline-variable"
+
+
 class RefusalError(Exception):
     """Raised anywhere inside a refactoring to refuse; `returning_refusals` turns it into a `Refused` result."""
 

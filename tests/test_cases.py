@@ -17,14 +17,23 @@ from typing import Any
 
 import pytest
 
-from naive import naive_batch, naive_extract_iife, naive_move_to_module_level, naive_remove_dead_assignment, naive_rename
+from naive import (
+    naive_batch,
+    naive_extract_iife,
+    naive_inline_variable,
+    naive_move_to_module_level,
+    naive_remove_dead_assignment,
+    naive_rename,
+)
 from program_runner import run_program
 from riktigrefactor import markers
 from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
 from riktigrefactor.extract_iife import extract_iife
+from riktigrefactor.inline_variable import inline_variable
 from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
+    InlineVariableRequest,
     MoveToModuleLevelRequest,
     Refused,
     RemoveDeadAssignmentRequest,
@@ -70,6 +79,11 @@ REFACTORINGS = {
         lambda file, selection, options: RemoveDeadAssignmentRequest(file, selection.start),
         remove_dead_assignment,
         naive_remove_dead_assignment,
+    ),
+    "inline-variable": RefactoringUnderTest(
+        lambda file, selection, options: InlineVariableRequest(file, selection.start),
+        inline_variable,
+        naive_inline_variable,
     ),
 }
 

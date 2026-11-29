@@ -11,9 +11,11 @@ from riktigrefactor import markers
 from riktigrefactor.batch import BatchRequestError, BatchResult, BatchStatus, parse_actions, run_batch
 from riktigrefactor.diff import unified_diff
 from riktigrefactor.extract_iife import extract_iife
+from riktigrefactor.inline_variable import inline_variable
 from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
+    InlineVariableRequest,
     MoveToModuleLevelRequest,
     RemoveDeadAssignmentRequest,
     Position,
@@ -36,6 +38,7 @@ _RANGE = re.compile(r"^(\d+):(\d+)-(\d+):(\d+)$")
 
 
 _CURSOR_REFACTORINGS = {
+    "inline-variable": (InlineVariableRequest, inline_variable),
     "move-to-module-level": (MoveToModuleLevelRequest, move_to_module_level),
     "remove-dead-assignment": (RemoveDeadAssignmentRequest, remove_dead_assignment),
 }
@@ -85,6 +88,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     )
 
     add_cursor_command("move-to-module-level", "move a nested function that captures nothing to module level")
+    add_cursor_command("inline-variable", "replace a variable that is assigned once with its value")
     add_cursor_command("remove-dead-assignment", "delete an assignment to a variable that is never read")
 
     extract_command = commands.add_parser("extract-iife", help="wrap a selection in an immediately-invoked function")
