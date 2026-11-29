@@ -24,6 +24,7 @@ from naive import (
     naive_move_to_module_level,
     naive_remove_dead_assignment,
     naive_rename,
+    naive_return_from_each_branch,
 )
 from program_runner import run_program
 from riktigrefactor import markers
@@ -39,12 +40,14 @@ from riktigrefactor.protocol import (
     RemoveDeadAssignmentRequest,
     RenameRequest,
     Result,
+    ReturnFromEachBranchRequest,
     Success,
     allow_open_class_from_options,
     allowed_dynamic_accesses_from_options,
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.rename import rename
+from riktigrefactor.return_from_each_branch import return_from_each_branch
 from riktigrefactor.workspace import Workspace
 
 CASES_ROOT = Path(__file__).parent / "cases"
@@ -90,6 +93,11 @@ REFACTORINGS = {
         lambda file, selection, options: InlineVariableRequest(file, selection.start),
         inline_variable,
         naive_inline_variable,
+    ),
+    "return-from-each-branch": RefactoringUnderTest(
+        lambda file, selection, options: ReturnFromEachBranchRequest(file, selection.start),
+        return_from_each_branch,
+        naive_return_from_each_branch,
     ),
 }
 

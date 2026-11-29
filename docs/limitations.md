@@ -61,6 +61,11 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - Comment lines above the first selected statement, and after the last, stay where they are; comments between and trailing comments move with the statements.
 - Generic functions and classes (type parameters), annotations, type aliases, and match patterns are not supported positions, and neither is anything inside an f-string or a template string (the `=` specifier shows the source text).
 
+## Return from each branch
+
+- Only an `if` statement with `elif` and `else` clauses is followed; an `else` block that holds another `if`, a `match` statement, and a `try` or `with` around the `if` are refused even where every path assigns the variable.
+- Earlier assignments to the variable stay, even when nothing reads them any more.
+
 ## Batch
 
 - Renames are applied first, and verified together on the original files; then each Extract IIFE runs again, in file and position order, on the result of the edits before it, with all its checks and its own verification.

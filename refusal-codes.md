@@ -50,13 +50,18 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `not-assigned-once` | Inline Variable: the variable is not a function's local bound exactly once by a removable `name = value`. |
 | `value-not-inlinable` | Inline Variable: evaluating the value at each use might differ from evaluating it once. |
 | `use-not-inlinable` | Inline Variable: a use might run before the assignment, or is inside an f-string or template string. |
+| `not-returned-after-if` | Return from each branch: the cursor is not on a function's local variable in `return name` right after an `if` statement, or on the last assignment of a branch of that `if`; or the `return` shares its line. |
+| `branch-does-not-assign` | Return from each branch: a branch of the `if`, `elif`, and `else` chain does not end with `name = value`, or there is no `else`. |
+| `variable-used-in-nested-scope` | Return from each branch: a nested function, lambda, class, or comprehension uses the variable. |
+| `return-inside-try-or-with` | Return from each branch: the `if` statement is inside a `try` or `with` statement, which runs code after the return. |
+| `comment-would-be-lost` | Return from each branch: the `return name` statement has a comment. |
 | `not-renameable` | Rename: the name is a builtin, comes from outside the workspace, is a module (including a name bound by plain `import m`), or is not defined. |
 | `attribute-not-supported` | Rename: the name is an attribute of a class or object (anything reached with `obj.name`, or bound in a class body); Rename supports names only, and [instance attributes](docs/rename.md#instance-attributes). |
 | `invalid-identifier` | Rename: the new name is not an identifier, is a keyword, is not NFKC-normalized, or a soft keyword that changes how the program parses. |
 | `runtime-protocol-name` | Rename: the old or the new name is a dunder name (`__x__`), which Python looks up by spelling. |
 | `private-name` | Rename: the old or the new name starts with two underscores, so Python mangles it inside classes. |
 | `binding-would-change` | Rename: after the rename a name would refer to something else (a capture, an un-shadowing, or a merge of two variables), the result would not compile, or a class-body name is looked up in the class and the global scope. |
-| `dynamic-access-possible` | Rename, Move to module level, Remove dead assignment, and Inline Variable: `eval`, `exec`, `compile`, `locals`, `vars`, `globals`, `from m import *`, `getattr` and its relatives with the old or the new name, frames, `import __main__`, `dir()`, or `module.__dict__` may use the name by its spelling. |
+| `dynamic-access-possible` | Rename, Move to module level, Remove dead assignment, Inline Variable, and Return from each branch: `eval`, `exec`, `compile`, `locals`, `vars`, `globals`, `from m import *`, `getattr` and its relatives with the old or the new name, frames, `import __main__`, `dir()`, or `module.__dict__` may use the name by its spelling. |
 | `keyword-callee-unknown` | Rename: the cursor is on a keyword argument whose callee cannot be determined, so the parameter it names is unknown. |
 | `parameter-keyword-use-possible` | Rename: the parameter may be passed by keyword by a call that cannot be traced (a method, lambda, decorated function, or function used as a value), or by a call that uses `**` unpacking. |
 | `dunder-all-not-analyzable` | Rename: the module's `__all__` is not a list or tuple of plain string literals changed with `=`, `+=`, `.append`, and `.extend`, so the strings that name the renamed name cannot be found. |

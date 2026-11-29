@@ -17,6 +17,7 @@ Its output is guaranteed to preserve behavior (unless you pass an `--allow-...` 
 | `move-to-module-level` | cursor on the function | Moves a nested function that captures nothing to module level. |
 | `remove-dead-assignment` | cursor on the target | Deletes an assignment to a local that is never read. |
 | `inline-variable` | cursor on the variable | Replaces the uses of a variable that is assigned once with its value. |
+| `return-from-each-branch` | cursor on `name` in `return name` | Returns the value from each branch of the `if` before `return name`, instead of assigning `name`. |
 
 ## Locations
 

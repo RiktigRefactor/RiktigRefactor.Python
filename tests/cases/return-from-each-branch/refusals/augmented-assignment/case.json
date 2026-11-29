@@ -1,0 +1,7 @@
+{
+  "refuse": "branch-does-not-assign",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2.1 Augmented assignment statements"
+  ]
+}

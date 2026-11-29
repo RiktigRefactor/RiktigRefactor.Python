@@ -1,0 +1,7 @@
+{
+  "refuse": "not-returned-after-if",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.12 The global statement"
+  ]
+}

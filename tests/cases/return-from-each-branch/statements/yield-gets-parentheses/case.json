@@ -1,0 +1,7 @@
+{
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.9 Yield expressions",
+    "Python §7.6 The return statement"
+  ]
+}

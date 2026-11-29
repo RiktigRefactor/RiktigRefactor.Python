@@ -1,0 +1,7 @@
+{
+  "refuse": "variable-used-in-nested-scope",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ]
+}

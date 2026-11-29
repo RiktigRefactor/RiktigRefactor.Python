@@ -22,6 +22,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `dynamic_access.py`: finding code that may use a name by its spelling.
 - `source_statements.py`: where statements are in source text.
 - `rename.py` and `extract_iife.py`: the refactorings; `instance_attributes.py`: Rename of `self.name`; `move_to_module_level.py`: Move to module level; `remove_dead_assignment.py`: Remove dead assignment (with `local_variables.py`); `inline_variable.py`: Inline Variable; `batch.py`: batch mode, which runs Rename and Extract IIFE together.
+- `return_from_each_branch.py`: Return from each branch.
 - `cli.py`: the `riktig-py` command; `markers.py`: test selection markers; `diff.py`: unified diffs.
 
 Decisions already made:

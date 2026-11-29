@@ -1,0 +1,7 @@
+{
+  "refuse": "return-inside-try-or-with",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.4 The try statement"
+  ]
+}

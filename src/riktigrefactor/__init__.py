@@ -18,6 +18,7 @@ from riktigrefactor.protocol import (
     RemoveDeadAssignmentRequest,
     RenameRequest,
     Result,
+    ReturnFromEachBranchRequest,
     Success,
     TextEdit,
 )
@@ -37,6 +38,7 @@ __all__ = [
     "RemoveDeadAssignmentRequest",
     "RenameRequest",
     "Result",
+    "ReturnFromEachBranchRequest",
     "Success",
     "TextEdit",
     "Workspace",

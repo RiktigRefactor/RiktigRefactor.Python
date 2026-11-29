@@ -19,6 +19,7 @@ from riktigrefactor.protocol import (
     RefusalError,
     RemoveDeadAssignmentRequest,
     RenameRequest,
+    ReturnFromEachBranchRequest,
     Success,
     TextEdit,
 )
@@ -144,6 +145,35 @@ def naive_inline_variable(workspace: Workspace, request: InlineVariableRequest) 
         lines[load.lineno - 1] = line[: load.col_offset] + value + line[load.end_col_offset :]
     del lines[assignment.lineno - 1]
     return {file.path: "".join(lines)}
+
+
+def naive_return_from_each_branch(
+    workspace: Workspace, request: ReturnFromEachBranchRequest
+) -> dict[str, str]:
+    """Writes `return` for `name =` at the end of each branch of the `if` before `return name`, and deletes the return.
+
+    It checks nothing: not that every branch assigns, nor what else could see the variable.
+    """
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    for parent in ast.walk(file.tree):
+        for block in (value for _, value in ast.iter_fields(parent) if isinstance(value, list)):
+            for previous, statement in zip(block, block[1:]):
+                if isinstance(statement, ast.Return) and isinstance(statement.value, ast.Name):
+                    if isinstance(previous, ast.If):
+                        for end in _ends_of_branches(previous):
+                            line = lines[end.lineno - 1]
+                            lines[end.lineno - 1] = line.replace(f"{statement.value.id} = ", "return ", 1)
+                        del lines[statement.lineno - 1]
+                        return {file.path: "".join(lines)}
+    raise NotImplementedError("no `return name` after an `if` statement")
+
+
+def _ends_of_branches(if_statement: ast.If) -> list[ast.stmt]:
+    ends = [if_statement.body[-1]]
+    if len(if_statement.orelse) == 1 and isinstance(if_statement.orelse[0], ast.If):
+        return ends + _ends_of_branches(if_statement.orelse[0])
+    return ends + if_statement.orelse[-1:]
 
 
 def naive_batch(workspace: Workspace, actions: list[BatchAction]) -> dict[str, str]:

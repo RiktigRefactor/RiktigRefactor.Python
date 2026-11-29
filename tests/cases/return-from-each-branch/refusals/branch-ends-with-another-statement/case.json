@@ -1,0 +1,6 @@
+{
+  "refuse": "branch-does-not-assign",
+  "spec": [
+    "Python §8.1 The if statement"
+  ]
+}

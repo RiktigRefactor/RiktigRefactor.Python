@@ -25,11 +25,13 @@ from riktigrefactor.protocol import (
     RefusalError,
     RenameRequest,
     Result,
+    ReturnFromEachBranchRequest,
     Success,
     to_json,
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.rename import rename
+from riktigrefactor.return_from_each_branch import return_from_each_branch
 from riktigrefactor.workspace import Workspace
 
 EXIT_SUCCESS = 0
@@ -44,6 +46,7 @@ _CURSOR_REFACTORINGS = {
     "inline-variable": (InlineVariableRequest, inline_variable),
     "move-to-module-level": (MoveToModuleLevelRequest, move_to_module_level),
     "remove-dead-assignment": (RemoveDeadAssignmentRequest, remove_dead_assignment),
+    "return-from-each-branch": (ReturnFromEachBranchRequest, return_from_each_branch),
 }
 
 
@@ -119,6 +122,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     add_cursor_command("move-to-module-level", "move a nested function that captures nothing to module level")
     add_cursor_command("inline-variable", "replace a variable that is assigned once with its value")
     add_cursor_command("remove-dead-assignment", "delete an assignment to a variable that is never read")
+    add_cursor_command("return-from-each-branch", "return the value from each branch instead of assigning a variable")
 
     extract_command = commands.add_parser("extract-iife", help="wrap a selection in an immediately-invoked function")
     add_common_arguments(extract_command)

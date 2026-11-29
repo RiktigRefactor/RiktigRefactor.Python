@@ -87,6 +87,11 @@ See [docs/remove-dead-assignment.md](docs/remove-dead-assignment.md).
 Replaces the uses of a variable that is assigned once with its value.
 See [docs/inline-variable.md](docs/inline-variable.md).
 
+### Return from each branch
+
+Replaces `name = value` at the end of each branch of an `if` statement with `return value`, when `return name` comes right after the `if`.
+See [docs/return-from-each-branch.md](docs/return-from-each-branch.md).
+
 ### Batch
 
 Batch runs several renames and extractions together, with every location referring to the original files.

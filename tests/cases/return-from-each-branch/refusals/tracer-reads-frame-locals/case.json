@@ -1,0 +1,7 @@
+{
+  "refuse": "dynamic-access-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python feature: sys.settrace"
+  ]
+}

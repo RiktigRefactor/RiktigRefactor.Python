@@ -1,0 +1,7 @@
+{
+  "refuse": "variable-used-in-nested-scope",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.8 Generator expressions"
+  ]
+}

@@ -15,9 +15,11 @@ from riktigrefactor.protocol import (
     Position,
     RemoveDeadAssignmentRequest,
     RenameRequest,
+    ReturnFromEachBranchRequest,
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.rename import rename
+from riktigrefactor.return_from_each_branch import return_from_each_branch
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.workspace import Workspace
 
@@ -99,6 +101,7 @@ def test_a_bad_pattern_is_refused(pattern):
         (inline_variable, InlineVariableRequest),
         (move_to_module_level, MoveToModuleLevelRequest),
         (remove_dead_assignment, RemoveDeadAssignmentRequest),
+        (return_from_each_branch, ReturnFromEachBranchRequest),
     ],
 )
 def test_every_cursor_refactoring_checks_the_pattern_first(refactoring, request_class):
