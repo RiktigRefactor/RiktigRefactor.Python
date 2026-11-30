@@ -1,5 +1,7 @@
-"""Checks a location against its `selectionPattern` (the specification's protocol.md, "Checking the location")."""
+"""Checks a location against its `selectionPattern` (the specification's protocol.md, "Checking the location"), and
+finds a location from a `selectionPattern` alone ("Locating by pattern")."""
 
+import bisect
 import re
 from collections.abc import Iterator
 
@@ -30,6 +32,49 @@ def check_selection_pattern(
     else:
         start_position = end_position = request.position
     check_location_pattern(Location(request.file, start_position, end_position, request.selection_pattern), workspace)
+
+
+def locate_by_pattern(file_path: str, selection_pattern: str, is_range: bool, workspace: Workspace) -> Location:
+    """The location that the pattern's one group describes: a cursor at the group's start, or the group as a range.
+
+    Raises `RefusalError` unless exactly one match (as `re.finditer` finds them) has the group in it.
+    The location keeps the pattern, so the refactoring still checks it.
+    """
+    file = workspace.file(file_path)
+    pattern = _compile(selection_pattern)
+    if pattern.groups != 1:
+        raise RefusalError(
+            RefusalCodes.INVALID_SELECTION_PATTERN,
+            "To find the location, the selectionPattern needs one capturing group around the target.",
+            suggestion="Put a group around the target, as in 'def (helper)\\('.",
+        )
+    text = _with_newline_line_breaks(file.text)
+    group_spans = [match.span(1) for match in pattern.finditer(text) if match.start(1) >= 0]
+    if not group_spans:
+        raise RefusalError(
+            RefusalCodes.PATTERN_NOT_FOUND,
+            f"The selectionPattern {pattern.pattern!r} matches nowhere in {file.path}.",
+            suggestion="Correct the selectionPattern from the code as it is.",
+        )
+    if len(group_spans) > 1:
+        raise RefusalError(
+            RefusalCodes.PATTERN_AMBIGUOUS,
+            f"The selectionPattern {pattern.pattern!r} matches {len(group_spans)} times in {file.path}, "
+            f"at {_describe_places(file, text, group_spans[:_MOST_PLACES_LISTED])}.",
+            suggestion="Add context around the group so that the selectionPattern matches only the place you mean.",
+        )
+    [(group_start, group_end)] = group_spans
+    start = file.position_of_offset(_offset_before_newline_line_breaks(file.text, group_start))
+    end = start
+    if is_range:
+        end = file.position_of_offset(_offset_before_newline_line_breaks(file.text, group_end))
+    return Location(file.path, start, end, selection_pattern)
+
+
+def _offset_before_newline_line_breaks(text: str, offset_in_newline_text: int) -> int:
+    """The offset in `text` of an offset in `_with_newline_line_breaks(text)`, where each "\\r\\n" is one character."""
+    newline_offsets_of_crlfs = [match.start() - index for index, match in enumerate(re.finditer("\r\n", text))]
+    return offset_in_newline_text + bisect.bisect_left(newline_offsets_of_crlfs, offset_in_newline_text)
 
 
 def check_location_pattern(location: Location, workspace: Workspace) -> None:

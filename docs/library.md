@@ -21,6 +21,7 @@ The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAss
 `InlineFunctionRequest` takes a cursor, and `inline_all` and `new_local_names`, for `riktigrefactor.inline_function.inline_function`.
 
 Every request also takes `selection_pattern`, which makes the refactoring refuse a location that holds [something else](command-line.md#checking-the-location).
+`riktigrefactor.selection_pattern.locate_by_pattern(file, selection_pattern, is_range, workspace)` finds a location from the pattern alone ([locating by pattern](command-line.md#locating-by-pattern)), or raises `RefusalError`.
 
 The package is not published yet.
 The result follows the [protocol](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/protocol.md): a `Success` with edits (1-based lines and columns), or a `Refused` with reason codes; `riktigrefactor.protocol.to_json` gives the JSON form.

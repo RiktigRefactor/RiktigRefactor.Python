@@ -11,7 +11,9 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `no-symbol` | There is no symbol at the cursor. |
 | `invalid-selection` | The position or range is not in the file, or the selection is not one the refactoring accepts. |
 | `selection-pattern-mismatch` | The code at the location is not what `selectionPattern` describes. |
-| `invalid-selection-pattern` | `selectionPattern` is not a Python regular expression, or has more than one capturing group. |
+| `invalid-selection-pattern` | `selectionPattern` is not a Python regular expression, or has more than one capturing group, or has none when it alone gives the location. |
+| `pattern-not-found` | A location given only by `selectionPattern` matches nowhere in its file. |
+| `pattern-ambiguous` | A location given only by `selectionPattern` matches more than once in its file. |
 | `file-not-found` | The file is not a Python file of the workspace, or the workspace directory does not exist. |
 | `file-not-parseable` | A file of the workspace does not parse. |
 | `unsupported-encoding` | A file of the workspace is not UTF-8. |
