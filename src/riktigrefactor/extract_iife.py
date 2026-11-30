@@ -1031,7 +1031,7 @@ class Extraction:
                     f"{self.spelling(symbol)} might not be assigned when the selection runs, and passing it would fail earlier.",
                 )
             plan.parameters.append(symbol)
-        self.check_enclosing_variables_cannot_change()
+        self.check_enclosing_variables_cannot_change(plan.parameters)
         if module_level:
             plan.returned.sort(key=lambda s: self.writes[s])
         else:
@@ -1040,39 +1040,101 @@ class Extraction:
 
     # ---- what the selection can do while it runs ----
 
-    def check_enclosing_variables_cannot_change(self) -> None:
-        """A variable of a function that can run again while this one runs must not be copied before code runs.
+    def check_enclosing_variables_cannot_change(self, parameters: list[Symbol]) -> None:
+        """A variable that an enclosing function can assign while the selection runs must be copied as it is read.
 
         The owner of a variable can assign it while a function (or generator expression) nested in it runs: it is a
-        suspended generator or coroutine that the selection resumes, or it runs in another thread.
+        suspended generator or coroutine that the selection resumes, or it runs in another thread. The call copies the
+        variable, so the copy reads the same value only when nothing that runs code or reads what another thread can
+        change comes before the original read.
         """
-        if self.reads_every_value_before_running_code():
+        changing = [
+            symbol
+            for symbol in self.reads
+            if self.is_closure_between(self.scope, self.scope_by_path[symbol.scope]) and not self.is_stable(symbol)
+        ]
+        if not changing or self.copies_read_the_values_the_selection_reads(changing, parameters):
             return
-        for symbol in self.reads:
-            owner = self.scope_by_path[symbol.scope]
-            if self.is_closure_between(self.scope, owner) and not self.is_stable(symbol):
-                raise self.refuse(
-                    Codes.ENCLOSING_VARIABLE_COULD_CHANGE,
-                    f"{self.spelling(symbol)} belongs to an enclosing function, which could assign it while the "
-                    "selection runs; passing it would keep the old value.",
-                )
+        symbol = changing[0]
+        raise self.refuse(
+            Codes.ENCLOSING_VARIABLE_COULD_CHANGE,
+            f"{self.spelling(symbol)} belongs to an enclosing function, which could assign it while the "
+            "selection runs; passing it would keep the old value.",
+        )
 
-    def reads_every_value_before_running_code(self) -> bool:
-        """True for names, constants, and one operator applied to them, alone or assigned to one name."""
+    def copies_read_the_values_the_selection_reads(self, changing: list[Symbol], parameters: list[Symbol]) -> bool:
+        """Whether every read of a changing variable comes first, before anything that another thread could observe.
 
-        def is_loaded_without_running_code(node: ast.AST) -> bool:
-            if isinstance(node, (ast.Name, ast.Constant)):
-                return True
-            if isinstance(node, (ast.Tuple, ast.List)):
-                return all(is_loaded_without_running_code(element) for element in node.elts)
+        The arguments are read when the generated function is called, in the order of the parameters. Moving a read
+        of a changing variable earlier is unobservable only past reads of what no other code can assign: constants,
+        variables that only this function assigns, and variables assigned once before the selection. A global or a
+        builtin can be assigned by another thread between the two reads, so the copy must not move past one, and two
+        changing variables must be copied in the order they are read.
+        """
+        names = self.names_loaded_before_code_runs()
+        if names is None:
             return False
+        offsets_loaded_first = {self.file.start_offset(name) for name in names}
+        for occurrence in self.index.within(self.start, self.end):
+            if occurrence.symbol in changing and occurrence.role in _READ_ROLES:
+                if occurrence.start_offset not in offsets_loaded_first:
+                    return False
+        symbols = [self.symbol_loaded_by(name) for name in names]
+        last_changing_read = max(index for index, symbol in enumerate(symbols) if symbol in changing)
+        copied_in_order: list[Symbol] = []
+        for symbol in symbols[: last_changing_read + 1]:
+            if symbol in changing:
+                if copied_in_order and copied_in_order[-1] == symbol:
+                    continue
+                if symbol in copied_in_order:
+                    return False
+                copied_in_order.append(symbol)
+            elif symbol is None or not self.only_this_function_can_change(symbol):
+                return False
+        return copied_in_order == [symbol for symbol in parameters if symbol in changing]
+
+    def symbol_loaded_by(self, name: ast.Name) -> Symbol | None:
+        occurrences = self.module.occurrences_of_node(name)
+        if len(occurrences) != 1 or occurrences[0].alternatives:
+            return None
+        return occurrences[0].symbol
+
+    def only_this_function_can_change(self, symbol: Symbol) -> bool:
+        """A variable of a function that the selection's own code assigns, or that is assigned once before it."""
+        if symbol.kind is not SymbolKind.BINDING or symbol.module != self.file.module_key or not symbol.scope:
+            return False
+        owner = self.scope_by_path.get(symbol.scope)
+        if owner is None:
+            return False
+        return not self.is_closure_between(self.scope, owner) or self.is_stable(symbol)
+
+    def names_loaded_before_code_runs(self) -> list[ast.Name] | None:
+        """The names that the selection loads, in order, before it runs code; None when that is not known.
+
+        Only names, constants, and one operator applied to them (alone, or assigned to plain names in one statement).
+        """
+
+        def names_of_plain_value(node: ast.AST) -> list[ast.Name] | None:
+            if isinstance(node, ast.Name):
+                return [node]
+            if isinstance(node, ast.Constant):
+                return []
+            if isinstance(node, (ast.Tuple, ast.List)):
+                names: list[ast.Name] = []
+                for element in node.elts:
+                    element_names = names_of_plain_value(element)
+                    if element_names is None:
+                        return None
+                    names.extend(element_names)
+                return names
+            return None
 
         if self.is_statements:
             statements = self.selection.statements
             if len(statements) != 1 or not isinstance(statements[0], ast.Assign):
-                return False
+                return None
             if not all(isinstance(target, ast.Name) for target in statements[0].targets):
-                return False
+                return None
             value = statements[0].value
         else:
             value = self.selection.expression
@@ -1084,8 +1146,13 @@ class Extraction:
             operands = [value.left, *value.comparators]
         else:
             operands = [value]
-        return all(is_loaded_without_running_code(operand) for operand in operands)
-
+        names: list[ast.Name] = []
+        for operand in operands:
+            operand_names = names_of_plain_value(operand)
+            if operand_names is None:
+                return None
+            names.extend(operand_names)
+        return names
 
     @staticmethod
     def _is_flat_name_target(target: ast.AST, allow_starred: bool) -> bool:
