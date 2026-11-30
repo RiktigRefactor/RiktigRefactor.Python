@@ -1,0 +1,6 @@
+{
+  "refuse": "no-early-exit-possible",
+  "spec": [
+    "Python §8.1 The if statement"
+  ]
+}

@@ -1,4 +1,4 @@
-"""Introduce guard clause: un-nests an `if` by leaving early, with `return`, `continue`, or the jump a branch already ends with.
+"""Introduce guard clause: un-nests an `if` by leaving early, with `return`, `continue`, or the jump a branch already ends with or that follows it.
 
 See docs/introduce-guard-clause.md.
 """
@@ -60,7 +60,7 @@ def introduce_guard_clause(request: IntroduceGuardClauseRequest, workspace: Work
     elif statement.orelse and isinstance(statement.orelse[-1], _JUMPS) and not rewrite.else_is_elif():
         new_text, replacements = rewrite.with_branches_swapped()
     elif not statement.orelse:
-        new_text, replacements = rewrite.guarded_by(_jump_that_ends(parent, statement, file))
+        new_text, replacements = _guarded_without_else(rewrite, parent)
     else:
         raise RefusalError(
             IntroduceGuardClauseCodes.NOTHING_TO_LEAVE_EARLY,
@@ -88,17 +88,38 @@ def _if_statement_at(file: SourceFile, offset: int) -> ast.If:
     )
 
 
-def _jump_that_ends(parent: ast.AST, statement: ast.If, file: SourceFile) -> ast.stmt:
-    """The statement that does what reaching the end of the `if` does."""
+def _guarded_without_else(rewrite: "_IfRewrite", parent: ast.AST) -> tuple[str, list[ast.stmt]]:
+    statement = rewrite.statement
+    jump_at_end_of_block = _jump_that_ends(parent, statement)
+    if jump_at_end_of_block is not None:
+        word = "return" if isinstance(jump_at_end_of_block, ast.Return) else "continue"
+        return rewrite.guarded_by(word, jump_at_end_of_block)
+    following = _statement_after(parent, statement)
+    if isinstance(following, _JUMPS) and not isinstance(statement.body[-1], _JUMPS):
+        return rewrite.guarded_by(rewrite.copy_of_following(following), following)
+    raise RefusalError(
+        IntroduceGuardClauseCodes.NOTHING_TO_LEAVE_EARLY,
+        "An `if` without `else` must be the last statement of a function body or of a loop body, "
+        "or be followed by a return, raise, break, or continue that its body does not already end before.",
+        rewrite.file.location_of_node(statement),
+    )
+
+
+def _jump_that_ends(parent: ast.AST, statement: ast.If) -> ast.stmt | None:
+    """The statement that does what reaching the end of the `if` does, if reaching it ends a function or iteration."""
     if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)) and parent.body[-1] is statement:
         return ast.Return(value=None)
     if isinstance(parent, (ast.For, ast.AsyncFor, ast.While)) and parent.body[-1] is statement:
         return ast.Continue()
-    raise RefusalError(
-        IntroduceGuardClauseCodes.NOTHING_TO_LEAVE_EARLY,
-        "An `if` without `else` must be the last statement of a function body or of a loop body.",
-        file.location_of_node(statement),
-    )
+    return None
+
+
+def _statement_after(parent: ast.AST, statement: ast.stmt) -> ast.stmt | None:
+    """The next statement of the same block."""
+    for _, value in ast.iter_fields(parent):
+        if isinstance(value, list) and statement in value:
+            return next(iter(value[value.index(statement) + 1 :]), None)
+    return None
 
 
 class _IfRewrite:
@@ -208,7 +229,7 @@ class _IfRewrite:
             condition = f"not {condition}"
         return f"{self.indentation}if {condition}:{self.header_comment}{self.newline}"
 
-    def _source_of(self, node: ast.expr) -> str:
+    def _source_of(self, node: ast.expr | ast.stmt) -> str:
         return self.file.text[self.file.start_offset(node) : self.file.end_offset(node)]
 
     def _negated_test(self) -> ast.expr:
@@ -217,10 +238,21 @@ class _IfRewrite:
             return test.operand
         return ast.UnaryOp(op=ast.Not(), operand=test)
 
-    def guarded_by(self, jump: ast.stmt) -> tuple[str, list[ast.stmt]]:
-        word = "return" if isinstance(jump, ast.Return) else "continue"
+    def copy_of_following(self, following: ast.stmt) -> str:
+        """The source of the statement after the `if`, indented to go in the guard, without its trailing comment."""
+        if not statement_fills_its_lines(self.file, following):
+            raise self._refuse("The statement after the if shares a line with something else.")
+        untouchable = string_continuation_lines(self.file.text)
+        lines = []
+        for number, line in enumerate(io.StringIO(self._source_of(following), newline=""), following.lineno):
+            if number != following.lineno and number not in untouchable and line.startswith(self.indentation):
+                line = self.body_indentation + line[len(self.indentation) :]
+            lines.append(line)
+        return "".join(lines)
+
+    def guarded_by(self, jump_source: str, jump: ast.stmt) -> tuple[str, list[ast.stmt]]:
         body = self._dedented(self.header_last_line + 1, self.statement.end_lineno + 1, self.body_indentation)
-        text = self._header_with_negated_test() + self.body_indentation + word + self.newline + body
+        text = self._header_with_negated_test() + self.body_indentation + jump_source + self.newline + body
         guard = ast.If(test=self._negated_test(), body=[jump], orelse=[])
         return text, [guard, *self.statement.body]
 

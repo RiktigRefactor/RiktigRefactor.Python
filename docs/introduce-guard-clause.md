@@ -3,7 +3,7 @@
 Replaces a nested conditional with a guard clause.
 The specification has no page for this refactoring yet.
 
-## The three forms
+## The forms
 
 An `if` without `else` that is the last statement of a function body or loop body is inverted and leaves early:
 
@@ -23,6 +23,28 @@ for order in orders:
 ```
 
 In a function body the guard is `return`.
+
+An `if` without `else` that is followed, in the same block, by `return`, `raise`, `break`, or `continue` gets a copy of that statement as its guard:
+
+```python
+if order.paid:
+    ship(order)
+return total
+```
+
+becomes
+
+```python
+if not order.paid:
+    return total
+ship(order)
+return total
+```
+
+The original statement stays where it is, so both paths do what they did before, whatever block the `if` is in: a `break` leaves the same loop (and skips the same loop `else`), and a `raise` or `return` meets the same `try` and `with` statements.
+The copy leaves out the comments around the statement.
+The `if` body must not already end with such a statement.
+The copy is a second source location, which code that identifies its caller by line can see: a warning raised by the copied statement is shown once for each of the two lines.
 
 When the `if` branch ends with `return`, `raise`, `break`, or `continue`, the `else` is removed (an `elif` becomes `if`).
 When only the `else` branch ends that way, the condition is negated and the branches are swapped.
