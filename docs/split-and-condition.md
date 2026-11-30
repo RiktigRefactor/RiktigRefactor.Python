@@ -32,6 +32,7 @@ Both forms evaluate `a`, evaluate `b` only when `a` is true, and run the body on
 The Language Reference describes `a and b` as returning `a` when `a` is false, and the `if` statement as then testing the truth of that result, which would test the truth of a false `a` twice, while the nested form tests it once.
 CPython does not do that: it compiles a boolean operator in a condition to conditional jumps and tests the truth of each operand at most once, in `if`, `elif`, and `while` conditions, at module level, in classes, and in functions.
 This was checked with a `__bool__` that counts its calls, on CPython 3.12 to 3.15, for operands that are `or`, `and`, `not`, `:=`, a conditional expression, and a comparison, and with `__len__` instead of `__bool__`.
+Each operand's value is also released right after its truth is tested, in both forms, so a `__del__` runs at the same point.
 The test cases `truth-tested-once-per-operand` fail if a CPython version stops doing this.
 Other Python implementations are not checked.
 
