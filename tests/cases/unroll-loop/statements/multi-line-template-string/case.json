@@ -1,0 +1,8 @@
+{
+  "spec": [
+    "Python §8.3 The for statement",
+    "Python §2.5.8 t-strings"
+  ],
+  "naiveShouldFail": true,
+  "notes": "The lines inside a triple-quoted template string are not re-indented, like those of other strings."
+}

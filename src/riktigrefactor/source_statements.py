@@ -78,10 +78,13 @@ def is_fully_parenthesized(text: str) -> bool:
 def string_continuation_lines(text: str) -> set[int]:
     """1-based numbers of lines that begin inside a string token (their text must not be re-indented)."""
     lines: set[int] = set()
-    fstring_middle = getattr(tokenize, "FSTRING_MIDDLE", None)
+    string_token_types = {tokenize.STRING}
+    for name in ("FSTRING_MIDDLE", "TSTRING_MIDDLE"):
+        if hasattr(tokenize, name):
+            string_token_types.add(getattr(tokenize, name))
     try:
         for token in tokenize.generate_tokens(io.StringIO(text).readline):
-            if token.type == tokenize.STRING or (fstring_middle is not None and token.type == fstring_middle):
+            if token.type in string_token_types:
                 lines.update(range(token.start[0] + 1, token.end[0] + 1))
     except (tokenize.TokenError, SyntaxError):
         raise RefusalError(RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized.") from None
