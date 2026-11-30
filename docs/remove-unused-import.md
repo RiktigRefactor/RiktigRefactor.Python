@@ -32,6 +32,14 @@ An import can run a module, which can do anything, so one of these must hold:
 - An earlier import statement directly in the module imports the same name from the same module, or, for `import m`, loads `m`.
 - The statement imports other names from the same workspace module, or an earlier statement loads that module, and the module always defines the removed name and it is not a submodule.
 - The module is in a short list of standard library modules whose import does nothing observable (such as `ast`, `dataclasses`, `json`, and `re`), and no workspace file shadows it.
+- The module is a workspace module that is free of import effects, and so are the packages that hold it, nothing in the workspace reads `sys.modules`, and nothing reads an attribute named like the module or a package between it and the top (which loading it sets).
+  Free of import effects means that each statement directly in the module is one of these, so that running it cannot do anything or raise:
+  - a docstring or `pass`;
+  - an import of a standard library module from the short list, or of a workspace module that is itself free of import effects, without a cycle back, of names that the module always defines;
+  - a `def` without decorators whose defaults are literals or names bound before it, and whose annotations are those or builtin types such as `list[int]` and `int | None` (any annotation under `from __future__ import annotations`);
+  - a `class` without decorators, keywords, or type parameters, whose bases are classes of the module defined the same way (without `__init_subclass__`) and whose body holds only such definitions and assignments;
+  - an assignment of a literal (numbers, strings, and lists, tuples, sets, and dicts of them) or of a name bound before it to a name;
+  - `if TYPE_CHECKING:` (from `typing`), whose body does not run, with an `else` of such statements, when nothing in the workspace sets `typing.TYPE_CHECKING`.
 
 ## Code that uses names by their spelling
 

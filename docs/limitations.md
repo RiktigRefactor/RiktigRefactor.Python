@@ -118,7 +118,8 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 ## Remove unused import
 
 - Only imports directly in the module are removed.
-- The only import of a workspace or third-party module is refused, since running it may do something.
+- The only import of a third-party module is refused, since running it may do something, and so is the only import of a workspace module unless it is free of import effects (see [Remove unused import](remove-unused-import.md#when-not-importing-cannot-be-observed)).
+  Not importing such a module still leaves out writing its `__pycache__` file, and it assumes that the module's name means the workspace file, not another module on `sys.path`.
 - Code outside the workspace that imports the name through the module is not seen, and neither is the code of excluded files: an excluded file that reaches the module without an import statement, such as through `exec` or `importlib`, is not detected.
 - A module object obtained by a name computed at run time (`importlib.import_module`, `__import__`, `sys.modules`) is assumed to reach the name only where the workspace spells it or reads a namespace whole, so `getattr(module, computed_name)` is not seen.
 

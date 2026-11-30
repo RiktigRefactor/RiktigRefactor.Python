@@ -16,6 +16,7 @@ from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
+    sys_modules_reads,
 )
 from riktigrefactor.module_import_effects import (
     PLATFORM_DEPENDENT_MODULES,
@@ -24,6 +25,7 @@ from riktigrefactor.module_import_effects import (
     is_standard_module_without_effects,
     module_imported_from,
     names_the_file_may_be_imported_as,
+    why_first_import_may_have_effects,
 )
 from riktigrefactor.protocol import (
     DynamicAccess,
@@ -338,14 +340,15 @@ def _check_not_importing_is_unobservable(
             return
         if "." not in alias.name and is_standard_module_without_effects(workspace, alias.name):
             return
-        raise _effects(f"importing {alias.name} may be the first time it runs, which may do something")
+        _check_first_import_has_no_effects(context, file, alias.name)
+        return
     module = module_imported_from(file, statement)
     if _is_imported_member_earlier(file, earlier, module, alias.name):
         return
     module_stays_loaded = len(statement.names) > 1 or _is_loaded_earlier(file, earlier, module)
     if module in workspace.modules:
         if not module_stays_loaded:
-            raise _effects(f"importing {module} may be the first time it runs, which may do something")
+            _check_first_import_has_no_effects(context, file, module)
         if f"{module}.{alias.name}" in workspace.modules:
             raise _effects(f"{alias.name} is a submodule, which may run only because of this import")
         if not is_always_defined_by(workspace.modules[module], alias.name):
@@ -364,6 +367,19 @@ def _check_not_importing_is_unobservable(
         _check_no_attribute_relies_on_the_submodule(workspace, alias.name)
     if "." in module and not module_stays_loaded:
         _check_no_attribute_relies_on_the_submodule(workspace, module.rpartition(".")[2])
+
+
+def _check_first_import_has_no_effects(context: AnalyzedWorkspace, file: SourceFile, module: str) -> None:
+    first_time = f"importing {module} may be the first time it runs"
+    if module not in context.workspace.modules:
+        raise _effects(f"{first_time}, which may do something")
+    reason = why_first_import_may_have_effects(context.workspace, module, file)
+    if reason is not None:
+        raise _effects(f"{first_time}, and {reason}")
+    for occurrence in sys_modules_reads(context):
+        raise _effects(f"{first_time}, and {occurrence.file} reads sys.modules, which lists the modules that have run")
+    for submodule_name in module.split(".")[1:]:
+        _check_no_attribute_relies_on_the_submodule(context.workspace, submodule_name)
 
 
 def _effects(why: str) -> RefusalError:
