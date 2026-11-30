@@ -122,6 +122,11 @@ See [docs/extract-variable.md](docs/extract-variable.md).
 Replaces a call of a module-level function with its body, or every call and the `def` with `--inline-all`.
 See [docs/inline-function.md](docs/inline-function.md).
 
+### Remove unused import
+
+Deletes an import of a name that nothing uses, when not running it cannot be observed.
+See [docs/remove-unused-import.md](docs/remove-unused-import.md).
+
 ### Batch
 
 Batch runs several refactorings together, with every location referring to the original files.

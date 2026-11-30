@@ -114,6 +114,12 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - A local that a `with` body assigns and that is used after the `with` is refused, since a context manager that swallows an exception can leave it unassigned.
 - Before Python 3.14, `inlineAll` refuses a `def` with annotations, because deleting it would stop them from being evaluated.
 
+## Remove unused import
+
+- Only imports directly in the module are removed.
+- The only import of a workspace or third-party module is refused, since running it may do something.
+- Code outside the workspace that imports the name through the module is not seen.
+
 ## Batch
 
 - Renames are applied first, and verified together on the original files; then each other action runs again, in file and position order (so when two of those conflict, the later one in the files is refused, not the later line), on the result of the edits before it, with all its checks and its own verification.

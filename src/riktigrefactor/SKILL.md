@@ -23,6 +23,7 @@ Its output is guaranteed to preserve behavior (unless you pass an `--allow-...` 
 | `convert-to-instance-method --receiver NAME` | cursor on the function | Makes a module-level function a method of the class whose `self` every call passes as `NAME`. |
 | `extract-constant --name NAME [--also RANGE]...` | range | Moves a literal to a new module-level constant; `--also` replaces more copies of it in the same file. |
 | `extract-variable --new-name NAME` | range on the expression | Assigns an expression to a new local just before its statement and uses the local in its place. |
+| `remove-unused-import` | cursor on the imported name | Deletes an import of a name that nothing uses, when not running it cannot be observed. |
 | `inline-function [--inline-all] [--new-local-name OLD=NEW]` | cursor on the call's name | Replaces a call of a module-level function with its body; `--inline-all` inlines every call and deletes the `def`. |
 
 ## Locations

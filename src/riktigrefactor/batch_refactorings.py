@@ -21,6 +21,7 @@ from riktigrefactor.protocol import (
     Location,
     MoveToModuleLevelRequest,
     RemoveDeadAssignmentRequest,
+    RemoveUnusedImportRequest,
     ReplaceParameterWithValueRequest,
     Result,
     ReturnFromEachBranchRequest,
@@ -30,6 +31,7 @@ from riktigrefactor.protocol import (
     locations_from_json,
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
+from riktigrefactor.remove_unused_import import remove_unused_import
 from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
 from riktigrefactor.return_from_each_branch import return_from_each_branch
 from riktigrefactor.unroll_loop import unroll_loop
@@ -102,4 +104,5 @@ BATCH_REFACTORINGS: dict[str, BatchRefactoring] = {
     "replace-parameter-with-value": _at_cursor(ReplaceParameterWithValueRequest, replace_parameter_with_value),
     "return-from-each-branch": _at_cursor(ReturnFromEachBranchRequest, return_from_each_branch),
     "unroll-loop": _at_cursor(UnrollLoopRequest, unroll_loop),
+    "remove-unused-import": _at_cursor(RemoveUnusedImportRequest, remove_unused_import),
 }

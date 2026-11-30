@@ -258,6 +258,10 @@ class UnrollLoopRequest(CursorRequest):
     refactoring = "unroll-loop"
 
 
+class RemoveUnusedImportRequest(CursorRequest):
+    refactoring = "remove-unused-import"
+
+
 @dataclass(frozen=True)
 class ConvertToInstanceMethodRequest:
     file: str

@@ -22,6 +22,7 @@ from riktigrefactor.protocol import (
     Position,
     RefusalError,
     RemoveDeadAssignmentRequest,
+    RemoveUnusedImportRequest,
     RenameRequest,
     ReplaceParameterWithValueRequest,
     ReturnFromEachBranchRequest,
@@ -417,3 +418,11 @@ def naive_batch(workspace: Workspace, actions: list[BatchAction]) -> dict[str, s
 
 def _edits_overlap(first: TextEdit, second: TextEdit) -> bool:
     return first.file == second.file and first.start < second.end and second.start < first.end
+
+
+def naive_remove_unused_import(workspace: Workspace, request: RemoveUnusedImportRequest) -> dict[str, str]:
+    """Deletes the whole line at the cursor, checking nothing."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    del lines[request.position.line - 1]
+    return {file.path: "".join(lines)}

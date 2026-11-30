@@ -27,6 +27,7 @@ from naive import (
     naive_inline_variable,
     naive_move_to_module_level,
     naive_remove_dead_assignment,
+    naive_remove_unused_import,
     naive_rename,
     naive_replace_parameter_with_value,
     naive_return_from_each_branch,
@@ -52,6 +53,7 @@ from riktigrefactor.protocol import (
     MoveToModuleLevelRequest,
     Refused,
     RemoveDeadAssignmentRequest,
+    RemoveUnusedImportRequest,
     RenameRequest,
     ReplaceParameterWithValueRequest,
     Result,
@@ -64,6 +66,7 @@ from riktigrefactor.protocol import (
     locations_from_json,
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
+from riktigrefactor.remove_unused_import import remove_unused_import
 from riktigrefactor.rename import rename
 from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
 from riktigrefactor.return_from_each_branch import return_from_each_branch
@@ -128,6 +131,11 @@ REFACTORINGS = {
         lambda file, selection, options: ReplaceParameterWithValueRequest(file, selection.start),
         replace_parameter_with_value,
         naive_replace_parameter_with_value,
+    ),
+    "remove-unused-import": RefactoringUnderTest(
+        lambda file, selection, options: RemoveUnusedImportRequest(file, selection.start),
+        remove_unused_import,
+        naive_remove_unused_import,
     ),
     "unroll-loop": RefactoringUnderTest(
         lambda file, selection, options: UnrollLoopRequest(file, selection.start),
