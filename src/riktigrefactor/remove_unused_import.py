@@ -8,7 +8,6 @@ import ast
 import copy
 import importlib
 import re
-import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import Enum
