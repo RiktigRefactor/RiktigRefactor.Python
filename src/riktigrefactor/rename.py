@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access, suggestion_to_allow
+from riktigrefactor.module_import_effects import imports_that_may_reach_by_another_module_name
 from riktigrefactor.instance_attributes import (
     check_dynamic_attribute_access,
     class_whose_instance_attribute_is_at,
@@ -117,6 +118,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     _refuse_submodule_name_clash(context, symbols, new_name)
     if DynamicAccess.MAIN_IMPORT not in allowed:
         _refuse_main_module_reach(context, symbols)
+    _refuse_imports_by_another_module_name(context, symbols)
     _refuse_string_annotations(context, symbols, new_name)
     parameter_warnings = [
         warning
@@ -456,6 +458,18 @@ def _refuse_main_module_reach(context: AnalyzedWorkspace, symbols: set[Symbol]) 
             f"{description} may read the name by its spelling as an attribute, which Rename cannot follow.",
             suggestion=suggestion_to_allow(DynamicAccess.MAIN_IMPORT),
         )
+
+
+def _refuse_imports_by_another_module_name(context: AnalyzedWorkspace, symbols: set[Symbol]) -> None:
+    for symbol in sorted((symbol for symbol in symbols if symbol.is_module_global), key=lambda s: (s.module, s.name)):
+        file = context.bindings.modules[symbol.module].file
+        for other, statement in imports_that_may_reach_by_another_module_name(context.workspace, file, symbol.name):
+            raise RefusalError(
+                RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
+                f"This import may reach {symbol.name} of {file.path} by a shorter module name, as when a directory "
+                "above it is an import root, which Rename cannot follow.",
+                other.location_of_node(statement),
+            )
 
 
 # ---- parameters --------------------------------------------------------------------------------------------

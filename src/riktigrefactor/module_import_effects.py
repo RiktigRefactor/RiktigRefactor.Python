@@ -3,9 +3,12 @@
 import ast
 import importlib
 import sys
+from collections.abc import Iterator
 from types import ModuleType
 
 from riktigrefactor.workspace import SourceFile, Workspace
+
+ImportStatement = ast.Import | ast.ImportFrom
 
 STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS = frozenset(
     """
@@ -382,6 +385,27 @@ def _attribute_is_read_anywhere(workspace: Workspace, name: str) -> bool:
         for file in workspace.files.values()
         for node in ast.walk(file.tree)
     )
+
+
+def imports_that_may_reach_by_another_module_name(
+    workspace: Workspace, file: SourceFile, name: str
+) -> Iterator[tuple[SourceFile, ImportStatement]]:
+    """Each import statement that may reach the file's global `name` through a module name the workspace model does not
+    resolve to the file (see names_the_file_may_be_imported_as): importing the name or `*` from it, or importing the
+    module itself when some file reads an attribute spelled `name`."""
+    other_names = names_the_file_may_be_imported_as(file) - {file.module_name}
+    attribute_is_read = _attribute_is_read_anywhere(workspace, name)
+    for other in workspace.files.values():
+        for node in ast.walk(other.tree):
+            if isinstance(node, ast.Import):
+                if attribute_is_read and any(alias.name in other_names for alias in node.names):
+                    yield other, node
+            elif isinstance(node, ast.ImportFrom):
+                module = module_imported_from(other, node)
+                if module in other_names and any(alias.name in (name, "*") for alias in node.names):
+                    yield other, node
+                elif attribute_is_read and any(f"{module}.{alias.name}" in other_names for alias in node.names):
+                    yield other, node
 
 
 def names_the_file_may_be_imported_as(file: SourceFile) -> set[str]:

@@ -25,6 +25,7 @@ class RefusalCodes:
     NOT_IMPLEMENTED = "not-implemented"
     SELECTION_PATTERN_MISMATCH = "selection-pattern-mismatch"
     INVALID_SELECTION_PATTERN = "invalid-selection-pattern"
+    MODULE_MAY_HAVE_ANOTHER_NAME = "module-may-have-another-name"
 
 
 @dataclass(frozen=True, order=True)

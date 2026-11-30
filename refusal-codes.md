@@ -18,6 +18,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `ambiguous-module-name` | Two files of the workspace have the same module name, such as `a.py` and `src/a.py`. |
 | `unsupported-scoping` | The scope analysis cannot model a construct, or disagrees with CPython's symbol table. |
 | `not-implemented` | The refactoring is not implemented yet. |
+| `module-may-have-another-name` | Rename and Move to module: a file imports the module by a shorter name than the workspace gives it, as pytest allows when a directory above it is an import root (`tests/helpers.py` imported as `helpers`), and that import may reach the name. |
 | `unsupported-position` | Extract IIFE: the selection is where a lambda or def cannot go or would change meaning: in an f-string, a match pattern, an annotation, a definition with type parameters, or the callee of a call with keyword arguments. |
 | `non-local-control-flow` | Extract IIFE: the selection contains `return`, or a `break` or `continue` that leaves it. |
 | `yield-in-selection` | Extract IIFE: the selection contains `yield` or `yield from`. |
