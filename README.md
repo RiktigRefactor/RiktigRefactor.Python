@@ -117,6 +117,11 @@ See [docs/extract-constant.md](docs/extract-constant.md).
 Assigns a selected expression to a new variable just before its statement, and uses the variable in its place, when moving the evaluation earlier cannot be observed.
 See [docs/extract-variable.md](docs/extract-variable.md).
 
+### Inline Function
+
+Replaces a call of a module-level function with its body, or every call and the `def` with `--inline-all`.
+See [docs/inline-function.md](docs/inline-function.md).
+
 ### Batch
 
 Batch runs several renames and extractions together, with every location referring to the original files.

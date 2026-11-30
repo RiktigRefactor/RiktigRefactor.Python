@@ -102,6 +102,16 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - Many expressions are refused because something evaluated before them may have an effect, such as a method looked up before its argument (`obj.method(f())`) or an operand that is a call; select a larger expression.
 - Parentheses that the selection includes around the expression stay around the new name.
 
+## Inline Function
+
+- Only module-level functions are inlined; methods, nested functions, and lambdas are not.
+- Only calls in function bodies are inlined, and only one level: a recursive call stays a call.
+- The parameters and locals of the function become locals of the caller, so the objects they hold live until the caller returns or rebinds them, which can delay finalizers.
+- The traceback of an exception raised in the inlined code has one frame fewer; code elsewhere that inspects the stack (`traceback`, `inspect.stack`) is not checked, though frame access in the body is refused.
+- Comment lines above the first statement of the body and between its statements are copied, and so are comments inside the returned expression, but a comment on the `return` line is not; with `inlineAll`, such a comment, or a docstring, is refused rather than deleted with the `def`.
+- A local that a `with` body assigns and that is used after the `with` is refused, since a context manager that swallows an exception can leave it unassigned.
+- Before Python 3.14, `inlineAll` refuses a `def` with annotations, because deleting it would stop them from being evaluated.
+
 ## Batch
 
 - Renames are applied first, and verified together on the original files; then each Extract IIFE runs again, in file and position order, on the result of the edits before it, with all its checks and its own verification.
