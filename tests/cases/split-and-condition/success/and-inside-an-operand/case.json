@@ -1,0 +1,8 @@
+{
+  "naiveShouldFail": true,
+  "notes": "The first `and` in the text is inside a call's argument, not the one that joins the operands.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a76.11 Boolean operations"
+  ]
+}

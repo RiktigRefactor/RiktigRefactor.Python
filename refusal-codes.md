@@ -55,7 +55,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `branch-does-not-assign` | Return from each branch: a branch of the `if`, `elif`, and `else` chain does not end with `name = value`, or there is no `else`. |
 | `variable-used-in-nested-scope` | Return from each branch: a nested function, lambda, class, or comprehension uses the variable. |
 | `return-inside-try-or-with` | Return from each branch: the `if` statement is inside a `try` or `with` statement, which runs code after the return. |
-| `comment-would-be-lost` | Return from each branch: the `return name` statement has a comment. Extract Constant: an additional occurrence contains a comment. Inline Function with `inlineAll`: deleting the `def` would delete a docstring or a comment that inlining does not copy, or would leave a comment that was right above it. Replace duplicate function and Move to module: a comment would be deleted or left behind. |
+| `comment-would-be-lost` | Return from each branch: the `return name` statement has a comment. Extract Constant: an additional occurrence contains a comment. Inline Function with `inlineAll`: deleting the `def` would delete a docstring or a comment that inlining does not copy, or would leave a comment that was right above it. Replace duplicate function and Move to module: a comment would be deleted or left behind. Split and-condition: the condition has a comment inside it. |
 | `not-a-parameter` | Replace parameter with value: the cursor is not on a parameter of a function defined with `def`. |
 | `parameter-not-removable` | Replace parameter with value: the parameter is `*args` or `**kwargs`, has a default or an annotation, the function has `*args` or `**kwargs`, removing it would leave a lone `*` or `/` or would touch a comment or line continuation, or the body does not start on a line of its own. |
 | `calls-not-traced` | Replace parameter with value: the function may be called where the tool cannot see it: it is a method, a lambda, decorated, bound more than once, used as a value, or reachable by its spelling. |
@@ -110,7 +110,9 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `excluded-file-imports-workspace` | Remove unused import: a file given with `exclude` imports a module of the workspace, so it is not a separate program. |
 | `not-an-if-statement` | Introduce guard clause: the cursor is not on the `if` of an `if` statement. |
 | `no-early-exit-possible` | Introduce guard clause: no branch ends with `return`, `raise`, `break`, or `continue`, and the `if` without `else` is neither last in a function or loop body (possibly inside `with` blocks that are last there) nor followed by such a statement (which its body does not end before). |
-| `if-layout-not-supported` | Introduce guard clause: code follows the colon of the header or `else`, a block starts on its header's line, or a condition that must be negated has a comment inside it. |
+| `if-layout-not-supported` | Introduce guard clause: code follows the colon of the header or `else`, a block starts on its header's line, or a condition that must be negated has a comment inside it. Split and-condition: the body's indentation does not extend the header's, or a line to re-indent has a form feed in its indentation. |
+| `not-an-and-condition` | Split and-condition: the cursor is not on the `if` or `elif` of an `if` statement whose condition is an `and`. |
+| `if-has-else` | Split and-condition: the `if` has an `else` or `elif`, which both nested ifs would need. |
 | `not-statements-of-a-generator` | Extract generator: the selection is not whole statements of a function defined with `def`. |
 | `no-yield-in-selection` | Extract generator: the selection does not yield. |
 | `yield-inside-try-or-with` | Extract generator: the selection is inside `try` or `with`, or a `with` or an `except` that can catch `GeneratorExit` surrounds a selected `yield`. |

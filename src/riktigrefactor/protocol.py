@@ -263,6 +263,10 @@ class IntroduceGuardClauseRequest(CursorRequest):
     refactoring = "introduce-guard-clause"
 
 
+class SplitAndConditionRequest(CursorRequest):
+    refactoring = "split-and-condition"
+
+
 EXCLUDE_OPTION = "exclude"
 
 

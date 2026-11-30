@@ -1,0 +1,8 @@
+{
+  "refuse": "if-has-else",
+  "naiveShouldFail": true,
+  "notes": "Nested ifs would need the else on both.",
+  "spec": [
+    "Python \u00a78.1 The if statement"
+  ]
+}

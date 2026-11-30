@@ -103,3 +103,22 @@ def test_an_action_on_text_that_another_replaces_is_refused(second):
 def test_a_missing_option_makes_the_line_not_a_request():
     with pytest.raises(Exception, match="line 1.*newName"):
         parse_actions(json.dumps(request("extract-variable", (1, 1))))
+
+
+AGE_CHECK = (
+    "def price(args, age):\n"
+    "    if age is not None and age < 6:\n"
+    "        return 0\n"
+    "    return 35\n"
+    "\n"
+    "\n"
+    "assert price({}, None) == 35 and price({}, 4) == 0 and price({}, 9) == 35\n"
+)
+
+
+def test_split_and_condition_and_a_rename_in_the_condition_apply_together():
+    result, new_program = run_and_execute(
+        AGE_CHECK, [request("split-and-condition", (2, 5)), request("rename", (1, 17), newName="years")]
+    )
+    assert statuses(result) == ["success", "success"]
+    assert "    if years is not None:\n        if years < 6:\n            return 0\n" in new_program

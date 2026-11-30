@@ -1,0 +1,8 @@
+{
+  "notes": "An `elif` with no `else` after it splits like an `if`; the walrus operand keeps its parentheses.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a76.11 Boolean operations",
+    "Python \u00a76.12 Assignment expressions"
+  ]
+}
