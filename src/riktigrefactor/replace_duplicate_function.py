@@ -7,7 +7,11 @@ docs/replace-duplicate-function.md.
 import ast
 import copy
 
-from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
+from riktigrefactor.dynamic_access import (
+    AnalyzedWorkspace,
+    find_dynamic_access,
+    find_uses_of_the_spelling_outside_the_binding_model,
+)
 from riktigrefactor.protocol import (
     RefactoringWarning,
     RefusalCodes,
@@ -65,6 +69,10 @@ def replace_duplicate_function(request: ReplaceDuplicateFunctionRequest, workspa
                 f"{description} may use {symbol.name} by its spelling.",
                 where,
             )
+    for description, where in find_uses_of_the_spelling_outside_the_binding_model(context, duplicate.name):
+        raise RefusalError(
+            ReplaceDuplicateFunctionCodes.DYNAMIC_ACCESS_POSSIBLE, f"{description} may mean {duplicate.name}.", where
+        )
     removal = _edit_removing_definition(workspace, file, duplicate)
     edits = (removal, *(workspace.edit(file.path, call.start_offset, call.end_offset, kept.name) for call in calls))
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)

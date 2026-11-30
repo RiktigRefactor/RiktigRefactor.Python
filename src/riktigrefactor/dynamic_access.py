@@ -311,3 +311,21 @@ def _is_module_name(context: AnalyzedWorkspace, module, node: ast.AST) -> bool:
         if origin.kind in (SymbolKind.MODULE, SymbolKind.EXTERNAL) and origin.name == "":
             return True
     return False
+
+
+def find_uses_of_the_spelling_outside_the_binding_model(
+    context: AnalyzedWorkspace, name: str
+) -> Iterator[tuple[str, Location]]:
+    """Attributes and whole strings spelled `name`: a module object passed around, or `__all__`, may mean a global by them.
+
+    Attributes that the binding model resolves to a module's member are not included.
+    """
+    for occurrence in context.bindings.occurrences:
+        if occurrence.symbol.kind is SymbolKind.ATTRIBUTE and occurrence.source_name == name:
+            file = context.file(occurrence.file)
+            location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+            yield f"an attribute .{name} in {file.path}", location
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if isinstance(node, ast.Constant) and node.value == name:
+                yield f"the string {name!r} in {file.path}", file.location_of_node(node)
