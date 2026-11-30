@@ -4,7 +4,6 @@ See docs/unroll-loop.md.
 """
 
 import ast
-import io
 import re
 from dataclasses import dataclass
 
@@ -21,11 +20,12 @@ from riktigrefactor.protocol import (
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import ScopeKind, Symbol, SymbolKind, analyze_workspace
 from riktigrefactor.source_statements import (
+    end_of_line_with_break,
     lines_of_statement,
     newline_of,
+    reindented_lines,
     statement_fills_its_lines,
     statement_start,
-    string_continuation_lines,
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -303,12 +303,6 @@ def _line_of(file: SourceFile, offset: int) -> int:
     return file.position_of_offset(offset).line
 
 
-def _end_of_line_with_break(file: SourceFile, line: int) -> int:
-    if line < file.line_count:
-        return file.line_start_offset(line + 1)
-    return len(file.text)
-
-
 def _indentation_of(file: SourceFile, statement: ast.stmt) -> str:
     start = statement_start(file, statement)
     return file.text[file.line_start_offset(_line_of(file, start)) : start]
@@ -321,7 +315,7 @@ def _loop_text(file: SourceFile, loop: ast.For, location: Location) -> _LoopText
     if not statement_fills_its_lines(file, loop):
         raise refuse("The loop does not fill its own lines.")
     header_line = _line_of(file, file.start_offset(loop))
-    header_rest = file.text[file.end_offset(loop.iter) : _end_of_line_with_break(file, header_line)]
+    header_rest = file.text[file.end_offset(loop.iter) : end_of_line_with_break(file, header_line)]
     if _line_of(file, file.end_offset(loop.iter)) != header_line or not _HEADER_END.fullmatch(header_rest):
         raise refuse("The loop's header is not alone on one line ending in a colon, without a comment.")
     if _line_of(file, file.start_offset(loop.body[0])) == header_line:
@@ -361,15 +355,7 @@ def _dedented_lines(file: SourceFile, first_line: int, last_line: int, inner: st
     """Lines whose indentation starts with `inner` get `outer` instead; lines inside a string are kept."""
     if not (inner.startswith(outer) and len(inner) > len(outer)):
         raise RefusalError(UnrollLoopCodes.LAYOUT_NOT_SUPPORTED, "The body's indentation does not extend the loop's.")
-    start = file.line_start_offset(first_line)
-    end = _end_of_line_with_break(file, last_line)
-    untouchable = string_continuation_lines(file.text)
-    lines = []
-    for number, line in enumerate(io.StringIO(file.text[start:end], newline=""), first_line):
-        if number not in untouchable and line.startswith(inner):
-            line = outer + line[len(inner) :]
-        lines.append(line)
-    return "".join(lines)
+    return reindented_lines(file, first_line, last_line, inner, outer)
 
 
 def _block_path(tree: ast.Module, statement: ast.stmt) -> list[tuple[ast.AST, str]] | None:
