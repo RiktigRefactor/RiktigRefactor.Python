@@ -102,10 +102,10 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `runtime-protocol-name` | Rename: the old or the new name is a dunder name (`__x__`), which Python looks up by spelling. |
 | `private-name` | Rename: the old or the new name starts with two underscores, so Python mangles it inside classes. |
 | `binding-would-change` | Rename: after the rename a name would refer to something else (a capture, an un-shadowing, or a merge of two variables), the result would not compile, or a class-body name is looked up in the class and the global scope. |
-| `not-a-module-level-import` | Remove unused import: the cursor is not on a name bound by an import statement directly in the module, or it is `from __future__`. |
+| `not-a-module-level-import` | Remove unused import: the cursor is not on a name bound by an import statement directly in the module, in `if TYPE_CHECKING:` directly in the module, or in a function (not in a class body), or it is `from __future__`. |
 | `import-is-used` | Remove unused import: the name is used or may be reached through the module, or the file is a package `__init__.py`. |
 | `import-may-have-effects` | Remove unused import: not running the import could change behavior: a module might not run, or an `ImportError` might not be raised. |
-| `import-layout-not-supported` | Remove unused import: removing the import would lose a comment, or make the next string a docstring. |
+| `import-layout-not-supported` | Remove unused import: removing the import would lose a comment, make the next string a docstring, or leave a block empty. |
 | `excluded-file-imports-workspace` | Remove unused import: a file given with `exclude` imports a module of the workspace, so it is not a separate program. |
 | `not-an-if-statement` | Introduce guard clause: the cursor is not on the `if` of an `if` statement. |
 | `no-early-exit-possible` | Introduce guard clause: no branch ends with `return`, `raise`, `break`, or `continue`, and the `if` without `else` is not last in a function or loop body. |

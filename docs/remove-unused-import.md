@@ -1,7 +1,17 @@
 # Remove unused import
 
 Deletes one name from an import statement, or the statement when it imports only that name.
+The import can be directly in the module, in the body of `if TYPE_CHECKING:` directly in the module, or anywhere in a function.
 The specification has no page for this refactoring yet.
+
+## Where the import is
+
+- Directly in the module: the checks below.
+- In `if TYPE_CHECKING:` (`TYPE_CHECKING` or `typing.TYPE_CHECKING` from `typing`), directly in the module: the body never runs, so only the name's uses are checked, and the `if` is removed with its last import.
+  Refused if anything in the workspace may set `typing.TYPE_CHECKING`.
+- In a function, in any block other than a class body: the import runs at each call; the statements directly in the module before the function's own, and those before the import in its block, count as having run.
+  A name local to the function is looked for only in the function.
+  Refused if the import is alone in its block.
 
 ## Before
 
@@ -55,11 +65,12 @@ A name computed at run time and given to `getattr` is not seen; see [limitations
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
-- The import is not directly in the module (inside a function, `if`, or `try`), or is `from __future__`.
+- The import is in a class body, or in a block directly in the module other than `if TYPE_CHECKING:` (such as `try`), or is `from __future__`.
 - The name is used, or spelled by a string such as an `__all__` entry or a string annotation, or the file is an `__init__.py`.
 - Another file imports the module and reads an attribute with that name.
 - Another file imports the name, or `*`, from a module that may be this one when a directory above it is an import root, as pytest makes the directory of a test file: `tests/helpers.py` may be imported as `helpers`.
-- The only import of a workspace module or third-party module.
+- The only import of a third-party module, or of a workspace module that is not free of import effects.
+- Removing the import would leave its block empty, other than `if TYPE_CHECKING:`.
 - Removing the name would remove a comment.
 - Code may use the name by its spelling, as described below.
 

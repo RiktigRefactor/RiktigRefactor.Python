@@ -117,7 +117,8 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 
 ## Remove unused import
 
-- Only imports directly in the module are removed.
+- Only imports directly in the module, in `if TYPE_CHECKING:` directly in the module, and in functions are removed.
+- An import in `if TYPE_CHECKING:` is taken never to run; code outside the workspace that sets `typing.TYPE_CHECKING` (as some documentation tools do) is not seen.
 - The only import of a third-party module is refused, since running it may do something, and so is the only import of a workspace module unless it is free of import effects (see [Remove unused import](remove-unused-import.md#when-not-importing-cannot-be-observed)).
   Not importing such a module still leaves out writing its `__pycache__` file, and it assumes that the module's name means the workspace file, not another module on `sys.path`.
 - Code outside the workspace that imports the name through the module is not seen, and neither is the code of excluded files: an excluded file that reaches the module without an import statement, such as through `exec` or `importlib`, is not detected.

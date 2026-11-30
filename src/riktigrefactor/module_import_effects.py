@@ -169,7 +169,7 @@ class _FirstImportAnalysis:
                 names.bind(target)
             return reason
         if isinstance(statement, ast.If) and _is_type_checking(statement.test, names):
-            if _type_checking_may_be_set(self.workspace):
+            if type_checking_may_be_set(self.workspace):
                 return "typing.TYPE_CHECKING may be set to true"
             return self._why_statements(file, statement.orelse, names)
         return "this statement may do something"
@@ -365,7 +365,7 @@ def _is_type_checking(test: ast.expr, names: _ModuleNames) -> bool:
     )
 
 
-def _type_checking_may_be_set(workspace: Workspace) -> bool:
+def type_checking_may_be_set(workspace: Workspace) -> bool:
     """Something in the workspace may assign `typing.TYPE_CHECKING`, as `typing.TYPE_CHECKING = True` or with setattr."""
     for file in workspace.files.values():
         for node in ast.walk(file.tree):
