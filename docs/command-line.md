@@ -2,7 +2,7 @@
 
 The package is not published yet; from a clone, run `./build-and-test` once, then use `.venv/bin/riktig-py` (`.venv/Scripts/riktig-py` on Windows) or `python -m riktigrefactor` in place of `riktig-py`.
 
-The commands are `rename`, `extract-iife`, `move-to-module-level`, `remove-dead-assignment`, `inline-variable`, `return-from-each-branch`, `replace-parameter-with-value`, `unroll-loop`, `convert-to-instance-method`, `extract-constant`, `extract-variable`, `inline-function`, `remove-unused-import`, `introduce-guard-clause`, `extract-generator`, `replace-duplicate-function`, `move-to-module`, `extract-object-from-arguments`, `batch`, and `skill`; each refactoring's page shows an example.
+There is a command for each refactoring, plus `batch` and `skill`; `riktig-py --help` lists them, and each refactoring's page shows an example.
 
 ```shell
 riktig-py rename --workspace . --file src/order.py --at 12:5 --new-name count
