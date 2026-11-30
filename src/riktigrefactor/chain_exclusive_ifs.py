@@ -160,7 +160,8 @@ def _condition(file: SourceFile, test: ast.expr) -> _Condition:
     raise RefusalError(
         ChainExclusiveIfsCodes.CONDITION_NOT_SUPPORTED,
         "The condition is not `name == literal` or `literal == name`, with an int, bool, str, or None literal. "
-        "To chain a condition on an attribute or another expression, use Extract Variable first.",
+        "To chain conditions on an attribute or another expression, first make every condition compare the same "
+        "local variable (Extract Variable replaces only the occurrence it is given).",
         file.location_of_node(test),
     )
 

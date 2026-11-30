@@ -66,7 +66,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The next statement of the block is not an `if` statement (`next-statement-not-if`).
 - Either statement has an `else` clause (`if-has-else`): an `else` of the second statement runs after a branch of the first in the original, and would not in the chain.
 - A condition has another form, compares an attribute (`self.points == 0`), another operator, a float, bytes, or another kind of literal, or the conditions compare different variables (`condition-not-supported`).
-  Use Extract Variable first to compare a local.
+  Every condition must compare the same local; Extract Variable can make one, but replaces only the selected occurrence.
 - The variable is a global, a class attribute, or a variable of an enclosing function, or the statements are at module level or in a class body (`variable-not-local`): a call in a body could change it.
 - A literal of the first statement equals one of the second statement, such as `1` and `True`, `0` and `False`, or the same literal twice (`conditions-not-exclusive`).
 - A body of the first statement binds or deletes the variable, or a nested function or class binds or declares it, such as with `nonlocal` (`variable-may-change`).
