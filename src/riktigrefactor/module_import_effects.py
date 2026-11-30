@@ -48,3 +48,17 @@ def is_always_defined_by(module_file: SourceFile, name: str) -> bool:
         ):
             return True
     return False
+
+
+def names_the_file_may_be_imported_as(file: SourceFile) -> set[str]:
+    """Its module name, and each shorter name it has when a directory above it is an import root, as pytest makes
+    the directory of a test file: tests/helpers.py may be imported as `helpers` as well as `tests.helpers`."""
+    parts = file.path[: -len(".py")].split("/")
+    if parts[-1] == "__init__":
+        parts = parts[:-1]
+    names = set()
+    for start in range(len(parts) - 1, -1, -1):
+        if not parts[start].isidentifier():
+            break
+        names.add(".".join(parts[start:]))
+    return names

@@ -23,6 +23,7 @@ from riktigrefactor.module_import_effects import (
     is_always_defined_by,
     is_standard_module_without_effects,
     module_imported_from,
+    names_the_file_may_be_imported_as,
 )
 from riktigrefactor.protocol import (
     DynamicAccess,
@@ -313,7 +314,7 @@ def _may_be_imported_by_another_file(workspace: Workspace, file: SourceFile) -> 
 
 def _imports_that_may_be_of(workspace: Workspace, file: SourceFile) -> Iterator[tuple[SourceFile, ImportStatement]]:
     """Every import statement that may import the file's module, including `import __main__`."""
-    names_of_file = _names_the_file_may_be_imported_as(file) | {"__main__"}
+    names_of_file = names_the_file_may_be_imported_as(file) | {"__main__"}
     for other in workspace.files.values():
         for node in ast.walk(other.tree):
             names: list[str] = []
@@ -324,20 +325,6 @@ def _imports_that_may_be_of(workspace: Workspace, file: SourceFile) -> Iterator[
                 names = [base, *(f"{base}.{alias.name}" for alias in node.names)]
             if names_of_file.intersection(names):
                 yield other, node
-
-
-def _names_the_file_may_be_imported_as(file: SourceFile) -> set[str]:
-    """Its module name, and each shorter name it has when a directory above it is an import root, as pytest makes
-    the directory of a test file: tests/helpers.py may be imported as `helpers` as well as `tests.helpers`."""
-    parts = file.path[: -len(".py")].split("/")
-    if parts[-1] == "__init__":
-        parts = parts[:-1]
-    names = set()
-    for start in range(len(parts) - 1, -1, -1):
-        if not parts[start].isidentifier():
-            break
-        names.add(".".join(parts[start:]))
-    return names
 
 
 def _check_not_importing_is_unobservable(
