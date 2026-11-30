@@ -42,6 +42,13 @@ Lines and columns are 1-based; columns count characters.
 The end of a range is just after its last character.
 Instead of `--at` or `--range`, the file can hold a marker comment: `# |name` (cursor), `# [text]` (selection), or lines `# [` and `# ]` around whole statements.
 
+Or leave out `--at` and `--range`, and let `--selection-pattern` find the location: put one group around the target, and the pattern must match exactly once in the file.
+A cursor is at the start of the group, and a range is the whole group; the refusal is `pattern-not-found` or `pattern-ambiguous` otherwise.
+
+```shell
+riktig-py rename --workspace . --file src/order.py --selection-pattern 'def total\((count)\)' --new-name amount
+```
+
 ## Always pass --selection-pattern
 
 It is important to specify accurately the thing to be refactored: serious mistakes have been made by getting this wrong.
@@ -56,6 +63,7 @@ Escape regex characters such as `(`, `.` and `[`.
 If the call is refused for a mismatch, correct the line and column; do not loosen the regex to something like `.*`.
 
 The regex is Python `re`; `.` also matches line breaks, which are matched as `\n`.
+`^` and `$` match at the start and end of each line; `\A` and `\Z` at the start and end of the file.
 
 ## Results
 
@@ -76,6 +84,7 @@ Each line is a request, with `selectionPattern` inside `location`:
 {"refactoring": "rename", "location": {"file": "src/order.py", "start": {"line": 12, "column": 5}, "selectionPattern": "totl"}, "options": {"newName": "total"}}
 ```
 
+A location may leave out `start` and `end` and give only `selectionPattern`, as with `--selection-pattern` alone.
 Every location refers to the files before the batch.
 Nothing is applied if any action is refused, unless you pass `--best-effort`.
 

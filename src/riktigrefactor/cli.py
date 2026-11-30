@@ -10,9 +10,16 @@ from pathlib import Path
 from riktigrefactor import markers
 from riktigrefactor.batch import BatchRequestError, BatchResult, BatchStatus, parse_actions, run_batch
 from riktigrefactor.diff import unified_diff
-from riktigrefactor.protocol import Location, RefusalError, Result, Success, to_json
-from riktigrefactor.refactoring_descriptor import OverRange, UsageError, parse_position, parse_range
+from riktigrefactor.protocol import Location, RefusalError, Refused, Result, Success, to_json
+from riktigrefactor.refactoring_descriptor import (
+    OverRange,
+    RefactoringDescriptor,
+    UsageError,
+    parse_position,
+    parse_range,
+)
 from riktigrefactor.refactorings import REFACTORINGS, REFACTORINGS_BY_NAME
+from riktigrefactor.selection_pattern import locate_by_pattern
 from riktigrefactor.workspace import Workspace
 
 EXIT_SUCCESS = 0
@@ -35,7 +42,8 @@ def build_argument_parser() -> argparse.ArgumentParser:
         command.add_argument("--json", action="store_true", help="print the protocol result as JSON instead of a diff")
         command.add_argument(
             "--selection-pattern",
-            help="a regular expression for the code you mean to change; refuse if the location holds something else",
+            help="a regular expression for the code you mean to change; refuse if the location holds something else."
+            " Without --at, --range, or markers, its one group gives the location",
         )
 
     for refactoring in REFACTORINGS:
@@ -44,10 +52,13 @@ def build_argument_parser() -> argparse.ArgumentParser:
         if isinstance(refactoring.location_kind, OverRange):
             command.add_argument(
                 "--range",
-                help=f"{refactoring.location_kind.what_the_range_holds}, LINE:COLUMN-LINE:COLUMN; omit it to use markers in the file",
+                help=f"{refactoring.location_kind.what_the_range_holds}, LINE:COLUMN-LINE:COLUMN;"
+                " omit it to use markers in the file or --selection-pattern",
             )
         else:
-            command.add_argument("--at", help="the cursor, LINE:COLUMN; omit it to use a marker in the file")
+            command.add_argument(
+                "--at", help="the cursor, LINE:COLUMN; omit it to use a marker in the file or --selection-pattern"
+            )
         refactoring.add_command_line_options(command)
 
     batch_command = commands.add_parser("batch", help="run several refactorings together, from a JSON Lines file")
@@ -62,17 +73,15 @@ def build_argument_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _marked_selection(workspace: Workspace, file: str | None) -> tuple[Workspace, str, markers.Selection]:
+def _marked_selections(workspace: Workspace, file: str | None) -> list[tuple[str, str, markers.Selection]]:
+    """The path, the text without markers, and the selection of each file that has markers."""
     candidates = [workspace.file(file).path] if file else list(workspace.files)
     found = []
     for path in candidates:
         stripped, selection = markers.strip_markers(workspace.files[path].text)
         if selection is not None:
             found.append((path, stripped, selection))
-    if len(found) != 1:
-        raise UsageError("Give --at or --range, or mark the selection in exactly one file.")
-    path, stripped, selection = found[0]
-    return workspace.with_texts({path: stripped}), path, selection
+    return found
 
 
 def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
@@ -86,7 +95,15 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
         explicit = parse_position(arguments.at) if arguments.at else None
         selection_start = selection_end = explicit
     if selection_start is None or selection_end is None:
-        workspace, file, selection = _marked_selection(original, arguments.file)
+        marked = _marked_selections(original, arguments.file)
+        if not marked and arguments.selection_pattern is not None:
+            return _run_at_pattern(refactoring, original, arguments)
+        if len(marked) != 1:
+            raise UsageError(
+                "Give --at or --range, mark the selection in exactly one file, or give --file and --selection-pattern."
+            )
+        file, stripped, selection = marked[0]
+        workspace = original.with_texts({file: stripped})
         selection_start, selection_end = selection.start, selection.end
     else:
         if not arguments.file:
@@ -95,6 +112,20 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     location = Location(file, selection_start, selection_end, arguments.selection_pattern)
     result = refactoring.run(refactoring.request_from_arguments(location, arguments), workspace)
     return original, workspace, result
+
+
+def _run_at_pattern(
+    refactoring: RefactoringDescriptor, workspace: Workspace, arguments: argparse.Namespace
+) -> tuple[Workspace, Workspace, Result]:
+    if not arguments.file:
+        raise UsageError("--file is required to find the location from --selection-pattern.")
+    file = workspace.file(arguments.file).path
+    is_range = isinstance(refactoring.location_kind, OverRange)
+    try:
+        location = locate_by_pattern(file, arguments.selection_pattern, is_range, workspace)
+    except RefusalError as refusal:
+        return workspace, workspace, Refused(workspace.root_text, (refusal.to_reason(),))
+    return workspace, workspace, refactoring.run(refactoring.request_from_arguments(location, arguments), workspace)
 
 
 def _describe_refusal(result: Result) -> str:

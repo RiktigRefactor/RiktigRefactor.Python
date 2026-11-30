@@ -34,8 +34,10 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
 )
+from riktigrefactor.refactoring_descriptor import OverRange
 from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
 from riktigrefactor.rename import RenamePlan, RenameRefusalCodes, plan_rename, verify_rename_plan
+from riktigrefactor.selection_pattern import locate_by_pattern
 from riktigrefactor.semantics import Symbol
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import EditSpan, Workspace, apply_spans
@@ -64,7 +66,9 @@ class BatchAction:
     """The 1-based line of the action in the JSON Lines input."""
     refactoring: str
     request: Any
-    """The refactoring's request; None for a refactoring that this tool does not implement."""
+    """The refactoring's request; None for a refactoring that this tool does not implement, or when `refusal` is set."""
+    refusal: Reason | None = None
+    """Why the action's location cannot be found from its `selectionPattern` alone."""
 
 
 @dataclass(frozen=True)
@@ -140,19 +144,29 @@ def _action_from_json(line: int, request_json: Any, workspace: Workspace | None)
     location = request_json.get("location")
     if not isinstance(location, dict) or not isinstance(location.get("file"), str):
         raise fail("the request has no \"location\" with a \"file\".")
-    start = _position_from_json(location.get("start"), fail)
-    end = start
-    if location.get("end") is not None:
-        end = _position_from_json(location.get("end"), fail)
     selection_pattern = location.get("selectionPattern")
     if selection_pattern is not None and not isinstance(selection_pattern, str):
         raise fail("\"selectionPattern\" is not a string.")
     options = request_json.get("options") or {}
     if not isinstance(options, dict):
         raise fail("\"options\" is not an object.")
-    whole_location = Location(location["file"], start, end, selection_pattern)
+    descriptor = REFACTORINGS_BY_NAME[refactoring]
+    if location.get("start") is None and location.get("end") is None and selection_pattern is not None:
+        if workspace is None:
+            raise fail("a location with only a \"selectionPattern\" is found in the workspace, and none was given.")
+        is_range = isinstance(descriptor.location_kind, OverRange)
+        try:
+            whole_location = locate_by_pattern(location["file"], selection_pattern, is_range, workspace)
+        except RefusalError as refusal:
+            return BatchAction(line, refactoring, None, refusal.to_reason())
+    else:
+        start = _position_from_json(location.get("start"), fail)
+        end = start
+        if location.get("end") is not None:
+            end = _position_from_json(location.get("end"), fail)
+        whole_location = Location(location["file"], start, end, selection_pattern)
     try:
-        request = REFACTORINGS_BY_NAME[refactoring].request_from_protocol(whole_location, options)
+        request = descriptor.request_from_protocol(whole_location, options)
     except ValueError as error:
         raise fail(str(error)) from error
     return BatchAction(line, refactoring, request)
@@ -272,6 +286,9 @@ class _Batch:
     # ---- 1. each action alone, on the snapshot ----
 
     def check_alone(self, index: int, action: BatchAction) -> None:
+        if action.refusal is not None:
+            self.refusals[index] = _Refusal((action.refusal,))
+            return
         request = action.request
         if request is None:
             self.refuse(index, RefusalCodes.NOT_IMPLEMENTED, f"The refactoring {action.refactoring!r} is not implemented.")

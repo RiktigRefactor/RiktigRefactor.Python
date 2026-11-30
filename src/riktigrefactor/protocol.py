@@ -25,6 +25,8 @@ class RefusalCodes:
     NOT_IMPLEMENTED = "not-implemented"
     SELECTION_PATTERN_MISMATCH = "selection-pattern-mismatch"
     INVALID_SELECTION_PATTERN = "invalid-selection-pattern"
+    PATTERN_NOT_FOUND = "pattern-not-found"
+    PATTERN_AMBIGUOUS = "pattern-ambiguous"
     MODULE_MAY_HAVE_ANOTHER_NAME = "module-may-have-another-name"
 
 
