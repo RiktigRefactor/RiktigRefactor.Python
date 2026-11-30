@@ -75,6 +75,15 @@ def test_dot_matches_line_breaks_which_are_matched_as_newline(line_break):
     check_selection_pattern(request, workspace)
 
 
+@pytest.mark.parametrize("pattern", ["^    (count) = 0$", "\\n    (count) = 0\\n", "^ +(count)"])
+def test_caret_and_dollar_match_at_each_line(pattern):
+    assert refusal_code_and_message(pattern, *CURSOR_ON_COUNT)[0] is None
+
+
+def test_the_start_of_the_file_is_still_written_backslash_a():
+    assert refusal_code_and_message("\\A +(count)", *CURSOR_ON_COUNT)[0] == "selection-pattern-mismatch"
+
+
 def test_a_range_pattern_must_match_the_whole_selection():
     """
     The selectionPattern 'a \\\\+' does not describe the location. The text at the location is 'a +\\n            b + count + other'. It matches at 4:13-4:16.

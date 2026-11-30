@@ -56,6 +56,7 @@ Escape regex characters such as `(`, `.` and `[`.
 If the call is refused for a mismatch, correct the line and column; do not loosen the regex to something like `.*`.
 
 The regex is Python `re`; `.` also matches line breaks, which are matched as `\n`.
+`^` and `$` match at the start and end of each line; `\A` and `\Z` at the start and end of the file.
 
 ## Results
 

@@ -60,7 +60,7 @@ def check_location_pattern(location: Location, workspace: Workspace) -> None:
 
 def _compile(selection_pattern: str) -> re.Pattern[str]:
     try:
-        pattern = re.compile(selection_pattern, re.DOTALL)
+        pattern = re.compile(selection_pattern, re.DOTALL | re.MULTILINE)
     except re.error as error:
         raise RefusalError(
             RefusalCodes.INVALID_SELECTION_PATTERN, f"The selectionPattern is not a regular expression: {error}."

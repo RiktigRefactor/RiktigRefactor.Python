@@ -33,7 +33,8 @@ In a protocol request it is `selectionPattern`, inside `location`.
 riktig-py rename --file src/order.py --at 12:5 --selection-pattern '(count) = 0' --new-name total
 ```
 
-The regular expression is Python `re`.
+The regular expression is Python `re`, with the flags `re.DOTALL` and `re.MULTILINE`.
+`.` also matches line breaks (matched as `\n`), and `^` and `$` match at the start and end of each line; `\A` and `\Z` match at the start and end of the file.
 With a capturing group, one match is tried from each starting point, so a group after a greedy `.*` finds only the last place it can; prefer `.*?` or specific context.
 
 ## AI agents
