@@ -263,6 +263,10 @@ class IntroduceGuardClauseRequest(CursorRequest):
     refactoring = "introduce-guard-clause"
 
 
+class ConsolidateDuplicateConditionalFragmentsRequest(CursorRequest):
+    refactoring = "consolidate-duplicate-conditional-fragments"
+
+
 EXCLUDE_OPTION = "exclude"
 
 

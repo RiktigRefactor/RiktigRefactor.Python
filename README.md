@@ -132,6 +132,11 @@ See [docs/remove-unused-import.md](docs/remove-unused-import.md).
 Un-nests an `if` by leaving early with `return`, `continue`, or the jump that a branch already ends with.
 See [docs/introduce-guard-clause.md](docs/introduce-guard-clause.md).
 
+### Consolidate duplicate conditional fragments
+
+Removes the statement that every branch of an `if`/`elif`/`else` ends with, and puts one copy after the `if`.
+See [docs/consolidate-duplicate-conditional-fragments.md](docs/consolidate-duplicate-conditional-fragments.md).
+
 ### Extract generator
 
 Moves statements that yield into a nested generator function, and delegates to it with `yield from`.

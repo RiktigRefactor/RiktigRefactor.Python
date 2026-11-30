@@ -12,6 +12,7 @@ import tokenize
 from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.protocol import (
+    ConsolidateDuplicateConditionalFragmentsRequest,
     ConvertToInstanceMethodRequest,
     ExtractConstantRequest,
     ExtractGeneratorRequest,
@@ -445,6 +446,30 @@ def naive_introduce_guard_clause(workspace: Workspace, request: IntroduceGuardCl
     body = [line.replace("    ", "", 1) for line in lines[statement.lineno : statement.body[-1].end_lineno]]
     guard = [f"{indentation}if not {condition}:\n", f"{indentation}    return\n"]
     return {file.path: "".join(lines[: statement.lineno - 1] + guard + body + lines[statement.end_lineno :])}
+
+
+def naive_consolidate_duplicate_conditional_fragments(
+    workspace: Workspace, request: ConsolidateDuplicateConditionalFragmentsRequest
+) -> dict[str, str]:
+    """Deletes the last statement of each branch and puts the first one, dedented by four spaces, after the `if`.
+
+    It checks nothing: not that there is an `else`, nor that the statements are the same.
+    """
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    statement = next(
+        node for node in ast.walk(file.tree) if isinstance(node, ast.If) and node.lineno == request.position.line
+    )
+    ends = _ends_of_branches(statement)
+    deleted = {number for end in ends for number in range(end.lineno, end.end_lineno + 1)}
+    moved = [line.removeprefix("    ") for line in lines[ends[0].lineno - 1 : ends[0].end_lineno]]
+    new_lines = []
+    for number, line in enumerate(lines, 1):
+        if number not in deleted:
+            new_lines.append(line)
+        if number == statement.end_lineno:
+            new_lines.extend(moved)
+    return {file.path: "".join(new_lines)}
 
 
 def naive_extract_generator(workspace: Workspace, request: ExtractGeneratorRequest) -> dict[str, str]:
