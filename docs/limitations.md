@@ -114,9 +114,10 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 
 ## Batch
 
-- Renames are applied first, and verified together on the original files; then each Extract IIFE runs again, in file and position order, on the result of the edits before it, with all its checks and its own verification.
+- Renames are applied first, and verified together on the original files; then each other action runs again, in file and position order (so when two of those conflict, the later one in the files is refused, not the later line), on the result of the edits before it, with all its checks and its own verification.
   So the combined result is checked step by step rather than by one final comparison with the original files.
-- A selection that contains another action's extraction, or that overlaps it, is refused (`batch-edits-overlap`), even where applying one after the other would be fine.
+- An action whose location or edits are inside text that another action replaces, or whose edits overlap another's, is refused (`batch-edits-overlap` or `batch-semantic-conflict`), even where applying one after the other would be fine.
+- An action that, after the others, would make a different number of edits in a file than it makes alone is refused (`batch-semantic-conflict`).
 - Two renames of the same name are refused as an overlap, even when they ask for the same new name.
 - A rename that is refused alone because its new name collides is accepted only when the renames it shares names with (as in a swap or a rotation) make the combination pass; otherwise it keeps its own `binding-would-change`.
 - When several renames together fail the re-binding check, the later ones are refused one by one, so which action of an interacting group is refused depends on the order of the lines.

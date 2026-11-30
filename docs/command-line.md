@@ -58,9 +58,10 @@ Blank lines are skipped, and selection markers are not used.
 - `--best-effort` applies the actions that succeed without conflict, and reports the rest.
 - `--apply` and `--json` work as for the other commands.
 
-When two actions conflict, the later one in the file is refused, with the code `batch-edits-overlap` or `batch-semantic-conflict`, and names the lines it conflicts with.
+When two actions conflict, the later one in the actions file is usually refused, with the code `batch-edits-overlap` or `batch-semantic-conflict`, and names the lines it conflicts with.
 Renames are checked together, so a swap (`a→b` with `b→a`) or a rotation is accepted, and `a→c` with `b→c` in one scope is refused.
-An Extract IIFE whose selection contains a renamed name uses the new name.
+Every other refactoring runs again on the result of the actions before it, in file and position order, so one whose text contains a renamed name uses the new name.
+Because of that order, when two of them conflict only in meaning, the later one in the source files is refused.
 
 The JSON result has an overall `status` (`success`, `partial` when `--best-effort` applies only some actions, or `refused` when nothing is applied), the `edits` to apply, relative to the original files, and `results`: one result per action, in order.
 Each result has the action's `line` in the file, its `refactoring`, and the protocol result: its own share of the edits, or its `reasons`, plus `conflictsWith` (the lines of the actions it conflicts with) for a conflict.

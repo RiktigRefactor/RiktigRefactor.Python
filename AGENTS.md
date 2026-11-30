@@ -21,7 +21,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `verification.py`: re-parse, compile, and the re-binding check that every refactoring runs before returning edits.
 - `dynamic_access.py`: finding code that may use a name by its spelling.
 - `source_statements.py`: where statements are in source text.
-- `rename.py` and `extract_iife.py`: the refactorings; `instance_attributes.py`: Rename of `self.name`; `move_to_module_level.py`: Move to module level; `remove_dead_assignment.py`: Remove dead assignment (with `local_variables.py`); `inline_variable.py`: Inline Variable; `batch.py`: batch mode, which runs Rename and Extract IIFE together.
+- `rename.py` and `extract_iife.py`: the refactorings; `instance_attributes.py`: Rename of `self.name`; `move_to_module_level.py`: Move to module level; `remove_dead_assignment.py`: Remove dead assignment (with `local_variables.py`); `inline_variable.py`: Inline Variable; `batch.py`: batch mode, which runs refactorings together; `batch_refactorings.py`: the table of those it re-runs, where a new refactoring is added.
 - `return_from_each_branch.py`: Return from each branch.
 - `replace_parameter_with_value.py`: Replace parameter with value.
 - `unroll_loop.py`: Unroll loop.

@@ -12,7 +12,7 @@ It uses only the Python standard library: `ast` for syntax and `symtable` for sc
 
 ## What it can do
 
-The tool has these refactorings, and Batch to run Rename and Extract IIFE together:
+The tool has these refactorings, and Batch to run any of them together:
 
 ### Rename
 
@@ -124,7 +124,7 @@ See [docs/inline-function.md](docs/inline-function.md).
 
 ### Batch
 
-Batch runs several renames and extractions together, with every location referring to the original files.
+Batch runs several refactorings together, with every location referring to the original files.
 It is all-or-nothing by default, refuses actions whose edits overlap or that change each other's meaning, and accepts swaps such as `a→b` with `b→a`.
 See more details in [the command line](docs/command-line.md#batch).
 

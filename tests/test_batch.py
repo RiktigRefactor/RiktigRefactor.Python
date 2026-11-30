@@ -1,5 +1,6 @@
 import itertools
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -141,14 +142,14 @@ def test_actions_without_interactions_give_the_same_result_in_any_order():
 
 
 def test_an_extraction_that_refuses_after_the_other_edits_conflicts_with_them(monkeypatch):
-    original_extract_iife = batch.extract_iife
+    original = batch.BATCH_REFACTORINGS["extract-iife"]
 
     def refuses_after_edits(request, workspace):
         if "first" in workspace.files["main.py"].text:
             return Refused(workspace.root_text, (Reason("possibly-unbound-variable", "no"),))
-        return original_extract_iife(request, workspace)
+        return original.run(request, workspace)
 
-    monkeypatch.setattr(batch, "extract_iife", refuses_after_edits)
+    monkeypatch.setitem(batch.BATCH_REFACTORINGS, "extract-iife", replace(original, run=refuses_after_edits))
     workspace, result = run([rename(1, 7, "first"), extract((2, 12), (2, 17))], best_effort=True)
     assert codes(result) == ["success", "batch-semantic-conflict"]
     assert result.actions[1].conflicts_with == (1,)

@@ -63,7 +63,7 @@ The `--allow-...` options of `rename` can change behavior; ask the user before u
 
 ## Batch
 
-`riktig-py batch actions.jsonl` runs several renames and extractions together; use it when their locations come from the same version of the files.
+`riktig-py batch actions.jsonl` runs several refactorings together; use it when their locations come from the same version of the files.
 Each line is a request, with `selectionPattern` inside `location`:
 
 ```json
