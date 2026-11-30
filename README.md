@@ -137,6 +137,11 @@ See [docs/introduce-guard-clause.md](docs/introduce-guard-clause.md).
 Removes the statement that every branch of an `if`/`elif`/`else` ends with, and puts one copy after the `if`.
 See [docs/consolidate-duplicate-conditional-fragments.md](docs/consolidate-duplicate-conditional-fragments.md).
 
+### Move statement into branches
+
+Moves the statement after an `if`/`elif`/`else` to the end of each branch, the opposite of Consolidate duplicate conditional fragments.
+See [docs/move-statement-into-branches.md](docs/move-statement-into-branches.md).
+
 ### Extract generator
 
 Moves statements that yield into a nested generator function, and delegates to it with `yield from`.

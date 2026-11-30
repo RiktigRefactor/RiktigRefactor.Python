@@ -21,6 +21,7 @@ from riktigrefactor.protocol import (
     ExtractVariableRequest,
     InlineFunctionRequest,
     InlineVariableRequest,
+    MoveStatementIntoBranchesRequest,
     MoveToModuleLevelRequest,
     MoveToModuleRequest,
     Position,
@@ -470,6 +471,29 @@ def naive_consolidate_duplicate_conditional_fragments(
         if number == statement.end_lineno:
             new_lines.extend(moved)
     return {file.path: "".join(new_lines)}
+
+
+def naive_move_statement_into_branches(
+    workspace: Workspace, request: MoveStatementIntoBranchesRequest
+) -> dict[str, str]:
+    """Copies the statement on the cursor's line, indented by four spaces, after the last statement of each branch of
+    the `if` before it, and deletes it; it checks nothing, not even that there is an `else`."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    for parent in ast.walk(file.tree):
+        for block in (value for _, value in ast.iter_fields(parent) if isinstance(value, list)):
+            for previous, statement in zip(block, block[1:]):
+                if isinstance(previous, ast.If) and statement.lineno == request.position.line:
+                    moved = ["    " + line for line in lines[statement.lineno - 1 : statement.end_lineno]]
+                    after = {end.end_lineno for end in _ends_of_branches(previous)}
+                    new_lines = []
+                    for number, line in enumerate(lines, 1):
+                        if not statement.lineno <= number <= statement.end_lineno:
+                            new_lines.append(line)
+                        if number in after:
+                            new_lines.extend(moved)
+                    return {file.path: "".join(new_lines)}
+    raise NotImplementedError("no statement after an `if` on the cursor's line")
 
 
 def naive_extract_generator(workspace: Workspace, request: ExtractGeneratorRequest) -> dict[str, str]:
