@@ -67,6 +67,7 @@ class Codes:
     MODULE_VARIABLE_VISIBLE_ELSEWHERE = "module-variable-visible-elsewhere"
     STAR_IMPORT_IN_SELECTION = "star-import-in-selection"
     DYNAMIC_CLASS_NAMESPACE = "dynamic-class-namespace"
+    ENCLOSING_VARIABLE_COULD_CHANGE = "enclosing-variable-could-change"
 
 
 _READ_ROLES = frozenset({OccurrenceRole.READ, OccurrenceRole.AUGMENTED_WRITE, OccurrenceRole.DELETE})
@@ -967,8 +968,11 @@ class Extraction:
         if write.start_offset >= self.start or self.is_closure_between(write.scope, owner):
             return False
         for node in ast.walk(self.file.tree):
-            if isinstance(node, _LOOP_NODES):
-                start, end = statement_start(self.file, node), self.file.end_offset(node)
+            if isinstance(node, (*_LOOP_NODES, *_COMPREHENSION_NODES)):
+                if isinstance(node, ast.stmt):
+                    start, end = statement_start(self.file, node), self.file.end_offset(node)
+                else:
+                    start, end = self.file.start_offset(node), self.file.end_offset(node)
                 if start <= write.start_offset < end and start <= self.start < end:
                     return False
         return True
@@ -1026,6 +1030,7 @@ class Extraction:
                     f"{self.spelling(symbol)} might not be assigned when the selection runs, and passing it would fail earlier.",
                 )
             plan.parameters.append(symbol)
+        self.check_enclosing_variables_cannot_change()
         if module_level:
             plan.returned.sort(key=lambda s: self.writes[s])
         else:
@@ -1033,6 +1038,53 @@ class Extraction:
         return plan
 
     # ---- what the selection can do while it runs ----
+
+    def check_enclosing_variables_cannot_change(self) -> None:
+        """A variable of a function that can run again while this one runs must not be copied before code runs.
+
+        The owner of a variable can assign it while a function (or generator expression) nested in it runs: it is a
+        suspended generator or coroutine that the selection resumes, or it runs in another thread.
+        """
+        if self.reads_every_value_before_running_code():
+            return
+        for symbol in self.reads:
+            owner = self.scope_by_path[symbol.scope]
+            if self.is_closure_between(self.scope, owner) and not self.is_stable(symbol):
+                raise self.refuse(
+                    Codes.ENCLOSING_VARIABLE_COULD_CHANGE,
+                    f"{self.spelling(symbol)} belongs to an enclosing function, which could assign it while the "
+                    "selection runs; passing it would keep the old value.",
+                )
+
+    def reads_every_value_before_running_code(self) -> bool:
+        """True for names, constants, and one operator applied to them, alone or assigned to one name."""
+
+        def is_loaded_without_running_code(node: ast.AST) -> bool:
+            if isinstance(node, (ast.Name, ast.Constant)):
+                return True
+            if isinstance(node, (ast.Tuple, ast.List)):
+                return all(is_loaded_without_running_code(element) for element in node.elts)
+            return False
+
+        if self.is_statements:
+            statements = self.selection.statements
+            if len(statements) != 1 or not isinstance(statements[0], ast.Assign):
+                return False
+            if not all(isinstance(target, ast.Name) for target in statements[0].targets):
+                return False
+            value = statements[0].value
+        else:
+            value = self.selection.expression
+        if isinstance(value, ast.BinOp):
+            operands = [value.left, value.right]
+        elif isinstance(value, ast.UnaryOp):
+            operands = [value.operand]
+        elif isinstance(value, ast.Compare) and len(value.ops) == 1:
+            operands = [value.left, *value.comparators]
+        else:
+            operands = [value]
+        return all(is_loaded_without_running_code(operand) for operand in operands)
+
 
     @staticmethod
     def _is_flat_name_target(target: ast.AST, allow_starred: bool) -> bool:

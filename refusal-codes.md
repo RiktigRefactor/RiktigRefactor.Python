@@ -112,7 +112,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `not-statements-of-a-generator` | Extract generator: the selection is not whole statements of a function defined with `def`. |
 | `no-yield-in-selection` | Extract generator: the selection does not yield. |
 | `yield-inside-try-or-with` | Extract generator: the selection is inside `try` or `with`, or a `with` or an `except` that can catch `GeneratorExit` surrounds a selected `yield`. |
-| `enclosing-variable-could-change` | Extract generator: the selection uses a variable of an enclosing function, which can change while the generator is suspended. |
+| `enclosing-variable-could-change` | Extract IIFE and Extract generator: the selection uses a variable of an enclosing function, which can change while the selection runs (Extract IIFE) or while the generator is suspended (Extract generator). |
 | `functions-not-equivalent` | Replace duplicate function: the two functions cannot be proven to behave the same. |
 | `duplicate-used-otherwise` | Replace duplicate function: the duplicate is used other than by calling it in its file, or the kept name means something else at a call. |
 | `definition-order-matters` | Replace duplicate function: the kept function is not defined before the duplicate with only definitions that run nothing between them. |
