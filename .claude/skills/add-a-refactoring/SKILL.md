@@ -10,31 +10,42 @@ Read the specification's `README.md`, `principles.md`, and the refactoring's pag
 ## Code
 
 - [ ] `src/riktigrefactor/<name>.py`: `<name>(request, workspace)`, decorated with `returning_refusals`, calling `check_selection_pattern` and verifying its edits.
+- [ ] The same module ends with its `DESCRIPTOR = RefactoringDescriptor(...)` (see `refactoring_descriptor.py`): name, help, `AtCursor()` or `OverRange("the ...")`, request class, run function, and, when it has options, how to build the request from protocol options and from command-line arguments.
+  Copy the descriptor of a similar refactoring.
+- [ ] `refactorings.py`: the module's `DESCRIPTOR` in `REFACTORINGS`.
+  The command line, batch mode, and `tests/test_cases.py` read this list, so they need no other change.
 - [ ] `protocol.py`: the request class and any option parsing.
-- [ ] `__init__.py`: export the request and its codes like the others.
-- [ ] `cli.py`: the subcommand and its options.
-- [ ] `batch_refactorings.py`: one entry.
-  A test fails without it.
-  Batch maps `position`, or `start` and `end`, and `additional_occurrences`; a request with any other location needs a change in `batch.py`.
+- [ ] `__init__.py`: export the request like the others.
 - [ ] `refusal-codes.md`: every new code.
+
+A request whose location is not `position`, or `start` and `end`, plus `additional_occurrences`, needs a change in `batch.py`.
 
 ## Tests
 
+Tests fail until the first three are done.
+
 - [ ] `tests/cases/<name>/`: success cases and a case per refusal.
-- [ ] `tests/test_cases.py`: the entry in `REFACTORINGS`.
-- [ ] `tests/naive.py`: the naive implementation that edge cases must defeat.
+- [ ] `tests/naive.py`: the naive implementation that edge cases must defeat, and its entry in `NAIVE_IMPLEMENTATIONS` in `tests/test_cases.py`.
+- [ ] RiktigRefactor.FuzzTesting (a sibling clone, `../RiktigRefactor.FuzzTesting`): places to try the refactoring in `RiktigRefactor.FuzzTesting/Curation/find_refactoring_sites.py` (fresh-name options are filled in `CandidateGenerator.WithFreshNames`), and code in the tiny project of `RiktigPyIntegrationTests.cs` that riktig-py accepts it on.
+  Its `CurationHasPlacesToTryEveryRefactoringOfRiktigPy` test fails until then.
+  If the refactoring cannot be fuzzed soundly, give the reason in `RefactoringsNotFuzzed.cs` instead.
+  Run that repo's `./build-and-test` (about 2 minutes) and commit there too.
 - [ ] A batch test that combines it with a refactoring that could interact with it.
 - [ ] Extend a kata in `tests/katas/` if it fits.
+
+Run `./build-and-test`: it is the only way to run every test, and takes about 2.5 minutes.
+For a quick check while working, run the test files you touched with `python -m pytest -q <files>` in `.venv`.
 
 ## Documentation
 
 - [ ] `docs/<name>.md`, and `docs/limitations.md`.
-- [ ] `README.md`, `docs/command-line.md`, `docs/library.md`.
+- [ ] `README.md` and `docs/library.md`.
 - [ ] `src/riktigrefactor/SKILL.md`.
-- [ ] `AGENTS.md`: the architecture list.
 
 ## Background
 
 - Problem: batch mode accepted only two of the refactorings, because nothing said that a new one had to be added to it.
 - Tried: adding this checklist and a test that batch accepts every command-line refactoring.
+- Result: refactorings were still added in several hand-written lists (command line, batch, test cases), and six went unfuzzed.
+- Tried: one descriptor per refactoring module, listed once in `refactorings.py`, which the command line, batch mode, the tests, and a FuzzTesting test read.
 - Result: not yet known.

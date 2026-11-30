@@ -21,20 +21,10 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `verification.py`: re-parse, compile, and the re-binding check that every refactoring runs before returning edits.
 - `dynamic_access.py`: finding code that may use a name by its spelling.
 - `source_statements.py`: where statements are in source text.
-- `rename.py` and `extract_iife.py`: the refactorings; `instance_attributes.py`: Rename of `self.name`; `move_to_module_level.py`: Move to module level; `remove_dead_assignment.py`: Remove dead assignment (with `local_variables.py`); `inline_variable.py`: Inline Variable; `batch.py`: batch mode, which runs refactorings together; `refactorings.py`: the list of every refactoring's descriptor (`refactoring_descriptor.py`), which the command line, batch mode, and the tests read.
-- `return_from_each_branch.py`: Return from each branch.
-- `extract_object_from_arguments.py`: Extract object from arguments.
-- `move_to_module.py`: Move to module.
-- `replace_duplicate_function.py`: Replace duplicate function.
-- `extract_generator.py`: Extract generator.
-- `introduce_guard_clause.py`: Introduce guard clause.
-- `remove_unused_import.py`: Remove unused import.
-- `replace_parameter_with_value.py`: Replace parameter with value.
-- `unroll_loop.py`: Unroll loop.
-- `convert_to_instance_method.py`: Convert to instance method.
-- `extract_constant.py`: Extract Constant.
-- `extract_variable.py`: Extract Variable.
-- `inline_function.py`: Inline Function.
+- `refactorings.py`: the list of every refactoring, which the command line, batch mode, the tests, and the fuzzer read.
+  Each refactoring is in the module of its name, such as `rename.py` or `extract_iife.py`, which ends with its `DESCRIPTOR` (see `refactoring_descriptor.py`).
+  `instance_attributes.py` holds Rename of `self.name`, and `local_variables.py` serves Remove dead assignment.
+- `batch.py`: batch mode, which runs refactorings together.
 - `cli.py`: the `riktig-py` command; `markers.py`: test selection markers; `diff.py`: unified diffs.
 
 Decisions already made:
