@@ -1,5 +1,6 @@
 {
   "refuse": "new-import-needed",
+  "naiveShouldFail": true,
   "options": {
     "target": "pricing"
   },

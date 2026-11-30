@@ -1,5 +1,3 @@
-RATE = 2
+import events
 
-
-def unrelated():
-    return RATE
+events.loaded.append("pricing")

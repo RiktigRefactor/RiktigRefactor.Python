@@ -1,8 +1,8 @@
 """Move to module: moves a module-level function into another existing module and updates the imports of it and in it.
 
 The specification's refactorings/move-static-member.md, narrowed to module-level functions; see docs/move-to-module.md.
-A file gains an import of a module that it does not already import only when that cannot do anything observable,
-and no module stops being imported.
+A file gains an import of a module that it does not already import, or stops importing one, only when that cannot do
+anything observable.
 """
 
 import ast
@@ -17,6 +17,7 @@ from riktigrefactor.dynamic_access import (
 )
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
+    why_first_import_may_have_effects,
     why_import_may_have_effects,
 )
 from riktigrefactor.protocol import (
@@ -73,6 +74,9 @@ class _Move:
         self.location = self.source.location_of_node(self.function)
         self.target = self._target_module(request.target)
         self.new_symbol = Symbol(SymbolKind.BINDING, self.target.module_key, (), self.symbol.name)
+        self.import_changes: list[tuple[str, str, str]] = []
+        """Each file that would import the target without an earlier import of it, or stop importing the source: its
+        path, the change, and the module whose first import must then be unobservable."""
         self.imports_to_copy: dict[int, tuple[ast.Import | ast.ImportFrom, list[ast.alias]]] = {}
         """The source's import statements, by id, and the aliases of each that the target is to import too."""
 
@@ -105,6 +109,7 @@ class _Move:
                 MoveToModuleCodes.DYNAMIC_ACCESS_POSSIBLE, f"{description} may mean {self.symbol.name}.", where
             )
         edits = self._edits(imports_to_rewrite, source_needs_import)
+        self._check_import_changes_are_unobservable(edits)
         self._verify(edits)
         warnings = ()
         if not self.symbol.name.startswith("_"):
@@ -328,6 +333,33 @@ class _Move:
                 f"{file.path} would need `{ast.unparse(statement)}`, which may be the first import of a module: {reason}.",
             )
 
+    def _check_import_changes_are_unobservable(self, edits: tuple[TextEdit, ...]) -> None:
+        """Running the target or the source for the first time, as it will be after the move, does nothing observable."""
+        if not self.import_changes:
+            return
+        new_workspace = self.workspace.with_texts(self.workspace.apply_edits(edits))
+        for path, change, module in self.import_changes:
+            reason = why_first_import_may_have_effects(new_workspace, module, new_workspace.file(path))
+            if reason is None:
+                for occurrence in sys_modules_reads(self.context):
+                    reason = f"{occurrence.file} reads sys.modules, which lists the modules that have run"
+                    break
+            if reason is None:
+                reason = self._why_a_package_attribute_may_be_read(module)
+            if reason is not None:
+                raise self.refuse(
+                    MoveToModuleCodes.NEW_IMPORT_NEEDED,
+                    f"{path} would {change}, which may change whether its first import runs, and {reason}.",
+                )
+
+    def _why_a_package_attribute_may_be_read(self, module: str) -> str | None:
+        """Importing `a.b` sets `b` as an attribute of `a`, which code may rely on."""
+        for submodule_name in module.split(".")[1:]:
+            for file in self.workspace.files.values():
+                if any(isinstance(node, ast.Attribute) and node.attr == submodule_name for node in ast.walk(file.tree)):
+                    return f"{file.path} reads .{submodule_name}, which the import sets"
+        return None
+
     @staticmethod
     def _copied_import(statement: ast.Import | ast.ImportFrom, aliases: list[ast.alias]) -> ast.Import | ast.ImportFrom:
         if isinstance(statement, ast.Import):
@@ -395,11 +427,7 @@ class _Move:
             and isinstance(statement, (ast.Import, ast.ImportFrom))
             for statement in statements_before
         ):
-            raise self.refuse(
-                MoveToModuleCodes.NEW_IMPORT_NEEDED,
-                f"{file.path} would need a new import of {self.target.module_name}, which could run code. It needs an "
-                "earlier import of that module.",
-            )
+            self.import_changes.append((file.path, f"import {self.target.module_name}", self.target.module_name))
 
     def _check_import_can_be_retargeted(self, file: SourceFile, statement: ast.ImportFrom) -> None:
         before = file.tree.body[: file.tree.body.index(statement)]
@@ -408,10 +436,7 @@ class _Move:
             self.source.module_name in _modules_named_by(file, other) for other in before
         )
         if not source_stays_imported:
-            raise self.refuse(
-                MoveToModuleCodes.NEW_IMPORT_NEEDED,
-                f"Changing the import in {file.path} would stop it from importing {self.source.module_name}.",
-            )
+            self.import_changes.append((file.path, f"stop importing {self.source.module_name}", self.source.module_name))
 
     def _edits(self, imports_to_rewrite, source_needs_import: bool) -> tuple[TextEdit, ...]:
         source = self.source

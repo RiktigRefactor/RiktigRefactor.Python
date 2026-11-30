@@ -34,11 +34,11 @@ print(total([1, 2]))
 
 ## Imports
 
-No import is removed, and a file gains an import of a module that it does not already import only when the specification's rules show that the import cannot change what the program does.
+A file stops importing a module, or gains an import of a module that it does not already import only when the specification's rules show that the import cannot change what the program does.
 Such a module is a standard module known to have no import effects (`json`, `math`, `fractions`, and others), or a workspace module whose first import, and its packages', only defines undecorated functions and classes, binds constants, and imports such modules; and no code reads `sys.modules`.
 
-- The source module keeps using the function through `from target import name`, written where the `def` was; it must already import the target above it.
-- A `from source import name` elsewhere is changed to import from the target, when that file already imports the target above it and still imports the source.
+- The source module keeps using the function through `from target import name`, written where the `def` was; it must already import the target above it, or the target, as it will be after the move, must be such a module.
+- A `from source import name` elsewhere is changed to import from the target, under the same rule; if that file no longer imports the source, the source, as it will be after the move, must be such a module.
 - The target gains each import of the source that the body uses, written the same way (`from fractions import Fraction as Ratio`), after its docstring and leading imports, unless it already imports the name in the same way.
 
 ## What is refused
