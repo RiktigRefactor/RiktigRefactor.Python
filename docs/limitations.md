@@ -120,6 +120,10 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - The only import of a workspace or third-party module is refused, since running it may do something.
 - Code outside the workspace that imports the name through the module is not seen.
 
+## Introduce guard clause
+
+- Only one `if` is restructured at a time, and an `if` without `else` only where it is the last statement of a function or loop body.
+
 ## Batch
 
 - Renames are applied first, and verified together on the original files; then each other action runs again, in file and position order (so when two of those conflict, the later one in the files is refused, not the later line), on the result of the edits before it, with all its checks and its own verification.

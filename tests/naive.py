@@ -23,6 +23,7 @@ from riktigrefactor.protocol import (
     RefusalError,
     RemoveDeadAssignmentRequest,
     RemoveUnusedImportRequest,
+    IntroduceGuardClauseRequest,
     RenameRequest,
     ReplaceParameterWithValueRequest,
     ReturnFromEachBranchRequest,
@@ -426,3 +427,17 @@ def naive_remove_unused_import(workspace: Workspace, request: RemoveUnusedImport
     lines = file.text.splitlines(keepends=True)
     del lines[request.position.line - 1]
     return {file.path: "".join(lines)}
+
+
+def naive_introduce_guard_clause(workspace: Workspace, request: IntroduceGuardClauseRequest) -> dict[str, str]:
+    """Turns the `if` into `if not ...: return` and dedents its body, wherever it is."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    statement = next(
+        node for node in ast.walk(file.tree) if isinstance(node, ast.If) and node.lineno == request.position.line
+    )
+    condition = ast.get_source_segment(file.text, statement.test)
+    indentation = " " * statement.col_offset
+    body = [line.replace("    ", "", 1) for line in lines[statement.lineno : statement.body[-1].end_lineno]]
+    guard = [f"{indentation}if not {condition}:\n", f"{indentation}    return\n"]
+    return {file.path: "".join(lines[: statement.lineno - 1] + guard + body + lines[statement.end_lineno :])}

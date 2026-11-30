@@ -34,6 +34,7 @@ from riktigrefactor.protocol import (
     Position,
     RefusalError,
     RenameRequest,
+    IntroduceGuardClauseRequest,
     ReplaceParameterWithValueRequest,
     Result,
     ReturnFromEachBranchRequest,
@@ -41,6 +42,7 @@ from riktigrefactor.protocol import (
     UnrollLoopRequest,
     to_json,
 )
+from riktigrefactor.introduce_guard_clause import introduce_guard_clause
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.remove_unused_import import remove_unused_import
 from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
@@ -63,6 +65,7 @@ _CURSOR_REFACTORINGS = {
     "remove-dead-assignment": (RemoveDeadAssignmentRequest, remove_dead_assignment),
     "return-from-each-branch": (ReturnFromEachBranchRequest, return_from_each_branch),
     "replace-parameter-with-value": (ReplaceParameterWithValueRequest, replace_parameter_with_value),
+    "introduce-guard-clause": (IntroduceGuardClauseRequest, introduce_guard_clause),
     "unroll-loop": (UnrollLoopRequest, unroll_loop),
     "remove-unused-import": (RemoveUnusedImportRequest, remove_unused_import),
 }
@@ -155,6 +158,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     )
     add_cursor_command("unroll-loop", "replace a small for loop over literal values with a copy of its body per value")
     add_cursor_command("remove-unused-import", "delete an import of a name that nothing uses")
+    add_cursor_command("introduce-guard-clause", "un-nest an if by leaving early")
     inline_function_command = add_cursor_command("inline-function", "replace a call of a function with its body")
     inline_function_command.add_argument(
         "--inline-all", action="store_true", help="inline every call of the function and delete its def"

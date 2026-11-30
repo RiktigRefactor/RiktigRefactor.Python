@@ -1,0 +1,236 @@
+"""Introduce guard clause: un-nests an `if` by leaving early, with `return`, `continue`, or the jump a branch already ends with.
+
+See docs/introduce-guard-clause.md.
+"""
+
+import ast
+import copy
+import io
+
+from riktigrefactor.protocol import (
+    IntroduceGuardClauseRequest,
+    RefusalCodes,
+    RefusalError,
+    Result,
+    Success,
+    returning_refusals,
+)
+from riktigrefactor.selection_pattern import check_selection_pattern
+from riktigrefactor.source_statements import (
+    newline_of,
+    parent_map,
+    statement_fills_its_lines,
+    string_continuation_lines,
+)
+from riktigrefactor.verification import verify_edits
+from riktigrefactor.workspace import SourceFile, Workspace
+
+
+class IntroduceGuardClauseCodes:
+    """The refusal codes of Introduce guard clause (see refusal-codes.md)."""
+
+    NOT_AN_IF_STATEMENT = "not-an-if-statement"
+    NOTHING_TO_LEAVE_EARLY = "no-early-exit-possible"
+    LAYOUT_NOT_SUPPORTED = "if-layout-not-supported"
+
+
+_JUMPS = (ast.Return, ast.Raise, ast.Continue, ast.Break)
+_EXPRESSIONS_NOT_NEEDING_PARENTHESES_AFTER_NOT = (
+    ast.Name,
+    ast.Attribute,
+    ast.Call,
+    ast.Subscript,
+    ast.Compare,
+    ast.Constant,
+)
+
+
+@returning_refusals
+def introduce_guard_clause(request: IntroduceGuardClauseRequest, workspace: Workspace) -> Result:
+    check_selection_pattern(request, workspace)
+    file = workspace.file(request.file)
+    statement = _if_statement_at(file, file.offset_of_position(request.position))
+    rewrite = _IfRewrite(file, statement)
+    parent = parent_map(file.tree)[id(statement)]
+    if statement.orelse and isinstance(statement.body[-1], _JUMPS):
+        new_text, replacements = rewrite.without_else()
+    elif statement.orelse and isinstance(statement.orelse[-1], _JUMPS) and not rewrite.else_is_elif():
+        new_text, replacements = rewrite.with_branches_swapped()
+    elif not statement.orelse:
+        new_text, replacements = rewrite.guarded_by(_jump_that_ends(parent, statement, file))
+    else:
+        raise RefusalError(
+            IntroduceGuardClauseCodes.NOTHING_TO_LEAVE_EARLY,
+            "Neither branch ends with return, raise, break, or continue.",
+            file.location_of_node(statement),
+        )
+    start = file.line_start_offset(rewrite.first_line)
+    end = rewrite.start_of_line(statement.end_lineno + 1)
+    if not file.text[start:end].endswith(("\n", "\r")):
+        new_text = new_text.removesuffix(rewrite.newline)
+    edit = workspace.edit(file.path, start, end, new_text)
+    new_workspace = verify_edits(workspace, (edit,), edited_regions_are_rewritten=True)
+    _verify_syntax_tree(file, new_workspace.file(file.path), statement, replacements)
+    return Success(workspace.root_text, (edit,))
+
+
+def _if_statement_at(file: SourceFile, offset: int) -> ast.If:
+    for node in ast.walk(file.tree):
+        if isinstance(node, ast.If):
+            start = file.start_offset(node)
+            if start <= offset <= start + len("if") and file.text.startswith("if", start):
+                return node
+    raise RefusalError(
+        IntroduceGuardClauseCodes.NOT_AN_IF_STATEMENT, "The cursor is not on the `if` of an if statement (not an elif)."
+    )
+
+
+def _jump_that_ends(parent: ast.AST, statement: ast.If, file: SourceFile) -> ast.stmt:
+    """The statement that does what reaching the end of the `if` does."""
+    if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)) and parent.body[-1] is statement:
+        return ast.Return(value=None)
+    if isinstance(parent, (ast.For, ast.AsyncFor, ast.While)) and parent.body[-1] is statement:
+        return ast.Continue()
+    raise RefusalError(
+        IntroduceGuardClauseCodes.NOTHING_TO_LEAVE_EARLY,
+        "An `if` without `else` must be the last statement of a function body or of a loop body.",
+        file.location_of_node(statement),
+    )
+
+
+class _IfRewrite:
+    def __init__(self, file: SourceFile, statement: ast.If) -> None:
+        self.file = file
+        self.statement = statement
+        self.newline = newline_of(file.text)
+        self.first_line = statement.lineno
+        if not statement_fills_its_lines(file, statement):
+            raise self._refuse("The if statement shares a line with something else.")
+        self.indentation = self._indentation_before(statement)
+        self.header_last_line = self._header_last_line()
+        self.body_indentation = self._indentation_before(statement.body[0])
+
+    def _refuse(self, message: str) -> RefusalError:
+        return RefusalError(
+            IntroduceGuardClauseCodes.LAYOUT_NOT_SUPPORTED, message, self.file.location_of_node(self.statement)
+        )
+
+    def start_of_line(self, line: int) -> int:
+        if line > self.file.line_count:
+            return len(self.file.text)
+        return self.file.line_start_offset(line)
+
+    def _lines(self, first_line: int, end_line: int) -> str:
+        """The whole lines from `first_line` up to, not including, `end_line`."""
+        text = self.file.text[self.start_of_line(first_line) : self.start_of_line(end_line)]
+        if text and not text.endswith(("\n", "\r")):
+            text += self.newline
+        return text
+
+    def _indentation_before(self, statement: ast.stmt) -> str:
+        text = self.file.text[self.file.line_start_offset(statement.lineno) : self.file.start_offset(statement)]
+        if text.strip():
+            raise self._refuse("A block starts on the line of its header.")
+        return text
+
+    def _header_last_line(self) -> int:
+        test_end = self.file.end_offset(self.statement.test)
+        colon = self.file.text.find(":", test_end)
+        line = self.file.position_of_offset(colon).line
+        header = self._lines(self.statement.lineno, line + 1)
+        if "#" in header or not header.rstrip().endswith(":"):
+            raise self._refuse("The if header has a comment, or code after its colon.")
+        return line
+
+    def _else_line(self) -> int:
+        first = self.statement.orelse[0]
+        for line in range(first.lineno - 1, self.statement.body[-1].end_lineno, -1):
+            text = self._lines(line, line + 1).strip()
+            if text.startswith("else"):
+                if text.replace(" ", "") != "else:":
+                    raise self._refuse("The else line has something else on it.")
+                return line
+        raise self._refuse("The else is not alone on its line.")
+
+    def else_is_elif(self) -> bool:
+        first = self.statement.orelse[0]
+        return len(self.statement.orelse) == 1 and self.file.text.startswith("elif", self.file.start_offset(first))
+
+    def _dedented(self, first_line: int, end_line: int, inner_indentation: str) -> str:
+        untouchable = string_continuation_lines(self.file.text)
+        lines = []
+        text = self._lines(first_line, end_line)
+        for number, line in enumerate(io.StringIO(text, newline=""), first_line):
+            if number not in untouchable:
+                if line.startswith(inner_indentation):
+                    line = self.indentation + line[len(inner_indentation) :]
+                elif line.lstrip(" \t").startswith("#"):
+                    line = self.indentation + line.lstrip(" \t")
+            lines.append(line)
+        return "".join(lines)
+
+    def _header_with_negated_test(self) -> str:
+        test = self.statement.test
+        if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+            condition = self._source_of(test.operand)
+            if "\n" in condition or isinstance(test.operand, ast.NamedExpr):
+                condition = f"({condition})"
+        else:
+            condition = self._source_of(test)
+            if "\n" in condition or not isinstance(test, _EXPRESSIONS_NOT_NEEDING_PARENTHESES_AFTER_NOT):
+                condition = f"({condition})"
+            condition = f"not {condition}"
+        return f"{self.indentation}if {condition}:{self.newline}"
+
+    def _source_of(self, node: ast.expr) -> str:
+        return self.file.text[self.file.start_offset(node) : self.file.end_offset(node)]
+
+    def _negated_test(self) -> ast.expr:
+        test = self.statement.test
+        if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+            return test.operand
+        return ast.UnaryOp(op=ast.Not(), operand=test)
+
+    def guarded_by(self, jump: ast.stmt) -> tuple[str, list[ast.stmt]]:
+        word = "return" if isinstance(jump, ast.Return) else "continue"
+        body = self._dedented(self.header_last_line + 1, self.statement.end_lineno + 1, self.body_indentation)
+        text = self._header_with_negated_test() + self.body_indentation + word + self.newline + body
+        guard = ast.If(test=self._negated_test(), body=[jump], orelse=[])
+        return text, [guard, *self.statement.body]
+
+    def without_else(self) -> tuple[str, list[ast.stmt]]:
+        if self.else_is_elif():
+            elif_start = self.file.start_offset(self.statement.orelse[0])
+            elif_line = self.file.position_of_offset(elif_start).line
+            after = self._lines(elif_line, self.statement.end_lineno + 1)
+            text = self._lines(self.first_line, elif_line) + after.replace("elif", "if", 1)
+        else:
+            else_line = self._else_line()
+            else_indentation = self._indentation_before(self.statement.orelse[0])
+            text = self._lines(self.first_line, else_line) + self._dedented(
+                else_line + 1, self.statement.end_lineno + 1, else_indentation
+            )
+        guard = ast.If(test=self.statement.test, body=self.statement.body, orelse=[])
+        return text, [guard, *self.statement.orelse]
+
+    def with_branches_swapped(self) -> tuple[str, list[ast.stmt]]:
+        else_line = self._else_line()
+        new_guard_body = self._lines(else_line + 1, self.statement.end_lineno + 1)
+        rest = self._dedented(self.header_last_line + 1, else_line, self.body_indentation)
+        text = self._header_with_negated_test() + new_guard_body + rest
+        guard = ast.If(test=self._negated_test(), body=self.statement.orelse, orelse=[])
+        return text, [guard, *self.statement.body]
+
+
+def _verify_syntax_tree(old: SourceFile, new: SourceFile, statement: ast.If, replacements: list[ast.stmt]) -> None:
+    """The new tree is the old one with only the intended restructuring."""
+
+    class Restructure(ast.NodeTransformer):
+        def visit_If(self, node: ast.If):
+            if (node.lineno, node.col_offset) == (statement.lineno, statement.col_offset):
+                return copy.deepcopy(replacements)
+            return self.generic_visit(node)
+
+    expected = Restructure().visit(copy.deepcopy(old.tree))
+    if ast.dump(expected) != ast.dump(new.tree):
+        raise RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The restructured statements are not as intended.")

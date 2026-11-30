@@ -127,6 +127,11 @@ See [docs/inline-function.md](docs/inline-function.md).
 Deletes an import of a name that nothing uses, when not running it cannot be observed.
 See [docs/remove-unused-import.md](docs/remove-unused-import.md).
 
+### Introduce guard clause
+
+Un-nests an `if` by leaving early with `return`, `continue`, or the jump that a branch already ends with.
+See [docs/introduce-guard-clause.md](docs/introduce-guard-clause.md).
+
 ### Batch
 
 Batch runs several refactorings together, with every location referring to the original files.

@@ -28,6 +28,7 @@ from naive import (
     naive_move_to_module_level,
     naive_remove_dead_assignment,
     naive_remove_unused_import,
+    naive_introduce_guard_clause,
     naive_rename,
     naive_replace_parameter_with_value,
     naive_return_from_each_branch,
@@ -54,6 +55,7 @@ from riktigrefactor.protocol import (
     Refused,
     RemoveDeadAssignmentRequest,
     RemoveUnusedImportRequest,
+    IntroduceGuardClauseRequest,
     RenameRequest,
     ReplaceParameterWithValueRequest,
     Result,
@@ -67,6 +69,7 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.remove_unused_import import remove_unused_import
+from riktigrefactor.introduce_guard_clause import introduce_guard_clause
 from riktigrefactor.rename import rename
 from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
 from riktigrefactor.return_from_each_branch import return_from_each_branch
@@ -136,6 +139,11 @@ REFACTORINGS = {
         lambda file, selection, options: RemoveUnusedImportRequest(file, selection.start),
         remove_unused_import,
         naive_remove_unused_import,
+    ),
+    "introduce-guard-clause": RefactoringUnderTest(
+        lambda file, selection, options: IntroduceGuardClauseRequest(file, selection.start),
+        introduce_guard_clause,
+        naive_introduce_guard_clause,
     ),
     "unroll-loop": RefactoringUnderTest(
         lambda file, selection, options: UnrollLoopRequest(file, selection.start),

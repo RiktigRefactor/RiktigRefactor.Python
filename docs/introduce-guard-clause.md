@@ -1,0 +1,41 @@
+# Introduce guard clause
+
+Replaces a nested conditional with a guard clause.
+The specification has no page for this refactoring yet.
+
+## The three forms
+
+An `if` without `else` that is the last statement of a function body or loop body is inverted and leaves early:
+
+```python
+for order in orders:
+    if order.paid:
+        ship(order)
+```
+
+becomes
+
+```python
+for order in orders:
+    if not order.paid:
+        continue
+    ship(order)
+```
+
+In a function body the guard is `return`.
+
+When the `if` branch ends with `return`, `raise`, `break`, or `continue`, the `else` is removed (an `elif` becomes `if`).
+When only the `else` branch ends that way, the condition is negated and the branches are swapped.
+
+The condition is negated with `not`, or by removing a `not`; comparisons are not inverted, since `not a < b` need not equal `a >= b`.
+
+## What is refused
+
+See [refusal-codes.md](../refusal-codes.md) for the codes.
+No form applies, a header or `else` has a comment or shares its line, or a block starts on its header's line.
+
+## Command
+
+```shell
+riktig-py introduce-guard-clause --workspace . --file src/order.py --at 12:5
+```

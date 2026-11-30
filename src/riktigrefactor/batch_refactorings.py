@@ -22,6 +22,7 @@ from riktigrefactor.protocol import (
     MoveToModuleLevelRequest,
     RemoveDeadAssignmentRequest,
     RemoveUnusedImportRequest,
+    IntroduceGuardClauseRequest,
     ReplaceParameterWithValueRequest,
     Result,
     ReturnFromEachBranchRequest,
@@ -30,6 +31,7 @@ from riktigrefactor.protocol import (
     inline_function_options_from,
     locations_from_json,
 )
+from riktigrefactor.introduce_guard_clause import introduce_guard_clause
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.remove_unused_import import remove_unused_import
 from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
@@ -103,6 +105,7 @@ BATCH_REFACTORINGS: dict[str, BatchRefactoring] = {
     "remove-dead-assignment": _at_cursor(RemoveDeadAssignmentRequest, remove_dead_assignment),
     "replace-parameter-with-value": _at_cursor(ReplaceParameterWithValueRequest, replace_parameter_with_value),
     "return-from-each-branch": _at_cursor(ReturnFromEachBranchRequest, return_from_each_branch),
+    "introduce-guard-clause": _at_cursor(IntroduceGuardClauseRequest, introduce_guard_clause),
     "unroll-loop": _at_cursor(UnrollLoopRequest, unroll_loop),
     "remove-unused-import": _at_cursor(RemoveUnusedImportRequest, remove_unused_import),
 }

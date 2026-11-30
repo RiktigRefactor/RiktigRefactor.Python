@@ -23,6 +23,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `source_statements.py`: where statements are in source text.
 - `rename.py` and `extract_iife.py`: the refactorings; `instance_attributes.py`: Rename of `self.name`; `move_to_module_level.py`: Move to module level; `remove_dead_assignment.py`: Remove dead assignment (with `local_variables.py`); `inline_variable.py`: Inline Variable; `batch.py`: batch mode, which runs refactorings together; `batch_refactorings.py`: the table of those it re-runs, where a new refactoring is added.
 - `return_from_each_branch.py`: Return from each branch.
+- `introduce_guard_clause.py`: Introduce guard clause.
 - `remove_unused_import.py`: Remove unused import.
 - `replace_parameter_with_value.py`: Replace parameter with value.
 - `unroll_loop.py`: Unroll loop.
