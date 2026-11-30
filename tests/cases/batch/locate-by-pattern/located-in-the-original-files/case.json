@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §4.2.1 Binding of names",
+    "Python §6.7 Binary arithmetic operations"
+  ],
+  "notes": "Both locations are given only by selectionPattern, and both are found in the original file, so the second pattern still names count although the first action renames it."
+}

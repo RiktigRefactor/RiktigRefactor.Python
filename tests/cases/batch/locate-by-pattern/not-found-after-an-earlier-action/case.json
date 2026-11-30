@@ -1,0 +1,7 @@
+{
+  "refuse": "pattern-not-found",
+  "spec": [
+    "Python §4.2.1 Binding of names"
+  ],
+  "notes": "Every location is found in the original files, where total does not exist yet."
+}

@@ -37,6 +37,21 @@ The regular expression is Python `re`, with the flags `re.DOTALL` and `re.MULTIL
 `.` also matches line breaks (matched as `\n`), and `^` and `$` match at the start and end of each line; `\A` and `\Z` match at the start and end of the file.
 With a capturing group, one match is tried from each starting point, so a group after a greedy `.*` finds only the last place it can; prefer `.*?` or specific context.
 
+## Locating by pattern
+
+A location may leave out `start` and `end` and give only `selectionPattern`; then the tool finds the location itself.
+The pattern needs exactly one capturing group, and it must match exactly once in the file, counting the matches that `re.finditer` finds (they do not overlap) in which the group takes part.
+For a refactoring that takes a cursor, the cursor is at the start of the group; for one that takes a range, the range is the whole group.
+The location found is then checked as above, so for a cursor the group must be the whole identifier.
+
+```json
+{"refactoring": "rename", "location": {"file": "src/order.py", "selectionPattern": "def total\\((count)\\)"}, "options": {"newName": "amount"}}
+```
+
+If the pattern matches nowhere, the refactoring is refused with `pattern-not-found`, and if it matches more than once, with `pattern-ambiguous`, which lists the places.
+In a batch, such a location is found in the files as they are before the batch, like every other location.
+Only the request's own location can be given this way so far; the locations in `additionalOccurrences` still need `start` and `end`.
+
 ## AI agents
 
 `riktig-py skill` prints instructions for AI agents ([SKILL.md](../src/riktigrefactor/SKILL.md)).
@@ -52,6 +67,7 @@ The file holds JSON Lines: one [protocol](https://github.com/RiktigRefactor/rikt
 ```
 
 Every location refers to the files as they are before the batch, whatever the other actions change.
+A location may give only `selectionPattern` ([locating by pattern](#locating-by-pattern)).
 A request may leave out `workspace`; if it has one, it must be the batch's workspace.
 Blank lines are skipped, and selection markers are not used.
 

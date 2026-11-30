@@ -1,8 +1,11 @@
 """Locating by pattern: a location given only by its selectionPattern (the specification's protocol.md)."""
 
+import json
+
 import pytest
 
 from inline_approval import verify_inline
+from riktigrefactor.batch import BatchRequestError, parse_actions, run_batch
 from riktigrefactor.protocol import Location, Position, RefusalError
 from riktigrefactor.selection_pattern import check_location_pattern, locate_by_pattern
 from riktigrefactor.workspace import Workspace
@@ -90,3 +93,26 @@ def test_a_match_whose_group_takes_no_part_does_not_count():
 @pytest.mark.parametrize("pattern", ["count = 0", "(count", "(co)(unt)"])
 def test_a_pattern_without_exactly_one_group_is_invalid(pattern):
     assert refusal(pattern).code == "invalid-selection-pattern"
+
+
+def batch_line(location, refactoring="rename", options=None):
+    return json.dumps({"refactoring": refactoring, "location": location, "options": options or {"newName": "total"}})
+
+
+def test_a_batch_finds_a_location_from_its_pattern_in_the_snapshot():
+    [action] = parse_actions(batch_line({"file": "main.py", "selectionPattern": "(count) = 0"}), workspace_of())
+    assert (action.request.position, action.request.selection_pattern) == (Position(2, 5), "(count) = 0")
+
+
+def test_a_batch_action_whose_pattern_is_not_found_is_refused_alone():
+    """
+    {"line": 1, "refactoring": "rename", "status": "refused", "reasons": [{"code": "pattern-not-found", "message": "The selectionPattern '(total) = 0' matches nowhere in main.py.", "suggestion": "Correct the selectionPattern from the code as it is."}]}
+    """
+    actions = parse_actions(batch_line({"file": "main.py", "selectionPattern": "(total) = 0"}), workspace_of())
+    result = run_batch(actions, workspace_of(), best_effort=True)
+    verify_inline(json.dumps(result.actions[0].to_json()))
+
+
+def test_a_batch_needs_the_workspace_to_find_a_location_from_its_pattern():
+    with pytest.raises(BatchRequestError, match="selectionPattern"):
+        parse_actions(batch_line({"file": "main.py", "selectionPattern": "(count) = 0"}))
