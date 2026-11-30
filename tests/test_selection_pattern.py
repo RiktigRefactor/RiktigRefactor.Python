@@ -18,10 +18,12 @@ from riktigrefactor.protocol import (
     RemoveDeadAssignmentRequest,
     RenameRequest,
     ReturnFromEachBranchRequest,
+    SplitVariableRequest,
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.rename import rename
 from riktigrefactor.return_from_each_branch import return_from_each_branch
+from riktigrefactor.split_variable import split_variable
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.workspace import Workspace
 
@@ -105,6 +107,7 @@ def test_a_bad_pattern_is_refused(pattern):
         (move_to_module_level, MoveToModuleLevelRequest),
         (remove_dead_assignment, RemoveDeadAssignmentRequest),
         (return_from_each_branch, ReturnFromEachBranchRequest),
+        (split_variable, lambda file, position, selection_pattern: SplitVariableRequest(file, position, "renamed", selection_pattern)),
     ],
 )
 def test_every_cursor_refactoring_checks_the_pattern_first(refactoring, request_class):

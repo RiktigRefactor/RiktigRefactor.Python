@@ -31,6 +31,7 @@ from riktigrefactor.protocol import (
     ReplaceDuplicateFunctionRequest,
     ReplaceParameterWithValueRequest,
     ReturnFromEachBranchRequest,
+    SplitVariableRequest,
     Success,
     TextEdit,
     UnrollLoopRequest,
@@ -177,6 +178,45 @@ def naive_inline_variable(workspace: Workspace, request: InlineVariableRequest) 
         line = lines[load.lineno - 1]
         lines[load.lineno - 1] = line[: load.col_offset] + value + line[load.end_col_offset :]
     del lines[assignment.lineno - 1]
+    return {file.path: "".join(lines)}
+
+
+def naive_split_variable(workspace: Workspace, request: SplitVariableRequest) -> dict[str, str]:
+    """Renames the assignment's target and every later load of the name in the same function, checking nothing."""
+    file = workspace.file(request.file)
+    assignment = next(
+        node
+        for node in ast.walk(file.tree)
+        if isinstance(node, ast.Assign)
+        and node.lineno == request.position.line
+        and node.targets[0].col_offset == request.position.column - 1
+    )
+    name = assignment.targets[0].id
+    function = next(
+        node
+        for node in ast.walk(file.tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.lineno <= assignment.lineno <= node.end_lineno
+        and not any(
+            isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and inner is not node
+            and inner.lineno <= assignment.lineno <= inner.end_lineno
+            for inner in ast.walk(node)
+        )
+    )
+    after = (assignment.end_lineno, assignment.end_col_offset)
+    renamed = [assignment.targets[0]] + [
+        node
+        for node in ast.walk(function)
+        if isinstance(node, ast.Name)
+        and node.id == name
+        and isinstance(node.ctx, ast.Load)
+        and (node.lineno, node.col_offset) >= after
+    ]
+    lines = file.text.splitlines(keepends=True)
+    for node in sorted(renamed, key=lambda n: (n.lineno, n.col_offset), reverse=True):
+        line = lines[node.lineno - 1].encode()
+        lines[node.lineno - 1] = (line[: node.col_offset] + request.new_name.encode() + line[node.end_col_offset :]).decode()
     return {file.path: "".join(lines)}
 
 

@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "parsed"
+  },
+  "refuse": "value-may-reach-other-uses",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §8.4 The try statement"
+  ],
+  "notes": "The handler runs whether or not the assignment did."
+}

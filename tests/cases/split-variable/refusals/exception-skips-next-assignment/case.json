@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "second"
+  },
+  "refuse": "value-may-reach-other-uses",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §8.4 The try statement"
+  ],
+  "notes": "An exception caught after the next assignment would skip it, so the read after the try statement can see the split value."
+}

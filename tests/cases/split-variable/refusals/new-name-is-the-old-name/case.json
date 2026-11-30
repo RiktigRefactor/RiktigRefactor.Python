@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "size"
+  },
+  "refuse": "name-already-used",
+  "spec": [
+    "Python §7.2 Assignment statements"
+  ]
+}

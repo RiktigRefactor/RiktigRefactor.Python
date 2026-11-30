@@ -23,7 +23,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `non-local-control-flow` | Extract IIFE: the selection contains `return`, or a `break` or `continue` that leaves it. |
 | `yield-in-selection` | Extract IIFE: the selection contains `yield` or `yield from`. |
 | `await-in-selection` | Extract IIFE: the selection contains `await`, `async for`, `async with`, or an async comprehension. |
-| `super-or-class-cell` | Extract IIFE: the selection uses zero-argument `super()` or `__class__`. |
+| `super-or-class-cell` | Extract IIFE: the selection uses zero-argument `super()` or `__class__`. Split Variable: the variable is the first parameter of a function that uses zero-argument `super()`, which reads it. |
 | `dynamic-class-namespace` | Extract IIFE: an expression is in a class body whose namespace the analysis cannot fully see: the class has a keyword such as `metaclass=` or a base that is not a builtin or a plain class of the file, the body uses `locals`, `vars`, `eval`, `exec`, or `dir`, or the expression reads `__qualname__` or `__module__`. |
 | `dynamic-scope-access` | Extract IIFE: the selection uses `locals`, `vars`, `globals`, `eval`, `exec`, or `dir`; or statements are in a function that uses them; or in a module that uses names by spelling. |
 | `nonlocal-or-global-write` | Extract IIFE: the selection contains a `global` or `nonlocal` declaration, or assigns a module global or a variable of an enclosing function from inside a function. |
@@ -45,7 +45,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `definition-time-behavior` | Move to module level: a decorator, type parameter, annotation, non-constant default, or mangled private name depends on where the function is defined. Move to module: a decorator, type parameter, annotation, or non-constant default. |
 | `function-used-as-value` | Move to module level: the function is used other than by calling it after its definition in the same block. Move to module: a use is not a call by a name its file defines or imports. |
 | `module-name-taken` | Move to module level: the module cannot have a new global with the function's name. Move to module: the target already has or uses the name. |
-| `not-a-simple-assignment` | Remove dead assignment: the cursor is not on the target of a removable `name = value` of a function's local variable. |
+| `not-a-simple-assignment` | Remove dead assignment: the cursor is not on the target of a removable `name = value` of a function's local variable. Split Variable: the cursor is not on the target of `name = value` of a function's local variable. |
 | `variable-is-used` | Remove dead assignment: the variable is read, deleted, or declared somewhere. |
 | `value-may-have-effects` | Remove dead assignment: evaluating the value may do something or raise. |
 | `not-assigned-once` | Inline Variable: the variable is not a function's local bound exactly once by a removable `name = value`. |
@@ -53,7 +53,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `use-not-inlinable` | Inline Variable: a use might run before the assignment, or is inside an f-string or template string. |
 | `not-returned-after-if` | Return from each branch: the cursor is not on a function's local variable in `return name` right after an `if` statement, or on the last assignment of a branch of that `if`; or the `return` shares its line. |
 | `branch-does-not-assign` | Return from each branch: a branch of the `if`, `elif`, and `else` chain does not end with `name = value`, or there is no `else`. |
-| `variable-used-in-nested-scope` | Return from each branch: a nested function, lambda, class, or comprehension uses the variable. |
+| `variable-used-in-nested-scope` | Return from each branch and Split Variable: a nested function, lambda, class, or comprehension uses the variable. |
 | `return-inside-try-or-with` | Return from each branch: the `if` statement is inside a `try` or `with` statement, which runs code after the return. |
 | `comment-would-be-lost` | Return from each branch: the `return name` statement has a comment. Extract Constant: an additional occurrence contains a comment. Inline Function with `inlineAll`: deleting the `def` would delete a docstring or a comment that inlining does not copy, or would leave a comment that was right above it. Replace duplicate function and Move to module: a comment would be deleted or left behind. |
 | `not-a-parameter` | Replace parameter with value: the cursor is not on a parameter of a function defined with `def`. |
@@ -81,7 +81,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `mutable-literal-may-escape` | Extract Constant: a dict, list, or set display is used other than by `[key]`, `.get(...)` on a dict, or as the right operand of `in` or `not in`, so the shared object could be changed or kept. |
 | `invalid-constant-name` | Extract Constant: the name is not an identifier, is a keyword, is not NFKC-normalized, or starts with two underscores. |
 | `constant-name-taken` | Extract Constant: the name is a builtin or a submodule, or is already used in the file or as an attribute of the module. |
-| `name-already-used` | Extract Variable: the function, or a function or class inside it, already uses the new name. Extract object from arguments: the type or parameter name is taken or unusable, or `dataclass` means something else. |
+| `name-already-used` | Extract Variable and Split Variable: the function, or a function or class inside it, already uses the new name. Extract object from arguments: the type or parameter name is taken or unusable, or `dataclass` means something else. |
 | `statement-not-supported` | Extract Variable: the expression is not in the value of an expression statement, assignment, augmented assignment, `return`, or `raise`, the condition of an `if`, or the iterable of a `for`, of a function; or the statement does not start its line, or is a docstring. |
 | `expression-not-extractable` | Extract Variable: the selection is a starred item, a slice, or an assignment target, contains `:=`, a lambda, or a comprehension, or is inside an f-string or template string. |
 | `evaluated-conditionally` | Extract Variable: the expression might be evaluated zero times or more than once when its statement runs (after the first operand of `and` or `or`, in a conditional expression's branch, later in a comparison chain, or in a lambda or comprehension). |
@@ -97,9 +97,13 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `function-may-be-unbound` | Inline Function: the caller may run before the function's name is bound, where the call would raise `NameError`. |
 | `function-used-otherwise` | Inline Function with `inlineAll`: the function is used other than by calling it by name in its own module, calls itself, or its module has `__all__`. |
 | `invalid-local-name` | Inline Function: a `newLocalNames` entry does not name a local of the function, or its new name is not a usable identifier. |
+| `assignment-in-loop` | Split Variable: the assignment is in the body of a loop, so its value could reach the loop's earlier statements on the next iteration. |
+| `variable-changed-before-next-assignment` | Split Variable: after the assignment and before the next `name = value` in its block, the variable is assigned another way or deleted. |
+| `value-may-reach-other-uses` | Split Variable: a use that would keep the old name might see the assigned value: it is after the assignment's block, or after the next assignment when a `try` or `with` statement could catch an exception that skips it. |
+| `variable-would-stop-being-local` | Split Variable: the assignment is the variable's only binding, and the variable has other uses, which would then look up a global or builtin. |
 | `not-renameable` | Rename: the name is a builtin, comes from outside the workspace, is a module (including a name bound by plain `import m`), or is not defined. |
 | `attribute-not-supported` | Rename: the name is an attribute of a class or object (anything reached with `obj.name`, or bound in a class body); Rename supports names only, and [instance attributes](docs/rename.md#instance-attributes). |
-| `invalid-identifier` | Rename and Extract Variable: the new name is not an identifier, is a keyword, is not NFKC-normalized, or a soft keyword that changes how the program parses; for Extract Variable, also a name that starts with two underscores. |
+| `invalid-identifier` | Rename, Extract Variable, and Split Variable: the new name is not an identifier, is a keyword, is not NFKC-normalized, or a soft keyword that changes how the program parses; for Extract Variable and Split Variable, also a name that starts with two underscores. |
 | `runtime-protocol-name` | Rename: the old or the new name is a dunder name (`__x__`), which Python looks up by spelling. |
 | `private-name` | Rename: the old or the new name starts with two underscores, so Python mangles it inside classes. |
 | `binding-would-change` | Rename: after the rename a name would refer to something else (a capture, an un-shadowing, or a merge of two variables), the result would not compile, or a class-body name is looked up in the class and the global scope. |
@@ -127,7 +131,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `keyword-callee-unknown` | Rename: the cursor is on a keyword argument whose callee cannot be determined, so the parameter it names is unknown. |
 | `parameter-keyword-use-possible` | Rename: the parameter may be passed by keyword by a call that cannot be traced (a method, lambda, decorated function, or function used as a value), or by a call that uses `**` unpacking. |
 | `dunder-all-not-analyzable` | Rename: the module's `__all__` is not a list or tuple of plain string literals changed with `=`, `+=`, `.append`, and `.extend`, so the strings that name the renamed name cannot be found. |
-| `string-names-symbol` | Rename: a string or template string that the program can observe as source text names the symbol: an f-string `=` field whose text cannot be copied safely, a template string interpolation, or a string annotation. |
+| `string-names-symbol` | Split Variable: a read to rename is in an f-string `=` field or a template string. Rename: a string or template string that the program can observe as source text names the symbol: an f-string `=` field whose text cannot be copied safely, a template string interpolation, or a string annotation. |
 | `batch-edits-overlap` | Batch: the action edits text that an earlier action of the batch also edits (two renames of the same name, or one extraction inside another). A rename inside the text that another refactoring replaces is not an overlap. |
 | `batch-semantic-conflict` | Batch: the action is fine alone, but together with earlier actions of the batch it would change what a name refers to (such as `a→c` and `b→c` in one scope), or after their edits it refuses, its location has been replaced, or it would replace different text. |
 | `internal-verification-failed` | The tool's own check of its result failed. This is a bug in the tool; please report it. |

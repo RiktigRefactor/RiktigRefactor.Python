@@ -458,6 +458,22 @@ class ExtractVariableRequest:
         }
 
 
+@dataclass(frozen=True)
+class SplitVariableRequest:
+    file: str
+    position: Position
+    new_name: str
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        return {
+            "refactoring": "split-variable",
+            "workspace": workspace,
+            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "options": {"newName": self.new_name},
+        }
+
+
 INLINE_ALL_OPTION = "inlineAll"
 NEW_LOCAL_NAMES_OPTION = "newLocalNames"
 

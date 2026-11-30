@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "second"
+  },
+  "refuse": "variable-used-in-nested-scope",
+  "spec": [
+    "Python §4.2.2 Resolution of names",
+    "Python §6.2.6 Comprehensions"
+  ],
+  "notes": "Conservative: a comprehension is its own scope, so the tool does not follow the value into it."
+}

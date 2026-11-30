@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "factor"
+  },
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §8.3 The for statement",
+    "Python §8.4 The try statement"
+  ],
+  "notes": "Reads in a loop, a try statement, and a handler after the assignment in its block are reached only by it."
+}

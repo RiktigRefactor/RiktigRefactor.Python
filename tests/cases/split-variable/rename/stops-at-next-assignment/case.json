@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "tens"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements"
+  ],
+  "notes": "The value of the next assignment reads the split value; the reads after it read the next value."
+}
