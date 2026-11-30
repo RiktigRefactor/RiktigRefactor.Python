@@ -1,0 +1,7 @@
+{
+  "refuse": "global-resolves-differently",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ]
+}

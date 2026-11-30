@@ -4,7 +4,7 @@ Lines and columns are 1-based; columns count Unicode scalar values (Python `str`
 Every `file` is relative to the workspace root and uses "/" as the separator.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import wraps
@@ -332,6 +332,46 @@ class ExtractVariableRequest:
             "location": Location(self.file, self.start, self.end, self.selection_pattern).to_json(),
             "options": {"newName": self.new_name},
         }
+
+
+INLINE_ALL_OPTION = "inlineAll"
+NEW_LOCAL_NAMES_OPTION = "newLocalNames"
+
+
+@dataclass(frozen=True)
+class InlineFunctionRequest:
+    file: str
+    position: Position
+    inline_all: bool = False
+    new_local_names: Mapping[str, str] = field(default_factory=dict)
+    """The name in the caller of each parameter or local of the function that should not keep its own name."""
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {}
+        if self.inline_all:
+            options[INLINE_ALL_OPTION] = True
+        if self.new_local_names:
+            options[NEW_LOCAL_NAMES_OPTION] = dict(self.new_local_names)
+        return {
+            "refactoring": "inline-function",
+            "workspace": workspace,
+            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "options": options,
+        }
+
+
+def inline_function_options_from(options: dict[str, Any]) -> tuple[bool, dict[str, str]]:
+    """Raises `ValueError` for an option of the wrong type."""
+    inline_all = options.get(INLINE_ALL_OPTION, False)
+    if not isinstance(inline_all, bool):
+        raise ValueError(f"the option \"{INLINE_ALL_OPTION}\" is true or false.")
+    new_local_names = options.get(NEW_LOCAL_NAMES_OPTION, {})
+    if not isinstance(new_local_names, dict) or not all(
+        isinstance(key, str) and isinstance(value, str) for key, value in new_local_names.items()
+    ):
+        raise ValueError(f"the option \"{NEW_LOCAL_NAMES_OPTION}\" maps names to names.")
+    return inline_all, dict(new_local_names)
 
 
 class RefusalError(Exception):

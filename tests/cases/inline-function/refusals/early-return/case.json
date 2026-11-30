@@ -1,0 +1,6 @@
+{
+  "refuse": "body-not-inlinable",
+  "spec": [
+    "Python §7.6 The return statement"
+  ]
+}

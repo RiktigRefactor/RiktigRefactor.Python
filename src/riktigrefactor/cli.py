@@ -15,6 +15,7 @@ from riktigrefactor.diff import unified_diff
 from riktigrefactor.extract_constant import extract_constant
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.extract_variable import extract_variable
+from riktigrefactor.inline_function import inline_function
 from riktigrefactor.inline_variable import inline_variable
 from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
@@ -24,6 +25,7 @@ from riktigrefactor.protocol import (
     ExtractConstantRequest,
     ExtractIifeRequest,
     ExtractVariableRequest,
+    InlineFunctionRequest,
     InlineVariableRequest,
     Location,
     MoveToModuleLevelRequest,
@@ -149,6 +151,17 @@ def build_argument_parser() -> argparse.ArgumentParser:
         "replace-parameter-with-value", "drop a parameter that every call passes the same literal, assigning it in the body"
     )
     add_cursor_command("unroll-loop", "replace a small for loop over literal values with a copy of its body per value")
+    inline_function_command = add_cursor_command("inline-function", "replace a call of a function with its body")
+    inline_function_command.add_argument(
+        "--inline-all", action="store_true", help="inline every call of the function and delete its def"
+    )
+    inline_function_command.add_argument(
+        "--new-local-name",
+        action="append",
+        default=[],
+        metavar="OLD=NEW",
+        help="the name in the caller of a parameter or local of the function (repeatable)",
+    )
 
     extract_command = commands.add_parser("extract-iife", help="wrap a selection in an immediately-invoked function")
     add_common_arguments(extract_command)
@@ -243,6 +256,17 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
             file, selection_start, selection_end, arguments.name, also, arguments.selection_pattern
         )
         result = extract_constant(constant_request, workspace)
+    elif arguments.command == "inline-function":
+        new_local_names = {}
+        for pair in arguments.new_local_name:
+            old, separator, new = pair.partition("=")
+            if not separator:
+                raise UsageError(f"{pair!r} is not OLD=NEW.")
+            new_local_names[old] = new
+        inline_request = InlineFunctionRequest(
+            file, selection_start, arguments.inline_all, new_local_names, arguments.selection_pattern
+        )
+        result = inline_function(inline_request, workspace)
     elif arguments.command == "extract-iife":
         extract_request = ExtractIifeRequest(file, selection_start, selection_end, arguments.selection_pattern)
         result = extract_iife(extract_request, workspace)

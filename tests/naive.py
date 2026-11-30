@@ -16,6 +16,7 @@ from riktigrefactor.protocol import (
     ExtractConstantRequest,
     ExtractIifeRequest,
     ExtractVariableRequest,
+    InlineFunctionRequest,
     InlineVariableRequest,
     MoveToModuleLevelRequest,
     Position,
@@ -343,6 +344,49 @@ def naive_extract_constant(workspace: Workspace, request: ExtractConstantRequest
     for start, end in sorted(spans, reverse=True):
         text = text[:start] + request.name + text[end:]
     return {file.path: f"{request.name} = {file.text[selected[0] : selected[1]]}\n" + text}
+
+
+def naive_inline_function(workspace: Workspace, request: InlineFunctionRequest) -> dict[str, str]:
+    """Assigns the arguments to the parameters before the call's line, copies the body there, and writes the returned
+    expression in place of the call, without parentheses; it checks nothing and keeps the def."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    call = next(
+        node
+        for node in ast.walk(file.tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.lineno == request.position.line
+        and node.func.col_offset == request.position.column - 1
+    )
+    name = call.func.id
+    function_file, function = next(
+        (other, node)
+        for other in workspace.files.values()
+        for node in other.tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == name
+    )
+    function_lines = function_file.text.splitlines(keepends=True)
+    call_line = lines[call.lineno - 1]
+    indentation = call_line[: len(call_line) - len(call_line.lstrip())]
+    parameters = [a.arg for a in function.args.args]
+    inserted = [
+        f"{indentation}{parameter} = {ast.get_source_segment(file.text, argument)}\n"
+        for parameter, argument in zip(parameters, call.args)
+    ]
+    inserted += [
+        f"{indentation}{keyword.arg} = {ast.get_source_segment(file.text, keyword.value)}\n" for keyword in call.keywords
+    ]
+    *statements, returned = function.body
+    for statement in statements:
+        for line in function_lines[statement.lineno - 1 : statement.end_lineno]:
+            inserted.append(indentation + line[function.body[0].col_offset :])
+    returned_text = ast.get_source_segment(function_file.text, returned.value)
+    lines[call.lineno - 1] = (
+        call_line[: call.col_offset] + returned_text + call_line[call.end_col_offset :]
+    )
+    lines[call.lineno - 1 : call.lineno - 1] = inserted
+    return {file.path: "".join(lines)}
 
 
 def naive_batch(workspace: Workspace, actions: list[BatchAction]) -> dict[str, str]:

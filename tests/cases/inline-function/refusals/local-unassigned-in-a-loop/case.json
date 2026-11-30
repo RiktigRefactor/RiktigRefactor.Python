@@ -1,0 +1,7 @@
+{
+  "refuse": "local-may-be-unassigned",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ]
+}

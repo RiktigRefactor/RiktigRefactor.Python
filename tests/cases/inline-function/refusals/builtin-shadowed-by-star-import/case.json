@@ -1,0 +1,9 @@
+{
+  "refuse": "dynamic-access-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names",
+    "Python §7.11 The import statement"
+  ],
+  "notes": "The star import could also shadow max, which the body looks up as a builtin."
+}

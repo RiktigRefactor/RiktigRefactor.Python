@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newLocalNames": {
+      "total": "subtotal"
+    }
+  },
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ]
+}

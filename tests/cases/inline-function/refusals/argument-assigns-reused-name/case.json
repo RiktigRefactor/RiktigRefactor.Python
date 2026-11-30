@@ -1,0 +1,8 @@
+{
+  "refuse": "local-name-taken",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.16 Evaluation order",
+    "Python §6.12 Assignment expressions"
+  ]
+}

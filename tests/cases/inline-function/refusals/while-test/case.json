@@ -1,0 +1,6 @@
+{
+  "refuse": "call-not-inlinable",
+  "spec": [
+    "Python §8.2 The while statement"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "refuse": "function-not-inlinable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

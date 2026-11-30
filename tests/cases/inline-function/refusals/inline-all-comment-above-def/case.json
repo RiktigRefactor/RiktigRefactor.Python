@@ -1,0 +1,10 @@
+{
+  "refuse": "comment-would-be-lost",
+  "options": {
+    "inlineAll": true
+  },
+  "spec": [
+    "Python §2.1.3 Comments"
+  ],
+  "notes": "After deleting the def, the comment above it would seem to describe the next statement."
+}

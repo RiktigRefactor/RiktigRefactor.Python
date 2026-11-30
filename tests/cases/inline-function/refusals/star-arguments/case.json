@@ -1,0 +1,6 @@
+{
+  "refuse": "call-not-inlinable",
+  "spec": [
+    "Python §6.3.4 Calls"
+  ]
+}

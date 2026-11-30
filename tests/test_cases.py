@@ -23,6 +23,7 @@ from naive import (
     naive_extract_constant,
     naive_extract_iife,
     naive_extract_variable,
+    naive_inline_function,
     naive_inline_variable,
     naive_move_to_module_level,
     naive_remove_dead_assignment,
@@ -38,6 +39,7 @@ from riktigrefactor.convert_to_instance_method import convert_to_instance_method
 from riktigrefactor.extract_constant import extract_constant
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.extract_variable import extract_variable
+from riktigrefactor.inline_function import inline_function
 from riktigrefactor.inline_variable import inline_variable
 from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
@@ -45,6 +47,7 @@ from riktigrefactor.protocol import (
     ExtractConstantRequest,
     ExtractIifeRequest,
     ExtractVariableRequest,
+    InlineFunctionRequest,
     InlineVariableRequest,
     MoveToModuleLevelRequest,
     Refused,
@@ -57,6 +60,7 @@ from riktigrefactor.protocol import (
     UnrollLoopRequest,
     allow_open_class_from_options,
     allowed_dynamic_accesses_from_options,
+    inline_function_options_from,
     locations_from_json,
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
@@ -147,6 +151,13 @@ REFACTORINGS = {
         ),
         extract_constant,
         naive_extract_constant,
+    ),
+    "inline-function": RefactoringUnderTest(
+        lambda file, selection, options: InlineFunctionRequest(
+            file, selection.start, *inline_function_options_from(options)
+        ),
+        inline_function,
+        naive_inline_function,
     ),
 }
 

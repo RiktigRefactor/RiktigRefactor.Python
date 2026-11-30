@@ -6,10 +6,12 @@ from inline_approval import verify_inline
 from riktigrefactor import cli
 from riktigrefactor.batch import BatchRequestError, parse_actions, run_batch
 from riktigrefactor.extract_iife import extract_iife
+from riktigrefactor.inline_function import inline_function
 from riktigrefactor.inline_variable import inline_variable
 from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
+    InlineFunctionRequest,
     InlineVariableRequest,
     MoveToModuleLevelRequest,
     Position,
@@ -98,6 +100,7 @@ def test_a_bad_pattern_is_refused(pattern):
 @pytest.mark.parametrize(
     "refactoring, request_class",
     [
+        (inline_function, InlineFunctionRequest),
         (inline_variable, InlineVariableRequest),
         (move_to_module_level, MoveToModuleLevelRequest),
         (remove_dead_assignment, RemoveDeadAssignmentRequest),

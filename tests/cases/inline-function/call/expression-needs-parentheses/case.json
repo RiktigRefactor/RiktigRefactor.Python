@@ -1,0 +1,6 @@
+{
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.17 Operator precedence"
+  ]
+}
