@@ -16,7 +16,7 @@ from types import ModuleType
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_dynamic_access,
-    find_uses_of_the_spelling_outside_the_binding_model,
+    module_object_by_name_may_reach,
     sys_modules_reads,
 )
 from riktigrefactor.module_import_effects import (
@@ -346,8 +346,7 @@ def _module_object_by_name_can_reach(
     """`importlib.import_module`, `__import__`, and `sys.modules` give a module object from a string.
 
     A literal module name reaches only that module (and its submodules, through attributes).
-    From any module object, a global is reached only by spelling its name, as an attribute or a string, or by
-    reading the module's namespace as a whole (see docs/limitations.md for names computed at run time).
+    From any module object, a global is reached as module_object_by_name_may_reach describes.
     """
     if not symbol.is_module_global:
         return False
@@ -367,26 +366,7 @@ def _module_object_by_name_can_reach(
                     break
             else:
                 return False
-    if next(find_uses_of_the_spelling_outside_the_binding_model(context, symbol.name), None) is not None:
-        return True
-    return _some_module_namespace_may_be_read_whole(context)
-
-
-def _some_module_namespace_may_be_read_whole(context: AnalyzedWorkspace) -> bool:
-    """`m.__dict__`, `vars(m)`, `dir(m)`, `inspect.getmembers(m)`, and the like, for any expression `m`."""
-    for file in context.workspace.files.values():
-        for node in ast.walk(file.tree):
-            if isinstance(node, ast.Attribute) and node.attr in _ATTRIBUTES_LISTING_A_NAMESPACE:
-                return True
-            if isinstance(node, ast.Name) and node.id in _FUNCTIONS_LISTING_A_NAMESPACE:
-                return True
-            if isinstance(node, ast.Attribute) and node.attr in _FUNCTIONS_LISTING_A_NAMESPACE:
-                return True
-    return False
-
-
-_ATTRIBUTES_LISTING_A_NAMESPACE = frozenset({"__dict__", "__globals__", "f_globals"})
-_FUNCTIONS_LISTING_A_NAMESPACE = frozenset({"vars", "dir", "getmembers", "getmembers_static"})
+    return module_object_by_name_may_reach(context, symbol.name)
 
 
 def _has_string_mentioning(annotation: ast.AST, name: str) -> bool:

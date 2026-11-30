@@ -18,7 +18,8 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - The `__name__` and `__qualname__` of a renamed function or class change, and so do tracebacks, `repr`, and `inspect.signature`.
   A program that reads them can behave differently; the tool does not check for that.
 - Names read with `getattr` and its relatives are found only when the name is a string literal that equals the old name; a name computed at run time is not seen, and `dir()` is not followed.
-- Renaming a module-level name is refused when the workspace uses `sys.modules`, `importlib.import_module`, or `__import__` at all, even where it cannot reach that module.
+- Renaming a module-level name is refused when the workspace uses `sys.modules` at all, even where it cannot reach that module.
+  `importlib.import_module` and `__import__` count only where they [may reach the name](#module-objects-from-strings).
   A module object obtained another way, such as from `inspect.getmodule` or `pkgutil.resolve_name`, is not seen.
 - `getattr(Name, "x")` is accepted when `Name` is bound only by `class` statements.
 - Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with that name, and no `**` call, exists in the workspace.
@@ -115,6 +116,13 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - A local that a `with` body assigns and that is used after the `with` is refused, since a context manager that swallows an exception can leave it unassigned.
 - Before Python 3.14, `inlineAll` refuses a `def` with annotations, because deleting it would stop them from being evaluated.
 
+## Module objects from strings
+
+This applies to every refactoring that checks for code using a module-level name by its spelling.
+
+- `importlib.import_module` and `__import__` are assumed to reach a name only where the workspace spells it, as an attribute or a string, or may read a module's namespace as a whole (`__dict__`, `vars`, `dir`, `inspect.getmembers`).
+  A name computed at run time, as in `getattr(module, computed_name)`, is not seen, and the refactoring can then change behavior.
+
 ## Remove unused import
 
 - Only imports directly in the module, in `if TYPE_CHECKING:` directly in the module, and in functions are removed.
@@ -122,7 +130,7 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - The only import of a third-party module is refused, since running it may do something, and so is the only import of a workspace module unless it is free of import effects (see [Remove unused import](remove-unused-import.md#when-not-importing-cannot-be-observed)).
   Not importing such a module still leaves out writing its `__pycache__` file, and it assumes that the module's name means the workspace file, not another module on `sys.path`.
 - Code outside the workspace that imports the name through the module is not seen, and neither is the code of excluded files: an excluded file that reaches the module without an import statement, such as through `exec` or `importlib`, is not detected.
-- A module object obtained by a name computed at run time (`importlib.import_module`, `__import__`, `sys.modules`) is assumed to reach the name only where the workspace spells it or reads a namespace whole, so `getattr(module, computed_name)` is not seen.
+- The assumption about [module objects from strings](#module-objects-from-strings) also applies to `sys.modules` here.
 
 ## Introduce guard clause
 

@@ -14,6 +14,8 @@ _DYNAMIC_BUILTIN_NAMES = _SCOPE_BASED_DYNAMIC_BUILTINS | _LOCALS_BUILTINS | {"gl
 _FRAME_ATTRIBUTES_REACHING_ANY_LOCALS = {"_getframe", "currentframe", "_current_frames", "f_locals", "f_back"}
 _FRAME_ATTRIBUTES_REACHING_GLOBALS = {"f_globals", "__globals__"}
 _GETATTR_FAMILY = {"getattr", "setattr", "delattr", "hasattr"}
+_ATTRIBUTES_LISTING_A_NAMESPACE = frozenset({"__dict__", "__globals__", "f_globals"})
+_FUNCTIONS_LISTING_A_NAMESPACE = frozenset({"vars", "dir", "getmembers", "getmembers_static"})
 
 
 class _Parents:
@@ -81,10 +83,39 @@ def find_dynamic_access(
             file = context.file(occurrence.file)
             location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
             yield DynamicAccess.SYS_MODULES, f"a use of sys.modules in {file.path}", location
+        names = {symbol.name for symbol in global_symbols}
+        if new_name is not None:
+            names.add(new_name)
+        if not any(module_object_by_name_may_reach(context, name) for name in names):
+            return
         for function_name, occurrence in _module_importing_function_reads(context):
             file = context.file(occurrence.file)
             location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
             yield DynamicAccess.IMPORT_MODULE, f"a use of {function_name} in {file.path}", location
+
+
+def module_object_by_name_may_reach(context: AnalyzedWorkspace, name: str) -> bool:
+    """True when code that gets a module object from a string may reach the module's global of this name.
+
+    It is taken to do so only where the workspace spells the name, as an attribute or a string, or may read a
+    module's namespace as a whole (see docs/limitations.md for names computed at run time).
+    """
+    if next(find_uses_of_the_spelling_outside_the_binding_model(context, name), None) is not None:
+        return True
+    return _some_module_namespace_may_be_read_whole(context)
+
+
+def _some_module_namespace_may_be_read_whole(context: AnalyzedWorkspace) -> bool:
+    """`m.__dict__`, `vars(m)`, `dir(m)`, `inspect.getmembers(m)`, and the like, for any expression `m`."""
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if isinstance(node, ast.Attribute) and node.attr in _ATTRIBUTES_LISTING_A_NAMESPACE:
+                return True
+            if isinstance(node, ast.Name) and node.id in _FUNCTIONS_LISTING_A_NAMESPACE:
+                return True
+            if isinstance(node, ast.Attribute) and node.attr in _FUNCTIONS_LISTING_A_NAMESPACE:
+                return True
+    return False
 
 
 def sys_modules_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
