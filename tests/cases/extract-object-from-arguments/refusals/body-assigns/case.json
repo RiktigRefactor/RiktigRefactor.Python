@@ -1,0 +1,14 @@
+{
+  "refuse": "body-rebinds-parameter",
+  "naiveShouldFail": true,
+  "options": {
+    "parameters": [
+      "price",
+      "qty"
+    ],
+    "typeName": "QuoteLine"
+  },
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

@@ -287,6 +287,39 @@ class ConvertToInstanceMethodRequest:
 
 
 @dataclass(frozen=True)
+class ExtractObjectFromArgumentsRequest:
+    file: str
+    position: Position
+    parameters: tuple[str, ...]
+    type_name: str
+    parameter_name: str | None = None
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {"parameters": list(self.parameters), "typeName": self.type_name}
+        if self.parameter_name is not None:
+            options["parameterName"] = self.parameter_name
+        return {
+            "refactoring": "extract-object-from-arguments",
+            "workspace": workspace,
+            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "options": options,
+        }
+
+
+def parameter_object_options_from(options: dict[str, Any]) -> tuple[tuple[str, ...], str, str | None]:
+    """Raises `ValueError` for a missing or malformed option."""
+    parameters = options.get("parameters")
+    type_name = options.get("typeName")
+    parameter_name = options.get("parameterName")
+    if not isinstance(parameters, list) or not all(isinstance(name, str) for name in parameters):
+        raise ValueError("the option \"parameters\" is a list of names.")
+    if not isinstance(type_name, str) or not (parameter_name is None or isinstance(parameter_name, str)):
+        raise ValueError("the options \"typeName\" and \"parameterName\" are names.")
+    return tuple(parameters), type_name, parameter_name
+
+
+@dataclass(frozen=True)
 class MoveToModuleRequest:
     file: str
     position: Position

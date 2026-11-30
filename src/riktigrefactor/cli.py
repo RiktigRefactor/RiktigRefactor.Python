@@ -15,6 +15,7 @@ from riktigrefactor.diff import unified_diff
 from riktigrefactor.extract_constant import extract_constant
 from riktigrefactor.extract_generator import extract_generator
 from riktigrefactor.extract_iife import extract_iife
+from riktigrefactor.extract_object_from_arguments import extract_object_from_arguments
 from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.inline_function import inline_function
 from riktigrefactor.inline_variable import inline_variable
@@ -27,6 +28,7 @@ from riktigrefactor.protocol import (
     ExtractConstantRequest,
     ExtractGeneratorRequest,
     ExtractIifeRequest,
+    ExtractObjectFromArgumentsRequest,
     ExtractVariableRequest,
     InlineFunctionRequest,
     InlineVariableRequest,
@@ -171,6 +173,12 @@ def build_argument_parser() -> argparse.ArgumentParser:
     duplicate_command.add_argument("--keep", required=True, help="the name of the function to keep, in the same file")
     move_command = add_cursor_command("move-to-module", "move a module-level function to another module")
     move_command.add_argument("--target", required=True, help="the dotted name of the module to move it to")
+    object_command = add_cursor_command(
+        "extract-object-from-arguments", "group parameters of a function into a new frozen dataclass"
+    )
+    object_command.add_argument("--parameter", action="append", required=True, help="a parameter to group (repeatable)")
+    object_command.add_argument("--type-name", required=True)
+    object_command.add_argument("--parameter-name")
     inline_function_command = add_cursor_command("inline-function", "replace a call of a function with its body")
     inline_function_command.add_argument(
         "--inline-all", action="store_true", help="inline every call of the function and delete its def"
@@ -288,6 +296,16 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     elif arguments.command == "move-to-module":
         move_request = MoveToModuleRequest(file, selection_start, arguments.target, arguments.selection_pattern)
         result = move_to_module(move_request, workspace)
+    elif arguments.command == "extract-object-from-arguments":
+        object_request = ExtractObjectFromArgumentsRequest(
+            file,
+            selection_start,
+            tuple(arguments.parameter),
+            arguments.type_name,
+            arguments.parameter_name,
+            arguments.selection_pattern,
+        )
+        result = extract_object_from_arguments(object_request, workspace)
     elif arguments.command == "inline-function":
         new_local_names = {}
         for pair in arguments.new_local_name:

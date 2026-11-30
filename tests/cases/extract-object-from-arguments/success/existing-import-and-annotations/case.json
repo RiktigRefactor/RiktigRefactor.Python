@@ -1,0 +1,13 @@
+{
+  "options": {
+    "parameters": [
+      "price",
+      "qty"
+    ],
+    "typeName": "QuoteLine",
+    "parameterName": "line"
+  },
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

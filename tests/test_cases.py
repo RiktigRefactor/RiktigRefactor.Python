@@ -23,6 +23,7 @@ from naive import (
     naive_extract_constant,
     naive_extract_generator,
     naive_extract_iife,
+    naive_extract_object_from_arguments,
     naive_extract_variable,
     naive_inline_function,
     naive_inline_variable,
@@ -44,6 +45,7 @@ from riktigrefactor.convert_to_instance_method import convert_to_instance_method
 from riktigrefactor.extract_constant import extract_constant
 from riktigrefactor.extract_generator import extract_generator
 from riktigrefactor.extract_iife import extract_iife
+from riktigrefactor.extract_object_from_arguments import extract_object_from_arguments
 from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.inline_function import inline_function
 from riktigrefactor.inline_variable import inline_variable
@@ -54,6 +56,7 @@ from riktigrefactor.protocol import (
     ExtractConstantRequest,
     ExtractGeneratorRequest,
     ExtractIifeRequest,
+    ExtractObjectFromArgumentsRequest,
     ExtractVariableRequest,
     InlineFunctionRequest,
     InlineVariableRequest,
@@ -74,6 +77,7 @@ from riktigrefactor.protocol import (
     allowed_dynamic_accesses_from_options,
     inline_function_options_from,
     locations_from_json,
+    parameter_object_options_from,
 )
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.remove_unused_import import remove_unused_import
@@ -118,6 +122,13 @@ REFACTORINGS = {
         lambda file, selection, options: ExtractGeneratorRequest(file, selection.start, selection.end),
         extract_generator,
         naive_extract_generator,
+    ),
+    "extract-object-from-arguments": RefactoringUnderTest(
+        lambda file, selection, options: ExtractObjectFromArgumentsRequest(
+            file, selection.start, *parameter_object_options_from(options)
+        ),
+        extract_object_from_arguments,
+        naive_extract_object_from_arguments,
     ),
     "extract-variable": RefactoringUnderTest(
         lambda file, selection, options: ExtractVariableRequest(file, selection.start, selection.end, options["newName"]),

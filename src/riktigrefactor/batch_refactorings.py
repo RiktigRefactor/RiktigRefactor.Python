@@ -8,6 +8,7 @@ from riktigrefactor.convert_to_instance_method import convert_to_instance_method
 from riktigrefactor.extract_constant import extract_constant
 from riktigrefactor.extract_generator import extract_generator
 from riktigrefactor.extract_iife import extract_iife
+from riktigrefactor.extract_object_from_arguments import extract_object_from_arguments
 from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.inline_function import inline_function
 from riktigrefactor.inline_variable import inline_variable
@@ -18,6 +19,7 @@ from riktigrefactor.protocol import (
     ExtractConstantRequest,
     ExtractGeneratorRequest,
     ExtractIifeRequest,
+    ExtractObjectFromArgumentsRequest,
     ExtractVariableRequest,
     InlineFunctionRequest,
     InlineVariableRequest,
@@ -35,6 +37,7 @@ from riktigrefactor.protocol import (
     allow_open_class_from_options,
     inline_function_options_from,
     locations_from_json,
+    parameter_object_options_from,
 )
 from riktigrefactor.introduce_guard_clause import introduce_guard_clause
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
@@ -117,6 +120,12 @@ BATCH_REFACTORINGS: dict[str, BatchRefactoring] = {
             location.file, location.start, _required_name(options, "target"), location.selection_pattern
         ),
         move_to_module,
+    ),
+    "extract-object-from-arguments": BatchRefactoring(
+        lambda location, options: ExtractObjectFromArgumentsRequest(
+            location.file, location.start, *parameter_object_options_from(options), location.selection_pattern
+        ),
+        extract_object_from_arguments,
     ),
     "inline-function": BatchRefactoring(
         lambda location, options: InlineFunctionRequest(

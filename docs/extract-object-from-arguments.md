@@ -1,0 +1,53 @@
+# Extract object from arguments
+
+Groups parameters into a new frozen dataclass, declared above the function (Introduce Parameter Object).
+It is a narrow version of the specification's [Extract object from arguments](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/extract-object-from-arguments.md).
+
+## Before
+
+```python
+def quote(sku, price, qty=1):
+    return price * qty
+
+
+print(quote("a", 2, 3))
+```
+
+## After
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class QuoteLine:
+    price: object
+    qty: object = 1
+
+
+def quote(sku, quote_line: QuoteLine):
+    return quote_line.price * quote_line.qty
+
+
+print(quote("a", QuoteLine(2, 3)))
+```
+
+The parameter name defaults to the type name in snake case.
+A parameter's annotation becomes the field's annotation.
+
+## Narrower than the specification
+
+- Only module-level functions, with every call in the same file, so no file needs a new import.
+- The grouped parameters are adjacent in the signature, and their arguments are adjacent in every call, so nothing is evaluated in another order.
+- A body that assigns a grouped parameter is refused rather than given a local copy.
+
+## What is refused
+
+See [refusal-codes.md](../refusal-codes.md) for the codes.
+Methods, decorators, recursion, `*` or `**` unpacking in a call, a call that passes none of the group, a function used as a value, defaults that are not constants, a name already in use, and dynamic access.
+
+## Command
+
+```shell
+riktig-py extract-object-from-arguments --workspace . --file src/order.py --at 1:5 --parameter price --parameter qty --type-name QuoteLine
+```

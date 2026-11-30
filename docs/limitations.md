@@ -139,6 +139,11 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - Only module-level functions move, only into an existing module, and only to places that already import it.
 - `__module__`, tracebacks, and code outside the workspace that imports the function from its old module see the change.
 
+## Extract object from arguments
+
+- Only module-level functions called only in their own file; every call must pass at least one grouped parameter, next to each other.
+- Signature introspection and code outside the workspace see the new parameter.
+
 ## Batch
 
 - Renames are applied first, and verified together on the original files; then each other action runs again, in file and position order (so when two of those conflict, the later one in the files is refused, not the later line), on the result of the edits before it, with all its checks and its own verification.

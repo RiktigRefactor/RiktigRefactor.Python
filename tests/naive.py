@@ -16,6 +16,7 @@ from riktigrefactor.protocol import (
     ExtractConstantRequest,
     ExtractGeneratorRequest,
     ExtractIifeRequest,
+    ExtractObjectFromArgumentsRequest,
     ExtractVariableRequest,
     InlineFunctionRequest,
     InlineVariableRequest,
@@ -479,3 +480,38 @@ def naive_move_to_module(workspace: Workspace, request: MoveToModuleRequest) -> 
     moved = "".join(lines[function.lineno - 1 : function.end_lineno])
     lines[function.lineno - 1 : function.end_lineno] = [f"from {request.target} import {function.name}\n"]
     return {file.path: "".join(lines), target.path: target.text + "\n\n" + moved}
+
+
+def naive_extract_object_from_arguments(
+    workspace: Workspace, request: ExtractObjectFromArgumentsRequest
+) -> dict[str, str]:
+    """Groups the arguments at the position of the first grouped parameter in every call, in parameter order."""
+    file = workspace.file(request.file)
+    tree = ast.parse(file.text)
+    function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.lineno == request.position.line)
+    names = [a.arg for a in function.args.args]
+    first = names.index(request.parameters[0])
+    count = len(request.parameters)
+
+    class Rewrite(ast.NodeTransformer):
+        def visit_Call(self, node):
+            self.generic_visit(node)
+            if isinstance(node.func, ast.Name) and node.func.id == function.name:
+                passed = dict(zip(names, node.args)) | {k.arg: k.value for k in node.keywords}
+                built = ast.Call(ast.Name(request.type_name), [passed[n] for n in request.parameters], [])
+                rest = [passed[n] for n in names if n not in request.parameters]
+                rest.insert(first, built)
+                return ast.Call(node.func, rest, [])
+            return node
+
+        def visit_Name(self, node):
+            if node.id in request.parameters and isinstance(node.ctx, ast.Load):
+                return ast.Name(f"grouped.{node.id}")
+            return node
+
+    function.body = [Rewrite().visit(statement) for statement in function.body]
+    tree = Rewrite().visit(tree)
+    function.args.args[first : first + count] = [ast.arg("grouped")]
+    fields = "".join(f"    {name}: object\n" for name in request.parameters)
+    declaration = f"from dataclasses import dataclass\n@dataclass\nclass {request.type_name}:\n{fields}"
+    return {file.path: declaration + ast.unparse(tree)}

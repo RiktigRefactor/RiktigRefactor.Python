@@ -147,6 +147,11 @@ See [docs/replace-duplicate-function.md](docs/replace-duplicate-function.md).
 Moves a module-level function to another module that is already imported, and updates the imports of it.
 See [docs/move-to-module.md](docs/move-to-module.md).
 
+### Extract object from arguments
+
+Groups some parameters of a function into a new frozen dataclass (Introduce Parameter Object), and updates its calls.
+See [docs/extract-object-from-arguments.md](docs/extract-object-from-arguments.md).
+
 ### Batch
 
 Batch runs several refactorings together, with every location referring to the original files.
