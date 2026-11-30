@@ -9,6 +9,7 @@ import copy
 import importlib
 import re
 import sys
+from collections.abc import Iterator
 from types import ModuleType
 
 from riktigrefactor.dynamic_access import (
@@ -160,6 +161,9 @@ def _check_nothing_uses_the_name(context: AnalyzedWorkspace, file: SourceFile, s
         annotation = getattr(node, "annotation", None) or getattr(node, "returns", None)
         if annotation is not None and _has_string_mentioning(annotation, symbol.name):
             raise used("a string annotation mentions it")
+    for other, node in _imports_that_may_be_of(context.workspace, file):
+        if isinstance(node, ast.ImportFrom) and any(alias.name in (symbol.name, "*") for alias in node.names):
+            raise used(f"{other.path} may import it from this module")
     if _may_be_imported_by_another_file(context.workspace, file):
         for other in context.workspace.files.values():
             if any(isinstance(node, ast.Attribute) and node.attr == symbol.name for node in ast.walk(other.tree)):
@@ -316,6 +320,12 @@ def _module_imported_from(file: SourceFile, statement: ast.ImportFrom) -> str:
 
 
 def _may_be_imported_by_another_file(workspace: Workspace, file: SourceFile) -> bool:
+    return next(_imports_that_may_be_of(workspace, file), None) is not None
+
+
+def _imports_that_may_be_of(workspace: Workspace, file: SourceFile) -> Iterator[tuple[SourceFile, ImportStatement]]:
+    """Every import statement that may import the file's module, including `import __main__`."""
+    names_of_file = _names_the_file_may_be_imported_as(file) | {"__main__"}
     for other in workspace.files.values():
         for node in ast.walk(other.tree):
             names: list[str] = []
@@ -324,9 +334,22 @@ def _may_be_imported_by_another_file(workspace: Workspace, file: SourceFile) -> 
             elif isinstance(node, ast.ImportFrom):
                 base = _module_imported_from(other, node)
                 names = [base, *(f"{base}.{alias.name}" for alias in node.names)]
-            if file.module_name in names or "__main__" in names:
-                return True
-    return False
+            if names_of_file.intersection(names):
+                yield other, node
+
+
+def _names_the_file_may_be_imported_as(file: SourceFile) -> set[str]:
+    """Its module name, and each shorter name it has when a directory above it is an import root, as pytest makes
+    the directory of a test file: tests/helpers.py may be imported as `helpers` as well as `tests.helpers`."""
+    parts = file.path[: -len(".py")].split("/")
+    if parts[-1] == "__init__":
+        parts = parts[:-1]
+    names = set()
+    for start in range(len(parts) - 1, -1, -1):
+        if not parts[start].isidentifier():
+            break
+        names.add(".".join(parts[start:]))
+    return names
 
 
 def _check_not_importing_is_unobservable(

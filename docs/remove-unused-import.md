@@ -50,6 +50,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The import is not directly in the module (inside a function, `if`, or `try`), or is `from __future__`.
 - The name is used, or spelled by a string such as an `__all__` entry or a string annotation, or the file is an `__init__.py`.
 - Another file imports the module and reads an attribute with that name.
+- Another file imports the name, or `*`, from a module that may be this one when a directory above it is an import root, as pytest makes the directory of a test file: `tests/helpers.py` may be imported as `helpers`.
 - The only import of a workspace module or third-party module.
 - Removing the name would remove a comment.
 - Code may use the name by its spelling, as described below.
