@@ -1,0 +1,8 @@
+{
+  "refuse": "condition-not-constant",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §7.3 The assert statement"
+  ],
+  "notes": "__debug__ is a name whose value depends on the -O option, not a literal."
+}

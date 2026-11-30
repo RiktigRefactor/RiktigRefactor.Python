@@ -1,0 +1,8 @@
+{
+  "refuse": "function-kind-would-change",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.2.8.2 Asynchronous generator functions"
+  ],
+  "naiveShouldFail": true
+}

@@ -1,0 +1,6 @@
+{
+  "spec": [
+    "Python §8.1 The if statement"
+  ],
+  "notes": "An elif whose condition is true runs whenever the clauses before it do not: it becomes the else, and the clauses after it go away."
+}

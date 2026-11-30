@@ -1,0 +1,8 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §7.4 The pass statement"
+  ],
+  "naiveShouldFail": true,
+  "notes": "Removing the only statement of a function body would leave it empty, which does not compile; pass takes its place."
+}

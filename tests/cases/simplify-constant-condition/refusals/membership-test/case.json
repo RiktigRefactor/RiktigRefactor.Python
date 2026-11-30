@@ -1,0 +1,7 @@
+{
+  "refuse": "condition-not-constant",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.2 Membership test operations"
+  ]
+}

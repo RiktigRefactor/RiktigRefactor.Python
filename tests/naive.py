@@ -31,6 +31,7 @@ from riktigrefactor.protocol import (
     ReplaceDuplicateFunctionRequest,
     ReplaceParameterWithValueRequest,
     ReturnFromEachBranchRequest,
+    SimplifyConstantConditionRequest,
     Success,
     TextEdit,
     UnrollLoopRequest,
@@ -393,6 +394,27 @@ def naive_inline_function(workspace: Workspace, request: InlineFunctionRequest) 
     )
     lines[call.lineno - 1 : call.lineno - 1] = inserted
     return {file.path: "".join(lines)}
+
+
+def naive_simplify_constant_condition(workspace: Workspace, request: SimplifyConstantConditionRequest) -> dict[str, str]:
+    """Evaluates the condition's text with the builtins and splices in the lines of the branch that runs, checking nothing.
+
+    The branch's lines lose as many leading characters as it is indented more than the `if`, strings included; the
+    `if` statement goes away with all its other lines, even when that leaves its block empty.
+    """
+    file = workspace.file(request.file)
+    statement = next(
+        node for node in ast.walk(file.tree) if isinstance(node, ast.If) and node.lineno == request.position.line
+    )
+    condition = eval(ast.get_source_segment(file.text, statement.test), {"__builtins__": __builtins__})
+    branch = statement.body if condition else statement.orelse
+    lines = file.text.splitlines(keepends=True)
+    kept = []
+    if branch:
+        extra = branch[0].col_offset - statement.col_offset
+        kept = [line[extra:] for line in lines[branch[0].lineno - 1 : branch[-1].end_lineno]]
+    new_lines = lines[: statement.lineno - 1] + kept + lines[statement.end_lineno :]
+    return {file.path: "".join(new_lines)}
 
 
 def naive_batch(workspace: Workspace, actions: list[BatchAction]) -> dict[str, str]:
