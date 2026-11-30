@@ -37,6 +37,7 @@ from riktigrefactor.protocol import (
     RefusalError,
     RenameRequest,
     IntroduceGuardClauseRequest,
+    ReplaceDuplicateFunctionRequest,
     ReplaceParameterWithValueRequest,
     Result,
     ReturnFromEachBranchRequest,
@@ -46,6 +47,7 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.introduce_guard_clause import introduce_guard_clause
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
+from riktigrefactor.replace_duplicate_function import replace_duplicate_function
 from riktigrefactor.remove_unused_import import remove_unused_import
 from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
 from riktigrefactor.rename import rename
@@ -161,6 +163,10 @@ def build_argument_parser() -> argparse.ArgumentParser:
     add_cursor_command("unroll-loop", "replace a small for loop over literal values with a copy of its body per value")
     add_cursor_command("remove-unused-import", "delete an import of a name that nothing uses")
     add_cursor_command("introduce-guard-clause", "un-nest an if by leaving early")
+    duplicate_command = add_cursor_command(
+        "replace-duplicate-function", "call an identical function instead of the one at the cursor, and delete it"
+    )
+    duplicate_command.add_argument("--keep", required=True, help="the name of the function to keep, in the same file")
     inline_function_command = add_cursor_command("inline-function", "replace a call of a function with its body")
     inline_function_command.add_argument(
         "--inline-all", action="store_true", help="inline every call of the function and delete its def"
@@ -270,6 +276,11 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
             file, selection_start, selection_end, arguments.name, also, arguments.selection_pattern
         )
         result = extract_constant(constant_request, workspace)
+    elif arguments.command == "replace-duplicate-function":
+        duplicate_request = ReplaceDuplicateFunctionRequest(
+            file, selection_start, arguments.keep, arguments.selection_pattern
+        )
+        result = replace_duplicate_function(duplicate_request, workspace)
     elif arguments.command == "inline-function":
         new_local_names = {}
         for pair in arguments.new_local_name:

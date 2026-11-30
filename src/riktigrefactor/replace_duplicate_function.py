@@ -1,0 +1,291 @@
+"""Replace duplicate function: points every call of a function at an identical one, and deletes the duplicate.
+
+The specification's refactorings/replace-duplicate-method.md, narrowed to module-level functions of one file; see
+docs/replace-duplicate-function.md.
+"""
+
+import ast
+import copy
+
+from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
+from riktigrefactor.protocol import (
+    RefactoringWarning,
+    RefusalCodes,
+    RefusalError,
+    ReplaceDuplicateFunctionRequest,
+    Result,
+    Success,
+    TextEdit,
+    returning_refusals,
+)
+from riktigrefactor.selection_pattern import check_selection_pattern
+from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind, analyze_workspace
+from riktigrefactor.source_statements import lines_of_statement, statement_fills_its_lines
+from riktigrefactor.verification import OffsetShifter, verify_edits
+from riktigrefactor.workspace import SourceFile, Workspace
+
+
+class ReplaceDuplicateFunctionCodes:
+    """The refusal codes of Replace duplicate function (see refusal-codes.md)."""
+
+    NOT_A_MODULE_FUNCTION = "not-a-module-function"
+    FUNCTIONS_NOT_EQUIVALENT = "functions-not-equivalent"
+    DUPLICATE_USED_OTHERWISE = "duplicate-used-otherwise"
+    DEFINITION_ORDER_MATTERS = "definition-order-matters"
+    COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
+    DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
+
+
+_FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
+_NODES_WITH_THEIR_OWN_QUALIFIED_NAME = (*_FUNCTION_NODES, ast.ClassDef, ast.Lambda, ast.GeneratorExp)
+_LOGGING_METHOD_NAMES = frozenset({"debug", "info", "warning", "warn", "error", "exception", "critical", "log", "findCaller"})
+_ITSELF = "<the function itself>"
+
+
+@returning_refusals
+def replace_duplicate_function(request: ReplaceDuplicateFunctionRequest, workspace: Workspace) -> Result:
+    check_selection_pattern(request, workspace)
+    file = workspace.file(request.file)
+    context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
+    duplicate = _function_at(context, file, file.offset_of_position(request.position))
+    kept = _function_named(context, file, request.keep_name)
+    if kept is duplicate:
+        raise RefusalError(
+            ReplaceDuplicateFunctionCodes.NOT_A_MODULE_FUNCTION, "The function to keep is the duplicate itself."
+        )
+    _check_equivalent(file, kept, duplicate)
+    _check_definition_order(file, kept, duplicate)
+    duplicate_symbol = Symbol(SymbolKind.BINDING, file.module_key, (), duplicate.name)
+    kept_symbol = Symbol(SymbolKind.BINDING, file.module_key, (), kept.name)
+    calls = _calls_to_retarget(context, file, duplicate, duplicate_symbol)
+    for symbol in (duplicate_symbol, kept_symbol):
+        for _, description, where in find_dynamic_access(context, [symbol]):
+            raise RefusalError(
+                ReplaceDuplicateFunctionCodes.DYNAMIC_ACCESS_POSSIBLE,
+                f"{description} may use {symbol.name} by its spelling.",
+                where,
+            )
+    removal = _edit_removing_definition(workspace, file, duplicate)
+    edits = (removal, *(workspace.edit(file.path, call.start_offset, call.end_offset, kept.name) for call in calls))
+    new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
+    _verify_result(workspace, new_workspace, file.path, edits, duplicate, kept_symbol, calls)
+    warnings = ()
+    if not duplicate.name.startswith("_"):
+        warnings = (
+            RefactoringWarning(
+                "duplicate-may-be-used-outside-workspace",
+                f"{duplicate.name} is public, so code outside the workspace may use it.",
+            ),
+        )
+    return Success(workspace.root_text, edits, warnings)
+
+
+def _not_a_module_function(name: str) -> RefusalError:
+    return RefusalError(
+        ReplaceDuplicateFunctionCodes.NOT_A_MODULE_FUNCTION,
+        f"{name} is not a function defined exactly once by a def directly in this file's module.",
+    )
+
+
+def _function_at(context: AnalyzedWorkspace, file: SourceFile, offset: int):
+    at_cursor = context.bindings.occurrences_at_cursor(file.path, offset)
+    if not at_cursor:
+        raise RefusalError(RefusalCodes.NO_SYMBOL, "There is no name at the cursor.")
+    symbol = at_cursor[0].symbol
+    if not (symbol.is_module_global and symbol.module == file.module_key):
+        raise _not_a_module_function(at_cursor[0].source_name)
+    return _function_named(context, file, symbol.name)
+
+
+def _function_named(context: AnalyzedWorkspace, file: SourceFile, name: str):
+    symbol = Symbol(SymbolKind.BINDING, file.module_key, (), name)
+    definitions = context.bindings.binding_occurrences_of(symbol)
+    if (
+        len(definitions) == 1
+        and definitions[0].role is OccurrenceRole.DEFINITION
+        and definitions[0].node in file.tree.body
+        and isinstance(definitions[0].node, _FUNCTION_NODES)
+        and not context.bindings.global_may_be_rebound_elsewhere(symbol)
+        and not name.startswith("__")
+    ):
+        return definitions[0].node
+    raise _not_a_module_function(name)
+
+
+def _comparable_dump(function) -> str:
+    """The syntax tree without the function's own name, including where the body refers to it."""
+    itself = function.name
+
+    class ForgetOwnName(ast.NodeTransformer):
+        def visit_Name(self, node: ast.Name):
+            if node.id == itself:
+                node.id = _ITSELF
+            return node
+
+    anonymous = ForgetOwnName().visit(copy.deepcopy(function))
+    anonymous.name = _ITSELF
+    return ast.dump(anonymous)
+
+
+def _check_equivalent(file: SourceFile, kept, duplicate) -> None:
+    def differ(why: str) -> RefusalError:
+        return RefusalError(
+            ReplaceDuplicateFunctionCodes.FUNCTIONS_NOT_EQUIVALENT,
+            f"{kept.name} and {duplicate.name} cannot be proven equivalent: {why}.",
+            file.location_of_node(duplicate),
+        )
+
+    for function in (kept, duplicate):
+        arguments = function.args
+        every_argument = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, arguments.vararg, arguments.kwarg]
+        defaults = [*arguments.defaults, *(default for default in arguments.kw_defaults if default is not None)]
+        if (
+            function.decorator_list
+            or getattr(function, "type_params", None)
+            or function.returns is not None
+            or any(argument is not None and argument.annotation is not None for argument in every_argument)
+        ):
+            raise differ("a decorator, type parameter, or annotation is not supported")
+        if not all(isinstance(default, ast.Constant) for default in defaults):
+            raise differ("a default that is not a constant is a separate object for each function")
+        for node in [inner for statement in function.body for inner in ast.walk(statement)]:
+            if isinstance(node, _NODES_WITH_THEIR_OWN_QUALIFIED_NAME):
+                raise differ("a body defines a function, class, lambda, or generator, whose name would change")
+            if isinstance(node, ast.Call):
+                called = getattr(node.func, "attr", getattr(node.func, "id", None))
+                if called in _LOGGING_METHOD_NAMES:
+                    raise differ("a body may log, which records the name of the function")
+    if _comparable_dump(kept) != _comparable_dump(duplicate):
+        raise differ("their parameters or bodies differ (names of parameters and locals must match too)")
+    if any(
+        isinstance(node, ast.Import) and any(alias.name.partition(".")[0] == "logging" for alias in node.names)
+        or isinstance(node, ast.ImportFrom) and (node.module or "").partition(".")[0] == "logging"
+        for node in ast.walk(file.tree)
+    ):
+        raise differ("the file imports logging, which records the name of the function")
+
+
+def _is_inert_definition(statement: ast.stmt) -> bool:
+    """A statement that cannot call anything."""
+    if isinstance(statement, _FUNCTION_NODES):
+        defaults = [*statement.args.defaults, *(d for d in statement.args.kw_defaults if d is not None)]
+        annotated = statement.returns is not None or any(
+            isinstance(node, ast.arg) and node.annotation is not None for node in ast.walk(statement.args)
+        )
+        return not statement.decorator_list and not annotated and all(isinstance(d, ast.Constant) for d in defaults)
+    if isinstance(statement, ast.ClassDef):
+        return not (statement.decorator_list or statement.bases or statement.keywords) and all(
+            _is_inert_definition(inner) for inner in statement.body
+        )
+    if isinstance(statement, ast.Assign):
+        return isinstance(statement.value, ast.Constant) and all(isinstance(t, ast.Name) for t in statement.targets)
+    return isinstance(statement, ast.Pass) or (
+        isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant)
+    )
+
+
+def _check_definition_order(file: SourceFile, kept, duplicate) -> None:
+    body = file.tree.body
+    first, second = body.index(kept), body.index(duplicate)
+    if (
+        first > second
+        or not all(_is_inert_definition(statement) for statement in body[first + 1 : second])
+        or _may_call_a_function_of_the_file(body, body[:first])
+    ):
+        raise RefusalError(
+            ReplaceDuplicateFunctionCodes.DEFINITION_ORDER_MATTERS,
+            f"{kept.name} must be defined before {duplicate.name}, with only definitions that run nothing between "
+            "them, and nothing before them may call into this file, so that no call could happen while either is missing.",
+        )
+
+
+def _may_call_a_function_of_the_file(module_body: list[ast.stmt], statements: list[ast.stmt]) -> bool:
+    defined_here = {s.name for s in module_body if isinstance(s, (*_FUNCTION_NODES, ast.ClassDef))}
+    return any(
+        isinstance(node, ast.Name) and node.id in defined_here
+        for statement in statements
+        if not _is_inert_definition(statement)
+        for node in ast.walk(statement)
+    )
+
+
+def _calls_to_retarget(context: AnalyzedWorkspace, file: SourceFile, duplicate, symbol: Symbol) -> list[Occurrence]:
+    def used(occurrence: Occurrence, why: str) -> RefusalError:
+        where = context.file(occurrence.file).location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+        return RefusalError(ReplaceDuplicateFunctionCodes.DUPLICATE_USED_OTHERWISE, f"{symbol.name} {why}.", where)
+
+    start, end = file.start_offset(duplicate), file.end_offset(duplicate)
+    calls = []
+    for occurrence in context.bindings.occurrences:
+        uses_duplicate = any(
+            symbol in context.bindings.alias_chain(candidate)
+            for candidate in (occurrence.symbol, *occurrence.alternatives)
+        )
+        if not uses_duplicate or occurrence.node is duplicate:
+            continue
+        if occurrence.file != file.path:
+            raise used(occurrence, "is used from another file")
+        if start <= occurrence.start_offset < end:
+            continue
+        parent = context.parents.of(file, occurrence.node)
+        is_call = isinstance(parent, ast.Call) and parent.func is occurrence.node
+        if occurrence.role is not OccurrenceRole.READ or not is_call or occurrence.alternatives:
+            raise used(occurrence, "is used other than by calling it")
+        calls.append(occurrence)
+    return calls
+
+
+def _edit_removing_definition(workspace: Workspace, file: SourceFile, duplicate) -> TextEdit:
+    start, end = lines_of_statement(file, duplicate)
+    line_before = file.text[:start].rstrip("\r\n").rpartition("\n")[2]
+    if not statement_fills_its_lines(file, duplicate) or "#" in file.text[start:end] or line_before.lstrip().startswith("#"):
+        raise RefusalError(
+            ReplaceDuplicateFunctionCodes.COMMENT_WOULD_BE_LOST,
+            f"{duplicate.name} has a comment in it or above it (or a # in a string), or shares its line.",
+            file.location_of_node(duplicate),
+        )
+    following = file.text[end:]
+    if following.strip():
+        end += len(following) - len(following.lstrip("\r\n"))
+    else:
+        end = len(file.text)
+        kept_text = file.text[:start].rstrip()
+        start = file.text.index("\n", len(kept_text)) + 1
+    return workspace.edit(file.path, start, end, "")
+
+
+def _verify_result(
+    old_workspace: Workspace,
+    new_workspace: Workspace,
+    path: str,
+    edits: tuple[TextEdit, ...],
+    duplicate,
+    kept_symbol: Symbol,
+    calls: list[Occurrence],
+) -> None:
+    """Every retargeted call binds to the kept function, and nothing else about the syntax tree changed."""
+    shifter = OffsetShifter(old_workspace.edit_spans(edits)[path])
+    spans = shifter.spans
+    new_occurrences = analyze_workspace(new_workspace).occurrences_in_file(path)
+    for call in calls:
+        index = next(i for i, span in enumerate(spans) if span.start_offset == call.start_offset)
+        new_start, _ = shifter.new_span_bounds(index)
+        found = [occurrence for occurrence in new_occurrences if occurrence.start_offset == new_start]
+        if [(o.symbol, o.alternatives) for o in found] != [(kept_symbol, ())]:
+            raise RefusalError(
+                ReplaceDuplicateFunctionCodes.DUPLICATE_USED_OTHERWISE,
+                f"Where {duplicate.name} is called, {kept_symbol.name} means something else.",
+            )
+    old_file = old_workspace.files[path]
+    retargeted = {(call.node.lineno, call.node.col_offset) for call in calls}
+
+    class Retarget(ast.NodeTransformer):
+        def visit_Name(self, node: ast.Name):
+            if (node.lineno, node.col_offset) in retargeted:
+                node.id = kept_symbol.name
+            return node
+
+    expected = copy.deepcopy(old_file.tree)
+    del expected.body[old_file.tree.body.index(duplicate)]
+    if ast.dump(Retarget().visit(expected)) != ast.dump(new_workspace.file(path).tree):
+        raise RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "More than the calls and the duplicate changed.")

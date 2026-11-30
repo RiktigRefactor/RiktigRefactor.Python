@@ -31,6 +31,7 @@ from naive import (
     naive_remove_unused_import,
     naive_introduce_guard_clause,
     naive_rename,
+    naive_replace_duplicate_function,
     naive_replace_parameter_with_value,
     naive_return_from_each_branch,
     naive_unroll_loop,
@@ -60,6 +61,7 @@ from riktigrefactor.protocol import (
     RemoveUnusedImportRequest,
     IntroduceGuardClauseRequest,
     RenameRequest,
+    ReplaceDuplicateFunctionRequest,
     ReplaceParameterWithValueRequest,
     Result,
     ReturnFromEachBranchRequest,
@@ -74,6 +76,7 @@ from riktigrefactor.remove_dead_assignment import remove_dead_assignment
 from riktigrefactor.remove_unused_import import remove_unused_import
 from riktigrefactor.introduce_guard_clause import introduce_guard_clause
 from riktigrefactor.rename import rename
+from riktigrefactor.replace_duplicate_function import replace_duplicate_function
 from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
 from riktigrefactor.return_from_each_branch import return_from_each_branch
 from riktigrefactor.unroll_loop import unroll_loop
@@ -152,6 +155,11 @@ REFACTORINGS = {
         lambda file, selection, options: IntroduceGuardClauseRequest(file, selection.start),
         introduce_guard_clause,
         naive_introduce_guard_clause,
+    ),
+    "replace-duplicate-function": RefactoringUnderTest(
+        lambda file, selection, options: ReplaceDuplicateFunctionRequest(file, selection.start, options["keepName"]),
+        replace_duplicate_function,
+        naive_replace_duplicate_function,
     ),
     "unroll-loop": RefactoringUnderTest(
         lambda file, selection, options: UnrollLoopRequest(file, selection.start),

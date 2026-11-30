@@ -1,0 +1,9 @@
+{
+  "refuse": "definition-order-matters",
+  "options": {
+    "keepName": "area"
+  },
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

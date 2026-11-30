@@ -26,6 +26,7 @@ from riktigrefactor.protocol import (
     RemoveUnusedImportRequest,
     IntroduceGuardClauseRequest,
     RenameRequest,
+    ReplaceDuplicateFunctionRequest,
     ReplaceParameterWithValueRequest,
     ReturnFromEachBranchRequest,
     Success,
@@ -453,3 +454,14 @@ def naive_extract_generator(workspace: Workspace, request: ExtractGeneratorReque
     wrapped = [f"{indentation}def _extracted1():\n", *("    " + line for line in selected)]
     wrapped.append(f"{indentation}yield from _extracted1()\n")
     return {file.path: "".join(lines[: request.start.line - 1] + wrapped + lines[request.end.line :])}
+
+
+def naive_replace_duplicate_function(workspace: Workspace, request: ReplaceDuplicateFunctionRequest) -> dict[str, str]:
+    """Deletes the function at the cursor and replaces its name everywhere in the file, comparing nothing."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    duplicate = next(
+        node for node in file.tree.body if isinstance(node, ast.FunctionDef) and node.lineno == request.position.line
+    )
+    del lines[duplicate.lineno - 1 : duplicate.end_lineno]
+    return {file.path: "".join(lines).replace(duplicate.name, request.keep_name)}

@@ -1,0 +1,10 @@
+{
+  "refuse": "functions-not-equivalent",
+  "naiveShouldFail": true,
+  "options": {
+    "keepName": "area"
+  },
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

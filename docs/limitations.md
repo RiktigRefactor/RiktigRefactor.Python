@@ -129,6 +129,11 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - Statements inside a `try` or `with`, and async generators, are refused.
 - `gi_yieldfrom` and the tracebacks show the extra generator.
 
+## Replace duplicate function
+
+- Only whole module-level functions of one file, with matching names of parameters and locals; duplicated blocks are not handled.
+- Stack introspection (such as `inspect.stack`) and loggers obtained elsewhere can show the kept function's name instead.
+
 ## Batch
 
 - Renames are applied first, and verified together on the original files; then each other action runs again, in file and position order (so when two of those conflict, the later one in the files is refused, not the later line), on the result of the edits before it, with all its checks and its own verification.

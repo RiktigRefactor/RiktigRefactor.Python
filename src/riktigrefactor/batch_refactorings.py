@@ -25,6 +25,7 @@ from riktigrefactor.protocol import (
     RemoveDeadAssignmentRequest,
     RemoveUnusedImportRequest,
     IntroduceGuardClauseRequest,
+    ReplaceDuplicateFunctionRequest,
     ReplaceParameterWithValueRequest,
     Result,
     ReturnFromEachBranchRequest,
@@ -35,6 +36,7 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.introduce_guard_clause import introduce_guard_clause
 from riktigrefactor.remove_dead_assignment import remove_dead_assignment
+from riktigrefactor.replace_duplicate_function import replace_duplicate_function
 from riktigrefactor.remove_unused_import import remove_unused_import
 from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
 from riktigrefactor.return_from_each_branch import return_from_each_branch
@@ -101,6 +103,12 @@ BATCH_REFACTORINGS: dict[str, BatchRefactoring] = {
             location.selection_pattern,
         ),
         convert_to_instance_method,
+    ),
+    "replace-duplicate-function": BatchRefactoring(
+        lambda location, options: ReplaceDuplicateFunctionRequest(
+            location.file, location.start, _required_name(options, "keepName"), location.selection_pattern
+        ),
+        replace_duplicate_function,
     ),
     "inline-function": BatchRefactoring(
         lambda location, options: InlineFunctionRequest(

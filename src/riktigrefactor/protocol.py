@@ -286,6 +286,25 @@ class ConvertToInstanceMethodRequest:
         }
 
 
+KEEP_NAME_OPTION = "keepName"
+
+
+@dataclass(frozen=True)
+class ReplaceDuplicateFunctionRequest:
+    file: str
+    position: Position
+    keep_name: str
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        return {
+            "refactoring": "replace-duplicate-function",
+            "workspace": workspace,
+            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "options": {KEEP_NAME_OPTION: self.keep_name},
+        }
+
+
 @dataclass(frozen=True)
 class ExtractGeneratorRequest(ExtractIifeRequest):
     def to_json(self, workspace: str) -> dict[str, Any]:

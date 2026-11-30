@@ -137,6 +137,11 @@ See [docs/introduce-guard-clause.md](docs/introduce-guard-clause.md).
 Moves statements that yield into a nested generator function, and delegates to it with `yield from`.
 See [docs/extract-generator.md](docs/extract-generator.md).
 
+### Replace duplicate function
+
+Points every call of a function at an identical one in the same file, and deletes the duplicate.
+See [docs/replace-duplicate-function.md](docs/replace-duplicate-function.md).
+
 ### Batch
 
 Batch runs several refactorings together, with every location referring to the original files.
