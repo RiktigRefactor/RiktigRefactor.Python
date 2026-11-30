@@ -136,14 +136,20 @@ def _mismatch_message(
         if len(selected) > _LONGEST_SELECTION_QUOTED:
             selected = selected[:_LONGEST_SELECTION_QUOTED] + "..."
         found = f"The text at the location is {selected!r}."
-    normalized_file = SourceFile(file.path, text, file.module_name, file.is_package_initializer)
-    places = []
-    for start, end in _places_described(pattern, text, is_cursor):
-        first = normalized_file.position_of_offset(start)
-        last = normalized_file.position_of_offset(end)
-        places.append(f"{first.line}:{first.column}-{last.line}:{last.column}")
+    places = _places_described(pattern, text, is_cursor)
     if places:
-        elsewhere = f"It matches at {', '.join(places)}."
+        elsewhere = f"It matches at {_describe_places(file, text, places)}."
     else:
         elsewhere = "It matches nowhere in the file."
     return f"The selectionPattern {pattern.pattern!r} does not describe the location. {found} {elsewhere}"
+
+
+def _describe_places(file: SourceFile, text: str, places: list[Span]) -> str:
+    """Such as "2:5-2:10, 3:5-3:10", for spans of `text`, the file's text with newline line breaks."""
+    normalized_file = SourceFile(file.path, text, file.module_name, file.is_package_initializer)
+    described = []
+    for start, end in places:
+        first = normalized_file.position_of_offset(start)
+        last = normalized_file.position_of_offset(end)
+        described.append(f"{first.line}:{first.column}-{last.line}:{last.column}")
+    return ", ".join(described)
