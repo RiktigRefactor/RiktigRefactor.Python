@@ -57,8 +57,8 @@ An import can run a module, which can do anything, so one of these must hold:
 Code that may use the name by its spelling, such as `eval`, `globals()`, or `sys.modules`, is refused unless it cannot reach the name:
 
 - `eval`, `exec`, or `compile` given a string literal whose code imports nothing, does not spell the name (as a name, an attribute, or a word in a string), and spells none of the functions and attributes that reach names by text (`getattr`, `globals`, `__dict__`, `__import__`, frames, and the like).
-- `importlib.import_module` or `__import__` given a literal absolute module name other than the module's, a package that holds it, or `__main__`.
-- `importlib.import_module`, `__import__`, or `sys.modules` with any other name, when no code in the workspace spells the name as an attribute or a string, and none reads a namespace whole (`__dict__`, `__globals__`, `f_globals`, `vars`, `dir`, or `inspect.getmembers`).
+- `importlib.import_module` given a literal absolute module name other than the module's, a package that holds it, or `__main__`.
+- `importlib.import_module` with any other name, `__import__`, or `sys.modules`, when no code in the workspace spells the name as an attribute or a string, and none reads a namespace whole (`__dict__`, `__globals__`, `f_globals`, `vars`, `dir`, or `inspect.getmembers`).
 
 A name computed at run time and given to `getattr` is not seen; see [limitations.md](limitations.md).
 

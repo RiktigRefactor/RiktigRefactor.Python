@@ -289,6 +289,14 @@ def _first_argument(call: ast.Call, keyword_name: str) -> ast.expr | None:
     return next((keyword.value for keyword in call.keywords if keyword.arg == keyword_name), None)
 
 
+def _is_call_of_import_module(call: ast.Call) -> bool:
+    """Not `__import__`, which returns the top package of a dotted name, so every module under it is reachable."""
+    function = call.func
+    if isinstance(function, ast.Attribute):
+        return function.attr == "import_module"
+    return isinstance(function, ast.Name) and function.id == "import_module"
+
+
 def _runs_only_code_that_cannot_reach(call: ast.Call, name: str) -> bool:
     """True when `eval`, `exec`, or `compile` is given code written as a literal that cannot reach the name.
 
@@ -350,7 +358,7 @@ def _module_object_by_name_can_reach(
     """
     if not symbol.is_module_global:
         return False
-    if access is DynamicAccess.IMPORT_MODULE and call is not None:
+    if access is DynamicAccess.IMPORT_MODULE and call is not None and _is_call_of_import_module(call):
         module_name = _first_argument(call, "name")
         is_absolute_literal = (
             isinstance(module_name, ast.Constant)
