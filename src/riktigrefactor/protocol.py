@@ -340,19 +340,34 @@ def parameter_object_options_from(options: dict[str, Any]) -> tuple[tuple[str, .
     return tuple(parameters), type_name, parameter_name
 
 
+ALLOW_IMPORT_CHANGES_OPTION = "allowImportChanges"
+
+
+def true_or_false_option(options: dict[str, Any], name: str) -> bool:
+    """False when the option is missing; raises `ValueError` for an option that is not true or false."""
+    value = options.get(name, False)
+    if not isinstance(value, bool):
+        raise ValueError(f"the option \"{name}\" is true or false.")
+    return value
+
+
 @dataclass(frozen=True)
 class MoveToModuleRequest:
     file: str
     position: Position
     target: str
     selection_pattern: str | None = None
+    allow_import_changes: bool = False
 
     def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {"target": self.target}
+        if self.allow_import_changes:
+            options[ALLOW_IMPORT_CHANGES_OPTION] = True
         return {
             "refactoring": "move-to-module",
             "workspace": workspace,
             "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
-            "options": {"target": self.target},
+            "options": options,
         }
 
 

@@ -142,6 +142,7 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 
 - Only module-level functions move, only into an existing module, and only to places that already import it or where importing it does nothing observable.
 - A body may use the source's imports but not its other globals.
+- With `allowImportChanges`, a module's code can run earlier, later, or not at all.
 - `__module__`, tracebacks, and code outside the workspace that imports the function from its old module see the change.
 
 ## Extract object from arguments

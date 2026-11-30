@@ -5,6 +5,7 @@ A file gains an import of a module that it does not already import, or stops imp
 anything observable.
 """
 
+import argparse
 import ast
 import builtins
 import warnings as python_warnings
@@ -21,6 +22,7 @@ from riktigrefactor.module_import_effects import (
     why_import_may_have_effects,
 )
 from riktigrefactor.protocol import (
+    ALLOW_IMPORT_CHANGES_OPTION,
     MoveToModuleRequest,
     RefactoringWarning,
     RefusalCodes,
@@ -29,6 +31,7 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
     returning_refusals,
+    true_or_false_option,
 )
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind, WorkspaceBindings, analyze_workspace
@@ -51,6 +54,7 @@ class MoveToModuleCodes:
     DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
 
 
+IMPORT_CHANGE_WARNING = "import-change"
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _NAMES_THAT_SEE_THE_MODULE = frozenset(
     {"globals", "locals", "vars", "dir", "eval", "exec", "compile", "super", "__import__"}
@@ -74,6 +78,8 @@ class _Move:
         self.location = self.source.location_of_node(self.function)
         self.target = self._target_module(request.target)
         self.new_symbol = Symbol(SymbolKind.BINDING, self.target.module_key, (), self.symbol.name)
+        self.allow_import_changes = request.allow_import_changes
+        self.warnings: list[RefactoringWarning] = []
         self.import_changes: list[tuple[str, str, str]] = []
         """Each file that would import the target without an earlier import of it, or stop importing the source: its
         path, the change, and the module whose first import must then be unobservable."""
@@ -111,15 +117,15 @@ class _Move:
         edits = self._edits(imports_to_rewrite, source_needs_import)
         self._check_import_changes_are_unobservable(edits)
         self._verify(edits)
-        warnings = ()
+        warnings = list(self.warnings)
         if not self.symbol.name.startswith("_"):
-            warnings = (
+            warnings.append(
                 RefactoringWarning(
                     "function-may-be-used-outside-workspace",
                     f"{self.symbol.name} is public, so code outside the workspace may import it from its old module.",
-                ),
+                )
             )
-        return Success(self.workspace.root_text, edits, warnings)
+        return Success(self.workspace.root_text, edits, tuple(warnings))
 
     def _function_at(self, offset: int):
         at_cursor = self.bindings.occurrences_at_cursor(self.source.path, offset)
@@ -328,9 +334,8 @@ class _Move:
                 reason = f"{occurrence.file} reads sys.modules, which lists the modules that have run"
                 break
         if reason is not None:
-            raise self.refuse(
-                MoveToModuleCodes.NEW_IMPORT_NEEDED,
-                f"{file.path} would need `{ast.unparse(statement)}`, which may be the first import of a module: {reason}.",
+            self._allow_or_refuse_import_change(
+                f"{file.path} would need `{ast.unparse(statement)}`, which may be the first import of a module: {reason}."
             )
 
     def _check_import_changes_are_unobservable(self, edits: tuple[TextEdit, ...]) -> None:
@@ -347,10 +352,21 @@ class _Move:
             if reason is None:
                 reason = self._why_a_package_attribute_may_be_read(module)
             if reason is not None:
-                raise self.refuse(
-                    MoveToModuleCodes.NEW_IMPORT_NEEDED,
-                    f"{path} would {change}, which may change whether its first import runs, and {reason}.",
+                self._allow_or_refuse_import_change(
+                    f"{path} would {change}, which may change whether its first import runs, and {reason}."
                 )
+
+    def _allow_or_refuse_import_change(self, why_it_may_be_observable: str) -> None:
+        if self.allow_import_changes:
+            self.warnings.append(RefactoringWarning(IMPORT_CHANGE_WARNING, why_it_may_be_observable))
+            return
+        raise RefusalError(
+            MoveToModuleCodes.NEW_IMPORT_NEEDED,
+            why_it_may_be_observable,
+            self.location,
+            f"To change the import anyway, which can change behavior, set the option {ALLOW_IMPORT_CHANGES_OPTION} "
+            "(--allow-import-changes).",
+        )
 
     def _why_a_package_attribute_may_be_read(self, module: str) -> str | None:
         """Importing `a.b` sets `b` as an attribute of `a`, which code may rely on."""
@@ -631,6 +647,15 @@ def _modules_named_by(file: SourceFile, node: ast.AST) -> list[str]:
     return [module, *(f"{module}.{alias.name}" for alias in node.names)]
 
 
+def _add_move_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--target", required=True, help="the dotted name of the module to move it to")
+    command.add_argument(
+        "--allow-import-changes",
+        action="store_true",
+        help="add or drop imports even where that may run a module's code at another time; this can change behavior",
+    )
+
+
 DESCRIPTOR = RefactoringDescriptor(
     name="move-to-module",
     help="move a module-level function to another module",
@@ -638,12 +663,14 @@ DESCRIPTOR = RefactoringDescriptor(
     request_class=MoveToModuleRequest,
     run=move_to_module,
     request_from_options=lambda location, options: MoveToModuleRequest(
-        location.file, location.start, required_name(options, "target"), location.selection_pattern
+        location.file,
+        location.start,
+        required_name(options, "target"),
+        location.selection_pattern,
+        true_or_false_option(options, ALLOW_IMPORT_CHANGES_OPTION),
     ),
-    add_command_line_options=lambda command: command.add_argument(
-        "--target", required=True, help="the dotted name of the module to move it to"
-    ),
+    add_command_line_options=_add_move_options,
     request_from_command_line=lambda location, arguments: MoveToModuleRequest(
-        location.file, location.start, arguments.target, location.selection_pattern
+        location.file, location.start, arguments.target, location.selection_pattern, arguments.allow_import_changes
     ),
 )

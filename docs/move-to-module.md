@@ -41,6 +41,12 @@ Such a module is a standard module known to have no import effects (`json`, `mat
 - A `from source import name` elsewhere is changed to import from the target, under the same rule; if that file no longer imports the source, the source, as it will be after the move, must be such a module.
 - The target gains each import of the source that the body uses, written the same way (`from fractions import Fraction as Ratio`), after its docstring and leading imports, unless it already imports the name in the same way.
 
+## Options
+
+- `allowImportChanges` (`--allow-import-changes`): make the import changes the move needs even when the module's first import may do something, with the warning `import-change` for each.
+  The program can then run a module's code earlier, later, or not at all.
+  The other refusals, including import cycles, still apply.
+
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.

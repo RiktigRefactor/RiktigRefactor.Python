@@ -1,0 +1,12 @@
+{
+  "warnings": [
+    "import-change"
+  ],
+  "options": {
+    "target": "pricing",
+    "allowImportChanges": true
+  },
+  "spec": [
+    "Python §7.11 The import statement"
+  ]
+}
