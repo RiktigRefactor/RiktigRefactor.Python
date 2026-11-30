@@ -78,6 +78,16 @@ def why_first_import_may_have_effects(workspace: Workspace, module_name: str, im
     return _FirstImportAnalysis(workspace, importing_file).why_module_and_packages(module_name)
 
 
+def why_import_may_have_effects(workspace: Workspace, importing_file: SourceFile, statement: ImportStatement) -> str | None:
+    """Why running the import statement in the file might do something observable, if it is the first import of its
+    modules; None when they are standard modules without import effects, or workspace modules that
+    why_first_import_may_have_effects accepts. The caller checks that nothing reads `sys.modules`."""
+    analysis = _FirstImportAnalysis(workspace, importing_file)
+    if isinstance(statement, ast.Import):
+        return analysis._why_import(importing_file, statement, _ModuleNames())
+    return analysis._why_import_from(importing_file, statement, _ModuleNames())
+
+
 _INERT_BUILTIN_TYPES = frozenset(
     {"bool", "bytes", "complex", "dict", "float", "frozenset", "int", "list", "object", "set", "str", "tuple", "type"}
 )

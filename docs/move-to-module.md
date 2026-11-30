@@ -34,17 +34,20 @@ print(total([1, 2]))
 
 ## Imports
 
-As the specification requires for Python, no import is removed and no file imports a module that it did not import before.
+No import is removed, and a file gains an import of a module that it does not already import only when the specification's rules show that the import cannot change what the program does.
+Such a module is a standard module known to have no import effects (`json`, `math`, `fractions`, and others), or a workspace module whose first import, and its packages', only defines undecorated functions and classes, binds constants, and imports such modules; and no code reads `sys.modules`.
 
 - The source module keeps using the function through `from target import name`, written where the `def` was; it must already import the target above it.
 - A `from source import name` elsewhere is changed to import from the target, when that file already imports the target above it and still imports the source.
+- The target gains each import of the source that the body uses, written the same way (`from fractions import Fraction as Ratio`), after its docstring and leading imports, unless it already imports the name in the same way.
 
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
 - A method, nested function, or decorated, annotated, or generic function, or non-constant defaults.
-- A body that uses a global of its module, except an import that the target also makes in the same way; or that uses `globals`, logging, warnings, or creates functions or classes.
+- A body that uses a global that its module defines rather than imports (move that first, or pass it as a parameter); or that uses `globals`, logging, warnings, or creates functions or classes.
+- A body that uses a name its module imports, when the target uses that name for something else, the import is relative and the target is in another package, the import comes after the function, the import may have effects, or the imported module imports, perhaps indirectly, the source, the target, or a user of the function.
 - Any use of the function other than a call by a name that its file defines or imports, such as `module.name()`.
 - A target that is a package, imports a user of the function, or already uses the name.
 - A file that may import the source or the target by a shorter module name, such as `helpers` for `tests/helpers.py` when pytest makes `tests` an import root, in a way that reaches the name.
