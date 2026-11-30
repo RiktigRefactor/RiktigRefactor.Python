@@ -1,0 +1,1 @@
+{"refactoring":"convert-to-instance-method","location":{"file":"tennis1.py","start":{"line":15,"column":5},"end":{"line":15,"column":5}},"options":{"receiver":"game","allowOpenClass":true}}

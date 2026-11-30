@@ -1,0 +1,3 @@
+{"refactoring":"rename","location":{"file":"tennis1.py","start":{"line":36,"column":19},"end":{"line":36,"column":19}},"options":{"newName":"self"}}
+{"refactoring":"rename","location":{"file":"tennis1.py","start":{"line":40,"column":23},"end":{"line":40,"column":23}},"options":{"newName":"self"}}
+{"refactoring":"rename","location":{"file":"tennis1.py","start":{"line":51,"column":23},"end":{"line":51,"column":23}},"options":{"newName":"self"}}

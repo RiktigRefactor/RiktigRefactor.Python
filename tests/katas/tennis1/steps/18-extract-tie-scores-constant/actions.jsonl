@@ -1,0 +1,1 @@
+{"refactoring":"extract-constant","location":{"file":"tennis1.py","start":{"line":2,"column":15},"end":{"line":6,"column":6}},"options":{"name":"TIE_SCORES"}}

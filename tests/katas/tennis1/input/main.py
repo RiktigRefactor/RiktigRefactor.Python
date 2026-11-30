@@ -47,7 +47,7 @@ def play_game(game_class, player1_points, player2_points):
     return game
 
 
-# The class is passed as a value, as the kata's tests do, so renaming its attributes needs allowOpenClass.
+# The class is passed as a value, as the kata's tests do, so renaming its attributes and converting functions to its methods need allowOpenClass.
 for game_class in (TennisGame1,):
     for player1_points, player2_points, expected_score in SCORES:
         actual_score = play_game(game_class, player1_points, player2_points).score()
