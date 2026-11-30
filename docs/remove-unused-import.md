@@ -42,6 +42,7 @@ An import can run a module, which can do anything, so one of these must hold:
 - An earlier import statement directly in the module imports the same name from the same module, or, for `import m`, loads `m`.
 - The statement imports other names from the same workspace module, or an earlier statement loads that module, and the module always defines the removed name and it is not a submodule.
 - The module is in a short list of standard library modules whose import does nothing observable (such as `ast`, `dataclasses`, `json`, and `re`), and no workspace file shadows it.
+- Where the workspace reads `sys.modules`, which can unload a module so that importing it runs it again, the first two hold only for standard library modules from the short list.
 - The module is a workspace module that is free of import effects, and so are the packages that hold it, nothing in the workspace reads `sys.modules`, and nothing reads an attribute named like the module or a package between it and the top (which loading it sets).
   Free of import effects means that each statement directly in the module is one of these, so that running it cannot do anything or raise:
   - a docstring or `pass`;

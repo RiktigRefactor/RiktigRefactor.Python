@@ -430,6 +430,7 @@ def _check_not_importing_is_unobservable(context: AnalyzedWorkspace, file: Sourc
         earlier += found.block[: found.block.index(statement)]
     if isinstance(statement, ast.Import):
         if _is_loaded_earlier(file, earlier, alias.name):
+            _check_sys_modules_cannot_unload(context, alias.name)
             return
         if "." not in alias.name and is_standard_module_without_effects(workspace, alias.name):
             return
@@ -437,8 +438,11 @@ def _check_not_importing_is_unobservable(context: AnalyzedWorkspace, file: Sourc
         return
     module = module_imported_from(file, statement)
     if _is_imported_member_earlier(file, earlier, module, alias.name):
+        _check_sys_modules_cannot_unload(context, module)
         return
     module_stays_loaded = len(statement.names) > 1 or _is_loaded_earlier(file, earlier, module)
+    if len(statement.names) == 1 and module_stays_loaded:
+        _check_sys_modules_cannot_unload(context, module)
     if module in workspace.modules:
         if not module_stays_loaded:
             _check_first_import_has_no_effects(context, file, module)
@@ -460,6 +464,14 @@ def _check_not_importing_is_unobservable(context: AnalyzedWorkspace, file: Sourc
         _check_no_attribute_relies_on_the_submodule(workspace, alias.name)
     if "." in module and not module_stays_loaded:
         _check_no_attribute_relies_on_the_submodule(workspace, module.rpartition(".")[2])
+
+
+def _check_sys_modules_cannot_unload(context: AnalyzedWorkspace, module: str) -> None:
+    """An earlier import has loaded the module, but if it is removed from `sys.modules`, this import runs it again."""
+    if is_standard_module_without_effects(context.workspace, module):
+        return
+    for occurrence in sys_modules_reads(context):
+        raise _effects(f"{occurrence.file} uses sys.modules, which can unload {module} so that this import runs it again")
 
 
 def _check_first_import_has_no_effects(context: AnalyzedWorkspace, file: SourceFile, module: str) -> None:
