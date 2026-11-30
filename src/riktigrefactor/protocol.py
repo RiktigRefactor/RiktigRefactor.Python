@@ -145,6 +145,7 @@ class DynamicAccess(StrEnum):
     KWARGS = "allowKwargsAccess"
     MATCHING_STRINGS = "allowMatchingStringsAccess"
     MAIN_IMPORT = "allowMainImportAccess"
+    SYS_MODULES = "allowSysModulesAccess"
 
 
 ALL_DYNAMIC_ACCESSES = frozenset(DynamicAccess)

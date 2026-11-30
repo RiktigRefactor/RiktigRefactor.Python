@@ -77,6 +77,34 @@ def find_dynamic_access(
         yield access, f"the frame or namespace access .{node.attr} in {file.path}", file.location_of_node(node)
     if global_symbols:
         yield from _find_name_strings_given_to_the_runtime(context, global_symbols, new_name)
+        for occurrence in _sys_modules_reads(context):
+            file = context.file(occurrence.file)
+            location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+            yield DynamicAccess.SYS_MODULES, f"a use of sys.modules in {file.path}", location
+
+
+def _sys_modules_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
+    """Every read of `sys.modules`, however imported: a module object taken from it can reach any global by its name."""
+    for occurrence in context.bindings.occurrences:
+        if occurrence.role is OccurrenceRole.READ:
+            origin = context.bindings.origin_of(occurrence.symbol)
+            if origin.kind is SymbolKind.EXTERNAL and origin.module == "sys" and origin.name == "modules":
+                yield occurrence
+        elif occurrence.role is OccurrenceRole.ATTRIBUTE_READ and occurrence.source_name == "modules":
+            if _is_attribute_of_module(context, occurrence, "sys"):
+                yield occurrence
+
+
+def _is_attribute_of_module(context: AnalyzedWorkspace, attribute_occurrence: Occurrence, module_name: str) -> bool:
+    base = attribute_occurrence.node.value
+    if not isinstance(base, ast.Name):
+        return False
+    module = context.bindings.module_of_file(attribute_occurrence.file)
+    for occurrence in module.occurrences_of_node(base):
+        origin = context.bindings.origin_of(occurrence.symbol)
+        if origin.kind is SymbolKind.EXTERNAL and origin.name == "" and origin.module == module_name:
+            return True
+    return False
 
 
 def suggestion_to_allow(access: DynamicAccess) -> str:
@@ -141,12 +169,7 @@ def _is_builtins_namespace(context: AnalyzedWorkspace, attribute_occurrence: Occ
         return False
     if base.id == "__builtins__":
         return True
-    module = context.bindings.module_of_file(attribute_occurrence.file)
-    for occurrence in module.occurrences_of_node(base):
-        origin = context.bindings.origin_of(occurrence.symbol)
-        if origin.kind is SymbolKind.EXTERNAL and origin.name == "" and origin.module == "builtins":
-            return True
-    return False
+    return _is_attribute_of_module(context, attribute_occurrence, "builtins")
 
 
 def _frame_introspections(context: AnalyzedWorkspace, includes_module_globals: bool) -> Iterator[tuple[SourceFile, ast.Attribute]]:
