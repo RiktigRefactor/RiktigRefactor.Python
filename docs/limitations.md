@@ -126,7 +126,7 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 
 ## Introduce guard clause
 
-- Only one `if` is restructured at a time, and an `if` without `else` only where it is the last statement of a function or loop body, or where `return`, `raise`, `break`, or `continue` follows it.
+- Only one `if` is restructured at a time, and an `if` without `else` only where it is the last statement of a function or loop body (possibly inside `with` blocks that are last there), or where `return`, `raise`, `break`, or `continue` follows it.
 
 ## Extract generator
 

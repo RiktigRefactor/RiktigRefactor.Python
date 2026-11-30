@@ -23,6 +23,9 @@ for order in orders:
 ```
 
 In a function body the guard is `return`.
+The `if` may also be last in a `with` block (or nested `with` blocks) that is itself last in the function or loop body:
+leaving the block by `return` or `continue` calls `__exit__` with no exception, just as reaching its end does.
+Other blocks, such as `try` with its `else`, are not looked through.
 
 An `if` without `else` that is followed, in the same block, by `return`, `raise`, `break`, or `continue` gets a copy of that statement as its guard:
 

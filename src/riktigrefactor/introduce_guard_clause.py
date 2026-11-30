@@ -54,13 +54,13 @@ def introduce_guard_clause(request: IntroduceGuardClauseRequest, workspace: Work
     file = workspace.file(request.file)
     statement = _if_statement_at(file, file.offset_of_position(request.position))
     rewrite = _IfRewrite(file, statement)
-    parent = parent_map(file.tree)[id(statement)]
+    parents = parent_map(file.tree)
     if statement.orelse and isinstance(statement.body[-1], _JUMPS):
         new_text, replacements = rewrite.without_else()
     elif statement.orelse and isinstance(statement.orelse[-1], _JUMPS) and not rewrite.else_is_elif():
         new_text, replacements = rewrite.with_branches_swapped()
     elif not statement.orelse:
-        new_text, replacements = _guarded_without_else(rewrite, parent)
+        new_text, replacements = _guarded_without_else(rewrite, parents)
     else:
         raise RefusalError(
             IntroduceGuardClauseCodes.NOTHING_TO_LEAVE_EARLY,
@@ -88,9 +88,10 @@ def _if_statement_at(file: SourceFile, offset: int) -> ast.If:
     )
 
 
-def _guarded_without_else(rewrite: "_IfRewrite", parent: ast.AST) -> tuple[str, list[ast.stmt]]:
+def _guarded_without_else(rewrite: "_IfRewrite", parents: dict[int, ast.AST]) -> tuple[str, list[ast.stmt]]:
     statement = rewrite.statement
-    jump_at_end_of_block = _jump_that_ends(parent, statement)
+    parent = parents[id(statement)]
+    jump_at_end_of_block = _jump_that_ends(parents, statement)
     if jump_at_end_of_block is not None:
         word = "return" if isinstance(jump_at_end_of_block, ast.Return) else "continue"
         return rewrite.guarded_by(word, jump_at_end_of_block)
@@ -99,17 +100,25 @@ def _guarded_without_else(rewrite: "_IfRewrite", parent: ast.AST) -> tuple[str, 
         return rewrite.guarded_by(rewrite.copy_of_following(following), following)
     raise RefusalError(
         IntroduceGuardClauseCodes.NOTHING_TO_LEAVE_EARLY,
-        "An `if` without `else` must be the last statement of a function body or of a loop body, "
+        "An `if` without `else` must be the last thing a function body or loop body does, "
         "or be followed by a return, raise, break, or continue that its body does not already end before.",
         rewrite.file.location_of_node(statement),
     )
 
 
-def _jump_that_ends(parent: ast.AST, statement: ast.If) -> ast.stmt | None:
-    """The statement that does what reaching the end of the `if` does, if reaching it ends a function or iteration."""
-    if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)) and parent.body[-1] is statement:
+def _jump_that_ends(parents: dict[int, ast.AST], statement: ast.If) -> ast.stmt | None:
+    """The statement that does what reaching the end of the `if` does, if reaching it ends a function or iteration.
+
+    Reaching the end of a `with` body and leaving it by `return` or `continue` both call `__exit__` with no exception.
+    """
+    last_in_block: ast.stmt = statement
+    parent = parents[id(statement)]
+    while isinstance(parent, (ast.With, ast.AsyncWith)) and parent.body[-1] is last_in_block:
+        last_in_block = parent
+        parent = parents[id(parent)]
+    if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)) and parent.body[-1] is last_in_block:
         return ast.Return(value=None)
-    if isinstance(parent, (ast.For, ast.AsyncFor, ast.While)) and parent.body[-1] is statement:
+    if isinstance(parent, (ast.For, ast.AsyncFor, ast.While)) and parent.body[-1] is last_in_block:
         return ast.Continue()
     return None
 
