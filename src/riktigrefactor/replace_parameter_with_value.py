@@ -30,6 +30,7 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 class ReplaceParameterWithValueCodes:
@@ -376,3 +377,12 @@ def _verify_syntax_trees(
                 RefusalCodes.INTERNAL_VERIFICATION_FAILED,
                 f"{path} changed in a way other than removing the parameter and its arguments.",
             )
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="replace-parameter-with-value",
+    help="drop a parameter that every call passes the same literal, assigning it in the body",
+    location_kind=AtCursor(),
+    request_class=ReplaceParameterWithValueRequest,
+    run=replace_parameter_with_value,
+)

@@ -2,7 +2,7 @@
 
 Every action's location refers to the original files (snapshot semantics), and the tool maps it through the edits of
 the other actions. Renames are planned and verified jointly; every other refactoring is run again on the result of the
-actions before it, so a new refactoring only needs an entry in batch_refactorings.py. The steps:
+actions before it, so batch mode needs no code for a new refactoring (see refactorings.py). The steps:
   1. Each action runs alone on the snapshot; an action that refuses there is refused with its own reasons.
   2. Textual overlap: an action whose edits overlap an earlier action's edits is refused. A rename's edits inside the
      text that another refactoring replaces are not an overlap: that refactoring then uses the new names.
@@ -21,7 +21,6 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from riktigrefactor.batch_refactorings import BATCH_REFACTORINGS
 from riktigrefactor.protocol import (
     Location,
     Position,
@@ -34,9 +33,8 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
-    allow_open_class_from_options,
-    allowed_dynamic_accesses_from_options,
 )
+from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
 from riktigrefactor.rename import RenamePlan, RenameRefusalCodes, plan_rename, verify_rename_plan
 from riktigrefactor.semantics import Symbol
 from riktigrefactor.verification import verify_edits
@@ -137,7 +135,7 @@ def _action_from_json(line: int, request_json: Any, workspace: Workspace | None)
     if named_workspace is not None and workspace is not None:
         if not isinstance(named_workspace, str) or Path(named_workspace).resolve() != workspace.root.resolve():
             raise fail(f"the request's workspace {named_workspace!r} is not the batch's workspace {workspace.root_text}.")
-    if refactoring != "rename" and refactoring not in BATCH_REFACTORINGS:
+    if refactoring not in REFACTORINGS_BY_NAME:
         return BatchAction(line, refactoring, None)
     location = request_json.get("location")
     if not isinstance(location, dict) or not isinstance(location.get("file"), str):
@@ -152,21 +150,11 @@ def _action_from_json(line: int, request_json: Any, workspace: Workspace | None)
     options = request_json.get("options") or {}
     if not isinstance(options, dict):
         raise fail("\"options\" is not an object.")
+    whole_location = Location(location["file"], start, end, selection_pattern)
     try:
-        if refactoring != "rename":
-            whole_location = Location(location["file"], start, end, selection_pattern)
-            request = BATCH_REFACTORINGS[refactoring].make_request(whole_location, options)
-            return BatchAction(line, refactoring, request)
-        new_name = options.get("newName")
-        if not isinstance(new_name, str):
-            raise fail("a rename needs the option \"newName\".")
-        allowed_dynamic_accesses = allowed_dynamic_accesses_from_options(options)
-        allow_open_class = allow_open_class_from_options(options)
+        request = REFACTORINGS_BY_NAME[refactoring].request_from_protocol(whole_location, options)
     except ValueError as error:
         raise fail(str(error)) from error
-    request = RenameRequest(
-        location["file"], start, new_name, allowed_dynamic_accesses, allow_open_class, selection_pattern
-    )
     return BatchAction(line, refactoring, request)
 
 
@@ -303,7 +291,7 @@ class _Batch:
                 self.refused_alone_for_collision[index] = refusal
             self.rename_plans[index] = plan
             return
-        result = BATCH_REFACTORINGS[action.refactoring].run(request, self.snapshot)
+        result = REFACTORINGS_BY_NAME[action.refactoring].run(request, self.snapshot)
         if isinstance(result, Refused):
             self.refusals[index] = _Refusal(result.reasons)
             return
@@ -544,7 +532,7 @@ class _Batch:
         if request is None:
             self.refuse_after_earlier_edits(index, "the text at the location has been replaced.")
             return current
-        result = BATCH_REFACTORINGS[action.refactoring].run(request, current)
+        result = REFACTORINGS_BY_NAME[action.refactoring].run(request, current)
         if isinstance(result, Refused):
             reason = result.reasons[0]
             self.refuse_after_earlier_edits(index, f"{action.refactoring} refuses: [{reason.code}] {reason.message}")

@@ -41,6 +41,7 @@ from riktigrefactor.semantics import (
 from riktigrefactor.source_statements import is_fully_parenthesized, is_trivia, parent_map, statement_fills_its_lines, statement_start, string_continuation_lines
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor
 
 
 class Codes:
@@ -1451,3 +1452,12 @@ class Extraction:
 def extract_iife(request: ExtractIifeRequest, workspace: Workspace) -> Result:
     check_selection_pattern(request, workspace)
     return Extraction(request, workspace).extract()
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="extract-iife",
+    help="wrap a selection in an immediately-invoked function",
+    location_kind=OverRange("the selection"),
+    request_class=ExtractIifeRequest,
+    run=extract_iife,
+)

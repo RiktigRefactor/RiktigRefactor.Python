@@ -27,6 +27,7 @@ from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolK
 from riktigrefactor.source_statements import lines_of_statement, statement_fills_its_lines
 from riktigrefactor.verification import OffsetShifter, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor, required_name
 
 
 class ReplaceDuplicateFunctionCodes:
@@ -297,3 +298,21 @@ def _verify_result(
     del expected.body[old_file.tree.body.index(duplicate)]
     if ast.dump(Retarget().visit(expected)) != ast.dump(new_workspace.file(path).tree):
         raise RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "More than the calls and the duplicate changed.")
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="replace-duplicate-function",
+    help="call an identical function instead of the one at the cursor, and delete it",
+    location_kind=AtCursor(),
+    request_class=ReplaceDuplicateFunctionRequest,
+    run=replace_duplicate_function,
+    request_from_options=lambda location, options: ReplaceDuplicateFunctionRequest(
+        location.file, location.start, required_name(options, "keepName"), location.selection_pattern
+    ),
+    add_command_line_options=lambda command: command.add_argument(
+        "--keep", required=True, help="the name of the function to keep, in the same file"
+    ),
+    request_from_command_line=lambda location, arguments: ReplaceDuplicateFunctionRequest(
+        location.file, location.start, arguments.keep, location.selection_pattern
+    ),
+)

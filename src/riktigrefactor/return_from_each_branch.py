@@ -24,6 +24,7 @@ from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.source_statements import is_fully_parenthesized, lines_of_statement
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 class ReturnFromEachBranchCodes:
@@ -191,3 +192,12 @@ def _edits_turning_assignment_into_return(variable: LocalVariableAtCursor, assig
         edits.append(workspace.edit(file.path, value_start, value_start, "("))
         edits.append(workspace.edit(file.path, value_end, value_end, ")"))
     return edits
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="return-from-each-branch",
+    help="return the value from each branch instead of assigning a variable",
+    location_kind=AtCursor(),
+    request_class=ReturnFromEachBranchRequest,
+    run=return_from_each_branch,
+)

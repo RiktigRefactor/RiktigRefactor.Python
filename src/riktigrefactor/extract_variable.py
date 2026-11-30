@@ -26,6 +26,7 @@ from riktigrefactor.semantics import (
 from riktigrefactor.source_statements import is_fully_parenthesized, newline_of, parent_map
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor, required_name
 
 
 class ExtractVariableCodes:
@@ -627,3 +628,19 @@ def _check_new_bindings(
         raise failed("The new variable is not one local of the function, written and then read.")
     if len(after.occurrences_of(new_symbol)) != 2 or read[0].alternatives:
         raise failed("The new variable is used somewhere else too.")
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="extract-variable",
+    help="assign an expression to a new variable just before its statement",
+    location_kind=OverRange("the expression"),
+    request_class=ExtractVariableRequest,
+    run=extract_variable,
+    request_from_options=lambda location, options: ExtractVariableRequest(
+        location.file, location.start, location.end, required_name(options, "newName"), location.selection_pattern
+    ),
+    add_command_line_options=lambda command: command.add_argument("--new-name", required=True),
+    request_from_command_line=lambda location, arguments: ExtractVariableRequest(
+        location.file, location.start, location.end, arguments.new_name, location.selection_pattern
+    ),
+)

@@ -3,6 +3,7 @@
 See docs/extract-constant.md.
 """
 
+import argparse
 import ast
 import builtins
 import io
@@ -20,6 +21,7 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
     returning_refusals,
+    locations_from_json,
 )
 from riktigrefactor.selection_pattern import check_location_pattern
 from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind, analyze_workspace
@@ -33,6 +35,7 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor, parse_range, required_name
 
 
 class ExtractConstantCodes:
@@ -478,3 +481,39 @@ def _span_after_edits(file: SourceFile, edits: list[TextEdit], replacement: Text
         if edit_end <= start and edit is not replacement:
             shift += len(edit.new_text) - (edit_end - edit_start)
     return start + shift, start + shift + len(replacement.new_text)
+
+
+def _add_constant_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--name", required=True, help="the name of the new constant")
+    command.add_argument(
+        "--also",
+        action="append",
+        metavar="RANGE",
+        help="another literal in the same file, written the same, to replace with the constant; may be repeated",
+    )
+
+
+def _constant_request_from_command_line(location: Location, arguments: argparse.Namespace) -> ExtractConstantRequest:
+    also = tuple(Location(location.file, *parse_range(text)) for text in arguments.also or ())
+    return ExtractConstantRequest(
+        location.file, location.start, location.end, arguments.name, also, location.selection_pattern
+    )
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="extract-constant",
+    help="move a literal to a new module-level constant, and use its name in its place",
+    location_kind=OverRange("the literal"),
+    request_class=ExtractConstantRequest,
+    run=extract_constant,
+    request_from_options=lambda location, options: ExtractConstantRequest(
+        location.file,
+        location.start,
+        location.end,
+        required_name(options, "name"),
+        locations_from_json(options.get("additionalOccurrences", [])),
+        location.selection_pattern,
+    ),
+    add_command_line_options=_add_constant_options,
+    request_from_command_line=_constant_request_from_command_line,
+)

@@ -16,6 +16,7 @@ from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import OccurrenceRole
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 class RemoveDeadAssignmentCodes:
@@ -70,3 +71,12 @@ def _is_parameter_that_stays_bound(variable: LocalVariableAtCursor, name: ast.Na
     symbol = module.occurrences_of_node(name)[0].symbol
     roles = {occurrence.role for occurrence in bindings.occurrences_of(symbol)}
     return OccurrenceRole.PARAMETER in roles and OccurrenceRole.DELETE not in roles
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="remove-dead-assignment",
+    help="delete an assignment to a variable that is never read",
+    location_kind=AtCursor(),
+    request_class=RemoveDeadAssignmentRequest,
+    run=remove_dead_assignment,
+)

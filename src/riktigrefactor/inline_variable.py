@@ -18,6 +18,7 @@ from riktigrefactor.semantics import Occurrence, OccurrenceRole
 from riktigrefactor.source_statements import is_fully_parenthesized
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 class InlineVariableCodes:
@@ -157,3 +158,12 @@ def _value_text_for(
     if (is_atom and not spans_lines and not (is_number and is_attribute_base)) or is_fully_parenthesized(text):
         return text
     return f"({text})"
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="inline-variable",
+    help="replace a variable that is assigned once with its value",
+    location_kind=AtCursor(),
+    request_class=InlineVariableRequest,
+    run=inline_variable,
+)

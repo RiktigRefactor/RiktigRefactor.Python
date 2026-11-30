@@ -4,16 +4,16 @@ import json
 import pytest
 
 from riktigrefactor.batch import parse_actions, run_batch
-from riktigrefactor.batch_refactorings import BATCH_REFACTORINGS
 from riktigrefactor.cli import build_argument_parser
+from riktigrefactor.refactorings import REFACTORINGS
 from riktigrefactor.workspace import Workspace
 
 
-def test_batch_accepts_every_refactoring_of_the_command_line():
+def test_the_command_line_has_a_subcommand_for_every_refactoring_and_no_other():
     subparsers = next(
         action for action in build_argument_parser()._actions if isinstance(action, argparse._SubParsersAction)
     )
-    assert set(subparsers.choices) - {"batch", "skill"} == {"rename", *BATCH_REFACTORINGS}
+    assert list(subparsers.choices) == [*(refactoring.name for refactoring in REFACTORINGS), "batch", "skill"]
 
 
 def request(refactoring, start, end=None, **options):

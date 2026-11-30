@@ -10,12 +10,14 @@ See docs/rename.md. The steps follow the specification's algorithm:
   4. Edit every occurrence (and the matching strings of `__all__`), then run the re-binding check.
 """
 
+import argparse
 import ast
 import keyword
 import re
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
+from typing import Any
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access, suggestion_to_allow
 from riktigrefactor.instance_attributes import (
@@ -34,6 +36,9 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
     returning_refusals,
+    ALL_DYNAMIC_ACCESSES,
+    allow_open_class_from_options,
+    allowed_dynamic_accesses_from_options,
 )
 from riktigrefactor.rename_codes import DYNAMIC_ACCESS_WARNING, STRING_MATCHES_NAME_WARNING, RenameRefusalCodes
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -49,6 +54,7 @@ from riktigrefactor.semantics import (
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 _BINDING_CHANGED_MARKERS = (" binds to ", "would be the same symbol", "do not bind to the same symbols")
@@ -840,3 +846,67 @@ def _string_warnings(
 
 def symbol_file(context: AnalyzedWorkspace, symbol: Symbol) -> str:
     return context.bindings.modules[symbol.module].file.path
+
+
+def _command_line_flag(access: DynamicAccess) -> str:
+    return "--" + re.sub("([A-Z])", r"-\1", access.value).lower()
+
+
+def _add_rename_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--new-name", required=True)
+    command.add_argument(
+        "--allow-dynamic-access",
+        action="store_true",
+        help="rename even if eval, getattr, locals(), or the like may use the name by its spelling; this can change behavior",
+    )
+    for access in DynamicAccess:
+        command.add_argument(
+            _command_line_flag(access),
+            action="append_const",
+            const=access,
+            dest="allowed_dynamic_accesses",
+            help=f"the part of --allow-dynamic-access that the protocol calls {access.value}",
+        )
+    command.add_argument(
+        "--allow-open-class",
+        action="store_true",
+        help="rename self.name even if the class is used other than by calling it; this can change behavior",
+    )
+
+
+def _rename_request_from_command_line(location: Location, arguments: argparse.Namespace) -> RenameRequest:
+    if arguments.allow_dynamic_access:
+        allowed_dynamic_accesses = ALL_DYNAMIC_ACCESSES
+    else:
+        allowed_dynamic_accesses = frozenset(arguments.allowed_dynamic_accesses or ())
+    return RenameRequest(
+        location.file,
+        location.start,
+        arguments.new_name,
+        allowed_dynamic_accesses,
+        arguments.allow_open_class,
+        location.selection_pattern,
+    )
+
+
+def _rename_request_from_options(location: Location, options: dict[str, Any]) -> RenameRequest:
+    new_name = options.get("newName")
+    if not isinstance(new_name, str):
+        raise ValueError("a rename needs the option \"newName\".")
+    allowed_dynamic_accesses = allowed_dynamic_accesses_from_options(options)
+    allow_open_class = allow_open_class_from_options(options)
+    return RenameRequest(
+        location.file, location.start, new_name, allowed_dynamic_accesses, allow_open_class, location.selection_pattern
+    )
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="rename",
+    help="rename a symbol and its references",
+    location_kind=AtCursor(),
+    request_class=RenameRequest,
+    run=rename,
+    request_from_options=_rename_request_from_options,
+    add_command_line_options=_add_rename_options,
+    request_from_command_line=_rename_request_from_command_line,
+)

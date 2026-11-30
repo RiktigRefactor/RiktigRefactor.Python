@@ -11,6 +11,7 @@ from riktigrefactor.protocol import ExtractGeneratorRequest, RefusalError, Resul
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import SymbolKind
 from riktigrefactor.workspace import Workspace
+from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor
 
 
 class ExtractGeneratorCodes:
@@ -113,3 +114,12 @@ def extract_generator(request: ExtractGeneratorRequest, workspace: Workspace) ->
     extraction = _GeneratorExtraction(request, workspace)
     extraction.check_generator_preconditions()
     return extraction.extract()
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="extract-generator",
+    help="move statements that yield into a nested generator",
+    location_kind=OverRange("the statements"),
+    request_class=ExtractGeneratorRequest,
+    run=extract_generator,
+)

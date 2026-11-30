@@ -29,6 +29,7 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 class MoveToModuleLevelCodes:
@@ -273,3 +274,12 @@ def _verify_moved_function(new_workspace: Workspace, path: str, function: ast.st
     ]
     if len(moved) != 1 or ast.dump(moved[0]) != ast.dump(function):
         raise _refuse(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The moved function changed.")
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="move-to-module-level",
+    help="move a nested function that captures nothing to module level",
+    location_kind=AtCursor(),
+    request_class=MoveToModuleLevelRequest,
+    run=move_to_module_level,
+)

@@ -27,6 +27,7 @@ from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind, WorkspaceBindings, analyze_workspace
 from riktigrefactor.source_statements import lines_of_statement, newline_of, statement_fills_its_lines, statement_start
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor, required_name
 
 
 class MoveToModuleCodes:
@@ -432,3 +433,21 @@ def _modules_named_by(file: SourceFile, node: ast.AST) -> list[str]:
             base = base.rpartition(".")[0]
         module = ".".join(part for part in (base, node.module) if part)
     return [module, *(f"{module}.{alias.name}" for alias in node.names)]
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="move-to-module",
+    help="move a module-level function to another module",
+    location_kind=AtCursor(),
+    request_class=MoveToModuleRequest,
+    run=move_to_module,
+    request_from_options=lambda location, options: MoveToModuleRequest(
+        location.file, location.start, required_name(options, "target"), location.selection_pattern
+    ),
+    add_command_line_options=lambda command: command.add_argument(
+        "--target", required=True, help="the dotted name of the module to move it to"
+    ),
+    request_from_command_line=lambda location, arguments: MoveToModuleRequest(
+        location.file, location.start, arguments.target, location.selection_pattern
+    ),
+)

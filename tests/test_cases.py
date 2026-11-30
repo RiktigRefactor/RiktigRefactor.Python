@@ -41,52 +41,8 @@ from naive import (
 from program_runner import run_program
 from riktigrefactor import markers
 from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
-from riktigrefactor.convert_to_instance_method import convert_to_instance_method
-from riktigrefactor.extract_constant import extract_constant
-from riktigrefactor.extract_generator import extract_generator
-from riktigrefactor.extract_iife import extract_iife
-from riktigrefactor.extract_object_from_arguments import extract_object_from_arguments
-from riktigrefactor.extract_variable import extract_variable
-from riktigrefactor.inline_function import inline_function
-from riktigrefactor.inline_variable import inline_variable
-from riktigrefactor.move_to_module import move_to_module
-from riktigrefactor.move_to_module_level import move_to_module_level
-from riktigrefactor.protocol import (
-    ConvertToInstanceMethodRequest,
-    ExtractConstantRequest,
-    ExtractGeneratorRequest,
-    ExtractIifeRequest,
-    ExtractObjectFromArgumentsRequest,
-    ExtractVariableRequest,
-    InlineFunctionRequest,
-    InlineVariableRequest,
-    MoveToModuleLevelRequest,
-    MoveToModuleRequest,
-    Refused,
-    RemoveDeadAssignmentRequest,
-    RemoveUnusedImportRequest,
-    IntroduceGuardClauseRequest,
-    RenameRequest,
-    ReplaceDuplicateFunctionRequest,
-    ReplaceParameterWithValueRequest,
-    Result,
-    ReturnFromEachBranchRequest,
-    Success,
-    UnrollLoopRequest,
-    allow_open_class_from_options,
-    allowed_dynamic_accesses_from_options,
-    inline_function_options_from,
-    locations_from_json,
-    parameter_object_options_from,
-)
-from riktigrefactor.remove_dead_assignment import remove_dead_assignment
-from riktigrefactor.remove_unused_import import remove_unused_import
-from riktigrefactor.introduce_guard_clause import introduce_guard_clause
-from riktigrefactor.rename import rename
-from riktigrefactor.replace_duplicate_function import replace_duplicate_function
-from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
-from riktigrefactor.return_from_each_branch import return_from_each_branch
-from riktigrefactor.unroll_loop import unroll_loop
+from riktigrefactor.protocol import Location, Refused, Result, Success
+from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
 from riktigrefactor.workspace import Workspace
 
 CASES_ROOT = Path(__file__).parent / "cases"
@@ -101,116 +57,45 @@ class RefactoringUnderTest:
     naive: Callable[[Workspace, Any], dict[str, str]]
 
 
-REFACTORINGS = {
-    "rename": RefactoringUnderTest(
-        lambda file, selection, options: RenameRequest(
-            file,
-            selection.start,
-            options["newName"],
-            allowed_dynamic_accesses_from_options(options),
-            allow_open_class_from_options(options),
-        ),
-        rename,
-        naive_rename,
-    ),
-    "extract-iife": RefactoringUnderTest(
-        lambda file, selection, options: ExtractIifeRequest(file, selection.start, selection.end),
-        extract_iife,
-        naive_extract_iife,
-    ),
-    "extract-generator": RefactoringUnderTest(
-        lambda file, selection, options: ExtractGeneratorRequest(file, selection.start, selection.end),
-        extract_generator,
-        naive_extract_generator,
-    ),
-    "extract-object-from-arguments": RefactoringUnderTest(
-        lambda file, selection, options: ExtractObjectFromArgumentsRequest(
-            file, selection.start, *parameter_object_options_from(options)
-        ),
-        extract_object_from_arguments,
-        naive_extract_object_from_arguments,
-    ),
-    "extract-variable": RefactoringUnderTest(
-        lambda file, selection, options: ExtractVariableRequest(file, selection.start, selection.end, options["newName"]),
-        extract_variable,
-        naive_extract_variable,
-    ),
-    "move-to-module-level": RefactoringUnderTest(
-        lambda file, selection, options: MoveToModuleLevelRequest(file, selection.start),
-        move_to_module_level,
-        naive_move_to_module_level,
-    ),
-    "remove-dead-assignment": RefactoringUnderTest(
-        lambda file, selection, options: RemoveDeadAssignmentRequest(file, selection.start),
-        remove_dead_assignment,
-        naive_remove_dead_assignment,
-    ),
-    "inline-variable": RefactoringUnderTest(
-        lambda file, selection, options: InlineVariableRequest(file, selection.start),
-        inline_variable,
-        naive_inline_variable,
-    ),
-    "return-from-each-branch": RefactoringUnderTest(
-        lambda file, selection, options: ReturnFromEachBranchRequest(file, selection.start),
-        return_from_each_branch,
-        naive_return_from_each_branch,
-    ),
-    "replace-parameter-with-value": RefactoringUnderTest(
-        lambda file, selection, options: ReplaceParameterWithValueRequest(file, selection.start),
-        replace_parameter_with_value,
-        naive_replace_parameter_with_value,
-    ),
-    "remove-unused-import": RefactoringUnderTest(
-        lambda file, selection, options: RemoveUnusedImportRequest(file, selection.start),
-        remove_unused_import,
-        naive_remove_unused_import,
-    ),
-    "introduce-guard-clause": RefactoringUnderTest(
-        lambda file, selection, options: IntroduceGuardClauseRequest(file, selection.start),
-        introduce_guard_clause,
-        naive_introduce_guard_clause,
-    ),
-    "replace-duplicate-function": RefactoringUnderTest(
-        lambda file, selection, options: ReplaceDuplicateFunctionRequest(file, selection.start, options["keepName"]),
-        replace_duplicate_function,
-        naive_replace_duplicate_function,
-    ),
-    "move-to-module": RefactoringUnderTest(
-        lambda file, selection, options: MoveToModuleRequest(file, selection.start, options["target"]),
-        move_to_module,
-        naive_move_to_module,
-    ),
-    "unroll-loop": RefactoringUnderTest(
-        lambda file, selection, options: UnrollLoopRequest(file, selection.start),
-        unroll_loop,
-        naive_unroll_loop,
-    ),
-    "convert-to-instance-method": RefactoringUnderTest(
-        lambda file, selection, options: ConvertToInstanceMethodRequest(
-            file, selection.start, options["receiver"], allow_open_class_from_options(options)
-        ),
-        convert_to_instance_method,
-        naive_convert_to_instance_method,
-    ),
-    "extract-constant": RefactoringUnderTest(
-        lambda file, selection, options: ExtractConstantRequest(
-            file,
-            selection.start,
-            selection.end,
-            options["name"],
-            locations_from_json(options.get("additionalOccurrences", [])),
-        ),
-        extract_constant,
-        naive_extract_constant,
-    ),
-    "inline-function": RefactoringUnderTest(
-        lambda file, selection, options: InlineFunctionRequest(
-            file, selection.start, *inline_function_options_from(options)
-        ),
-        inline_function,
-        naive_inline_function,
-    ),
+NAIVE_IMPLEMENTATIONS: dict[str, Callable[[Workspace, Any], dict[str, str]]] = {
+    "rename": naive_rename,
+    "extract-iife": naive_extract_iife,
+    "extract-generator": naive_extract_generator,
+    "extract-object-from-arguments": naive_extract_object_from_arguments,
+    "extract-variable": naive_extract_variable,
+    "move-to-module-level": naive_move_to_module_level,
+    "remove-dead-assignment": naive_remove_dead_assignment,
+    "inline-variable": naive_inline_variable,
+    "return-from-each-branch": naive_return_from_each_branch,
+    "replace-parameter-with-value": naive_replace_parameter_with_value,
+    "remove-unused-import": naive_remove_unused_import,
+    "introduce-guard-clause": naive_introduce_guard_clause,
+    "replace-duplicate-function": naive_replace_duplicate_function,
+    "move-to-module": naive_move_to_module,
+    "unroll-loop": naive_unroll_loop,
+    "convert-to-instance-method": naive_convert_to_instance_method,
+    "extract-constant": naive_extract_constant,
+    "inline-function": naive_inline_function,
 }
+
+
+def _under_test(name: str) -> RefactoringUnderTest:
+    refactoring = REFACTORINGS_BY_NAME[name]
+    return RefactoringUnderTest(
+        lambda file, selection, options: refactoring.request_from_protocol(
+            Location(file, selection.start, selection.end), options
+        ),
+        refactoring.run,
+        NAIVE_IMPLEMENTATIONS[name],
+    )
+
+
+REFACTORINGS = {name: _under_test(name) for name in REFACTORINGS_BY_NAME if name in NAIVE_IMPLEMENTATIONS}
+
+
+def test_every_refactoring_has_a_naive_implementation_and_test_cases() -> None:
+    assert set(NAIVE_IMPLEMENTATIONS) == set(REFACTORINGS_BY_NAME)
+    assert {name for name in REFACTORINGS_BY_NAME if not (CASES_ROOT / name).is_dir()} == set()
 
 
 def discover_cases() -> list[Path]:

@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -11,6 +12,10 @@ from riktigrefactor.protocol import Position, Refused, Success, TextEdit
 def project(tmp_path):
     (tmp_path / "app.py").write_text("count = 1\nprint(count)\n", encoding="utf-8", newline="")
     return tmp_path
+
+
+def replace_rename_with(monkeypatch, run):
+    monkeypatch.setitem(cli.REFACTORINGS_BY_NAME, "rename", replace(cli.REFACTORINGS_BY_NAME["rename"], run=run))
 
 
 def fake_rename(edits):
@@ -86,7 +91,7 @@ def test_preview_prints_a_diff_and_apply_writes(project, capsys, monkeypatch):
         TextEdit("app.py", Position(1, 1), Position(1, 6), "total"),
         TextEdit("app.py", Position(2, 7), Position(2, 12), "total"),
     ]
-    monkeypatch.setattr(cli, "rename", fake_rename(edits))
+    replace_rename_with(monkeypatch, fake_rename(edits))
     arguments = ["rename", "--workspace", str(project), "--file", "app.py", "--at", "1:1", "--new-name", "total"]
     assert cli.main(arguments) == cli.EXIT_SUCCESS
     preview = capsys.readouterr().out
@@ -97,7 +102,7 @@ def test_preview_prints_a_diff_and_apply_writes(project, capsys, monkeypatch):
 
 def test_markers_in_the_file_select_instead_of_at(project, capsys, monkeypatch):
     (project / "app.py").write_text("count = 1\nprint(count)  # |count\n", encoding="utf-8", newline="")
-    monkeypatch.setattr(cli, "rename", fake_rename([]))
+    replace_rename_with(monkeypatch, fake_rename([]))
     assert cli.main(["rename", "--workspace", str(project), "--new-name", "total"]) == cli.EXIT_SUCCESS
     assert fake_rename.request.file == "app.py"
     assert fake_rename.request.position == Position(2, 7)

@@ -24,6 +24,7 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 class IntroduceGuardClauseCodes:
@@ -234,3 +235,12 @@ def _verify_syntax_tree(old: SourceFile, new: SourceFile, statement: ast.If, rep
     expected = Restructure().visit(copy.deepcopy(old.tree))
     if ast.dump(expected) != ast.dump(new.tree):
         raise RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The restructured statements are not as intended.")
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="introduce-guard-clause",
+    help="un-nest an if by leaving early",
+    location_kind=AtCursor(),
+    request_class=IntroduceGuardClauseRequest,
+    run=introduce_guard_clause,
+)

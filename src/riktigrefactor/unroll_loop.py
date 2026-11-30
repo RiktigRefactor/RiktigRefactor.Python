@@ -29,6 +29,7 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 class UnrollLoopCodes:
@@ -425,3 +426,12 @@ def _verify_unrolled_statements(
     expected.extend(old_block[position + 1 :])
     if [ast.dump(s) for s in new_block] != [ast.dump(s) for s in expected]:
         raise failed("the statements that replace it are not the body once per value.")
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="unroll-loop",
+    help="replace a small for loop over literal values with a copy of its body per value",
+    location_kind=AtCursor(),
+    request_class=UnrollLoopRequest,
+    run=unroll_loop,
+)

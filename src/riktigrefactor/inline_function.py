@@ -4,6 +4,7 @@ The arguments are assigned to the parameters, which become locals of the caller,
 the call's statement was, and the returned expression takes the call's place. See docs/inline-function.md.
 """
 
+import argparse
 import ast
 import copy
 import io
@@ -23,6 +24,7 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
     returning_refusals,
+    inline_function_options_from,
 )
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
@@ -45,6 +47,7 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import OffsetShifter, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor, UsageError
 
 
 class InlineFunctionCodes:
@@ -1281,3 +1284,40 @@ def _head_dump(statement: ast.stmt) -> str:
     if isinstance(statement, ast.For):
         return "For " + ast.dump(statement.target) + ast.dump(statement.iter)
     return ast.dump(statement)
+
+
+def _add_inline_function_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--inline-all", action="store_true", help="inline every call of the function and delete its def")
+    command.add_argument(
+        "--new-local-name",
+        action="append",
+        default=[],
+        metavar="OLD=NEW",
+        help="the name in the caller of a parameter or local of the function (repeatable)",
+    )
+
+
+def _inline_function_request_from_command_line(location: Location, arguments: argparse.Namespace) -> InlineFunctionRequest:
+    new_local_names = {}
+    for pair in arguments.new_local_name:
+        old, separator, new = pair.partition("=")
+        if not separator:
+            raise UsageError(f"{pair!r} is not OLD=NEW.")
+        new_local_names[old] = new
+    return InlineFunctionRequest(
+        location.file, location.start, arguments.inline_all, new_local_names, location.selection_pattern
+    )
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="inline-function",
+    help="replace a call of a function with its body",
+    location_kind=AtCursor(),
+    request_class=InlineFunctionRequest,
+    run=inline_function,
+    request_from_options=lambda location, options: InlineFunctionRequest(
+        location.file, location.start, *inline_function_options_from(options), location.selection_pattern
+    ),
+    add_command_line_options=_add_inline_function_options,
+    request_from_command_line=_inline_function_request_from_command_line,
+)

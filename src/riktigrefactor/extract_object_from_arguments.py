@@ -3,6 +3,7 @@
 The specification's refactorings/extract-object-from-arguments.md, narrowed; see docs/extract-object-from-arguments.md.
 """
 
+import argparse
 import ast
 import builtins
 import copy
@@ -26,12 +27,14 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
     returning_refusals,
+    parameter_object_options_from,
 )
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind, analyze_workspace
 from riktigrefactor.source_statements import newline_of, statement_fills_its_lines
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 class ExtractObjectFromArgumentsCodes:
@@ -449,3 +452,30 @@ def _name_at(positional_names: list[str], index: int) -> str | None:
     if index < len(positional_names):
         return positional_names[index]
     return None
+
+
+def _add_parameter_object_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--parameter", action="append", required=True, help="a parameter to group (repeatable)")
+    command.add_argument("--type-name", required=True)
+    command.add_argument("--parameter-name")
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="extract-object-from-arguments",
+    help="group parameters of a function into a new frozen dataclass",
+    location_kind=AtCursor(),
+    request_class=ExtractObjectFromArgumentsRequest,
+    run=extract_object_from_arguments,
+    request_from_options=lambda location, options: ExtractObjectFromArgumentsRequest(
+        location.file, location.start, *parameter_object_options_from(options), location.selection_pattern
+    ),
+    add_command_line_options=_add_parameter_object_options,
+    request_from_command_line=lambda location, arguments: ExtractObjectFromArgumentsRequest(
+        location.file,
+        location.start,
+        tuple(arguments.parameter),
+        arguments.type_name,
+        arguments.parameter_name,
+        location.selection_pattern,
+    ),
+)

@@ -25,6 +25,7 @@ from riktigrefactor.semantics import OccurrenceRole, Symbol, analyze_workspace
 from riktigrefactor.source_statements import lines_of_statement, statement_fills_its_lines
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 _STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS = frozenset(
     """
@@ -283,3 +284,12 @@ def _verify_only_the_alias_is_gone(old: SourceFile, new: SourceFile, statement: 
         del expected.body[index].names[statement.names.index(alias)]
     if ast.dump(expected) != ast.dump(new.tree):
         raise RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "More than the import changed.")
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="remove-unused-import",
+    help="delete an import of a name that nothing uses",
+    location_kind=AtCursor(),
+    request_class=RemoveUnusedImportRequest,
+    run=remove_unused_import,
+)

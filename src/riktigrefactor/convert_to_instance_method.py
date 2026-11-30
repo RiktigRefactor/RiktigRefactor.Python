@@ -5,6 +5,7 @@ receiver as its first parameter: `f(self, a)` in a method of `C` becomes `self.f
 `C`'s body.
 """
 
+import argparse
 import ast
 import copy
 import io
@@ -25,6 +26,7 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
     returning_refusals,
+    allow_open_class_from_options,
 )
 from riktigrefactor.rename_codes import OPEN_CLASS_WARNING
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -38,6 +40,7 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor, required_name
 
 
 class ConvertToInstanceMethodCodes:
@@ -500,3 +503,32 @@ def _verify_new_tree(
         copied_call.args = copied_call.args[1:]
     if ast.dump(expected) != ast.dump(new_file.tree):
         raise _refuse(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The converted program is not the expected one.")
+
+
+def _add_convert_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--receiver", required=True, help="the parameter that becomes the receiver")
+    command.add_argument(
+        "--allow-open-class",
+        action="store_true",
+        help="convert even if the class is used other than by calling it; this can change behavior",
+    )
+
+
+DESCRIPTOR = RefactoringDescriptor(
+    name="convert-to-instance-method",
+    help="make a module-level function a method of the class whose self its calls pass",
+    location_kind=AtCursor(),
+    request_class=ConvertToInstanceMethodRequest,
+    run=convert_to_instance_method,
+    request_from_options=lambda location, options: ConvertToInstanceMethodRequest(
+        location.file,
+        location.start,
+        required_name(options, "receiver"),
+        allow_open_class_from_options(options),
+        location.selection_pattern,
+    ),
+    add_command_line_options=_add_convert_options,
+    request_from_command_line=lambda location, arguments: ConvertToInstanceMethodRequest(
+        location.file, location.start, arguments.receiver, arguments.allow_open_class, location.selection_pattern
+    ),
+)
