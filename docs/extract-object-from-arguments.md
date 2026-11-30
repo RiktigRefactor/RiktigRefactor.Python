@@ -35,9 +35,12 @@ print(quote("a", QuoteLine(2, 3)))
 The parameter name defaults to the type name in snake case.
 A parameter's annotation becomes the field's annotation.
 
+Another file may call the function too.
+Its `from ... import quote` also imports `QuoteLine`, which binds both names at once, so the module runs nothing new; a call `pricing.quote(...)`, where `pricing` is bound only by an import of the module, builds `pricing.QuoteLine(...)`.
+
 ## Narrower than the specification
 
-- Only module-level functions, with every call in the same file, so no file needs a new import.
+- Only module-level functions, called by a name that a `from` import or the function's own module binds, or as `m.function(...)` with `m` bound only by an import of the module, so no file needs an import of a module it does not already import.
 - The grouped parameters are adjacent in the signature, and their arguments are adjacent in every call, so nothing is evaluated in another order.
 - A body that assigns a grouped parameter is refused rather than given a local copy.
 

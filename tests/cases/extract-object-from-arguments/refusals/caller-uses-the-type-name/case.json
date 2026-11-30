@@ -1,0 +1,14 @@
+{
+  "refuse": "name-already-used",
+  "options": {
+    "parameters": [
+      "price",
+      "qty"
+    ],
+    "typeName": "QuoteLine"
+  },
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §7.11 The import statement"
+  ]
+}

@@ -55,10 +55,24 @@ _ANNOTATIONS_THAT_DATACLASS_TREATS_SPECIALLY = re.compile(r"ClassVar|InitVar|KW_
 
 @dataclass
 class _Call:
+    file: SourceFile
     node: ast.Call
     first_grouped: ast.expr | ast.keyword
     last_grouped: ast.expr | ast.keyword
     passes_a_keyword: bool
+    module_qualifier: str | None
+    """The text of `m` when the call is `m.function(...)`, so the new type is `m.TypeName`."""
+
+
+@dataclass
+class _ImportToExtend:
+    """A `from m import function` (or of a module that re-exports it) that is to import the new type too."""
+
+    file: SourceFile
+    statement: ast.ImportFrom
+    function_name: str
+    """The name the statement binds the function to."""
+    new_symbol: Symbol
 
 
 @returning_refusals
@@ -224,22 +238,31 @@ class _Grouping:
         start, end = self.file.start_offset(self.function), self.file.end_offset(self.function)
         positional = [p.arg for p in [*self.function.args.posonlyargs, *self.function.args.args]]
         calls = []
+        self.imports_to_extend: list[_ImportToExtend] = []
         for occurrence in self.bindings.occurrences:
             candidates = (occurrence.symbol, *occurrence.alternatives)
             if not any(self.symbol in self.bindings.alias_chain(c) for c in candidates) or occurrence.node is self.function:
                 continue
-            if occurrence.file != self.file.path:
-                raise not_convertible(f"{occurrence.file} uses the function; only calls in its own file are supported.")
-            node = self.context.parents.of(self.file, occurrence.node)
+            file = self.context.file(occurrence.file)
+            if isinstance(occurrence.node, ast.alias) and not occurrence.alternatives:
+                if occurrence.role is OccurrenceRole.IMPORT_SOURCE_NAME:
+                    self._extend_import(file, occurrence)
+                    continue
+                if occurrence.role is OccurrenceRole.IMPORT_BINDING:
+                    continue
+            node = self.context.parents.of(file, occurrence.node)
             if not (isinstance(node, ast.Call) and node.func is occurrence.node) or occurrence.alternatives:
-                raise not_convertible("The function is used other than by calling it.")
-            if start <= occurrence.start_offset < end:
+                raise not_convertible(f"{file.path} uses the function other than by calling it.")
+            if file is self.file and start <= occurrence.start_offset < end:
                 raise not_convertible("The function calls itself.")
+            module_qualifier = None
+            if isinstance(occurrence.node, ast.Attribute):
+                module_qualifier = self._module_qualifier(file, occurrence.node.value)
             if any(isinstance(a, ast.Starred) for a in node.args) or any(k.arg is None for k in node.keywords):
                 raise not_convertible("A call unpacks arguments.")
             if not self._binds_to_the_parameters(node):
                 raise not_convertible("A call does not match the parameters, so it raises.")
-            written = sorted([*node.args, *node.keywords], key=self.file.start_offset)
+            written = sorted([*node.args, *node.keywords], key=file.start_offset)
             grouped_at = [
                 index
                 for index, argument in enumerate(written)
@@ -252,12 +275,51 @@ class _Grouping:
                 raise not_convertible("A call writes other arguments between the grouped ones, which would reorder them.")
             grouped = [written[i] for i in grouped_at]
             passes_a_keyword = any(isinstance(argument, ast.keyword) for argument in grouped)
-            calls.append(_Call(node, grouped[0], grouped[-1], passes_a_keyword))
+            calls.append(_Call(file, node, grouped[0], grouped[-1], passes_a_keyword, module_qualifier))
         for first in calls:
             for second in calls:
                 if first is not second and any(inner is second.node for inner in ast.walk(first.node)):
                     raise not_convertible("One call of the function is inside another.")
         return calls
+
+    def _extend_import(self, file: SourceFile, occurrence: Occurrence) -> None:
+        """Plans adding the new type to a `from ... import function`: the statement binds both at once, so wherever
+        the function is bound by it, the type is too."""
+        statement = self.context.parents.of(file, occurrence.node)
+        module = self.bindings.module_of_file(file.path)
+        bound = [o for o in module.occurrences_of_node(occurrence.node) if o.role is OccurrenceRole.IMPORT_BINDING]
+        if not isinstance(statement, ast.ImportFrom) or len(bound) != 1:
+            raise self.refuse(
+                ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE, f"{file.path} imports the function in a way that is not supported."
+            )
+        if any(o.source_name == self.type_name for o in self.bindings.occurrences_in_file(file.path)):
+            raise self.refuse(ExtractObjectFromArgumentsCodes.NAME_ALREADY_USED, f"{file.path} already uses {self.type_name}.")
+        if any(extended.statement is statement for extended in self.imports_to_extend):
+            raise self.refuse(
+                ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE, f"{file.path} imports the function twice in one statement."
+            )
+        self.imports_to_extend.append(
+            _ImportToExtend(file, statement, bound[0].source_name, bound[0].symbol.with_name(self.type_name))
+        )
+
+    def _module_qualifier(self, file: SourceFile, expression: ast.expr) -> str:
+        """The text of `m` in a call `m.function(...)`, when `m` is a name bound only by an import of the module."""
+        module = self.bindings.module_of_file(file.path)
+        if isinstance(expression, ast.Name):
+            for occurrence in module.occurrences_of_node(expression):
+                chain = self.bindings.alias_chain(occurrence.symbol)
+                bindings = self.bindings.binding_occurrences_of(occurrence.symbol)
+                if (
+                    not occurrence.alternatives
+                    and chain[-1] == Symbol(SymbolKind.MODULE, self.file.module_key, (), "")
+                    and len(bindings) == 1
+                    and bindings[0].role is OccurrenceRole.IMPORT_BINDING
+                ):
+                    return expression.id
+        raise self.refuse(
+            ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
+            f"{file.path} calls the function through an expression other than a name bound only by an import of its module.",
+        )
 
     def _binds_to_the_parameters(self, call: ast.Call) -> bool:
         arguments = self.function.args
@@ -285,26 +347,34 @@ class _Grouping:
         return True
 
     def _check_dynamic_access(self) -> None:
-        for name in (self.symbol.name, self.type_name):
-            for other, statement in imports_that_may_reach_by_another_module_name(self.workspace, self.file, name):
-                raise RefusalError(
-                    RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
-                    f"This import may reach {name} of {self.file.path} by a shorter module name, as when a directory "
-                    "above it is an import root, which Extract object from arguments cannot follow.",
-                    other.location_of_node(statement),
+        names_each_file_gains = [(self.file, self.symbol.name)] + [
+            (extended.file, extended.function_name) for extended in self.imports_to_extend
+        ]
+        for file, function_name in names_each_file_gains:
+            if f"{file.module_name}.{self.type_name}" in self.workspace.modules:
+                raise self.refuse(
+                    ExtractObjectFromArgumentsCodes.NAME_ALREADY_USED, f"{self.type_name} is a submodule of {file.module_name}."
                 )
+            for name in (function_name, self.type_name):
+                for other, statement in imports_that_may_reach_by_another_module_name(self.workspace, file, name):
+                    raise RefusalError(
+                        RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
+                        f"This import may reach {name} of {file.path} by a shorter module name, as when a directory "
+                        "above it is an import root, which Extract object from arguments cannot follow.",
+                        other.location_of_node(statement),
+                    )
         new_symbol = Symbol(SymbolKind.BINDING, self.file.module_key, (), self.type_name)
-        for symbol in (self.symbol, new_symbol, *self._parameter_symbols()):
+        new_symbols_elsewhere = [extended.new_symbol for extended in self.imports_to_extend]
+        for symbol in (self.symbol, new_symbol, *new_symbols_elsewhere, *self._parameter_symbols()):
             for _, description, where in find_dynamic_access(self.context, [symbol]):
                 raise RefusalError(
                     ExtractObjectFromArgumentsCodes.DYNAMIC_ACCESS_POSSIBLE,
                     f"{description} may use {symbol.name} by its spelling.",
                     where,
                 )
-        for description, where in find_uses_of_the_spelling_outside_the_binding_model(self.context, self.symbol.name):
-            raise RefusalError(
-                ExtractObjectFromArgumentsCodes.DYNAMIC_ACCESS_POSSIBLE, f"{description} may mean {self.symbol.name}.", where
-            )
+        for name in (self.symbol.name, self.type_name):
+            for description, where in find_uses_of_the_spelling_outside_the_binding_model(self.context, name):
+                raise RefusalError(ExtractObjectFromArgumentsCodes.DYNAMIC_ACCESS_POSSIBLE, f"{description} may mean {name}.", where)
 
     def _dataclass_is_already_imported(self) -> bool:
         """Whether `dataclass` above the function is dataclasses.dataclass; refuses when it is something else."""
@@ -376,12 +446,19 @@ class _Grouping:
         for read in self.reads:
             edits.append(edit(file.path, read.start_offset, read.end_offset, f"{self.parameter_name}.{read.source_name}"))
         for call in self.calls:
-            first = file.start_offset(call.first_grouped)
-            last = file.end_offset(call.last_grouped)
+            first = call.file.start_offset(call.first_grouped)
+            last = call.file.end_offset(call.last_grouped)
             prefix = f"{self.parameter_name}=" if call.passes_a_keyword else ""
-            built = f"{prefix}{self.type_name}({file.text[first:last]})"
-            edits.append(edit(file.path, first, last, built))
+            edits.append(edit(call.file.path, first, last, f"{prefix}{self._type_reference(call)}({call.file.text[first:last]})"))
+        for extended in self.imports_to_extend:
+            end_of_names = extended.file.end_offset(extended.statement.names[-1])
+            edits.append(edit(extended.file.path, end_of_names, end_of_names, f", {self.type_name}"))
         return tuple(edits)
+
+    def _type_reference(self, call: _Call) -> str:
+        if call.module_qualifier is None:
+            return self.type_name
+        return f"{call.module_qualifier}.{self.type_name}"
 
     def _verify(self, edits: tuple[TextEdit, ...]) -> None:
         """The new syntax tree is the old one with exactly the intended changes."""
@@ -392,16 +469,29 @@ class _Grouping:
                 ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
                 f"The text cannot be rewritten, perhaps because of parentheses around an argument: {error.message}",
             ) from error
-        if ast.dump(self._expected_tree()) != ast.dump(new_workspace.file(self.file.path).tree):
-            raise self.refuse(
-                ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
-                "The text cannot be rewritten, perhaps because of parentheses around an argument.",
-            )
+        edited_paths = {edit.file for edit in edits}
+        for path in edited_paths:
+            if ast.dump(self._expected_tree(self.workspace.file(path))) != ast.dump(new_workspace.file(path).tree):
+                raise self.refuse(
+                    ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
+                    f"The text of {path} cannot be rewritten, perhaps because of parentheses around an argument.",
+                )
+        new_bindings = analyze_workspace(new_workspace)
+        new_type = Symbol(SymbolKind.BINDING, self.file.module_key, (), self.type_name)
+        for path in edited_paths:
+            for occurrence in new_bindings.occurrences_in_file(path):
+                if occurrence.source_name == self.type_name and new_bindings.origin_of(occurrence.symbol) != new_type:
+                    raise self.refuse(
+                        RefusalCodes.INTERNAL_VERIFICATION_FAILED, f"{self.type_name} in {path} does not mean the new type."
+                    )
 
-    def _expected_tree(self) -> ast.Module:
+    def _expected_tree(self, file: SourceFile) -> ast.Module:
+        """The file's tree with the calls, imports, and (in the function's own file) the function rewritten."""
         position = lambda node: (node.lineno, node.col_offset)
-        read_positions = {position(read.node) for read in self.reads}
-        calls = {(position(call.node), call.node.end_col_offset): call for call in self.calls}
+        read_positions = set()
+        if file is self.file:
+            read_positions = {position(read.node) for read in self.reads}
+        calls = {(position(call.node), call.node.end_col_offset): call for call in self.calls if call.file is file}
         grouping = self
 
         class Rewrite(ast.NodeTransformer):
@@ -420,7 +510,10 @@ class _Grouping:
                 first = grouping.first_index
                 inner_args = [a for i, a in enumerate(node.args) if _name_at(positional, i) in wanted]
                 inner_keywords = [k for k in node.keywords if k.arg in wanted]
-                built = ast.Call(ast.Name(grouping.type_name, ast.Load()), inner_args, inner_keywords)
+                type_reference = ast.Name(grouping.type_name, ast.Load())
+                if call.module_qualifier is not None:
+                    type_reference = ast.Attribute(node.func.value, grouping.type_name, ast.Load())
+                built = ast.Call(type_reference, inner_args, inner_keywords)
                 outer_args = [a for i, a in enumerate(node.args) if _name_at(positional, i) not in wanted]
                 outer_keywords = [k for k in node.keywords if k.arg not in wanted]
                 if call.passes_a_keyword:
@@ -432,7 +525,17 @@ class _Grouping:
                     outer_args.insert(first, built)
                 return ast.Call(node.func, outer_args, outer_keywords)
 
-        expected = copy.deepcopy(self.file.tree)
+        expected = copy.deepcopy(file.tree)
+        extended = {
+            (position(extended.statement), extended.statement.end_col_offset)
+            for extended in self.imports_to_extend
+            if extended.file is file
+        }
+        for node in ast.walk(expected):
+            if isinstance(node, ast.ImportFrom) and (position(node), node.end_col_offset) in extended:
+                node.names.append(ast.alias(self.type_name))
+        if file is not self.file:
+            return Rewrite().visit(expected)
         index = self.file.tree.body.index(self.function)
         function = expected.body[index]
         expected = Rewrite().visit(expected)
