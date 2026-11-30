@@ -36,6 +36,7 @@ The parameter name defaults to the type name in snake case.
 A parameter's annotation becomes the field's annotation.
 
 A method of a class works the same way, with the new class declared above the class, when every use of an attribute with the method's name is a call `self.method(...)` in a method of that class.
+`__init__` works too, when its class is called only by name (`Order(...)`, in any file, as for a function), defines no `__new__`, and nothing uses `.__init__` other than `super().__init__` or uses `type`, which could give the class to code that calls it without naming it.
 The class must be closed: defined directly in the module and bound once, with no base other than `object`, no class keyword, decorator, or `__getattribute__`, and used only by calling it, so `self` is always an instance of it and those calls are all the method's calls.
 
 Another file may call the function too.
@@ -50,7 +51,7 @@ Its `from ... import quote` also imports `QuoteLine`, which binds both names at 
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
-Methods of classes that are not closed, dunder and private (`__name`) methods, a use of a method's name other than `self.method(...)`, decorators, recursion, `*` or `**` unpacking in a call, a call that passes none of the group, a function used as a value, defaults that are not constants, a name already in use, and dynamic access.
+Methods of classes that are not closed, dunder methods other than `__init__`, private (`__name`) methods, a use of a method's name other than `self.method(...)`, decorators, recursion, `*` or `**` unpacking in a call, a call that passes none of the group, a function used as a value, defaults that are not constants, a name already in use, and dynamic access.
 
 ## Command
 

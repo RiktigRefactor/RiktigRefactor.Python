@@ -1,0 +1,15 @@
+{
+  "refuse": "call-not-convertible",
+  "options": {
+    "parameters": [
+      "price",
+      "qty"
+    ],
+    "typeName": "QuoteLine"
+  },
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §8.8 Class definitions",
+    "Python §3.3.1 Basic customization"
+  ]
+}

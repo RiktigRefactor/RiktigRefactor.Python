@@ -104,6 +104,10 @@ class _Grouping:
         self.newline = newline_of(self.file.text)
         self.statement_to_precede = self.function if self.class_node is None else self.class_node
         """The module-level statement that the new class goes right before."""
+        self.called_symbol = self.symbol
+        """What calls name: the function, or the class for `__init__`."""
+        if self.class_node is not None and self.function.name == "__init__":
+            self.called_symbol = symbol_of_class(self.context, self.file, self.class_node)
         self.receiver_count = 0 if self.class_node is None else 1
         """How many leading parameters the calls do not pass: `self`, for a method."""
 
@@ -122,11 +126,11 @@ class _Grouping:
         edits = self._edits()
         self._verify(edits)
         warnings = ()
-        if not self.symbol.name.startswith("_"):
+        if not self.called_symbol.name.startswith("_"):
             warnings = (
                 RefactoringWarning(
                     "function-may-be-used-outside-workspace",
-                    f"{self.symbol.name} is public, so code outside the workspace may call it with the old parameters.",
+                    f"{self.called_symbol.name} is public, so code outside the workspace may call it with the old parameters.",
                 ),
             )
         return Success(self.workspace.root_text, edits, warnings)
@@ -162,6 +166,41 @@ class _Grouping:
             "class directly in it.",
         )
 
+    def _check_initializer(self) -> None:
+        """`__init__` runs only when the class is called, which is then all its calls: refuses `__new__`, which gets
+        the same arguments, and code that may reach the class or its `__init__` without naming the class."""
+        module = self.bindings.module_of_file(self.file.path)
+        if "__new__" in module.scope_of(self.class_node).bound_names:
+            raise self.refuse(
+                ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE, f"{self.class_node.name} defines __new__, which gets the same arguments."
+            )
+        for occurrence in self.bindings.occurrences:
+            file = self.context.file(occurrence.file)
+            where = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+            is_attribute = occurrence.symbol.kind is SymbolKind.ATTRIBUTE
+            if is_attribute and occurrence.symbol.name == "__init__" and not self._is_on_builtin_super(file, occurrence.node):
+                raise RefusalError(
+                    ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
+                    "This use of .__init__ is not super().__init__, so it may call the initializer.",
+                    where,
+                )
+            origin = self.bindings.origin_of(occurrence.symbol)
+            if origin.kind is SymbolKind.BUILTIN and origin.name == "type":
+                raise RefusalError(
+                    ExtractObjectFromArgumentsCodes.DYNAMIC_ACCESS_POSSIBLE,
+                    f"type may give {self.class_node.name}, which code could then call without naming it.",
+                    where,
+                )
+
+    def _is_on_builtin_super(self, file: SourceFile, attribute: ast.Attribute) -> bool:
+        receiver = attribute.value
+        if not (isinstance(receiver, ast.Call) and isinstance(receiver.func, ast.Name)) or receiver.args or receiver.keywords:
+            return False
+        module = self.bindings.module_of_file(file.path)
+        return any(
+            o.symbol == Symbol(SymbolKind.BUILTIN, "", (), "super") for o in module.occurrences_of_node(receiver.func)
+        )
+
     def _check_method(self) -> None:
         """A method is called only as `self.method(...)` in its closed class, so those are all its calls."""
         class_node = self.class_node
@@ -176,7 +215,9 @@ class _Grouping:
                 f"{class_node.name} {why}, so self in its methods might not be an instance of it alone.",
             )
         name = self.function.name
-        if name.startswith("__"):
+        if name == "__init__":
+            self._check_initializer()
+        elif name.startswith("__"):
             raise self.refuse(
                 ExtractObjectFromArgumentsCodes.NOT_A_MODULE_FUNCTION,
                 f"{name} is a dunder or private name, which Python may call or look up by its spelling.",
@@ -309,7 +350,7 @@ class _Grouping:
         start, end = self.file.start_offset(self.function), self.file.end_offset(self.function)
         positional = self._positional_parameters_that_calls_pass()
         self.imports_to_extend: list[_ImportToExtend] = []
-        if self.class_node is None:
+        if self.class_node is None or self.function.name == "__init__":
             call_sites = self._calls_by_name()
         else:
             call_sites = self._calls_on_self()
@@ -346,10 +387,13 @@ class _Grouping:
         return positional[self.receiver_count :]
 
     def _calls_by_name(self) -> Iterator[tuple[SourceFile, Occurrence, ast.Call, str | None]]:
-        """Each call of the function by a name it is bound to, or as `m.function(...)`; plans the imports to extend."""
+        """Each call of the function (or, for `__init__`, of its class) by a name it is bound to, or as `m.name(...)`;
+        plans the imports to extend."""
         for occurrence in self.bindings.occurrences:
             candidates = (occurrence.symbol, *occurrence.alternatives)
-            if not any(self.symbol in self.bindings.alias_chain(c) for c in candidates) or occurrence.node is self.function:
+            if not any(self.called_symbol in self.bindings.alias_chain(c) for c in candidates):
+                continue
+            if occurrence.node is self.function or occurrence.node is self.class_node:
                 continue
             file = self.context.file(occurrence.file)
             if isinstance(occurrence.node, ast.alias) and not occurrence.alternatives:
@@ -459,7 +503,7 @@ class _Grouping:
         return True
 
     def _check_dynamic_access(self) -> None:
-        names_each_file_gains = [(self.file, self.symbol.name)] + [
+        names_each_file_gains = [(self.file, self.called_symbol.name)] + [
             (extended.file, extended.function_name) for extended in self.imports_to_extend
         ]
         for file, function_name in names_each_file_gains:
@@ -477,7 +521,7 @@ class _Grouping:
                     )
         new_symbol = Symbol(SymbolKind.BINDING, self.file.module_key, (), self.type_name)
         new_symbols_elsewhere = [extended.new_symbol for extended in self.imports_to_extend]
-        for symbol in (self.symbol, new_symbol, *new_symbols_elsewhere, *self._parameter_symbols()):
+        for symbol in (self.symbol, self.called_symbol, new_symbol, *new_symbols_elsewhere, *self._parameter_symbols()):
             for _, description, where in find_dynamic_access(self.context, [symbol]):
                 raise RefusalError(
                     ExtractObjectFromArgumentsCodes.DYNAMIC_ACCESS_POSSIBLE,
@@ -492,8 +536,8 @@ class _Grouping:
                     where,
                 )
         names_spelled_elsewhere = [self.type_name]
-        if self.class_node is None:
-            names_spelled_elsewhere.append(self.symbol.name)
+        if self.called_symbol is not self.symbol or self.class_node is None:
+            names_spelled_elsewhere.append(self.called_symbol.name)
         for name in names_spelled_elsewhere:
             for description, where in find_uses_of_the_spelling_outside_the_binding_model(self.context, name):
                 raise RefusalError(ExtractObjectFromArgumentsCodes.DYNAMIC_ACCESS_POSSIBLE, f"{description} may mean {name}.", where)
