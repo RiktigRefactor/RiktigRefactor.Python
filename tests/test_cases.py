@@ -36,6 +36,7 @@ from naive import (
     naive_replace_duplicate_function,
     naive_replace_parameter_with_value,
     naive_return_from_each_branch,
+    naive_simplify_constant_condition,
     naive_unroll_loop,
 )
 from program_runner import run_program
@@ -73,6 +74,7 @@ NAIVE_IMPLEMENTATIONS: dict[str, Callable[[Workspace, Any], dict[str, str]]] = {
     "replace-duplicate-function": naive_replace_duplicate_function,
     "move-to-module": naive_move_to_module,
     "unroll-loop": naive_unroll_loop,
+    "simplify-constant-condition": naive_simplify_constant_condition,
     "convert-to-instance-method": naive_convert_to_instance_method,
     "extract-constant": naive_extract_constant,
     "inline-function": naive_inline_function,

@@ -102,6 +102,11 @@ See [docs/replace-parameter-with-value.md](docs/replace-parameter-with-value.md)
 Replaces a small `for` loop over `range(...)` or a tuple of literals with one copy of its body per value, each after an assignment to the loop variable.
 See [docs/unroll-loop.md](docs/unroll-loop.md).
 
+### Simplify constant condition
+
+Replaces an `if` statement or `elif` clause whose condition is made of literals, such as `if 1 == 1:`, with the branch that runs.
+See [docs/simplify-constant-condition.md](docs/simplify-constant-condition.md).
+
 ### Convert to instance method
 
 Makes a module-level function a method of the class whose `self` every call passes, the reverse of Move to module level.

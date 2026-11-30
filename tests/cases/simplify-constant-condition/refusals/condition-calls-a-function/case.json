@@ -1,0 +1,9 @@
+{
+  "refuse": "condition-not-constant",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "naiveShouldFail": true,
+  "notes": "The program defines its own len, so the call's value is not known from literals."
+}

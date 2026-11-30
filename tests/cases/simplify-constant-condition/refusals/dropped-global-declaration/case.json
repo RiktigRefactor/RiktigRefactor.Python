@@ -1,0 +1,9 @@
+{
+  "refuse": "dropped-code-changes-scopes",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §7.12 The global statement"
+  ],
+  "naiveShouldFail": true,
+  "notes": "The global declaration applies even though it never runs, so the assignment sets the module's total."
+}

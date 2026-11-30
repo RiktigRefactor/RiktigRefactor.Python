@@ -1,0 +1,9 @@
+{
+  "refuse": "class-cell-would-change",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §3.3.3.6 Creating the class object"
+  ],
+  "naiveShouldFail": true,
+  "notes": "Zero-argument super() in a method makes the class body create __class__, which the metaclass receives as __classcell__."
+}

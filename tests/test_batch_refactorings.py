@@ -103,3 +103,50 @@ def test_an_action_on_text_that_another_replaces_is_refused(second):
 def test_a_missing_option_makes_the_line_not_a_request():
     with pytest.raises(Exception, match="line 1.*newName"):
         parse_actions(json.dumps(request("extract-variable", (1, 1))))
+
+
+UNROLLED = (
+    "def score(first, second):\n"
+    "    result = ''\n"
+    "    if 1 == 1:\n"
+    "        points = first\n"
+    "    else:\n"
+    "        result += '-'\n"
+    "        points = second\n"
+    "    result += str(points)\n"
+    "    if 2 == 1:\n"
+    "        points = first\n"
+    "    else:\n"
+    "        result += '-'\n"
+    "        points = second\n"
+    "    result += str(points)\n"
+    "    return result\n"
+    "\n"
+    "\n"
+    "assert score(1, 3) == '1-3'\n"
+)
+
+
+def test_constant_conditions_simplify_together_with_a_rename_inside_the_kept_branches():
+    result, new_program = run_and_execute(
+        UNROLLED,
+        [
+            request("simplify-constant-condition", (3, 5)),
+            request("simplify-constant-condition", (9, 5)),
+            request("rename", (4, 9), newName="score_points"),
+        ],
+    )
+    assert statuses(result) == ["success", "success", "success"]
+    assert new_program == (
+        "def score(first, second):\n"
+        "    result = ''\n"
+        "    score_points = first\n"
+        "    result += str(score_points)\n"
+        "    result += '-'\n"
+        "    score_points = second\n"
+        "    result += str(score_points)\n"
+        "    return result\n"
+        "\n"
+        "\n"
+        "assert score(1, 3) == '1-3'\n"
+    )

@@ -1,0 +1,8 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §8.9 Coroutines",
+    "Python §6.4 Await expression"
+  ],
+  "notes": "An async function is a coroutine with or without await, so removing the only await is fine."
+}

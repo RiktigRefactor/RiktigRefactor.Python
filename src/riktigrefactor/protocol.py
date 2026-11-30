@@ -263,6 +263,10 @@ class IntroduceGuardClauseRequest(CursorRequest):
     refactoring = "introduce-guard-clause"
 
 
+class SimplifyConstantConditionRequest(CursorRequest):
+    refactoring = "simplify-constant-condition"
+
+
 EXCLUDE_OPTION = "exclude"
 
 
