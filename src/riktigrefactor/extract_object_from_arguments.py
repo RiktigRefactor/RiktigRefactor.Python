@@ -185,10 +185,15 @@ class _Grouping:
                     where,
                 )
             origin = self.bindings.origin_of(occurrence.symbol)
-            if origin.kind is SymbolKind.BUILTIN and origin.name == "type":
+            is_builtin = origin.kind is SymbolKind.BUILTIN or (
+                origin.kind is SymbolKind.EXTERNAL and origin.module == "builtins"
+            )
+            reaches_builtins = origin == Symbol(SymbolKind.EXTERNAL, "builtins", (), "") or occurrence.source_name == "__builtins__"
+            if (is_builtin and origin.name == "type") or reaches_builtins:
                 raise RefusalError(
                     ExtractObjectFromArgumentsCodes.DYNAMIC_ACCESS_POSSIBLE,
-                    f"type may give {self.class_node.name}, which code could then call without naming it.",
+                    f"type, or the builtins module that holds it, may give {self.class_node.name}, which code could then "
+                    "call without naming it.",
                     where,
                 )
 

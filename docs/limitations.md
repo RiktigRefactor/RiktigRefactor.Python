@@ -150,7 +150,7 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 
 - Only module-level functions, called by name or as `m.function(...)` where `m` names the module itself (not `package.m.function(...)`); every call must pass at least one grouped parameter, next to each other.
 - A method is accepted only when its class is closed and every call is `self.method(...)` inside the class; a `getattr` with a computed name, or a string spelled like the method, anywhere in the workspace refuses it.
-- `__init__` is accepted only when nothing in the workspace uses `type` or `.__class__`, even where that could not give the class.
+- `__init__` is accepted only when nothing in the workspace uses `type`, the `builtins` module, or `.__class__`, even where that could not give the class.
 - A file that calls the function gains the new type's name in its `from` import, so the name must be unused in that file and the file must not be star-imported.
 - Signature introspection and code outside the workspace see the new parameter.
 
