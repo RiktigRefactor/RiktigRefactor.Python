@@ -1072,15 +1072,13 @@ class Extraction:
         changing variables must be copied in the order they are read.
         """
         names = self.names_loaded_before_code_runs()
-        if names is None:
-            return False
         offsets_loaded_first = {self.file.start_offset(name) for name in names}
         for occurrence in self.index.within(self.start, self.end):
             if occurrence.symbol in changing and occurrence.role in _READ_ROLES:
                 if occurrence.start_offset not in offsets_loaded_first:
                     return False
         symbols = [self.symbol_loaded_by(name) for name in names]
-        last_changing_read = max(index for index, symbol in enumerate(symbols) if symbol in changing)
+        last_changing_read = max((index for index, symbol in enumerate(symbols) if symbol in changing), default=-1)
         copied_in_order: list[Symbol] = []
         for symbol in symbols[: last_changing_read + 1]:
             if symbol in changing:
@@ -1108,50 +1106,69 @@ class Extraction:
             return False
         return not self.is_closure_between(self.scope, owner) or self.is_stable(symbol)
 
-    def names_loaded_before_code_runs(self) -> list[ast.Name] | None:
-        """The names that the selection loads, in order, before it runs code; None when that is not known.
+    def names_loaded_before_code_runs(self) -> list[ast.Name]:
+        """The names that the selection loads, in evaluation order, before its first step that could run code.
 
-        Only names, constants, and one operator applied to them (alone, or assigned to plain names in one statement).
+        Loading a name or a constant, and building a tuple, list, or slice, run no code. Every other step can (an
+        operator, attribute access, a call, a truth test, formatting, unpacking, or an assignment, which can free the
+        old value), so nothing after it counts. Statements count only up to the first one's first such step.
         """
-
-        def names_of_plain_value(node: ast.AST) -> list[ast.Name] | None:
-            if isinstance(node, ast.Name):
-                return [node]
-            if isinstance(node, ast.Constant):
-                return []
-            if isinstance(node, (ast.Tuple, ast.List)):
-                names: list[ast.Name] = []
-                for element in node.elts:
-                    element_names = names_of_plain_value(element)
-                    if element_names is None:
-                        return None
-                    names.extend(element_names)
-                return names
-            return None
-
-        if self.is_statements:
-            statements = self.selection.statements
-            if len(statements) != 1 or not isinstance(statements[0], ast.Assign):
-                return None
-            if not all(isinstance(target, ast.Name) for target in statements[0].targets):
-                return None
-            value = statements[0].value
-        else:
-            value = self.selection.expression
-        if isinstance(value, ast.BinOp):
-            operands = [value.left, value.right]
-        elif isinstance(value, ast.UnaryOp):
-            operands = [value.operand]
-        elif isinstance(value, ast.Compare) and len(value.ops) == 1:
-            operands = [value.left, *value.comparators]
-        else:
-            operands = [value]
         names: list[ast.Name] = []
-        for operand in operands:
-            operand_names = names_of_plain_value(operand)
-            if operand_names is None:
-                return None
-            names.extend(operand_names)
+
+        def evaluate_in_order(nodes: Iterable[ast.AST | None]) -> bool:
+            return all(node is None or evaluate(node) for node in nodes)
+
+        def evaluate(node: ast.AST) -> bool:
+            """Records the names `node` loads before it runs code; True when it finishes without running any."""
+            if isinstance(node, ast.Constant):
+                return True
+            if isinstance(node, ast.Name):
+                names.append(node)
+                return True
+            if isinstance(node, (ast.Tuple, ast.List)):
+                return evaluate_in_order(node.elts)
+            if isinstance(node, ast.Slice):
+                return evaluate_in_order([node.lower, node.upper, node.step])
+            if isinstance(node, ast.Call):
+                keyword_values = [keyword.value for keyword in node.keywords if keyword.arg is not None]
+                if len(keyword_values) == len(node.keywords):
+                    evaluate_in_order([node.func, *node.args, *keyword_values])
+                return False
+            operands_before_the_step: list[ast.AST] = []
+            if isinstance(node, ast.Starred):
+                operands_before_the_step = [node.value]
+            elif isinstance(node, ast.Attribute):
+                operands_before_the_step = [node.value]
+            elif isinstance(node, ast.Subscript):
+                operands_before_the_step = [node.value, node.slice]
+            elif isinstance(node, ast.BinOp):
+                operands_before_the_step = [node.left, node.right]
+            elif isinstance(node, ast.UnaryOp):
+                operands_before_the_step = [node.operand]
+            elif isinstance(node, ast.Compare):
+                operands_before_the_step = [node.left, node.comparators[0]]
+            elif isinstance(node, ast.BoolOp):
+                operands_before_the_step = [node.values[0]]
+            elif isinstance(node, ast.IfExp):
+                operands_before_the_step = [node.test]
+            elif isinstance(node, ast.JoinedStr):
+                return evaluate_in_order(node.values)
+            elif isinstance(node, ast.FormattedValue):
+                operands_before_the_step = [node.value]
+            evaluate_in_order(operands_before_the_step)
+            return False
+
+        if not self.is_statements:
+            evaluate(self.selection.expression)
+            return names
+        first = self.selection.statements[0]
+        if isinstance(first, ast.Expr):
+            evaluate(first.value)
+        elif isinstance(first, (ast.Assign, ast.AnnAssign)) and first.value is not None:
+            evaluate(first.value)
+        elif isinstance(first, ast.AugAssign) and isinstance(first.target, ast.Name):
+            names.append(first.target)
+            evaluate(first.value)
         return names
 
     @staticmethod

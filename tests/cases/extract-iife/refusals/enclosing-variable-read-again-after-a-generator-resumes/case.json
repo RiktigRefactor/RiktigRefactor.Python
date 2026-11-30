@@ -1,0 +1,7 @@
+{
+  "refuse": "enclosing-variable-could-change",
+  "spec": [
+    "Python §6.2.9 Yield expressions",
+    "Python §6.16 Evaluation order"
+  ]
+}
