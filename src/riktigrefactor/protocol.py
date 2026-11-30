@@ -448,13 +448,17 @@ class ExtractVariableRequest:
     end: Position
     new_name: str
     selection_pattern: str | None = None
+    additional_occurrences: tuple[Location, ...] = ()
 
     def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {"newName": self.new_name}
+        if self.additional_occurrences:
+            options["additionalOccurrences"] = [location.to_json() for location in self.additional_occurrences]
         return {
             "refactoring": "extract-variable",
             "workspace": workspace,
             "location": Location(self.file, self.start, self.end, self.selection_pattern).to_json(),
-            "options": {"newName": self.new_name},
+            "options": options,
         }
 
 

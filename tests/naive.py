@@ -118,7 +118,8 @@ def naive_extract_iife(workspace: Workspace, request: ExtractIifeRequest) -> dic
 
 
 def naive_extract_variable(workspace: Workspace, request: ExtractVariableRequest) -> dict[str, str]:
-    """Writes `name = <selected text>` above the line of the innermost statement around the selection, checking nothing."""
+    """Writes `name = <selected text>` above the line of the innermost statement around the selection, and the name over
+    the selected and additional text, checking nothing."""
     file = workspace.file(request.file)
     text = file.text
     start = file.offset_of_position(request.start)
@@ -135,7 +136,13 @@ def naive_extract_variable(workspace: Workspace, request: ExtractVariableRequest
     indentation = text[line_start:file.start_offset(statement)]
     indentation = indentation[: len(indentation) - len(indentation.lstrip(" \t"))]
     assignment = f"{indentation}{request.new_name} = {text[start:end]}\n"
-    return {file.path: text[:line_start] + assignment + text[line_start:start] + request.new_name + text[end:]}
+    spans = [(start, end)] + [
+        (file.offset_of_position(location.start), file.offset_of_position(location.end))
+        for location in request.additional_occurrences
+    ]
+    for span_start, span_end in sorted(spans, reverse=True):
+        text = text[:span_start] + request.new_name + text[span_end:]
+    return {file.path: text[:line_start] + assignment + text[line_start:]}
 
 
 def naive_move_to_module_level(workspace: Workspace, request: MoveToModuleLevelRequest) -> dict[str, str]:

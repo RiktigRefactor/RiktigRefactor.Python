@@ -2,7 +2,7 @@
 
 Assigns a selected expression to a new local variable, in a statement inserted just before the expression's statement, and puts the variable in place of the expression.
 The caller gives the name (`newName`).
-Only the selected occurrence is replaced.
+The caller can also give more occurrences to replace; the tool does not look for them itself.
 The specification's page is `refactorings/extract-variable.md`.
 
 ## Before
@@ -45,6 +45,14 @@ Stable means that evaluating it has no effect, cannot raise, and gives the same 
 
 For example, in `log("a") + log("b")`, extracting `log("b")` would call it first, so it is refused; in `describe(compute(x))`, `compute(x)` can be extracted when `describe` is a module function defined before.
 A method call such as `obj.method(f())` looks up `obj.method` before `f()` runs, so extracting `f()` is refused; extract the whole call instead.
+
+## Additional occurrences
+
+`--also RANGE` (protocol option `additionalOccurrences`, as in [Extract Constant](extract-constant.md)) replaces further occurrences with the same variable.
+
+- Each is written the same as the selection, and is in the selection's statement or a later statement of the same block, including nested blocks.
+- The selection is a literal (a number, string, bytes, `True`, `False`, `None`, `...`, a signed number, or a tuple of these), or a stable name that is not assigned from the statement on.
+  Other expressions, such as `price * qty` or `[]`, are refused: they may run code, or give another object each time.
 
 ## Text
 

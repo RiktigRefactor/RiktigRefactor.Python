@@ -4,16 +4,28 @@ See docs/extract-variable.md. The expression's evaluation moves to the new state
 statement evaluates before it, so the tool refuses unless that cannot be observed.
 """
 
+import argparse
 import ast
+import io
 import keyword
+import tokenize
 import unicodedata
 from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.local_variables import DYNAMIC_ACCESS_POSSIBLE
-from riktigrefactor.protocol import ExtractVariableRequest, RefusalCodes, RefusalError, Result, Success, returning_refusals
+from riktigrefactor.protocol import (
+    ExtractVariableRequest,
+    Location,
+    RefusalCodes,
+    RefusalError,
+    Result,
+    Success,
+    locations_from_json,
+    returning_refusals,
+)
 from riktigrefactor.rename_codes import RenameRefusalCodes
-from riktigrefactor.selection_pattern import check_selection_pattern
+from riktigrefactor.selection_pattern import check_location_pattern, check_selection_pattern
 from riktigrefactor.semantics import (
     Occurrence,
     OccurrenceRole,
@@ -26,7 +38,7 @@ from riktigrefactor.semantics import (
 from riktigrefactor.source_statements import is_fully_parenthesized, newline_of, parent_map
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor, required_name
+from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor, parse_range, required_name
 
 
 class ExtractVariableCodes:
@@ -38,6 +50,10 @@ class ExtractVariableCodes:
     EXPRESSION_NOT_EXTRACTABLE = "expression-not-extractable"
     EVALUATED_CONDITIONALLY = "evaluated-conditionally"
     EVALUATION_ORDER_CHANGES = "evaluation-order-changes"
+    OCCURRENCE_NOT_EQUAL = "occurrence-not-equal"
+    OCCURRENCE_NOT_SUPPORTED = "occurrence-not-supported"
+    EXPRESSION_NOT_STABLE = "expression-not-stable"
+    COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
 
 
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -68,6 +84,8 @@ class _Selection:
 @returning_refusals
 def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> Result:
     check_selection_pattern(request, workspace)
+    for location in request.additional_occurrences:
+        check_location_pattern(location, workspace)
     _check_new_name(request.new_name)
     selection = _locate_expression(request, workspace)
     file, parents, expression = selection.file, selection.parents, selection.expression
@@ -109,9 +127,13 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
                     earlier,
                 )
 
-    edits, layout = _edits(workspace, selection, statement, request.new_name)
+    additional = _additional_occurrences(workspace, selection, statement, request.additional_occurrences)
+    if additional:
+        _check_one_value_can_serve_every_occurrence(stability, selection)
+
+    edits, layout = _edits(workspace, selection, statement, additional, request.new_name)
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
-    _check_new_bindings(bindings, analyze_workspace(new_workspace), selection, layout, new_symbol)
+    _check_new_bindings(bindings, analyze_workspace(new_workspace), selection, additional, layout, new_symbol)
     return Success(workspace.root_text, tuple(edits))
 
 
@@ -359,6 +381,127 @@ def _check_statement_starts_its_line(file: SourceFile, statement: ast.stmt) -> N
 
 
 # --------------------------------------------------------------------------------------------------------------------
+# Additional occurrences
+# --------------------------------------------------------------------------------------------------------------------
+
+
+def _additional_occurrences(
+    workspace: Workspace, selection: _Selection, statement: ast.stmt, locations: tuple[Location, ...]
+) -> list[_Selection]:
+    file = selection.file
+    block = _block_containing(selection.parents, statement)
+    statement_start_offset = file.start_offset(statement)
+    selection_function = _function_of_statement(file, selection.parents, statement)
+    block_end_offset = file.end_offset(block[-1])
+    found = [selection]
+    for location in locations:
+        if workspace.file(location.file).path != file.path:
+            raise RefusalError(
+                ExtractVariableCodes.OCCURRENCE_NOT_SUPPORTED, "An additional occurrence is in another file.", location
+            )
+        request = ExtractVariableRequest(location.file, location.start, location.end, "")
+        occurrence = _locate_expression(request, workspace)
+        node = occurrence.expression
+        if ast.dump(node) != ast.dump(selection.expression):
+            raise _refuse(
+                ExtractVariableCodes.OCCURRENCE_NOT_EQUAL,
+                "The additional occurrence is not written the same as the selection.",
+                file,
+                node,
+            )
+        if any(occurrence.start == other.start for other in found):
+            raise _refuse(RefusalCodes.INVALID_SELECTION, "The same occurrence is given twice.", file, node)
+        if not (statement_start_offset <= occurrence.start and occurrence.end <= block_end_offset):
+            raise _refuse(
+                ExtractVariableCodes.OCCURRENCE_NOT_SUPPORTED,
+                "The additional occurrence is not in the selection's statement or a later statement of its block, "
+                "so the new variable might not be assigned there.",
+                file,
+                node,
+            )
+        _check_a_local_can_stand_there(occurrence, selection_function)
+        _check_no_comment_is_lost(occurrence)
+        found.append(occurrence)
+    return found[1:]
+
+
+def _block_containing(parents: dict[int, ast.AST], statement: ast.stmt) -> list[ast.stmt]:
+    for _, value in ast.iter_fields(parents[id(statement)]):
+        if isinstance(value, list) and any(item is statement for item in value):
+            return value
+    raise RefusalError(ExtractVariableCodes.STATEMENT_NOT_SUPPORTED, "The statement is not in a block.")
+
+
+def _check_a_local_can_stand_there(occurrence: _Selection, selection_function: ast.AST) -> None:
+    def not_supported(why: str) -> RefusalError:
+        return _refuse(
+            ExtractVariableCodes.OCCURRENCE_NOT_SUPPORTED,
+            f"The additional occurrence is {why}, where the new variable would not behave the same.",
+            occurrence.file,
+            occurrence.expression,
+        )
+
+    child: ast.AST = occurrence.expression
+    parent = occurrence.parents.get(id(child))
+    if isinstance(occurrence.expression, ast.Constant) and isinstance(parent, (ast.BinOp, ast.UnaryOp, ast.Tuple)):
+        raise not_supported("part of a larger expression that Python may compute when it compiles")
+    while parent is not None and not isinstance(parent, ast.Module):
+        if isinstance(parent, _SOURCE_TEXT_STRING_NODES):
+            raise not_supported("in an f-string or template string")
+        if isinstance(parent, ast.pattern):
+            raise not_supported("in a match pattern")
+        if isinstance(parent, ast.AnnAssign) and parent.annotation is child:
+            raise not_supported("in an annotation")
+        if isinstance(parent, ast.Expr) and child is occurrence.expression and isinstance(child, ast.Constant):
+            raise not_supported("a whole statement")
+        if parent is selection_function:
+            return
+        if isinstance(parent, (*_NESTED_SCOPE_NODES, ast.ClassDef, *_FUNCTION_NODES)):
+            raise not_supported("in a nested function, lambda, class, or comprehension")
+        child, parent = parent, occurrence.parents.get(id(parent))
+
+
+def _check_no_comment_is_lost(occurrence: _Selection) -> None:
+    replaced_text = occurrence.file.text[occurrence.start : occurrence.end]
+    tokens = tokenize.generate_tokens(io.StringIO(f"({replaced_text})").readline)
+    if any(token.type == tokenize.COMMENT for token in tokens):
+        raise _refuse(
+            ExtractVariableCodes.COMMENT_WOULD_BE_LOST,
+            "The additional occurrence contains a comment, which replacing it would delete.",
+            occurrence.file,
+            occurrence.expression,
+        )
+
+
+def _check_one_value_can_serve_every_occurrence(stability: "_Stability", selection: _Selection) -> None:
+    """The value read once must be the value, and the object, that each occurrence would have got."""
+    expression = selection.expression
+    if isinstance(expression, ast.Name):
+        if stability.is_stable(expression) and stability.is_not_assigned_from_the_statement_on(expression):
+            return
+    elif _is_constant_that_python_makes_once(expression):
+        return
+    raise _refuse(
+        ExtractVariableCodes.EXPRESSION_NOT_STABLE,
+        "Additional occurrences are replaced only for a literal (a number, string, bytes, True, False, None, ..., "
+        "or a tuple of these) or a name that nothing can rebind; anything else may give another value or object "
+        "each time it is evaluated.",
+        selection.file,
+        expression,
+    )
+
+
+def _is_constant_that_python_makes_once(node: ast.AST) -> bool:
+    if isinstance(node, ast.Constant):
+        return True
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        return isinstance(node.operand, ast.Constant) and type(node.operand.value) in (int, float, complex)
+    if isinstance(node, ast.Tuple):
+        return all(_is_constant_that_python_makes_once(item) for item in node.elts)
+    return False
+
+
+# --------------------------------------------------------------------------------------------------------------------
 # The new name
 # --------------------------------------------------------------------------------------------------------------------
 
@@ -445,6 +588,16 @@ class _Stability:
                 return False
             return self._is_stable_name(occurrences[0])
         return False
+
+    def is_not_assigned_from_the_statement_on(self, node: ast.Name) -> bool:
+        symbol = self.bindings.module_of_file(self.file.path).occurrences_of_node(node)[0].symbol
+        if symbol.scope != self.function_scope.path or symbol.kind is not SymbolKind.BINDING:
+            return True
+        statement_offset = self.file.start_offset(self.statement)
+        return all(
+            o.role in (OccurrenceRole.READ, OccurrenceRole.PARAMETER) or o.start_offset < statement_offset
+            for o in self.bindings.occurrences_of(symbol)
+        )
 
     def _is_stable_name(self, occurrence: Occurrence) -> bool:
         symbol = occurrence.symbol
@@ -563,7 +716,9 @@ class _Layout:
     inserted_length: int
 
 
-def _edits(workspace: Workspace, selection: _Selection, statement: ast.stmt, new_name: str):
+def _edits(
+    workspace: Workspace, selection: _Selection, statement: ast.stmt, additional: list[_Selection], new_name: str
+):
     file = selection.file
     text = file.text
     statement_offset = file.start_offset(statement)
@@ -584,15 +739,26 @@ def _edits(workspace: Workspace, selection: _Selection, statement: ast.stmt, new
     )
     edits = [
         workspace.edit(file.path, line_start, line_start, inserted),
-        workspace.edit(file.path, selection.start, selection.end, new_name),
     ]
+    for replaced in sorted((selection, *additional), key=lambda occurrence: occurrence.start):
+        text_to_write = new_name
+        if replaced.start > 0 and ("a" + text[replaced.start - 1]).isidentifier():
+            text_to_write = " " + text_to_write
+        if replaced.end < len(text) and ("a" + text[replaced.end]).isidentifier():
+            text_to_write += " "
+        edits.append(workspace.edit(file.path, replaced.start, replaced.end, text_to_write))
     return edits, layout
 
 
 def _check_new_bindings(
-    before: WorkspaceBindings, after: WorkspaceBindings, selection: _Selection, layout: _Layout, new_symbol: Symbol
+    before: WorkspaceBindings,
+    after: WorkspaceBindings,
+    selection: _Selection,
+    additional: list[_Selection],
+    layout: _Layout,
+    new_symbol: Symbol,
 ) -> None:
-    """The copied names bind as they did, and the new name is one new local, written once and read once."""
+    """The copied names bind as they did, and the new name is one new local, written once and read where replaced."""
     path = selection.file.path
 
     def failed(message: str) -> RefusalError:
@@ -623,11 +789,28 @@ def _check_new_bindings(
     if len(inserted_occurrences) != len(copied) + 1:
         raise failed("The new assignment has names that the selection did not have.")
     write = after_by_start.get((layout.target_offset, OccurrenceRole.WRITE), [])
-    read = after_by_start.get((selection.start + layout.inserted_length, OccurrenceRole.READ), [])
-    if len(write) != 1 or len(read) != 1 or write[0].symbol != new_symbol or read[0].symbol != new_symbol:
+    reads = [o for o in after.occurrences_of(new_symbol) if o.role is OccurrenceRole.READ]
+    if len(write) != 1 or write[0].symbol != new_symbol or len(reads) != 1 + len(additional):
         raise failed("The new variable is not one local of the function, written and then read.")
-    if len(after.occurrences_of(new_symbol)) != 2 or read[0].alternatives:
+    if len(after.occurrences_of(new_symbol)) != 1 + len(reads) or any(read.alternatives for read in reads):
         raise failed("The new variable is used somewhere else too.")
+
+
+def _add_variable_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--new-name", required=True)
+    command.add_argument(
+        "--also",
+        action="append",
+        metavar="RANGE",
+        help="a later occurrence of the same literal or name to replace with the variable; may be repeated",
+    )
+
+
+def _variable_request_from_command_line(location: Location, arguments: argparse.Namespace) -> ExtractVariableRequest:
+    also = tuple(Location(location.file, *parse_range(text)) for text in arguments.also or ())
+    return ExtractVariableRequest(
+        location.file, location.start, location.end, arguments.new_name, location.selection_pattern, also
+    )
 
 
 DESCRIPTOR = RefactoringDescriptor(
@@ -637,10 +820,13 @@ DESCRIPTOR = RefactoringDescriptor(
     request_class=ExtractVariableRequest,
     run=extract_variable,
     request_from_options=lambda location, options: ExtractVariableRequest(
-        location.file, location.start, location.end, required_name(options, "newName"), location.selection_pattern
+        location.file,
+        location.start,
+        location.end,
+        required_name(options, "newName"),
+        location.selection_pattern,
+        locations_from_json(options.get("additionalOccurrences", [])),
     ),
-    add_command_line_options=lambda command: command.add_argument("--new-name", required=True),
-    request_from_command_line=lambda location, arguments: ExtractVariableRequest(
-        location.file, location.start, location.end, arguments.new_name, location.selection_pattern
-    ),
+    add_command_line_options=_add_variable_options,
+    request_from_command_line=_variable_request_from_command_line,
 )
