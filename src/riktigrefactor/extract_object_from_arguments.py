@@ -18,6 +18,7 @@ from riktigrefactor.dynamic_access import (
     find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
 )
+from riktigrefactor.module_import_effects import imports_that_may_reach_by_another_module_name
 from riktigrefactor.protocol import (
     ExtractObjectFromArgumentsRequest,
     RefactoringWarning,
@@ -284,6 +285,14 @@ class _Grouping:
         return True
 
     def _check_dynamic_access(self) -> None:
+        for name in (self.symbol.name, self.type_name):
+            for other, statement in imports_that_may_reach_by_another_module_name(self.workspace, self.file, name):
+                raise RefusalError(
+                    RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
+                    f"This import may reach {name} of {self.file.path} by a shorter module name, as when a directory "
+                    "above it is an import root, which Extract object from arguments cannot follow.",
+                    other.location_of_node(statement),
+                )
         new_symbol = Symbol(SymbolKind.BINDING, self.file.module_key, (), self.type_name)
         for symbol in (self.symbol, new_symbol, *self._parameter_symbols()):
             for _, description, where in find_dynamic_access(self.context, [symbol]):
