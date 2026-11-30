@@ -1,0 +1,7 @@
+{
+  "refuse": "if-layout-not-supported",
+  "notes": "A form feed at the start of a line resets the indentation that Python counts, so adding indentation before it does nothing.",
+  "spec": [
+    "Python \u00a72.1.8 Indentation"
+  ]
+}

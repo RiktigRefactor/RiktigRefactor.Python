@@ -1,0 +1,7 @@
+{
+  "refuse": "not-nested-ifs",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python \u00a78.1 The if statement"
+  ]
+}

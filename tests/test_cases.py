@@ -32,10 +32,12 @@ from naive import (
     naive_remove_dead_assignment,
     naive_remove_unused_import,
     naive_introduce_guard_clause,
+    naive_join_nested_ifs,
     naive_rename,
     naive_replace_duplicate_function,
     naive_replace_parameter_with_value,
     naive_return_from_each_branch,
+    naive_split_and_condition,
     naive_unroll_loop,
 )
 from program_runner import run_program
@@ -70,6 +72,8 @@ NAIVE_IMPLEMENTATIONS: dict[str, Callable[[Workspace, Any], dict[str, str]]] = {
     "replace-parameter-with-value": naive_replace_parameter_with_value,
     "remove-unused-import": naive_remove_unused_import,
     "introduce-guard-clause": naive_introduce_guard_clause,
+    "split-and-condition": naive_split_and_condition,
+    "join-nested-ifs": naive_join_nested_ifs,
     "replace-duplicate-function": naive_replace_duplicate_function,
     "move-to-module": naive_move_to_module,
     "unroll-loop": naive_unroll_loop,

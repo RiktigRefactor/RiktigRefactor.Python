@@ -1,0 +1,9 @@
+{
+  "refuse": "not-an-and-condition",
+  "naiveShouldFail": true,
+  "notes": "`or` binds looser than `and`: the condition is `a or (b and c)`.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a76.17 Operator precedence"
+  ]
+}

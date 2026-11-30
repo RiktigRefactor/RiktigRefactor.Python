@@ -1,0 +1,8 @@
+{
+  "notes": "The Language Reference (\u00a76.11, \u00a78.1) reads `if a and b` as testing the truth of a false `a` twice: once in `and`, and again in `if` on the result. CPython compiles a boolean operator in a condition to conditional jumps and tests each operand once, as the nested ifs do. This case fails if a CPython version stops doing that.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a76.11 Boolean operations",
+    "Python \u00a73.3.1 Basic customization"
+  ]
+}

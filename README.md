@@ -132,6 +132,16 @@ See [docs/remove-unused-import.md](docs/remove-unused-import.md).
 Un-nests an `if` by leaving early with `return`, `continue`, or the jump that a branch already ends with.
 See [docs/introduce-guard-clause.md](docs/introduce-guard-clause.md).
 
+### Split and-condition
+
+Turns `if a and b:` without `else` into `if a:` with `if b:` inside it.
+See [docs/split-and-condition.md](docs/split-and-condition.md).
+
+### Join nested ifs
+
+Turns `if a:` whose body is only `if b:`, neither with `else`, into `if a and b:`.
+See [docs/join-nested-ifs.md](docs/join-nested-ifs.md).
+
 ### Extract generator
 
 Moves statements that yield into a nested generator function, and delegates to it with `yield from`.

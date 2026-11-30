@@ -1,0 +1,9 @@
+{
+  "naiveShouldFail": true,
+  "notes": "Without parentheses, `count := len(items) and ...` would assign the whole `and`, and a conditional expression would take the `and` as its first branch.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a76.12 Assignment expressions",
+    "Python \u00a76.13 Conditional expressions"
+  ]
+}

@@ -27,10 +27,12 @@ from riktigrefactor.protocol import (
     RemoveDeadAssignmentRequest,
     RemoveUnusedImportRequest,
     IntroduceGuardClauseRequest,
+    JoinNestedIfsRequest,
     RenameRequest,
     ReplaceDuplicateFunctionRequest,
     ReplaceParameterWithValueRequest,
     ReturnFromEachBranchRequest,
+    SplitAndConditionRequest,
     Success,
     TextEdit,
     UnrollLoopRequest,
@@ -517,3 +519,34 @@ def naive_extract_object_from_arguments(
     fields = "".join(f"    {name}: object\n" for name in request.parameters)
     declaration = f"from dataclasses import dataclass\n@dataclass\nclass {request.type_name}:\n{fields}"
     return {file.path: declaration + ast.unparse(tree)}
+
+
+def naive_split_and_condition(workspace: Workspace, request: SplitAndConditionRequest) -> dict[str, str]:
+    """Splits the header line at the first ` and ` in its text and indents the rest of the statement, else and all."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    statement = next(
+        node for node in ast.walk(file.tree) if isinstance(node, ast.If) and node.lineno == request.position.line
+    )
+    header = lines[statement.lineno - 1]
+    indentation = header[: len(header) - len(header.lstrip())]
+    first, rest = header.strip().removeprefix("if ").removesuffix(":").split(" and ", 1)
+    headers = [f"{indentation}if {first}:\n", f"{indentation}    if {rest}:\n"]
+    body = ["    " + line for line in lines[statement.lineno : statement.end_lineno]]
+    return {file.path: "".join(lines[: statement.lineno - 1] + headers + body + lines[statement.end_lineno :])}
+
+
+def naive_join_nested_ifs(workspace: Workspace, request: JoinNestedIfsRequest) -> dict[str, str]:
+    """Writes `if A and B:` from the two conditions' text and dedents everything after the inner header."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    outer = next(
+        node for node in ast.walk(file.tree) if isinstance(node, ast.If) and node.lineno == request.position.line
+    )
+    inner = outer.body[0]
+    indentation = " " * outer.col_offset
+    first = ast.get_source_segment(file.text, outer.test)
+    second = ast.get_source_segment(file.text, inner.test)
+    header = f"{indentation}if {first} and {second}:\n"
+    body = [line.replace("    ", "", 1) for line in lines[inner.lineno : outer.end_lineno]]
+    return {file.path: "".join(lines[: outer.lineno - 1] + [header] + body + lines[outer.end_lineno :])}
