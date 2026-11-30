@@ -149,9 +149,15 @@ class _Move:
             and definitions[0].role is OccurrenceRole.DEFINITION
             and definitions[0].node in self.source.tree.body
             and isinstance(definitions[0].node, _FUNCTION_NODES)
-            and not self.bindings.global_may_be_rebound_elsewhere(symbol)
             and not symbol.name.startswith("__")
         ):
+            if self.bindings.global_may_be_rebound_elsewhere(symbol):
+                raise RefusalError(
+                    MoveToModuleCodes.NOT_A_MODULE_FUNCTION,
+                    f"Code in the workspace may rebind {symbol.name} at run time, so its calls may not reach this "
+                    "function: eval, exec, compile, __import__, importlib.import_module, sys.modules, frames, "
+                    "importing __main__, or an assignment to the module's attribute.",
+                )
             return definitions[0].node, symbol
         raise RefusalError(
             MoveToModuleCodes.NOT_A_MODULE_FUNCTION,
