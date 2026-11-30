@@ -249,7 +249,9 @@ class _Move:
                 if name in _NAMES_THAT_SEE_THE_MODULE or self._target_binds(name):
                     raise depends(f"uses {name}, which means something else in the other module")
                 continue
-            if symbol.is_module_global and self._is_the_same_import_in_both(name):
+            if symbol.is_module_global and (
+                self._is_the_same_import_in_both(name) or self._is_imported_from_the_target(name)
+            ):
                 continue
             if symbol.is_module_global and self.bindings.binding_occurrences_of(symbol):
                 self._copy_import_of(name, depends)
@@ -283,6 +285,17 @@ class _Move:
         aliases = self.imports_to_copy.setdefault(id(statement), (statement, []))[1]
         if alias not in aliases:
             aliases.append(alias)
+
+    def _is_imported_from_the_target(self, name: str) -> bool:
+        """The source imports the name from the target, where it is a global defined once, under the same name."""
+        if self._import_binding(self.source, name) is None:
+            return False
+        origin = self.bindings.origin_of(Symbol(SymbolKind.BINDING, self.source.module_key, (), name))
+        return (
+            origin == Symbol(SymbolKind.BINDING, self.target.module_key, (), name)
+            and len(self.bindings.binding_occurrences_of(origin)) == 1
+            and not self.bindings.global_may_be_rebound_elsewhere(origin)
+        )
 
     def _import_binding(self, file: SourceFile, name: str) -> tuple[ast.Import | ast.ImportFrom, ast.alias] | None:
         """The import statement directly in the module that binds the name, and nothing else binds it."""

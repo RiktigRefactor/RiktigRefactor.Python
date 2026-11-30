@@ -39,6 +39,7 @@ Such a module is a standard module known to have no import effects (`json`, `mat
 
 - The source module keeps using the function through `from target import name`, written where the `def` was; it must already import the target above it, or the target, as it will be after the move, must be such a module.
 - A `from source import name` elsewhere is changed to import from the target, under the same rule; if that file no longer imports the source, the source, as it will be after the move, must be such a module.
+- A name that the source imports from the target, under the same name, is the target's own global there and needs no import.
 - The target gains each import of the source that the body uses, written the same way (`from fractions import Fraction as Ratio`), after its docstring and leading imports, unless it already imports the name in the same way.
 
 ## Options
