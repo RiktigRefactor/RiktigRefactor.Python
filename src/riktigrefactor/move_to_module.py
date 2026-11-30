@@ -13,6 +13,7 @@ from riktigrefactor.dynamic_access import (
     find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
 )
+from riktigrefactor.module_import_effects import imports_that_may_reach_by_another_module_name
 from riktigrefactor.protocol import (
     MoveToModuleRequest,
     RefactoringWarning,
@@ -76,6 +77,14 @@ class _Move:
         self._check_body()
         self._check_name_is_free_in_target()
         imports_to_rewrite, source_needs_import = self._check_references()
+        for file in (self.source, self.target):
+            for other, statement in imports_that_may_reach_by_another_module_name(self.workspace, file, self.symbol.name):
+                raise RefusalError(
+                    RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
+                    f"This import may reach {self.symbol.name} of {file.path} by a shorter module name, as when a "
+                    "directory above it is an import root, which Move to module cannot follow.",
+                    other.location_of_node(statement),
+                )
         for symbol in (self.symbol, self.new_symbol):
             for _, description, where in find_dynamic_access(self.context, [symbol]):
                 raise RefusalError(

@@ -47,6 +47,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - A body that uses a global of its module, except an import that the target also makes in the same way; or that uses `globals`, logging, warnings, or creates functions or classes.
 - Any use of the function other than a call by a name that its file defines or imports, such as `module.name()`.
 - A target that is a package, imports a user of the function, or already uses the name.
+- A file that may import the source or the target by a shorter module name, such as `helpers` for `tests/helpers.py` when pytest makes `tests` an import root, in a way that reaches the name.
 - Dynamic access to the name, and any attribute or string anywhere that is spelled like it.
 
 ## Command
