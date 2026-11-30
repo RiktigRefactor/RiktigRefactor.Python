@@ -53,6 +53,9 @@ A method call such as `obj.method(f())` looks up `obj.method` before `f()` runs,
 - Each is written the same as the selection, and is in the selection's statement or a later statement of the same block, including nested blocks.
 - The selection is a literal (a number, string, bytes, `True`, `False`, `None`, `...`, a signed number, or a tuple of these), or a stable name that is not assigned from the statement on.
   Other expressions, such as `price * qty` or `[]`, are refused: they may run code, or give another object each time.
+  An operator is treated like any other function call.
+- `--allow-fewer-evaluations` (protocol option `allowFewerEvaluations`) accepts them, with a `fewer-evaluations` warning, and gives up behavior preservation: the one value is used at every occurrence, whatever evaluating it there would have given.
+  A local that the expression reads and the function assigns from the statement on is still refused.
 
 ## Text
 

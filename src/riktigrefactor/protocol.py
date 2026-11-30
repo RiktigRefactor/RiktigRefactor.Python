@@ -164,6 +164,17 @@ def allowed_dynamic_accesses_from_options(options: dict[str, Any]) -> frozenset[
     return frozenset(access for access in DynamicAccess if options.get(access))
 
 
+ALLOW_FEWER_EVALUATIONS_OPTION = "allowFewerEvaluations"
+
+
+def allow_fewer_evaluations_from_options(options: dict[str, Any]) -> bool:
+    """Raises `ValueError` for an option that is not true or false."""
+    allow_fewer_evaluations = options.get(ALLOW_FEWER_EVALUATIONS_OPTION, False)
+    if not isinstance(allow_fewer_evaluations, bool):
+        raise ValueError(f"the option \"{ALLOW_FEWER_EVALUATIONS_OPTION}\" is true or false.")
+    return allow_fewer_evaluations
+
+
 ALLOW_OPEN_CLASS_OPTION = "allowOpenClass"
 
 
@@ -449,11 +460,14 @@ class ExtractVariableRequest:
     new_name: str
     selection_pattern: str | None = None
     additional_occurrences: tuple[Location, ...] = ()
+    allow_fewer_evaluations: bool = False
 
     def to_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {"newName": self.new_name}
         if self.additional_occurrences:
             options["additionalOccurrences"] = [location.to_json() for location in self.additional_occurrences]
+        if self.allow_fewer_evaluations:
+            options[ALLOW_FEWER_EVALUATIONS_OPTION] = True
         return {
             "refactoring": "extract-variable",
             "workspace": workspace,

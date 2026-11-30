@@ -18,9 +18,11 @@ from riktigrefactor.protocol import (
     ExtractVariableRequest,
     Location,
     RefusalCodes,
+    RefactoringWarning,
     RefusalError,
     Result,
     Success,
+    allow_fewer_evaluations_from_options,
     locations_from_json,
     returning_refusals,
 )
@@ -55,6 +57,8 @@ class ExtractVariableCodes:
     EXPRESSION_NOT_STABLE = "expression-not-stable"
     COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
 
+
+FEWER_EVALUATIONS_WARNING = "fewer-evaluations"
 
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _NESTED_SCOPE_NODES = (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
@@ -128,13 +132,22 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
                 )
 
     additional = _additional_occurrences(workspace, selection, statement, request.additional_occurrences)
-    if additional:
-        _check_one_value_can_serve_every_occurrence(stability, selection)
+    warnings: tuple[RefactoringWarning, ...] = ()
+    if additional and not _one_value_can_serve_every_occurrence(stability, selection.expression):
+        _check_fewer_evaluations_are_allowed(stability, selection, request.allow_fewer_evaluations)
+        warnings = (
+            RefactoringWarning(
+                FEWER_EVALUATIONS_WARNING,
+                "The expression is now evaluated once where it was evaluated at each occurrence, so the program "
+                "can behave differently.",
+                file.location_of_node(expression),
+            ),
+        )
 
     edits, layout = _edits(workspace, selection, statement, additional, request.new_name)
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     _check_new_bindings(bindings, analyze_workspace(new_workspace), selection, additional, layout, new_symbol)
-    return Success(workspace.root_text, tuple(edits))
+    return Success(workspace.root_text, tuple(edits), warnings)
 
 
 def _check_new_name(new_name: str) -> None:
@@ -473,21 +486,29 @@ def _check_no_comment_is_lost(occurrence: _Selection) -> None:
         )
 
 
-def _check_one_value_can_serve_every_occurrence(stability: "_Stability", selection: _Selection) -> None:
-    """The value read once must be the value, and the object, that each occurrence would have got."""
-    expression = selection.expression
+def _one_value_can_serve_every_occurrence(stability: "_Stability", expression: ast.expr) -> bool:
+    """Whether each occurrence would have got the same value, and the same object, as the one evaluation gives."""
     if isinstance(expression, ast.Name):
-        if stability.is_stable(expression) and stability.is_not_assigned_from_the_statement_on(expression):
-            return
-    elif _is_constant_that_python_makes_once(expression):
+        return stability.is_stable(expression) and not stability.is_assigned_from_the_statement_on(expression)
+    return _is_constant_that_python_makes_once(expression)
+
+
+def _check_fewer_evaluations_are_allowed(stability: "_Stability", selection: _Selection, is_allowed: bool) -> None:
+    """Even when allowed, a local that the function assigns again would leave a later occurrence with an old value."""
+    reads_a_reassigned_local = any(
+        isinstance(node, ast.Name) and stability.is_assigned_from_the_statement_on(node)
+        for node in ast.walk(selection.expression)
+    )
+    if is_allowed and not reads_a_reassigned_local:
         return
     raise _refuse(
         ExtractVariableCodes.EXPRESSION_NOT_STABLE,
-        "Additional occurrences are replaced only for a literal (a number, string, bytes, True, False, None, ..., "
-        "or a tuple of these) or a name that nothing can rebind; anything else may give another value or object "
-        "each time it is evaluated.",
+        "Additional occurrences are replaced for a literal (a number, string, bytes, True, False, None, ..., or a "
+        "tuple of these) or a name that nothing can rebind; anything else may give another value or object each "
+        "time it is evaluated, which allowFewerEvaluations accepts unless the function assigns a local that the "
+        "expression reads from the selection's statement on.",
         selection.file,
-        expression,
+        selection.expression,
     )
 
 
@@ -589,13 +610,14 @@ class _Stability:
             return self._is_stable_name(occurrences[0])
         return False
 
-    def is_not_assigned_from_the_statement_on(self, node: ast.Name) -> bool:
+    def is_assigned_from_the_statement_on(self, node: ast.Name) -> bool:
+        """Whether the node is a local of the function that is written at or after the statement."""
         symbol = self.bindings.module_of_file(self.file.path).occurrences_of_node(node)[0].symbol
         if symbol.scope != self.function_scope.path or symbol.kind is not SymbolKind.BINDING:
-            return True
+            return False
         statement_offset = self.file.start_offset(self.statement)
-        return all(
-            o.role in (OccurrenceRole.READ, OccurrenceRole.PARAMETER) or o.start_offset < statement_offset
+        return any(
+            o.role not in (OccurrenceRole.READ, OccurrenceRole.PARAMETER) and o.start_offset >= statement_offset
             for o in self.bindings.occurrences_of(symbol)
         )
 
@@ -804,12 +826,20 @@ def _add_variable_options(command: argparse.ArgumentParser) -> None:
         metavar="RANGE",
         help="a later occurrence of the same literal or name to replace with the variable; may be repeated",
     )
+    command.add_argument(
+        "--allow-fewer-evaluations",
+        action="store_true",
+        help="replace --also occurrences of any expression, which can change what the program does",
+    )
 
 
 def _variable_request_from_command_line(location: Location, arguments: argparse.Namespace) -> ExtractVariableRequest:
     also = tuple(Location(location.file, *parse_range(text)) for text in arguments.also or ())
     return ExtractVariableRequest(
-        location.file, location.start, location.end, arguments.new_name, location.selection_pattern, also
+        location.file, location.start, location.end, arguments.new_name,
+        location.selection_pattern,
+        also,
+        arguments.allow_fewer_evaluations,
     )
 
 
@@ -826,6 +856,7 @@ DESCRIPTOR = RefactoringDescriptor(
         required_name(options, "newName"),
         location.selection_pattern,
         locations_from_json(options.get("additionalOccurrences", [])),
+        allow_fewer_evaluations_from_options(options),
     ),
     add_command_line_options=_add_variable_options,
     request_from_command_line=_variable_request_from_command_line,
