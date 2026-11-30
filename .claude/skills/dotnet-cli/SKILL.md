@@ -37,7 +37,8 @@ Put the real work in a method that the actions call.
 
 ## Verifying
 
-- Build the CLI project itself before you try it out. A test-only build may leave a stale exe behind, and running that exe may do real work instead of showing help.
+- Build the CLI project itself before you try it out.
+  A test-only build may leave a stale exe behind, and running that exe may do real work instead of showing help.
 - Check `--help` for the root command and for each subcommand.
 
 ## Guidelines

@@ -18,9 +18,11 @@ Use the installed SDK (`dotnet --version`), and check that `dotnet --version` st
 
 ## Tests
 
-- Use **xUnit v3** for tests: the `xunit.v3` package. Not xUnit v2 (`xunit`).
+- Use **xUnit v3** for tests: the `xunit.v3` package.
+  Not xUnit v2 (`xunit`).
 - Use **Verify** for snapshot (approval) tests: the `Verify.XunitV3` package.
   Prefer it over long hand-written assertions when checking complex output.
+  See the approval-tests skill, including inline snapshots.
 - Commit the `*.verified.*` files.
   Ignore the `*.received.*` files (see the gitignore skill).
 - Check the installed packages' docs for the current setup, since the xUnit v3 and Verify APIs and project settings are newer and change.

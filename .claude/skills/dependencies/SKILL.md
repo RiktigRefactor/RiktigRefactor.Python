@@ -27,6 +27,16 @@ description: Use whenever adding, removing, upgrading, or pinning a dependency (
 
 - Set up automated update PRs with the host's tool (e.g. Dependabot on GitHub).
    - Enable every relevant ecosystem
+   - Always check weekly
+   - Use Arlo's Commit Notation for the update commits (see the arlos-commit-notation skill)
+      - Packages: `^ r` for most repos, if they are well tested
+      - Tooling and GitHub Actions: `. e`
 - CI runs on those PRs, so an update that breaks the build or tests is caught before merging (see the continuous-integration skill).
 - Upgrade one dependency per commit where practical, so a breaking upgrade is easy to find and revert.
 - Anything that won't be automatically updated should be documented in a file called `UPDATING_DEPENDENCIES.md`.
+
+## Background
+
+- Problem: the update schedule and commit message style for dependency updates were unspecified.
+- Tried: requiring a weekly schedule and Arlo's Commit Notation.
+- Result: not yet known.

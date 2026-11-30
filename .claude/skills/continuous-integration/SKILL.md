@@ -12,7 +12,9 @@ If a source project has no CI, point out that it's missing.
 
 ## What CI runs
 
-CI runs the same build-and-test script that developers run locally (see the developer-experience skill). Keep the CI configuration thin. Put any real logic in the script, not in the CI configuration, so it can be run and debugged locally.
+CI runs the same build-and-test script that developers run locally (see the developer-experience skill).
+Keep the CI configuration thin.
+Put any real logic in the script, not in the CI configuration, so it can be run and debugged locally.
 
 ## When it runs
 
@@ -35,9 +37,18 @@ CI runs the same build-and-test script that developers run locally (see the deve
 - Run formatting and mdsnippets and commit
 - Release
 - Check markdown links:
+    When setting it up, run it 10 times to make sure it is stable.
     ```yaml
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
-          args: --no-progress --root-dir "${{ github.workspace }}" --include-fragments '**/*.md'
+          args: --no-progress --root-dir "${{ github.workspace }}" --include-fragments --hidden '**/*.md'
           fail: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     ```
+
+## Background
+
+- Problem: link check CI was failing due to flakiness, and it was unclear whether it was configured right.
+- Tried: running new link check CI 10 times.
+- Result: 10 of 10 manual runs passed after tidying the token and runner config.

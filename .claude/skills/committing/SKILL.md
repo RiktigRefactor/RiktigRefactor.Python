@@ -22,7 +22,8 @@ Scratch files belong under `.ignore/` (see the gitignore skill), not in a commit
 ## Commit message
 
 - First line: a short summary in the imperative mood ("Add X", not "Added X"), no trailing period.
-- Use a prefixing system (e.g. Arlo's Commit Notation — see the arlos-commit-notation skill — or Conventional Commits). Each project is different in its conventions, so follow the project's chosen system.
+- Use a prefixing system (e.g. Arlo's Commit Notation — see the arlos-commit-notation skill — or Conventional Commits).
+  Each project is different in its conventions, so follow the project's chosen system.
 - Leave a blank line, then a body explaining *why* the change was made, if that isn't obvious from the summary.
 - If it fixes or relates to a bug report, mention it in the body of the commit message.
 - Keep wording neutral; see the no-personal-reference skill.
