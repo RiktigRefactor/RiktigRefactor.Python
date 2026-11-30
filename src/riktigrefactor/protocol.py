@@ -267,6 +267,10 @@ class SplitAndConditionRequest(CursorRequest):
     refactoring = "split-and-condition"
 
 
+class JoinNestedIfsRequest(CursorRequest):
+    refactoring = "join-nested-ifs"
+
+
 EXCLUDE_OPTION = "exclude"
 
 

@@ -26,6 +26,7 @@ Its output is guaranteed to preserve behavior (unless you pass an `--allow-...` 
 | `remove-unused-import` | cursor on the imported name | Deletes an import of a name that nothing uses, when not running it cannot be observed. |
 | `introduce-guard-clause` | cursor on `if` | Un-nests an `if` by leaving early with `return`, `continue`, or the jump a branch already ends with or that follows it. |
 | `split-and-condition` | cursor on `if` or `elif` | Turns `if a and b:` without `else` into `if a:` with `if b:` inside it. |
+| `join-nested-ifs` | cursor on the outer `if` or `elif` | Turns `if a:` whose body is only `if b:`, neither with `else`, into `if a and b:`. |
 | `extract-generator` | range of whole statements | Moves statements that yield into a nested generator, called with `yield from`. |
 | `replace-duplicate-function --keep NAME` | cursor on the duplicate | Calls the identical function `NAME` instead, and deletes the duplicate. |
 | `move-to-module --target MODULE` | cursor on the function | Moves a module-level function to another module, copying the imports it uses; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |

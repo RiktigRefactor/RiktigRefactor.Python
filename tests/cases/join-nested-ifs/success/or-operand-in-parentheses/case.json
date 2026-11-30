@@ -1,0 +1,9 @@
+{
+  "naiveShouldFail": true,
+  "notes": "`or` binds looser than `and`, so `a or b and c` would mean `a or (b and c)`.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a76.11 Boolean operations",
+    "Python \u00a76.17 Operator precedence"
+  ]
+}
