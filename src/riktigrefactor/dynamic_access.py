@@ -77,7 +77,7 @@ def find_dynamic_access(
         yield access, f"the frame or namespace access .{node.attr} in {file.path}", file.location_of_node(node)
     if global_symbols:
         yield from _find_name_strings_given_to_the_runtime(context, global_symbols, new_name)
-        for occurrence in _sys_modules_reads(context):
+        for occurrence in sys_modules_reads(context):
             file = context.file(occurrence.file)
             location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
             yield DynamicAccess.SYS_MODULES, f"a use of sys.modules in {file.path}", location
@@ -87,7 +87,7 @@ def find_dynamic_access(
             yield DynamicAccess.IMPORT_MODULE, f"a use of {function_name} in {file.path}", location
 
 
-def _sys_modules_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
+def sys_modules_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
     """Every read of `sys.modules`, however imported: a module object taken from it can reach any global by its name."""
     return _reads_of_module_member(context, "sys", "modules")
 
