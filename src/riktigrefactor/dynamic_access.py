@@ -81,17 +81,41 @@ def find_dynamic_access(
             file = context.file(occurrence.file)
             location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
             yield DynamicAccess.SYS_MODULES, f"a use of sys.modules in {file.path}", location
+        for function_name, occurrence in _module_importing_function_reads(context):
+            file = context.file(occurrence.file)
+            location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+            yield DynamicAccess.IMPORT_MODULE, f"a use of {function_name} in {file.path}", location
 
 
 def _sys_modules_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
     """Every read of `sys.modules`, however imported: a module object taken from it can reach any global by its name."""
+    return _reads_of_module_member(context, "sys", "modules")
+
+
+def _module_importing_function_reads(context: AnalyzedWorkspace) -> Iterator[tuple[str, Occurrence]]:
+    """Every read of a function that returns the module named by a string: its globals are then reachable by name."""
+    for module_name, function_name in (("importlib", "import_module"), ("importlib", "__import__")):
+        for occurrence in _reads_of_module_member(context, module_name, function_name):
+            yield f"{module_name}.{function_name}", occurrence
+    for occurrence in _reads_of_module_member(context, "builtins", "__import__"):
+        yield "__import__", occurrence
+
+
+def _reads_of_module_member(context: AnalyzedWorkspace, module_name: str, member_name: str) -> Iterator[Occurrence]:
+    """Every read of the member, whether as an attribute of the module, imported from it, or as a builtin."""
     for occurrence in context.bindings.occurrences:
         if occurrence.role is OccurrenceRole.READ:
             origin = context.bindings.origin_of(occurrence.symbol)
-            if origin.kind is SymbolKind.EXTERNAL and origin.module == "sys" and origin.name == "modules":
+            is_imported_member = (
+                origin.kind is SymbolKind.EXTERNAL and origin.module == module_name and origin.name == member_name
+            )
+            is_builtin_member = (
+                module_name == "builtins" and origin.kind is SymbolKind.BUILTIN and origin.name == member_name
+            )
+            if is_imported_member or is_builtin_member:
                 yield occurrence
-        elif occurrence.role is OccurrenceRole.ATTRIBUTE_READ and occurrence.source_name == "modules":
-            if _is_attribute_of_module(context, occurrence, "sys"):
+        elif occurrence.role is OccurrenceRole.ATTRIBUTE_READ and occurrence.source_name == member_name:
+            if _is_attribute_of_module(context, occurrence, module_name):
                 yield occurrence
 
 

@@ -17,9 +17,9 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
   Renaming a module-level name changes the attribute of the module that other code outside the workspace may use, and renaming a parameter changes what callers outside the workspace must pass by keyword.
 - The `__name__` and `__qualname__` of a renamed function or class change, and so do tracebacks, `repr`, and `inspect.signature`.
   A program that reads them can behave differently; the tool does not check for that.
-- Names read with `getattr` and its relatives are found only when the name is a string literal that equals the old name; a name computed at run time is not seen, and `dir()` and `importlib` are not followed.
-- Renaming a module-level name is refused when the workspace uses `sys.modules` at all, even where it cannot reach that module.
-  A module object from `importlib.import_module` or `__import__` is not seen.
+- Names read with `getattr` and its relatives are found only when the name is a string literal that equals the old name; a name computed at run time is not seen, and `dir()` is not followed.
+- Renaming a module-level name is refused when the workspace uses `sys.modules`, `importlib.import_module`, or `__import__` at all, even where it cannot reach that module.
+  A module object obtained another way, such as from `inspect.getmodule` or `pkgutil.resolve_name`, is not seen.
 - `getattr(Name, "x")` is accepted when `Name` is bound only by `class` statements.
 - Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with that name, and no `**` call, exists in the workspace.
   Any `**` call in the workspace therefore blocks renaming such a parameter, unless `allowKwargsAccess` is given.

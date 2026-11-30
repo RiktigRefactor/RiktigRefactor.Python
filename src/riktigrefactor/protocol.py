@@ -146,6 +146,7 @@ class DynamicAccess(StrEnum):
     MATCHING_STRINGS = "allowMatchingStringsAccess"
     MAIN_IMPORT = "allowMainImportAccess"
     SYS_MODULES = "allowSysModulesAccess"
+    IMPORT_MODULE = "allowImportModuleAccess"
 
 
 ALL_DYNAMIC_ACCESSES = frozenset(DynamicAccess)

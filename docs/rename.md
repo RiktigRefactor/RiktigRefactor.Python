@@ -36,6 +36,7 @@ A refusal that an option would lift names it in its suggestion.
 | `allowMatchingStringsAccess` | for instance attributes, another string or format field that names the old or new name |
 | `allowMainImportAccess` | `import __main__` reaching the script that runs |
 | `allowSysModulesAccess` | `sys.modules`, when renaming a module-level name |
+| `allowImportModuleAccess` | `importlib.import_module` and `__import__`, when renaming a module-level name |
 
 `allowDynamicAccess` (`--allow-dynamic-access`) is all of them.
 On the command line each option has its own flag, such as `--allow-eval-access`.
@@ -80,7 +81,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
   Soft keywords (`match`, `case`, `type`, `_`) are accepted when the result still parses and binds the same.
 - Dunder names (`runtime-protocol-name`) and private names that start with two underscores, which Python mangles (`private-name`), as the old or the new name.
 - A collision or capture (`binding-would-change`), including a class-body name that is looked up in the class first and then globally.
-- Code that may use the name by its spelling (`dynamic-access-possible`): `eval`, `exec`, and `compile` in the name's scope, `locals()` and `vars()` in the same scope, `globals()` and `from m import *` and `sys.modules` for module-level names, `getattr`, `setattr`, `hasattr`, and `delattr` with the old name as a string, and `module.__dict__`.
+- Code that may use the name by its spelling (`dynamic-access-possible`): `eval`, `exec`, and `compile` in the name's scope, `locals()` and `vars()` in the same scope, `globals()` and `from m import *`, `sys.modules`, `importlib.import_module`, and `__import__` for module-level names, `getattr`, `setattr`, `hasattr`, and `delattr` with the old name as a string, and `module.__dict__`.
 - Source text the program can see (`string-names-symbol`): a name in a template string's interpolation, an `=` field of an f-string that cannot be rewritten, and a string annotation that contains the name.
   `f"{qq=}"` is rewritten to `f"qq={zz!r}"` so that its output stays the same.
 - A global of a package's `__init__` that has the name of a submodule of the package, before or after the rename (`binding-would-change`).
