@@ -17,6 +17,13 @@ from riktigrefactor.dynamic_access import (
     find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
 )
+from riktigrefactor.module_import_effects import (
+    PLATFORM_DEPENDENT_MODULES,
+    STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS,
+    is_always_defined_by,
+    is_standard_module_without_effects,
+    module_imported_from,
+)
 from riktigrefactor.protocol import (
     DynamicAccess,
     Location,
@@ -35,16 +42,6 @@ from riktigrefactor.source_statements import lines_of_statement, statement_fills
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
-
-_STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS = frozenset(
-    """
-    abc argparse ast bisect collections collections.abc contextlib copy dataclasses datetime decimal enum fractions
-    functools heapq importlib importlib.resources io itertools json keyword math operator os os.path pathlib random re
-    shutil statistics string subprocess symtable sys textwrap time tokenize types typing warnings
-    """.split()
-)
-_PLATFORM_DEPENDENT_MODULES = frozenset({"os", "os.path", "sys", "time", "subprocess", "shutil", "signal"})
-
 
 class RemoveUnusedImportCodes:
     """The refusal codes of Remove unused import (see refusal-codes.md)."""
@@ -102,7 +99,7 @@ def _check_imports_no_workspace_module(workspace: Workspace, excluded_file: Sour
         if isinstance(node, ast.Import):
             imported = [alias.name for alias in node.names]
         elif isinstance(node, ast.ImportFrom):
-            base = _module_imported_from(excluded_file, node)
+            base = module_imported_from(excluded_file, node)
             imported = [base, *(f"{base}.{alias.name}" for alias in node.names)]
         for name in imported:
             if _names_workspace_module(workspace, name):
@@ -310,15 +307,6 @@ def _has_string_mentioning(annotation: ast.AST, name: str) -> bool:
     )
 
 
-def _module_imported_from(file: SourceFile, statement: ast.ImportFrom) -> str:
-    if statement.level == 0:
-        return statement.module or ""
-    base = file.containing_package_name
-    for _ in range(statement.level - 1):
-        base = base.rpartition(".")[0]
-    return ".".join(part for part in (base, statement.module) if part)
-
-
 def _may_be_imported_by_another_file(workspace: Workspace, file: SourceFile) -> bool:
     return next(_imports_that_may_be_of(workspace, file), None) is not None
 
@@ -332,7 +320,7 @@ def _imports_that_may_be_of(workspace: Workspace, file: SourceFile) -> Iterator[
             if isinstance(node, ast.Import):
                 names = [alias.name for alias in node.names]
             elif isinstance(node, ast.ImportFrom):
-                base = _module_imported_from(other, node)
+                base = module_imported_from(other, node)
                 names = [base, *(f"{base}.{alias.name}" for alias in node.names)]
             if names_of_file.intersection(names):
                 yield other, node
@@ -361,10 +349,10 @@ def _check_not_importing_is_unobservable(
     if isinstance(statement, ast.Import):
         if _is_loaded_earlier(file, earlier, alias.name):
             return
-        if "." not in alias.name and _is_standard_module_without_effects(workspace, alias.name):
+        if "." not in alias.name and is_standard_module_without_effects(workspace, alias.name):
             return
         raise _effects(f"importing {alias.name} may be the first time it runs, which may do something")
-    module = _module_imported_from(file, statement)
+    module = module_imported_from(file, statement)
     if _is_imported_member_earlier(file, earlier, module, alias.name):
         return
     module_stays_loaded = len(statement.names) > 1 or _is_loaded_earlier(file, earlier, module)
@@ -373,18 +361,18 @@ def _check_not_importing_is_unobservable(
             raise _effects(f"importing {module} may be the first time it runs, which may do something")
         if f"{module}.{alias.name}" in workspace.modules:
             raise _effects(f"{alias.name} is a submodule, which may run only because of this import")
-        if not _is_always_defined_by(workspace.modules[module], alias.name):
+        if not is_always_defined_by(workspace.modules[module], alias.name):
             raise _effects(f"{module} may not define {alias.name}, so the import may raise ImportError")
         return
-    if not _is_standard_module_without_effects(workspace, module):
+    if not is_standard_module_without_effects(workspace, module):
         raise _effects(f"{module} is not a module that is known to be importable without effects")
-    if module in _PLATFORM_DEPENDENT_MODULES:
+    if module in PLATFORM_DEPENDENT_MODULES:
         raise _effects(f"whether {module} has {alias.name} can depend on the platform")
     imported = importlib.import_module(module)
     if not hasattr(imported, alias.name):
         raise _effects(f"{module} may not define {alias.name}, so the import may raise ImportError")
     if isinstance(getattr(imported, alias.name), ModuleType):
-        if f"{module}.{alias.name}" not in _STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS:
+        if f"{module}.{alias.name}" not in STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS:
             raise _effects(f"{alias.name} is a module that may run only because of this import")
         _check_no_attribute_relies_on_the_submodule(workspace, alias.name)
     if "." in module and not module_stays_loaded:
@@ -408,7 +396,7 @@ def _is_loaded_earlier(file: SourceFile, earlier_statements: list[ast.stmt], mod
         if isinstance(statement, ast.Import):
             loaded = [alias.name for alias in statement.names]
         elif isinstance(statement, ast.ImportFrom):
-            loaded = [_module_imported_from(file, statement)]
+            loaded = [module_imported_from(file, statement)]
         if any(name == module or name.startswith(f"{module}.") for name in loaded):
             return True
     return False
@@ -419,36 +407,10 @@ def _is_imported_member_earlier(
 ) -> bool:
     return any(
         isinstance(statement, ast.ImportFrom)
-        and _module_imported_from(file, statement) == module
+        and module_imported_from(file, statement) == module
         and any(alias.name == member_name for alias in statement.names)
         for statement in earlier_statements
     )
-
-
-def _is_standard_module_without_effects(workspace: Workspace, module: str) -> bool:
-    top = module.partition(".")[0]
-    is_shadowed = any(
-        path == f"{top}.py" or path.endswith(f"/{top}.py") or path.endswith(f"{top}/__init__.py") for path in workspace.files
-    )
-    return module in _STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS and top in sys.stdlib_module_names and not is_shadowed
-
-
-def _is_always_defined_by(module_file: SourceFile, name: str) -> bool:
-    """True when a statement directly in the module binds the name, and nothing deletes it."""
-    if any(isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, ast.Del) for node in ast.walk(module_file.tree)):
-        return False
-    for statement in module_file.tree.body:
-        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and statement.name == name:
-            return True
-        if isinstance(statement, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == name for target in statement.targets
-        ):
-            return True
-        if isinstance(statement, (ast.Import, ast.ImportFrom)) and any(
-            (alias.asname or alias.name) == name for alias in statement.names
-        ):
-            return True
-    return False
 
 
 def _edit_removing_alias(workspace: Workspace, file: SourceFile, statement: ImportStatement, alias: ast.alias) -> TextEdit:
