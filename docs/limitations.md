@@ -83,6 +83,14 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - A value of `range` becomes a literal; only values from -5 to 256, which CPython shares, are accepted, so `is` cannot tell the difference.
 - Replacing `builtins.range` through `sys.modules` or `importlib` is not seen.
 
+## Simplify constant condition
+
+- Only a condition made of literals of numbers, strings, bytes, and `None`, `not`, `and`, `or`, and comparisons between literals of the same kind; see [Simplify constant condition](simplify-constant-condition.md).
+  A condition that a name decides, such as `if DEBUG:` with `DEBUG = False`, is refused.
+- A comment anywhere in the code that would be removed, even in the branch that never runs, makes it refuse.
+- The removed code can still be seen by introspection: a function's code object (`co_varnames`, `co_cellvars`, `co_freevars`, `co_consts`), a class's `__static_attributes__` (every `self.name = ...` in its methods, run or not), and line numbers change.
+- A comment line after the last statement of the branch that runs keeps its indentation, as it is not part of the statement.
+
 ## Convert to instance method
 
 - Only a module-level function whose calls pass `self` of a method of one class, in the same file, is converted; a recursive function is refused.
