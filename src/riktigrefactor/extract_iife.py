@@ -539,7 +539,7 @@ class _Plan:
     returned: list[Symbol] = field(default_factory=list)
 
 
-class _Extraction:
+class Extraction:
     def __init__(self, request: ExtractIifeRequest, workspace: Workspace) -> None:
         self.workspace = workspace
         self.selection = locate_selection(request, workspace)
@@ -700,7 +700,7 @@ class _Extraction:
             if isinstance(node, (ast.Break, ast.Continue)) and loop_depth == 0:
                 raise self.refuse(Codes.NON_LOCAL_CONTROL_FLOW, "The selection contains break or continue that leaves it.")
             if isinstance(node, (ast.Yield, ast.YieldFrom)):
-                raise self.refuse(Codes.YIELD_IN_SELECTION, "The selection contains yield.")
+                self.check_yield()
             is_async_comprehension = isinstance(node, ast.comprehension) and node.is_async
             if isinstance(node, (ast.Await, ast.AsyncFor, ast.AsyncWith)) or is_async_comprehension:
                 raise self.refuse(Codes.AWAIT_IN_SELECTION, "The selection contains await or an async construct.")
@@ -726,6 +726,9 @@ class _Extraction:
             return
         for child in ast.iter_child_nodes(node):
             self._scan(child, nested, loop_depth)
+
+    def check_yield(self) -> None:
+        raise self.refuse(Codes.YIELD_IN_SELECTION, "The selection contains yield.")
 
     # ---- the context of the selection ----
 
@@ -1303,11 +1306,14 @@ class _Extraction:
         tail = ""
         if plan.returned:
             tail += f"{newline}{prefix}{unit}return {returned}"
-        call = f"{name}({arguments})"
+        call = self.call_of_generated_function(name, arguments)
         if plan.returned:
             call = f"{returned} = {call}"
         tail += f"{newline}{prefix}{call}"
         return header + "".join(pieces) + tail, 0, "def", name
+
+    def call_of_generated_function(self, name: str, arguments: str) -> str:
+        return f"{name}({arguments})"
 
     # ---- verification and result ----
 
@@ -1392,4 +1398,4 @@ class _Extraction:
 @returning_refusals
 def extract_iife(request: ExtractIifeRequest, workspace: Workspace) -> Result:
     check_selection_pattern(request, workspace)
-    return _Extraction(request, workspace).extract()
+    return Extraction(request, workspace).extract()
