@@ -153,6 +153,25 @@ def test_adjacent_edits_and_insertions_are_allowed():
     assert workspace.apply_edits(edits) == {"a.py": "X-Yef\n"}
 
 
+def test_an_edit_at_the_start_of_a_file_that_does_not_exist_creates_it():
+    workspace = Workspace.from_texts("/w", {"a.py": "x = 1\n"})
+    edits = [TextEdit("pkg/b.py", Position(1, 1), Position(1, 1), "y = 2\n")]
+    assert workspace.apply_edits(edits) == {"pkg/b.py": "y = 2\n"}
+
+
+def test_an_edit_elsewhere_in_a_file_that_does_not_exist_is_refused():
+    workspace = Workspace.from_texts("/w", {"a.py": "x = 1\n"})
+    with pytest.raises(RefusalError) as refusal:
+        workspace.apply_edits([TextEdit("b.py", Position(2, 1), Position(2, 1), "y = 2\n")])
+    assert refusal.value.code == "file-not-found"
+
+
+def test_write_texts_creates_a_new_file_and_its_directory(tmp_path):
+    workspace = make_workspace(tmp_path, {"a.py": "x = 1\n"})
+    workspace.write_texts({"pkg/b.py": "y = 2\n"})
+    assert (tmp_path / "pkg" / "b.py").read_bytes() == b"y = 2\n"
+
+
 def test_write_texts_keeps_byte_order_marks_and_line_endings(tmp_path):
     workspace = make_workspace(tmp_path, {"a.py": b"\xef\xbb\xbfx = 1\r\n"})
     assert workspace.file("a.py").text == "x = 1\r\n"

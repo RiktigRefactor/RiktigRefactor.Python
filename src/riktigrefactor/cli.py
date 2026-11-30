@@ -143,7 +143,7 @@ def _main_batch(arguments: argparse.Namespace) -> int:
         if not arguments.json and new_texts:
             print(f"applied changes to {len(new_texts)} file(s)")
     elif not arguments.json:
-        original_texts = {path: workspace.files[path].text for path in new_texts}
+        original_texts = {path: workspace.files[path].text for path in new_texts if path in workspace.files}
         sys.stdout.write(unified_diff(original_texts, new_texts))
         for warning in result.warnings:
             print(f"warning [{warning.code}]: {warning.message}", file=sys.stderr)
@@ -175,7 +175,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_REFUSED
     new_texts = {path: file.text for path, file in workspace.files.items() if file.text != original.files[path].text}
     new_texts.update(workspace.apply_edits(result.edits))
-    original_texts = {path: original.files[path].text for path in new_texts}
+    original_texts = {path: original.files[path].text for path in new_texts if path in original.files}
     if arguments.apply:
         workspace.write_texts(new_texts)
         if not arguments.json:

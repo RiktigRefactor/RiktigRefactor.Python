@@ -267,13 +267,25 @@ class Workspace:
         )
 
     def apply_edits(self, edits: Sequence[TextEdit]) -> dict[str, str]:
-        """Returns the new text of every file that the edits change; edits must not overlap."""
+        """Returns the new text of every file that the edits change or create; edits must not overlap."""
         spans_by_file = self.edit_spans(edits)
-        return {path: apply_spans(self.files[path].text, spans) for path, spans in spans_by_file.items()}
+        return {path: apply_spans(self._text_or_empty(path), spans) for path, spans in spans_by_file.items()}
+
+    def _text_or_empty(self, path: str) -> str:
+        if path in self.files:
+            return self.files[path].text
+        return ""
 
     def edit_spans(self, edits: Sequence[TextEdit]) -> dict[str, list[EditSpan]]:
+        """The spans of each file; an edit at 1:1 of a file that does not exist creates it, as the protocol says."""
         spans_by_file: dict[str, list[EditSpan]] = {}
         for edit in edits:
+            path = self.relative_path(edit.file)
+            if path not in self.files and edit.start == edit.end == Position(1, 1):
+                if path in spans_by_file:
+                    raise RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, f"Two edits create {path}.")
+                spans_by_file[path] = [EditSpan(0, 0, edit.new_text)]
+                continue
             source_file = self.file(edit.file)
             spans_by_file.setdefault(source_file.path, []).append(
                 EditSpan(
@@ -286,7 +298,10 @@ class Workspace:
 
     def write_texts(self, texts: Mapping[str, str]) -> None:
         for path, text in texts.items():
-            prefix = _UTF8_BYTE_ORDER_MARK if self.files[path].has_byte_order_mark else ""
+            prefix = ""
+            if path in self.files and self.files[path].has_byte_order_mark:
+                prefix = _UTF8_BYTE_ORDER_MARK
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             (self.root / path).write_bytes((prefix + text).encode("utf-8"))
 
 
