@@ -136,6 +136,12 @@ This applies to every refactoring that checks for code using a module-level name
 
 - Only one `if` is restructured at a time, and an `if` without `else` only where it is the last statement of a function or loop body (possibly inside `with` blocks that are last there), or where `return`, `raise`, `break`, or `continue` follows it.
 
+## Split and-condition and Join nested ifs
+
+- Both rely on CPython testing the truth of each operand of `and` in a condition once (see [Split and-condition](split-and-condition.md#why-it-preserves-behavior)); other Python implementations are not checked.
+- An `if` with `else` or `elif` is refused, since the `else` would have to be duplicated or would belong to a different condition.
+- Split and-condition splits only at the first `and`; Join nested ifs joins only two ifs at a time.
+
 ## Extract generator
 
 - Statements inside a `try` or `with`, and async generators, are refused.
