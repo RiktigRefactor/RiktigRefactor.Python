@@ -1,6 +1,6 @@
 # Refusal codes
 
-The Python tool defines its own refusal codes; the [specification](https://github.com/RiktigRefactor/riktigrefactor.spec) does not list any, except `internal-verification-failed`.
+The Python tool defines its own refusal codes; the [specification](https://github.com/RiktigRefactor/riktigrefactor.spec) does not list any, except `internal-verification-failed` and the two of locating by pattern, `pattern-not-found` and `pattern-ambiguous`.
 This file is the source of truth for them, and `src/riktigrefactor/protocol.py` defines the shared ones in code.
 Codes are stable, and messages may change.
 A new code is listed in the release notes.
