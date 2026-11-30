@@ -10,8 +10,14 @@ import re
 import sys
 from types import ModuleType
 
-from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
+from riktigrefactor.dynamic_access import (
+    AnalyzedWorkspace,
+    find_dynamic_access,
+    find_uses_of_the_spelling_outside_the_binding_model,
+)
 from riktigrefactor.protocol import (
+    DynamicAccess,
+    Location,
     RefusalCodes,
     RefusalError,
     RemoveUnusedImportRequest,
@@ -109,10 +115,138 @@ def _check_nothing_uses_the_name(context: AnalyzedWorkspace, file: SourceFile, s
         for other in context.workspace.files.values():
             if any(isinstance(node, ast.Attribute) and node.attr == symbol.name for node in ast.walk(other.tree)):
                 raise used(f"{other.path} reads an attribute with that name, perhaps from this module")
-    for _, description, where in find_dynamic_access(context, [symbol]):
+    _check_no_dynamic_access_can_reach(context, file, symbol)
+
+
+def _check_no_dynamic_access_can_reach(context: AnalyzedWorkspace, file: SourceFile, symbol: Symbol) -> None:
+    for access, description, where in find_dynamic_access(context, [symbol]):
+        call = _call_of_function_at(context, where)
+        if access is DynamicAccess.EVAL and call is not None and _runs_only_code_that_cannot_reach(call, symbol.name):
+            continue
+        if access in (DynamicAccess.IMPORT_MODULE, DynamicAccess.SYS_MODULES) and not _module_object_by_name_can_reach(
+            context, access, call, file, symbol
+        ):
+            continue
         raise RefusalError(
             RemoveUnusedImportCodes.DYNAMIC_ACCESS_POSSIBLE, f"{description} may use {symbol.name} by its spelling.", where
         )
+
+
+def _call_of_function_at(context: AnalyzedWorkspace, where: Location | None) -> ast.Call | None:
+    """The call whose function is the expression at `where`, such as the `exec` of `exec(code)`."""
+    if where is None:
+        return None
+    file = context.file(where.file)
+    for node in ast.walk(file.tree):
+        if isinstance(node, ast.Call) and file.location_of_node(node.func) == where:
+            return node
+    return None
+
+
+def _first_argument(call: ast.Call, keyword_name: str) -> ast.expr | None:
+    if call.args and not isinstance(call.args[0], ast.Starred):
+        return call.args[0]
+    return next((keyword.value for keyword in call.keywords if keyword.arg == keyword_name), None)
+
+
+def _runs_only_code_that_cannot_reach(call: ast.Call, name: str) -> bool:
+    """True when `eval`, `exec`, or `compile` is given code written as a literal that cannot reach the name.
+
+    Such code reaches a global of another module only by spelling its name, by importing, or through reflection, and
+    the local of a function only by spelling its name or through reflection; code that may do any of those counts.
+    Names computed at run time and given to `getattr` are not seen (see docs/limitations.md).
+    """
+    code = _first_argument(call, "source")
+    if code is None or not isinstance(code, ast.Constant) or not isinstance(code.value, (str, bytes)):
+        return False
+    try:
+        tree = ast.parse(code.value)
+    except (SyntaxError, ValueError):
+        return True
+    spelling = re.compile(rf"\b{re.escape(name)}\b")
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            return False
+        if any(
+            identifier == name or identifier in _SPELLINGS_THAT_REACH_NAMES_BY_TEXT for identifier in _identifiers_of(node)
+        ):
+            return False
+        if isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)):
+            text = node.value if isinstance(node.value, str) else node.value.decode("latin-1")
+            if spelling.search(text):
+                return False
+    return True
+
+
+def _identifiers_of(node: ast.AST) -> list[str]:
+    """The names that the node itself spells, such as the `id` of a Name or the `names` of a `global` statement."""
+    if isinstance(node, ast.Constant):
+        return []
+    identifiers: list[str] = []
+    for _, value in ast.iter_fields(node):
+        if isinstance(value, str):
+            identifiers.append(value)
+        elif isinstance(value, list):
+            identifiers.extend(item for item in value if isinstance(item, str))
+    return identifiers
+
+
+_SPELLINGS_THAT_REACH_NAMES_BY_TEXT = frozenset(
+    """
+    eval exec compile breakpoint __import__ import_module globals locals vars dir getattr setattr delattr hasattr
+    __getattribute__ __getattr__ __setattr__ __delattr__ attrgetter methodcaller modules __dict__ __globals__
+    __builtins__ builtins f_globals f_locals f_back _getframe currentframe getmembers __subclasses__
+    """.split()
+)
+
+
+def _module_object_by_name_can_reach(
+    context: AnalyzedWorkspace, access: DynamicAccess, call: ast.Call | None, file: SourceFile, symbol: Symbol
+) -> bool:
+    """`importlib.import_module`, `__import__`, and `sys.modules` give a module object from a string.
+
+    A literal module name reaches only that module (and its submodules, through attributes).
+    From any module object, a global is reached only by spelling its name, as an attribute or a string, or by
+    reading the module's namespace as a whole (see docs/limitations.md for names computed at run time).
+    """
+    if not symbol.is_module_global:
+        return False
+    if access is DynamicAccess.IMPORT_MODULE and call is not None:
+        module_name = _first_argument(call, "name")
+        is_absolute_literal = (
+            isinstance(module_name, ast.Constant)
+            and isinstance(module_name.value, str)
+            and not module_name.value.startswith(".")
+            and not any(keyword.arg == "package" for keyword in call.keywords)
+            and len(call.args) < 2
+        )
+        if is_absolute_literal:
+            reached = module_name.value
+            for candidate in (file.module_name, "__main__"):
+                if candidate is not None and (candidate == reached or candidate.startswith(f"{reached}.")):
+                    break
+            else:
+                return False
+    if next(find_uses_of_the_spelling_outside_the_binding_model(context, symbol.name), None) is not None:
+        return True
+    return _some_module_namespace_may_be_read_whole(context)
+
+
+def _some_module_namespace_may_be_read_whole(context: AnalyzedWorkspace) -> bool:
+    """`m.__dict__`, `vars(m)`, `dir(m)`, `inspect.getmembers(m)`, and the like, for any expression `m`."""
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if isinstance(node, ast.Attribute) and node.attr in _ATTRIBUTES_LISTING_A_NAMESPACE:
+                return True
+            if isinstance(node, ast.Name) and node.id in _FUNCTIONS_LISTING_A_NAMESPACE:
+                return True
+            if isinstance(node, ast.Attribute) and node.attr in _FUNCTIONS_LISTING_A_NAMESPACE:
+                return True
+    return False
+
+
+_ATTRIBUTES_LISTING_A_NAMESPACE = frozenset({"__dict__", "__globals__", "f_globals"})
+_FUNCTIONS_LISTING_A_NAMESPACE = frozenset({"vars", "dir", "getmembers", "getmembers_static"})
 
 
 def _has_string_mentioning(annotation: ast.AST, name: str) -> bool:

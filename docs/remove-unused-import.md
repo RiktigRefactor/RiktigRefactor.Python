@@ -33,6 +33,16 @@ An import can run a module, which can do anything, so one of these must hold:
 - The statement imports other names from the same workspace module, or an earlier statement loads that module, and the module always defines the removed name and it is not a submodule.
 - The module is in a short list of standard library modules whose import does nothing observable (such as `ast`, `dataclasses`, `json`, and `re`), and no workspace file shadows it.
 
+## Code that uses names by their spelling
+
+Code that may use the name by its spelling, such as `eval`, `globals()`, or `sys.modules`, is refused unless it cannot reach the name:
+
+- `eval`, `exec`, or `compile` given a string literal whose code imports nothing, does not spell the name (as a name, an attribute, or a word in a string), and spells none of the functions and attributes that reach names by text (`getattr`, `globals`, `__dict__`, `__import__`, frames, and the like).
+- `importlib.import_module` or `__import__` given a literal absolute module name other than the module's, a package that holds it, or `__main__`.
+- `importlib.import_module`, `__import__`, or `sys.modules` with any other name, when no code in the workspace spells the name as an attribute or a string, and none reads a namespace whole (`__dict__`, `__globals__`, `f_globals`, `vars`, `dir`, or `inspect.getmembers`).
+
+A name computed at run time and given to `getattr` is not seen; see [limitations.md](limitations.md).
+
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
@@ -42,7 +52,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - Another file imports the module and reads an attribute with that name.
 - The only import of a workspace module or third-party module.
 - Removing the name would remove a comment.
-- Code may use the name by its spelling.
+- Code may use the name by its spelling, as described below.
 
 Code outside the workspace that imports the name through this module is not seen.
 
