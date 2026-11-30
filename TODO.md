@@ -7,5 +7,5 @@
 ## Remaining work
 
 - Extract Variable refuses a new name that the function already uses (`name-already-used`), so it cannot give each branch the same `cost = ...; res["cost"] = cost` that Consolidate duplicate conditional fragments needs; the `lift-pass-cost` kata starts after that step.
-  Allowing it when the new variable is assigned before every read in the branch, and is not read elsewhere before being reassigned, would close the chain.
+  Allowing it where reusing the name provably cannot change what any read of it sees (such as an `UnboundLocalError` or an earlier value) would close the chain.
 - Add places to try Consolidate duplicate conditional fragments and Move statement into branches to RiktigRefactor.FuzzTesting.
