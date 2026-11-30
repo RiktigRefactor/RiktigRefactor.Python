@@ -1,0 +1,7 @@
+{
+  "refuse": "yield-inside-try-or-with",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.9 Yield expressions"
+  ]
+}

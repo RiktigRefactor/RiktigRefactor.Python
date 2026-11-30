@@ -1,0 +1,6 @@
+{
+  "refuse": "enclosing-variable-could-change",
+  "spec": [
+    "Python §6.2.9 Yield expressions"
+  ]
+}

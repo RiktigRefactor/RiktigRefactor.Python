@@ -13,6 +13,7 @@ from riktigrefactor.batch import BatchRequestError, BatchResult, BatchStatus, pa
 from riktigrefactor.convert_to_instance_method import convert_to_instance_method
 from riktigrefactor.diff import unified_diff
 from riktigrefactor.extract_constant import extract_constant
+from riktigrefactor.extract_generator import extract_generator
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.inline_function import inline_function
@@ -23,6 +24,7 @@ from riktigrefactor.protocol import (
     ConvertToInstanceMethodRequest,
     DynamicAccess,
     ExtractConstantRequest,
+    ExtractGeneratorRequest,
     ExtractIifeRequest,
     ExtractVariableRequest,
     InlineFunctionRequest,
@@ -175,6 +177,10 @@ def build_argument_parser() -> argparse.ArgumentParser:
     add_common_arguments(extract_command)
     extract_command.add_argument("--range", help="the selection, LINE:COLUMN-LINE:COLUMN; omit it to use markers in the file")
 
+    generator_command = commands.add_parser("extract-generator", help="move statements that yield into a nested generator")
+    add_common_arguments(generator_command)
+    generator_command.add_argument("--range", help="the statements, LINE:COLUMN-LINE:COLUMN; omit it to use markers in the file")
+
     constant_command = commands.add_parser(
         "extract-constant", help="move a literal to a new module-level constant, and use its name in its place"
     )
@@ -275,6 +281,9 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
             file, selection_start, arguments.inline_all, new_local_names, arguments.selection_pattern
         )
         result = inline_function(inline_request, workspace)
+    elif arguments.command == "extract-generator":
+        generator_request = ExtractGeneratorRequest(file, selection_start, selection_end, arguments.selection_pattern)
+        result = extract_generator(generator_request, workspace)
     elif arguments.command == "extract-iife":
         extract_request = ExtractIifeRequest(file, selection_start, selection_end, arguments.selection_pattern)
         result = extract_iife(extract_request, workspace)

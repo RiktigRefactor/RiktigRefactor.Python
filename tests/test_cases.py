@@ -21,6 +21,7 @@ from naive import (
     naive_batch,
     naive_convert_to_instance_method,
     naive_extract_constant,
+    naive_extract_generator,
     naive_extract_iife,
     naive_extract_variable,
     naive_inline_function,
@@ -39,6 +40,7 @@ from riktigrefactor import markers
 from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
 from riktigrefactor.convert_to_instance_method import convert_to_instance_method
 from riktigrefactor.extract_constant import extract_constant
+from riktigrefactor.extract_generator import extract_generator
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.inline_function import inline_function
@@ -47,6 +49,7 @@ from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
     ConvertToInstanceMethodRequest,
     ExtractConstantRequest,
+    ExtractGeneratorRequest,
     ExtractIifeRequest,
     ExtractVariableRequest,
     InlineFunctionRequest,
@@ -104,6 +107,11 @@ REFACTORINGS = {
         lambda file, selection, options: ExtractIifeRequest(file, selection.start, selection.end),
         extract_iife,
         naive_extract_iife,
+    ),
+    "extract-generator": RefactoringUnderTest(
+        lambda file, selection, options: ExtractGeneratorRequest(file, selection.start, selection.end),
+        extract_generator,
+        naive_extract_generator,
     ),
     "extract-variable": RefactoringUnderTest(
         lambda file, selection, options: ExtractVariableRequest(file, selection.start, selection.end, options["newName"]),

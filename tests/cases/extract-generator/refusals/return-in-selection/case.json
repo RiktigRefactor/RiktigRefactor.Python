@@ -1,0 +1,7 @@
+{
+  "refuse": "non-local-control-flow",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.9 Yield expressions"
+  ]
+}

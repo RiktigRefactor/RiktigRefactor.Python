@@ -14,6 +14,7 @@ from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.protocol import (
     ConvertToInstanceMethodRequest,
     ExtractConstantRequest,
+    ExtractGeneratorRequest,
     ExtractIifeRequest,
     ExtractVariableRequest,
     InlineFunctionRequest,
@@ -441,3 +442,14 @@ def naive_introduce_guard_clause(workspace: Workspace, request: IntroduceGuardCl
     body = [line.replace("    ", "", 1) for line in lines[statement.lineno : statement.body[-1].end_lineno]]
     guard = [f"{indentation}if not {condition}:\n", f"{indentation}    return\n"]
     return {file.path: "".join(lines[: statement.lineno - 1] + guard + body + lines[statement.end_lineno :])}
+
+
+def naive_extract_generator(workspace: Workspace, request: ExtractGeneratorRequest) -> dict[str, str]:
+    """Wraps the selected lines in a nested generator and delegates to it, passing and returning nothing."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    selected = lines[request.start.line - 1 : request.end.line]
+    indentation = selected[0][: len(selected[0]) - len(selected[0].lstrip())]
+    wrapped = [f"{indentation}def _extracted1():\n", *("    " + line for line in selected)]
+    wrapped.append(f"{indentation}yield from _extracted1()\n")
+    return {file.path: "".join(lines[: request.start.line - 1] + wrapped + lines[request.end.line :])}

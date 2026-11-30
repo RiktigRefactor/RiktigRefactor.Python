@@ -109,6 +109,10 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `not-an-if-statement` | Introduce guard clause: the cursor is not on the `if` of an `if` statement. |
 | `no-early-exit-possible` | Introduce guard clause: no branch ends with `return`, `raise`, `break`, or `continue`, and the `if` without `else` is not last in a function or loop body. |
 | `if-layout-not-supported` | Introduce guard clause: a header or `else` shares its line or has a comment, or a block starts on its header's line. |
+| `not-statements-of-a-generator` | Extract generator: the selection is not whole statements of a function defined with `def`. |
+| `no-yield-in-selection` | Extract generator: the selection does not yield. |
+| `yield-inside-try-or-with` | Extract generator: the selection is inside `try` or `with`, or a `with` or an `except` that can catch `GeneratorExit` surrounds a selected `yield`. |
+| `enclosing-variable-could-change` | Extract generator: the selection uses a variable of an enclosing function, which can change while the generator is suspended. |
 | `dynamic-access-possible` | Remove unused import, Rename, Move to module level, Remove dead assignment, Inline Variable, Return from each branch, Replace parameter with value, Convert to instance method, Extract Constant, Extract Variable, and Inline Function: `eval`, `exec`, `compile`, `locals`, `vars`, `globals`, `from m import *`, `getattr` and its relatives with the old or the new name, frames, `import __main__`, `dir()`, or `module.__dict__` may use the name by its spelling. Unroll loop: `range` might not be the builtin, because of a star import, a submodule named `range`, code that may set the module's globals, or a use of the `builtins` module or `__builtins__`. |
 | `keyword-callee-unknown` | Rename: the cursor is on a keyword argument whose callee cannot be determined, so the parameter it names is unknown. |
 | `parameter-keyword-use-possible` | Rename: the parameter may be passed by keyword by a call that cannot be traced (a method, lambda, decorated function, or function used as a value), or by a call that uses `**` unpacking. |

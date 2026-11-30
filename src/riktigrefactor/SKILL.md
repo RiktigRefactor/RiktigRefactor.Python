@@ -25,6 +25,7 @@ Its output is guaranteed to preserve behavior (unless you pass an `--allow-...` 
 | `extract-variable --new-name NAME` | range on the expression | Assigns an expression to a new local just before its statement and uses the local in its place. |
 | `remove-unused-import` | cursor on the imported name | Deletes an import of a name that nothing uses, when not running it cannot be observed. |
 | `introduce-guard-clause` | cursor on `if` | Un-nests an `if` by leaving early with `return`, `continue`, or the jump a branch already ends with. |
+| `extract-generator` | range of whole statements | Moves statements that yield into a nested generator, called with `yield from`. |
 | `inline-function [--inline-all] [--new-local-name OLD=NEW]` | cursor on the call's name | Replaces a call of a module-level function with its body; `--inline-all` inlines every call and deletes the `def`. |
 
 ## Locations

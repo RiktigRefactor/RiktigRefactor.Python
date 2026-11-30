@@ -10,6 +10,7 @@ renamed = rename(RenameRequest("src/order.py", Position(12, 5), "count"), worksp
 extracted = extract_iife(ExtractIifeRequest("src/order.py", Position(12, 19), Position(12, 30)), workspace)
 ```
 
+`ExtractGeneratorRequest(file, start, end)` goes with `riktigrefactor.extract_generator.extract_generator`.
 `ExtractVariableRequest(file, start, end, new_name)` goes with `riktigrefactor.extract_variable.extract_variable`.
 The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAssignmentRequest`, `InlineVariableRequest`, `ReturnFromEachBranchRequest`, `ReplaceParameterWithValueRequest`, `UnrollLoopRequest`, `RemoveUnusedImportRequest`, and `IntroduceGuardClauseRequest`, each with the function of the matching module, such as `riktigrefactor.inline_variable.inline_variable`.
 `ConvertToInstanceMethodRequest` takes a cursor, the `receiver`, and `allow_open_class`.

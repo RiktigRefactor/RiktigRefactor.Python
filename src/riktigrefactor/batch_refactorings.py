@@ -6,6 +6,7 @@ from typing import Any
 
 from riktigrefactor.convert_to_instance_method import convert_to_instance_method
 from riktigrefactor.extract_constant import extract_constant
+from riktigrefactor.extract_generator import extract_generator
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.inline_function import inline_function
@@ -14,6 +15,7 @@ from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
     ConvertToInstanceMethodRequest,
     ExtractConstantRequest,
+    ExtractGeneratorRequest,
     ExtractIifeRequest,
     ExtractVariableRequest,
     InlineFunctionRequest,
@@ -66,6 +68,12 @@ BATCH_REFACTORINGS: dict[str, BatchRefactoring] = {
             location.file, location.start, location.end, location.selection_pattern
         ),
         extract_iife,
+    ),
+    "extract-generator": BatchRefactoring(
+        lambda location, options: ExtractGeneratorRequest(
+            location.file, location.start, location.end, location.selection_pattern
+        ),
+        extract_generator,
     ),
     "extract-variable": BatchRefactoring(
         lambda location, options: ExtractVariableRequest(

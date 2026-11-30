@@ -1,0 +1,6 @@
+{
+  "refuse": "no-yield-in-selection",
+  "spec": [
+    "Python §6.2.9 Yield expressions"
+  ]
+}

@@ -132,6 +132,11 @@ See [docs/remove-unused-import.md](docs/remove-unused-import.md).
 Un-nests an `if` by leaving early with `return`, `continue`, or the jump that a branch already ends with.
 See [docs/introduce-guard-clause.md](docs/introduce-guard-clause.md).
 
+### Extract generator
+
+Moves statements that yield into a nested generator function, and delegates to it with `yield from`.
+See [docs/extract-generator.md](docs/extract-generator.md).
+
 ### Batch
 
 Batch runs several refactorings together, with every location referring to the original files.

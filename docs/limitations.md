@@ -124,6 +124,11 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 
 - Only one `if` is restructured at a time, and an `if` without `else` only where it is the last statement of a function or loop body.
 
+## Extract generator
+
+- Statements inside a `try` or `with`, and async generators, are refused.
+- `gi_yieldfrom` and the tracebacks show the extra generator.
+
 ## Batch
 
 - Renames are applied first, and verified together on the original files; then each other action runs again, in file and position order (so when two of those conflict, the later one in the files is refused, not the later line), on the result of the edits before it, with all its checks and its own verification.

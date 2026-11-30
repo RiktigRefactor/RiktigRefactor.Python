@@ -287,6 +287,12 @@ class ConvertToInstanceMethodRequest:
 
 
 @dataclass(frozen=True)
+class ExtractGeneratorRequest(ExtractIifeRequest):
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        return {**super().to_json(workspace), "refactoring": "extract-generator"}
+
+
+@dataclass(frozen=True)
 class ExtractConstantRequest:
     file: str
     start: Position
