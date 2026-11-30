@@ -87,6 +87,11 @@ See [docs/remove-dead-assignment.md](docs/remove-dead-assignment.md).
 Replaces the uses of a variable that is assigned once with its value.
 See [docs/inline-variable.md](docs/inline-variable.md).
 
+### Split Variable
+
+Gives one assignment of a local that is assigned more than once, and the reads that only it reaches, a new name.
+See [docs/split-variable.md](docs/split-variable.md).
+
 ### Return from each branch
 
 Replaces `name = value` at the end of each branch of an `if` statement with `return value`, when `return name` comes right after the `if`.

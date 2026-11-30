@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "second_player"
+  },
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §8.1 The if statement"
+  ],
+  "notes": "The shape Unroll loop leaves: after the split, each variable is assigned once, so Inline Variable can inline it."
+}

@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "latest"
+  },
+  "refuse": "assignment-in-loop",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §8.2 The while statement"
+  ],
+  "notes": "The loop's condition reads the value assigned in the previous iteration."
+}

@@ -106,6 +106,12 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - Many expressions are refused because something evaluated before them may have an effect, such as a method looked up before its argument (`obj.method(f())`) or an operand that is a call; select a larger expression.
 - Parentheses that the selection includes around the expression stay around the new name.
 
+## Split Variable
+
+- Only reads in the assignment's own block, before the next `name = value` there, are renamed; a value that can flow out of the block, around a loop, or past the next assignment through an exception is refused, even where a deeper analysis could prove it safe.
+- After the split, the old variable keeps its previous value, and the new one its value, until each is assigned again or the function returns, which can be later than before, so a finalizer (`__del__`), a weak reference callback, or anything else that depends on when an object is freed can run later.
+- Code run by `eval` or `exec` in another function, and code outside the workspace that reads a caller's frame, can see the new local.
+
 ## Inline Function
 
 - Only module-level functions are inlined; methods, nested functions, and lambdas are not.

@@ -103,3 +103,31 @@ def test_an_action_on_text_that_another_replaces_is_refused(second):
 def test_a_missing_option_makes_the_line_not_a_request():
     with pytest.raises(Exception, match="line 1.*newName"):
         parse_actions(json.dumps(request("extract-variable", (1, 1))))
+
+
+REASSIGNED = (
+    "def f():\n"
+    "    n = 1\n"
+    "    a = n + 1\n"
+    "    n = 2\n"
+    "    return a, n * 3\n"
+    "\n"
+    "\n"
+    "assert f() == (2, 6)\n"
+)
+
+
+def test_a_split_and_a_rename_apply_together():
+    result, new_program = run_and_execute(
+        REASSIGNED, [request("split-variable", (4, 5), newName="m"), request("rename", (3, 5), newName="b")]
+    )
+    assert statuses(result) == ["success", "success"]
+    assert "    b = n + 1\n    m = 2\n    return b, m * 3\n" in new_program
+
+
+def test_a_split_and_a_rename_to_the_same_name_conflict():
+    result, _ = run_and_execute(
+        REASSIGNED, [request("split-variable", (4, 5), newName="b"), request("rename", (3, 5), newName="b")]
+    )
+    assert statuses(result) == ["refused", "success"]
+    assert result.actions[0].result.reasons[0].code == "batch-semantic-conflict"

@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "second"
+  },
+  "refuse": "variable-would-stop-being-local",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names",
+    "Python §4.2.1 Binding of names"
+  ],
+  "notes": "Without the assignment, the earlier read would find the global instead of raising UnboundLocalError."
+}

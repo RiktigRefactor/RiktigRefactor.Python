@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "latest"
+  },
+  "refuse": "assignment-in-loop",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §8.3 The for statement"
+  ],
+  "notes": "The read before the assignment sees the previous iteration's value."
+}

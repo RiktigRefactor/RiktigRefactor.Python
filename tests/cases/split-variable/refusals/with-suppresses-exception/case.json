@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "second"
+  },
+  "refuse": "value-may-reach-other-uses",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §8.5 The with statement"
+  ],
+  "notes": "A context manager can suppress an exception that skips the next assignment."
+}
