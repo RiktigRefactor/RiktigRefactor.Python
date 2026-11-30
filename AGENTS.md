@@ -100,9 +100,9 @@ This formatting applies every time you present a decision, even a quick one — 
 
 ## To-do list
 
-The claude.ai project "RiktigRefactor" holds the only to-do list, in its `claude/todo.md` doc.
-It is the source of truth for open decisions and remaining work, across all repos.
-Don't keep a copy in this repo, so there is only one list to keep current.
+[TODO.md](TODO.md) holds the open decisions and remaining work.
+Keep it current: add what you find, and delete what is done.
+Don't use the claude.ai project's to-do doc.
 
 
 - Think before coding. State assumptions, surface tradeoffs, push back when warranted.
