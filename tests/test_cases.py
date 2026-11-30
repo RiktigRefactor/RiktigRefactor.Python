@@ -19,6 +19,7 @@ import pytest
 
 from naive import (
     naive_batch,
+    naive_chain_exclusive_ifs,
     naive_convert_to_instance_method,
     naive_extract_constant,
     naive_extract_generator,
@@ -70,6 +71,7 @@ NAIVE_IMPLEMENTATIONS: dict[str, Callable[[Workspace, Any], dict[str, str]]] = {
     "replace-parameter-with-value": naive_replace_parameter_with_value,
     "remove-unused-import": naive_remove_unused_import,
     "introduce-guard-clause": naive_introduce_guard_clause,
+    "chain-exclusive-ifs": naive_chain_exclusive_ifs,
     "replace-duplicate-function": naive_replace_duplicate_function,
     "move-to-module": naive_move_to_module,
     "unroll-loop": naive_unroll_loop,

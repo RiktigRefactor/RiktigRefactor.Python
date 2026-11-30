@@ -1,0 +1,10 @@
+{
+  "refuse": "dynamic-access-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.1 Value comparisons",
+    "Python §4.2.6 Interaction with dynamic features"
+  ],
+  "notes": "Since Python 3.13 (PEP 667), writing a frame's f_locals assigns the function's local."
+}

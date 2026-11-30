@@ -1,0 +1,8 @@
+{
+  "refuse": "if-has-else",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.1 Value comparisons"
+  ]
+}

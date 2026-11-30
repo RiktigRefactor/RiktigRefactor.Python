@@ -1,0 +1,8 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.1 Value comparisons",
+    "Python §7.2 Assignment statements"
+  ],
+  "notes": "Every binding of the variable is `name = literal`, so its value is an exact str and `==` is the builtin one."
+}

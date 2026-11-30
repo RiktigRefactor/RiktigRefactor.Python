@@ -287,6 +287,36 @@ def excluded_paths_from_options(options: dict[str, Any]) -> tuple[str, ...]:
     return tuple(excluded)
 
 
+ALLOW_CUSTOM_EQUALITY_OPTION = "allowCustomEquality"
+
+
+def allow_custom_equality_from_options(options: dict[str, Any]) -> bool:
+    """Raises `ValueError` for an option that is not true or false."""
+    allow_custom_equality = options.get(ALLOW_CUSTOM_EQUALITY_OPTION, False)
+    if not isinstance(allow_custom_equality, bool):
+        raise ValueError(f"the option \"{ALLOW_CUSTOM_EQUALITY_OPTION}\" is true or false.")
+    return allow_custom_equality
+
+
+@dataclass(frozen=True)
+class ChainExclusiveIfsRequest:
+    file: str
+    position: Position
+    allow_custom_equality: bool = False
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {}
+        if self.allow_custom_equality:
+            options[ALLOW_CUSTOM_EQUALITY_OPTION] = True
+        return {
+            "refactoring": "chain-exclusive-ifs",
+            "workspace": workspace,
+            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "options": options,
+        }
+
+
 @dataclass(frozen=True)
 class ConvertToInstanceMethodRequest:
     file: str

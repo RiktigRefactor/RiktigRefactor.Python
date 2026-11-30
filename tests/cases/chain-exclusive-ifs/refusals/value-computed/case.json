@@ -1,0 +1,8 @@
+{
+  "refuse": "equality-not-proven",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.1 Value comparisons",
+    "Python §7.2 Assignment statements"
+  ]
+}
