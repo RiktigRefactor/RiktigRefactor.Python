@@ -6,6 +6,7 @@ The specification's refactorings/extract-object-from-arguments.md, narrowed; see
 import argparse
 import ast
 import builtins
+from collections.abc import Iterator
 import copy
 import inspect
 import keyword
@@ -13,11 +14,18 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from riktigrefactor.closed_classes import (
+    class_whose_self_is,
+    symbol_of_class,
+    uses_of_class_other_than_calls,
+    why_class_definition_is_not_closed,
+)
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
 )
+from riktigrefactor.instance_attributes import find_dynamic_attribute_access
 from riktigrefactor.module_import_effects import imports_that_may_reach_by_another_module_name
 from riktigrefactor.protocol import (
     ExtractObjectFromArgumentsRequest,
@@ -42,6 +50,7 @@ class ExtractObjectFromArgumentsCodes:
     """The refusal codes of Extract object from arguments (see refusal-codes.md)."""
 
     NOT_A_MODULE_FUNCTION = "not-a-module-function"
+    CLASS_NOT_CLOSED = "class-not-closed"
     PARAMETERS_NOT_GROUPABLE = "parameters-not-groupable"
     BODY_REBINDS_PARAMETER = "body-rebinds-parameter"
     CALL_NOT_CONVERTIBLE = "call-not-convertible"
@@ -90,14 +99,20 @@ class _Grouping:
         self.names = list(request.parameters)
         self.type_name = request.type_name
         self.parameter_name = request.parameter_name or re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", self.type_name).lower()
-        self.function, self.symbol = self._function_at(self.file.offset_of_position(request.position))
+        self.function, self.symbol, self.class_node = self._function_at(self.file.offset_of_position(request.position))
         self.location = self.file.location_of_node(self.function)
         self.newline = newline_of(self.file.text)
+        self.statement_to_precede = self.function if self.class_node is None else self.class_node
+        """The module-level statement that the new class goes right before."""
+        self.receiver_count = 0 if self.class_node is None else 1
+        """How many leading parameters the calls do not pass: `self`, for a method."""
 
     def refuse(self, code: str, message: str) -> RefusalError:
         return RefusalError(code, message, self.location)
 
     def run(self) -> Result:
+        if self.class_node is not None:
+            self._check_method()
         self.group = self._grouped_parameters()
         self._check_new_names()
         self.reads = self._reads_of_the_grouped_parameters()
@@ -116,26 +131,65 @@ class _Grouping:
             )
         return Success(self.workspace.root_text, edits, warnings)
 
-    def _function_at(self, offset: int) -> tuple[ast.FunctionDef | ast.AsyncFunctionDef, Symbol]:
+    def _function_at(
+        self, offset: int
+    ) -> tuple[ast.FunctionDef | ast.AsyncFunctionDef, Symbol, ast.ClassDef | None]:
+        """The function, its symbol, and the module-level class it is a method of, if it is one."""
         at_cursor = self.bindings.occurrences_at_cursor(self.file.path, offset)
         if not at_cursor:
             raise RefusalError(RefusalCodes.NO_SYMBOL, "There is no name at the cursor.")
         symbol = at_cursor[0].symbol
         definitions = self.bindings.binding_occurrences_of(symbol)
         if (
-            symbol.is_module_global
-            and symbol.module == self.file.module_key
-            and len(definitions) == 1
+            len(definitions) == 1
             and definitions[0].role is OccurrenceRole.DEFINITION
-            and definitions[0].node in self.file.tree.body
             and isinstance(definitions[0].node, (ast.FunctionDef, ast.AsyncFunctionDef))
-            and not self.bindings.global_may_be_rebound_elsewhere(symbol)
         ):
-            return definitions[0].node, symbol
+            function = definitions[0].node
+            if (
+                symbol.is_module_global
+                and symbol.module == self.file.module_key
+                and function in self.file.tree.body
+                and not self.bindings.global_may_be_rebound_elsewhere(symbol)
+            ):
+                return function, symbol, None
+            class_node = self.context.parents.of(self.file, function)
+            if isinstance(class_node, ast.ClassDef) and class_node in self.file.tree.body:
+                return function, symbol, class_node
         raise RefusalError(
             ExtractObjectFromArgumentsCodes.NOT_A_MODULE_FUNCTION,
-            "The cursor is not on a function defined exactly once by a def directly in this file's module.",
+            "The cursor is not on a function defined exactly once by a def directly in this file's module, or in a "
+            "class directly in it.",
         )
+
+    def _check_method(self) -> None:
+        """A method is called only as `self.method(...)` in its closed class, so those are all its calls."""
+        class_node = self.class_node
+        why = why_class_definition_is_not_closed(self.context, self.file, class_node)
+        if why is None:
+            other_uses = uses_of_class_other_than_calls(self.context, symbol_of_class(self.context, self.file, class_node))
+            if next(other_uses, None) is not None:
+                why = "is used other than by calling it (such as a base class or a value)"
+        if why is not None:
+            raise self.refuse(
+                ExtractObjectFromArgumentsCodes.CLASS_NOT_CLOSED,
+                f"{class_node.name} {why}, so self in its methods might not be an instance of it alone.",
+            )
+        name = self.function.name
+        if name.startswith("__"):
+            raise self.refuse(
+                ExtractObjectFromArgumentsCodes.NOT_A_MODULE_FUNCTION,
+                f"{name} is a dunder or private name, which Python may call or look up by its spelling.",
+            )
+        if self.bindings.occurrences_of(self.symbol) != self.bindings.binding_occurrences_of(self.symbol):
+            raise self.refuse(
+                ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE, f"The body of {class_node.name} uses {name} by name."
+            )
+        positional = [*self.function.args.posonlyargs, *self.function.args.args]
+        if not positional or positional[0].arg in self.names:
+            raise self.refuse(
+                ExtractObjectFromArgumentsCodes.PARAMETERS_NOT_GROUPABLE, "The method's first parameter is self, which cannot be grouped."
+            )
 
     def _grouped_parameters(self) -> list[ast.arg]:
         def not_groupable(why: str) -> RefusalError:
@@ -156,7 +210,8 @@ class _Grouping:
         first_with_default = len(every_positional) - len(function.args.defaults)
         if first_with_default < len(function.args.posonlyargs) + positions[0]:
             raise not_groupable("A parameter before the group has a default, and the new parameter has none.")
-        self.first_index = len(function.args.posonlyargs) + positions[0]
+        self.first_index = len(function.args.posonlyargs) + positions[0] - self.receiver_count
+        """Where the new argument goes among the positional arguments that calls pass."""
         group = [parameters[i] for i in positions]
         for parameter in group:
             default = self._default_of(parameter)
@@ -167,6 +222,10 @@ class _Grouping:
             if parameter.annotation is not None:
                 if any(isinstance(n, ast.Name) and n.id in self.names for n in ast.walk(parameter.annotation)):
                     raise not_groupable(f"The annotation of {parameter.arg} would mean a field in the class body.")
+                if self.class_node is not None and not self._annotation_means_the_same_outside_the_class(parameter.annotation):
+                    raise not_groupable(
+                        f"The annotation of {parameter.arg} uses a name of the class body, or a private name that is mangled there."
+                    )
                 text = ast.unparse(parameter.annotation)
                 has_effects = any(isinstance(n, (ast.Call, ast.NamedExpr, ast.Await)) for n in ast.walk(parameter.annotation))
                 if has_effects or _ANNOTATIONS_THAT_DATACLASS_TREATS_SPECIALLY.search(text):
@@ -174,6 +233,18 @@ class _Grouping:
             elif self._module_binds("object") or "object" in self.names:
                 raise not_groupable("The module binds `object`, which annotates a field of a parameter without annotation.")
         return group
+
+    def _annotation_means_the_same_outside_the_class(self, annotation: ast.expr) -> bool:
+        module = self.bindings.module_of_file(self.file.path)
+        for node in ast.walk(annotation):
+            spelled = getattr(node, "id", None) or getattr(node, "attr", None)
+            if spelled is not None and spelled.startswith("__"):
+                return False
+            if isinstance(node, ast.Name) and node.id == self.class_node.name:
+                return False
+            if isinstance(node, ast.Name) and any(o.symbol.scope for o in module.occurrences_of_node(node)):
+                return False
+        return True
 
     def _default_of(self, parameter: ast.arg) -> ast.expr | None:
         positional = [*self.function.args.posonlyargs, *self.function.args.args]
@@ -236,28 +307,16 @@ class _Grouping:
             return self.refuse(ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE, why)
 
         start, end = self.file.start_offset(self.function), self.file.end_offset(self.function)
-        positional = [p.arg for p in [*self.function.args.posonlyargs, *self.function.args.args]]
-        calls = []
+        positional = self._positional_parameters_that_calls_pass()
         self.imports_to_extend: list[_ImportToExtend] = []
-        for occurrence in self.bindings.occurrences:
-            candidates = (occurrence.symbol, *occurrence.alternatives)
-            if not any(self.symbol in self.bindings.alias_chain(c) for c in candidates) or occurrence.node is self.function:
-                continue
-            file = self.context.file(occurrence.file)
-            if isinstance(occurrence.node, ast.alias) and not occurrence.alternatives:
-                if occurrence.role is OccurrenceRole.IMPORT_SOURCE_NAME:
-                    self._extend_import(file, occurrence)
-                    continue
-                if occurrence.role is OccurrenceRole.IMPORT_BINDING:
-                    continue
-            node = self.context.parents.of(file, occurrence.node)
-            if not (isinstance(node, ast.Call) and node.func is occurrence.node) or occurrence.alternatives:
-                raise not_convertible(f"{file.path} uses the function other than by calling it.")
+        if self.class_node is None:
+            call_sites = self._calls_by_name()
+        else:
+            call_sites = self._calls_on_self()
+        calls = []
+        for file, occurrence, node, module_qualifier in call_sites:
             if file is self.file and start <= occurrence.start_offset < end:
                 raise not_convertible("The function calls itself.")
-            module_qualifier = None
-            if isinstance(occurrence.node, ast.Attribute):
-                module_qualifier = self._module_qualifier(file, occurrence.node.value)
             if any(isinstance(a, ast.Starred) for a in node.args) or any(k.arg is None for k in node.keywords):
                 raise not_convertible("A call unpacks arguments.")
             if not self._binds_to_the_parameters(node):
@@ -281,6 +340,58 @@ class _Grouping:
                 if first is not second and any(inner is second.node for inner in ast.walk(first.node)):
                     raise not_convertible("One call of the function is inside another.")
         return calls
+
+    def _positional_parameters_that_calls_pass(self) -> list[str]:
+        positional = [p.arg for p in [*self.function.args.posonlyargs, *self.function.args.args]]
+        return positional[self.receiver_count :]
+
+    def _calls_by_name(self) -> Iterator[tuple[SourceFile, Occurrence, ast.Call, str | None]]:
+        """Each call of the function by a name it is bound to, or as `m.function(...)`; plans the imports to extend."""
+        for occurrence in self.bindings.occurrences:
+            candidates = (occurrence.symbol, *occurrence.alternatives)
+            if not any(self.symbol in self.bindings.alias_chain(c) for c in candidates) or occurrence.node is self.function:
+                continue
+            file = self.context.file(occurrence.file)
+            if isinstance(occurrence.node, ast.alias) and not occurrence.alternatives:
+                if occurrence.role is OccurrenceRole.IMPORT_SOURCE_NAME:
+                    self._extend_import(file, occurrence)
+                    continue
+                if occurrence.role is OccurrenceRole.IMPORT_BINDING:
+                    continue
+            node = self.context.parents.of(file, occurrence.node)
+            if not (isinstance(node, ast.Call) and node.func is occurrence.node) or occurrence.alternatives:
+                raise self.refuse(
+                    ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE, f"{file.path} uses the function other than by calling it."
+                )
+            module_qualifier = None
+            if isinstance(occurrence.node, ast.Attribute):
+                module_qualifier = self._module_qualifier(file, occurrence.node.value)
+            yield file, occurrence, node, module_qualifier
+
+    def _calls_on_self(self) -> Iterator[tuple[SourceFile, Occurrence, ast.Call, None]]:
+        """Each `self.method(...)` in a method of the class; every other use of an attribute with the method's name
+        is refused, since its object might be an instance of the class."""
+        name = self.function.name
+        for occurrence in self.bindings.occurrences:
+            if occurrence.symbol.kind is not SymbolKind.ATTRIBUTE or occurrence.symbol.name != name:
+                continue
+            file = self.context.file(occurrence.file)
+            node = self.context.parents.of(file, occurrence.node)
+            is_called = isinstance(node, ast.Call) and node.func is occurrence.node
+            receiver = occurrence.node.value if isinstance(occurrence.node, ast.Attribute) else None
+            if not (
+                is_called
+                and occurrence.role is OccurrenceRole.ATTRIBUTE_READ
+                and isinstance(receiver, ast.Name)
+                and class_whose_self_is(self.context, file, receiver) is self.class_node
+            ):
+                where = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+                raise RefusalError(
+                    ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
+                    f"This use of .{name} is not a call self.{name}(...) in a method of {self.class_node.name}.",
+                    where,
+                )
+            yield file, occurrence, node, None
 
     def _extend_import(self, file: SourceFile, occurrence: Occurrence) -> None:
         """Plans adding the new type to a `from ... import function`: the statement binds both at once, so wherever
@@ -334,6 +445,7 @@ class _Grouping:
         ]
         if arguments.kwarg is not None:
             kinds.append((arguments.kwarg, inspect.Parameter.VAR_KEYWORD, None))
+        kinds = kinds[self.receiver_count :]
         signature = inspect.Signature(
             [
                 inspect.Parameter(parameter.arg, kind, default=inspect.Parameter.empty if default is None else default)
@@ -372,7 +484,17 @@ class _Grouping:
                     f"{description} may use {symbol.name} by its spelling.",
                     where,
                 )
-        for name in (self.symbol.name, self.type_name):
+        if self.class_node is not None:
+            for _, description, where in find_dynamic_attribute_access(self.context, {self.function.name}):
+                raise RefusalError(
+                    ExtractObjectFromArgumentsCodes.DYNAMIC_ACCESS_POSSIBLE,
+                    f"{description} may use the method {self.function.name} by its spelling.",
+                    where,
+                )
+        names_spelled_elsewhere = [self.type_name]
+        if self.class_node is None:
+            names_spelled_elsewhere.append(self.symbol.name)
+        for name in names_spelled_elsewhere:
             for description, where in find_uses_of_the_spelling_outside_the_binding_model(self.context, name):
                 raise RefusalError(ExtractObjectFromArgumentsCodes.DYNAMIC_ACCESS_POSSIBLE, f"{description} may mean {name}.", where)
 
@@ -384,7 +506,7 @@ class _Grouping:
         if not shadowed:
             if not any(o.source_name == "dataclass" for o in self.bindings.occurrences_in_file(self.file.path)):
                 return False
-            for statement in self.file.tree.body[: self.file.tree.body.index(self.function)]:
+            for statement in self.file.tree.body[: self.file.tree.body.index(self.statement_to_precede)]:
                 if (
                     len(definitions) == 1
                     and isinstance(statement, ast.ImportFrom)
@@ -417,7 +539,7 @@ class _Grouping:
     def _edits(self) -> tuple[TextEdit, ...]:
         file = self.file
         edit = self.workspace.edit
-        first_line = file.position_of_offset(file.start_offset(self.function)).line
+        first_line = file.position_of_offset(file.start_offset(self.statement_to_precede)).line
         while first_line > 1 and file.text[file.line_start_offset(first_line - 1) :].startswith("#"):
             first_line -= 1
         class_offset = file.line_start_offset(first_line)
@@ -425,7 +547,7 @@ class _Grouping:
         edits = []
         if self.dataclass_import_needed:
             line = "from dataclasses import dataclass" + self.newline
-            earlier = file.tree.body[: file.tree.body.index(self.function)]
+            earlier = file.tree.body[: file.tree.body.index(self.statement_to_precede)]
             imports = [s for s in earlier if isinstance(s, (ast.Import, ast.ImportFrom))]
             if imports:
                 after = file.position_of_offset(file.end_offset(imports[-1])).line + 1
@@ -506,7 +628,7 @@ class _Grouping:
                 if call is None:
                     return node
                 wanted = set(grouping.names)
-                positional = [p.arg for p in [*grouping.function.args.posonlyargs, *grouping.function.args.args]]
+                positional = grouping._positional_parameters_that_calls_pass()
                 first = grouping.first_index
                 inner_args = [a for i, a in enumerate(node.args) if _name_at(positional, i) in wanted]
                 inner_keywords = [k for k in node.keywords if k.arg in wanted]
@@ -536,8 +658,10 @@ class _Grouping:
                 node.names.append(ast.alias(self.type_name))
         if file is not self.file:
             return Rewrite().visit(expected)
-        index = self.file.tree.body.index(self.function)
+        index = self.file.tree.body.index(self.statement_to_precede)
         function = expected.body[index]
+        if self.class_node is not None:
+            function = function.body[self.class_node.body.index(self.function)]
         expected = Rewrite().visit(expected)
         parameters = function.args.args
         start = self.function.args.args.index(self.group[0])
@@ -547,7 +671,8 @@ class _Grouping:
         defaults = function.args.defaults
         positional_count = len(self.function.args.posonlyargs) + len(self.function.args.args)
         first_with_default = positional_count - len(self.function.args.defaults)
-        grouped_defaults = range(self.first_index, self.first_index + len(self.group))
+        first_grouped = self.first_index + self.receiver_count
+        grouped_defaults = range(first_grouped, first_grouped + len(self.group))
         function.args.defaults = [
             default for i, default in enumerate(defaults) if first_with_default + i not in grouped_defaults
         ]

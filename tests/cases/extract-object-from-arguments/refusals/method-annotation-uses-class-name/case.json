@@ -1,0 +1,14 @@
+{
+  "refuse": "parameters-not-groupable",
+  "options": {
+    "parameters": [
+      "price",
+      "qty"
+    ],
+    "typeName": "QuoteLine"
+  },
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §8.8 Class definitions"
+  ]
+}

@@ -35,19 +35,22 @@ print(quote("a", QuoteLine(2, 3)))
 The parameter name defaults to the type name in snake case.
 A parameter's annotation becomes the field's annotation.
 
+A method of a class works the same way, with the new class declared above the class, when every use of an attribute with the method's name is a call `self.method(...)` in a method of that class.
+The class must be closed: defined directly in the module and bound once, with no base other than `object`, no class keyword, decorator, or `__getattribute__`, and used only by calling it, so `self` is always an instance of it and those calls are all the method's calls.
+
 Another file may call the function too.
 Its `from ... import quote` also imports `QuoteLine`, which binds both names at once, so the module runs nothing new; a call `pricing.quote(...)`, where `pricing` is bound only by an import of the module, builds `pricing.QuoteLine(...)`.
 
 ## Narrower than the specification
 
-- Only module-level functions, called by a name that a `from` import or the function's own module binds, or as `m.function(...)` with `m` bound only by an import of the module, so no file needs an import of a module it does not already import.
+- Only module-level functions, and methods of a closed class (above), called by a name that a `from` import or the function's own module binds, or as `m.function(...)` with `m` bound only by an import of the module, so no file needs an import of a module it does not already import.
 - The grouped parameters are adjacent in the signature, and their arguments are adjacent in every call, so nothing is evaluated in another order.
 - A body that assigns a grouped parameter is refused rather than given a local copy.
 
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
-Methods, decorators, recursion, `*` or `**` unpacking in a call, a call that passes none of the group, a function used as a value, defaults that are not constants, a name already in use, and dynamic access.
+Methods of classes that are not closed, dunder and private (`__name`) methods, a use of a method's name other than `self.method(...)`, decorators, recursion, `*` or `**` unpacking in a call, a call that passes none of the group, a function used as a value, defaults that are not constants, a name already in use, and dynamic access.
 
 ## Command
 
