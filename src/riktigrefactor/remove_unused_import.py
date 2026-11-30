@@ -3,6 +3,7 @@
 See docs/remove-unused-import.md.
 """
 
+import argparse
 import ast
 import copy
 import importlib
@@ -24,6 +25,7 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
+    excluded_paths_from_options,
     returning_refusals,
 )
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -51,6 +53,7 @@ class RemoveUnusedImportCodes:
     IMPORT_MAY_HAVE_EFFECTS = "import-may-have-effects"
     IMPORT_LAYOUT_NOT_SUPPORTED = "import-layout-not-supported"
     DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
+    EXCLUDED_FILE_IMPORTS_WORKSPACE = "excluded-file-imports-workspace"
 
 
 ImportStatement = ast.Import | ast.ImportFrom
@@ -59,6 +62,7 @@ ImportStatement = ast.Import | ast.ImportFrom
 @returning_refusals
 def remove_unused_import(request: RemoveUnusedImportRequest, workspace: Workspace) -> Result:
     check_selection_pattern(request, workspace)
+    workspace = _without_excluded_files(workspace, workspace.file(request.file).path, request.excluded_paths)
     file = workspace.file(request.file)
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
     statement, alias, symbol = _module_level_import_at(context, file, file.offset_of_position(request.position))
@@ -68,6 +72,51 @@ def remove_unused_import(request: RemoveUnusedImportRequest, workspace: Workspac
     new_workspace = verify_edits(workspace, (edit,), edited_regions_are_rewritten=True)
     _verify_only_the_alias_is_gone(file, new_workspace.file(file.path), statement, alias)
     return Success(workspace.root_text, (edit,))
+
+
+def _without_excluded_files(workspace: Workspace, target_path: str, excluded_paths: tuple[str, ...]) -> Workspace:
+    """The caller asserts that the excluded files are separate programs, which this import cannot affect.
+
+    An excluded file that imports a workspace module would be part of the same program, so it is refused.
+    """
+    if not excluded_paths:
+        return workspace
+    prefixes = [workspace.relative_path(path.replace("\\", "/")).rstrip("/") for path in excluded_paths]
+
+    def is_excluded(path: str) -> bool:
+        return any(prefix in ("", ".") or path == prefix or path.startswith(f"{prefix}/") for prefix in prefixes)
+
+    if is_excluded(target_path):
+        raise RefusalError(RefusalCodes.INVALID_SELECTION, f"{target_path} is one of the excluded files.")
+    kept = Workspace(workspace.root, [file for path, file in workspace.files.items() if not is_excluded(path)])
+    for path, file in workspace.files.items():
+        if is_excluded(path):
+            _check_imports_no_workspace_module(kept, file)
+    return kept
+
+
+def _check_imports_no_workspace_module(workspace: Workspace, excluded_file: SourceFile) -> None:
+    for node in ast.walk(excluded_file.tree):
+        imported: list[str] = []
+        if isinstance(node, ast.Import):
+            imported = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = _module_imported_from(excluded_file, node)
+            imported = [base, *(f"{base}.{alias.name}" for alias in node.names)]
+        for name in imported:
+            if _names_workspace_module(workspace, name):
+                raise RefusalError(
+                    RemoveUnusedImportCodes.EXCLUDED_FILE_IMPORTS_WORKSPACE,
+                    f"The excluded file {excluded_file.path} imports {name} from the workspace, so it is not a separate program.",
+                    excluded_file.location_of_node(node),
+                )
+
+
+def _names_workspace_module(workspace: Workspace, name: str) -> bool:
+    """True for a workspace module, a package that holds one, or a module inside a workspace package."""
+    parts = name.split(".")
+    prefixes = {".".join(parts[: count]) for count in range(1, len(parts) + 1)}
+    return any(module in prefixes or module.startswith(f"{name}.") for module in workspace.modules)
 
 
 def _module_level_import_at(
@@ -420,10 +469,28 @@ def _verify_only_the_alias_is_gone(old: SourceFile, new: SourceFile, statement: 
         raise RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "More than the import changed.")
 
 
+def _add_remove_unused_import_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="a file or directory of separate programs that the import cannot affect, such as test fixtures; "
+        "refused if one imports a workspace module (repeatable)",
+    )
+
+
 DESCRIPTOR = RefactoringDescriptor(
     name="remove-unused-import",
     help="delete an import of a name that nothing uses",
     location_kind=AtCursor(),
     request_class=RemoveUnusedImportRequest,
     run=remove_unused_import,
+    request_from_options=lambda location, options: RemoveUnusedImportRequest(
+        location.file, location.start, location.selection_pattern, excluded_paths_from_options(options)
+    ),
+    add_command_line_options=_add_remove_unused_import_options,
+    request_from_command_line=lambda location, arguments: RemoveUnusedImportRequest(
+        location.file, location.start, location.selection_pattern, tuple(arguments.exclude)
+    ),
 )

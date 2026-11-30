@@ -1,0 +1,11 @@
+{
+  "options": {
+    "exclude": [
+      "fixtures/"
+    ]
+  },
+  "refuse": "excluded-file-imports-workspace",
+  "spec": [
+    "Python §7.11 The import statement"
+  ]
+}

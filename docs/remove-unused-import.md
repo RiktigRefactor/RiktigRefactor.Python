@@ -56,8 +56,15 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 
 Code outside the workspace that imports the name through this module is not seen.
 
+## Excluding separate programs
+
+The option `exclude` (`--exclude PATH` on the command line, repeatable) lists files and directories, relative to the workspace root, that hold separate programs, such as test fixtures that a test runs in another process.
+Their code is not analyzed, so their `exec` or `sys.modules` does not block the removal.
+That they are separate is the caller's assertion; the tool checks only that none of them imports a module of the workspace, and refuses (`excluded-file-imports-workspace`) if one does.
+
 ## Command
 
 ```shell
 riktig-py remove-unused-import --workspace . --file src/order.py --at 1:25
+riktig-py remove-unused-import --workspace . --file src/order.py --at 1:25 --exclude tests/fixtures
 ```

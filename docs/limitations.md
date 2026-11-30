@@ -119,7 +119,7 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 
 - Only imports directly in the module are removed.
 - The only import of a workspace or third-party module is refused, since running it may do something.
-- Code outside the workspace that imports the name through the module is not seen.
+- Code outside the workspace that imports the name through the module is not seen, and neither is the code of excluded files: an excluded file that reaches the module without an import statement, such as through `exec` or `importlib`, is not detected.
 - A module object obtained by a name computed at run time (`importlib.import_module`, `__import__`, `sys.modules`) is assumed to reach the name only where the workspace spells it or reads a namespace whole, so `getattr(module, computed_name)` is not seen.
 
 ## Introduce guard clause

@@ -106,6 +106,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `import-is-used` | Remove unused import: the name is used or may be reached through the module, or the file is a package `__init__.py`. |
 | `import-may-have-effects` | Remove unused import: not running the import could change behavior: a module might not run, or an `ImportError` might not be raised. |
 | `import-layout-not-supported` | Remove unused import: removing the import would lose a comment, or make the next string a docstring. |
+| `excluded-file-imports-workspace` | Remove unused import: a file given with `exclude` imports a module of the workspace, so it is not a separate program. |
 | `not-an-if-statement` | Introduce guard clause: the cursor is not on the `if` of an `if` statement. |
 | `no-early-exit-possible` | Introduce guard clause: no branch ends with `return`, `raise`, `break`, or `continue`, and the `if` without `else` is not last in a function or loop body. |
 | `if-layout-not-supported` | Introduce guard clause: a header or `else` shares its line or has a comment, or a block starts on its header's line. |

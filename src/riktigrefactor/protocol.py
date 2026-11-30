@@ -262,8 +262,28 @@ class IntroduceGuardClauseRequest(CursorRequest):
     refactoring = "introduce-guard-clause"
 
 
+EXCLUDE_OPTION = "exclude"
+
+
+@dataclass(frozen=True)
 class RemoveUnusedImportRequest(CursorRequest):
+    excluded_paths: tuple[str, ...] = ()
+    """Files and directories, relative to the workspace root, that the caller asserts are separate programs."""
     refactoring = "remove-unused-import"
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        result = super().to_json(workspace)
+        if self.excluded_paths:
+            result["options"] = {EXCLUDE_OPTION: list(self.excluded_paths)}
+        return result
+
+
+def excluded_paths_from_options(options: dict[str, Any]) -> tuple[str, ...]:
+    """Raises `ValueError` for an option that is not a list of strings."""
+    excluded = options.get(EXCLUDE_OPTION, [])
+    if not isinstance(excluded, list) or not all(isinstance(path, str) for path in excluded):
+        raise ValueError(f"the option \"{EXCLUDE_OPTION}\" is a list of paths.")
+    return tuple(excluded)
 
 
 @dataclass(frozen=True)
