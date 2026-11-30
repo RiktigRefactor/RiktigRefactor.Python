@@ -175,6 +175,8 @@ def _dynamic_builtin_reads(context: AnalyzedWorkspace) -> list[tuple[str, Occurr
             reads.append((occurrence.source_name, occurrence))
     kept = []
     for name, occurrence in reads:
+        if name == "compile" and _is_called_with_the_result_discarded(context, occurrence):
+            continue
         if name == "dir":
             file = context.file(occurrence.file)
             node = occurrence.node
@@ -184,6 +186,15 @@ def _dynamic_builtin_reads(context: AnalyzedWorkspace) -> list[tuple[str, Occurr
         kept.append((name, occurrence))
     context.cache["dynamic-builtin-reads"] = kept
     return kept
+
+
+def _is_called_with_the_result_discarded(context: AnalyzedWorkspace, occurrence: Occurrence) -> bool:
+    """`compile(...)` as a whole statement: the code object is dropped, so it can never run."""
+    file = context.file(occurrence.file)
+    call = context.parents.of(file, occurrence.node)
+    if not (isinstance(call, ast.Call) and call.func is occurrence.node):
+        return False
+    return isinstance(context.parents.of(file, call), ast.Expr)
 
 
 def _is_builtins_namespace(context: AnalyzedWorkspace, attribute_occurrence: Occurrence) -> bool:
