@@ -110,7 +110,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `excluded-file-imports-workspace` | Remove unused import: a file given with `exclude` imports a module of the workspace, so it is not a separate program. |
 | `not-an-if-statement` | Introduce guard clause: the cursor is not on the `if` of an `if` statement. |
 | `no-early-exit-possible` | Introduce guard clause: no branch ends with `return`, `raise`, `break`, or `continue`, and the `if` without `else` is not last in a function or loop body. |
-| `if-layout-not-supported` | Introduce guard clause: a header or `else` shares its line or has a comment, or a block starts on its header's line. |
+| `if-layout-not-supported` | Introduce guard clause: code follows the colon of the header or `else`, a block starts on its header's line, or a condition that must be negated has a comment inside it. |
 | `not-statements-of-a-generator` | Extract generator: the selection is not whole statements of a function defined with `def`. |
 | `no-yield-in-selection` | Extract generator: the selection does not yield. |
 | `yield-inside-try-or-with` | Extract generator: the selection is inside `try` or `with`, or a `with` or an `except` that can catch `GeneratorExit` surrounds a selected `yield`. |

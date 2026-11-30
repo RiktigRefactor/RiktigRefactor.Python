@@ -6,6 +6,8 @@ See docs/introduce-guard-clause.md.
 import ast
 import copy
 import io
+import re
+import tokenize
 
 from riktigrefactor.protocol import (
     IntroduceGuardClauseRequest,
@@ -108,7 +110,12 @@ class _IfRewrite:
         if not statement_fills_its_lines(file, statement):
             raise self._refuse("The if statement shares a line with something else.")
         self.indentation = self._indentation_before(statement)
-        self.header_last_line = self._header_last_line()
+        colon_line, colon_column = self._header_colon()
+        self.header_last_line = colon_line
+        self.header_comment = self._comment_after_header_colon(colon_line, colon_column)
+        self.comment_inside_condition = any(
+            (statement.lineno, 0) <= token.start < (colon_line, colon_column) for token in self._tokens_of(tokenize.COMMENT)
+        )
         self.body_indentation = self._indentation_before(statement.body[0])
 
     def _refuse(self, message: str) -> RefusalError:
@@ -134,24 +141,40 @@ class _IfRewrite:
             raise self._refuse("A block starts on the line of its header.")
         return text
 
-    def _header_last_line(self) -> int:
-        test_end = self.file.end_offset(self.statement.test)
-        colon = self.file.text.find(":", test_end)
-        line = self.file.position_of_offset(colon).line
-        header = self._lines(self.statement.lineno, line + 1)
-        if "#" in header or not header.rstrip().endswith(":"):
-            raise self._refuse("The if header has a comment, or code after its colon.")
-        return line
+    def _tokens_of(self, token_type: int) -> list[tokenize.TokenInfo]:
+        readline = io.StringIO(self.file.text, newline="").readline
+        return [token for token in tokenize.generate_tokens(readline) if token.exact_type == token_type]
 
-    def _else_line(self) -> int:
+    def _header_colon(self) -> tuple[int, int]:
+        """The line and column, as `tokenize` counts them, of the colon that ends the `if` header."""
+        test_end = self.file.position_of_offset(self.file.end_offset(self.statement.test))
+        test_end_column = self.file.end_offset(self.statement.test) - self.file.line_start_offset(test_end.line)
+        return next(
+            token.start for token in self._tokens_of(tokenize.COLON) if token.start >= (test_end.line, test_end_column)
+        )
+
+    def _comment_after_header_colon(self, colon_line: int, colon_column: int) -> str:
+        """The comment ending the header line, with the space before it, or an empty string."""
+        after_colon = self._lines(colon_line, colon_line + 1)[colon_column + 1 :].rstrip()
+        if after_colon and not after_colon.lstrip().startswith("#"):
+            raise self._refuse("The if header has code after its colon.")
+        return after_colon
+
+    def _else_line_and_comment(self) -> tuple[int, str]:
         first = self.statement.orelse[0]
         for line in range(first.lineno - 1, self.statement.body[-1].end_lineno, -1):
             text = self._lines(line, line + 1).strip()
             if text.startswith("else"):
-                if text.replace(" ", "") != "else:":
-                    raise self._refuse("The else line has something else on it.")
-                return line
+                match = re.fullmatch(r"else\s*:\s*(#.*)?", text)
+                if match is None:
+                    raise self._refuse("The else line has code on it.")
+                return line, match.group(1) or ""
         raise self._refuse("The else is not alone on its line.")
+
+    def _comment_line(self, indentation: str, comment: str) -> str:
+        if not comment:
+            return ""
+        return indentation + comment + self.newline
 
     def else_is_elif(self) -> bool:
         first = self.statement.orelse[0]
@@ -171,6 +194,8 @@ class _IfRewrite:
         return "".join(lines)
 
     def _header_with_negated_test(self) -> str:
+        if self.comment_inside_condition:
+            raise self._refuse("The condition has a comment, which negating it could lose.")
         test = self.statement.test
         if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
             condition = self._source_of(test.operand)
@@ -181,7 +206,7 @@ class _IfRewrite:
             if "\n" in condition or not isinstance(test, _EXPRESSIONS_NOT_NEEDING_PARENTHESES_AFTER_NOT):
                 condition = f"({condition})"
             condition = f"not {condition}"
-        return f"{self.indentation}if {condition}:{self.newline}"
+        return f"{self.indentation}if {condition}:{self.header_comment}{self.newline}"
 
     def _source_of(self, node: ast.expr) -> str:
         return self.file.text[self.file.start_offset(node) : self.file.end_offset(node)]
@@ -206,17 +231,22 @@ class _IfRewrite:
             after = self._lines(elif_line, self.statement.end_lineno + 1)
             text = self._lines(self.first_line, elif_line) + after.replace("elif", "if", 1)
         else:
-            else_line = self._else_line()
+            else_line, else_comment = self._else_line_and_comment()
             else_indentation = self._indentation_before(self.statement.orelse[0])
-            text = self._lines(self.first_line, else_line) + self._dedented(
-                else_line + 1, self.statement.end_lineno + 1, else_indentation
+            text = (
+                self._lines(self.first_line, else_line)
+                + self._comment_line(self.indentation, else_comment)
+                + self._dedented(else_line + 1, self.statement.end_lineno + 1, else_indentation)
             )
         guard = ast.If(test=self.statement.test, body=self.statement.body, orelse=[])
         return text, [guard, *self.statement.orelse]
 
     def with_branches_swapped(self) -> tuple[str, list[ast.stmt]]:
-        else_line = self._else_line()
-        new_guard_body = self._lines(else_line + 1, self.statement.end_lineno + 1)
+        else_line, else_comment = self._else_line_and_comment()
+        else_indentation = self._indentation_before(self.statement.orelse[0])
+        new_guard_body = self._comment_line(else_indentation, else_comment) + self._lines(
+            else_line + 1, self.statement.end_lineno + 1
+        )
         rest = self._dedented(self.header_last_line + 1, else_line, self.body_indentation)
         text = self._header_with_negated_test() + new_guard_body + rest
         guard = ast.If(test=self._negated_test(), body=self.statement.orelse, orelse=[])

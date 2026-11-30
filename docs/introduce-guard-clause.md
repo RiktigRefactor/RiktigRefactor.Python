@@ -29,10 +29,15 @@ When only the `else` branch ends that way, the condition is negated and the bran
 
 The condition is negated with `not`, or by removing a `not`; comparisons are not inverted, since `not a < b` need not equal `a >= b`.
 
+## Comments
+
+A comment ending the `if` line stays on the `if` line, even when the condition is negated.
+A comment ending the `else:` line becomes a line of its own at the start of what was the `else` block.
+
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
-No form applies, a header or `else` has a comment or shares its line, or a block starts on its header's line.
+No form applies, a condition that must be negated has a comment inside it, code follows the colon of the header or `else`, or a block starts on its header's line.
 
 ## Command
 
