@@ -1,0 +1,10 @@
+{
+  "refuse": "target-module-not-usable",
+  "options": {
+    "target": "pricing",
+    "createTarget": true
+  },
+  "spec": [
+    "Python §5.3 Searching"
+  ]
+}

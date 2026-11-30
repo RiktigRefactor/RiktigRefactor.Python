@@ -12,7 +12,7 @@ extracted = extract_iife(ExtractIifeRequest("src/order.py", Position(12, 19), Po
 
 `ExtractGeneratorRequest(file, start, end)` goes with `riktigrefactor.extract_generator.extract_generator`.
 `ReplaceDuplicateFunctionRequest(file, position, keep_name)` goes with `riktigrefactor.replace_duplicate_function.replace_duplicate_function`.
-`MoveToModuleRequest(file, position, target)` goes with `riktigrefactor.move_to_module.move_to_module`.
+`MoveToModuleRequest(file, position, target, allow_import_changes=False, create_target=False)` goes with `riktigrefactor.move_to_module.move_to_module`.
 `ExtractObjectFromArgumentsRequest(file, position, parameters, type_name, parameter_name)` goes with `riktigrefactor.extract_object_from_arguments.extract_object_from_arguments`.
 `ExtractVariableRequest(file, start, end, new_name)` goes with `riktigrefactor.extract_variable.extract_variable`.
 The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAssignmentRequest`, `InlineVariableRequest`, `ReturnFromEachBranchRequest`, `ReplaceParameterWithValueRequest`, `UnrollLoopRequest`, `RemoveUnusedImportRequest`, and `IntroduceGuardClauseRequest`, each with the function of the matching module, such as `riktigrefactor.inline_variable.inline_variable`.

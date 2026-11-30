@@ -341,6 +341,7 @@ def parameter_object_options_from(options: dict[str, Any]) -> tuple[tuple[str, .
 
 
 ALLOW_IMPORT_CHANGES_OPTION = "allowImportChanges"
+CREATE_TARGET_OPTION = "createTarget"
 
 
 def true_or_false_option(options: dict[str, Any], name: str) -> bool:
@@ -358,11 +359,14 @@ class MoveToModuleRequest:
     target: str
     selection_pattern: str | None = None
     allow_import_changes: bool = False
+    create_target: bool = False
 
     def to_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {"target": self.target}
         if self.allow_import_changes:
             options[ALLOW_IMPORT_CHANGES_OPTION] = True
+        if self.create_target:
+            options[CREATE_TARGET_OPTION] = True
         return {
             "refactoring": "move-to-module",
             "workspace": workspace,

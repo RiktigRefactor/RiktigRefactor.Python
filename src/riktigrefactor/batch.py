@@ -295,6 +295,10 @@ class _Batch:
         if isinstance(result, Refused):
             self.refusals[index] = _Refusal(result.reasons)
             return
+        if any(self.snapshot.relative_path(edit.file) not in self.snapshot.files for edit in result.edits):
+            reason = Reason(RefusalCodes.NOT_IMPLEMENTED, "Batch mode cannot run an action that creates a file yet.")
+            self.refusals[index] = _Refusal((reason,))
+            return
         start, end = _start_and_end(request)
         locations = [Location(request.file, start, end), *getattr(request, "additional_occurrences", ())]
         self.replayed[index] = _Replayed(

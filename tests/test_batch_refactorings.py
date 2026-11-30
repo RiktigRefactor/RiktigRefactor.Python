@@ -35,6 +35,14 @@ def run_and_execute(program, requests):
     return result, new_program
 
 
+def test_an_action_that_creates_a_file_is_refused():
+    program = "def f():\n    return 1\n\n\nassert f() == 1\n"
+    workspace = Workspace.from_texts("/project", {"main.py": program})
+    actions = parse_actions(json.dumps(request("move-to-module", (1, 5), target="helpers", createTarget=True)))
+    result = run_batch(actions, workspace, best_effort=True)
+    assert [action.result.reasons[0].code for action in result.actions] == ["not-implemented"]
+
+
 def statuses(result):
     return [action.result.status for action in result.actions]
 

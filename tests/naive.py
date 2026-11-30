@@ -472,14 +472,16 @@ def naive_replace_duplicate_function(workspace: Workspace, request: ReplaceDupli
 def naive_move_to_module(workspace: Workspace, request: MoveToModuleRequest) -> dict[str, str]:
     """Appends the function to the target and imports it back where it was, checking nothing."""
     file = workspace.file(request.file)
-    target = workspace.modules[request.target]
+    target_path, target_text = request.target.replace(".", "/") + ".py", ""
+    if request.target in workspace.modules:
+        target_path, target_text = workspace.modules[request.target].path, workspace.modules[request.target].text
     lines = file.text.splitlines(keepends=True)
     function = next(
         node for node in file.tree.body if isinstance(node, ast.FunctionDef) and node.lineno == request.position.line
     )
     moved = "".join(lines[function.lineno - 1 : function.end_lineno])
     lines[function.lineno - 1 : function.end_lineno] = [f"from {request.target} import {function.name}\n"]
-    return {file.path: "".join(lines), target.path: target.text + "\n\n" + moved}
+    return {file.path: "".join(lines), target_path: target_text + "\n\n" + moved}
 
 
 def naive_extract_object_from_arguments(

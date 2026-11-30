@@ -421,7 +421,12 @@ def imports_that_may_reach_by_another_module_name(
 def names_the_file_may_be_imported_as(file: SourceFile) -> set[str]:
     """Its module name, and each shorter name it has when a directory above it is an import root, as pytest makes
     the directory of a test file: tests/helpers.py may be imported as `helpers` as well as `tests.helpers`."""
-    parts = file.path[: -len(".py")].split("/")
+    return names_the_path_may_be_imported_as(file.path)
+
+
+def names_the_path_may_be_imported_as(path: str) -> set[str]:
+    """See names_the_file_may_be_imported_as."""
+    parts = path[: -len(".py")].split("/")
     if parts[-1] == "__init__":
         parts = parts[:-1]
     names = set()

@@ -8,6 +8,9 @@ anything observable.
 import argparse
 import ast
 import builtins
+import importlib.util
+import keyword
+import sys
 import warnings as python_warnings
 
 from riktigrefactor.dynamic_access import (
@@ -18,11 +21,13 @@ from riktigrefactor.dynamic_access import (
 )
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
+    names_the_path_may_be_imported_as,
     why_first_import_may_have_effects,
     why_import_may_have_effects,
 )
 from riktigrefactor.protocol import (
     ALLOW_IMPORT_CHANGES_OPTION,
+    CREATE_TARGET_OPTION,
     MoveToModuleRequest,
     RefactoringWarning,
     RefusalCodes,
@@ -36,7 +41,7 @@ from riktigrefactor.protocol import (
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind, WorkspaceBindings, analyze_workspace
 from riktigrefactor.source_statements import lines_of_statement, newline_of, statement_fills_its_lines, statement_start
-from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.workspace import SourceFile, Workspace, module_name_for_path
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor, required_name
 
 
@@ -70,6 +75,10 @@ def move_to_module(request: MoveToModuleRequest, workspace: Workspace) -> Result
 
 class _Move:
     def __init__(self, workspace: Workspace, request: MoveToModuleRequest) -> None:
+        self.creates_target = request.create_target and request.target not in workspace.modules
+        if self.creates_target:
+            path = _path_of_new_module(workspace, workspace.file(request.file), request.target)
+            workspace = workspace.with_texts({path: ""})
         self.workspace = workspace
         self.context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
         self.bindings: WorkspaceBindings = self.context.bindings
@@ -151,10 +160,17 @@ class _Move:
 
     def _target_module(self, name: str) -> SourceFile:
         target = self.workspace.modules.get(name)
-        if target is None or target is self.source or target.is_package_initializer or self.source.module_name is None:
+        if target is None:
+            raise RefusalError(
+                MoveToModuleCodes.TARGET_NOT_USABLE,
+                f"{name} is not a module of the workspace.",
+                self.location,
+                f"To create it next to {self.source.path}, set the option {CREATE_TARGET_OPTION} (--create-target).",
+            )
+        if target is self.source or target.is_package_initializer or self.source.module_name is None:
             raise self.refuse(
                 MoveToModuleCodes.TARGET_NOT_USABLE,
-                f"{name} is not another existing module of the workspace (not a package), or this file is not a module.",
+                f"{name} is not another module of the workspace (not a package), or this file is not a module.",
             )
         self.files_that_must_not_be_imported = {self.source.path}
         self.files_that_must_not_be_imported |= {
@@ -625,6 +641,55 @@ class _Move:
         return meanings
 
 
+def _path_of_new_module(workspace: Workspace, source: SourceFile, name: str) -> str:
+    """The file of the module that createTarget makes, next to the source; refuses one that may change other imports."""
+
+    def unusable(why: str) -> RefusalError:
+        return RefusalError(MoveToModuleCodes.TARGET_NOT_USABLE, f"Cannot create the module {name}: {why}.")
+
+    package, _, last = name.rpartition(".")
+    if not all(part.isidentifier() and not keyword.iskeyword(part) for part in name.split(".")):
+        raise unusable("it is not a dotted name of identifiers")
+    if source.module_name is None or package != source.containing_package_name:
+        where = "a top-level module"
+        if source.containing_package_name:
+            where = f"in the package {source.containing_package_name}"
+        raise unusable(f"a new module goes next to {source.path}, so it must be {where}")
+    directory = source.path.rpartition("/")[0]
+    path = f"{directory}/{last}.py" if directory else f"{last}.py"
+    if module_name_for_path(path)[0] != name:
+        raise unusable(f"{path} would not be the module {name}")
+    if path in workspace.files or (workspace.root / path).exists() or (workspace.root / path).with_suffix("").exists():
+        raise unusable(f"{path}, or a directory {path[: -len('.py')]}, already exists")
+    for other_name in names_the_path_may_be_imported_as(path):
+        if "." not in other_name and (other_name in sys.stdlib_module_names or _is_installed(other_name)):
+            raise unusable(f"it may be imported as {other_name}, which would hide the module of that name")
+        for file in workspace.files.values():
+            for node in ast.walk(file.tree):
+                named = _modules_named_by(file, node)
+                if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    named = [node.value]
+                if any(module == other_name or module.startswith(f"{other_name}.") for module in named):
+                    raise unusable(
+                        f"{file.path}:{node.lineno} names {other_name}, which the new file may be imported as"
+                    )
+    if package:
+        initializer = workspace.modules.get(package)
+        if initializer is not None and any(
+            isinstance(node, ast.Name) and node.id == last or isinstance(node, ast.alias) and (node.asname or node.name) == last
+            for node in ast.walk(initializer.tree)
+        ):
+            raise unusable(f"{initializer.path} uses the name {last}, which importing the new module would set")
+    return path
+
+
+def _is_installed(top_level_module: str) -> bool:
+    try:
+        return importlib.util.find_spec(top_level_module) is not None
+    except (ImportError, ValueError):
+        return True
+
+
 def _is_docstring(statement: ast.stmt) -> bool:
     return (
         isinstance(statement, ast.Expr)
@@ -654,6 +719,9 @@ def _add_move_options(command: argparse.ArgumentParser) -> None:
         action="store_true",
         help="add or drop imports even where that may run a module's code at another time; this can change behavior",
     )
+    command.add_argument(
+        "--create-target", action="store_true", help="create the target module next to the file if it does not exist"
+    )
 
 
 DESCRIPTOR = RefactoringDescriptor(
@@ -668,9 +736,15 @@ DESCRIPTOR = RefactoringDescriptor(
         required_name(options, "target"),
         location.selection_pattern,
         true_or_false_option(options, ALLOW_IMPORT_CHANGES_OPTION),
+        true_or_false_option(options, CREATE_TARGET_OPTION),
     ),
     add_command_line_options=_add_move_options,
     request_from_command_line=lambda location, arguments: MoveToModuleRequest(
-        location.file, location.start, arguments.target, location.selection_pattern, arguments.allow_import_changes
+        location.file,
+        location.start,
+        arguments.target,
+        location.selection_pattern,
+        arguments.allow_import_changes,
+        arguments.create_target,
     ),
 )

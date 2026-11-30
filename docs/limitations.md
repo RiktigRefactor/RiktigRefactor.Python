@@ -140,7 +140,8 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 
 ## Move to module
 
-- Only module-level functions move, only into an existing module, and only to places that already import it or where importing it does nothing observable.
+- Only module-level functions move, only into an existing module or a new one next to the source, and only to places that already import it or where importing it does nothing observable.
+- Whether a new module would hide an installed one is checked in the environment that runs riktig-py, which may not be the program's.
 - A body may use the source's imports but not its other globals.
 - With `allowImportChanges`, a module's code can run earlier, later, or not at all.
 - `__module__`, tracebacks, and code outside the workspace that imports the function from its old module see the change.

@@ -27,7 +27,7 @@ Its output is guaranteed to preserve behavior (unless you pass an `--allow-...` 
 | `introduce-guard-clause` | cursor on `if` | Un-nests an `if` by leaving early with `return`, `continue`, or the jump a branch already ends with. |
 | `extract-generator` | range of whole statements | Moves statements that yield into a nested generator, called with `yield from`. |
 | `replace-duplicate-function --keep NAME` | cursor on the duplicate | Calls the identical function `NAME` instead, and deletes the duplicate. |
-| `move-to-module --target MODULE` | cursor on the function | Moves a module-level function to another module that its users already import. |
+| `move-to-module --target MODULE` | cursor on the function | Moves a module-level function to another module, copying the imports it uses; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |
 | `extract-object-from-arguments --parameter NAME... --type-name NAME [--parameter-name NAME]` | cursor on the function | Groups parameters into a new frozen dataclass and updates the calls. |
 | `inline-function [--inline-all] [--new-local-name OLD=NEW]` | cursor on the call's name | Replaces a call of a module-level function with its body; `--inline-all` inlines every call and deletes the `def`. |
 

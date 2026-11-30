@@ -118,7 +118,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `functions-not-equivalent` | Replace duplicate function: the two functions cannot be proven to behave the same. |
 | `duplicate-used-otherwise` | Replace duplicate function: the duplicate is used other than by calling it in its file, or the kept name means something else at a call. |
 | `definition-order-matters` | Replace duplicate function: the kept function is not defined before the duplicate with only definitions that run nothing between them. |
-| `target-module-not-usable` | Move to module: the target is not another existing non-package module, or it imports a module that uses the function. |
+| `target-module-not-usable` | Move to module: the target is not another existing non-package module (`createTarget` creates a missing one), it or an import it would gain imports a module that uses the function, or `createTarget` cannot create it without hiding or replacing another module. |
 | `body-depends-on-its-module` | Move to module: the body uses a global that its module defines, or something that means something else, or records the module, in the target. |
 | `new-import-needed` | Move to module: a file would gain or lose an import that may be the first import of a module with effects (`allowImportChanges` allows it), or would need a relative import that means another module in the target. |
 | `parameters-not-groupable` | Extract object from arguments: the parameters are not adjacent ordinary parameters with constant defaults and plain annotations, or the function is decorated or generic. |

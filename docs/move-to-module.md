@@ -1,6 +1,6 @@
 # Move to module
 
-Moves a module-level function to another existing module and updates the imports of it.
+Moves a module-level function to another module, which it can create, and updates the imports of it and in it.
 It is a narrow version of the specification's [Move static member](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/move-static-member.md).
 
 ## Before
@@ -43,6 +43,11 @@ Such a module is a standard module known to have no import effects (`json`, `mat
 
 ## Options
 
+- `createTarget` (`--create-target`): when the target does not exist, create it as a new file next to the source file, so it must be in the source's package.
+  It is refused if that file or a directory with its name exists, or if any name the new file may be imported as (`pricing`, and `helpers` for `tests/helpers.py` when `tests` is an import root) is a standard or installed module, or is named by an import or a string in the workspace, since the new file could hide it; or if the package's `__init__` uses the name.
+  The new module holds the copied imports and the function, so importing it does nothing observable when those imports do not.
+  Batch mode does not run a move that creates a file yet.
+
 - `allowImportChanges` (`--allow-import-changes`): make the import changes the move needs even when the module's first import may do something, with the warning `import-change` for each.
   The program can then run a module's code earlier, later, or not at all.
   The other refusals, including import cycles, still apply.
@@ -55,7 +60,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - A body that uses a global that its module defines rather than imports (move that first, or pass it as a parameter); or that uses `globals`, logging, warnings, or creates functions or classes.
 - A body that uses a name its module imports, when the target uses that name for something else, the import is relative and the target is in another package, the import comes after the function, the import may have effects, or the imported module imports, perhaps indirectly, the source, the target, or a user of the function.
 - Any use of the function other than a call by a name that its file defines or imports, such as `module.name()`.
-- A target that is a package, imports a user of the function, or already uses the name.
+- A target that does not exist (without `createTarget`), is a package, imports a user of the function, or already uses the name.
 - A file that may import the source or the target by a shorter module name, such as `helpers` for `tests/helpers.py` when pytest makes `tests` an import root, in a way that reaches the name.
 - Dynamic access to the name, and any attribute or string anywhere that is spelled like it.
 
