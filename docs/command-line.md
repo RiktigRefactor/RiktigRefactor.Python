@@ -44,6 +44,15 @@ The pattern needs exactly one capturing group, and it must match exactly once in
 For a refactoring that takes a cursor, the cursor is at the start of the group; for one that takes a range, the range is the whole group.
 The location found is then checked as above, so for a cursor the group must be the whole identifier.
 
+On the command line, give `--file` and `--selection-pattern` without `--at` or `--range`:
+
+```shell
+riktig-py rename --file src/order.py --selection-pattern 'def total\((count)\)' --new-name amount
+```
+
+Selection markers in the file still come first: the pattern then only checks the marked location.
+In a protocol request, leave out `start` and `end`:
+
 ```json
 {"refactoring": "rename", "location": {"file": "src/order.py", "selectionPattern": "def total\\((count)\\)"}, "options": {"newName": "amount"}}
 ```

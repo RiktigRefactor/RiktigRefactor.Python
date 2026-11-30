@@ -5,6 +5,7 @@ import json
 import pytest
 
 from inline_approval import verify_inline
+from riktigrefactor import cli
 from riktigrefactor.batch import BatchRequestError, parse_actions, run_batch
 from riktigrefactor.protocol import Location, Position, RefusalError
 from riktigrefactor.selection_pattern import check_location_pattern, locate_by_pattern
@@ -116,3 +117,40 @@ def test_a_batch_action_whose_pattern_is_not_found_is_refused_alone():
 def test_a_batch_needs_the_workspace_to_find_a_location_from_its_pattern():
     with pytest.raises(BatchRequestError, match="selectionPattern"):
         parse_actions(batch_line({"file": "main.py", "selectionPattern": "(count) = 0"}))
+
+
+def command_line_project(tmp_path, text="def f(a, b):\n    return a * b + 1\n"):
+    (tmp_path / "app.py").write_text(text, encoding="utf-8", newline="")
+    return ["--workspace", str(tmp_path), "--file", "app.py", "--apply"]
+
+
+def test_the_command_line_takes_a_range_from_the_pattern_alone(tmp_path):
+    arguments = ["extract-variable", *command_line_project(tmp_path), "--new-name", "product"]
+    assert cli.main([*arguments, "--selection-pattern", r"return (a \* b)"]) == cli.EXIT_SUCCESS
+    assert (tmp_path / "app.py").read_text() == "def f(a, b):\n    product = a * b\n    return product + 1\n"
+
+
+def test_the_command_line_takes_a_cursor_from_the_pattern_alone(tmp_path):
+    arguments = ["rename", *command_line_project(tmp_path), "--new-name", "x"]
+    assert cli.main([*arguments, "--selection-pattern", r"def f\((a)"]) == cli.EXIT_SUCCESS
+    assert (tmp_path / "app.py").read_text() == "def f(x, b):\n    return x * b + 1\n"
+
+
+def test_the_command_line_refuses_an_ambiguous_pattern(tmp_path, capsys):
+    arguments = ["rename", *command_line_project(tmp_path), "--new-name", "x"]
+    assert cli.main([*arguments, "--selection-pattern", "(a)"]) == cli.EXIT_REFUSED
+    assert "refused [pattern-ambiguous]: The selectionPattern '(a)' matches 2 times" in capsys.readouterr().err
+
+
+def test_the_command_line_needs_the_file_to_find_the_location_from_the_pattern(tmp_path, capsys):
+    command_line_project(tmp_path)
+    arguments = ["rename", "--workspace", str(tmp_path), "--new-name", "x", "--selection-pattern", "(a)"]
+    assert cli.main(arguments) == cli.EXIT_ERROR
+    assert "--file is required" in capsys.readouterr().err
+
+
+def test_markers_in_the_file_come_before_the_pattern(tmp_path):
+    arguments = ["rename", *command_line_project(tmp_path, "a = 1\nb = a  # |a\n"), "--new-name", "x"]
+    assert cli.main([*arguments, "--selection-pattern", "(b) = "]) == cli.EXIT_REFUSED
+    assert cli.main([*arguments, "--selection-pattern", "= (a)"]) == cli.EXIT_SUCCESS
+    assert (tmp_path / "app.py").read_text() == "x = 1\nb = x\n"
