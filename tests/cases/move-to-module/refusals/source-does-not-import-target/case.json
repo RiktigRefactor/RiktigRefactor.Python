@@ -1,0 +1,9 @@
+{
+  "refuse": "new-import-needed",
+  "options": {
+    "target": "pricing"
+  },
+  "spec": [
+    "Python §7.11 The import statement"
+  ]
+}

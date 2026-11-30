@@ -134,6 +134,11 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - Only whole module-level functions of one file, with matching names of parameters and locals; duplicated blocks are not handled.
 - Stack introspection (such as `inspect.stack`) and loggers obtained elsewhere can show the kept function's name instead.
 
+## Move to module
+
+- Only module-level functions move, only into an existing module, and only to places that already import it.
+- `__module__`, tracebacks, and code outside the workspace that imports the function from its old module see the change.
+
 ## Batch
 
 - Renames are applied first, and verified together on the original files; then each other action runs again, in file and position order (so when two of those conflict, the later one in the files is refused, not the later line), on the result of the edits before it, with all its checks and its own verification.

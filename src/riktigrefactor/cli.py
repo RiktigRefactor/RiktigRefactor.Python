@@ -18,6 +18,7 @@ from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.inline_function import inline_function
 from riktigrefactor.inline_variable import inline_variable
+from riktigrefactor.move_to_module import move_to_module
 from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
     ALL_DYNAMIC_ACCESSES,
@@ -31,6 +32,7 @@ from riktigrefactor.protocol import (
     InlineVariableRequest,
     Location,
     MoveToModuleLevelRequest,
+    MoveToModuleRequest,
     RemoveDeadAssignmentRequest,
     RemoveUnusedImportRequest,
     Position,
@@ -167,6 +169,8 @@ def build_argument_parser() -> argparse.ArgumentParser:
         "replace-duplicate-function", "call an identical function instead of the one at the cursor, and delete it"
     )
     duplicate_command.add_argument("--keep", required=True, help="the name of the function to keep, in the same file")
+    move_command = add_cursor_command("move-to-module", "move a module-level function to another module")
+    move_command.add_argument("--target", required=True, help="the dotted name of the module to move it to")
     inline_function_command = add_cursor_command("inline-function", "replace a call of a function with its body")
     inline_function_command.add_argument(
         "--inline-all", action="store_true", help="inline every call of the function and delete its def"
@@ -281,6 +285,9 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
             file, selection_start, arguments.keep, arguments.selection_pattern
         )
         result = replace_duplicate_function(duplicate_request, workspace)
+    elif arguments.command == "move-to-module":
+        move_request = MoveToModuleRequest(file, selection_start, arguments.target, arguments.selection_pattern)
+        result = move_to_module(move_request, workspace)
     elif arguments.command == "inline-function":
         new_local_names = {}
         for pair in arguments.new_local_name:

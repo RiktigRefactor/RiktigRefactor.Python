@@ -286,6 +286,22 @@ class ConvertToInstanceMethodRequest:
         }
 
 
+@dataclass(frozen=True)
+class MoveToModuleRequest:
+    file: str
+    position: Position
+    target: str
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        return {
+            "refactoring": "move-to-module",
+            "workspace": workspace,
+            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "options": {"target": self.target},
+        }
+
+
 KEEP_NAME_OPTION = "keepName"
 
 

@@ -26,6 +26,7 @@ from naive import (
     naive_extract_variable,
     naive_inline_function,
     naive_inline_variable,
+    naive_move_to_module,
     naive_move_to_module_level,
     naive_remove_dead_assignment,
     naive_remove_unused_import,
@@ -46,6 +47,7 @@ from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.inline_function import inline_function
 from riktigrefactor.inline_variable import inline_variable
+from riktigrefactor.move_to_module import move_to_module
 from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
     ConvertToInstanceMethodRequest,
@@ -56,6 +58,7 @@ from riktigrefactor.protocol import (
     InlineFunctionRequest,
     InlineVariableRequest,
     MoveToModuleLevelRequest,
+    MoveToModuleRequest,
     Refused,
     RemoveDeadAssignmentRequest,
     RemoveUnusedImportRequest,
@@ -160,6 +163,11 @@ REFACTORINGS = {
         lambda file, selection, options: ReplaceDuplicateFunctionRequest(file, selection.start, options["keepName"]),
         replace_duplicate_function,
         naive_replace_duplicate_function,
+    ),
+    "move-to-module": RefactoringUnderTest(
+        lambda file, selection, options: MoveToModuleRequest(file, selection.start, options["target"]),
+        move_to_module,
+        naive_move_to_module,
     ),
     "unroll-loop": RefactoringUnderTest(
         lambda file, selection, options: UnrollLoopRequest(file, selection.start),

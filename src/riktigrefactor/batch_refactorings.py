@@ -11,6 +11,7 @@ from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.inline_function import inline_function
 from riktigrefactor.inline_variable import inline_variable
+from riktigrefactor.move_to_module import move_to_module
 from riktigrefactor.move_to_module_level import move_to_module_level
 from riktigrefactor.protocol import (
     ConvertToInstanceMethodRequest,
@@ -22,6 +23,7 @@ from riktigrefactor.protocol import (
     InlineVariableRequest,
     Location,
     MoveToModuleLevelRequest,
+    MoveToModuleRequest,
     RemoveDeadAssignmentRequest,
     RemoveUnusedImportRequest,
     IntroduceGuardClauseRequest,
@@ -109,6 +111,12 @@ BATCH_REFACTORINGS: dict[str, BatchRefactoring] = {
             location.file, location.start, _required_name(options, "keepName"), location.selection_pattern
         ),
         replace_duplicate_function,
+    ),
+    "move-to-module": BatchRefactoring(
+        lambda location, options: MoveToModuleRequest(
+            location.file, location.start, _required_name(options, "target"), location.selection_pattern
+        ),
+        move_to_module,
     ),
     "inline-function": BatchRefactoring(
         lambda location, options: InlineFunctionRequest(

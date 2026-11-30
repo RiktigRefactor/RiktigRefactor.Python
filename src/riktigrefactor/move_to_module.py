@@ -1,0 +1,434 @@
+"""Move to module: moves a module-level function into another existing module and updates the imports of it.
+
+The specification's refactorings/move-static-member.md, narrowed to module-level functions; see docs/move-to-module.md.
+No file gains an import of a module that it does not already import, and no module stops being imported.
+"""
+
+import ast
+import builtins
+import warnings as python_warnings
+
+from riktigrefactor.dynamic_access import (
+    AnalyzedWorkspace,
+    find_dynamic_access,
+    find_uses_of_the_spelling_outside_the_binding_model,
+)
+from riktigrefactor.protocol import (
+    MoveToModuleRequest,
+    RefactoringWarning,
+    RefusalCodes,
+    RefusalError,
+    Result,
+    Success,
+    TextEdit,
+    returning_refusals,
+)
+from riktigrefactor.selection_pattern import check_selection_pattern
+from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind, WorkspaceBindings, analyze_workspace
+from riktigrefactor.source_statements import lines_of_statement, newline_of, statement_fills_its_lines, statement_start
+from riktigrefactor.workspace import SourceFile, Workspace
+
+
+class MoveToModuleCodes:
+    """The refusal codes of Move to module (see refusal-codes.md)."""
+
+    NOT_A_MODULE_FUNCTION = "not-a-module-function"
+    TARGET_NOT_USABLE = "target-module-not-usable"
+    DEFINITION_TIME_BEHAVIOR = "definition-time-behavior"
+    BODY_DEPENDS_ON_ITS_MODULE = "body-depends-on-its-module"
+    MODULE_NAME_TAKEN = "module-name-taken"
+    FUNCTION_USED_AS_VALUE = "function-used-as-value"
+    NEW_IMPORT_NEEDED = "new-import-needed"
+    COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
+    DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
+
+
+_FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
+_NAMES_THAT_SEE_THE_MODULE = frozenset(
+    {"globals", "locals", "vars", "dir", "eval", "exec", "compile", "super", "__import__"}
+)
+_LOGGING_METHOD_NAMES = frozenset({"debug", "info", "warning", "warn", "error", "exception", "critical", "log", "findCaller"})
+
+
+@returning_refusals
+def move_to_module(request: MoveToModuleRequest, workspace: Workspace) -> Result:
+    check_selection_pattern(request, workspace)
+    return _Move(workspace, request).run()
+
+
+class _Move:
+    def __init__(self, workspace: Workspace, request: MoveToModuleRequest) -> None:
+        self.workspace = workspace
+        self.context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
+        self.bindings: WorkspaceBindings = self.context.bindings
+        self.source = workspace.file(request.file)
+        self.function, self.symbol = self._function_at(self.source.offset_of_position(request.position))
+        self.location = self.source.location_of_node(self.function)
+        self.target = self._target_module(request.target)
+        self.new_symbol = Symbol(SymbolKind.BINDING, self.target.module_key, (), self.symbol.name)
+
+    def refuse(self, code: str, message: str) -> RefusalError:
+        return RefusalError(code, message, self.location)
+
+    def run(self) -> Result:
+        self._check_definition()
+        self._check_body()
+        self._check_name_is_free_in_target()
+        imports_to_rewrite, source_needs_import = self._check_references()
+        for symbol in (self.symbol, self.new_symbol):
+            for _, description, where in find_dynamic_access(self.context, [symbol]):
+                raise RefusalError(
+                    MoveToModuleCodes.DYNAMIC_ACCESS_POSSIBLE,
+                    f"{description} may use {symbol.name} by its spelling.",
+                    where,
+                )
+        for description, where in find_uses_of_the_spelling_outside_the_binding_model(self.context, self.symbol.name):
+            raise RefusalError(
+                MoveToModuleCodes.DYNAMIC_ACCESS_POSSIBLE, f"{description} may mean {self.symbol.name}.", where
+            )
+        edits = self._edits(imports_to_rewrite, source_needs_import)
+        self._verify(edits)
+        warnings = ()
+        if not self.symbol.name.startswith("_"):
+            warnings = (
+                RefactoringWarning(
+                    "function-may-be-used-outside-workspace",
+                    f"{self.symbol.name} is public, so code outside the workspace may import it from its old module.",
+                ),
+            )
+        return Success(self.workspace.root_text, edits, warnings)
+
+    def _function_at(self, offset: int):
+        at_cursor = self.bindings.occurrences_at_cursor(self.source.path, offset)
+        if not at_cursor:
+            raise RefusalError(RefusalCodes.NO_SYMBOL, "There is no name at the cursor.")
+        symbol = at_cursor[0].symbol
+        definitions = self.bindings.binding_occurrences_of(symbol)
+        if (
+            symbol.is_module_global
+            and symbol.module == self.source.module_key
+            and len(definitions) == 1
+            and definitions[0].role is OccurrenceRole.DEFINITION
+            and definitions[0].node in self.source.tree.body
+            and isinstance(definitions[0].node, _FUNCTION_NODES)
+            and not self.bindings.global_may_be_rebound_elsewhere(symbol)
+            and not symbol.name.startswith("__")
+        ):
+            return definitions[0].node, symbol
+        raise RefusalError(
+            MoveToModuleCodes.NOT_A_MODULE_FUNCTION,
+            "The cursor is not on a function defined exactly once by a def directly in this file's module.",
+        )
+
+    def _target_module(self, name: str) -> SourceFile:
+        target = self.workspace.modules.get(name)
+        if target is None or target is self.source or target.is_package_initializer or self.source.module_name is None:
+            raise self.refuse(
+                MoveToModuleCodes.TARGET_NOT_USABLE,
+                f"{name} is not another existing module of the workspace (not a package), or this file is not a module.",
+            )
+        files_that_must_not_be_imported = {self.source.path}
+        files_that_must_not_be_imported |= {
+            occurrence.file
+            for occurrence in self.bindings.occurrences
+            if self.symbol in self.bindings.alias_chain(occurrence.symbol)
+        }
+        reached = self._files_imported_by(target)
+        if reached & files_that_must_not_be_imported:
+            raise self.refuse(
+                MoveToModuleCodes.TARGET_NOT_USABLE,
+                f"{name} imports, perhaps indirectly, a module that uses the function: an import cycle.",
+            )
+        return target
+
+    def _files_imported_by(self, file: SourceFile) -> set[str]:
+        reached: set[str] = set()
+        pending = [file]
+        while pending:
+            current = pending.pop()
+            for node in ast.walk(current.tree):
+                for module in _modules_named_by(current, node):
+                    parts = module.split(".")
+                    for length in range(1, len(parts) + 1):
+                        imported = self.workspace.modules.get(".".join(parts[:length]))
+                        if imported is not None and imported.path not in reached:
+                            reached.add(imported.path)
+                            pending.append(imported)
+        return reached
+
+    def _check_definition(self) -> None:
+        function = self.function
+        arguments = function.args
+        every_argument = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, arguments.vararg, arguments.kwarg]
+        defaults = [*arguments.defaults, *(default for default in arguments.kw_defaults if default is not None)]
+        if (
+            function.decorator_list
+            or getattr(function, "type_params", None)
+            or function.returns is not None
+            or any(argument is not None and argument.annotation is not None for argument in every_argument)
+            or not all(isinstance(default, ast.Constant) for default in defaults)
+        ):
+            raise self.refuse(
+                MoveToModuleCodes.DEFINITION_TIME_BEHAVIOR,
+                "A decorator, type parameter, annotation, or non-constant default is evaluated where the function is defined.",
+            )
+        if not statement_fills_its_lines(self.source, function):
+            raise self.refuse(MoveToModuleCodes.COMMENT_WOULD_BE_LOST, "The function shares its lines.")
+
+    def _check_body(self) -> None:
+        def depends(why: str) -> RefusalError:
+            return self.refuse(MoveToModuleCodes.BODY_DEPENDS_ON_ITS_MODULE, f"The body {why}.")
+
+        for node in [inner for statement in self.function.body for inner in ast.walk(statement)]:
+            if isinstance(node, (*_FUNCTION_NODES, ast.ClassDef, ast.Lambda, ast.GeneratorExp)):
+                raise depends("creates a function, class, lambda, or generator, which records its module")
+            if isinstance(node, (ast.Global, ast.Import, ast.ImportFrom)):
+                raise depends("has a global declaration or an import")
+            if isinstance(node, ast.Call):
+                if getattr(node.func, "attr", getattr(node.func, "id", None)) in _LOGGING_METHOD_NAMES:
+                    raise depends("may log or warn, which records the module")
+        start, end = self.source.start_offset(self.function), self.source.end_offset(self.function)
+        own_scope = self.bindings.module_of_file(self.source.path).scope_of(self.function).path
+        for occurrence in self.bindings.occurrences_in_file(self.source.path):
+            if not (start <= occurrence.start_offset < end) or occurrence.node is self.function:
+                continue
+            symbol = occurrence.symbol
+            if symbol.kind is SymbolKind.ATTRIBUTE or symbol.scope[: len(own_scope)] == own_scope and symbol.scope:
+                continue
+            if symbol == self.symbol or occurrence.role is OccurrenceRole.KEYWORD_ARGUMENT:
+                continue
+            name = occurrence.source_name
+            if name.startswith("__") and name.endswith("__"):
+                raise depends(f"uses {name}, which means something else in the other module")
+            if symbol.kind is SymbolKind.BUILTIN:
+                if name in _NAMES_THAT_SEE_THE_MODULE or self._target_binds(name):
+                    raise depends(f"uses {name}, which means something else in the other module")
+                continue
+            if not (symbol.is_module_global and self._is_the_same_import_in_both(name)):
+                raise depends(f"uses {name}, which the other module does not import in the same way")
+
+    def _target_binds(self, name: str) -> bool:
+        symbol = Symbol(SymbolKind.BINDING, self.target.module_key, (), name)
+        return bool(self.bindings.binding_occurrences_of(symbol))
+
+    def _is_the_same_import_in_both(self, name: str) -> bool:
+        origins = []
+        for file in (self.source, self.target):
+            symbol = Symbol(SymbolKind.BINDING, file.module_key, (), name)
+            definitions = self.bindings.binding_occurrences_of(symbol)
+            if len(definitions) != 1 or self.bindings.global_may_be_rebound_elsewhere(symbol):
+                return False
+            if not any(
+                isinstance(statement, (ast.Import, ast.ImportFrom)) and definitions[0].node in statement.names
+                for statement in file.tree.body
+            ):
+                return False
+            origin = self.bindings.origin_of(symbol)
+            if origin == symbol or self.bindings.global_may_be_rebound_elsewhere(origin):
+                return False
+            origins.append((origin.kind, origin.module, origin.name))
+        return origins[0] == origins[1]
+
+    def _check_name_is_free_in_target(self) -> None:
+        name = self.symbol.name
+        used_there = any(o.source_name == name and o.symbol.kind is not SymbolKind.ATTRIBUTE
+                         for o in self.bindings.occurrences_in_file(self.target.path))
+        if (
+            used_there
+            or self._target_binds(name)
+            or self.bindings.occurrences_of(self.new_symbol)
+            or hasattr(builtins, name)
+            or f"{self.target.module_name}.{name}" in self.workspace.modules
+        ):
+            raise self.refuse(MoveToModuleCodes.MODULE_NAME_TAKEN, f"The other module already has or uses the name {name}.")
+
+    def _check_references(self) -> tuple[list[tuple[SourceFile, ast.ImportFrom, ast.alias]], bool]:
+        imports_to_rewrite = []
+        source_needs_import = False
+        definition_start = self.source.start_offset(self.function)
+        definition_end = self.source.end_offset(self.function)
+        for occurrence in self.bindings.occurrences:
+            candidates = (occurrence.symbol, *occurrence.alternatives)
+            if not any(self.symbol in self.bindings.alias_chain(candidate) for candidate in candidates):
+                continue
+            file = self.context.file(occurrence.file)
+            if occurrence.node is self.function:
+                continue
+            parent = self.context.parents.of(file, occurrence.node)
+            if isinstance(occurrence.node, ast.alias):
+                if occurrence.role is not OccurrenceRole.IMPORT_SOURCE_NAME:
+                    continue
+                if not (isinstance(parent, ast.ImportFrom) and parent in file.tree.body):
+                    raise self.refuse(
+                        MoveToModuleCodes.NEW_IMPORT_NEEDED, f"{file.path} imports the function other than at module level."
+                    )
+                if self.source.module_name not in _modules_named_by(file, parent)[:1]:
+                    raise self.refuse(
+                        MoveToModuleCodes.NEW_IMPORT_NEEDED,
+                        f"{file.path} imports the function through another module's import of it.",
+                    )
+                self._check_import_can_be_retargeted(file, parent)
+                imports_to_rewrite.append((file, parent, occurrence.node))
+                continue
+            is_call = isinstance(parent, ast.Call) and parent.func is occurrence.node
+            if occurrence.role is not OccurrenceRole.READ or not is_call or occurrence.alternatives:
+                raise self.refuse(
+                    MoveToModuleCodes.FUNCTION_USED_AS_VALUE,
+                    f"{file.path} uses {self.symbol.name} other than by calling it by a name it imports or defines "
+                    "(its __module__ would change).",
+                )
+            if file is self.source and not definition_start <= occurrence.start_offset < definition_end:
+                source_needs_import = True
+        if source_needs_import:
+            before = self.source.tree.body[: self.source.tree.body.index(self.function)]
+            self._check_already_imports_target(self.source, before)
+        return imports_to_rewrite, source_needs_import
+
+    def _check_already_imports_target(self, file: SourceFile, statements_before: list[ast.stmt]) -> None:
+        if not any(
+            self.target.module_name in _modules_named_by(file, statement)
+            and isinstance(statement, (ast.Import, ast.ImportFrom))
+            for statement in statements_before
+        ):
+            raise self.refuse(
+                MoveToModuleCodes.NEW_IMPORT_NEEDED,
+                f"{file.path} would need a new import of {self.target.module_name}, which could run code. It needs an "
+                "earlier import of that module.",
+            )
+
+    def _check_import_can_be_retargeted(self, file: SourceFile, statement: ast.ImportFrom) -> None:
+        before = file.tree.body[: file.tree.body.index(statement)]
+        self._check_already_imports_target(file, before)
+        source_stays_imported = len(statement.names) > 1 or any(
+            self.source.module_name in _modules_named_by(file, other) for other in before
+        )
+        if not source_stays_imported:
+            raise self.refuse(
+                MoveToModuleCodes.NEW_IMPORT_NEEDED,
+                f"Changing the import in {file.path} would stop it from importing {self.source.module_name}.",
+            )
+
+    def _edits(self, imports_to_rewrite, source_needs_import: bool) -> tuple[TextEdit, ...]:
+        source = self.source
+        newline = newline_of(source.text)
+        start, end = lines_of_statement(source, self.function)
+        line_before = source.text[:start].rstrip("\r\n").rpartition("\n")[2]
+        if line_before.startswith("#"):
+            raise self.refuse(MoveToModuleCodes.COMMENT_WOULD_BE_LOST, "A comment above the function would be left behind.")
+        moved = source.text[start:end].rstrip("\r\n") + newline
+        target_newline = newline_of(self.target.text)
+        moved = moved.replace(newline, target_newline)
+        existing = self.target.text.rstrip()
+        appended = target_newline * 2 + moved if existing else moved
+        edits = [
+            self.workspace.edit(
+                self.target.path, len(existing), len(self.target.text), (target_newline if existing else "") + appended
+            )
+        ]
+        if source_needs_import:
+            replacement = f"from {self.target.module_name} import {self.symbol.name}{newline}"
+        else:
+            replacement = ""
+            following = source.text[end:]
+            if following.strip():
+                end += len(following) - len(following.lstrip("\r\n"))
+            else:
+                end = len(source.text)
+                kept_text = source.text[:start].rstrip()
+                start = len(kept_text) + len(newline) if kept_text else 0
+        edits.append(self.workspace.edit(source.path, start, end, replacement))
+        for file, statement, alias in imports_to_rewrite:
+            edits.append(self._edit_retargeting(file, statement, alias))
+        return tuple(edits)
+
+    def _edit_retargeting(self, file: SourceFile, statement: ast.ImportFrom, alias: ast.alias) -> TextEdit:
+        newline = newline_of(file.text)
+        start, end = statement_start(file, statement), file.end_offset(statement)
+        if "#" in file.text[start:end] or not statement_fills_its_lines(file, statement):
+            raise self.refuse(
+                MoveToModuleCodes.COMMENT_WOULD_BE_LOST, f"The import in {file.path} has a comment or shares its line."
+            )
+
+        def written(name: ast.alias) -> str:
+            return name.name if name.asname is None else f"{name.name} as {name.asname}"
+
+        new_import = f"from {self.target.module_name} import {written(alias)}"
+        others = [written(name) for name in statement.names if name is not alias]
+        if others:
+            old_module = "." * statement.level + (statement.module or "")
+            new_import = f"from {old_module} import {', '.join(others)}{newline}{new_import}"
+        return self.workspace.edit(file.path, start, end, new_import)
+
+    def _verify(self, edits: tuple[TextEdit, ...]) -> None:
+        """The function's tree is unchanged, and every use of it and of the body's names means what it did."""
+
+        def failed(message: str) -> RefusalError:
+            return self.refuse(RefusalCodes.INTERNAL_VERIFICATION_FAILED, message)
+
+        new_texts = self.workspace.apply_edits(edits)
+        new_workspace = self.workspace.with_texts(new_texts)
+        for path, text in new_texts.items():
+            with python_warnings.catch_warnings():
+                python_warnings.simplefilter("ignore")
+                try:
+                    compile(text, path, "exec", dont_inherit=True)
+                except SyntaxError as error:
+                    raise failed(f"{path} does not compile: {error}") from error
+        new_bindings = analyze_workspace(new_workspace)
+        moved = new_workspace.file(self.target.path).tree.body[-1]
+        if ast.dump(moved) != ast.dump(self.function):
+            raise failed("The moved function changed.")
+        names_after = self._meanings_inside(new_bindings, new_workspace.file(self.target.path), moved)
+        if names_after != self._meanings_inside(self.bindings, self.source, self.function):
+            raise failed("A name of the moved function means something else.")
+        for path in self.workspace.files:
+            old_uses = self._uses(self.bindings, path, self.symbol)
+            if path == self.source.path:
+                old_uses -= self._uses_inside(self.bindings, self.source, self.function, self.symbol)
+            new_uses = self._uses(new_bindings, path, self.new_symbol)
+            if path == self.target.path:
+                new_uses -= self._uses_inside(new_bindings, new_workspace.file(path), moved, self.new_symbol)
+            if old_uses != new_uses or self._uses(new_bindings, path, self.symbol):
+                raise failed(f"The calls in {path} do not all reach the moved function.")
+
+    def _uses(self, bindings: WorkspaceBindings, path: str, symbol: Symbol) -> int:
+        return sum(
+            occurrence.role is OccurrenceRole.READ and bindings.origin_of(occurrence.symbol) == symbol
+            for occurrence in bindings.occurrences_in_file(path)
+        )
+
+    def _uses_inside(self, bindings: WorkspaceBindings, file: SourceFile, function, symbol: Symbol) -> int:
+        start, end = file.start_offset(function), file.end_offset(function)
+        return sum(
+            occurrence.role is OccurrenceRole.READ
+            and bindings.origin_of(occurrence.symbol) == symbol
+            and start <= occurrence.start_offset < end
+            for occurrence in bindings.occurrences_in_file(file.path)
+        )
+
+    def _meanings_inside(self, bindings: WorkspaceBindings, file: SourceFile, function) -> list[tuple]:
+        start, end = file.start_offset(function), file.end_offset(function)
+        meanings = []
+        for occurrence in bindings.occurrences_in_file(file.path):
+            if not start <= occurrence.start_offset < end or occurrence.node is function:
+                continue
+            origin = bindings.origin_of(occurrence.symbol)
+            module = ""
+            if origin.kind in (SymbolKind.EXTERNAL, SymbolKind.MODULE):
+                module = origin.module
+            meanings.append((occurrence.source_name, occurrence.role, origin.kind, module, origin.name))
+        return meanings
+
+
+def _modules_named_by(file: SourceFile, node: ast.AST) -> list[str]:
+    if isinstance(node, ast.Import):
+        return [alias.name for alias in node.names]
+    if not isinstance(node, ast.ImportFrom):
+        return []
+    module = node.module or ""
+    if node.level:
+        base = file.containing_package_name
+        for _ in range(node.level - 1):
+            base = base.rpartition(".")[0]
+        module = ".".join(part for part in (base, node.module) if part)
+    return [module, *(f"{module}.{alias.name}" for alias in node.names)]

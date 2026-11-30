@@ -20,6 +20,7 @@ from riktigrefactor.protocol import (
     InlineFunctionRequest,
     InlineVariableRequest,
     MoveToModuleLevelRequest,
+    MoveToModuleRequest,
     Position,
     RefusalError,
     RemoveDeadAssignmentRequest,
@@ -465,3 +466,16 @@ def naive_replace_duplicate_function(workspace: Workspace, request: ReplaceDupli
     )
     del lines[duplicate.lineno - 1 : duplicate.end_lineno]
     return {file.path: "".join(lines).replace(duplicate.name, request.keep_name)}
+
+
+def naive_move_to_module(workspace: Workspace, request: MoveToModuleRequest) -> dict[str, str]:
+    """Appends the function to the target and imports it back where it was, checking nothing."""
+    file = workspace.file(request.file)
+    target = workspace.modules[request.target]
+    lines = file.text.splitlines(keepends=True)
+    function = next(
+        node for node in file.tree.body if isinstance(node, ast.FunctionDef) and node.lineno == request.position.line
+    )
+    moved = "".join(lines[function.lineno - 1 : function.end_lineno])
+    lines[function.lineno - 1 : function.end_lineno] = [f"from {request.target} import {function.name}\n"]
+    return {file.path: "".join(lines), target.path: target.text + "\n\n" + moved}

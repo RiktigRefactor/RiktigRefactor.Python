@@ -142,6 +142,11 @@ See [docs/extract-generator.md](docs/extract-generator.md).
 Points every call of a function at an identical one in the same file, and deletes the duplicate.
 See [docs/replace-duplicate-function.md](docs/replace-duplicate-function.md).
 
+### Move to module
+
+Moves a module-level function to another module that is already imported, and updates the imports of it.
+See [docs/move-to-module.md](docs/move-to-module.md).
+
 ### Batch
 
 Batch runs several refactorings together, with every location referring to the original files.
