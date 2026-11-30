@@ -1,0 +1,82 @@
+"""Closed classes: module-level classes whose instances the whole workspace shows.
+
+A class is closed when it has no base other than `object`, no class keyword, decorator, or `__getattribute__`, is bound
+once, and is used only by calling it; then `self` in its undecorated methods is an instance of it and of nothing else.
+"""
+
+import ast
+from collections.abc import Iterator
+
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.protocol import Location
+from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind
+from riktigrefactor.workspace import SourceFile
+
+METHODS_RECEIVING_THE_CLASS = {"__new__", "__init_subclass__", "__class_getitem__"}
+
+
+def class_whose_self_is(context: AnalyzedWorkspace, file: SourceFile, name: ast.Name) -> ast.ClassDef | None:
+    """The class C when `name` is the first parameter of an undecorated method of C, only ever read."""
+    module = context.bindings.module_of_file(file.path)
+    occurrences = module.occurrences_of_node(name)
+    if len(occurrences) != 1:
+        return None
+    parameter_symbol = occurrences[0].symbol
+    uses = context.bindings.occurrences_of(parameter_symbol)
+    parameters = [o for o in uses if o.role is OccurrenceRole.PARAMETER]
+    if len(parameters) != 1 or any(o.role not in (OccurrenceRole.PARAMETER, OccurrenceRole.READ) for o in uses):
+        return None
+    method = parameters[0].scope.node
+    if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) or method.decorator_list:
+        return None
+    positional = [*method.args.posonlyargs, *method.args.args]
+    if not positional or positional[0] is not parameters[0].node or method.name in METHODS_RECEIVING_THE_CLASS:
+        return None
+    class_node = context.parents.of(file, method)
+    if not isinstance(class_node, ast.ClassDef):
+        return None
+    method_definitions = [o for o in module.occurrences_of_node(method) if o.role is OccurrenceRole.DEFINITION]
+    if len(method_definitions) != 1 or len(context.bindings.occurrences_of(method_definitions[0].symbol)) != 1:
+        return None
+    return class_node
+
+
+def symbol_of_class(context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef) -> Symbol:
+    module = context.bindings.module_of_file(file.path)
+    definitions = [o for o in module.occurrences_of_node(class_node) if o.role is OccurrenceRole.DEFINITION]
+    return definitions[0].symbol
+
+
+def why_class_definition_is_not_closed(context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef) -> str | None:
+    """What in the definition of the class, or in the bindings of its name, keeps it from being closed."""
+    module = context.bindings.module_of_file(file.path)
+    has_only_builtin_object_bases = all(
+        isinstance(base, ast.Name)
+        and base.id == "object"
+        and all(o.symbol.kind is SymbolKind.BUILTIN for o in module.occurrences_of_node(base))
+        for base in class_node.bases
+    )
+    if class_node not in file.tree.body:
+        return "is not defined at the top level of the module"
+    if not has_only_builtin_object_bases or class_node.keywords or class_node.decorator_list:
+        return "has a base class, class keyword or decorator"
+    if "__getattribute__" in module.scope_of(class_node).bound_names:
+        return "defines __getattribute__"
+    class_symbol = symbol_of_class(context, file, class_node)
+    if len(context.bindings.binding_occurrences_of(class_symbol)) != 1 or context.bindings.global_may_be_rebound_elsewhere(
+        class_symbol
+    ):
+        return "is bound more than once"
+    return None
+
+
+def uses_of_class_other_than_calls(context: AnalyzedWorkspace, class_symbol: Symbol) -> Iterator[Location]:
+    """Where the class is used other than by calling it, such as a base class or a value."""
+    for occurrence in context.bindings.occurrences_with_origin(class_symbol):
+        if occurrence.role in (OccurrenceRole.DEFINITION, OccurrenceRole.IMPORT_BINDING, OccurrenceRole.IMPORT_SOURCE_NAME):
+            continue
+        use_file = context.file(occurrence.file)
+        parent = context.parents.of(use_file, occurrence.node)
+        if isinstance(parent, ast.Call) and parent.func is occurrence.node:
+            continue
+        yield use_file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)

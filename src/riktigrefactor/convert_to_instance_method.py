@@ -13,6 +13,12 @@ import re
 import tokenize
 import unicodedata
 
+from riktigrefactor.closed_classes import (
+    class_whose_self_is,
+    symbol_of_class,
+    uses_of_class_other_than_calls,
+    why_class_definition_is_not_closed,
+)
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.instance_attributes import find_dynamic_attribute_access
 from riktigrefactor.protocol import (
@@ -56,7 +62,6 @@ class ConvertToInstanceMethodCodes:
     DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
 
 
-_METHODS_RECEIVING_THE_CLASS = {"__new__", "__init_subclass__", "__class_getitem__"}
 _ATTRIBUTES_REACHING_CLASS_OR_FUNCTION = {"__class__", "__func__", "__dict__"}
 _BUILTINS_REACHING_CLASS_OR_ATTRIBUTES = {"type", "dir"}
 _STRING_WITH_SOURCE_TEXT_NODES = tuple(
@@ -231,7 +236,7 @@ def _receiver_call(
         raise not_convertible("unpacks arguments with * or **, so the receiver argument is not known")
     if not call.args or not isinstance(call.args[0], ast.Name):
         raise not_convertible("does not pass a name as its first positional argument")
-    class_node = _class_whose_self_is(context, file, call.args[0])
+    class_node = class_whose_self_is(context, file, call.args[0])
     if class_node is None:
         raise not_convertible(
             "does not pass self: the first parameter, never rebound, of a method that is undecorated, is not "
@@ -266,32 +271,6 @@ def _receiver_is_followed_by_comma_or_closing(file: SourceFile, call: ast.Call) 
     return _OPTIONAL_COMMA_BEFORE_CLOSING.fullmatch(between) is not None
 
 
-def _class_whose_self_is(context: AnalyzedWorkspace, file: SourceFile, name: ast.Name) -> ast.ClassDef | None:
-    """The class C when `name` is the first parameter of an undecorated method of C, only ever read."""
-    module = context.bindings.module_of_file(file.path)
-    occurrences = module.occurrences_of_node(name)
-    if len(occurrences) != 1:
-        return None
-    parameter_symbol = occurrences[0].symbol
-    uses = context.bindings.occurrences_of(parameter_symbol)
-    parameters = [o for o in uses if o.role is OccurrenceRole.PARAMETER]
-    if len(parameters) != 1 or any(o.role not in (OccurrenceRole.PARAMETER, OccurrenceRole.READ) for o in uses):
-        return None
-    method = parameters[0].scope.node
-    if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) or method.decorator_list:
-        return None
-    positional = [*method.args.posonlyargs, *method.args.args]
-    if not positional or positional[0] is not parameters[0].node or method.name in _METHODS_RECEIVING_THE_CLASS:
-        return None
-    class_node = context.parents.of(file, method)
-    if not isinstance(class_node, ast.ClassDef):
-        return None
-    method_definitions = [o for o in module.occurrences_of_node(method) if o.role is OccurrenceRole.DEFINITION]
-    if len(method_definitions) != 1 or len(context.bindings.occurrences_of(method_definitions[0].symbol)) != 1:
-        return None
-    return class_node
-
-
 def _call_binds_without_error(arguments: ast.arguments, call: ast.Call) -> bool:
     """Whether a call without * or ** gives each parameter exactly one value, so it raises no TypeError on binding."""
     positional = [*arguments.posonlyargs, *arguments.args]
@@ -316,7 +295,6 @@ def _check_class_is_closed(
     context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef, allow_open_class: bool
 ) -> list[RefactoringWarning]:
     location = file.location_of_node(class_node)
-    module = context.bindings.module_of_file(file.path)
 
     def not_closed(why: str, where: Location = location, suggestion: str | None = None) -> RefusalError:
         return _refuse(
@@ -326,33 +304,11 @@ def _check_class_is_closed(
             suggestion,
         )
 
-    has_only_builtin_object_bases = all(
-        isinstance(base, ast.Name)
-        and base.id == "object"
-        and all(o.symbol.kind is SymbolKind.BUILTIN for o in module.occurrences_of_node(base))
-        for base in class_node.bases
-    )
-    if class_node not in file.tree.body:
-        raise not_closed("is not defined at the top level of the module")
-    if not has_only_builtin_object_bases or class_node.keywords or class_node.decorator_list:
-        raise not_closed("has a base class, class keyword or decorator")
-    if "__getattribute__" in module.scope_of(class_node).bound_names:
-        raise not_closed("defines __getattribute__")
-    definitions = [o for o in module.occurrences_of_node(class_node) if o.role is OccurrenceRole.DEFINITION]
-    class_symbol = definitions[0].symbol
-    if len(context.bindings.binding_occurrences_of(class_symbol)) != 1 or context.bindings.global_may_be_rebound_elsewhere(
-        class_symbol
-    ):
-        raise not_closed("is bound more than once")
+    why = why_class_definition_is_not_closed(context, file, class_node)
+    if why is not None:
+        raise not_closed(why)
     warnings = []
-    for occurrence in context.bindings.occurrences_with_origin(class_symbol):
-        if occurrence.role in (OccurrenceRole.DEFINITION, OccurrenceRole.IMPORT_BINDING, OccurrenceRole.IMPORT_SOURCE_NAME):
-            continue
-        use_file = context.file(occurrence.file)
-        parent = context.parents.of(use_file, occurrence.node)
-        if isinstance(parent, ast.Call) and parent.func is occurrence.node:
-            continue
-        where = use_file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+    for where in uses_of_class_other_than_calls(context, symbol_of_class(context, file, class_node)):
         message = "is used other than by calling it (such as a base class or a value)"
         if not allow_open_class:
             raise not_closed(
