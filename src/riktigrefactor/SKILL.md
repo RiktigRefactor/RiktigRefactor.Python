@@ -25,6 +25,8 @@ Its output is guaranteed to preserve behavior (unless you pass an `--allow-...` 
 | `extract-variable --new-name NAME` | range on the expression | Assigns an expression to a new local just before its statement and uses the local in its place; `--also RANGE` replaces later occurrences of the same literal or name (any expression with `--allow-fewer-evaluations`, which can change behavior). |
 | `remove-unused-import` | cursor on the imported name | Deletes an import of a name that nothing uses, when not running it cannot be observed. |
 | `introduce-guard-clause` | cursor on `if` | Un-nests an `if` by leaving early with `return`, `continue`, or the jump a branch already ends with or that follows it. |
+| `consolidate-duplicate-conditional-fragments` | cursor on `if` | Moves the statement that every branch of an `if` with an `else` ends with to after the `if`. |
+| `move-statement-into-branches` | cursor on the statement after an `if` | Moves the statement to the end of each branch of the `if` with an `else` before it, except branches that end with `return`, `raise`, `break`, or `continue`. |
 | `extract-generator` | range of whole statements | Moves statements that yield into a nested generator, called with `yield from`. |
 | `replace-duplicate-function --keep NAME` | cursor on the duplicate | Calls the identical function `NAME` instead, and deletes the duplicate. |
 | `move-to-module --target MODULE` | cursor on the function | Moves a module-level function to another module, copying the imports it uses; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |

@@ -6,6 +6,7 @@ re-exported here, because a function named like its module would hide the module
 
 from riktigrefactor.protocol import (
     ALL_DYNAMIC_ACCESSES,
+    ConsolidateDuplicateConditionalFragmentsRequest,
     ConvertToInstanceMethodRequest,
     DynamicAccess,
     ExtractConstantRequest,
@@ -17,6 +18,7 @@ from riktigrefactor.protocol import (
     InlineVariableRequest,
     Location,
     MoveToModuleLevelRequest,
+    MoveStatementIntoBranchesRequest,
     MoveToModuleRequest,
     Position,
     Reason,
@@ -38,6 +40,7 @@ from riktigrefactor.workspace import Workspace
 
 __all__ = [
     "ALL_DYNAMIC_ACCESSES",
+    "ConsolidateDuplicateConditionalFragmentsRequest",
     "ConvertToInstanceMethodRequest",
     "DynamicAccess",
     "ExtractConstantRequest",
@@ -49,6 +52,7 @@ __all__ = [
     "InlineVariableRequest",
     "Location",
     "MoveToModuleLevelRequest",
+    "MoveStatementIntoBranchesRequest",
     "MoveToModuleRequest",
     "Position",
     "Reason",

@@ -1,0 +1,7 @@
+{
+  "refuse": "not-after-an-if",
+  "spec": [
+    "Python §8.6 The match statement"
+  ],
+  "notes": "Match statements are out of scope."
+}

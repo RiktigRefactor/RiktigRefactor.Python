@@ -78,11 +78,37 @@ def is_fully_parenthesized(text: str) -> bool:
 def string_continuation_lines(text: str) -> set[int]:
     """1-based numbers of lines that begin inside a string token (their text must not be re-indented)."""
     lines: set[int] = set()
-    fstring_middle = getattr(tokenize, "FSTRING_MIDDLE", None)
+    string_token_types = {tokenize.STRING}
+    for name in ("FSTRING_MIDDLE", "TSTRING_MIDDLE"):
+        if hasattr(tokenize, name):
+            string_token_types.add(getattr(tokenize, name))
     try:
         for token in tokenize.generate_tokens(io.StringIO(text).readline):
-            if token.type == tokenize.STRING or (fstring_middle is not None and token.type == fstring_middle):
+            if token.type in string_token_types:
                 lines.update(range(token.start[0] + 1, token.end[0] + 1))
     except (tokenize.TokenError, SyntaxError):
         raise RefusalError(RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized.") from None
     return lines
+
+
+def end_of_line_with_break(file: SourceFile, line: int) -> int:
+    """The offset just after the line's line break, or the end of the text on the last line."""
+    if line < file.line_count:
+        return file.line_start_offset(line + 1)
+    return len(file.text)
+
+
+def reindented_lines(file: SourceFile, first_line: int, last_line: int, old_indentation: str, new_indentation: str) -> str:
+    """The whole lines, each line that starts with `old_indentation` starting with `new_indentation` instead.
+
+    Lines that begin inside a string are kept as they are.
+    """
+    start = file.line_start_offset(first_line)
+    end = end_of_line_with_break(file, last_line)
+    untouchable = string_continuation_lines(file.text)
+    lines = []
+    for number, line in enumerate(io.StringIO(file.text[start:end], newline=""), first_line):
+        if number not in untouchable and line.startswith(old_indentation):
+            line = new_indentation + line[len(old_indentation) :]
+        lines.append(line)
+    return "".join(lines)

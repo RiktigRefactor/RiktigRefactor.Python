@@ -110,9 +110,15 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `import-may-have-effects` | Remove unused import: not running the import could change behavior: a module might not run, or an `ImportError` might not be raised. |
 | `import-layout-not-supported` | Remove unused import: removing the import would lose a comment, make the next string a docstring, or leave a block empty. |
 | `excluded-file-imports-workspace` | Remove unused import: a file given with `exclude` imports a module of the workspace, so it is not a separate program. |
-| `not-an-if-statement` | Introduce guard clause: the cursor is not on the `if` of an `if` statement. |
+| `not-an-if-statement` | Introduce guard clause and Consolidate duplicate conditional fragments: the cursor is not on the `if` of an `if` statement. |
 | `no-early-exit-possible` | Introduce guard clause: no branch ends with `return`, `raise`, `break`, or `continue`, and the `if` without `else` is neither last in a function or loop body (possibly inside `with` blocks that are last there) nor followed by such a statement (which its body does not end before). |
-| `if-layout-not-supported` | Introduce guard clause: code follows the colon of the header or `else`, a block starts on its header's line, or a condition that must be negated has a comment inside it. |
+| `if-layout-not-supported` | Introduce guard clause: code follows the colon of the header or `else`, a block starts on its header's line, or a condition that must be negated has a comment inside it. Consolidate duplicate conditional fragments and Move statement into branches: a statement that would move shares a line with a header or another statement, the last statement of a branch shares its line, or a branch is not indented more than the `if`, or re-indenting the statement would change it. |
+| `if-has-no-else` | Consolidate duplicate conditional fragments and Move statement into branches: the `if` chain has no `else`, so the statement would also run when no branch runs. |
+| `branches-end-differently` | Consolidate duplicate conditional fragments: the branches do not all end with the same statement, or names in the copies bind to different symbols. |
+| `duplicates-differ-in-text` | Consolidate duplicate conditional fragments: the copies differ in more than indentation, such as a comment, which keeping one copy would lose. |
+| `statement-not-movable` | Consolidate duplicate conditional fragments and Move statement into branches: the statement has a `global` or `nonlocal` declaration, or is an annotated assignment outside a function; for Move statement into branches also, a later branch declares `global` or `nonlocal` a name that the statement uses. |
+| `not-after-an-if` | Move statement into branches: the innermost statement at the cursor does not come right after an `if` statement in its block. |
+| `no-branch-reaches-the-statement` | Move statement into branches: every branch ends with `return`, `raise`, `break`, or `continue`, so the statement never runs. |
 | `not-statements-of-a-generator` | Extract generator: the selection is not whole statements of a function defined with `def`. |
 | `no-yield-in-selection` | Extract generator: the selection does not yield. |
 | `yield-inside-try-or-with` | Extract generator: the selection is inside `try` or `with`, or a `with` or an `except` that can catch `GeneratorExit` surrounds a selected `yield`. |

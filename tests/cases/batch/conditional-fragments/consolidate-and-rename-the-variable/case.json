@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §4.2.1 Binding of names"
+  ],
+  "notes": "The rename changes the names inside the statements that the consolidation moves."
+}

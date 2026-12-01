@@ -1,0 +1,8 @@
+{
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §2.5.8 t-strings"
+  ],
+  "notes": "The lines inside a triple-quoted template string are not re-indented."
+}

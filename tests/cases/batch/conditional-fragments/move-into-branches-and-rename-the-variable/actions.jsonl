@@ -1,0 +1,2 @@
+{"refactoring":"move-statement-into-branches","location":{"file":"main.py","start":{"line":8,"column":5},"end":{"line":8,"column":5}},"options":{}}
+{"refactoring":"rename","location":{"file":"main.py","start":{"line":3,"column":9},"end":{"line":3,"column":9}},"options":{"newName":"amount"}}

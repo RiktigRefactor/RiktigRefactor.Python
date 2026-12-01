@@ -1,0 +1,8 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.2.6 Comprehensions",
+    "Python §6.12 Assignment expressions"
+  ],
+  "notes": "Each copy has its own comprehension scope; the names in them bind alike, and the walrus binds the function's local in both."
+}

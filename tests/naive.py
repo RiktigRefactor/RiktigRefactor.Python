@@ -12,6 +12,7 @@ import tokenize
 from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.protocol import (
+    ConsolidateDuplicateConditionalFragmentsRequest,
     ConvertToInstanceMethodRequest,
     ExtractConstantRequest,
     ExtractGeneratorRequest,
@@ -20,6 +21,7 @@ from riktigrefactor.protocol import (
     ExtractVariableRequest,
     InlineFunctionRequest,
     InlineVariableRequest,
+    MoveStatementIntoBranchesRequest,
     MoveToModuleLevelRequest,
     MoveToModuleRequest,
     Position,
@@ -452,6 +454,53 @@ def naive_introduce_guard_clause(workspace: Workspace, request: IntroduceGuardCl
     body = [line.replace("    ", "", 1) for line in lines[statement.lineno : statement.body[-1].end_lineno]]
     guard = [f"{indentation}if not {condition}:\n", f"{indentation}    return\n"]
     return {file.path: "".join(lines[: statement.lineno - 1] + guard + body + lines[statement.end_lineno :])}
+
+
+def naive_consolidate_duplicate_conditional_fragments(
+    workspace: Workspace, request: ConsolidateDuplicateConditionalFragmentsRequest
+) -> dict[str, str]:
+    """Deletes the last statement of each branch and puts the first one, dedented by four spaces, after the `if`.
+
+    It checks nothing: not that there is an `else`, nor that the statements are the same.
+    """
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    statement = next(
+        node for node in ast.walk(file.tree) if isinstance(node, ast.If) and node.lineno == request.position.line
+    )
+    ends = _ends_of_branches(statement)
+    deleted = {number for end in ends for number in range(end.lineno, end.end_lineno + 1)}
+    moved = [line.removeprefix("    ") for line in lines[ends[0].lineno - 1 : ends[0].end_lineno]]
+    new_lines = []
+    for number, line in enumerate(lines, 1):
+        if number not in deleted:
+            new_lines.append(line)
+        if number == statement.end_lineno:
+            new_lines.extend(moved)
+    return {file.path: "".join(new_lines)}
+
+
+def naive_move_statement_into_branches(
+    workspace: Workspace, request: MoveStatementIntoBranchesRequest
+) -> dict[str, str]:
+    """Copies the statement on the cursor's line, indented by four spaces, after the last statement of each branch of
+    the `if` before it, and deletes it; it checks nothing, not even that there is an `else`."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    for parent in ast.walk(file.tree):
+        for block in (value for _, value in ast.iter_fields(parent) if isinstance(value, list)):
+            for previous, statement in zip(block, block[1:]):
+                if isinstance(previous, ast.If) and statement.lineno == request.position.line:
+                    moved = ["    " + line for line in lines[statement.lineno - 1 : statement.end_lineno]]
+                    after = {end.end_lineno for end in _ends_of_branches(previous)}
+                    new_lines = []
+                    for number, line in enumerate(lines, 1):
+                        if not statement.lineno <= number <= statement.end_lineno:
+                            new_lines.append(line)
+                        if number in after:
+                            new_lines.extend(moved)
+                    return {file.path: "".join(new_lines)}
+    raise NotImplementedError("no statement after an `if` on the cursor's line")
 
 
 def naive_extract_generator(workspace: Workspace, request: ExtractGeneratorRequest) -> dict[str, str]:

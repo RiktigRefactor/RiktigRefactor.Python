@@ -1,0 +1,7 @@
+{
+  "refuse": "no-branch-reaches-the-statement",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §7.8 The raise statement"
+  ]
+}
