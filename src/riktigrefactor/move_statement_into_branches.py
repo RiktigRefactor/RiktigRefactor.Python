@@ -11,6 +11,7 @@ from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.if_chains import (
     JUMPS,
     LAYOUT_NOT_SUPPORTED,
+    STATEMENT_NOT_MOVABLE,
     block_containing,
     branches_of,
     branches_of_new_if,
@@ -68,6 +69,7 @@ def move_statement_into_branches(request: MoveStatementIntoBranchesRequest, work
             file.location_of_node(statement),
         )
     check_statement_can_move(context, file, statement)
+    _check_no_declaration_after_a_copy(context, file, if_statement, statement, branches[receiving[0]])
     edits = _edits(file, workspace, if_statement, statement, [branches[index] for index in receiving])
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     new_file = new_workspace.file(file.path)
@@ -87,6 +89,28 @@ def move_statement_into_branches(request: MoveStatementIntoBranchesRequest, work
                 RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The names of a copy of the statement bind to other symbols."
             )
     return Success(workspace.root_text, edits)
+
+
+def _check_no_declaration_after_a_copy(
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    if_statement: ast.If,
+    statement: ast.stmt,
+    first_receiving_branch: list[ast.stmt],
+) -> None:
+    """Refuses when a copy would use a name before its `global` or `nonlocal` declaration."""
+    names_in_statement = {source_name for _, source_name, _, _ in name_bindings(context.bindings, file, statement)}
+    first_copy_offset = file.end_offset(first_receiving_branch[-1])
+    for node in ast.walk(if_statement):
+        if not isinstance(node, (ast.Global, ast.Nonlocal)) or file.start_offset(node) < first_copy_offset:
+            continue
+        if names_in_statement.intersection(node.names):
+            raise RefusalError(
+                STATEMENT_NOT_MOVABLE,
+                "A later branch declares global or nonlocal a name that the statement uses, so an earlier copy "
+                "would use the name before its declaration.",
+                file.location_of_node(node),
+            )
 
 
 def _statement_after_an_if_at(context: AnalyzedWorkspace, file: SourceFile, offset: int) -> tuple[ast.stmt, ast.If]:

@@ -114,7 +114,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `if-has-no-else` | Consolidate duplicate conditional fragments and Move statement into branches: the `if` chain has no `else`, so the statement would also run when no branch runs. |
 | `branches-end-differently` | Consolidate duplicate conditional fragments: the branches do not all end with the same statement, or names in the copies bind to different symbols. |
 | `duplicates-differ-in-text` | Consolidate duplicate conditional fragments: the copies differ in more than indentation, such as a comment, which keeping one copy would lose. |
-| `statement-not-movable` | Consolidate duplicate conditional fragments and Move statement into branches: the statement has a `global` or `nonlocal` declaration, or is an annotated assignment outside a function. |
+| `statement-not-movable` | Consolidate duplicate conditional fragments and Move statement into branches: the statement has a `global` or `nonlocal` declaration, or is an annotated assignment outside a function; for Move statement into branches also, a later branch declares `global` or `nonlocal` a name that the statement uses. |
 | `not-after-an-if` | Move statement into branches: the innermost statement at the cursor does not come right after an `if` statement in its block. |
 | `no-branch-reaches-the-statement` | Move statement into branches: every branch ends with `return`, `raise`, `break`, or `continue`, so the statement never runs. |
 | `not-statements-of-a-generator` | Extract generator: the selection is not whole statements of a function defined with `def`. |
