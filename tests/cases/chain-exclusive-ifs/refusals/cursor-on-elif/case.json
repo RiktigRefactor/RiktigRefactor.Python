@@ -1,0 +1,6 @@
+{
+  "refuse": "not-an-if-statement",
+  "spec": [
+    "Python §8.1 The if statement"
+  ]
+}

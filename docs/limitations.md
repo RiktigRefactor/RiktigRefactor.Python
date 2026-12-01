@@ -83,6 +83,12 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - A value of `range` becomes a literal; only values from -5 to 256, which CPython shares, are accepted, so `is` cannot tell the difference.
 - Replacing `builtins.range` through `sys.modules` or `importlib` is not seen.
 
+## Chain exclusive ifs
+
+- Only conditions `name == literal` on one local variable, with int, bool, str, or `None` literals, are chained, and only two statements at a time.
+- Without `allowCustomEquality`, the variable must be assigned only literals, so a parameter or a value read from elsewhere is refused; with it, an object whose `__eq__` has effects, raises, or is true for two of the literals changes behavior.
+- The second statement's conditions are no longer evaluated after a branch of the first ran, so a trace function (`sys.settrace`) sees fewer line events.
+
 ## Convert to instance method
 
 - Only a module-level function whose calls pass `self` of a method of one class, in the same file, is converted; a recursive function is refused.

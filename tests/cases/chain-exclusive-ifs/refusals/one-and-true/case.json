@@ -1,0 +1,10 @@
+{
+  "refuse": "conditions-not-exclusive",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.1 Value comparisons",
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "1 == True in Python, so both conditions are true."
+}

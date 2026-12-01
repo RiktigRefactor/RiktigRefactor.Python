@@ -12,6 +12,7 @@ import tokenize
 from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.protocol import (
+    ChainExclusiveIfsRequest,
     ConvertToInstanceMethodRequest,
     ExtractConstantRequest,
     ExtractGeneratorRequest,
@@ -524,3 +525,21 @@ def naive_extract_object_from_arguments(
     fields = "".join(f"    {name}: object\n" for name in request.parameters)
     declaration = f"from dataclasses import dataclass\n@dataclass\nclass {request.type_name}:\n{fields}"
     return {file.path: declaration + ast.unparse(tree)}
+
+
+def naive_chain_exclusive_ifs(workspace: Workspace, request: ChainExclusiveIfsRequest) -> dict[str, str]:
+    """Writes `elif` for the `if` of the next `if` statement in the text after the cursor's line, checking nothing.
+
+    It does not check that the conditions are exclusive, that the bodies keep the variable, that there is no `else`,
+    or that the next `if` in the text is the next statement of the same block.
+    """
+    file = workspace.file(request.file)
+    following = sorted(
+        (node for node in ast.walk(file.tree) if isinstance(node, ast.If) and node.lineno > request.position.line),
+        key=lambda node: (node.lineno, node.col_offset),
+    )
+    statement = following[0]
+    lines = file.text.splitlines(keepends=True)
+    line = lines[statement.lineno - 1]
+    lines[statement.lineno - 1] = line[: statement.col_offset] + "el" + line[statement.col_offset :]
+    return {file.path: "".join(lines)}

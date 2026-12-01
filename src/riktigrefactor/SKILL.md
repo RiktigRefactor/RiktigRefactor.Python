@@ -20,6 +20,7 @@ Its output is guaranteed to preserve behavior (unless you pass an `--allow-...` 
 | `return-from-each-branch` | cursor on `name` in `return name` | Returns the value from each branch of the `if` before `return name`, instead of assigning `name`. |
 | `replace-parameter-with-value` | cursor on the parameter | Drops a parameter that every call passes the same literal, and assigns the literal in the body. |
 | `unroll-loop` | cursor on `for` | Replaces a small `for` over `range(...)` or a tuple of literals with a copy of its body per value. |
+| `chain-exclusive-ifs [--allow-custom-equality]` | cursor on `if` | Turns the `if` and the next `if`, each `name == literal` with different literals, into one `if` / `elif` chain. |
 | `convert-to-instance-method --receiver NAME` | cursor on the function | Makes a module-level function a method of the class whose `self` every call passes as `NAME`. |
 | `extract-constant --name NAME [--also RANGE]...` | range | Moves a literal to a new module-level constant; `--also` replaces more copies of it in the same file. |
 | `extract-variable --new-name NAME` | range on the expression | Assigns an expression to a new local just before its statement and uses the local in its place; `--also RANGE` replaces later occurrences of the same literal or name (any expression with `--allow-fewer-evaluations`, which can change behavior). |

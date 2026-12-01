@@ -1,0 +1,9 @@
+{
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.1 Value comparisons",
+    "Python §7.2 Assignment statements"
+  ],
+  "notes": "The next statement is chained, not the next `if` in the text."
+}
