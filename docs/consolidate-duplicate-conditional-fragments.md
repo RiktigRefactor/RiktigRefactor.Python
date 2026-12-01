@@ -58,6 +58,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The copies differ in more than their indentation, such as a comment or spacing that keeping one copy would lose (`duplicates-differ-in-text`).
 - The statement has a `global` or `nonlocal` declaration, or is an annotated assignment outside a function (`statement-not-movable`).
 - A copy shares a line with the `if` header, `else:`, or another statement, or a branch is not indented more than the `if` (`if-layout-not-supported`).
+- Re-indenting the statement would change it, such as an expression inside a template string that continues onto another line (`if-layout-not-supported`).
 
 Only trailing duplicates are moved.
 A statement that every branch starts with would run before the condition instead of after it, which needs the condition and the statement to be independent; that is not done.

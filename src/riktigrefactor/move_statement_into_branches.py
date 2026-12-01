@@ -14,6 +14,7 @@ from riktigrefactor.if_chains import (
     block_containing,
     branches_of,
     branches_of_new_if,
+    check_reindented_copy_means_the_same,
     check_statement_can_move,
     links_of_chain,
     name_bindings,
@@ -149,6 +150,7 @@ def _edits(
                 file.location_of_node(last),
             )
         copy_text = reindented_lines(file, first_line, last_line, outer, inner)
+        check_reindented_copy_means_the_same(file, statement, copy_text)
         insertion_offset = end_of_line_with_break(file, last_end_line)
         if not file.text[:insertion_offset].endswith(("\n", "\r")):
             raise RefusalError(LAYOUT_NOT_SUPPORTED, "The branch ends the file.", file.location_of_node(last))

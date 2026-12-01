@@ -11,6 +11,7 @@ from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.if_chains import (
     LAYOUT_NOT_SUPPORTED,
     branches_of,
+    check_reindented_copy_means_the_same,
     check_statement_can_move,
     if_statement_at,
     links_of_chain,
@@ -164,7 +165,9 @@ def _edits(
             replacement = inner + "pass" + newline
         if position == len(branches) - 1:
             first_line, last_line = _line_range(file, duplicate)
-            replacement += reindented_lines(file, first_line, last_line, inner, outer)
+            moved_text = reindented_lines(file, first_line, last_line, inner, outer)
+            check_reindented_copy_means_the_same(file, duplicate, moved_text)
+            replacement += moved_text
         edits.append(workspace.edit(file.path, start, end, replacement))
     return tuple(edits)
 

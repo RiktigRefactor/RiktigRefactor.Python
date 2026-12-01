@@ -1,0 +1,7 @@
+{
+  "refuse": "if-layout-not-supported",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §2.5.8 t-strings"
+  ]
+}

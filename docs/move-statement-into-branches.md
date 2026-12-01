@@ -52,6 +52,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - Every branch ends with `return`, `raise`, `break`, or `continue`, so the statement never runs (`no-branch-reaches-the-statement`).
 - The statement has a `global` or `nonlocal` declaration, or is an annotated assignment outside a function (`statement-not-movable`).
 - The statement shares a line with another statement, a branch starts on the line of its header, the last statement of a branch shares its line, or a branch is not indented more than the `if` (`if-layout-not-supported`).
+- Re-indenting the statement would change it, such as an expression inside a template string that continues onto another line (`if-layout-not-supported`).
 
 ## Layout
 

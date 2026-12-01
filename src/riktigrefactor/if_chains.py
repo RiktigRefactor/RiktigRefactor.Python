@@ -115,6 +115,22 @@ def check_statement_can_move(context: AnalyzedWorkspace, file: SourceFile, state
             )
 
 
+def check_reindented_copy_means_the_same(file: SourceFile, statement: ast.stmt, reindented_text: str) -> None:
+    """Refuses when changing the indentation changes the statement, as it does the recorded text of an expression
+    that continues onto another line inside a template string."""
+    if reindented_text[:1].isspace():
+        copied = ast.parse("if True:\n" + reindented_text).body[0].body[0]
+    else:
+        copied = ast.parse(reindented_text).body[0]
+    if ast.dump(copied) != ast.dump(statement):
+        raise RefusalError(
+            LAYOUT_NOT_SUPPORTED,
+            "Changing the indentation of the statement would change it, such as the text of an expression inside "
+            "a string.",
+            file.location_of_node(statement),
+        )
+
+
 def name_bindings(bindings: WorkspaceBindings, file: SourceFile, statement: ast.stmt) -> list[NameBinding]:
     """The role and symbol of every name in the statement, in order.
 
