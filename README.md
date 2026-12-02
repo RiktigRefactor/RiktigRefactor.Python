@@ -14,6 +14,31 @@ It uses only the Python standard library: `ast` for syntax and `symtable` for sc
 
 The tool has these refactorings, and Batch to run any of them together:
 
+| Refactoring | Status |
+|---|:-:|
+| [Rename](docs/rename.md) | ✅ |
+| [Extract IIFE](docs/extract-iife.md) | ✅ |
+| Make method static | ❌ |
+| Move static member | ❌ |
+| [Convert to instance method](docs/convert-to-instance-method.md) | ✅ |
+| [Extract object from arguments](docs/extract-object-from-arguments.md) | ✅ |
+| [Replace duplicate method (Python: function)](docs/replace-duplicate-function.md) | ✅ |
+| [Replace parameter with value](docs/replace-parameter-with-value.md) | ✅ |
+| [Return from each branch](docs/return-from-each-branch.md) | ✅ |
+| [Unroll loop](docs/unroll-loop.md) | ✅ |
+| [Extract constant](docs/extract-constant.md) | ✅ |
+| [Extract variable](docs/extract-variable.md) | ✅ |
+| [Inline function](docs/inline-function.md) | ✅ |
+| [Move to module level](docs/move-to-module-level.md) | ✅ |
+| [Remove dead assignment](docs/remove-dead-assignment.md) | ✅ |
+| [Inline variable](docs/inline-variable.md) | ✅ |
+| [Remove unused import](docs/remove-unused-import.md) | ✅ |
+| [Introduce guard clause](docs/introduce-guard-clause.md) | ✅ |
+| [Extract generator](docs/extract-generator.md) | ✅ |
+| [Move to module](docs/move-to-module.md) | ✅ |
+
+✅ available · ❌ not yet
+
 ### Rename
 
 Rename renames a local, parameter, function, class, or module-level name and every reference to it across the workspace, including through imports.
