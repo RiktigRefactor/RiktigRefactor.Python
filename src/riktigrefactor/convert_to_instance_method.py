@@ -106,7 +106,7 @@ def convert_to_instance_method(request: ConvertToInstanceMethodRequest, workspac
             location,
         )
     _check_method_name_is_free(context, function.name, location)
-    _check_dynamic_access(context, symbol, function.name)
+    check_dynamic_access(context, symbol, function.name)
 
     edits = [
         *_edits_moving_the_function(workspace, file, function, class_node),
@@ -243,7 +243,7 @@ def _receiver_call(
             "__new__, __init_subclass__ or __class_getitem__, and is not used as a value in the class body; so the "
             "argument might not be an instance of the class"
         )
-    if not _call_binds_without_error(function.args, call):
+    if not call_binds_without_error(function.args, call):
         raise not_convertible("would raise TypeError, whose message names the function, which would now be a method")
     node = context.parents.of(file, call)
     while node is not None:
@@ -271,7 +271,7 @@ def _receiver_is_followed_by_comma_or_closing(file: SourceFile, call: ast.Call) 
     return _OPTIONAL_COMMA_BEFORE_CLOSING.fullmatch(between) is not None
 
 
-def _call_binds_without_error(arguments: ast.arguments, call: ast.Call) -> bool:
+def call_binds_without_error(arguments: ast.arguments, call: ast.Call) -> bool:
     """Whether a call without * or ** gives each parameter exactly one value, so it raises no TypeError on binding."""
     positional = [*arguments.posonlyargs, *arguments.args]
     positional_only_names = {a.arg for a in arguments.posonlyargs}
@@ -348,7 +348,7 @@ def _check_method_name_is_free(context: AnalyzedWorkspace, name: str, location: 
                 raise taken("a class pattern matches an attribute with the name", file.location_of_node(node))
 
 
-def _check_dynamic_access(context: AnalyzedWorkspace, symbol: Symbol, name: str) -> None:
+def check_dynamic_access(context: AnalyzedWorkspace, symbol: Symbol, name: str) -> None:
     def possible(description: str, where: Location | None) -> RefusalError:
         return _refuse(
             ConvertToInstanceMethodCodes.DYNAMIC_ACCESS_POSSIBLE,

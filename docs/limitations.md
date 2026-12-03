@@ -90,6 +90,20 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - The module loses the function's name and the class gains it; code outside the workspace, `sys.modules`, `importlib`, `inspect`, and `gc` are not followed.
 - Any use of `type`, `dir`, `vars`, `.__class__`, `.__func__`, or `.__dict__` anywhere in the workspace is refused, even where it cannot reach the class.
 
+## Make method static
+
+- Only a method with no decorators, of a closed class, whose every use is a call on `self` in the same file, is converted; a call on any other object is refused, even when it is an instance of the class.
+- `pass: "members"` is not supported, because Python has no members that cannot change.
+- The method's `__qualname__` and its type change: `Class.m` is a plain function when read from an instance, and the class's `__dict__` holds a `staticmethod`.
+- Code outside the workspace, `sys.modules`, `importlib`, `inspect`, and `gc` are not followed.
+
+## Move static member
+
+- Only a `@staticmethod` or a class attribute assigned once to a literal moves, between closed classes at the top level of the same file, with the target defined before the source.
+- Moving between files, moving a module-level function into a class (use [Move to module](move-to-module.md) for module-level functions), non-literal attribute values, and the options `createTarget`, `widenAccessibility`, and `allowImportChanges` are not supported.
+- Every use must be `Source.name`; `self.name` and instance uses are refused.
+- The member's `__qualname__` changes, and code outside the workspace, `sys.modules`, `importlib`, `inspect`, and `gc` are not followed.
+
 ## Extract Constant
 
 - Only the occurrences the caller gives are replaced, and only in the file that gets the constant.

@@ -27,6 +27,8 @@ from naive import (
     naive_extract_variable,
     naive_inline_function,
     naive_inline_variable,
+    naive_make_method_static,
+    naive_move_static_member,
     naive_move_to_module,
     naive_move_to_module_level,
     naive_remove_dead_assignment,
@@ -76,6 +78,8 @@ NAIVE_IMPLEMENTATIONS: dict[str, Callable[[Workspace, Any], dict[str, str]]] = {
     "convert-to-instance-method": naive_convert_to_instance_method,
     "extract-constant": naive_extract_constant,
     "inline-function": naive_inline_function,
+    "make-method-static": naive_make_method_static,
+    "move-static-member": naive_move_static_member,
 }
 
 

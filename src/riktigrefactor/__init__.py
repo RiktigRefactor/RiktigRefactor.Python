@@ -7,6 +7,8 @@ re-exported here, because a function named like its module would hide the module
 from riktigrefactor.protocol import (
     ALL_DYNAMIC_ACCESSES,
     ConvertToInstanceMethodRequest,
+    MakeMethodStaticRequest,
+    MoveStaticMemberRequest,
     DynamicAccess,
     ExtractConstantRequest,
     ExtractGeneratorRequest,
@@ -39,6 +41,8 @@ from riktigrefactor.workspace import Workspace
 __all__ = [
     "ALL_DYNAMIC_ACCESSES",
     "ConvertToInstanceMethodRequest",
+    "MakeMethodStaticRequest",
+    "MoveStaticMemberRequest",
     "DynamicAccess",
     "ExtractConstantRequest",
     "ExtractGeneratorRequest",

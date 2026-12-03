@@ -7,12 +7,14 @@ relative to the workspace root, or raises `NotImplementedError` until its agent 
 
 import ast
 import io
+import re
 import tokenize
 
 from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.protocol import (
     ConvertToInstanceMethodRequest,
+    MakeMethodStaticRequest,
     ExtractConstantRequest,
     ExtractGeneratorRequest,
     ExtractIifeRequest,
@@ -20,6 +22,7 @@ from riktigrefactor.protocol import (
     ExtractVariableRequest,
     InlineFunctionRequest,
     InlineVariableRequest,
+    MoveStaticMemberRequest,
     MoveToModuleLevelRequest,
     MoveToModuleRequest,
     Position,
@@ -343,6 +346,79 @@ def naive_convert_to_instance_method(workspace: Workspace, request: ConvertToIns
         lines[class_node.end_lineno : class_node.end_lineno] = ["\n", *method]
         del lines[function.lineno - 1 : function.end_lineno]
     return {file.path: "".join(lines)}
+
+
+def naive_make_method_static(workspace: Workspace, request: MakeMethodStaticRequest) -> dict[str, str]:
+    """Adds @staticmethod and renames the receiver, then rewrites every `x.m(args)` to `Class.m(x, args)`.
+
+    It does not look at what x is, whether the name of the class is shadowed, or who else defines m.
+    """
+    file = workspace.file(request.file)
+    offset = file.offset_of_position(request.position)
+    name = re.match(r"\w+", file.text[offset:]).group()
+    class_node, method = next(
+        (node, member)
+        for node in ast.walk(file.tree)
+        if isinstance(node, ast.ClassDef)
+        for member in node.body
+        if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)) and member.name == name
+    )
+    receiver = method.args.args[0]
+    new_name = request.receiver_name or re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", class_node.name).lower()
+    line_start = file.text.rfind("\n", 0, file.start_offset(method)) + 1
+    indentation = file.text[line_start : file.start_offset(method)]
+    edits = [(line_start, line_start, f"{indentation}@staticmethod\n")]
+    for node in ast.walk(method):
+        if isinstance(node, ast.Name) and node.id == receiver.arg:
+            edits.append((file.start_offset(node), file.end_offset(node), new_name))
+    edits.append((file.start_offset(receiver), file.end_offset(receiver), new_name))
+    for node in ast.walk(file.tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == name:
+            receiver_text = ast.get_source_segment(file.text, node.func.value)
+            arguments = [*node.args, *node.keywords]
+            if arguments:
+                first = min(file.start_offset(argument) for argument in arguments)
+                edits.append((file.start_offset(node.func), first, f"{class_node.name}.{name}({receiver_text}, "))
+            else:
+                edits.append((file.start_offset(node.func), file.end_offset(node), f"{class_node.name}.{name}({receiver_text})"))
+    text = file.text
+    for start, end, replacement in sorted(set(edits), reverse=True):
+        text = text[:start] + replacement + text[end:]
+    return {file.path: text}
+
+
+def naive_move_static_member(workspace: Workspace, request: MoveStaticMemberRequest) -> dict[str, str]:
+    """Moves the member's lines to the end of the target class and rewrites every `Source.name` to `Target.name`.
+
+    It does not look at who else uses the name, whether the classes are closed, or what the member's body means elsewhere.
+    """
+    file = workspace.file(request.file)
+    offset = file.offset_of_position(request.position)
+    name = re.match(r"\w+", file.text[offset:]).group()
+    target_name = request.target.rpartition(".")[2]
+    classes = [node for node in file.tree.body if isinstance(node, ast.ClassDef)]
+    target_class = next(c for c in classes if c.name == target_name)
+    source_class = next(c for c in classes if c is not target_class and any(_naive_member_named(m, name) for m in c.body))
+    member = next(m for m in source_class.body if _naive_member_named(m, name))
+    first = file.start_offset(member.decorator_list[0]) if getattr(member, "decorator_list", None) else file.start_offset(member)
+    start = file.text.rfind("\n", 0, first) + 1
+    end = file.text.find("\n", file.end_offset(member)) + 1
+    moved = file.text[start:end]
+    insert_at = file.text.find("\n", file.end_offset(target_class.body[-1])) + 1
+    edits = [(start, end, ""), (insert_at, insert_at, moved)]
+    for node in ast.walk(file.tree):
+        if isinstance(node, ast.Attribute) and node.attr == name and isinstance(node.value, ast.Name) and node.value.id == source_class.name:
+            edits.append((file.start_offset(node.value), file.end_offset(node.value), target_name))
+    text = file.text
+    for edit_start, edit_end, replacement in sorted(set(edits), reverse=True):
+        text = text[:edit_start] + replacement + text[edit_end:]
+    return {file.path: text}
+
+
+def _naive_member_named(statement: ast.stmt, name: str) -> bool:
+    if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return statement.name == name
+    return isinstance(statement, ast.Assign) and isinstance(statement.targets[0], ast.Name) and statement.targets[0].id == name
 
 
 def naive_extract_constant(workspace: Workspace, request: ExtractConstantRequest) -> dict[str, str]:

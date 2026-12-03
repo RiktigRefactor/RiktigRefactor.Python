@@ -157,7 +157,7 @@ def test_an_extraction_that_refuses_after_the_other_edits_conflicts_with_them(mo
 
 
 def test_an_unknown_refactoring_is_not_implemented():
-    workspace, result = run([{"refactoring": "move-static-member", "location": {}}])
+    workspace, result = run([{"refactoring": "pull-up-member", "location": {}}])
     assert codes(result) == ["not-implemented"]
 
 

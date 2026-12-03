@@ -319,6 +319,41 @@ class ConvertToInstanceMethodRequest:
 
 
 @dataclass(frozen=True)
+class MakeMethodStaticRequest:
+    file: str
+    position: Position
+    receiver_name: str | None = None
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {}
+        if self.receiver_name is not None:
+            options["receiverName"] = self.receiver_name
+        return {
+            "refactoring": "make-method-static",
+            "workspace": workspace,
+            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "options": options,
+        }
+
+
+@dataclass(frozen=True)
+class MoveStaticMemberRequest:
+    file: str
+    position: Position
+    target: str
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        return {
+            "refactoring": "move-static-member",
+            "workspace": workspace,
+            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "options": {"target": self.target},
+        }
+
+
+@dataclass(frozen=True)
 class ExtractObjectFromArgumentsRequest:
     file: str
     position: Position

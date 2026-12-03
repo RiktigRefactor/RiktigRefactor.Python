@@ -1,0 +1,7 @@
+{
+  "notes": "Move static member moves a method that reads a module global while Rename renames that global.",
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §6.3.1 Attribute references"
+  ]
+}

@@ -23,6 +23,8 @@ from riktigrefactor import (
     extract_generator,
     extract_constant,
     extract_variable,
+    make_method_static,
+    move_static_member,
 )
 from riktigrefactor.refactoring_descriptor import RefactoringDescriptor
 
@@ -45,6 +47,8 @@ REFACTORINGS: tuple[RefactoringDescriptor, ...] = (
     extract_generator.DESCRIPTOR,
     extract_constant.DESCRIPTOR,
     extract_variable.DESCRIPTOR,
+    make_method_static.DESCRIPTOR,
+    move_static_member.DESCRIPTOR,
 )
 
 REFACTORINGS_BY_NAME: dict[str, RefactoringDescriptor] = {refactoring.name: refactoring for refactoring in REFACTORINGS}

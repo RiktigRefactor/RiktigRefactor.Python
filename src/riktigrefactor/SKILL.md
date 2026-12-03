@@ -21,6 +21,8 @@ Its output is guaranteed to preserve behavior (unless you pass an `--allow-...` 
 | `replace-parameter-with-value` | cursor on the parameter | Drops a parameter that every call passes the same literal, and assigns the literal in the body. |
 | `unroll-loop` | cursor on `for` | Replaces a small `for` over `range(...)` or a tuple of literals with a copy of its body per value. |
 | `convert-to-instance-method --receiver NAME` | cursor on the function | Makes a module-level function a method of the class whose `self` every call passes as `NAME`. |
+| `make-method-static [--receiver-name NAME]` | cursor on the method, or on a `self.method` call | Makes a method of a closed class a `@staticmethod` taking its receiver as `NAME` (default: the class name in snake_case), and rewrites each `self.m(args)` to `Class.m(self, args)`. |
+| `move-static-member --target CLASS` | cursor on the member name, or on a `Source.name` use | Moves a `@staticmethod` or literal class attribute to another closed class defined earlier in the same file, and rewrites `Source.name` to `Target.name`. |
 | `extract-constant --name NAME [--also RANGE]...` | range | Moves a literal to a new module-level constant; `--also` replaces more copies of it in the same file. |
 | `extract-variable --new-name NAME` | range on the expression | Assigns an expression to a new local just before its statement and uses the local in its place; `--also RANGE` replaces later occurrences of the same literal or name (any expression with `--allow-fewer-evaluations`, which can change behavior). |
 | `remove-unused-import` | cursor on the imported name | Deletes an import of a name that nothing uses, when not running it cannot be observed. |

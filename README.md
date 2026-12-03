@@ -20,8 +20,8 @@ The tool has these refactorings, and Batch to run any of them together:
 |---|:-:|
 | [Rename](docs/rename.md) | ✅ |
 | [Extract IIFE](docs/extract-iife.md) | ✅ |
-| Make method static | ❌ |
-| Move static member | ❌ |
+| [Make method static](docs/make-method-static.md) | ✅ |
+| [Move static member](docs/move-static-member.md) | ✅ |
 | [Convert to instance method](docs/convert-to-instance-method.md) | ✅ |
 | [Extract object from arguments](docs/extract-object-from-arguments.md) | ✅ |
 | [Replace duplicate method (Python: function)](docs/replace-duplicate-function.md) | ✅ |
@@ -133,6 +133,17 @@ See [docs/unroll-loop.md](docs/unroll-loop.md).
 
 Makes a module-level function a method of the class whose `self` every call passes, the reverse of Move to module level.
 See [docs/convert-to-instance-method.md](docs/convert-to-instance-method.md).
+
+### Make method static
+
+Turns a method of a closed class into a `@staticmethod` that takes its receiver, and rewrites each `self.m(args)` to `Class.m(self, args)`.
+See [docs/make-method-static.md](docs/make-method-static.md).
+
+### Move static member
+
+Moves a `@staticmethod` or a literal class attribute to another closed class of the same file, and rewrites `Source.name` to `Target.name`.
+Module-level functions use [Move to module](docs/move-to-module.md) instead.
+See [docs/move-static-member.md](docs/move-static-member.md).
 
 ### Extract Constant
 

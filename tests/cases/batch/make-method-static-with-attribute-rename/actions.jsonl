@@ -1,0 +1,2 @@
+{"refactoring":"make-method-static","location":{"file":"main.py","start":{"line":5,"column":9},"end":{"line":5,"column":9}},"options":{}}
+{"refactoring":"rename","location":{"file":"main.py","start":{"line":3,"column":14},"end":{"line":3,"column":14}},"options":{"newName":"unit_price"}}
