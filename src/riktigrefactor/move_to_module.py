@@ -77,7 +77,7 @@ class _Move:
     def __init__(self, workspace: Workspace, request: MoveToModuleRequest) -> None:
         self.creates_target = request.create_target and request.target not in workspace.modules
         if self.creates_target:
-            path = _path_of_new_module(workspace, workspace.file(request.file), request.target)
+            path = path_of_new_module(workspace, workspace.file(request.file), request.target)
             workspace = workspace.with_texts({path: ""})
         self.workspace = workspace
         self.context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
@@ -193,19 +193,7 @@ class _Move:
         return target
 
     def _files_imported_by(self, file: SourceFile) -> set[str]:
-        reached: set[str] = set()
-        pending = [file]
-        while pending:
-            current = pending.pop()
-            for node in ast.walk(current.tree):
-                for module in _modules_named_by(current, node):
-                    parts = module.split(".")
-                    for length in range(1, len(parts) + 1):
-                        imported = self.workspace.modules.get(".".join(parts[:length]))
-                        if imported is not None and imported.path not in reached:
-                            reached.add(imported.path)
-                            pending.append(imported)
-        return reached
+        return files_imported_by(self.workspace, file)
 
     def _check_definition(self) -> None:
         function = self.function
@@ -349,7 +337,7 @@ class _Move:
                         other.location_of_node(node),
                     )
             reached = set()
-            for module in _modules_named_by(self.source, copied):
+            for module in modules_named_by(self.source, copied):
                 imported = self.workspace.modules.get(module)
                 if imported is not None:
                     reached |= {imported.path} | self._files_imported_by(imported)
@@ -450,7 +438,7 @@ class _Move:
                     raise self.refuse(
                         MoveToModuleCodes.NEW_IMPORT_NEEDED, f"{file.path} imports the function other than at module level."
                     )
-                if self.source.module_name not in _modules_named_by(file, parent)[:1]:
+                if self.source.module_name not in modules_named_by(file, parent)[:1]:
                     raise self.refuse(
                         MoveToModuleCodes.NEW_IMPORT_NEEDED,
                         f"{file.path} imports the function through another module's import of it.",
@@ -474,7 +462,7 @@ class _Move:
 
     def _check_already_imports_target(self, file: SourceFile, statements_before: list[ast.stmt]) -> None:
         if not any(
-            self.target.module_name in _modules_named_by(file, statement)
+            self.target.module_name in modules_named_by(file, statement)
             and isinstance(statement, (ast.Import, ast.ImportFrom))
             for statement in statements_before
         ):
@@ -484,7 +472,7 @@ class _Move:
         before = file.tree.body[: file.tree.body.index(statement)]
         self._check_already_imports_target(file, before)
         source_stays_imported = len(statement.names) > 1 or any(
-            self.source.module_name in _modules_named_by(file, other) for other in before
+            self.source.module_name in modules_named_by(file, other) for other in before
         )
         if not source_stays_imported:
             self.import_changes.append((file.path, f"stop importing {self.source.module_name}", self.source.module_name))
@@ -531,7 +519,7 @@ class _Move:
             return [self.workspace.edit(target.path, len(existing), len(target.text), newline * 3 + moved)]
         body = target.tree.body
         leading = 0
-        if body and _is_docstring(body[0]):
+        if body and is_docstring(body[0]):
             leading = 1
         while leading < len(body) and isinstance(body[leading], (ast.Import, ast.ImportFrom)):
             leading += 1
@@ -547,7 +535,7 @@ class _Move:
                 )
             insert_at = lines_of_statement(target, previous)[1]
             inserted = imports
-            if _is_docstring(previous):
+            if is_docstring(previous):
                 inserted = newline + imports
         if insert_at >= len(existing):
             return [self.workspace.edit(target.path, len(existing), len(target.text), newline + inserted + newline * 2 + moved)]
@@ -660,7 +648,24 @@ class _Move:
         return meanings
 
 
-def _path_of_new_module(workspace: Workspace, source: SourceFile, name: str) -> str:
+def files_imported_by(workspace: Workspace, file: SourceFile) -> set[str]:
+    """The paths of the workspace files that running the file imports, directly or through other imports."""
+    reached: set[str] = set()
+    pending = [file]
+    while pending:
+        current = pending.pop()
+        for node in ast.walk(current.tree):
+            for module in modules_named_by(current, node):
+                parts = module.split(".")
+                for length in range(1, len(parts) + 1):
+                    imported = workspace.modules.get(".".join(parts[:length]))
+                    if imported is not None and imported.path not in reached:
+                        reached.add(imported.path)
+                        pending.append(imported)
+    return reached
+
+
+def path_of_new_module(workspace: Workspace, source: SourceFile, name: str) -> str:
     """The file of the module that createTarget makes, next to the source; refuses one that may change other imports."""
 
     def unusable(why: str) -> RefusalError:
@@ -685,7 +690,7 @@ def _path_of_new_module(workspace: Workspace, source: SourceFile, name: str) -> 
             raise unusable(f"it may be imported as {other_name}, which would hide the module of that name")
         for file in workspace.files.values():
             for node in ast.walk(file.tree):
-                named = _modules_named_by(file, node)
+                named = modules_named_by(file, node)
                 if isinstance(node, ast.Constant) and isinstance(node.value, str):
                     named = [node.value]
                 if any(module == other_name or module.startswith(f"{other_name}.") for module in named):
@@ -709,7 +714,7 @@ def _is_installed(top_level_module: str) -> bool:
         return True
 
 
-def _is_docstring(statement: ast.stmt) -> bool:
+def is_docstring(statement: ast.stmt) -> bool:
     return (
         isinstance(statement, ast.Expr)
         and isinstance(statement.value, ast.Constant)
@@ -717,7 +722,7 @@ def _is_docstring(statement: ast.stmt) -> bool:
     )
 
 
-def _modules_named_by(file: SourceFile, node: ast.AST) -> list[str]:
+def modules_named_by(file: SourceFile, node: ast.AST) -> list[str]:
     if isinstance(node, ast.Import):
         return [alias.name for alias in node.names]
     if not isinstance(node, ast.ImportFrom):
