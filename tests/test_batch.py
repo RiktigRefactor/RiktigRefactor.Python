@@ -131,6 +131,20 @@ def test_a_rename_inside_an_extraction_is_used_by_it():
     assert len(extract_result.edits) == 1
 
 
+def test_an_extraction_after_renames_listed_out_of_file_order_uses_the_new_names():
+    """
+    def f(first, b):
+        return (lambda first, b: first - b)(first, b)
+
+
+    def g(second, y):
+        return second * y
+    """
+    workspace, result = run([rename(5, 7, "second"), rename(1, 7, "first"), extract((2, 12), (2, 17))])
+    assert result.status == BatchStatus.SUCCESS
+    verify_inline(new_text(workspace, result))
+
+
 def test_actions_without_interactions_give_the_same_result_in_any_order():
     requests = [rename(1, 7, "first"), extract((2, 12), (2, 17)), extract((6, 12), (6, 17)), rename(5, 10, "z")]
     results = set()

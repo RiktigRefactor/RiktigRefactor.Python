@@ -418,6 +418,8 @@ class _Batch:
                 file = self.snapshot.file(edit.file)
                 span = EditSpan(file.offset_of_position(edit.start), file.offset_of_position(edit.end), edit.new_text)
                 self.applied.setdefault(file.path, []).append(_AppliedSpan(span, index))
+        for spans in self.applied.values():
+            spans.sort(key=lambda applied: (applied.span.start_offset, applied.span.end_offset))
 
     def groups_linked_by_name(self, indexes: list[int]) -> list[list[int]]:
         """Groups the renames where one's new name is another's old name, or two have the same new name (as in a swap)."""
