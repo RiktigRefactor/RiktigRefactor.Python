@@ -1,5 +1,7 @@
 # RiktigRefactor.Python
 
+**Safe refactoring, built for AI agents.**
+
 [![Build and test](https://github.com/RiktigRefactor/RiktigRefactor.Python/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/RiktigRefactor/RiktigRefactor.Python/actions/workflows/build-and-test.yml)
 ![Status: early development](https://img.shields.io/badge/status-early%20development-orange)
 
