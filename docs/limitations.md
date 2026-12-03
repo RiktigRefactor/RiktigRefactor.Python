@@ -99,9 +99,13 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 
 ## Move static member
 
-- Only a `@staticmethod` or a class attribute assigned once to a literal moves, between closed classes at the top level of the same file, with the target defined before the source.
-- Moving between files, moving a module-level function into a class (use [Move to module](move-to-module.md) for module-level functions), non-literal attribute values, and the options `createTarget`, `widenAccessibility`, and `allowImportChanges` are not supported.
-- Every use must be `Source.name`; `self.name` and instance uses are refused.
+- Only a `@staticmethod` or a class attribute assigned once to a literal moves, between closed classes at the top level of a file; the target may be in another module, or in a module that `createTarget` creates next to the source file.
+- In the same file, the target must be defined before the source; in another file, no use may come before the target class is defined.
+- Moving a module-level function into a class (use [Move to module](move-to-module.md) for module-level functions) and non-literal attribute values are not supported, and `widenAccessibility` has no effect.
+- Every use must be `Source.name`, where `Source` is the name of the class, or an alias of it from a from-import; `self.name`, instance uses, and `module.Source.name` are refused.
+- A file that gains `from module import Target` may run the target module earlier, and a decorated definition (every `@staticmethod`) counts as running code, so that needs `allowImportChanges`; a literal attribute moved to a module of only undecorated definitions, constants, and such imports needs no option.
+- A star import of either module, `__all__` in either module, and an import cycle through the target module are refused, even with `allowImportChanges`.
+- A file that already uses the target class's name for something else is refused.
 - The member's `__qualname__` changes, and code outside the workspace, `sys.modules`, `importlib`, `inspect`, and `gc` are not followed.
 
 ## Extract Constant

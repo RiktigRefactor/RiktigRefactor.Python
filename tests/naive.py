@@ -388,31 +388,47 @@ def naive_make_method_static(workspace: Workspace, request: MakeMethodStaticRequ
 
 
 def naive_move_static_member(workspace: Workspace, request: MoveStaticMemberRequest) -> dict[str, str]:
-    """Moves the member's lines to the end of the target class and rewrites every `Source.name` to `Target.name`.
+    """Moves the member's lines to the end of the target class and rewrites every `Source.name` in every file to `Target.name`, without adding imports.
 
     It does not look at who else uses the name, whether the classes are closed, or what the member's body means elsewhere.
     """
     file = workspace.file(request.file)
     offset = file.offset_of_position(request.position)
     name = re.match(r"\w+", file.text[offset:]).group()
-    target_name = request.target.rpartition(".")[2]
-    classes = [node for node in file.tree.body if isinstance(node, ast.ClassDef)]
-    target_class = next(c for c in classes if c.name == target_name)
-    source_class = next(c for c in classes if c is not target_class and any(_naive_member_named(m, name) for m in c.body))
+    target_module, _, target_name = request.target.rpartition(".")
+    target_file = workspace.modules[target_module] if target_module in workspace.modules else file
+    target_class = next(
+        node for node in target_file.tree.body if isinstance(node, ast.ClassDef) and node.name == target_name
+    )
+    source_class = next(
+        node
+        for node in file.tree.body
+        if isinstance(node, ast.ClassDef) and node is not target_class and any(_naive_member_named(m, name) for m in node.body)
+    )
     member = next(m for m in source_class.body if _naive_member_named(m, name))
     first = file.start_offset(member.decorator_list[0]) if getattr(member, "decorator_list", None) else file.start_offset(member)
     start = file.text.rfind("\n", 0, first) + 1
     end = file.text.find("\n", file.end_offset(member)) + 1
     moved = file.text[start:end]
-    insert_at = file.text.find("\n", file.end_offset(target_class.body[-1])) + 1
-    edits = [(start, end, ""), (insert_at, insert_at, moved)]
-    for node in ast.walk(file.tree):
-        if isinstance(node, ast.Attribute) and node.attr == name and isinstance(node.value, ast.Name) and node.value.id == source_class.name:
-            edits.append((file.start_offset(node.value), file.end_offset(node.value), target_name))
-    text = file.text
-    for edit_start, edit_end, replacement in sorted(set(edits), reverse=True):
-        text = text[:edit_start] + replacement + text[edit_end:]
-    return {file.path: text}
+    insert_at = target_file.text.find("\n", target_file.end_offset(target_class.body[-1])) + 1
+    edits = {file.path: [(start, end, "")]}
+    edits.setdefault(target_file.path, []).append((insert_at, insert_at, moved))
+    for other in workspace.files.values():
+        for node in ast.walk(other.tree):
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr == name
+                and isinstance(node.value, ast.Name)
+                and node.value.id == source_class.name
+            ):
+                edits.setdefault(other.path, []).append((other.start_offset(node.value), other.end_offset(node.value), target_name))
+    texts = {}
+    for path, file_edits in edits.items():
+        text = workspace.file(path).text
+        for edit_start, edit_end, replacement in sorted(set(file_edits), reverse=True):
+            text = text[:edit_start] + replacement + text[edit_end:]
+        texts[path] = text
+    return texts
 
 
 def _naive_member_named(statement: ast.stmt, name: str) -> bool:

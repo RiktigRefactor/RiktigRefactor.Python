@@ -1,0 +1,12 @@
+{
+  "refuse": "target-module-not-usable",
+  "options": {
+    "target": "json.Pricing",
+    "createTarget": true
+  },
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §6.3.1 Attribute references",
+    "Python §5.4 The import system"
+  ]
+}

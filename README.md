@@ -141,7 +141,7 @@ See [docs/make-method-static.md](docs/make-method-static.md).
 
 ### Move static member
 
-Moves a `@staticmethod` or a literal class attribute to another closed class of the same file, and rewrites `Source.name` to `Target.name`.
+Moves a `@staticmethod` or a literal class attribute to another closed class, in the same file or another module (`--create-target` makes the module), and rewrites `Source.name` to `Target.name`, adding the import each user file needs.
 Module-level functions use [Move to module](docs/move-to-module.md) instead.
 See [docs/move-static-member.md](docs/move-static-member.md).
 
