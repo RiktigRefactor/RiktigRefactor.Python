@@ -20,6 +20,7 @@ from riktigrefactor.instance_attributes import METHODS_OF_FILES_AND_GENERATORS
 from riktigrefactor.make_method_static import check_staticmethod_is_the_builtin
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
+    may_read_attribute,
     module_imported_from,
     why_first_import_may_have_effects,
 )
@@ -33,6 +34,7 @@ from riktigrefactor.move_to_module import files_imported_by, is_docstring, path_
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.names_in_strings import find_strings_naming_globals
 from riktigrefactor.names_of_test_frameworks import is_found_in_a_class, uses_a_test_framework
+from riktigrefactor.names_set_from_outside import why_global_may_be_set_from_outside
 from riktigrefactor.protocol import (
     ALLOW_IMPORT_CHANGES_OPTION,
     CREATE_TARGET_OPTION,
@@ -394,8 +396,9 @@ class _Move:
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
                 "The two modules have different `from __future__` imports, which change what the method's code means.",
             )
-        target_globals = self.context.bindings.module_of_file(self.target.path).scope_of(self.target.tree).bound_names
+        target_globals = self.context.bindings.module_of_file(self.target.path).module_level_names
         source_module = self.context.bindings.module_of_file(self.source.path)
+        checked: set[str] = set()
         for node in ast.walk(method):
             for occurrence in source_module.occurrences_of_node(node):
                 if occurrence.symbol.kind is SymbolKind.BUILTIN and occurrence.source_name in target_globals:
@@ -404,6 +407,26 @@ class _Move:
                         f"{self.name} uses the builtin {occurrence.source_name}, which {self.target.path} defines itself.",
                         self.source.location_of_node(node),
                     )
+                if occurrence.symbol.kind is SymbolKind.BUILTIN and occurrence.source_name not in checked:
+                    checked.add(occurrence.source_name)
+                    self._check_builtin_is_no_global_at_run_time(occurrence.source_name)
+
+    def _check_builtin_is_no_global_at_run_time(self, name: str) -> None:
+        """A global that other code or a star import gives either module would hide the builtin there, not in both."""
+        for file in (self.source, self.target):
+            if any(use.kind == "star-import" for use in self.context.bindings.module_of_file(file.path).dynamic_name_uses):
+                raise self.refuse(
+                    MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
+                    f"{self.name} uses the builtin {name}, which a star import in {file.path} may hide.",
+                )
+            found = why_global_may_be_set_from_outside(self.context, file, name)
+            if found is not None:
+                why, location = found
+                raise self.refuse(
+                    MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
+                    f"{self.name} uses the builtin {name}, which a global of {file.path} may hide: {why}.",
+                    location,
+                )
 
     def _check_lazy_imports(self) -> None:
         for file in self.workspace.files.values():
@@ -442,6 +465,14 @@ class _Move:
                 definition = self._import_of_the_source_class(file, receivers)
                 if definition is None:
                     continue
+                for name in sorted({receiver.id for receiver in receivers}):
+                    found = why_global_may_be_set_from_outside(self.context, file, name)
+                    if found is not None:
+                        raise self.refuse(
+                            MoveStaticMemberCodes.CLASS_NOT_CLOSED,
+                            f"{name} in {file.path} may become another class: {found[0]}.",
+                            found[1],
+                        )
             early = code_that_may_use_before(self.context, file, receivers, definition)
             if early is not None:
                 raise self.refuse(
@@ -686,6 +717,7 @@ class _Move:
                     "that name.",
                     file.location_of_node(receiver),
                 )
+            self._check_nothing_uses_the_new_global(file)
             if file.path in reached:
                 raise self.refuse(
                     MoveStaticMemberCodes.IMPORT_CYCLE,
@@ -699,6 +731,27 @@ class _Move:
             index, offset = self._import_position(file, existing)
             imports[file.path] = _NewImport(statement, index, offset, existing is None)
         return imports
+
+    def _check_nothing_uses_the_new_global(self, file: SourceFile) -> None:
+        """The import gives the file's module a global, which code elsewhere may set, or look for on the module."""
+        bindings = self.context.bindings
+        name = self.target_class_name
+        users = [
+            self.context.file(o.file).location_of_offsets(o.start_offset, o.end_offset)
+            for o in bindings.occurrences_of(Symbol(SymbolKind.UNRESOLVED_NAME, file.module_key, (), name))
+        ]
+        for other in self.workspace.files.values():
+            users += [
+                other.location_of_node(node)
+                for node in ast.walk(other.tree)
+                if isinstance(node, ast.Call) and may_read_attribute(node, name)
+            ]
+        if users:
+            raise self.refuse(
+                MoveStaticMemberCodes.MEMBER_NAME_TAKEN,
+                f"{file.path} would import {name}, and this may use {name} as a global of its module already.",
+                users[0],
+            )
 
     def _check_no_star_import_of(self, file: SourceFile) -> None:
         for other in self.workspace.files.values():
@@ -759,8 +812,8 @@ class _Move:
             if reason is None:
                 for submodule_name in self.target_module_name.split(".")[1:]:
                     for file in self.workspace.files.values():
-                        if any(isinstance(n, ast.Attribute) and n.attr == submodule_name for n in ast.walk(file.tree)):
-                            reason = f"{file.path} reads .{submodule_name}, which the import sets"
+                        if any(may_read_attribute(node, submodule_name) for node in ast.walk(file.tree)):
+                            reason = f"{file.path} may read .{submodule_name}, which the import sets"
             if reason is not None:
                 message = (
                     f"{path} would import {self.target_module_name}, which may be its first import, and {reason}."

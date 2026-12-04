@@ -20,6 +20,9 @@ STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS = frozenset(
 PLATFORM_DEPENDENT_MODULES = frozenset({"os", "os.path", "sys", "time", "subprocess", "shutil", "signal"})
 
 
+_FUNCTIONS_READING_AN_ATTRIBUTE_BY_NAME = {"attrgetter", "delattr", "getattr", "hasattr", "setattr"}
+
+
 def module_imported_from(file: SourceFile, statement: ast.ImportFrom) -> str:
     if statement.level == 0:
         return statement.module or ""
@@ -390,11 +393,19 @@ def type_checking_may_be_set(workspace: Workspace) -> bool:
 
 
 def _attribute_is_read_anywhere(workspace: Workspace, name: str) -> bool:
-    return any(
-        isinstance(node, ast.Attribute) and node.attr == name
-        for file in workspace.files.values()
-        for node in ast.walk(file.tree)
-    )
+    return any(may_read_attribute(node, name) for file in workspace.files.values() for node in ast.walk(file.tree))
+
+
+def may_read_attribute(node: ast.AST, name: str) -> bool:
+    """`x.name`, and `hasattr(x, "name")` and the like, also with a name that is computed for what may be a module."""
+    if isinstance(node, ast.Attribute):
+        return node.attr == name
+    if not isinstance(node, ast.Call):
+        return False
+    function = getattr(node.func, "id", getattr(node.func, "attr", None))
+    if function not in _FUNCTIONS_READING_AN_ATTRIBUTE_BY_NAME:
+        return False
+    return any(isinstance(argument, ast.Constant) and argument.value == name for argument in node.args)
 
 
 def imports_that_may_reach_by_another_module_name(

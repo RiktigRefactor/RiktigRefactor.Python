@@ -72,7 +72,9 @@ These are always refused:
 - An attribute that can change, where the source module may run both as the script and as an imported module.
 - `module-may-have-another-name`: a file may import either module by another name.
 - A use before the target class is defined in the target file.
-- A file that already uses the target class's name for something else.
+- A file that already uses the target class's name for something else, or on whose module other code sets that name or looks for it with `hasattr` and the like.
+- A file where other code may replace the imported source class (`user.Source = fake`, `mock.patch("user.Source")`).
+- A static method that uses a builtin, when a star import or code elsewhere may give the source or the target module a global of that name, as `module.len = fake` and `mock.patch("module.len")` do.
 - A static method that uses a name other than a builtin or its own locals, such as a global of the source module.
 - A use through the module, such as `mod.Source.name`.
 
