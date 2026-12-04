@@ -55,8 +55,9 @@ The cursor is on the name in the `def` or the assignment, or on a `Source.name` 
 ## Imports
 
 When the target is in another module, each use `Source.name` anywhere in the workspace becomes `Target.name`, where `Source` may be reached through a from-import or an alias.
-Each file other than the target module that uses the member gets `from module import Target` after its docstring and `__future__` imports, unless it already has that import before its first use.
-A user that already imports the target module, in any form, gains no new run of its code, so it needs no option.
+Each file other than the target module that uses the member gets `from module import Target`, unless it already has that import before its first use.
+Where the file imports the target module at module level before its first use, in any form, the new import goes next to that one and runs nothing new, so it needs no option.
+Otherwise it goes after the docstring and `__future__` imports.
 
 Adding an import of a module that may run code is refused with `new-import-needed`, unless `allowImportChanges` allows it.
 A module is free of effects when it holds only undecorated definitions, constant assignments, and imports of such modules.
@@ -66,28 +67,54 @@ The option does not lift the other refusals below.
 These are always refused:
 
 - `import-cycle`: the target module imports, perhaps indirectly, a file that would gain the import.
-- `re-export-possible`: a star import of the source or target module, or `__all__` in either.
+- `re-export-possible`: a star import of the source or target module, or of a file that would gain the import, or `__all__` in either module.
+- A target module that defines `__getattr__`, and a lazy import of either module.
+- An attribute that can change, where the source module may run both as the script and as an imported module.
 - `module-may-have-another-name`: a file may import either module by another name.
 - A use before the target class is defined in the target file.
 - A file that already uses the target class's name for something else.
 - A static method that uses a name other than a builtin or its own locals, such as a global of the source module.
 - A use through the module, such as `mod.Source.name`.
 
-## Why each use keeps its behavior
+## Why behavior is preserved
+
+This is the specification's [safety argument](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/move-static-member.md#safety-argument) for Python.
+The member may be only one of these, and its syntax, its value, and the statements of both class bodies must be on an [allow-list](../src/riktigrefactor/move_static_member_allow_list.py), each with its reason:
+
+- a function decorated with only the builtin `@staticmethod`;
+- one `name = literal`, which is a constant, a signed number, or a tuple, list, set, or dict of them that can always be built.
+
+1. *Same references.*
+   Every use is `Source.name`, no subclass or instance can find another member, and nothing rebinds or deletes either class, so each use found the member and still does.
+   After the edit, the tool compares each name in the moved member with what it meant before, and checks that each rewritten use and each new import is the target class.
+1. *Same initialization.*
+   A literal can be evaluated at any time, and `staticmethod` only wraps the function.
+   A file gains an import only next to one that already runs the target module, or where running that module does nothing observable.
+   A use that could run before the source class exists, which fails now and would not after the move, is refused.
+1. *Same role.*
+   Members that Python, unittest, or pytest look up by name do not move, and no string becomes a docstring.
+1. *Same context.*
+   Both classes are at module level, where a method sees only globals and builtins, and those are the same in the target's module, or the tool refuses.
+
+*Assumptions:* the workspace is the whole program; nothing depends on [what a program can observe about itself](limitations.md#what-a-program-can-observe-about-itself), such as `__qualname__` and lists of members; a name that is put together at run time does not name the member or its classes.
+[hazards.md](hazards.md) answers each hazard, with test cases.
+
+In detail:
+
 
 - Every use of the name in the workspace is `Source.name`, in any file; `self.name` and `obj.name` are refused, because they might find an instance's or a subclass's attribute.
 - A use is not inside an f-string, and is not in a scope that binds the target's name.
-- Both classes are closed, as for [Convert to instance method](convert-to-instance-method.md), and no other class body binds the name.
+- Both classes are closed, as for [Convert to instance method](convert-to-instance-method.md), have no type parameters, and are never deleted, and no other class body binds the name.
 - An attribute's value is a literal, so evaluating it later or in another class changes nothing.
 - A static method has no annotation or non-constant default and does not use `super`, `__class__`, `global`, or private names; its other names mean the same in the target because both classes are at module level.
-- `staticmethod` is the builtin, and no code may use the name by its spelling, such as `getattr(Source, "name")`.
+- `staticmethod` is the builtin, and no code may use the name by its spelling, such as `getattr(Source, "name")`, or name the member or either class in a string, such as `mock.patch("lib.Source.name")`.
 - A method with no decorator is refused: it takes a receiver, so use [Make method static](make-method-static.md) first.
 
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
-- `not-a-static-member`, `target-not-usable`, `target-module-not-usable`, `member-name-taken`, `reference-not-movable`, `member-not-movable`, `class-not-closed`, `dynamic-access-possible`, `staticmethod-not-builtin`, `new-import-needed`, `import-cycle`, `re-export-possible`, and `module-may-have-another-name`.
+- `not-a-static-member`, `target-not-usable`, `target-module-not-usable`, `member-name-taken`, `reference-not-movable`, `member-not-movable`, `class-not-closed`, `dynamic-access-possible`, `staticmethod-not-builtin`, `new-import-needed`, `import-cycle`, `re-export-possible`, `syntax-not-supported`, and `module-may-have-another-name`.
 
 ## Command
 

@@ -19,7 +19,12 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
   See [docs/semantic-model.md](docs/semantic-model.md).
 - `selection_pattern.py`: checking a location against its `selectionPattern`; `SKILL.md`: what `riktig-py skill` prints.
 - `verification.py`: re-parse, compile, and the re-binding check that every refactoring runs before returning edits.
-- `dynamic_access.py`: finding code that may use a name by its spelling.
+- `moved_code.py`: comparing code that a refactoring wrapped or moved with the original, in order and name by name.
+- `extract_iife_allow_list.py`, `rename_allow_list.py`, `move_static_member_allow_list.py`: the syntax each refactoring accepts, with reasons; everything else is refused.
+  A new Python version's syntax goes here only after a reason is found.
+- `docs/hazards.md` answers every hazard of the specification for the refactorings that are not experimental.
+- `dynamic_access.py`: finding code that may use a name by its spelling; `names_in_strings.py`: paths and code in strings; `names_of_test_frameworks.py`: names that unittest and pytest look up.
+- `module_window.py`: which code may use a name before the statement that defines it.
 - `source_statements.py`: where statements are in source text.
 - `refactorings.py`: the list of every refactoring, which the command line, batch mode, the tests, and the fuzzer read.
   Each refactoring is in the module of its name, such as `rename.py` or `extract_iife.py`, which ends with its `DESCRIPTOR` (see `refactoring_descriptor.py`).

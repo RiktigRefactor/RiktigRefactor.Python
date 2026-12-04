@@ -4,6 +4,24 @@ Each refusal has a code, listed in [refusal-codes.md](../refusal-codes.md).
 
 See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md) for what is out of scope, such as reflection, serialization by name, and updating comments and strings.
 
+## What a program can observe about itself
+
+These are not behavior for any refactoring, and are neither refused nor warned about unless another section says so.
+They follow the specification's [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md).
+
+- [Reflection](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md#reflection-and-dynamic-access): `dir`, `inspect.getmembers`, `vars(obj)`, and `__dict__` list members that moved or have another name, and `__name__`, `__qualname__`, `__module__`, `__annotations__`, and `inspect.signature` show the new names.
+  Some uses of these are refused, because they could also reach a value by its name.
+- [Line numbers and frames](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md#line-numbers-change): tracebacks, `inspect.stack()`, `warnings` (`stacklevel`, and the registry that shows a warning once per line), and `logging` (`stacklevel`, `funcName`, `lineno`).
+  Extract IIFE adds a frame, so `warnings.warn(..., stacklevel=2)` in the selection names another line.
+- When objects are freed: a `__del__` method, a weak reference, or `weakref.finalize` can run earlier or later.
+  For example, `folder = tempfile.TemporaryDirectory()` in statements that Extract IIFE wraps deletes the directory when the generated function returns, if `folder` is not used after the selection; use `with`, which is preserved.
+- Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`.
+- Whether two equal constants are one object (`is`, `id`), which Python does not promise.
+- Names that are computed at run time, and code in strings, except where Rename and Move static member [detect it](rename.md#names-in-strings).
+- Files that are not Python source in the workspace: templates, configuration, notebooks, stubs, compiled modules, saved data such as pickles, and code that imports the workspace.
+- A library that calls a function of the workspace with keyword arguments of its own, such as `argparse`, which calls `formatter_class(prog=...)`: renaming the parameter breaks it.
+  The arguments that pytest passes by name are known, and refused.
+
 ## Rename
 
 - Rename covers names (locals, parameters, functions, classes, and module-level names, including through imports of workspace modules) and some [instance attributes](rename.md#instance-attributes).
@@ -20,7 +38,9 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - Names read with `getattr` and its relatives are found only when the name is a string literal that equals the old name; a name computed at run time is not seen, and `dir()` is not followed.
 - Renaming a module-level name is refused when the workspace uses `sys.modules` at all, even where it cannot reach that module.
   `importlib.import_module` and `__import__` count only where they [may reach the name](#module-objects-from-strings).
-  A module object obtained another way, such as from `inspect.getmodule` or `pkgutil.resolve_name`, is not seen.
+  `importlib.reload`, `inspect.getmodule`, `pkgutil.resolve_name`, and `runpy` count like `import_module`.
+- A module that is used as a value (`for m in [lib]`, `mock.patch.object(lib, ...)`), imported in a class body, or bound by only one of several imports is refused only where the workspace uses the old or new name on an object that the tool does not know, or as a string.
+- Where the workspace uses unittest or pytest, names that they look up are refused: fixtures, tests and test classes that would stop or start to be found, parameters of tests and fixtures, and hooks such as `setUpModule` and `pytest_configure`.
 - `getattr(Name, "x")` is accepted when `Name` is bound only by `class` statements.
 - Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with that name, and no `**` call, exists in the workspace.
   Any `**` call in the workspace therefore blocks renaming such a parameter, unless `allowKwargsAccess` is given.
@@ -33,7 +53,8 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - Reflection that can reach the names of any module is refused for module-level names: `eval`, `exec`, and `compile` anywhere in the workspace, frames (`sys._getframe`, `inspect.currentframe`, `f_locals`, `f_globals`, `f_back`, `__globals__`), `builtins.globals` and the like, and `import __main__` when the renamed module may be the entry point.
   `locals()`, `vars()`, and `dir()` without arguments count as `locals()`, including inside comprehensions (which share the function's variables) and in nested functions that read the variable.
   The [dynamic access options](rename.md#dynamic-access-options) give up behavior preservation for the code they cover.
-  Rebinding through `sys.modules`, `importlib`, and `unittest.mock.patch` is not followed when renaming; for finding the callee of a keyword argument they count as rebinding any global.
+  `unittest.mock.patch` with a path to the name is refused; a path that is put together at run time, such as `".".join(["lib", "describe"])`, is not seen.
+  For finding the callee of a keyword argument they count as rebinding any global.
 - Module globals can be rebound from outside (`lib.f = ...`, `setattr(lib, ...)`, `globals()[...] = ...`, a module passed around as a value): such a function is not singly defined, so its keyword arguments go to an unknown callee and a parameter that is passed by keyword is refused.
 - A global of a package's `__init__` whose old or new name is also a submodule of that package is refused (`binding-would-change`), because importing the submodule binds the same attribute.
 - The names of the strings given to `getattr`, `setattr`, `hasattr`, and `delattr` are checked against the new name too, since `hasattr(lib, "new")` would change its answer.
@@ -102,6 +123,7 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - Only a `@staticmethod` or a class attribute assigned once to a literal moves, between closed classes at the top level of a file; the target may be in another module, or in a module that `createTarget` creates next to the source file.
 - In the same file, the target must be defined before the source; in another file, no use may come before the target class is defined.
 - Moving a module-level function into a class (use [Move to module](move-to-module.md) for module-level functions) and non-literal attribute values are not supported, and `widenAccessibility` has no effect.
+- Neither class may have type parameters, and their bodies may hold only definitions, assignments, expressions, imports, and `if`.
 - Every use must be `Source.name`, where `Source` is the name of the class, or an alias of it from a from-import; `self.name`, instance uses, and `module.Source.name` are refused.
 - A file that gains `from module import Target` may run the target module earlier, and a decorated definition (every `@staticmethod`) counts as running code, so that needs `allowImportChanges`; a literal attribute moved to a module of only undecorated definitions, constants, and such imports needs no option.
 - A star import of either module, `__all__` in either module, and an import cycle through the target module are refused, even with `allowImportChanges`.

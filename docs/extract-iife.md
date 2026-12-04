@@ -53,18 +53,42 @@ def step(a, b):
 
 The tool refuses unless it can prove that behavior is preserved.
 It runs its own definite-assignment analysis, because passing a variable that might not be assigned yet would fail earlier than the original code did.
-After the edit it checks the result in three ways:
+After the edit it checks the result in four ways:
 
 1. the edited file compiles;
 2. every name outside the edited text still binds to the same symbol;
-3. the generated function has no free variables, checked both in the tool's binding model and in CPython's `symtable` (the symbol table's free variables are empty, and the function declares no `global` or `nonlocal` names).
+3. the code inside the generated function is the selected code, node by node and in order, and each name in it means what it meant before, where a variable that became a parameter means that parameter; every other name in the new text is one the tool generated;
+4. the generated function has no free variables, checked both in the tool's binding model and in CPython's `symtable` (the symbol table's free variables are empty, and the function declares no `global` or `nonlocal` names).
+
+## Why behavior is preserved
+
+This is the specification's [safety argument](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/extract-iife.md#safety-argument) for Python.
+
+1. *Same order and count.*
+   The call is where the selection was, and its arguments are plain variables that are definitely assigned, so reading them does nothing.
+1. *Same values inside.*
+   Arguments are the same objects, not copies; only the variables are copied.
+   No other function, generator, or thread can write such a variable, or read the one that is written inside, until the call returns; otherwise the tool refuses.
+1. *Same values after.*
+   Each variable that the selection can write and later code can read is returned and assigned.
+   Where an exception could leave the selection after such a write and later code could see it, the tool refuses.
+1. *Same operations.*
+   The selection may hold only the syntax on an [allow-list](../src/riktigrefactor/extract_iife_allow_list.py), and be only in the positions on it, each with the reason that it means the same inside a function.
+   Everything else is refused, including syntax that a later Python adds.
+1. *Same context.*
+   The function is in the same class and module, so private names, globals, and builtins mean the same.
+   Code that looks at its caller (`super()`, `locals()`, `eval`, `f_locals`) is refused, also under another name.
+
+*Assumptions:* nothing depends on [what a program can observe about itself](limitations.md#what-a-program-can-observe-about-itself), such as its frames and when objects are freed; a library does not read the variables of its caller; threads do not race with the selection on an object.
+[hazards.md](hazards.md) answers each hazard, with test cases.
 
 ## Refusals
 
 The codes are in [refusal-codes.md](../refusal-codes.md). The selection is refused when:
 
 - it contains `return`, a `break` or `continue` that leaves it, `yield`, `await`, `async for`, or `async with`;
-- it uses zero-argument `super()` or `__class__`, or `locals`, `vars`, `globals`, `eval`, `exec`, or `dir`; statements are also refused when their function uses `locals`, `vars`, `eval`, `exec`, or `dir`, because they could see the new local function or the missing assignments;
+- it has syntax that is not on the allow-list;
+- it uses `super` in a class, or `__class__`, or `locals`, `vars`, `globals`, `eval`, `exec`, or `dir`, or can call one of them under another name; statements are also refused when their function uses `locals`, `vars`, `eval`, `exec`, or `dir`, because they could see the new local function or the missing assignments;
 - it contains a `global` or `nonlocal` declaration, or assigns a variable declared that way, or a variable of an enclosing function;
 - an expression assigns with `:=`, deletes, or is itself assigned or deleted; statements delete a variable that is declared outside them;
 - a variable it needs might not be assigned yet, including a loop variable after the loop, a variable assigned in only one branch, and a variable assigned in a `with` block (a context manager can swallow the exception).
@@ -76,7 +100,10 @@ The codes are in [refusal-codes.md](../refusal-codes.md). The selection is refus
 - statements assign a variable that the rest of the function reads, inside a `try` body (with an except or finally clause), an except or else clause of a `try` that has a finally clause, or a `with` body, and an exception could leave the selection after an assignment.
   That cannot happen when the first statement that assigns such a variable is the last statement and its assignment is the final step: a single `name = value`, `a, b = value`, `name += value`, or a one-name import, with no `:=` in it;
 - a function created in the selection uses a variable that changes after it was copied (a variable assigned more than once, assigned after the selection or in a loop that holds it, deleted anywhere, or bound by `except ... as`, which unbinds it at the end of the clause); a function outside the selection uses a variable that the selection assigns and the selection could run code (not when it only copies constants and names into plain names); or a nested function assigns a variable the selection uses;
-- statements define a function or class that the rest of the function uses (at module level, any), or are at module level and contain an annotated assignment (`x: int = 1` records `__annotations__`), or a `from __future__` import;
+- an `except ... as name` clause in the statements unbinds a variable that would be returned;
+- statements define a function or class that the rest of the function uses (at module level, any), or are at module level and contain an annotated assignment (`x: int = 1` records `__annotations__`), or a lazy or `from __future__` import, or only their annotation `x: int` makes `x` a local variable;
+- the statements are an `elif` clause;
+- in a class body, a function or comprehension in the selection reads a global with the name of a class variable that would become a parameter;
 - the statements are directly in a class body, include a docstring, or contain `from m import *`;
 - an expression is in a class body whose namespace could hold names the analysis cannot see: the class has a keyword (such as `metaclass=`) or a base that is not a builtin class or a plain class of the same file, the class body uses `locals`, `vars`, `eval`, `exec`, or `dir`, or the expression reads `__qualname__` or `__module__`;
 - the position cannot hold a lambda: inside an f-string, a match pattern, an annotation, a definition with type parameters, or as the callee of a call with keyword arguments.

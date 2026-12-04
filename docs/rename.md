@@ -33,13 +33,26 @@ A refusal that an option would lift names it in its suggestion.
 | `allowNamespaceDictAccess` | `__dict__`, `vars(x)`, and for instance attributes `__class__` |
 | `allowStarImportAccess` | `from m import *` |
 | `allowKwargsAccess` | a `**` call that may pass a renamed parameter |
-| `allowMatchingStringsAccess` | for instance attributes, another string or format field that names the old or new name |
+| `allowMatchingStringsAccess` | a [path or code in a string](#names-in-strings) that names the old or new name; for instance attributes, any string or format field that does |
 | `allowMainImportAccess` | `import __main__` reaching the script that runs |
 | `allowSysModulesAccess` | `sys.modules`, when renaming a module-level name |
-| `allowImportModuleAccess` | `importlib.import_module` and `__import__`, when renaming a module-level name |
+| `allowImportModuleAccess` | `importlib.import_module`, `__import__`, and other functions that return a module, and a module used as a value, when renaming a module-level name |
 
 `allowDynamicAccess` (`--allow-dynamic-access`) is all of them.
 On the command line each option has its own flag, such as `--allow-eval-access`.
+
+## Names in strings
+
+A string that a library resolves to a module-level name is refused with `dynamic-access-possible`, for the old and the new name:
+
+- a path, as in `mock.patch("lib.describe")`, `pkgutil.resolve_name("lib:describe")`, and the `"()"` of a logging configuration, starting with any name the module can be imported by, and going through modules that import it;
+- a path after a computed module, as in `f"{module}.describe"` and `"%s.describe" % module`;
+- the module and the name in one call, as in `mock.patch.multiple("lib", describe=...)`;
+- code: doctests where the workspace imports `doctest`, the arguments of `timeit`, and the string after `"-c"`.
+
+`allowMatchingStringsAccess` lifts these.
+A string that `typing` takes for a type, such as `Optional["Order"]` or `cast("Order", x)`, is refused like a [string annotation](#what-is-refused).
+Any other string that equals the old name gives the warning `string-matches-name`.
 
 ## Instance attributes
 
@@ -71,6 +84,31 @@ For other parameters:
 The refusal says which use made the calls untraceable.
 With `allowKwargsAccess`, a `**` call does not refuse the rename: each one gets the warning `dynamic-access`, and the program can fail if it does pass the old name.
 
+A library can also get the arguments from a dict, as `threading.Thread(target=work, kwargs={"size": 3})` does.
+So when a call gets the function as an argument, or has an argument such as `kwargs=`, a dict key with the parameter's name refuses the rename too.
+
+## Why behavior is preserved
+
+This is the specification's [safety argument](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/rename.md#safety-argument) for Python.
+Only spelling changes, so behavior can change only through something that depends on spelling:
+
+1. *Names in the source.*
+   Python resolves a name by its scope when it compiles the file, and looks globals, builtins, and attributes up by spelling at run time.
+   The tool accepts the names, uses, and syntax on an [allow-list](../src/riktigrefactor/rename_allow_list.py); a file with syntax that is not on it, such as syntax of a later Python, refuses every rename.
+   The re-binding check then compares every name in the workspace before and after.
+1. *Names that Python or a library looks up.*
+   Dunder names, private names, the methods of files and generators, and the names that unittest and pytest look up are refused.
+1. *Attributes.*
+   A global is also an attribute of its module, and an instance attribute can be read on any object.
+   Where the workspace uses the name on an object that the tool does not know, the rename is refused if the module or the object can get there.
+1. *Keyword arguments.*
+   See [above](#parameters-and-keyword-arguments).
+1. *Strings.*
+   See [above](#names-in-strings).
+
+*Assumptions:* the workspace is the whole program; nothing depends on [what a program can observe about itself](limitations.md#what-a-program-can-observe-about-itself); libraries pass only their own keyword arguments; a name that is put together at run time does not name the symbol.
+[hazards.md](hazards.md) answers each hazard, with test cases.
+
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
@@ -79,7 +117,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - Builtins, names from outside the workspace, modules (`import m` binds the module name; write `import m as k` first), and names that are not defined (`not-renameable`).
 - A new name that is not an identifier, is a keyword, or is not NFKC-normalized (`invalid-identifier`).
   Soft keywords (`match`, `case`, `type`, `_`) are accepted when the result still parses and binds the same.
-- Dunder names (`runtime-protocol-name`) and private names that start with two underscores, which Python mangles (`private-name`), as the old or the new name.
+- Dunder names, and names that unittest or pytest look up in a workspace that uses them (`runtime-protocol-name`), and private names that start with two underscores, which Python mangles (`private-name`), as the old or the new name.
 - A collision or capture (`binding-would-change`), including a class-body name that is looked up in the class first and then globally.
 - A `compile(...)` that is a whole statement is ignored, because its code object is dropped and can never run.
 - Code that may use the name by its spelling (`dynamic-access-possible`): `eval`, `exec`, and `compile` in the name's scope, `locals()` and `vars()` in the same scope, `globals()` and `from m import *`, `sys.modules` for module-level names, `importlib.import_module` and `__import__` where they [may reach the name](limitations.md#module-objects-from-strings), `getattr`, `setattr`, `hasattr`, and `delattr` with the old name as a string, and `module.__dict__`.
