@@ -97,6 +97,11 @@ def find_dynamic_access(
         names = {symbol.name for symbol in global_symbols}
         if new_name is not None:
             names.add(new_name)
+        for occurrence in _attributes_of_what_may_be_a_module(context, global_modules, names):
+            file = context.file(occurrence.file)
+            description = f"{ast.unparse(occurrence.node)} in {file.path}, which may or may not be a name of the module,"
+            location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+            yield DynamicAccess.IMPORT_MODULE, description, location
         for description, location in find_module_objects_used_as_values(context, global_modules, names):
             yield DynamicAccess.IMPORT_MODULE, description, location
         if not any(module_object_by_name_may_reach(context, name) for name in names):
@@ -105,6 +110,15 @@ def find_dynamic_access(
             file = context.file(occurrence.file)
             location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
             yield DynamicAccess.IMPORT_MODULE, f"a use of {function_name} in {file.path}", location
+
+
+def _attributes_of_what_may_be_a_module(
+    context: AnalyzedWorkspace, modules: set[str], names: set[str]
+) -> Iterator[Occurrence]:
+    for occurrence in context.bindings.occurrences:
+        if occurrence.symbol.kind is SymbolKind.ATTRIBUTE and occurrence.source_name in names:
+            if any(member.module in modules for member in occurrence.alternatives):
+                yield occurrence
 
 
 def module_object_by_name_may_reach(context: AnalyzedWorkspace, name: str) -> bool:
@@ -130,21 +144,22 @@ def find_module_objects_used_as_values(
         return
     yield from _star_imports_binding_one_of(context, modules)
     for occurrence in context.bindings.occurrences:
-        origin = context.bindings.origin_of(occurrence.symbol)
+        origins = context.bindings.possible_origins_of(occurrence.symbol)
+        module = next((origin.module for origin in origins if _is_module_or_its_package(origin, modules)), None)
         file = context.file(occurrence.file)
         location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
         if occurrence.role in (OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ):
             parent = context.parents.of(file, occurrence.node)
             is_base_of_attribute = isinstance(parent, ast.Attribute) and parent.value is occurrence.node
             if (
-                _is_module_or_its_package(origin, modules)
+                module is not None
                 and not is_base_of_attribute
                 and not _is_first_argument_of_a_builtin(context, file, occurrence.node, parent)
             ):
-                yield f"the module {origin.module} used as a value in {file.path}", location
+                yield f"the module {module} used as a value in {file.path}", location
         elif occurrence.role is OccurrenceRole.IMPORT_BINDING:
             is_in_class = occurrence.scope.kind is ScopeKind.CLASS  # reached as `self.lib`
-            if not is_in_class and origin.kind is not SymbolKind.BINDING:
+            if not is_in_class and len(origins) == 1 and next(iter(origins)).kind is not SymbolKind.BINDING:
                 continue
             if _import_names_one_of(context, file, occurrence.node, modules):
                 if is_in_class:
@@ -159,7 +174,7 @@ def _find_replacements_of_module(context: AnalyzedWorkspace, modules: set[str]) 
     for occurrence in bindings.occurrences:
         if occurrence.role not in (OccurrenceRole.ATTRIBUTE_WRITE, OccurrenceRole.ATTRIBUTE_DELETE):
             continue
-        if _is_module_or_its_package(bindings.origin_of(occurrence.symbol), modules):
+        if any(_is_module_or_its_package(origin, modules) for origin in bindings.possible_origins_of(occurrence.symbol)):
             location = context.file(occurrence.file).location_of_offsets(occurrence.start_offset, occurrence.end_offset)
             yield f"an assignment of {occurrence.source_name} in {occurrence.file}, which replaces a module,", location
     for file in context.workspace.files.values():
@@ -176,10 +191,12 @@ def _find_replacements_of_module(context: AnalyzedWorkspace, modules: set[str]) 
                 replaced = _symbol_at_dotted_path(context, first.value)
             elif len(call.args) > 1 and isinstance(call.args[1], ast.Constant) and isinstance(call.args[1].value, str):
                 for occurrence in module.occurrences_of_node(first):
-                    origin = bindings.origin_of(occurrence.symbol)
-                    if origin.kind is SymbolKind.MODULE:
-                        replaced = _symbol_at_dotted_path(context, f"{origin.module}.{call.args[1].value}")
-            if replaced is not None and _is_module_or_its_package(bindings.origin_of(replaced), modules):
+                    for origin in bindings.possible_origins_of(occurrence.symbol):
+                        if origin.kind is SymbolKind.MODULE:
+                            replaced = _symbol_at_dotted_path(context, f"{origin.module}.{call.args[1].value}")
+            if replaced is not None and any(
+                _is_module_or_its_package(origin, modules) for origin in bindings.possible_origins_of(replaced)
+            ):
                 yield f"a use of {function} in {file.path}, which replaces a module,", file.location_of_node(call)
 
 
@@ -204,7 +221,11 @@ def _star_imports_binding_one_of(context: AnalyzedWorkspace, modules: set[str]) 
         if imported is None:
             continue
         names = context.bindings.modules[imported.module_key].module_level_names
-        bound = [context.bindings.origin_of(Symbol(SymbolKind.BINDING, imported.module_key, (), name)) for name in names]
+        bound = [
+            origin
+            for name in names
+            for origin in context.bindings.possible_origins_of(Symbol(SymbolKind.BINDING, imported.module_key, (), name))
+        ]
         bound += [Symbol(SymbolKind.MODULE, m, (), "") for m in modules if m.startswith(f"{use.detail}.")]
         if any(_is_module_or_its_package(origin, modules) for origin in bound):
             location = context.file(use.file).location_of_offsets(use.start_offset, use.end_offset)
@@ -250,7 +271,9 @@ def _import_names_one_of(context: AnalyzedWorkspace, file: SourceFile, alias: as
     if isinstance(context.parents.of(file, alias), ast.Import):
         return any(module == alias.name or module.startswith(f"{alias.name}.") for module in modules)
     occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(alias)
-    return any(_is_module_or_its_package(context.bindings.origin_of(o.symbol), modules) for o in occurrences)
+    return any(
+        _is_module_or_its_package(origin, modules) for o in occurrences for origin in context.bindings.possible_origins_of(o.symbol)
+    )
 
 
 def _some_module_namespace_may_be_read_whole(context: AnalyzedWorkspace) -> bool:
@@ -284,14 +307,9 @@ def _reads_of_module_member(context: AnalyzedWorkspace, module_name: str, member
     """Every read of the member, whether as an attribute of the module, imported from it, or as a builtin."""
     for occurrence in context.bindings.occurrences:
         if occurrence.role is OccurrenceRole.READ:
-            origin = context.bindings.origin_of(occurrence.symbol)
-            is_imported_member = (
-                origin.kind is SymbolKind.EXTERNAL and origin.module == module_name and origin.name == member_name
-            )
-            is_builtin_member = (
-                module_name == "builtins" and origin.kind is SymbolKind.BUILTIN and origin.name == member_name
-            )
-            if is_imported_member or is_builtin_member:
+            origins = context.bindings.possible_origins_of(occurrence.symbol)
+            is_builtin_member = module_name == "builtins" and Symbol(SymbolKind.BUILTIN, "", (), member_name) in origins
+            if is_builtin_member or Symbol(SymbolKind.EXTERNAL, module_name, (), member_name) in origins:
                 yield occurrence
         elif occurrence.role is OccurrenceRole.ATTRIBUTE_READ and occurrence.source_name == member_name:
             if _is_attribute_of_module(context, occurrence, module_name):
@@ -303,11 +321,8 @@ def _is_attribute_of_module(context: AnalyzedWorkspace, attribute_occurrence: Oc
     if not isinstance(base, ast.Name):
         return False
     module = context.bindings.module_of_file(attribute_occurrence.file)
-    for occurrence in module.occurrences_of_node(base):
-        origin = context.bindings.origin_of(occurrence.symbol)
-        if origin.kind is SymbolKind.EXTERNAL and origin.name == "" and origin.module == module_name:
-            return True
-    return False
+    external_module = Symbol(SymbolKind.EXTERNAL, module_name, (), "")
+    return any(external_module in context.bindings.possible_origins_of(o.symbol) for o in module.occurrences_of_node(base))
 
 
 def suggestion_to_allow(access: DynamicAccess) -> str:
@@ -339,13 +354,12 @@ def _dynamic_builtin_reads(context: AnalyzedWorkspace) -> list[tuple[str, Occurr
     reads: list[tuple[str, Occurrence]] = []
     for occurrence in bindings.occurrences:
         if occurrence.role is OccurrenceRole.READ:
-            origin = bindings.origin_of(occurrence.symbol)
-            name = origin.name
-            is_builtin = origin.kind is SymbolKind.BUILTIN or (
-                origin.kind is SymbolKind.EXTERNAL and origin.module == "builtins"
-            )
-            if is_builtin and name in _DYNAMIC_BUILTIN_NAMES:
-                reads.append((name, occurrence))
+            for origin in bindings.possible_origins_of(occurrence.symbol):
+                is_builtin = origin.kind is SymbolKind.BUILTIN or (
+                    origin.kind is SymbolKind.EXTERNAL and origin.module == "builtins"
+                )
+                if is_builtin and origin.name in _DYNAMIC_BUILTIN_NAMES:
+                    reads.append((origin.name, occurrence))
         elif (
             occurrence.role is OccurrenceRole.ATTRIBUTE_READ
             and occurrence.source_name in _DYNAMIC_BUILTIN_NAMES
@@ -398,7 +412,8 @@ def use_of_frame_locals_reached_from(context: AnalyzedWorkspace, file: SourceFil
                 if occurrence.source_name == "f_locals":
                     return occurrence
                 continue
-            for binding in context.bindings.binding_occurrences_of(context.bindings.origin_of(occurrence.symbol)):
+            origins = context.bindings.possible_origins_of(occurrence.symbol)
+            for binding in [binding for origin in origins for binding in context.bindings.binding_occurrences_of(origin)]:
                 if binding.role is not OccurrenceRole.DEFINITION:
                     continue
                 defining_file = context.file(binding.file)
@@ -530,8 +545,8 @@ def _is_module_name(context: AnalyzedWorkspace, module, node: ast.AST) -> bool:
     if not isinstance(node, ast.Name):
         return False
     for occurrence in module.occurrences_of_node(node):
-        origin = context.bindings.origin_of(occurrence.symbol)
-        if origin.kind in (SymbolKind.MODULE, SymbolKind.EXTERNAL) and origin.name == "":
+        origins = context.bindings.possible_origins_of(occurrence.symbol)
+        if any(o.kind in (SymbolKind.MODULE, SymbolKind.EXTERNAL) and o.name == "" for o in origins):
             return True
     return False
 
@@ -543,8 +558,14 @@ def find_uses_of_the_spelling_outside_the_binding_model(
 
     Attributes that the binding model resolves to a module's member are not included.
     """
+    meanings = context.bindings.meanings
     for occurrence in context.bindings.occurrences:
-        if occurrence.symbol.kind is SymbolKind.ATTRIBUTE and occurrence.source_name == name:
+        if occurrence.source_name != name or isinstance(occurrence.node, ast.Name):
+            continue
+        is_given_by_getattr = occurrence.symbol.kind is SymbolKind.UNRESOLVED_NAME and (
+            meanings.of_symbol(occurrence.symbol).possible == {occurrence.symbol}
+        )
+        if occurrence.symbol.kind is SymbolKind.ATTRIBUTE or is_given_by_getattr:
             file = context.file(occurrence.file)
             location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
             yield f"an attribute .{name} in {file.path}", location

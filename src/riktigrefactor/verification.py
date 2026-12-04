@@ -130,10 +130,15 @@ class _Mapper:
             return _Fingerprint(occurrence.role, occurrence.symbol, occurrence.alternatives, occurrence.symbol)
         symbol = self.map_symbol(occurrence.symbol)
         origin = self.map_symbol(self._origin_before(occurrence.symbol))
-        alternatives = [self.map_symbol(alternative) for alternative in occurrence.alternatives]
+        alternatives = [self.map_symbol(alternative) for alternative in _alternatives_to_compare(occurrence)]
         if symbol is None or origin is None or any(alternative is None for alternative in alternatives):
             return None
         return _Fingerprint(occurrence.role, symbol, tuple(a for a in alternatives if a is not None), origin)
+
+
+def _alternatives_to_compare(occurrence: Occurrence) -> tuple[Symbol, ...]:
+    """The members that an unknown attribute can be do not change which name it looks up."""
+    return () if occurrence.symbol.kind is SymbolKind.ATTRIBUTE else occurrence.alternatives
 
 
 def symbols_after_edits(
@@ -147,7 +152,7 @@ def _fingerprint_of_new(after: WorkspaceBindings, occurrence: Occurrence) -> _Fi
     return _Fingerprint(
         occurrence.role,
         occurrence.symbol,
-        occurrence.alternatives,
+        _alternatives_to_compare(occurrence),
         after.origin_of(occurrence.symbol),
     )
 

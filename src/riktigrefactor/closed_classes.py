@@ -9,7 +9,7 @@ from collections.abc import Iterator
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.protocol import Location
-from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind
+from riktigrefactor.semantics import OccurrenceRole, ScopeKind, Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
 
 METHODS_RECEIVING_THE_CLASS = {"__new__", "__init_subclass__", "__class_getitem__"}
@@ -53,7 +53,7 @@ def why_class_definition_is_not_closed(context: AnalyzedWorkspace, file: SourceF
     has_only_builtin_object_bases = all(
         isinstance(base, ast.Name)
         and base.id == "object"
-        and all(o.symbol.kind is SymbolKind.BUILTIN for o in module.occurrences_of_node(base))
+        and context.bindings.meanings.of_expression(file, base).certain == Symbol(SymbolKind.BUILTIN, "", (), "object")
         for base in class_node.bases
     )
     if class_node not in file.tree.body:
@@ -70,13 +70,18 @@ def why_class_definition_is_not_closed(context: AnalyzedWorkspace, file: SourceF
     return None
 
 
+_ROLES_THAT_ONLY_NAME_IT = {OccurrenceRole.DEFINITION, OccurrenceRole.IMPORT_BINDING, OccurrenceRole.IMPORT_SOURCE_NAME}
+
+
 def uses_of_class_other_than_calls(context: AnalyzedWorkspace, class_symbol: Symbol) -> Iterator[Location]:
     """Where the class is used other than by calling it, such as a base class or a value."""
     for occurrence in context.bindings.occurrences_with_origin(class_symbol):
-        if occurrence.role in (OccurrenceRole.DEFINITION, OccurrenceRole.IMPORT_BINDING, OccurrenceRole.IMPORT_SOURCE_NAME):
+        is_attribute_of_class = occurrence.role is OccurrenceRole.IMPORT_BINDING and occurrence.scope.kind is ScopeKind.CLASS
+        if occurrence.role in _ROLES_THAT_ONLY_NAME_IT and not is_attribute_of_class:
             continue
         use_file = context.file(occurrence.file)
         parent = context.parents.of(use_file, occurrence.node)
-        if isinstance(parent, ast.Call) and parent.func is occurrence.node:
+        is_call = isinstance(parent, ast.Call) and parent.func is occurrence.node
+        if is_call and context.bindings.meanings.of_expression(use_file, occurrence.node).certain == class_symbol:
             continue
         yield use_file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)

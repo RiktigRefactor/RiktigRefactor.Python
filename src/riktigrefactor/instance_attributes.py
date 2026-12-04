@@ -13,6 +13,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from riktigrefactor.closed_classes import uses_of_class_other_than_calls
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, access_of_builtin, suggestion_to_allow
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
 from riktigrefactor.protocol import (
@@ -87,7 +88,7 @@ def uses_of_instance_attribute(
     old_name = cursor.symbol.name
     class_file = context.file(cursor.file)
     _check_class_definition_is_closed(context, class_file, class_node, {old_name, new_name})
-    uses_other_than_calls = _uses_of_class_other_than_calls(context, class_file, class_node)
+    uses_other_than_calls = uses_of_class_other_than_calls(context, _symbol_of_class(context, class_file, class_node))
     open_class_warnings = []
     for location in uses_other_than_calls:
         message = (
@@ -205,19 +206,6 @@ def _symbol_of_class(context: AnalyzedWorkspace, file: SourceFile, class_node: a
     module = context.bindings.module_of_file(file.path)
     definitions = [o for o in module.occurrences_of_node(class_node) if o.role is OccurrenceRole.DEFINITION]
     return definitions[0].symbol
-
-
-def _uses_of_class_other_than_calls(
-    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
-) -> Iterator[Location]:
-    class_symbol = _symbol_of_class(context, file, class_node)
-    for occurrence in context.bindings.occurrences_with_origin(class_symbol):
-        if occurrence.role in (OccurrenceRole.DEFINITION, OccurrenceRole.IMPORT_BINDING, OccurrenceRole.IMPORT_SOURCE_NAME):
-            continue
-        use_file = context.file(occurrence.file)
-        parent = context.parents.of(use_file, occurrence.node)
-        if not (isinstance(parent, ast.Call) and parent.func is occurrence.node):
-            yield use_file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
 
 
 def find_dynamic_attribute_access(

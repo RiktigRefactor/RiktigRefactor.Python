@@ -75,7 +75,8 @@ class _Search:
         self.methods: dict[str, list[tuple[SourceFile, _Function]]] = defaultdict(list)
         for occurrence in context.bindings.occurrences:
             if occurrence.role in _READ_ROLES:
-                for symbol in {context.bindings.origin_of(s) for s in (occurrence.symbol, *occurrence.alternatives)}:
+                names = (occurrence.symbol, *occurrence.alternatives)
+                for symbol in {origin for name in names for origin in (name, *context.bindings.possible_origins_of(name))}:
                     self.reads_of[symbol].append(occurrence)
             elif occurrence.role is OccurrenceRole.ATTRIBUTE_WRITE or _is_in_class(occurrence.symbol):
                 self.bindings_of_attribute[occurrence.symbol.name].append(occurrence)
@@ -99,13 +100,13 @@ class _Search:
             self.pending.append((file, node))
 
     def follow_symbol(self, symbol: Symbol) -> None:
-        origin = self.bindings.origin_of(symbol)
-        if _is_in_class(origin):
-            self.follow_attribute(origin.name)
-        if origin not in self.followed:
-            self.followed.add(origin)
-            for occurrence in self.reads_of[origin]:
-                self.follow(self.context.file(occurrence.file), occurrence.node)
+        for origin in (symbol, *self.bindings.possible_origins_of(symbol)):
+            if _is_in_class(origin):
+                self.follow_attribute(origin.name)
+            if origin not in self.followed:
+                self.followed.add(origin)
+                for occurrence in self.reads_of[origin]:
+                    self.follow(self.context.file(occurrence.file), occurrence.node)
 
     def follow_attribute(self, name: str) -> None:
         self.follow_symbol(Symbol(SymbolKind.ATTRIBUTE, "", (), name))
@@ -302,7 +303,7 @@ class _Search:
 
     def is_compiled_pattern(self, file: SourceFile, receiver: ast.expr) -> bool:
         occurrences = self.bindings.module_of_file(file.path).occurrences_of_node(receiver)
-        bound = [b for o in occurrences for b in self.bindings.binding_occurrences_of(self.bindings.origin_of(o.symbol))]
+        bound = [b for o in occurrences for b in self.bindings.bindings_that_may_give(o)]
         values = [value for b in bound for value in self.values_of_binding(self.context.file(b.file), b)]
         return bool(values) and all(isinstance(v, ast.Call) and _text(v.func) == "re.compile" for _, v in values)
 

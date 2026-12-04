@@ -18,10 +18,27 @@ Queries on `WorkspaceBindings`: `occurrences_in_file`, `occurrences_at_cursor(pa
 
 ## Imports
 
-A name bound only by an import is an alias of what it imports: `origin_of` follows aliases.
+A name that an import [certainly](#what-a-name-can-mean) binds is an alias of what it imports: `origin_of` follows aliases.
 In `from m import x` the span of `x` has two occurrences: `IMPORT_SOURCE_NAME` (a reference to `m.x`) and `IMPORT_BINDING` (the local name).
 With `as`, they have different spans.
 A name with any other binding, or imports of different things, is not an alias.
+
+## What a name can mean
+
+`name_meanings.py` is the one place that follows a name, or a dotted path such as `package.module.function`, to a module, function, or class.
+A `Meaning` has every symbol that the name can be (`possible`), and whether it can also be something unknown (`is_open`).
+Its `certain` symbol is the only one, if there is only one and nothing unknown.
+
+These can give a name its value:
+
+- every statement that binds it in its scope, and in a class body also the scope around the class, depending on what has run before;
+- a star import whose module may have the name, unless the name is bound after it and not read in between;
+- a submodule that some file imports, which is also an attribute of its package, and `__getattr__` of the package where the submodule may not be imported yet;
+- code elsewhere that sets names of the module (`module.name = x`, `setattr`, `globals()`), where it spells the name or computes one.
+
+Code that needs a proof asks for what the name certainly is: `meanings.of_expression(file, node).certain`, `is_certainly`, or `origin_of`.
+Code that looks for everything that may use a symbol asks for what names can be: `occurrences_with_origin`, `possible_origins_of`, or `bindings_that_may_give`.
+An attribute of something that may or may not be a workspace module is an `ATTRIBUTE`, and lists the members that it can be in `alternatives`.
 
 ## Verification
 

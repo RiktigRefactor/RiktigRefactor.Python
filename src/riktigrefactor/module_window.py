@@ -94,6 +94,6 @@ def _tainted_definition_given_to_a_decorator(
         for receiver in receivers:
             for inner in ast.walk(receiver):
                 for occurrence in context.bindings.module_of_file(file.path).occurrences_of_node(inner):
-                    if context.bindings.origin_of(occurrence.symbol).kind is SymbolKind.BINDING:
+                    if any(o.kind is SymbolKind.BINDING for o in context.bindings.possible_origins_of(occurrence.symbol)):
                         return receiver
     return None

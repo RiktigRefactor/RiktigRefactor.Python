@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "g"
+  },
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python §5.4.2 Submodules"
+  ]
+}

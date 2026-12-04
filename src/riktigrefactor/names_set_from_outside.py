@@ -55,8 +55,8 @@ def _uses_of_the_builtins_module(context: AnalyzedWorkspace) -> Iterator[tuple[S
     for occurrence in context.bindings.occurrences:
         if occurrence.role not in (OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ):
             continue
-        origin = context.bindings.origin_of(occurrence.symbol)
-        is_module = origin.kind is SymbolKind.EXTERNAL and origin.module == "builtins" and origin.name == ""
+        builtins_module = Symbol(SymbolKind.EXTERNAL, "builtins", (), "")
+        is_module = builtins_module in context.bindings.possible_origins_of(occurrence.symbol)
         if is_module or occurrence.source_name == "__builtins__":
             yield context.file(occurrence.file), occurrence.node
 

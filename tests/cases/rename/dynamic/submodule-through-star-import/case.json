@@ -2,10 +2,8 @@
   "options": {
     "newName": "zz"
   },
-  "refuse": "dynamic-access-possible",
   "spec": [
     "Python §7.11 The import statement",
     "Python §5.4.2 Submodules"
-  ],
-  "notes": "The star import binds the module, which the binding model does not follow."
+  ]
 }

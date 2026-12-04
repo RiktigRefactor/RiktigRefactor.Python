@@ -112,17 +112,17 @@ def _is_plain_standard_metaclass(metaclass: type) -> bool:
 
 
 def origin_of_expression(context: AnalyzedWorkspace, file: SourceFile, node: ast.expr) -> Symbol | None:
+    """What the name or dotted path certainly is; an ATTRIBUTE symbol for an attribute of an unknown object, else None."""
     if not isinstance(node, (ast.Name, ast.Attribute)):
         return None
-    occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(node)
-    if len(occurrences) != 1 or occurrences[0].alternatives:
-        return None
-    origin = context.bindings.origin_of(occurrences[0].symbol)
-    if origin.kind is SymbolKind.ATTRIBUTE and isinstance(node, ast.Attribute):
-        owner = origin_of_expression(context, file, node.value)
-        if owner is not None and owner.kind is SymbolKind.EXTERNAL:
-            return Symbol(SymbolKind.EXTERNAL, owner.module, (), f"{owner.name}.{node.attr}".lstrip("."))
-    return origin
+    certain = context.bindings.meanings.of_expression(file, node).certain
+    if certain is not None or isinstance(node, ast.Name):
+        return certain
+    owner = origin_of_expression(context, file, node.value)
+    if owner is not None and owner.kind is SymbolKind.EXTERNAL:
+        return Symbol(SymbolKind.EXTERNAL, owner.module, (), f"{owner.name}.{node.attr}".lstrip("."))
+    [occurrence] = context.bindings.module_of_file(file.path).occurrences_of_node(node)
+    return occurrence.symbol if occurrence.symbol.kind is SymbolKind.ATTRIBUTE and not occurrence.alternatives else None
 
 
 def _definition_of(context: AnalyzedWorkspace, origin: Symbol) -> tuple[SourceFile, ast.ClassDef] | None:

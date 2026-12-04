@@ -13,7 +13,7 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain
+from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain, origin_of_expression
 from riktigrefactor.closed_classes import symbol_of_class, why_class_definition_is_not_closed
 from riktigrefactor.convert_to_instance_method import check_dynamic_access
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
@@ -182,10 +182,9 @@ class _Move:
         return _refuse(code, why, where or self.location, suggestion)
 
     def _class_named_by(self, file: SourceFile, name: ast.Name) -> tuple[ast.ClassDef, SourceFile] | None:
-        occurrences = self.context.bindings.module_of_file(file.path).occurrences_of_node(name)
-        if len(occurrences) != 1:
+        origin = origin_of_expression(self.context, file, name)
+        if origin is None:
             return None
-        origin = self.context.bindings.origin_of(occurrences[0].symbol)
         definitions = self.context.bindings.binding_occurrences_of(origin)
         if len(definitions) != 1 or not isinstance(definitions[0].node, ast.ClassDef):
             return None
@@ -466,9 +465,10 @@ class _Move:
             return True
         bindings = self.context.bindings
         return any(
-            bindings.origin_of(occurrence.symbol).module in modules
+            origin.module in modules
             for alias in statement.names
             for occurrence in bindings.module_of_file(file.path).occurrences_of_node(alias)
+            for origin in bindings.possible_origins_of(occurrence.symbol)
         )
 
     def _check_strings_naming_the_classes(self, target_class: ast.ClassDef | None) -> None:
@@ -674,6 +674,14 @@ class _Move:
             found = None
             if isinstance(receiver, ast.Name):
                 found = self._class_named_by(use_file, receiver)
+                source_class = symbol_of_class(self.context, self.source, self.source_class)
+                if found is None and source_class in self.context.bindings.meanings.of_expression(use_file, receiver).possible:
+                    raise _refuse(
+                        MoveStaticMemberCodes.CLASS_NOT_CLOSED,
+                        f"{receiver.id} may be the class {self.source_class.name} or something else: an import, an assignment, "
+                        "or other code can give it another value.",
+                        where,
+                    )
             if found is None or found[0] is not self.source_class:
                 raise not_movable(
                     f"is not written {self.source_class.name}.{name}: a reference through an instance, self, cls or "

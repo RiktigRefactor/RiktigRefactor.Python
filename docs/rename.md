@@ -12,6 +12,8 @@ After renaming, the tool re-parses the result, compiles it, and re-binds every n
   With `as`, the two are separate: the cursor on `x` in `from m import x as y` renames `m.x` and keeps `y`; the cursor on `y` renames only `y`.
 - `m.x` where `m` is a workspace module is a reference to the module-level name `x` of `m`.
   So is `package.m.x`, however the package got its attribute `m`: from `from . import m` in its `__init__`, or because some file imports the submodule.
+  A name counts as the module only when [everything that can bind it](semantic-model.md#what-a-name-can-mean) is an import of that module.
+  Where it may be the module or something else, and its attribute is spelled like the old or the new name, the rename is refused (`dynamic-access-possible`).
 - A keyword argument `f(x=1)` is renamed with the parameter when the callee is provably the function (see below).
 - The strings of `__all__` that name a renamed module-level name are updated, when `__all__` is a list or tuple of string literals that is changed only with `=`, `+=`, `.append`, or `.extend`; otherwise the rename is refused.
 - The [dynamic access options](#dynamic-access-options) rename even when code may use the name by its spelling.
@@ -49,7 +51,7 @@ A refusal that an option would lift names it in its suggestion.
 | `allowMatchingStringsAccess` | a [path or code in a string](#names-in-strings) that names the old or new name; for instance attributes, any string or format field that does |
 | `allowMainImportAccess` | `import __main__` reaching the script that runs |
 | `allowSysModulesAccess` | `sys.modules`, when renaming a module-level name |
-| `allowImportModuleAccess` | `importlib.import_module`, `__import__`, and other functions that return a module, and a module used as a value, when renaming a module-level name |
+| `allowImportModuleAccess` | `importlib.import_module`, `__import__`, and other functions that return a module, a module used as a value, and an attribute of a name that may or may not be the module, when renaming a module-level name |
 
 `allowDynamicAccess` (`--allow-dynamic-access`) is all of them.
 On the command line each option has its own flag, such as `--allow-eval-access`.

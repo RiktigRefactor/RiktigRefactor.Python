@@ -369,7 +369,7 @@ def _refuse_lookups_by_a_metaclass(context: AnalyzedWorkspace, occurrences: list
 
 def _refuse_ambiguous_class_lookups(context: AnalyzedWorkspace, symbols: set[Symbol]) -> None:
     for occurrence in context.bindings.occurrences:
-        if occurrence.alternatives and any(alternative in symbols for alternative in occurrence.alternatives):
+        if occurrence.symbol.kind is not SymbolKind.ATTRIBUTE and any(a in symbols for a in occurrence.alternatives):
             raise _refuse(
                 RenameRefusalCodes.BINDING_WOULD_CHANGE,
                 f"{occurrence.source_name} here is looked up in a class namespace first and falls back to the name "
@@ -793,8 +793,14 @@ def _all_calls_of_function_if_known(
     calls: list[tuple[SourceFile, ast.Call]] = []
     for occurrence in bindings.occurrences_with_origin(function_symbol):
         location = _location_of(bindings, occurrence)
+        if occurrence.symbol.kind is SymbolKind.ATTRIBUTE:
+            return why("a name that may or may not be its module is used to reach it", location)
         if occurrence.alternatives:
             return why("a class body may look its name up", location)
+        if not bindings.is_certainly(occurrence, function_symbol):
+            return why("a name that can be it can also be something else", location)
+        if occurrence.role is OccurrenceRole.IMPORT_BINDING and occurrence.scope.kind is ScopeKind.CLASS:
+            return why("an import makes it an attribute of a class", location)
         if bindings.global_may_be_rebound_elsewhere(occurrence.symbol):
             return why("a name that imports it may be rebound from elsewhere", location)
         if occurrence.role is OccurrenceRole.IMPORT_SOURCE_NAME:

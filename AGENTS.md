@@ -18,6 +18,8 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `source_files.py`: which files are source, and whether `src` is a package.
 - `semantics.py`: the binding model; every name occurrence and the symbol it binds to.
   See [docs/semantic-model.md](docs/semantic-model.md).
+- `name_meanings.py`: the one place that decides what a name or dotted path certainly is, and what it can be; `names_set_by_spelling.py` finds code that sets globals by their spelling.
+  Never follow an import or a path to a module, function, or class in any other way.
 - `selection_pattern.py`: checking a location against its `selectionPattern`; `SKILL.md`: what `riktig-py skill` prints.
 - `verification.py`: re-parse, compile, and the re-binding check that every refactoring runs before returning edits.
 - `moved_code.py`: comparing code that a refactoring wrapped or moved with the original, in order and name by name.

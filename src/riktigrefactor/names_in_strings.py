@@ -112,8 +112,9 @@ class _Finder:
         for module in modules:
             if members[0] in self.names_by_module.get(module, set()):
                 return self.member is None or len(members) == 1 or members[1] == self.member
-            origin = self.context.bindings.origin_of(Symbol(SymbolKind.BINDING, module, (), members[0]))
-            if origin.kind is SymbolKind.MODULE and len(members) > 1 and self._member_path_names_one({origin.module}, members[1:]):
+            origins = self.context.bindings.possible_origins_of(Symbol(SymbolKind.BINDING, module, (), members[0]))
+            modules_below = {origin.module for origin in origins if origin.kind is SymbolKind.MODULE}
+            if len(members) > 1 and modules_below and self._member_path_names_one(modules_below, members[1:]):
                 return True
         return False
 
