@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python §5.4.2 Submodules"
+  ],
+  "notes": "After the assignment, pkg.lib.qq is not the global."
+}

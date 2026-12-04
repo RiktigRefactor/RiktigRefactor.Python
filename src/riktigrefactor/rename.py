@@ -33,6 +33,7 @@ from riktigrefactor.names_of_test_frameworks import (
     module_name_role,
     uses_a_test_framework,
 )
+from riktigrefactor.names_set_from_outside import may_be_a_builtin, why_global_may_be_unbound
 from riktigrefactor.protocol import (
     DynamicAccess,
     Location,
@@ -129,6 +130,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
         return RenamePlan((), {}, ())
 
     _refuse_ambiguous_class_lookups(context, symbols)
+    _refuse_falling_back_to_a_builtin(context, symbols, new_name)
     allowed = request.allowed_dynamic_accesses
     _refuse_dynamic_access(context, symbols, new_name, allowed)
     _refuse_names_of_test_frameworks(context, symbols, new_name)
@@ -360,6 +362,21 @@ def _refuse_ambiguous_class_lookups(context: AnalyzedWorkspace, symbols: set[Sym
             )
 
 
+def _refuse_falling_back_to_a_builtin(context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str) -> None:
+    """A read of a global that is unbound at that time finds the builtin of the same name, or raises NameError."""
+    for symbol in sorted((s for s in symbols if s.is_module_global), key=lambda s: s.module):
+        for name in (symbol.name, new_name):
+            if not may_be_a_builtin(context, name):
+                continue
+            why = why_global_may_be_unbound(context, symbol)
+            if why is not None:
+                raise _refuse(
+                    RenameRefusalCodes.BINDING_WOULD_CHANGE,
+                    f"{name} may also be a builtin, which a read of {symbol.name} in {symbol_file(context, symbol)} finds "
+                    f"while the global is unbound; {why}.",
+                )
+
+
 def _dynamic_access_warnings(context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str) -> list[RefactoringWarning]:
     found = [(description, location) for _, description, location in _find_all_dynamic_access(context, symbols, new_name)]
     found.extend(_find_main_module_reach(context, symbols))
@@ -574,6 +591,7 @@ def _check_parameter(
         )
         if not is_passed_by_keyword_possible:
             continue
+        _refuse_keywords_to_a_replaced_function(context, symbol, owner)
         calls = _all_calls_of_function_if_known(context, owner)
         if isinstance(calls, _WhyCallsAreNotTraced):
             _check_untraced_calls(context, symbol, new_name, occurrence, calls, refuse_or_warn)
@@ -585,6 +603,22 @@ def _check_parameter(
                     file.location_of_node(call),
                 )
     return warnings
+
+
+def _refuse_keywords_to_a_replaced_function(context: AnalyzedWorkspace, parameter: Symbol, owner: ast.AST) -> None:
+    """`patch("lib.function", fake)`: a call by that name passes its keywords to the fake, whose parameters stay."""
+    bindings = context.bindings
+    keywords = [o for o in bindings.occurrences_of(parameter) if o.role is OccurrenceRole.KEYWORD_ARGUMENT]
+    if not keywords or isinstance(owner, ast.Lambda):
+        return
+    function = Symbol(SymbolKind.BINDING, parameter.module, parameter.scope[:-1], owner.name)
+    names = {o.symbol for o in bindings.occurrences_with_origin(function) if o.symbol.is_module_global}
+    for description, location in find_strings_naming_globals(context, names):
+        raise _refuse(
+            RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
+            f"{parameter.name}= is passed by keyword, and {description} may replace the function that gets it.",
+            location,
+        )
 
 
 def _check_untraced_calls(
@@ -603,11 +637,11 @@ def _check_untraced_calls(
     not_traced = f"The calls of the function cannot all be traced, because {why.description}{where}"
     name = parameter_occurrence.source_name
     function = parameter_occurrence.scope.node
-    names = {symbol.name}
-    if function.args.kwarg is not None:
-        names.add(new_name)  # `**options` receives it now, and the renamed parameter would
+    names = {symbol.name, new_name}  # the new name raises TypeError now, or goes to `**options`
     for occurrence in bindings.occurrences:
         if occurrence.symbol.kind is SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE and occurrence.symbol.name in names:
+            if occurrence.symbol.name != symbol.name and _calls_another_function(context, occurrence, function):
+                continue
             raise _refuse(
                 RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
                 f"{not_traced}; and {occurrence.symbol.name}= is passed by keyword to some callee.",
@@ -626,6 +660,32 @@ def _check_untraced_calls(
 
 
 _PARAMETERS_THAT_TAKE_KEYWORD_ARGUMENTS_AS_A_DICT = {"kwargs", "kwds", "keywords", "kwarg"}
+
+
+def _calls_another_function(
+    context: AnalyzedWorkspace, keyword_occurrence: Occurrence, function: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
+) -> bool:
+    """The call is of a function of another name, and this function is only ever called by its own name."""
+    if isinstance(function, ast.Lambda) or function.name.startswith("__") or function.decorator_list:
+        return False
+    file = context.file(keyword_occurrence.file)
+    call = context.parents.of(file, keyword_occurrence.node)
+    if not isinstance(call, ast.Call) or function.name == getattr(call.func, "id", getattr(call.func, "attr", function.name)):
+        return False
+    for other in context.workspace.files.values():
+        for node in ast.walk(other.tree):
+            if isinstance(node, (ast.Name, ast.Attribute)) and function.name in (getattr(node, "id", None), getattr(node, "attr", None)):
+                parent = context.parents.of(other, node)
+                if not (isinstance(parent, ast.Call) and parent.func is node):
+                    return False
+            elif isinstance(node, ast.alias) and node.name.rpartition(".")[2] == function.name and node.asname is not None:
+                return False
+            elif isinstance(node, ast.Constant) and node.value == function.name:
+                return False
+            elif isinstance(node, ast.Call) and getattr(node.func, "id", None) == "getattr" and len(node.args) > 1:
+                if not isinstance(node.args[1], ast.Constant):
+                    return False
+    return True
 
 
 def _library_may_unpack_a_dict_into_a_call(
@@ -712,6 +772,8 @@ def _all_calls_of_function_if_known(
         location = _location_of(bindings, occurrence)
         if occurrence.alternatives:
             return why("a class body may look its name up", location)
+        if bindings.global_may_be_rebound_elsewhere(occurrence.symbol):
+            return why("a name that imports it may be rebound from elsewhere", location)
         if occurrence.role is OccurrenceRole.IMPORT_SOURCE_NAME:
             for partner in _same_span_partners_or_alias_binding(context, occurrence):
                 if bindings.origin_of(partner.symbol) != function_symbol:

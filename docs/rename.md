@@ -11,10 +11,23 @@ After renaming, the tool re-parses the result, compiles it, and re-binds every n
 - `from m import x` without `as` binds the name `x` in the importing module to `m.x`; they are one name, so renaming either renames both, in every importer (and through re-exports).
   With `as`, the two are separate: the cursor on `x` in `from m import x as y` renames `m.x` and keeps `y`; the cursor on `y` renames only `y`.
 - `m.x` where `m` is a workspace module is a reference to the module-level name `x` of `m`.
+  So is `package.m.x`, however the package got its attribute `m`: from `from . import m` in its `__init__`, or because some file imports the submodule.
 - A keyword argument `f(x=1)` is renamed with the parameter when the callee is provably the function (see below).
 - The strings of `__all__` that name a renamed module-level name are updated, when `__all__` is a list or tuple of string literals that is changed only with `=`, `+=`, `.append`, or `.extend`; otherwise the rename is refused.
 - The [dynamic access options](#dynamic-access-options) rename even when code may use the name by its spelling.
 - Other strings, comments, and docstrings are not changed; a string equal to the old name gives the warning `string-matches-name`.
+
+## Names that are also builtins
+
+Python looks a name up in `builtins` when the module has no global of that name at that moment.
+So a rename from or to the name of a builtin changes what a read finds while the global is unbound.
+Where the old or the new name may be a builtin, a global is renamed only when, in each file that binds it, all of this holds, and otherwise refused with `binding-would-change`:
+
+- a statement directly in the module binds it unconditionally, and nothing before that statement, or in its own right side, may run a read of it;
+- no import before that statement is part of an import cycle with the file;
+- nothing deletes it, also not the end of an `except ... as` clause or code in another module.
+
+A name may be a builtin when Python defines it, or when the workspace may add it: `builtins.name = ...`, `setattr` on `builtins`, `builtins.__dict__`, `mock.patch("builtins.name")`, or `gettext.install`.
 
 ## Dynamic access options
 
@@ -79,7 +92,11 @@ For other parameters:
 
 - if the function is an undecorated `def` that is bound once and used only as the callee of calls (including through imports), every call is known: keyword arguments are renamed, and a call that uses `**` unpacking refuses the rename;
 - a function whose module-level name may be rebound from elsewhere (`lib.f = ...`, `setattr(lib, ...)`, `globals()[...] = ...`) counts as an untraced callee;
-- otherwise (methods, lambdas, decorated functions, functions used as values) the calls cannot be traced, and the rename is allowed only when no call anywhere in the workspace passes a keyword with that name to an unknown callee and no call uses `**` unpacking; a `**` call whose callee is an unshadowed builtin does not count.
+- otherwise (methods, lambdas, decorated functions, functions used as values) the calls cannot be traced, and the rename is allowed only when no call anywhere in the workspace passes a keyword with the old or the new name to an unknown callee and no call uses `**` unpacking; a `**` call whose callee is an unshadowed builtin does not count.
+
+Passing the new name raises `TypeError` now and would not after the rename.
+That is ignored for a call by another name when the workspace uses the function only by calling it by its own name.
+A parameter that is passed by keyword is also refused when a string such as `mock.patch("lib.function")` may replace the function for that call.
 
 The refusal says which use made the calls untraceable.
 With `allowKwargsAccess`, a `**` call does not refuse the rename: each one gets the warning `dynamic-access`, and the program can fail if it does pass the old name.
@@ -118,6 +135,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - A new name that is not an identifier, is a keyword, or is not NFKC-normalized (`invalid-identifier`).
   Soft keywords (`match`, `case`, `type`, `_`) are accepted when the result still parses and binds the same.
 - Dunder names, and names that unittest or pytest look up in a workspace that uses them (`runtime-protocol-name`), and private names that start with two underscores, which Python mangles (`private-name`), as the old or the new name.
+- A module that other code replaces, as in `pkg.lib = fake`, `setattr(pkg, "lib", fake)`, and `mock.patch("user.lib")` (`dynamic-access-possible`).
 - A collision or capture (`binding-would-change`), including a class-body name that is looked up in the class first and then globally.
 - A `compile(...)` that is a whole statement is ignored, because its code object is dropped and can never run.
 - Code that may use the name by its spelling (`dynamic-access-possible`): `eval`, `exec`, and `compile` in the name's scope, `locals()` and `vars()` in the same scope, `globals()` and `from m import *`, `sys.modules` for module-level names, `importlib.import_module` and `__import__` where they [may reach the name](limitations.md#module-objects-from-strings), `getattr`, `setattr`, `hasattr`, and `delattr` with the old name as a string, and `module.__dict__`.

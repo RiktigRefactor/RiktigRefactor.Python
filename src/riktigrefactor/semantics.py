@@ -302,7 +302,18 @@ class WorkspaceBindings:
             return False
         if symbol in self._rebound_globals:
             return True
-        return "*" in self._modules_with_unknown_rebinding or symbol.module in self._modules_with_unknown_rebinding
+        return self.any_module_may_be_changed() or self.module_object_may_be_changed(symbol.module)
+
+    def global_is_set_by_name_elsewhere(self, module_key: str, name: str) -> bool:
+        """`module.name = ...` or `del module.name`, also for a name that the module itself does not bind."""
+        kinds = (SymbolKind.BINDING, SymbolKind.UNRESOLVED_NAME)
+        return any(Symbol(kind, module_key, (), name) in self._rebound_globals for kind in kinds)
+
+    def module_object_may_be_changed(self, module_key: str) -> bool:
+        return module_key in self._modules_with_unknown_rebinding
+
+    def any_module_may_be_changed(self) -> bool:
+        return "*" in self._modules_with_unknown_rebinding
 
     def is_alias(self, symbol: Symbol) -> bool:
         return symbol in self._alias_of
@@ -787,9 +798,11 @@ class _FileScopeWalker(ast.NodeVisitor):
 class _FileResolver:
     """Resolves the names of one file to symbols using the scope rules of the Language Reference."""
 
-    def __init__(self, file: SourceFile, walker: _FileScopeWalker) -> None:
+    def __init__(self, file: SourceFile, walker: _FileScopeWalker, submodules: frozenset[str]) -> None:
         self.file = file
         self.walker = walker
+        self.submodules = submodules
+        """When the file is a package: importing a submodule binds its name as a global of the package."""
         self.module_level_names: set[str] = set(walker.root.bound_names)
         for scope in walker.scopes:
             self.module_level_names |= scope.explicitly_global & scope.bound_names
@@ -800,6 +813,8 @@ class _FileResolver:
     def global_symbol(self, name: str) -> Symbol:
         if name in self.module_level_names or name in _MODULE_IMPLICIT_NAMES:
             return Symbol(SymbolKind.BINDING, self.file.module_key, (), name)
+        if name in self.submodules:
+            return Symbol(SymbolKind.MODULE, f"{self.file.module_name}.{name}", (), "")
         if hasattr(builtins, name):
             return Symbol(SymbolKind.BUILTIN, "", (), name)
         return Symbol(SymbolKind.UNRESOLVED_NAME, self.file.module_key, (), name)
@@ -892,7 +907,7 @@ class _WorkspaceAnalyzer:
             walker = _FileScopeWalker(file)
             walker.walk()
             self.walkers[file.path] = walker
-            self.resolvers[file.path] = _FileResolver(file, walker)
+            self.resolvers[file.path] = _FileResolver(file, walker, self._submodules_of(file))
         occurrences: dict[str, list[Occurrence]] = {path: [] for path in self.walkers}
         deferred: dict[str, list[_Pending]] = {path: [] for path in self.walkers}
         for path, walker in self.walkers.items():
@@ -942,6 +957,13 @@ class _WorkspaceAnalyzer:
             frozenset(self.rebound_globals),
             frozenset(self.modules_with_unknown_rebinding),
         )
+
+    def _submodules_of(self, file: SourceFile) -> frozenset[str]:
+        if file.module_name is None or self.workspace.modules.get(file.module_name) is not file:
+            return frozenset()
+        prefix = f"{file.module_name}."
+        below = (name.removeprefix(prefix) for name in self.known_module_names if name.startswith(prefix))
+        return frozenset(name for name in below if "." not in name)
 
     def _occurrence(
         self, path: str, pending: _Pending, symbol: Symbol, alternatives: tuple[Symbol, ...]
@@ -1015,18 +1037,25 @@ class _WorkspaceAnalyzer:
             return Symbol(SymbolKind.UNRESOLVED_NAME, module, (), name)
         return Symbol(SymbolKind.EXTERNAL, module, (), name)
 
+    def _imported_member(self, importing_path: str, module: str, name: str) -> Symbol:
+        """`from . import lib` in a package binds the package's global `lib` to the submodule, not to itself."""
+        own_module = self.workspace.files[importing_path].module_name
+        if module == own_module and name in self.resolvers[importing_path].submodules:
+            return Symbol(SymbolKind.MODULE, f"{module}.{name}", (), "")
+        return self.member_of_module(module, name)
+
     def _compute_aliases(self) -> None:
-        specs_by_symbol: dict[Symbol, list[_ImportAliasSpec]] = {}
+        specs_by_symbol: dict[Symbol, list[tuple[str, _ImportAliasSpec]]] = {}
         for path, walker in self.walkers.items():
             resolver = self.resolvers[path]
             for spec in walker.import_aliases:
                 symbol = resolver.resolve_binding(spec.pending.scope, spec.pending.name)
-                specs_by_symbol.setdefault(symbol, []).append(spec)
+                specs_by_symbol.setdefault(symbol, []).append((path, spec))
         for symbol, specs in specs_by_symbol.items():
             bindings = self.binding_occurrences.get(symbol, [])
             if len(bindings) != len(specs):
                 continue
-            targets = {self._alias_target(spec) for spec in specs}
+            targets = {self._alias_target(path, spec) for path, spec in specs}
             if len(targets) == 1:
                 self.alias_of[symbol] = targets.pop()
 
@@ -1073,6 +1102,9 @@ class _WorkspaceAnalyzer:
             member = self.member_of_module(module, node.attr)
             if member.kind is SymbolKind.BINDING:
                 self.rebound_globals.add(member)
+            elif module in self.workspace.modules:
+                key = self.workspace.modules[module].module_key
+                self.rebound_globals.add(Symbol(SymbolKind.UNRESOLVED_NAME, key, (), node.attr))
         if node.attr in _NAMESPACE_REACHING_ATTRIBUTES:
             if module is not None and node.attr in ("__dict__", "__globals__"):
                 self.modules_with_unknown_rebinding.add(module)
@@ -1110,15 +1142,15 @@ class _WorkspaceAnalyzer:
         if origin.kind is SymbolKind.EXTERNAL and origin.module == "importlib" and origin.name == "import_module":
             self.modules_with_unknown_rebinding.add("*")
 
-    def _alias_target(self, spec: _ImportAliasSpec) -> Symbol:
+    def _alias_target(self, path: str, spec: _ImportAliasSpec) -> Symbol:
         if spec.member is None:
             return self.module_symbol(spec.module)
-        return self.member_of_module(spec.module, spec.member)
+        return self._imported_member(path, spec.module, spec.member)
 
     def _resolve_deferred(self, path: str, pending: _Pending) -> Occurrence:
         if pending.resolution == "import-source":
             module, name = pending.detail
-            return self._occurrence(path, pending, self.member_of_module(module, name), ())
+            return self._occurrence(path, pending, self._imported_member(path, module, name), ())
         if pending.resolution == "attribute":
             return self._occurrence(path, pending, self._attribute_symbol(path, pending), ())
         return self._occurrence(path, pending, self._keyword_symbol(path, pending), ())
@@ -1159,7 +1191,7 @@ class _WorkspaceAnalyzer:
         definitions = self.binding_occurrences.get(origin, [])
         if len(definitions) != 1 or definitions[0].role is not OccurrenceRole.DEFINITION:
             return unknown
-        if self._global_may_be_rebound(origin):
+        if self._global_may_be_rebound(origin) or self._global_may_be_rebound(callee_symbol):
             return unknown
         function = definitions[0].node
         if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)) or function.decorator_list:

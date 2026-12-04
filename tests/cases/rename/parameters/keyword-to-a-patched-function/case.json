@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "spec": [
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "The keyword goes to the replacement, whose parameter keeps its name."
+}

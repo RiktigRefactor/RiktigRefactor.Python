@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "refuse": "binding-would-change",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names",
+    "Python §5.4 Loading"
+  ],
+  "notes": "The other module of the cycle runs f before the global is bound."
+}

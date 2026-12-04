@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "spec": [
+    "Python §5.4.2 Submodules",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "The call through the package is a call of the function."
+}

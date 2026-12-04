@@ -88,6 +88,8 @@ def find_dynamic_access(
         yield access, f"the frame or namespace access .{node.attr} in {file.path}", file.location_of_node(node)
     if global_symbols:
         yield from _find_name_strings_given_to_the_runtime(context, global_symbols, new_name)
+        for description, location in _find_replacements_of_module(context, global_modules):
+            yield DynamicAccess.IMPORT_MODULE, description, location
         for occurrence in sys_modules_reads(context):
             file = context.file(occurrence.file)
             location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
@@ -126,6 +128,7 @@ def find_module_objects_used_as_values(
     """
     if not any(_is_spelled_outside_the_binding_model_and_dunder_all(context, name) for name in sorted(names)):
         return
+    yield from _star_imports_binding_one_of(context, modules)
     for occurrence in context.bindings.occurrences:
         origin = context.bindings.origin_of(occurrence.symbol)
         file = context.file(occurrence.file)
@@ -148,6 +151,64 @@ def find_module_objects_used_as_values(
                     yield f"the module {occurrence.source_name} as an attribute of a class in {file.path}", location
                     continue
                 yield f"{occurrence.source_name} in {file.path}, which is not always the same module,", location
+
+
+def _find_replacements_of_module(context: AnalyzedWorkspace, modules: set[str]) -> Iterator[tuple[str, Location]]:
+    """`pkg.lib = fake`, `setattr(pkg, "lib", fake)`, or `patch("pkg.lib")`: `pkg.lib.name` may then be of another object."""
+    bindings = context.bindings
+    for occurrence in bindings.occurrences:
+        if occurrence.role not in (OccurrenceRole.ATTRIBUTE_WRITE, OccurrenceRole.ATTRIBUTE_DELETE):
+            continue
+        if _is_module_or_its_package(bindings.origin_of(occurrence.symbol), modules):
+            location = context.file(occurrence.file).location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+            yield f"an assignment of {occurrence.source_name} in {occurrence.file}, which replaces a module,", location
+    for file in context.workspace.files.values():
+        module = bindings.module_of_file(file.path)
+        for call in ast.walk(file.tree):
+            if not isinstance(call, ast.Call) or not call.args:
+                continue
+            function = getattr(call.func, "id", getattr(call.func, "attr", None))
+            if function not in _FUNCTIONS_REPLACING_AN_ATTRIBUTE:
+                continue
+            first = call.args[0]
+            replaced: Symbol | None = None
+            if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                replaced = _symbol_at_dotted_path(context, first.value)
+            elif len(call.args) > 1 and isinstance(call.args[1], ast.Constant) and isinstance(call.args[1].value, str):
+                for occurrence in module.occurrences_of_node(first):
+                    origin = bindings.origin_of(occurrence.symbol)
+                    if origin.kind is SymbolKind.MODULE:
+                        replaced = _symbol_at_dotted_path(context, f"{origin.module}.{call.args[1].value}")
+            if replaced is not None and _is_module_or_its_package(bindings.origin_of(replaced), modules):
+                yield f"a use of {function} in {file.path}, which replaces a module,", file.location_of_node(call)
+
+
+_FUNCTIONS_REPLACING_AN_ATTRIBUTE = {"delattr", "object", "patch", "setattr"}
+
+
+def _symbol_at_dotted_path(context: AnalyzedWorkspace, path: str) -> Symbol | None:
+    """The module, or the global of a module, that `package.module.name` is."""
+    module_name, _, name = path.rpartition(".")
+    file = context.workspace.modules.get(module_name)
+    if file is not None and name in context.bindings.modules[file.module_key].module_level_names:
+        return Symbol(SymbolKind.BINDING, file.module_key, (), name)
+    if module_name and (path in context.workspace.modules or any(m.startswith(f"{path}.") for m in context.workspace.modules)):
+        return Symbol(SymbolKind.MODULE, path, (), "")
+    return None
+
+
+def _star_imports_binding_one_of(context: AnalyzedWorkspace, modules: set[str]) -> Iterator[tuple[str, Location]]:
+    """`from pkg import *` where a global of `pkg` is the module, which the importing file then has by that name."""
+    for use in context.bindings.dynamic_name_uses():
+        imported = context.workspace.modules.get(use.detail) if use.kind == "star-import" else None
+        if imported is None:
+            continue
+        names = context.bindings.modules[imported.module_key].module_level_names
+        bound = [context.bindings.origin_of(Symbol(SymbolKind.BINDING, imported.module_key, (), name)) for name in names]
+        bound += [Symbol(SymbolKind.MODULE, m, (), "") for m in modules if m.startswith(f"{use.detail}.")]
+        if any(_is_module_or_its_package(origin, modules) for origin in bound):
+            location = context.file(use.file).location_of_offsets(use.start_offset, use.end_offset)
+            yield f"a `from {use.detail} import *` in {use.file}, which may bind the module,", location
 
 
 def _is_spelled_outside_the_binding_model_and_dunder_all(context: AnalyzedWorkspace, name: str) -> bool:
