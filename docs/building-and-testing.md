@@ -55,6 +55,13 @@ Following the [specification's citation table](https://github.com/RiktigRefactor
 For a feature that has no section of its own, such as a PEP that the reference describes only in passing, write `Python feature: <name>`, for example `Python feature: PEP 695 type parameter scopes`.
 The runner rejects any other form.
 
+## Enumeration
+
+`tests/test_enumeration.py` tries Extract IIFE on every expression and every run of up to three statements of the programs in `tests/enumeration/`, and Rename on every name, and checks that each result that is not refused prints the same.
+A normal run tries a sample, chosen with a fixed seed, which takes less than a minute.
+Run it with `RIKTIG_ENUMERATE_ALL=1` to try everything, which takes a few minutes; do that after changing one of these refactorings.
+A new program is one file, or a directory with a `main.py`; it should combine features, depend on the order of what it does, and print a lot.
+
 ## Katas
 
 A kata, under `tests/katas/<kata>/`, is a chain of refactorings: an `input/` program and `steps/<name>/`, run in name order.
