@@ -40,7 +40,8 @@ def step(a, b):
 - The parameters are the variables of enclosing functions that the selection reads, in order of first appearance: locals, parameters, variables of enclosing functions, comprehension variables, and (in a class body) class-level names, because a lambda or nested function cannot see them.
 - Module globals and builtins are not passed, because Python looks them up by name; a local that shadows one is a local, so it is passed.
 - For statements, a variable the selection assigns is returned and assigned back when the rest of the function can read it: anything read after the selection, in a loop that contains the selection, or by a function defined in the function.
-  A variable that is only assigned and never read again stays inside.
+  That includes a variable that only the selection reads, when a loop around it repeats it and it may read what an earlier iteration assigned, as in `total += x; last = total`.
+  A variable that is only assigned, or always assigned before it is read, stays inside.
 - A variable that the selection assigns only on some paths is also passed in, so that it keeps its old value on the others.
 - Statements at the top level of a module return and re-assign every variable they bind, even one that nothing else reads, because module variables are attributes of the module that other code can see (`getattr`, `vars`, star imports, code outside the workspace).
   They are supported when no function or other module uses such a variable, unless the statements only copy constants and names into plain names, which cannot run other code.
@@ -112,6 +113,8 @@ The codes are in [refusal-codes.md](../refusal-codes.md). The selection is refus
 - statements assign a variable that the rest of the function reads, inside a `try` body (with an except or finally clause), an except or else clause of a `try` that has a finally clause, or a `with` body, and an exception could leave the selection after an assignment.
   That cannot happen when the first statement that assigns such a variable is the last statement and its assignment is the final step: a single `name = value`, `a, b = value`, `name += value`, or a one-name import, with no `:=` in it;
 - a function created in the selection uses a variable that changes after it was copied (a variable assigned more than once, assigned after the selection or in a loop that holds it, deleted anywhere, or bound by `except ... as`, which unbinds it at the end of the clause); a function outside the selection uses a variable that the selection assigns and the selection could run code (not when it only copies constants and names into plain names); or a nested function assigns a variable the selection uses;
+- a loop or comprehension around the selection repeats it, and a function, generator expression, or method created in it uses a variable that it assigns: every iteration shares that variable, and each call of the generated function would have its own.
+  A generator expression that is an argument of a builtin that uses it up at once (`sum`, `any`, `all`, `min`, `max`, `sorted`, `list`, `tuple`, `set`, `frozenset`, `dict`, `next`), and a `key` function of one of them, are fine;
 - an `except ... as name` clause in the statements unbinds a variable that would be returned;
 - statements define a function or class that the rest of the function uses (at module level, any), or are at module level and contain an annotated assignment (`x: int = 1` records `__annotations__`), or a lazy or `from __future__` import, or only their annotation `x: int` makes `x` a local variable;
 - the statements are an `elif` clause;

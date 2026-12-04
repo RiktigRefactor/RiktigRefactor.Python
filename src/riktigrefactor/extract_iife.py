@@ -120,6 +120,9 @@ _DYNAMIC_BUILTINS_IN_FUNCTION = frozenset({"eval", "exec", "locals", "vars", "di
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _COMPREHENSION_NODES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 _CLOSURE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.GeneratorExp)
+_BUILTINS_THAT_USE_UP_A_FUNCTION = frozenset(
+    {"all", "any", "dict", "frozenset", "list", "max", "min", "next", "set", "sorted", "sum", "tuple"}
+)
 _LOOP_NODES = (ast.For, ast.AsyncFor, ast.While)
 _TRY_LIKE_NODES = tuple(getattr(ast, name) for name in ("Try", "TryStar", "With", "AsyncWith") if hasattr(ast, name))
 _OPAQUE_STRING_NODES = tuple(
@@ -442,16 +445,16 @@ class _Flow:
 
     def statement(self, statement: ast.stmt, state: State) -> State:
         if isinstance(statement, ast.If):
-            self.reads([statement.test], state)
-            return _meet(self.block(statement.body, state), self.block(statement.orelse, state))
+            if_true, if_false = self.condition(statement.test, state)
+            return _meet(self.block(statement.body, if_true), self.block(statement.orelse, if_false))
         if isinstance(statement, ast.While):
-            again = self._at_start_of_any_iteration(statement, state)
-            self.reads([statement.test], again)
-            return self._loop(statement, state, again)
+            if_true, if_false = self.condition(statement.test, self._at_start_of_any_iteration(statement, state))
+            return self._loop(statement, if_false, if_true)
         if isinstance(statement, (ast.For, ast.AsyncFor)):
-            self.reads([statement.iter, statement.target], state)
+            state = self.expression(statement.iter, state)
+            self.reads([statement.target], state)
             again = self._at_start_of_any_iteration(statement, state)
-            return self._loop(statement, state, self._union(again, self.target_symbols(statement.target)))
+            return self._loop(statement, again, self._union(again, self.target_symbols(statement.target)))
         if isinstance(statement, (ast.With, ast.AsyncWith)):
             targets: set[Symbol] = set()
             for item in statement.items:
@@ -466,8 +469,79 @@ class _Flow:
             return self._try(statement, state)
         if hasattr(ast, "Match") and isinstance(statement, ast.Match):
             return self._match(statement, state)
+        return self._simple(statement, self._expressions_of(statement, state))
+
+    def _expressions_of(self, statement: ast.stmt, state: State) -> State:
+        """The state after the statement evaluated its expressions, before it binds its targets."""
+        if isinstance(statement, ast.Assign):
+            for node in [statement.value, *statement.targets]:
+                state = self.expression(node, state)
+            return state
+        if isinstance(statement, (ast.AugAssign, ast.Expr, ast.Return, ast.Raise)):
+            return self._in_order(ast.iter_child_nodes(statement), state)
+        if isinstance(statement, ast.Assert):
+            self.expression(statement.msg, self.condition(statement.test, state)[1])
+            return state  # python -O leaves the statement out
         self.reads([statement], state)
-        return self._simple(statement, state)
+        return state
+
+    def _in_order(self, nodes: Iterable[ast.AST | None], state: State) -> State:
+        for node in nodes:
+            state = self.expression(node, state)
+        return state
+
+    def expression(self, node: ast.AST | None, state: State) -> State:
+        """The state after the expression, which can assign variables with `:=`."""
+        if node is None or state is None:
+            return state
+        if isinstance(node, ast.Name):
+            self.reads([node], state)
+            return state
+        if isinstance(node, ast.NamedExpr):
+            return self._union(self.expression(node.value, state), self.target_symbols(node.target))
+        if isinstance(node, ast.BoolOp):
+            return _meet(*self.condition(node, state))
+        if isinstance(node, ast.IfExp):
+            if_true, if_false = self.condition(node.test, state)
+            return _meet(self.expression(node.body, if_true), self.expression(node.orelse, if_false))
+        if isinstance(node, ast.Compare):
+            after = self._in_order([node.left, node.comparators[0]], state)
+            self._in_order(node.comparators[1:], after)  # the later operands may be skipped
+            return after
+        if isinstance(node, ast.Dict):
+            return self._in_order([item for pair in zip(node.keys, node.values) for item in pair], state)
+        if isinstance(node, ast.Lambda):
+            state = self._in_order([*node.args.defaults, *node.args.kw_defaults], state)
+            self.reads([node.body], state)
+            return state
+        if isinstance(node, _COMPREHENSION_NODES):
+            after = self.expression(node.generators[0].iter, state)
+            inner = after
+            for index, generator in enumerate(node.generators):
+                if index > 0:
+                    inner = self.expression(generator.iter, inner)
+                self.reads([generator.target], inner)
+                for test in generator.ifs:
+                    inner = self.condition(test, inner)[0]
+            self._in_order([getattr(node, name, None) for name in ("key", "elt", "value")], inner)
+            return after
+        return self._in_order(ast.iter_child_nodes(node), state)
+
+    def condition(self, node: ast.expr, state: State) -> tuple[State, State]:
+        """The states after the expression was true, and after it was false."""
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            if_true, if_false = self.condition(node.operand, state)
+            return if_false, if_true
+        if isinstance(node, ast.BoolOp):
+            decides_at = 1 if isinstance(node.op, ast.And) else 0
+            decided: list[State] = []
+            for operand in node.values:
+                outcomes = self.condition(operand, state)
+                decided.append(outcomes[decides_at])
+                state = outcomes[1 - decides_at]
+            return (state, _meet(*decided)) if decides_at == 1 else (_meet(*decided), state)
+        after = self.expression(node, state)
+        return after, after
 
     def targets_bound_before_anything_is_suppressed(self, statement: ast.With | ast.AsyncWith) -> set[Symbol]:
         """The first context manager can suppress what later items, and unpacking into its own target, raise."""
@@ -478,13 +552,12 @@ class _Flow:
         """What an earlier iteration deleted may still be unbound."""
         return None if state is None else state - self.deleted_in(loop.body)
 
-    def _loop(self, statement, state: State, body_state: State) -> State:
+    def _loop(self, statement, state_at_end: State, body_state: State) -> State:
         self.break_states.append([])
         self.block(statement.body, body_state)
         states_at_break = self.break_states.pop()
         deleted = self.deleted_in(statement.body)
-        after = None if state is None else state - deleted
-        else_end = self.block(statement.orelse, after)
+        else_end = self.block(statement.orelse, state_at_end)
         if _has_break(statement.body):
             return _meet(else_end, *[None if at_break is None else at_break - deleted for at_break in states_at_break])
         return else_end
@@ -530,17 +603,20 @@ class _Flow:
         return after_try
 
     def _match(self, statement, state: State) -> State:
-        self.reads([statement.subject], state)
+        state = self.expression(statement.subject, state)
         ends: list[State] = []
         exhaustive = False
         for case in statement.cases:
-            self.reads([case.pattern, case.guard], state)
+            self.reads([case.pattern], state)
             captures = {
                 o.symbol
                 for o in self.index.within(*self._span(case.pattern))
                 if o.role is OccurrenceRole.MATCH_CAPTURE and self.owned(o)
             }
-            ends.append(self.block(case.body, self._union(state, captures)))
+            matched = self._union(state, captures)
+            if case.guard is not None:
+                matched = self.condition(case.guard, matched)[0]
+            ends.append(self.block(case.body, matched))
             if isinstance(case.pattern, ast.MatchAs) and case.pattern.pattern is None and case.guard is None:
                 exhaustive = True
         if not exhaustive:
@@ -608,6 +684,7 @@ class Extraction:
         self.index = OccurrenceIndex(self.module.occurrences)
         self.scope_by_path: dict[tuple, Scope] = {scope.path: scope for scope in self.module.scopes}
         self.state_cache: dict[int, State] = {}
+        self.exposed_cache: dict[tuple, dict[Symbol, int]] = {}
 
     # ---- helpers ----
 
@@ -929,6 +1006,90 @@ class Extraction:
 
     # ---- variables crossing the boundary ----
 
+    def is_repeated_in(self, owner: Scope) -> bool:
+        """Whether one run of the owner's code can run the selection more than once."""
+        child: ast.AST = self.selection.anchor
+        node = self.parents.get(id(child))
+        while node is not None and child is not owner.node:
+            if isinstance(node, _LOOP_NODES):
+                if child is not getattr(node, "iter", None) and not any(child is statement for statement in node.orelse):
+                    return True
+            elif isinstance(node, _COMPREHENSION_NODES) and child is not node.generators[0]:
+                return True
+            elif isinstance(node, ast.comprehension) and child is not node.iter:
+                return True
+            child = node
+            node = self.parents.get(id(node))
+        return False
+
+    def is_shared_by_iterations(self, symbol: Symbol) -> bool:
+        """Whether the selection assigns a variable that it uses again when a loop around it repeats it."""
+        owner = self.scope_by_path.get(symbol.scope)
+        return (
+            owner is not None
+            and symbol.module == self.file.module_key
+            and self.is_repeated_in(owner)
+            and any(o.symbol == symbol and o.role in _WRITE_ROLES for o in self.index.within(self.start, self.end))
+        )
+
+    def is_carried_by_a_loop(self, symbol: Symbol) -> bool:
+        """Whether the selection may read what it assigned to the variable in an earlier iteration of a loop around it."""
+        return self.is_shared_by_iterations(symbol) and symbol in self.read_before_assigned(symbol.scope)
+
+    def read_before_assigned(self, owner_path: tuple) -> dict[Symbol, int]:
+        """The variables of the scope that the selection may read before it assigns them."""
+        if owner_path not in self.exposed_cache:
+            flow = _Flow(self.file, self.module, self.index, owner_path)
+            if self.is_statements:
+                flow.block(self.selection.statements, frozenset())
+            else:
+                flow.expression(self.selection.expression, frozenset())
+            self.exposed_cache[owner_path] = flow.exposed
+        return self.exposed_cache[owner_path]
+
+    def check_closures_share_the_variables_of_all_iterations(self) -> None:
+        """A function made in a loop sees what later iterations assign; as a local function's variable, each run has its own."""
+        for occurrence in self.index.within(self.start, self.end):
+            symbol = occurrence.symbol
+            if occurrence.role not in _READ_ROLES and occurrence.role not in _WRITE_ROLES:
+                continue
+            if symbol.kind is not SymbolKind.BINDING or not symbol.scope or len(symbol.scope) > len(self.scope.path):
+                continue
+            if not self.may_outlive_the_iteration(occurrence.scope) or not self.is_shared_by_iterations(symbol):
+                continue
+            raise self.refuse(
+                Codes.CLOSURE_CAPTURES_VARIABLE,
+                f"A function created in the selection uses {occurrence.source_name}, which the selection assigns again in the "
+                "next iteration of the loop around it; a local function would have a new variable each time.",
+            )
+
+    def may_outlive_the_iteration(self, occurrence_scope: Scope) -> bool:
+        """Whether the code is in a function that the selection creates, other than one that a builtin uses up at once."""
+        scope: Scope | None = occurrence_scope
+        while scope is not None and scope not in (self.scope, *self.scope.enclosing_scopes()):
+            if scope.kind is ScopeKind.ANNOTATION:
+                return True
+            if isinstance(scope.node, _CLOSURE_NODES) and not self.is_used_up_at_once(scope.node):
+                return True
+            scope = scope.parent
+        return False
+
+    def is_used_up_at_once(self, node: ast.AST) -> bool:
+        """An argument of a builtin that keeps no reference to it."""
+        parent = self.parents.get(id(node))
+        if isinstance(parent, ast.keyword):
+            if parent.arg != "key":
+                return False
+            parent = self.parents.get(id(parent))
+        elif not isinstance(node, ast.GeneratorExp):
+            return False
+        if not isinstance(parent, ast.Call) or node is parent.func or not isinstance(parent.func, ast.Name):
+            return False
+        return any(
+            o.symbol.kind is SymbolKind.BUILTIN and o.symbol.name in _BUILTINS_THAT_USE_UP_A_FUNCTION
+            for o in self.module.occurrences_of_node(parent.func)
+        )
+
     def crossing(self, symbol: Symbol) -> bool:
         return any(not self.inside(o.start_offset) for o in self.bindings.occurrences_of(symbol))
 
@@ -962,7 +1123,8 @@ class Extraction:
                 if self.is_ephemeral_module_name(symbol):
                     continue
             is_attribute = module_global or self.scope.kind is ScopeKind.CLASS
-            if not self.crossing(symbol) and not (is_attribute and occurrence.role in _WRITE_ROLES):
+            is_used_again = self.crossing(symbol) or self.is_carried_by_a_loop(symbol)
+            if not is_used_again and not ((is_attribute or owner_path != scope_path) and occurrence.role in _WRITE_ROLES):
                 continue
             owner = self.scope_by_path.get(owner_path)
             if owner is None or not self._owner_supported(owner):
@@ -1071,6 +1233,8 @@ class Extraction:
     # ---- the plan ----
 
     def live_after(self, symbol: Symbol) -> bool:
+        if self.is_carried_by_a_loop(symbol):
+            return True
         owner = self.scope_by_path[symbol.scope]
         for occurrence in self.bindings.occurrences_of(symbol):
             if self.inside(occurrence.start_offset) or occurrence.role not in _READ_ROLES:
@@ -1128,6 +1292,7 @@ class Extraction:
                         Codes.CLOSURE_CAPTURES_VARIABLE,
                         f"A function created in the selection uses {occurrence.source_name}, which changes, so a copy could go stale.",
                     )
+        self.check_closures_share_the_variables_of_all_iterations()
         plan = _Plan()
         exposed: set[Symbol] = set()
         must_assign: frozenset[Symbol] = frozenset()
