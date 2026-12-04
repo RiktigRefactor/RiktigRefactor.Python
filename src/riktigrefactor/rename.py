@@ -19,6 +19,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
+from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access, suggestion_to_allow
 from riktigrefactor.module_import_effects import imports_that_may_reach_by_another_module_name
 from riktigrefactor.instance_attributes import (
@@ -131,6 +132,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
         return RenamePlan((), {}, ())
 
     _refuse_ambiguous_class_lookups(context, symbols)
+    _refuse_lookups_by_a_metaclass(context, occurrences)
     _refuse_falling_back_to_a_builtin(context, symbols, new_name)
     allowed = request.allowed_dynamic_accesses
     _refuse_dynamic_access(context, symbols, new_name, allowed)
@@ -350,6 +352,17 @@ def _check_old_names(context: AnalyzedWorkspace, occurrences: list[Occurrence]) 
 
 
 # ---- class bodies ------------------------------------------------------------------------------------------
+
+
+def _refuse_lookups_by_a_metaclass(context: AnalyzedWorkspace, occurrences: list[Occurrence]) -> None:
+    where = lookup_in_a_class_that_may_not_be_plain(context, occurrences)
+    if where is not None:
+        raise _refuse(
+            RenameRefusalCodes.BINDING_WOULD_CHANGE,
+            "This class body looks the name up, and the metaclass of the class may have __prepare__, which can answer a name "
+            "by its spelling.",
+            where,
+        )
 
 
 def _refuse_ambiguous_class_lookups(context: AnalyzedWorkspace, symbols: set[Symbol]) -> None:

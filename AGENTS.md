@@ -25,6 +25,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
   A new Python version's syntax goes here only after a reason is found.
 - `docs/hazards.md` answers every hazard of the specification for the refactorings that are not experimental.
 - `dynamic_access.py`: finding code that may use a name by its spelling; `names_in_strings.py`: paths and code in strings; `names_of_test_frameworks.py`: names that unittest and pytest look up.
+- `class_namespaces.py`: whether a class body looks names up in a plain dict, or a metaclass may answer them.
 - `module_window.py`: which code may use a name before the statement that defines it.
 - `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin; `resources_freed_with_variables.py`: standard-library objects that clean up when they are freed.
 - `source_statements.py`: where statements are in source text.

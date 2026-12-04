@@ -137,6 +137,9 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - Dunder names, and names that unittest or pytest look up in a workspace that uses them (`runtime-protocol-name`), and private names that start with two underscores, which Python mangles (`private-name`), as the old or the new name.
 - A module that other code replaces, as in `pkg.lib = fake`, `setattr(pkg, "lib", fake)`, and `mock.patch("user.lib")` (`dynamic-access-possible`).
 - A collision or capture (`binding-would-change`), including a class-body name that is looked up in the class first and then globally.
+- A name that a class body looks up, also in a decorator, a default, or an annotation, when the metaclass of the class may have `__prepare__`, whose mapping can answer a name by its spelling (`binding-would-change`).
+  The tool follows bases and metaclasses through the workspace and the standard library, so a class with a base of any other package counts.
+  What a method's own body reads is not affected.
 - A `compile(...)` that is a whole statement is ignored, because its code object is dropped and can never run.
 - Code that may use the name by its spelling (`dynamic-access-possible`): `eval`, `exec`, and `compile` in the name's scope, `locals()` and `vars()` in the same scope, `globals()` and `from m import *`, `sys.modules` for module-level names, `importlib.import_module` and `__import__` where they [may reach the name](limitations.md#module-objects-from-strings), `getattr`, `setattr`, `hasattr`, and `delattr` with the old name as a string, and `module.__dict__`.
 - Source text the program can see (`string-names-symbol`): a name in a template string's interpolation, an `=` field of an f-string that cannot be rewritten, and a string annotation that contains the name.

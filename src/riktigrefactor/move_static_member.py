@@ -13,6 +13,7 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain
 from riktigrefactor.closed_classes import symbol_of_class, why_class_definition_is_not_closed
 from riktigrefactor.convert_to_instance_method import check_dynamic_access
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
@@ -265,6 +266,7 @@ class _Move:
         self._check_strings_naming_the_classes(target_class)
         self._check_uses_have_the_source_class(references)
         self._check_no_star_import_binds_the_classes(references)
+        self._check_no_metaclass_looks_up_the_classes(references)
         if self.is_cross_file:
             self._check_source_module_runs_once(references)
         if self.is_cross_file:
@@ -509,6 +511,21 @@ class _Move:
                         f"This import takes every name of a module, so {name} in {file.path} may become another class.",
                         where,
                     )
+
+    def _check_no_metaclass_looks_up_the_classes(self, references: list[tuple[SourceFile, ast.Name]]) -> None:
+        occurrences = [
+            occurrence
+            for file, receiver in references
+            for occurrence in self.context.bindings.module_of_file(file.path).occurrences_of_node(receiver)
+        ]
+        where = lookup_in_a_class_that_may_not_be_plain(self.context, occurrences)
+        if where is not None:
+            raise self.refuse(
+                MoveStaticMemberCodes.REFERENCE_NOT_MOVABLE,
+                f"This class body would look up {self.target_class_name}, and the metaclass of the class may have __prepare__, "
+                "which can answer a name by its spelling.",
+                where,
+            )
 
     def _import_of_the_source_class(self, file: SourceFile, receivers: list[ast.Name]) -> ast.stmt | None:
         """The import at the top of the module that gives every use its class.
