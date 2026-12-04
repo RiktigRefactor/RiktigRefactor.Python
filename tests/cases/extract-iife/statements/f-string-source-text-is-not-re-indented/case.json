@@ -1,0 +1,6 @@
+{
+  "spec": [
+    "Python §2.7.7 f-strings"
+  ],
+  "naiveShouldFail": true
+}

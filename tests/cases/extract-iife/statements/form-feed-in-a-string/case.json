@@ -1,0 +1,6 @@
+{
+  "spec": [
+    "Python §2.1.2 Physical lines"
+  ],
+  "naiveShouldFail": true
+}

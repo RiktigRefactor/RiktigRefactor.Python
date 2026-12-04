@@ -1,0 +1,6 @@
+{
+  "refuse": "possibly-unbound-variable",
+  "spec": [
+    "Python §8.4.1 except clause"
+  ]
+}

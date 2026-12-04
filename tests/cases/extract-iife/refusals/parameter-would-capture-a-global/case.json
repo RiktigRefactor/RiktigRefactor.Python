@@ -1,0 +1,8 @@
+{
+  "refuse": "parameter-would-capture",
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "The generator expression skips the class body, so its x is the global.",
+  "naiveShouldFail": true
+}

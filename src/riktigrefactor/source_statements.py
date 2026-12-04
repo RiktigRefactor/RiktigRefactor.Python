@@ -38,6 +38,11 @@ def statement_fills_its_lines(file: SourceFile, statement: ast.stmt) -> bool:
     return file.text[line_start:start].strip() == "" and is_trivia(file.text[end:line_end])
 
 
+def lines_with_endings(text: str) -> list[str]:
+    """The lines as the parser counts them; `str.splitlines` also splits at form feeds, U+2028, and the like."""
+    return re.findall(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+", text)
+
+
 def newline_of(text: str) -> str:
     if "\r\n" in text:
         return "\r\n"
@@ -76,13 +81,22 @@ def is_fully_parenthesized(text: str) -> bool:
 
 
 def string_continuation_lines(text: str) -> set[int]:
-    """1-based numbers of lines that begin inside a string token (their text must not be re-indented)."""
+    """1-based numbers of lines that begin inside a string token (their text must not be re-indented).
+
+    That includes the fields of an f-string or t-string, whose source text can become part of the string.
+    """
     lines: set[int] = set()
-    fstring_middle = getattr(tokenize, "FSTRING_MIDDLE", None)
+    starts = {getattr(tokenize, name, None) for name in ("FSTRING_START", "TSTRING_START")}
+    ends = {getattr(tokenize, name, None) for name in ("FSTRING_END", "TSTRING_END")}
+    open_strings: list[int] = []
     try:
         for token in tokenize.generate_tokens(io.StringIO(text).readline):
-            if token.type == tokenize.STRING or (fstring_middle is not None and token.type == fstring_middle):
+            if token.type == tokenize.STRING:
                 lines.update(range(token.start[0] + 1, token.end[0] + 1))
+            elif token.type in starts:
+                open_strings.append(token.start[0])
+            elif token.type in ends:
+                lines.update(range(open_strings.pop() + 1, token.end[0] + 1))
     except (tokenize.TokenError, SyntaxError):
         raise RefusalError(RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized.") from None
     return lines

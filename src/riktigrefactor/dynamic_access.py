@@ -219,6 +219,28 @@ def _dynamic_builtin_reads(context: AnalyzedWorkspace) -> list[tuple[str, Occurr
     return kept
 
 
+def is_called_directly(context: AnalyzedWorkspace, occurrence: Occurrence) -> bool:
+    """False for a builtin used as a value, which code anywhere can call under another name: `e = eval`."""
+    call = context.parents.of(context.file(occurrence.file), occurrence.node)
+    return isinstance(call, ast.Call) and call.func is occurrence.node
+
+
+def uses_of_callers_scope(context: AnalyzedWorkspace) -> Iterator[tuple[str, Occurrence]]:
+    """Every read of a builtin that sees the variables of the function that calls it.
+
+    A read of `f_locals` anywhere is one that is not called directly: it can reach any function on the stack.
+    """
+    for name, occurrence in _dynamic_builtin_reads(context):
+        if name not in ("globals", "compile"):
+            yield name, occurrence
+    for occurrence in context.bindings.occurrences:
+        if occurrence.source_name == "f_locals" and occurrence.symbol.kind is SymbolKind.ATTRIBUTE:
+            yield "f_locals", occurrence
+        is_super = occurrence.symbol.kind is SymbolKind.BUILTIN and occurrence.symbol.name == "super"
+        if is_super and not is_called_directly(context, occurrence):
+            yield "super", occurrence
+
+
 def _is_called_with_the_result_discarded(context: AnalyzedWorkspace, occurrence: Occurrence) -> bool:
     """`compile(...)` as a whole statement: the code object is dropped, so it can never run."""
     file = context.file(occurrence.file)

@@ -15,15 +15,20 @@ import bisect
 import builtins
 import re
 import symtable
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
+from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access, is_called_directly, uses_of_callers_scope
+from riktigrefactor.extract_iife_allow_list import unsupported_position_around, unsupported_syntax_in
+from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
+    Location,
     RefusalCodes,
     RefusalError,
     Result,
     Success,
+    TextEdit,
     returning_refusals,
 )
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -38,8 +43,8 @@ from riktigrefactor.semantics import (
     WorkspaceBindings,
     analyze_workspace,
 )
-from riktigrefactor.source_statements import is_fully_parenthesized, is_trivia, parent_map, statement_fills_its_lines, statement_start, string_continuation_lines
-from riktigrefactor.verification import verify_edits
+from riktigrefactor.source_statements import is_fully_parenthesized, is_trivia, lines_with_endings, parent_map, statement_fills_its_lines, statement_start, string_continuation_lines
+from riktigrefactor.verification import OffsetShifter, symbols_after_edits, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor
 
@@ -69,6 +74,8 @@ class Codes:
     STAR_IMPORT_IN_SELECTION = "star-import-in-selection"
     DYNAMIC_CLASS_NAMESPACE = "dynamic-class-namespace"
     ENCLOSING_VARIABLE_COULD_CHANGE = "enclosing-variable-could-change"
+    SYNTAX_NOT_SUPPORTED = "syntax-not-supported"
+    PARAMETER_WOULD_CAPTURE = "parameter-would-capture"
 
 
 _READ_ROLES = frozenset({OccurrenceRole.READ, OccurrenceRole.AUGMENTED_WRITE, OccurrenceRole.DELETE})
@@ -391,9 +398,10 @@ class _Flow:
         return symbols
 
     def deleted_in(self, statements: list[ast.stmt]) -> set[Symbol]:
+        """The end of an `except ... as name` clause deletes the name too."""
         deleted: set[Symbol] = set()
         for statement in statements:
-            deleted |= self._roles_in(statement, [OccurrenceRole.DELETE])
+            deleted |= self._roles_in(statement, [OccurrenceRole.DELETE, OccurrenceRole.EXCEPT_NAME])
         return deleted
 
     def block(self, statements: list[ast.stmt], state: State) -> State:
@@ -425,13 +433,19 @@ class _Flow:
                     targets |= self.target_symbols(item.optional_vars)
             inner = self._union(state, targets)
             self.block(statement.body, inner)
-            return None if inner is None else inner - self.deleted_in(statement.body)
+            after = self._union(state, self.targets_bound_before_anything_is_suppressed(statement))
+            return None if after is None else after - self.deleted_in(statement.body)
         if hasattr(statement, "handlers"):
             return self._try(statement, state)
         if hasattr(ast, "Match") and isinstance(statement, ast.Match):
             return self._match(statement, state)
         self.reads([statement], state)
         return self._simple(statement, state)
+
+    def targets_bound_before_anything_is_suppressed(self, statement: ast.With | ast.AsyncWith) -> set[Symbol]:
+        """The first context manager can suppress what later items, and unpacking into its own target, raise."""
+        first_target = statement.items[0].optional_vars
+        return self.target_symbols(first_target) if isinstance(first_target, ast.Name) else set()
 
     def _loop(self, statement, state: State, body_state: State) -> State:
         self.break_states.append([])
@@ -459,8 +473,14 @@ class _Flow:
                     for o in self.index.within(self.file.start_offset(handler), self.file.start_offset(handler.body[0]))
                     if o.role is OccurrenceRole.EXCEPT_NAME and self.owned(o)
                 }
+            breaks_before_handler = len(self.break_states[-1]) if self.break_states else 0
             end = self.block(handler.body, self._union(handler_start, name_symbols))
             ends.append(None if end is None else end - name_symbols)
+            if self.break_states:
+                at_breaks = self.break_states[-1]
+                at_breaks[breaks_before_handler:] = [
+                    None if at_break is None else at_break - name_symbols for at_break in at_breaks[breaks_before_handler:]
+                ]
         after_try = _meet(*ends)
         if statement.finalbody and self.break_states:
             deleted_by_finally = self.deleted_in(statement.finalbody)
@@ -577,7 +597,7 @@ class Extraction:
         """Whether code in `occurrence_scope` runs later than the code of `owner` that created it (through a function)."""
         scope: Scope | None = occurrence_scope
         while scope is not None and scope is not owner:
-            if isinstance(scope.node, _CLOSURE_NODES):
+            if isinstance(scope.node, _CLOSURE_NODES) or scope.kind is ScopeKind.ANNOTATION:
                 return True
             scope = scope.parent
         return False
@@ -592,6 +612,9 @@ class Extraction:
         if self.is_statements:
             for statement in self.selection.statements:
                 scope_node_of(self.parents, statement)
+        position = unsupported_position_around(self.parents, self.selection.anchor)
+        if position is not None:
+            raise self.refuse(Codes.SYNTAX_NOT_SUPPORTED, f"The selection is in {position}, which is not known to be safe.")
         scope = self.module.scope_of(scope_node)
         supported = (ScopeKind.MODULE, ScopeKind.FUNCTION, ScopeKind.LAMBDA, ScopeKind.CLASS, ScopeKind.COMPREHENSION)
         if scope is None or scope.kind not in supported:
@@ -613,7 +636,9 @@ class Extraction:
         self.check_docstring()
         self.check_not_a_target()
         self.check_callee_with_keywords()
+        self.check_tuple_is_a_value()
         self.scan_structure()
+        self.check_nothing_sees_the_locals_of_its_caller()
         self.collect_ancestors()
         self.classify_occurrences()
         plan = self.plan()
@@ -640,6 +665,15 @@ class Extraction:
                 "The selection is the callee of a call with keyword arguments, which could no longer be matched to its parameters.",
             )
 
+    def check_tuple_is_a_value(self) -> None:
+        """The items between the brackets of a subscript are a tuple that only a subscript can hold."""
+        expression = self.selection.expression
+        if not isinstance(expression, ast.Tuple) or is_fully_parenthesized(self.text[self.start : self.end]):
+            return
+        only_starred = len(expression.elts) == 1 and isinstance(expression.elts[0], ast.Starred)
+        if only_starred or any(isinstance(element, ast.Slice) for element in expression.elts):
+            raise self.refuse(Codes.UNSUPPORTED_POSITION, "The selection is the slices of a subscript, not a value.")
+
     def check_not_a_target(self) -> None:
         context = getattr(self.selection.expression, "ctx", None)
         if isinstance(context, (ast.Store, ast.Del)):
@@ -649,9 +683,17 @@ class Extraction:
         roots = self.selection.statements if self.is_statements else [self.selection.expression]
         for root in roots:
             self._scan(root, nested=False, loop_depth=0)
+            unsupported = unsupported_syntax_in(root)
+            if unsupported is not None:
+                raise self.refuse(
+                    Codes.SYNTAX_NOT_SUPPORTED,
+                    f"The selection contains {type(unsupported).__name__}, which is not known to mean the same in a function.",
+                )
         selected = self.index.within(self.start, self.end)
         for occurrence in selected:
             symbol = occurrence.symbol
+            if symbol.kind is SymbolKind.BUILTIN and symbol.name == "super" and self.is_in_class_around_selection(occurrence):
+                raise self.refuse(Codes.SUPER_OR_CLASS_CELL, "super makes its function capture the class that holds it.")
             if symbol.kind is SymbolKind.BUILTIN and symbol.name in _DYNAMIC_BUILTINS_IN_SELECTION:
                 raise self.refuse(
                     Codes.DYNAMIC_SCOPE_ACCESS, f"The selection uses {symbol.name}, which observes or changes scopes by name."
@@ -674,6 +716,26 @@ class Extraction:
                     f"The enclosing function uses {symbol.name}, which could observe the new local function.",
                 )
 
+    def is_in_class_around_selection(self, occurrence: Occurrence) -> bool:
+        for scope in (occurrence.scope, *occurrence.scope.enclosing_scopes()):
+            if scope.kind is ScopeKind.CLASS:
+                return not self.inside(self.file.start_offset(scope.node))
+        return False
+
+    def check_nothing_sees_the_locals_of_its_caller(self) -> None:
+        """`locals` and its relatives see the function that calls them, under whatever name they are called."""
+        context = AnalyzedWorkspace(self.workspace, self.bindings)
+        region = (self.start, self.end)
+        if self.is_statements:
+            region = (self.file.start_offset(self.scope_node), self.file.end_offset(self.scope_node)) if self.scope.path else region
+        for name, occurrence in uses_of_callers_scope(context):
+            is_called_here = occurrence.file == self.file.path and region[0] <= occurrence.start_offset < region[1]
+            if is_called_here or not is_called_directly(context, occurrence):
+                raise self.refuse(
+                    Codes.DYNAMIC_SCOPE_ACCESS,
+                    f"{name} is used in {occurrence.file}, and could see the variables of the new function instead.",
+                )
+
     def _scan(self, node: ast.AST, nested: bool, loop_depth: int) -> None:
         if isinstance(node, (ast.Global, ast.Nonlocal)):
             raise self.refuse(Codes.NONLOCAL_OR_GLOBAL_WRITE, "The selection contains a global or nonlocal declaration.")
@@ -681,6 +743,8 @@ class Extraction:
             raise self.refuse(RefusalCodes.UNSUPPORTED_SCOPING, "The selection contains a type alias.")
         if getattr(node, "type_params", None):
             raise self.refuse(RefusalCodes.UNSUPPORTED_SCOPING, "The selection contains a definition with type parameters.")
+        if getattr(node, "is_lazy", 0):
+            raise self.refuse(Codes.DECLARATION_ESCAPES, "A lazy import must stay in the module, outside any function.")
         if isinstance(node, ast.ImportFrom) and any(alias.name == "*" for alias in node.names):
             raise self.refuse(Codes.STAR_IMPORT_IN_SELECTION, "The selection contains a star import.")
         if isinstance(node, ast.ImportFrom) and node.module == "__future__" and node.level == 0:
@@ -846,7 +910,8 @@ class Extraction:
                     )
                 if self.is_ephemeral_module_name(symbol):
                     continue
-            if not self.crossing(symbol) and not (module_global and occurrence.role in _WRITE_ROLES):
+            is_attribute = module_global or self.scope.kind is ScopeKind.CLASS
+            if not self.crossing(symbol) and not (is_attribute and occurrence.role in _WRITE_ROLES):
                 continue
             owner = self.scope_by_path.get(owner_path)
             if owner is None or not self._owner_supported(owner):
@@ -1007,6 +1072,7 @@ class Extraction:
             end_state = flow.block(self.selection.statements, frozenset())
             exposed = set(flow.exposed)
             must_assign = frozenset(self.writes) if end_state is None else end_state
+            self.check_bare_annotations()
             for symbol in self.writes:
                 if module_level or self.live_after(symbol):
                     self.check_returnable(symbol)
@@ -1023,6 +1089,7 @@ class Extraction:
                 needed.add(symbol)
         for symbol in plan.returned:
             if symbol not in must_assign:
+                self.check_not_unbound_by_except_clause(symbol)
                 needed.add(symbol)
         for symbol in sorted(needed, key=lambda s: self.first_seen.get(s, 0)):
             if not self.bound_before(symbol) and not self.free_variable_read_is_equivalent(symbol):
@@ -1031,12 +1098,47 @@ class Extraction:
                     f"{self.spelling(symbol)} might not be assigned when the selection runs, and passing it would fail earlier.",
                 )
             plan.parameters.append(symbol)
+        self.check_parameters_capture_nothing(plan.parameters)
         self.check_enclosing_variables_cannot_change(plan.parameters)
         if module_level:
             plan.returned.sort(key=lambda s: self.writes[s])
         else:
             plan.returned.sort(key=lambda s: self.first_seen.get(s, 0))
         return plan
+
+    def check_bare_annotations(self) -> None:
+        """`x: int` makes `x` a local variable of the function, which it must stay when nothing else does that."""
+        for occurrence in self.index.within(self.start, self.end):
+            symbol = occurrence.symbol
+            if occurrence.role is not OccurrenceRole.ANNOTATION_ONLY or symbol in self.writes or not self.crossing(symbol):
+                continue
+            if all(self.inside(binding.start_offset) for binding in self.bindings.binding_occurrences_of(symbol)):
+                raise self.refuse(
+                    Codes.DECLARATION_ESCAPES,
+                    f"Only the annotation in the selection makes {occurrence.source_name} a local variable of the function.",
+                )
+
+    def check_not_unbound_by_except_clause(self, symbol: Symbol) -> None:
+        for occurrence in self.index.within(self.start, self.end):
+            if occurrence.symbol == symbol and occurrence.role is OccurrenceRole.EXCEPT_NAME:
+                raise self.refuse(
+                    Codes.POSSIBLY_UNBOUND_VARIABLE,
+                    f"The end of an except clause unbinds {occurrence.source_name}, and returning it would fail earlier.",
+                )
+
+    def check_parameters_capture_nothing(self, parameters: list[Symbol]) -> None:
+        """A function in a class body skips the class's variables: with one as a parameter, it would find that."""
+        parameter_of_name = {symbol.name: symbol for symbol in parameters}
+        for occurrence in self.index.within(self.start, self.end):
+            symbol = occurrence.symbol
+            captor = parameter_of_name.get(symbol.name)
+            if captor is None or captor == symbol or occurrence.role not in _READ_ROLES:
+                continue
+            if len(symbol.scope) <= len(self.scope.path):
+                raise self.refuse(
+                    Codes.PARAMETER_WOULD_CAPTURE,
+                    f"{occurrence.source_name} means two variables in the selection, and both would be the parameter.",
+                )
 
     # ---- what the selection can do while it runs ----
 
@@ -1359,9 +1461,16 @@ class Extraction:
         """Module variables are module attributes: code that runs during the selection could see them change later."""
         if self.cannot_run_code():
             return
-        for symbol in symbols:
-            if symbol.scope:
+        module_globals = [symbol for symbol in symbols if not symbol.scope]
+        context = AnalyzedWorkspace(self.workspace, self.bindings)
+        for _, description, location in find_dynamic_access(context, module_globals):
+            if location is not None and self.runs_only_after_the_selection(location):
                 continue
+            raise self.refuse(
+                Codes.DYNAMIC_SCOPE_ACCESS,
+                f"The statements assign module variables, which {description} could read while they run.",
+            )
+        for symbol in module_globals:
             for occurrence in self.bindings.occurrences:
                 uses_symbol = any(
                     symbol in self.bindings.alias_chain(candidate) for candidate in (occurrence.symbol, *occurrence.alternatives)
@@ -1371,6 +1480,19 @@ class Extraction:
                         Codes.MODULE_VARIABLE_VISIBLE_ELSEWHERE,
                         f"{symbol.name} is also used by functions or other modules, which would see it change in a different order.",
                     )
+
+    def runs_only_after_the_selection(self, location: Location) -> bool:
+        """Whether the location is in a later statement of the module itself, outside every function and loop."""
+        if location.file != self.file.path:
+            return False
+        offset = self.file.offset_of_position(location.start)
+        if offset < self.end or self.in_enclosing_loop(offset):
+            return False
+        return not any(
+            self.file.start_offset(scope.node) <= offset < self.file.end_offset(scope.node)
+            for scope in self.module.scopes
+            if isinstance(scope.node, _CLOSURE_NODES)
+        )
 
     # ---- generating the text ----
 
@@ -1407,6 +1529,8 @@ class Extraction:
                 call = f"({call})"
                 offset = 2
             return call, offset, "lambda", "lambda"
+        if self.text.startswith("elif", self.start) and isinstance(self.selection.statements[0], ast.If):
+            raise self.refuse(RefusalCodes.INVALID_SELECTION, "An elif clause is part of the if statement before it.")
         name = self.unused_name()
         last = self.selection.statements[-1]
         first_line = self.file.position_of_offset(self.start).line
@@ -1429,7 +1553,7 @@ class Extraction:
         continuation_lines = string_continuation_lines(self.text)
         unit = "\t" if "\t" in prefix else _INDENT_UNIT
         pieces = []
-        for index, line in enumerate(region.splitlines(keepends=True)):
+        for index, line in enumerate(lines_with_endings(region)):
             content = line.rstrip("\r\n")
             ending = line[len(content) :]
             if index == 0:
@@ -1464,14 +1588,15 @@ class Extraction:
         new_workspace = verify_edits(
             self.workspace, [edit], edited_regions_are_rewritten=True, returned_imports=returned_imports
         )
-        self.verify_no_captures(new_workspace, self.start + generated_offset, kind, name, plan)
+        generated = self.verify_no_captures(new_workspace, self.start + generated_offset, kind, name, plan)
+        self.verify_same_code(new_workspace, edit, generated, plan)
         return Success(self.workspace.root_text, (edit,))
 
     @staticmethod
     def _verification_failed(message: str) -> RefusalError:
         return RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, message)
 
-    def verify_no_captures(self, new_workspace: Workspace, offset: int, kind: str, name: str, plan: _Plan) -> None:
+    def verify_no_captures(self, new_workspace: Workspace, offset: int, kind: str, name: str, plan: _Plan) -> ast.Lambda | ast.FunctionDef:
         failed = self._verification_failed
         new_file = new_workspace.file(self.file.path)
         node_type = ast.Lambda if kind == "lambda" else ast.FunctionDef
@@ -1488,10 +1613,11 @@ class Extraction:
         if new_scope is None:
             raise failed("The generated function has no scope.")
         original_global_names = {
-            o.symbol.name
+            symbol.name
             for o in self.index.within(self.start, self.end)
-            if o.symbol.kind in (SymbolKind.BUILTIN, SymbolKind.UNRESOLVED_NAME)
-            or (o.symbol.kind is SymbolKind.BINDING and o.symbol.module == self.file.module_key and not o.symbol.scope)
+            for symbol in (o.symbol, *o.alternatives)
+            if symbol.kind in (SymbolKind.BUILTIN, SymbolKind.UNRESOLVED_NAME)
+            or (symbol.kind is SymbolKind.BINDING and symbol.module == self.file.module_key and not symbol.scope)
         }
         path = new_scope.path
         new_index = OccurrenceIndex(new_module.occurrences)
@@ -1530,6 +1656,98 @@ class Extraction:
                     raise failed(f"The generated function declares {symbol.get_name()} global or nonlocal.")
         if not found:
             raise failed("The generated function is missing from the symbol table of the edited file.")
+        return generated
+
+    def verify_same_code(
+        self, new_workspace: Workspace, edit: TextEdit, generated: ast.Lambda | ast.FunctionDef, plan: _Plan
+    ) -> None:
+        """The generated function holds the selection's code, in order, and every other name is one that we wrote."""
+        new_file = new_workspace.file(self.file.path)
+        after = analyze_workspace(new_workspace)
+        new_scope = after.modules[new_file.module_key].scope_of(generated)
+        assert new_scope is not None
+        shifter = OffsetShifter(self.workspace.edit_spans([edit])[self.file.path])
+        mapped_outside = symbols_after_edits(self.bindings, {self.file.path: shifter})
+        became_local = {*plan.parameters, *self.writes}
+
+        def inner(symbol: Symbol) -> Symbol:
+            return Symbol(SymbolKind.BINDING, symbol.module, new_scope.path, symbol.name)
+
+        def is_same(old: Symbol, new: Symbol) -> bool:
+            is_local_here = old.kind is SymbolKind.BINDING and old.module == self.file.module_key
+            if is_local_here and any(self.inside(key.start_offset) for key in old.scope):
+                kinds_inside = [key.kind for key in old.scope if self.inside(key.start_offset)]
+                return (
+                    new.name == old.name
+                    and new.scope[: len(new_scope.path)] == new_scope.path
+                    and [key.kind for key in new.scope[len(new_scope.path) :]] == kinds_inside
+                )
+            is_scratch = is_local_here and bool(old.scope) and old.scope == self.scope.path
+            if old in became_local or is_scratch or (is_local_here and self.is_ephemeral_here(old)):
+                return new == inner(old)
+            return new == mapped_outside(old)
+
+        check = MovedCodeCheck(self.bindings, after, self.file.path, self.file.path, is_same)
+        parents = parent_map(new_file.tree)
+        generated_body = generated.body if isinstance(generated, ast.FunctionDef) else [generated.body]
+        old_roots: list[ast.AST] = list(self.selection.statements) or [self.selection.expression]  # type: ignore[list-item]
+        for old_root, new_root in zip(old_roots, generated_body, strict=False):
+            check.compare(old_root, new_root)
+        added = generated_body[len(old_roots) :]
+        if isinstance(generated, ast.Lambda):
+            call = parents[id(generated)]
+        else:
+            check.accept_generated(generated, OccurrenceRole.DEFINITION, self.symbol_here(generated.name))
+            siblings = next(block for block in _statement_blocks(new_file.tree) if generated in block)
+            old_siblings = next(block for block in _statement_blocks(self.file.tree) if old_roots[0] in block)
+            if len(siblings) != len(old_siblings) - len(old_roots) + 2 or generated.decorator_list or generated.returns:
+                raise moved_code_changed("the edit is not one plain function and one statement that calls it.")
+            call = self.verify_names_passed_back(check, siblings[siblings.index(generated) + 1], added, plan, inner)
+            if not isinstance(call, ast.Call):
+                raise moved_code_changed("the generated function is not called.")
+            check.accept_generated(call.func, OccurrenceRole.READ, self.symbol_here(generated.name))
+        generated_arguments = list(ast.iter_child_nodes(generated.args))
+        if not isinstance(call, ast.Call) or call.keywords:
+            raise moved_code_changed("the generated function is not called with positional arguments.")
+        if len(generated_arguments) != len(plan.parameters) or len(call.args) != len(plan.parameters):
+            raise moved_code_changed("the generated function has other parameters or arguments.")
+        for parameter, argument, symbol in zip(generated_arguments, call.args, plan.parameters, strict=True):
+            check.accept_generated(parameter, OccurrenceRole.PARAMETER, inner(symbol))
+            check.accept_generated(argument, OccurrenceRole.READ, symbol)
+        check.check_every_name_is_accounted_for([(self.start, self.start + len(edit.new_text))])
+
+    def is_ephemeral_here(self, symbol: Symbol) -> bool:
+        return self.is_statements and not symbol.scope and not self.scope.path and self.is_ephemeral_module_name(symbol)
+
+    def symbol_here(self, name: str) -> Symbol:
+        return Symbol(SymbolKind.BINDING, self.file.module_key, self.scope.path, name)
+
+    def verify_names_passed_back(
+        self,
+        check: MovedCodeCheck,
+        calling_statement: ast.stmt,
+        added: list[ast.stmt],
+        plan: _Plan,
+        inner: Callable[[Symbol], Symbol],
+    ) -> ast.Call:
+        """`a, b = _extracted1(...)` takes `return a, b`: the same names in the same order. Returns the call."""
+
+        def names_in(expression: ast.expr) -> list[ast.expr]:
+            return list(expression.elts) if isinstance(expression, ast.Tuple) else [expression]
+
+        value = calling_statement.value  # type: ignore[attr-defined]
+        if plan.returned:
+            assigns = isinstance(calling_statement, ast.Assign) and len(calling_statement.targets) == 1
+            if len(added) != 1 or not isinstance(added[0], ast.Return) or added[0].value is None or not assigns:
+                raise moved_code_changed("the generated function does not end with one return.")
+            returned_names = names_in(added[0].value)
+            [target] = calling_statement.targets  # type: ignore[attr-defined]
+            for name, target_name, symbol in zip(returned_names, names_in(target), plan.returned, strict=True):
+                check.accept_generated(name, OccurrenceRole.READ, inner(symbol))
+                check.accept_generated(target_name, OccurrenceRole.WRITE, symbol)
+        elif added or not isinstance(calling_statement, ast.Expr):
+            raise moved_code_changed("the generated function has more statements than the selection.")
+        return value.value if isinstance(value, ast.YieldFrom) else value
 
 
 @returning_refusals

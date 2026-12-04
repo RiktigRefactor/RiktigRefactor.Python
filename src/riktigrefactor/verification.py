@@ -10,7 +10,7 @@ A failure raises `RefusalError` with the code `internal-verification-failed` (a 
 
 import warnings
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from riktigrefactor.protocol import RefusalCodes, RefusalError, SemanticModelError, TextEdit
@@ -134,6 +134,13 @@ class _Mapper:
         if symbol is None or origin is None or any(alternative is None for alternative in alternatives):
             return None
         return _Fingerprint(occurrence.role, symbol, tuple(a for a in alternatives if a is not None), origin)
+
+
+def symbols_after_edits(
+    before: WorkspaceBindings, shifters: Mapping[str, OffsetShifter], moved_symbols: Mapping[Symbol, Symbol] | None = None
+) -> Callable[[Symbol], Symbol | None]:
+    """Maps each symbol to what it is after the edits; None when its scopes were rewritten by the edits."""
+    return _Mapper(before, shifters, {}, moved_symbols=moved_symbols).map_symbol
 
 
 def _fingerprint_of_new(after: WorkspaceBindings, occurrence: Occurrence) -> _Fingerprint:

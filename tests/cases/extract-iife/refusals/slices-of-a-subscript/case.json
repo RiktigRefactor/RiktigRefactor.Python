@@ -1,0 +1,7 @@
+{
+  "refuse": "unsupported-position",
+  "spec": [
+    "Python §6.3.3 Subscriptions and slicings"
+  ],
+  "naiveShouldFail": true
+}

@@ -20,26 +20,28 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `not-implemented` | The refactoring is not implemented yet. |
 | `experimental-refactoring` | The refactoring is [experimental](docs/command-line.md#experimental-refactorings), and neither `--experimental` nor `allow_experimental` of `run_batch` was given. |
 | `module-may-have-another-name` | Rename, Move to module, Move static member, and Extract object from arguments: a file imports the module by a shorter name than the workspace gives it, as pytest allows when a directory above it is an import root (`tests/helpers.py` imported as `helpers`), and that import may reach the name. |
-| `unsupported-position` | Extract IIFE: the selection is where a lambda or def cannot go or would change meaning: in an f-string, a match pattern, an annotation, a definition with type parameters, or the callee of a call with keyword arguments. |
+| `unsupported-position` | Extract IIFE: the selection is where a lambda or def cannot go or would change meaning: in an f-string, a match pattern, an annotation, a definition with type parameters, the slices of a subscript, or the callee of a call with keyword arguments. |
 | `non-local-control-flow` | Extract IIFE: the selection contains `return`, or a `break` or `continue` that leaves it. |
 | `yield-in-selection` | Extract IIFE: the selection contains `yield` or `yield from`. |
 | `await-in-selection` | Extract IIFE: the selection contains `await`, `async for`, `async with`, or an async comprehension. |
-| `super-or-class-cell` | Extract IIFE: the selection uses zero-argument `super()` or `__class__`. |
+| `super-or-class-cell` | Extract IIFE: the selection uses `super` in a class or `__class__`. |
 | `dynamic-class-namespace` | Extract IIFE: an expression is in a class body whose namespace the analysis cannot fully see: the class has a keyword such as `metaclass=` or a base that is not a builtin or a plain class of the file, the body uses `locals`, `vars`, `eval`, `exec`, or `dir`, or the expression reads `__qualname__` or `__module__`. |
-| `dynamic-scope-access` | Extract IIFE: the selection uses `locals`, `vars`, `globals`, `eval`, `exec`, or `dir`; or statements are in a function that uses them; or in a module that uses names by spelling. |
+| `dynamic-scope-access` | Extract IIFE: the selection uses `locals`, `vars`, `globals`, `eval`, `exec`, or `dir`; or statements are in a function that uses them; or in a module that uses names by spelling; or the selection can call one of these, or `super`, under another name, or code in the workspace reads `f_locals`; or statements assign module variables that code they run could read by spelling. |
 | `nonlocal-or-global-write` | Extract IIFE: the selection contains a `global` or `nonlocal` declaration, or assigns a module global or a variable of an enclosing function from inside a function. |
 | `walrus-crosses-boundary` | Extract IIFE: an expression assigns a variable with `:=`, which the lambda would bind itself. |
 | `deletes-outer-variable` | Extract IIFE: the selection deletes a variable that exists outside it. |
 | `expression-is-assignment-target` | Extract IIFE: the selected expression is assigned to or deleted, so it is not a value. |
-| `possibly-unbound-variable` | Extract IIFE: a variable that the selection needs, or that it assigns only on some paths and the function reads afterwards, might not be assigned, so passing it would fail earlier. |
+| `possibly-unbound-variable` | Extract IIFE: a variable that the selection needs, or that it assigns only on some paths and the function reads afterwards, might not be assigned, so passing it would fail earlier; or an `except ... as name` clause of the selection unbinds a variable that would be returned. |
 | `writes-lost-on-exception` | Extract IIFE: the statements assign a variable the function reads afterwards, inside a `try` body, a `try` that has a finally clause, or a `with` body that could observe the assignments an exception would lose, and an exception can leave the selection after an assignment. |
 | `closure-captures-variable` | Extract IIFE: a function created in the selection uses a variable that changes (assigned again, in a loop, or deleted, or bound by `except ... as`), so a copy could go stale. |
 | `closure-observes-written-variable` | Extract IIFE: a function defined outside the selection uses a variable that the selection assigns and that function could run during it. |
 | `variable-written-by-closure` | Extract IIFE: a nested function assigns a variable that the selection uses, so reading it before the selection runs could see an old value. |
-| `declaration-escapes` | Extract IIFE: the statements define a function or class that the rest of the function uses (at module level, any); or, at module level, contain an annotated assignment or a `from __future__` import. |
+| `declaration-escapes` | Extract IIFE: the statements define a function or class that the rest of the function uses (at module level, any); or, at module level, contain an annotated assignment, or a lazy or `from __future__` import; or only their annotation `x: int` makes `x` a local variable. |
 | `statements-in-class-body` | Extract IIFE: the statements are directly in a class body, where a def would become a method; select an expression instead. |
 | `docstring-in-selection` | Extract IIFE: the selection includes a docstring, which would stop being one. |
 | `module-variable-visible-elsewhere` | Extract IIFE: module-level statements assign a variable that a function or another module also uses, and the statements could run code that sees it. |
+| `syntax-not-supported` | Extract IIFE: the selection contains, or is inside, syntax that is not on the [allow-list](src/riktigrefactor/extract_iife_allow_list.py), such as syntax of a later version of Python. |
+| `parameter-would-capture` | Extract IIFE: in a class body, a function or comprehension in the selection reads a global that has the name of a class variable that would become a parameter. |
 | `star-import-in-selection` | Extract IIFE: the selection contains `from m import *`. |
 | `not-a-nested-function` | Move to module level: the cursor is not on a function that is defined once inside another function. |
 | `function-captures-variable` | Move to module level: the function uses a variable of an enclosing function, `super`, or `__class__`. |

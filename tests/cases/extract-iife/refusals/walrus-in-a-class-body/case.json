@@ -1,0 +1,7 @@
+{
+  "refuse": "walrus-crosses-boundary",
+  "spec": [
+    "Python §6.12 Assignment expressions"
+  ],
+  "naiveShouldFail": true
+}
