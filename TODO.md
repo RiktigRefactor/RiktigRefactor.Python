@@ -12,6 +12,12 @@
   - Extract IIFE refuses (`resource-freed-earlier`) the body of a loop that assigns the result of a function outside the workspace and then does more, because nothing shows that the result does nothing when it is freed.
   - Move static member and Rename of `self.name` refuse an object that is only passed through a library, as in `Thread(target=run, args=(order,))` and `executor.submit(run, order)`.
     They follow attributes by name alone, so an attribute of the same name on another object counts too.
+  - Move static member refuses a static method that uses an imported module, even when the target module imports it too.
+  - Move static member refuses when `type` is used anywhere in the workspace, and when another class body binds the member's name.
+  - Move static member reports `internal-verification-failed` when the target class body reads a global with the member's name.
+  - Rename refuses attributes other than `self.name` of a closed class, and every `__private` name.
+  - Extract IIFE takes a local type alias for possibly unbound, and refuses assignments in the body of a `with` statement over a plain lock.
+  - Extract IIFE refuses to assign a variable of the function again when a type alias or the body of a generic class uses it, even when that cannot run during the selection.
 - Unroll loop reports `internal-verification-failed` when re-indenting would change an expression split across lines inside a template string or a self-documenting f-string; it should refuse with a precondition.
   Pull request #30 covers only the lines of triple-quoted template strings; pull request #29 adds `check_reindented_copy_means_the_same`, which could be shared.
 - Specification pull request #34 does not mention that Move statement into branches and Consolidate duplicate conditional fragments refuse when re-indenting would change a statement, or that Move statement into branches refuses before a later `global` or `nonlocal`.

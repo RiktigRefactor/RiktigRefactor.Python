@@ -16,7 +16,8 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - Weak references to objects of workspace classes and of other packages: a `weakref.ref` callback or `weakref.finalize` can run earlier or later, and a weak reference can be dead earlier.
 - When an object is freed that the tool takes to be held elsewhere.
   Extract IIFE [keeps alive](extract-iife.md#objects-that-clean-up-when-they-are-freed) what a variable of the selection holds, unless it proves that nothing happens when that is freed.
-  It assumes that the caller of the function around the selection holds the arguments that it passes and the values that it sends, that an attribute or element that the selection reads stays where it is, that a container is filled only by its own methods and by functions that are called by their name, and that a `with` statement cleans up what it binds.
+  It assumes that the caller of the function around the selection holds the arguments that it passes, unless a call of the workspace visibly makes an object that cleans up, as in `f(open(path))`.
+  It assumes that the caller holds the values that it sends, that an attribute or element that the selection reads stays where it is, that a container is filled only by its own methods and by functions that are called by their name, and that a `with` statement cleans up what it binds, unless that is an object with `__del__` of a workspace class.
 - Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`.
 - Whether two equal constants are one object (`is`, `id`), which Python does not promise.
 - Names that are computed at run time, and code in strings, except where Rename and Move static member [detect it](rename.md#names-in-strings).
@@ -65,6 +66,7 @@ Files under other hidden directories, hidden files, and files under directories 
 - Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with the old or the new name, and no `**` call, exists in the workspace.
   Any `**` call in the workspace therefore blocks renaming such a parameter, unless `allowKwargsAccess` is given.
 - A name that is bound in a class body and also read there, such as `x = x + 1` in a class body when `x` is also global, is refused: whether the read finds the class name or the global one depends on timing.
+- `lib.f` is refused where `lib` may be the module or something else, even when both work the same: a global of a package with the name of a submodule that the program imports, such as `utils = None`, a package with `__getattr__` whose submodule is not imported first, and a name that a star import may also bind.
 - A self-documenting f-string, `f"{qq=}"`, prints the source text of its expression, so renaming `qq` rewrites it to keep its output: `f"qq={zz!r}"` (a format spec keeps `format`, `!s` and `!a` are kept).
   Text that cannot be copied into the literal part (it has a quote, a backslash, or a line break) and an `=` field inside a format spec are refused (`string-names-symbol`).
   A renamed name in a template string's interpolation is refused too, because `Interpolation.expression` is source text.
@@ -97,6 +99,7 @@ Files under other hidden directories, hidden files, and files under directories 
 - When statements assign a variable that the function reads afterwards, they are refused inside a `try` body, a `try` clause that a finally clause follows, or a `with` body, unless the only assignment is the last step of the selection (see [Extract IIFE](extract-iife.md)).
   An except clause body with no enclosing `try` or `with` is fine.
 - A variable of an enclosing function that a nested function assigns (`nonlocal`) is refused when the selection uses it, because arguments are read before the selection's own code runs.
+- A type alias, and a bound or default of a type parameter, counts as a function that may run at any time, and so does the body of a class with type parameters.
 - A variable used by a function created in the selection must be assigned at most once, before the selection and outside any loop that contains it, and never deleted or bound by `except ... as`; otherwise the function would see a copy.
 - Statements directly in a class body are refused; select an expression there instead.
 - At module level, statements are accepted only when no function and no other module uses a variable they assign, and no file uses `__main__` (unless they only copy constants and names into plain names), they assign no dunder name such as `__version__` and no name of a submodule, and the module does not use names by spelling (star imports, `__all__`, `globals()`, `eval`).
