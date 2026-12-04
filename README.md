@@ -38,7 +38,7 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Extract generator](docs/extract-generator.md) | ⚪ |
 | [Move to module](docs/move-to-module.md) | ⚪ |
 
-✅ available · 🚧 in development · ⚪ prototype: may change behavior · ❌ not yet
+✅ available · 🚧 in development · ⚪ experimental: may change behavior · ❌ not yet
 
 The ⚪ refactorings run only with [`--experimental`](docs/command-line.md#experimental-refactorings).
 
