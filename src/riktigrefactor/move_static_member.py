@@ -34,7 +34,7 @@ from riktigrefactor.move_to_module import files_imported_by, is_docstring, path_
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.names_in_strings import find_strings_naming_globals
 from riktigrefactor.names_of_test_frameworks import is_found_in_a_class, uses_a_test_framework
-from riktigrefactor.names_set_from_outside import why_global_may_be_set_from_outside
+from riktigrefactor.names_set_from_outside import star_import_that_may_bind, why_global_may_be_set_from_outside
 from riktigrefactor.protocol import (
     ALLOW_IMPORT_CHANGES_OPTION,
     CREATE_TARGET_OPTION,
@@ -263,6 +263,7 @@ class _Move:
         check_dynamic_access(self.context, member_symbol, name)
         self._check_strings_naming_the_classes(target_class)
         self._check_uses_have_the_source_class(references)
+        self._check_no_star_import_binds_the_classes(references)
         if self.is_cross_file:
             self._check_source_module_runs_once(references)
         if self.is_cross_file:
@@ -491,6 +492,21 @@ class _Move:
                         MoveStaticMemberCodes.CLASS_NOT_CLOSED,
                         f"The name {occurrence.source_name} is deleted, so a use of it can fail.",
                         self.context.file(occurrence.file).location_of_offsets(occurrence.start_offset, occurrence.end_offset),
+                    )
+
+    def _check_no_star_import_binds_the_classes(self, references: list[tuple[SourceFile, ast.Name]]) -> None:
+        """A star import after the class, or after its import, could give the name to another class."""
+        source_symbol = symbol_of_class(self.context, self.source, self.source_class)
+        importers = [self.context.file(o.file) for o in self.context.bindings.occurrences_with_origin(source_symbol)]
+        files = {file.path: file for file in (self.source, self.target, *importers, *(file for file, _ in references))}
+        for file in files.values():
+            for name in (self.source_class.name, self.target_class_name):
+                where = star_import_that_may_bind(self.context, file, name)
+                if where is not None:
+                    raise self.refuse(
+                        MoveStaticMemberCodes.CLASS_NOT_CLOSED,
+                        f"This import takes every name of a module, so {name} in {file.path} may become another class.",
+                        where,
                     )
 
     def _import_of_the_source_class(self, file: SourceFile, receivers: list[ast.Name]) -> ast.stmt | None:

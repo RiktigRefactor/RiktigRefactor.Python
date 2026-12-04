@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "target.Path",
+    "allowImportChanges": true
+  },
+  "refuse": "class-not-closed",
+  "spec": [
+    "Python §7.11 The import statement"
+  ]
+}

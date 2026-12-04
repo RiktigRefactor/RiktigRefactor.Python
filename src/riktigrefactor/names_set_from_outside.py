@@ -155,3 +155,26 @@ def _sets_a_computed_name(node: ast.AST) -> bool:
     if node.args and isinstance(node.args[0], ast.Name) and node.args[0].id in ("self", "cls"):
         return False
     return len(node.args) < 2 or not isinstance(node.args[1], ast.Constant)
+
+
+def star_import_that_may_bind(context: AnalyzedWorkspace, file: SourceFile, name: str) -> Location | None:
+    """A `from m import *` in the file, where `m` is not proven to lack the name."""
+    for use in context.bindings.module_of_file(file.path).dynamic_name_uses:
+        if use.kind == "star-import" and _may_have_global(context, use.detail, name, set()):
+            return file.location_of_offsets(use.start_offset, use.end_offset)
+    return None
+
+
+def _may_have_global(context: AnalyzedWorkspace, module_name: str, name: str, seen: set[str]) -> bool:
+    if module_name in seen:
+        return False
+    seen.add(module_name)
+    file = context.workspace.modules.get(module_name)
+    if file is None or f"{module_name}.{name}" in context.workspace.modules:
+        return True
+    module = context.bindings.module_of_file(file.path)
+    if name in module.module_level_names or why_global_may_be_set_from_outside(context, file, name) is not None:
+        return True
+    return any(
+        use.kind != "star-import" or _may_have_global(context, use.detail, name, seen) for use in module.dynamic_name_uses
+    )
