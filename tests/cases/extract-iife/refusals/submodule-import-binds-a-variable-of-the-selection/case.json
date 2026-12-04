@@ -1,0 +1,7 @@
+{
+  "refuse": "module-variable-visible-elsewhere",
+  "spec": [
+    "Python §5.4.2 Submodules"
+  ],
+  "naiveShouldFail": true
+}

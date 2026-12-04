@@ -1,0 +1,8 @@
+{
+  "refuse": "module-variable-visible-elsewhere",
+  "spec": [
+    "Python §5.4.1 Loading",
+    "Python §5.7 Package Relative Imports"
+  ],
+  "naiveShouldFail": true
+}

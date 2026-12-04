@@ -21,6 +21,7 @@ STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS = frozenset(
 PLATFORM_DEPENDENT_MODULES = frozenset({"os", "os.path", "sys", "time", "subprocess", "shutil", "signal"})
 
 
+_NAMES_THAT_MAKE_IMPORTS_LAZY = {"__lazy_modules__", "set_lazy_imports", "set_lazy_imports_filter"}
 _FUNCTIONS_READING_AN_ATTRIBUTE_BY_NAME = {"attrgetter", "delattr", "getattr", "hasattr", "setattr"}
 
 
@@ -429,6 +430,41 @@ def imports_that_may_reach_by_another_module_name(
                     yield other, node
                 elif attribute_is_read and any(f"{module}.{alias.name}" in other_names for alias in node.names):
                     yield other, node
+
+
+def names_of_submodules(workspace: Workspace, file: SourceFile) -> set[str]:
+    """The names that importing a submodule binds in the file's module: the files and directories of its package, and what
+    the workspace imports from below it, which can be an extension module or a file that `__path__` leads to."""
+    names = set()
+    if file.is_package_initializer:
+        package = parts_of(file.path)
+        for path in workspace.files:
+            parts = parts_of(path)
+            if len(parts) > len(package) and parts[: len(package)] == package:
+                names.add(parts[len(package)])
+    prefixes = [f"{name}." for name in names_the_file_may_be_imported_as(file)]
+    for other in workspace.files.values():
+        for node in ast.walk(other.tree):
+            if isinstance(node, ast.Import):
+                imported = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                imported = [module_imported_from(other, node)]
+            else:
+                continue
+            for module in imported:
+                names |= {module[len(prefix) :].partition(".")[0] for prefix in prefixes if module.startswith(prefix)}
+    return names
+
+
+def workspace_makes_imports_lazy(workspace: Workspace) -> SourceFile | None:
+    """A file that names `__lazy_modules__` or `sys.set_lazy_imports`, which make imports without `lazy` run at the first
+    use of their names."""
+    for file in workspace.files.values():
+        for node in ast.walk(file.tree):
+            values = [value for _, value in ast.iter_fields(node) if isinstance(value, str)]
+            if not _NAMES_THAT_MAKE_IMPORTS_LAZY.isdisjoint(values):
+                return file
+    return None
 
 
 def names_the_file_may_be_imported_as(file: SourceFile) -> set[str]:

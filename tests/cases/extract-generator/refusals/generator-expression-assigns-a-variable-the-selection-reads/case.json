@@ -1,0 +1,7 @@
+{
+  "refuse": "variable-written-by-closure",
+  "spec": [
+    "Python §6.12 Assignment expressions",
+    "Python §6.2.8 Generator expressions"
+  ]
+}

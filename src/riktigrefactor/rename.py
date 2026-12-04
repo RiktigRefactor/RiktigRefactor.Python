@@ -21,7 +21,7 @@ from typing import Any
 
 from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access, suggestion_to_allow
-from riktigrefactor.module_import_effects import imports_that_may_reach_by_another_module_name
+from riktigrefactor.module_import_effects import imports_that_may_reach_by_another_module_name, names_of_submodules
 from riktigrefactor.instance_attributes import (
     check_dynamic_attribute_access,
     class_whose_instance_attribute_is_at,
@@ -452,30 +452,21 @@ def _refuse_names_of_test_frameworks(context: AnalyzedWorkspace, symbols: set[Sy
 # ---- modules and packages -----------------------------------------------------------------------------------
 
 
-def _known_module_names(context: AnalyzedWorkspace) -> set[str]:
-    names: set[str] = set()
-    for module_name in context.workspace.modules:
-        parts = module_name.split(".")
-        for length in range(1, len(parts) + 1):
-            names.add(".".join(parts[:length]))
-    return names
-
-
 def _refuse_submodule_name_clash(context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str) -> None:
     """A global of a package's `__init__` and a submodule of that package are both attributes of the package.
 
     Importing the submodule rebinds the attribute, so a global that has the submodule's name (before or after
     the rename) is overwritten or shadowed depending on the order of imports.
     """
-    known = _known_module_names(context)
     for symbol in symbols:
         if not symbol.is_module_global:
             continue
         module = context.bindings.modules.get(symbol.module)
-        if module is None or not module.file.is_package_initializer:
+        if module is None:
             continue
+        submodules = names_of_submodules(context.workspace, module.file)
         for name in (symbol.name, new_name):
-            if f"{symbol.module}.{name}" in known:
+            if name in submodules:
                 raise _refuse(
                     RenameRefusalCodes.BINDING_WOULD_CHANGE,
                     f"{name} is also the name of a submodule of the package {symbol.module}; importing the "
@@ -489,7 +480,7 @@ def _is_main_guard(node: ast.AST) -> bool:
     return any(isinstance(c, ast.Constant) and c.value == "__main__" for c in node.comparators)
 
 
-def _workspace_imports_dunder_main(context: AnalyzedWorkspace) -> bool:
+def workspace_imports_main(context: AnalyzedWorkspace) -> bool:
     cached = context.cache.get("imports-main")
     if cached is not None:
         return cached
@@ -535,11 +526,10 @@ def module_may_run_as_main(context: AnalyzedWorkspace, module_key: str) -> bool:
 def _find_main_module_reach(context: AnalyzedWorkspace, symbols: set[Symbol]) -> Iterator[tuple[str, Location | None]]:
     """`import __main__` reaches the globals of the script that runs, by attribute, from any module."""
     global_modules = sorted({symbol.module for symbol in symbols if symbol.is_module_global})
-    if not global_modules or not _workspace_imports_dunder_main(context):
+    if not global_modules or not workspace_imports_main(context):
         return
     for module_key in global_modules:
-        if module_may_run_as_main(context, module_key):
-            yield f"the import of __main__, which can be {module_key},", None
+        yield f"the import of __main__, which can be {module_key} or hold it,", None
 
 
 def _refuse_main_module_reach(context: AnalyzedWorkspace, symbols: set[Symbol]) -> None:

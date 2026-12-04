@@ -26,7 +26,11 @@ from riktigrefactor.dynamic_access import (
     uses_of_callers_scope,
 )
 from riktigrefactor.extract_iife_allow_list import unsupported_position_around, unsupported_syntax_in
-from riktigrefactor.module_import_effects import imports_that_may_reach_by_another_module_name
+from riktigrefactor.module_import_effects import (
+    imports_that_may_reach_by_another_module_name,
+    names_of_submodules,
+    workspace_makes_imports_lazy,
+)
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
@@ -38,6 +42,7 @@ from riktigrefactor.protocol import (
     TextEdit,
     returning_refusals,
 )
+from riktigrefactor.rename import workspace_imports_main
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     ModuleBindings,
@@ -128,6 +133,14 @@ _LOOP_NODES = (ast.For, ast.AsyncFor, ast.While)
 _TRY_LIKE_NODES = tuple(getattr(ast, name) for name in ("Try", "TryStar", "With", "AsyncWith") if hasattr(ast, name))
 _OPAQUE_STRING_NODES = tuple(
     getattr(ast, name) for name in ("JoinedStr", "TemplateStr", "FormattedValue", "Interpolation") if hasattr(ast, name)
+)
+_ROLES_THROUGH_A_MODULE = frozenset(
+    {
+        OccurrenceRole.ATTRIBUTE_READ,
+        OccurrenceRole.ATTRIBUTE_WRITE,
+        OccurrenceRole.ATTRIBUTE_DELETE,
+        OccurrenceRole.IMPORT_SOURCE_NAME,
+    }
 )
 _INDENT_UNIT = "    "
 
@@ -714,6 +727,22 @@ class Extraction:
     def is_closure_inside_selection(self, occurrence_scope: Scope) -> bool:
         return self.is_closure_between(occurrence_scope, self.scope)
 
+    def runs_later(self, occurrence: Occurrence, owner: Scope) -> bool:
+        """Whether a function or a generator expression makes the occurrence run later than the code of `owner` around it."""
+        return self.is_closure_between(occurrence.scope, owner) or any(
+            not self.is_used_up_at_once(generator) for generator in self.generators_that_assign(occurrence)
+        )
+
+    def generators_that_assign(self, occurrence: Occurrence) -> Iterable[ast.GeneratorExp]:
+        """`:=` assigns a variable of the function around the comprehension, but when the generator expression runs."""
+        if occurrence.role not in _WRITE_ROLES or occurrence.file != self.file.path:
+            return
+        node = self.parents.get(id(occurrence.node))
+        while node is not None and node is not occurrence.scope.node:
+            if isinstance(node, ast.GeneratorExp):
+                yield node
+            node = self.parents.get(id(node))
+
     # ---- the whole refactoring ----
 
     def extract(self) -> Result:
@@ -1056,7 +1085,8 @@ class Extraction:
                 continue
             if symbol.kind is not SymbolKind.BINDING or not symbol.scope or len(symbol.scope) > len(self.scope.path):
                 continue
-            if not self.may_outlive_the_iteration(occurrence.scope) or not self.is_shared_by_iterations(symbol):
+            outlives = self.may_outlive_the_iteration(occurrence.scope) or self.runs_later(occurrence, occurrence.scope)
+            if not outlives or not self.is_shared_by_iterations(symbol):
                 continue
             raise self.refuse(
                 Codes.CLOSURE_CAPTURES_VARIABLE,
@@ -1260,7 +1290,7 @@ class Extraction:
         if not writes:
             return True
         write = writes[0]
-        if write.start_offset >= self.start or self.is_closure_between(write.scope, owner):
+        if write.start_offset >= self.start or self.runs_later(write, owner):
             return False
         for node in ast.walk(self.file.tree):
             if isinstance(node, (*_LOOP_NODES, *_COMPREHENSION_NODES)):
@@ -1280,10 +1310,11 @@ class Extraction:
         for symbol in tracked:
             owner = self.scope_by_path[symbol.scope]
             for occurrence in self.bindings.occurrences_of(symbol):
-                if occurrence.role in _WRITE_OR_DELETE_ROLES and self.is_closure_between(occurrence.scope, owner):
+                if occurrence.role in _WRITE_OR_DELETE_ROLES and self.runs_later(occurrence, owner):
                     raise self.refuse(
                         Codes.VARIABLE_WRITTEN_BY_CLOSURE,
-                        f"{self.spelling(symbol)} is assigned by a nested function, so reading it earlier could see an old value.",
+                        f"{self.spelling(symbol)} is assigned by a nested function or a generator expression, so a copy could "
+                        "have another value.",
                     )
         for occurrence in self.index.within(self.start, self.end):
             symbol = occurrence.symbol
@@ -1701,9 +1732,11 @@ class Extraction:
 
     def check_module_variables(self, symbols: set[Symbol]) -> None:
         """Module variables are module attributes: code that runs during the selection could see them change later."""
+        module_globals = [symbol for symbol in symbols if not symbol.scope]
+        self.check_import_system_does_not_use(module_globals)
+        self.check_no_variable_is_imported_lazily(module_globals)
         if self.cannot_run_code():
             return
-        module_globals = [symbol for symbol in symbols if not symbol.scope]
         context = AnalyzedWorkspace(self.workspace, self.bindings)
         for _, description, location in find_dynamic_access(context, module_globals):
             if location is not None and self.runs_only_after_the_selection(location):
@@ -1711,6 +1744,12 @@ class Extraction:
             raise self.refuse(
                 Codes.DYNAMIC_SCOPE_ACCESS,
                 f"The statements assign module variables, which {description} could read while they run.",
+            )
+        if module_globals and workspace_imports_main(context):
+            raise self.refuse(
+                Codes.MODULE_VARIABLE_VISIBLE_ELSEWHERE,
+                "A file of the workspace uses __main__, which can be this module, so it could read or assign its variables while "
+                "the statements run.",
             )
         for symbol in module_globals:
             for other, statement in imports_that_may_reach_by_another_module_name(self.workspace, self.file, symbol.name):
@@ -1723,7 +1762,10 @@ class Extraction:
                 uses_symbol = any(
                     symbol in self.bindings.alias_chain(candidate) for candidate in (occurrence.symbol, *occurrence.alternatives)
                 )
-                if uses_symbol and (occurrence.file != self.file.path or occurrence.scope is not self.module.root_scope):
+                is_by_attribute = occurrence.symbol == symbol and occurrence.role in _ROLES_THROUGH_A_MODULE
+                if uses_symbol and (
+                    is_by_attribute or occurrence.file != self.file.path or occurrence.scope is not self.module.root_scope
+                ):
                     raise self.refuse(
                         Codes.MODULE_VARIABLE_VISIBLE_ELSEWHERE,
                         f"{symbol.name} is also used by functions or other modules, which would see it change in a different order.",
@@ -1743,6 +1785,37 @@ class Extraction:
         )
 
     # ---- generating the text ----
+
+    def check_import_system_does_not_use(self, module_globals: list[Symbol]) -> None:
+        """An import reads `__package__`, `__path__` and others of the module, and binds a submodule in its package."""
+        submodules = names_of_submodules(self.workspace, self.file)
+        for symbol in module_globals:
+            why = None
+            if symbol.name.startswith("__") and symbol.name.endswith("__"):
+                why = "has a name that Python looks up in the module"
+            elif symbol.name in submodules:
+                why = "is also the name of a submodule, whose import binds the same attribute of the package"
+            if why is not None:
+                raise self.refuse(
+                    Codes.MODULE_VARIABLE_VISIBLE_ELSEWHERE,
+                    f"{symbol.name} {why}, but the generated function would assign a variable of its own.",
+                )
+
+    def check_no_variable_is_imported_lazily(self, module_globals: list[Symbol]) -> None:
+        """Only an import at module level can be lazy, and passing a variable that one binds would load its module."""
+        imports = [node for s in self.selection.statements for node in ast.walk(s) if isinstance(node, (ast.Import, ast.ImportFrom))]
+        lazy_file = workspace_makes_imports_lazy(self.workspace)
+        for symbol in module_globals:
+            for occurrence in self.bindings.binding_occurrences_of(symbol):
+                if occurrence.role is OccurrenceRole.IMPORT_BINDING:
+                    imports.append(self.parents[id(occurrence.node)])
+        for statement in imports:
+            if getattr(statement, "is_lazy", 0) or lazy_file is not None:
+                why = "is lazy" if lazy_file is None else f"may be lazy, because of {lazy_file.path}"
+                raise self.refuse(
+                    Codes.DECLARATION_ESCAPES,
+                    f"The import on line {statement.lineno} {why}; the generated function would load the module earlier.",
+                )
 
     def unused_name(self) -> str:
         texts = [self.text]
