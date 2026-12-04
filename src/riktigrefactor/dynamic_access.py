@@ -313,19 +313,39 @@ def is_called_directly(context: AnalyzedWorkspace, occurrence: Occurrence) -> bo
 
 
 def uses_of_callers_scope(context: AnalyzedWorkspace) -> Iterator[tuple[str, Occurrence]]:
-    """Every read of a builtin that sees the variables of the function that calls it.
-
-    A read of `f_locals` anywhere is one that is not called directly: it can reach any function on the stack.
-    """
+    """Every read of a builtin that sees the variables of the function that calls it."""
     for name, occurrence in _dynamic_builtin_reads(context):
         if name not in ("globals", "compile"):
             yield name, occurrence
     for occurrence in context.bindings.occurrences:
-        if occurrence.source_name == "f_locals" and occurrence.symbol.kind is SymbolKind.ATTRIBUTE:
-            yield "f_locals", occurrence
         is_super = occurrence.symbol.kind is SymbolKind.BUILTIN and occurrence.symbol.name == "super"
         if is_super and not is_called_directly(context, occurrence):
             yield "super", occurrence
+
+
+def use_of_frame_locals_reached_from(context: AnalyzedWorkspace, file: SourceFile, start: int, end: int) -> Occurrence | None:
+    """A read of `f_locals` in the text, or in a function or class of the workspace that it names, directly or through
+    others. Functions reached as attributes of objects are not followed: frames are a limitation."""
+    pending = [(file.path, start, end)]
+    seen = set(pending)
+    while pending:
+        path, start, end = pending.pop()
+        for occurrence in context.bindings.occurrences_in_file(path):
+            if not start <= occurrence.start_offset < end:
+                continue
+            if occurrence.symbol.kind is SymbolKind.ATTRIBUTE:
+                if occurrence.source_name == "f_locals":
+                    return occurrence
+                continue
+            for binding in context.bindings.binding_occurrences_of(context.bindings.origin_of(occurrence.symbol)):
+                if binding.role is not OccurrenceRole.DEFINITION:
+                    continue
+                defining_file = context.file(binding.file)
+                place = (binding.file, defining_file.start_offset(binding.node), defining_file.end_offset(binding.node))
+                if place not in seen:
+                    seen.add(place)
+                    pending.append(place)
+    return None
 
 
 def _is_called_with_the_result_discarded(context: AnalyzedWorkspace, occurrence: Occurrence) -> bool:

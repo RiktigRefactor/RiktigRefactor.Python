@@ -18,7 +18,13 @@ import symtable
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
-from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access, is_called_directly, uses_of_callers_scope
+from riktigrefactor.dynamic_access import (
+    AnalyzedWorkspace,
+    find_dynamic_access,
+    is_called_directly,
+    use_of_frame_locals_reached_from,
+    uses_of_callers_scope,
+)
 from riktigrefactor.extract_iife_allow_list import unsupported_position_around, unsupported_syntax_in
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.protocol import (
@@ -728,6 +734,11 @@ class Extraction:
         region = (self.start, self.end)
         if self.is_statements:
             region = (self.file.start_offset(self.scope_node), self.file.end_offset(self.scope_node)) if self.scope.path else region
+        if use_of_frame_locals_reached_from(context, self.file, self.start, self.end) is not None:
+            raise self.refuse(
+                Codes.DYNAMIC_SCOPE_ACCESS,
+                "The selection can call code that reads f_locals, which could see the variables of the new function instead.",
+            )
         for name, occurrence in uses_of_callers_scope(context):
             is_called_here = occurrence.file == self.file.path and region[0] <= occurrence.start_offset < region[1]
             if is_called_here or not is_called_directly(context, occurrence):
