@@ -445,7 +445,7 @@ def _workspace_imports_dunder_main(context: AnalyzedWorkspace) -> bool:
     return found
 
 
-def _imported_module_keys(context: AnalyzedWorkspace) -> set[str]:
+def imported_module_keys(context: AnalyzedWorkspace) -> set[str]:
     bindings = context.bindings
     keys: set[str] = set()
     for occurrence in bindings.occurrences:
@@ -461,14 +461,14 @@ def _imported_module_keys(context: AnalyzedWorkspace) -> set[str]:
     return keys
 
 
-def _module_may_run_as_main(context: AnalyzedWorkspace, module_key: str) -> bool:
+def module_may_run_as_main(context: AnalyzedWorkspace, module_key: str) -> bool:
     module = context.bindings.modules[module_key]
     stem = module.file.path.replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".py")
     if stem in ("main", "__main__"):
         return True
     if any(_is_main_guard(node) for node in ast.walk(module.file.tree)):
         return True
-    return module_key not in _imported_module_keys(context)
+    return module_key not in imported_module_keys(context)
 
 
 def _find_main_module_reach(context: AnalyzedWorkspace, symbols: set[Symbol]) -> Iterator[tuple[str, Location | None]]:
@@ -477,7 +477,7 @@ def _find_main_module_reach(context: AnalyzedWorkspace, symbols: set[Symbol]) ->
     if not global_modules or not _workspace_imports_dunder_main(context):
         return
     for module_key in global_modules:
-        if _module_may_run_as_main(context, module_key):
+        if module_may_run_as_main(context, module_key):
             yield f"the import of __main__, which can be {module_key},", None
 
 

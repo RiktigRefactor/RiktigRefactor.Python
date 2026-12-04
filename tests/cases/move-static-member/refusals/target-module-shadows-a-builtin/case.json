@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "target.Target"
+  },
+  "refuse": "member-not-movable",
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "naiveShouldFail": true
+}

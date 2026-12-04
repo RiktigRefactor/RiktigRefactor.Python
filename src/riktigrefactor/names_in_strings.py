@@ -17,9 +17,11 @@ _REST_OF_A_PATH = re.compile(r"[.:](\w+)(?:\.\w+)*")
 
 
 def find_strings_naming_globals(
-    context: AnalyzedWorkspace, symbols: Iterable[Symbol], new_name: str | None = None
+    context: AnalyzedWorkspace, symbols: Iterable[Symbol], new_name: str | None = None, member: str | None = None
 ) -> Iterator[tuple[str, Location]]:
     """Yields each string that is a path to one of the module globals, or to the `new_name` beside it, or through it.
+
+    With `member`, a path through the global to a member with another name is left out.
 
     The path starts with any name that the module may be imported by, and can go through other modules that import it.
     A path that starts with a computed module name, such as f"{module}.describe", is taken to mean any module.
@@ -33,7 +35,7 @@ def find_strings_naming_globals(
                 names.add(new_name)
     if not names_by_module:
         return
-    yield from _Finder(context, names_by_module).find()
+    yield from _Finder(context, names_by_module, member).find()
 
 
 def _literal_strings(nodes: Iterable[ast.expr]) -> Iterator[ast.Constant]:
@@ -41,8 +43,9 @@ def _literal_strings(nodes: Iterable[ast.expr]) -> Iterator[ast.Constant]:
 
 
 class _Finder:
-    def __init__(self, context: AnalyzedWorkspace, names_by_module: dict[str, set[str]]) -> None:
+    def __init__(self, context: AnalyzedWorkspace, names_by_module: dict[str, set[str]], member: str | None) -> None:
         self.context = context
+        self.member = member
         self.names_by_module = names_by_module
         self.all_names = set().union(*names_by_module.values())
         self.modules_by_name: dict[str, set[str]] = {"__main__": set(context.bindings.modules)}
@@ -108,7 +111,7 @@ class _Finder:
     def _member_path_names_one(self, modules: set[str], members: list[str]) -> bool:
         for module in modules:
             if members[0] in self.names_by_module.get(module, set()):
-                return True
+                return self.member is None or len(members) == 1 or members[1] == self.member
             origin = self.context.bindings.origin_of(Symbol(SymbolKind.BINDING, module, (), members[0]))
             if origin.kind is SymbolKind.MODULE and len(members) > 1 and self._member_path_names_one({origin.module}, members[1:]):
                 return True

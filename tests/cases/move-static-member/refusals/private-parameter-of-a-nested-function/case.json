@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "Target"
+  },
+  "refuse": "member-not-movable",
+  "spec": [
+    "Python §2.3 Identifiers and keywords"
+  ],
+  "naiveShouldFail": true
+}

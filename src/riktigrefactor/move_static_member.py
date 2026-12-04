@@ -10,17 +10,28 @@ import ast
 import copy
 import re
 import unicodedata
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from riktigrefactor.closed_classes import symbol_of_class, why_class_definition_is_not_closed
 from riktigrefactor.convert_to_instance_method import check_dynamic_access
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
+from riktigrefactor.instance_attributes import METHODS_OF_FILES_AND_GENERATORS
 from riktigrefactor.make_method_static import check_staticmethod_is_the_builtin
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
     module_imported_from,
     why_first_import_may_have_effects,
 )
+from riktigrefactor.module_window import code_that_may_use_before
+from riktigrefactor.move_static_member_allow_list import (
+    unsupported_class_body_statement,
+    unsupported_syntax_in_method,
+    unsupported_value,
+)
 from riktigrefactor.move_to_module import files_imported_by, is_docstring, path_of_new_module
+from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
+from riktigrefactor.names_in_strings import find_strings_naming_globals
 from riktigrefactor.protocol import (
     ALLOW_IMPORT_CHANGES_OPTION,
     CREATE_TARGET_OPTION,
@@ -36,6 +47,7 @@ from riktigrefactor.protocol import (
     true_or_false_option,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor, required_name
+from riktigrefactor.rename import imported_module_keys, module_may_run_as_main
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import OccurrenceRole, ScopeKind, Symbol, SymbolKind, analyze_workspace
 from riktigrefactor.source_statements import (
@@ -50,6 +62,8 @@ from riktigrefactor.workspace import SourceFile, Workspace
 _STRING_WITH_SOURCE_TEXT_NODES = tuple(getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name))
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 IMPORT_CHANGE_WARNING = "import-change"
+_NAMES_LOOKED_UP_ON_ANY_OBJECT = METHODS_OF_FILES_AND_GENERATORS | {"keys"}
+_FUTURE_FEATURES_THAT_CHANGE_CODE = {"annotations", "barry_as_FLUFL"}
 _KINDS_OF_NAME_THAT_STAY_VALID_IN_ANOTHER_MODULE = {
     SymbolKind.BUILTIN,
     SymbolKind.ATTRIBUTE,
@@ -70,6 +84,8 @@ class MoveStaticMemberCodes:
     NEW_IMPORT_NEEDED = "new-import-needed"
     IMPORT_CYCLE = "import-cycle"
     RE_EXPORT_POSSIBLE = "re-export-possible"
+    SYNTAX_NOT_SUPPORTED = "syntax-not-supported"
+    DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
 
 
 def _refuse(code: str, message: str, location: Location | None = None, suggestion: str | None = None) -> RefusalError:
@@ -94,21 +110,19 @@ def _is_member_named(statement: ast.AST, name: str | None) -> bool:
     return name is not None and _member_name_or_none(statement) == name
 
 
-def _is_literal(node: ast.AST) -> bool:
-    if isinstance(node, ast.Constant):
-        return True
-    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
-        return all(_is_literal(element) for element in node.elts)
-    if isinstance(node, ast.Dict):
-        return all(key is not None and _is_literal(key) for key in node.keys) and all(_is_literal(v) for v in node.values)
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
-        return isinstance(node.operand, ast.Constant)
-    return False
-
-
 def _body_indentation(file: SourceFile, class_node: ast.ClassDef) -> str:
     first = statement_start(file, class_node.body[0])
     return file.text[file.line_start_offset(file.position_of_offset(first).line) : first]
+
+
+@dataclass(frozen=True)
+class _NewImport:
+    statement: ast.ImportFrom
+    index: int
+    """Where in the body of the module it goes."""
+    offset: int
+    may_be_first: bool
+    """Whether it may be what runs the target module, rather than an import above it."""
 
 
 class _Move:
@@ -226,8 +240,13 @@ class _Move:
         self._check_member_can_move(member_symbol)
         target_class = self._target_class()
         self._check_classes_are_closed(target_class)
+        if isinstance(member := self.member, _FUNCTION_NODES):
+            check_staticmethod_is_the_builtin(self.context, self.source, self.source_class, self.location)
+            if self.is_cross_file:
+                self._check_module_means_the_same_to(member)
         if target_class is not None:
             check_staticmethod_is_the_builtin(self.context, self.target, target_class, self.location)
+        self._check_lazy_imports()
         if not self.is_cross_file and self.source.tree.body.index(target_class) > self.source.tree.body.index(
             self.source_class
         ):
@@ -239,6 +258,10 @@ class _Move:
         self._check_name_is_free()
         references = self._references(target_class)
         check_dynamic_access(self.context, member_symbol, name)
+        self._check_strings_naming_the_classes(target_class)
+        self._check_uses_have_the_source_class(references)
+        if self.is_cross_file:
+            self._check_source_module_runs_once(references)
         if self.is_cross_file:
             self._check_member_needs_nothing_from_its_module()
             self._check_nothing_exports_the_classes(target_class)
@@ -267,6 +290,11 @@ class _Move:
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
                 "has a private or special name, which Python mangles or looks up by spelling",
             )
+        if name in _NAMES_LOOKED_UP_ON_ANY_OBJECT:
+            raise refuse(
+                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
+                "has a name that Python looks up on files, generators, and mappings, as in print(file=...)",
+            )
         occurrences = self.context.bindings.occurrences_of(member_symbol)
         if (
             sum(1 for s in source_class.body if _is_member_named(s, name)) != 1
@@ -281,8 +309,15 @@ class _Move:
             raise refuse(
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE, "is the only statement of its class, which would be left empty"
             )
+        following = source_class.body[1]
+        if member is source_class.body[0] and is_docstring(following):
+            raise refuse(
+                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
+                "is before a string that would become the docstring of the class",
+                file.location_of_node(following),
+            )
         if isinstance(member, ast.Assign):
-            if not _is_literal(member.value):
+            if unsupported_value(member.value) is not None:
                 raise refuse(
                     MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
                     "has a value that is not a literal, so moving it could change when it is evaluated or what its "
@@ -316,12 +351,11 @@ class _Move:
             )
         for node in ast.walk(member):
             used = []
-            if isinstance(node, ast.Name):
-                used = [node.id]
-            elif isinstance(node, ast.Attribute):
-                used = [node.attr]
-            elif isinstance(node, ast.Global):
-                used = ["global"]
+            if not isinstance(node, ast.Constant):
+                values = [value for _, value in ast.iter_fields(node)]
+                used = [v for value in values for v in (value if isinstance(value, list) else [value]) if isinstance(v, str)]
+            if isinstance(node, ast.Global):
+                used.append("global")
             if any(
                 unicodedata.normalize("NFKC", u) in ("super", "__class__", "global")
                 or (u.startswith("__") and not u.endswith("__"))
@@ -330,8 +364,139 @@ class _Move:
                 raise refuse(
                     MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
                     "uses super, __class__, global, or a private name, which depend on the class or the class's name",
-                    file.location_of_node(node),
+                    file.location_of_node(node) if hasattr(node, "lineno") else None,
                 )
+        unsupported = unsupported_syntax_in_method(member)
+        if unsupported is not None:
+            raise refuse(
+                MoveStaticMemberCodes.SYNTAX_NOT_SUPPORTED,
+                f"contains {type(unsupported).__name__}, which Move static member does not support",
+            )
+
+    def _check_module_means_the_same_to(self, method: ast.AST) -> None:
+        """Builtins and `__future__` features are the same in the target's module. Other globals are refused elsewhere."""
+
+        def future_features(file: SourceFile) -> set[str]:
+            return {
+                alias.name
+                for statement in file.tree.body
+                if isinstance(statement, ast.ImportFrom) and statement.module == "__future__"
+                for alias in statement.names
+            } & _FUTURE_FEATURES_THAT_CHANGE_CODE
+
+        if future_features(self.source) != future_features(self.target):
+            raise self.refuse(
+                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
+                "The two modules have different `from __future__` imports, which change what the method's code means.",
+            )
+        target_globals = self.context.bindings.module_of_file(self.target.path).scope_of(self.target.tree).bound_names
+        source_module = self.context.bindings.module_of_file(self.source.path)
+        for node in ast.walk(method):
+            for occurrence in source_module.occurrences_of_node(node):
+                if occurrence.symbol.kind is SymbolKind.BUILTIN and occurrence.source_name in target_globals:
+                    raise self.refuse(
+                        MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
+                        f"{self.name} uses the builtin {occurrence.source_name}, which {self.target.path} defines itself.",
+                        self.source.location_of_node(node),
+                    )
+
+    def _check_lazy_imports(self) -> None:
+        for file in self.workspace.files.values():
+            for node in ast.walk(file.tree):
+                if not getattr(node, "is_lazy", False):
+                    continue
+                names = {alias.name for alias in node.names}
+                if isinstance(node, ast.ImportFrom):
+                    names = {module_imported_from(file, node)}
+                if names & {self.source.module_name, self.target_module_name}:
+                    raise self.refuse(
+                        MoveStaticMemberCodes.SYNTAX_NOT_SUPPORTED,
+                        "A lazy import of the source or target module runs it at its first use, which the move would change.",
+                        file.location_of_node(node),
+                    )
+
+    def _check_strings_naming_the_classes(self, target_class: ast.ClassDef | None) -> None:
+        """`mock.patch("lib.Order")` replaces a class: the uses of the member then find another one."""
+        symbols = [symbol_of_class(self.context, self.source, self.source_class)]
+        if target_class is not None:
+            symbols.append(symbol_of_class(self.context, self.target, target_class))
+        for description, where in find_strings_naming_globals(self.context, symbols, member=self.name):
+            raise self.refuse(
+                MoveStaticMemberCodes.DYNAMIC_ACCESS_POSSIBLE,
+                f"{description} may reach {self.name} or replace one of the classes by its spelling.",
+                where,
+            )
+
+    def _check_uses_have_the_source_class(self, references: list[tuple[SourceFile, ast.Name]]) -> None:
+        """No use relies on the `NameError` that it gets while the source class is not defined or not imported."""
+        bindings = self.context.bindings
+        for file in {file.path: file for file, _ in references}.values():
+            receivers = [receiver for f, receiver in references if f is file]
+            definition = self.source_class
+            if file is not self.source:
+                definition = self._import_of_the_source_class(file, receivers)
+                if definition is None:
+                    continue
+            early = code_that_may_use_before(self.context, file, receivers, definition)
+            if early is not None:
+                raise self.refuse(
+                    MoveStaticMemberCodes.REFERENCE_NOT_MOVABLE,
+                    f"This may use {self.source_class.name}.{self.name} before {self.source_class.name} is defined, which fails "
+                    "now and would not after the move.",
+                    file.location_of_node(early),
+                )
+        symbols = [symbol_of_class(self.context, self.source, self.source_class)]
+        if not self.creates_target:
+            symbols.append(symbol_of_class(self.context, self.target, self._target_class()))
+        for symbol in symbols:
+            for occurrence in bindings.occurrences_with_origin(symbol):
+                if occurrence.role in (OccurrenceRole.DELETE, OccurrenceRole.ATTRIBUTE_DELETE):
+                    raise self.refuse(
+                        MoveStaticMemberCodes.CLASS_NOT_CLOSED,
+                        f"The name {occurrence.source_name} is deleted, so a use of it can fail.",
+                        self.context.file(occurrence.file).location_of_offsets(occurrence.start_offset, occurrence.end_offset),
+                    )
+
+    def _import_of_the_source_class(self, file: SourceFile, receivers: list[ast.Name]) -> ast.stmt | None:
+        """The import at the top of the module that gives every use its class.
+
+        None when each use is after an import in its own function; other imports might not have run, and are refused.
+        """
+        module = self.context.bindings.module_of_file(file.path)
+        found: ast.stmt | None = None
+        for receiver in receivers:
+            [use] = module.occurrences_of_node(receiver)
+            for binding in self.context.bindings.binding_occurrences_of(use.symbol):
+                statement = self.context.parents.of(file, binding.node)
+                holder = self.context.parents.of(file, statement)
+                if holder is file.tree:
+                    found = statement
+                elif holder is not use.scope.node or file.end_offset(statement) > use.start_offset:
+                    raise self.refuse(
+                        MoveStaticMemberCodes.REFERENCE_NOT_MOVABLE,
+                        f"This import of {self.source_class.name} might not have run when {self.name} is used.",
+                        file.location_of_node(statement),
+                    )
+        return found
+
+    def _check_source_module_runs_once(self, references: list[tuple[SourceFile, ast.Name]]) -> None:
+        """A module that is both the script and imported has two classes, each with its own value of the attribute."""
+        module_key = self.source.module_key
+        runs_twice = module_may_run_as_main(self.context, module_key) and module_key in imported_module_keys(self.context)
+        if not runs_twice or not isinstance(self.member, ast.Assign):
+            return
+        is_mutable = any(isinstance(node, (ast.List, ast.Set, ast.Dict)) for node in ast.walk(self.member.value))
+        is_rebound = any(
+            isinstance(attribute := self.context.parents.of(file, receiver), ast.Attribute)
+            and not isinstance(attribute.ctx, ast.Load)
+            for file, receiver in references
+        )
+        if is_mutable or is_rebound:
+            raise self.refuse(
+                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
+                f"{self.source.path} may run both as the script and as an imported module, so {self.name} can have two values "
+                "that change apart from each other.",
+            )
 
     def _check_classes_are_closed(self, target_class: ast.ClassDef | None) -> None:
         for class_node, file in ((self.source_class, self.source), (target_class, self.target)):
@@ -343,6 +508,16 @@ class _Move:
                     MoveStaticMemberCodes.CLASS_NOT_CLOSED,
                     f"{class_node.name} {why}, so a subclass or another object might change which {self.name} is found.",
                     file.location_of_node(class_node),
+                )
+            unsupported: ast.AST | None = unsupported_class_body_statement(class_node)
+            if getattr(class_node, "type_params", None):
+                unsupported = class_node
+            if unsupported is not None:
+                what = "type parameters" if unsupported is class_node else f"a {type(unsupported).__name__} statement"
+                raise self.refuse(
+                    MoveStaticMemberCodes.SYNTAX_NOT_SUPPORTED,
+                    f"{class_node.name} has {what}, which Move static member does not support.",
+                    file.location_of_node(unsupported),
                 )
 
     def _check_name_is_free(self) -> None:
@@ -396,7 +571,10 @@ class _Move:
                 if isinstance(node, _STRING_WITH_SOURCE_TEXT_NODES):
                     raise not_movable("is inside an f-string or template string, which can show its source text")
                 scope = module.scope_of(node)
-                if scope is not None and node is not use_file.tree and self.target_class_name in scope.bound_names:
+                type_parameters = {parameter.name for parameter in getattr(node, "type_params", [])}
+                if self.target_class_name in type_parameters or (
+                    scope is not None and node is not use_file.tree and self.target_class_name in scope.bound_names
+                ):
                     raise not_movable(f"is in a scope that binds {self.target_class_name}, which would hide the target")
                 node = self.context.parents.of(use_file, node)
             references.append((use_file, receiver))
@@ -459,13 +637,16 @@ class _Move:
 
     # --- imports
 
-    def _imports_target_module(self, file: SourceFile) -> bool:
-        for node in ast.walk(file.tree):
-            if isinstance(node, ast.ImportFrom) and module_imported_from(file, node) == self.target_module_name:
-                return True
-            if isinstance(node, ast.Import) and any(a.name == self.target_module_name for a in node.names):
-                return True
-        return False
+    def _import_of_target_module_before(self, file: SourceFile, first_use: int) -> ast.stmt | None:
+        """The first statement of the module that always imports the target module, if it is before the first use."""
+        for statement in file.tree.body:
+            if file.end_offset(statement) > first_use or getattr(statement, "is_lazy", False):
+                continue
+            is_import_from = isinstance(statement, ast.ImportFrom) and module_imported_from(file, statement)
+            is_import = isinstance(statement, ast.Import) and any(a.name == self.target_module_name for a in statement.names)
+            if is_import or is_import_from == self.target_module_name:
+                return statement
+        return None
 
     def _imports_target_class_before(self, file: SourceFile, first_use: int) -> bool:
         for statement in file.tree.body:
@@ -473,17 +654,18 @@ class _Move:
                 isinstance(statement, ast.ImportFrom)
                 and module_imported_from(file, statement) == self.target_module_name
                 and file.end_offset(statement) <= first_use
+                and not getattr(statement, "is_lazy", False)
                 and any(a.name == self.target_class_name and a.asname is None for a in statement.names)
             ):
                 return True
         return False
 
-    def _imports_to_add(self, references: list[tuple[SourceFile, ast.Name]]) -> dict[str, ast.ImportFrom]:
+    def _imports_to_add(self, references: list[tuple[SourceFile, ast.Name]]) -> dict[str, _NewImport]:
         """The `from target import Target` that each file other than the target needs, by path."""
         if not self.is_cross_file:
             return {}
         reached = files_imported_by(self.workspace, self.target)
-        imports: dict[str, ast.ImportFrom] = {}
+        imports: dict[str, _NewImport] = {}
         for file, receiver in references:
             if file is self.target or file.path in imports:
                 continue
@@ -506,13 +688,39 @@ class _Move:
                     "an import cycle.",
                     file.location_of_node(receiver),
                 )
+            self._check_no_star_import_of(file)
             statement = ast.parse(f"from {self.target_module_name} import {self.target_class_name}").body[0]
-            imports[file.path] = statement
+            existing = self._import_of_target_module_before(file, first_use)
+            index, offset = self._import_position(file, existing)
+            imports[file.path] = _NewImport(statement, index, offset, existing is None)
         return imports
 
-    def _import_position(self, file: SourceFile) -> tuple[int, int]:
-        """The index in the body the import goes before, and the offset of that statement's first line."""
+    def _check_no_star_import_of(self, file: SourceFile) -> None:
+        for other in self.workspace.files.values():
+            for node in ast.walk(other.tree):
+                if isinstance(node, ast.ImportFrom) and any(a.name == "*" for a in node.names):
+                    if module_imported_from(other, node) == file.module_name:
+                        raise self.refuse(
+                            MoveStaticMemberCodes.RE_EXPORT_POSSIBLE,
+                            f"This import takes every name of {file.path}, which would gain {self.target_class_name}.",
+                            other.location_of_node(node),
+                        )
+
+    def _import_position(self, file: SourceFile, existing: ast.stmt | None) -> tuple[int, int]:
+        """The index in the body, and the offset, that the import goes to: next to an existing import of the module, or else
+        before the first statement that is not a docstring or a `__future__` import."""
         body = file.tree.body
+        if existing is not None:
+            if not statement_fills_its_lines(file, existing):
+                raise self.refuse(
+                    MoveStaticMemberCodes.NEW_IMPORT_NEEDED,
+                    f"There is no line next to the import of {self.target_module_name} in {file.path} to put the new import on.",
+                )
+            start, end = lines_of_statement(file, existing)
+            imports_another_module_first = isinstance(existing, ast.Import) and existing.names[0].name != self.target_module_name
+            if imports_another_module_first:
+                return body.index(existing) + 1, end
+            return body.index(existing), start
         index = 1 if body and is_docstring(body[0]) else 0
         while (
             index < len(body)
@@ -529,9 +737,14 @@ class _Move:
             )
         return index, lines_of_statement(file, body[index])[0]
 
-    def _check_import_changes_are_unobservable(self, new_workspace: Workspace, imports: dict[str, ast.ImportFrom]) -> None:
-        for path in imports:
-            if self._imports_target_module(self.workspace.file(path)):
+    def _check_import_changes_are_unobservable(self, new_workspace: Workspace, imports: dict[str, _NewImport]) -> None:
+        for path, new_import in imports.items():
+            if "__getattr__" in self.context.bindings.module_of_file(self.target.path).scope_of(self.target.tree).bound_names:
+                raise self.refuse(
+                    MoveStaticMemberCodes.NEW_IMPORT_NEEDED,
+                    f"{self.target.path} defines __getattr__, which a from-import calls.",
+                )
+            if not new_import.may_be_first:
                 continue
             reason = why_first_import_may_have_effects(new_workspace, self.target_module_name, new_workspace.file(path))
             if reason is None:
@@ -562,7 +775,7 @@ class _Move:
     def _edits(
         self,
         references: list[tuple[SourceFile, ast.Name]],
-        imports: dict[str, ast.ImportFrom],
+        imports: dict[str, _NewImport],
         target_class: ast.ClassDef | None,
     ) -> list[TextEdit]:
         workspace, source, target, member = self.workspace, self.source, self.target, self.member
@@ -574,6 +787,10 @@ class _Move:
             )
         start, end = lines_of_statement(source, member)
         moved_text = source.text[start:end]
+        inside = [receiver for file, receiver in references if file is source and start <= source.start_offset(receiver) < end]
+        for receiver in sorted(inside, key=source.start_offset, reverse=True):
+            receiver_start, receiver_end = source.start_offset(receiver) - start, source.end_offset(receiver) - start
+            moved_text = moved_text[:receiver_start] + self.target_class_name + moved_text[receiver_end:]
         if not moved_text.endswith(("\n", "\r")):
             moved_text += newline
         edits = []
@@ -606,12 +823,14 @@ class _Move:
                 separator = newline_of(target.text) + separator
             edits.append(workspace.edit(target.path, insert_at, insert_at, separator + moved_text))
         for file, receiver in references:
+            if receiver in inside:
+                continue
             edits.append(
                 workspace.edit(file.path, file.start_offset(receiver), file.end_offset(receiver), self.target_class_name)
             )
-        for path, statement in imports.items():
+        for path, new_import in imports.items():
             file = workspace.file(path)
-            _, at = self._import_position(file)
+            at = new_import.offset
             text = f"from {self.target_module_name} import {self.target_class_name}{newline_of(file.text)}"
             if at == len(file.text) and not file.text.endswith(("\n", "\r")):
                 text = newline_of(file.text) + text
@@ -623,7 +842,7 @@ class _Move:
         self,
         new_workspace: Workspace,
         references: list[tuple[SourceFile, ast.Name]],
-        imports: dict[str, ast.ImportFrom],
+        imports: dict[str, _NewImport],
         target_class: ast.ClassDef | None,
     ) -> None:
         """Each file is the old one with the member moved, each `Source` made the target, and the imports added."""
@@ -647,13 +866,62 @@ class _Move:
             target_map[id(target_class)].body.append(moved)
         for file, receiver in references:
             copy_of(file)[1][id(receiver)].id = self.target_class_name
-        for path, statement in imports.items():
-            tree = copy_of(self.workspace.file(path))[0]
-            index, _ = self._import_position(self.workspace.file(path))
-            tree.body.insert(index, statement)
+        for path, new_import in imports.items():
+            copy_of(self.workspace.file(path))[0].body.insert(new_import.index, new_import.statement)
+        new_node_of: dict[int, ast.AST] = {}
         for path, (tree, _) in copies.items():
-            if ast.dump(tree) != ast.dump(new_workspace.file(path).tree):
+            new_tree = new_workspace.file(path).tree
+            if ast.dump(tree) != ast.dump(new_tree):
                 raise self.refuse(RefusalCodes.INTERNAL_VERIFICATION_FAILED, f"{path} is not the expected program.")
+            new_node_of.update({id(a): b for a, b in zip(ast.walk(tree), ast.walk(new_tree), strict=True)})
+
+        def new_node(file: SourceFile, node: ast.AST) -> ast.AST:
+            return new_node_of[id(copies[file.path][1][id(node)])]
+
+        self._verify_bindings(new_workspace, references, imports, new_node, new_node_of)
+
+    def _verify_bindings(
+        self,
+        new_workspace: Workspace,
+        references: list[tuple[SourceFile, ast.Name]],
+        imports: dict[str, _NewImport],
+        new_node: Callable[[SourceFile, ast.AST], ast.AST],
+        new_node_of: dict[int, ast.AST],
+    ) -> None:
+        """Each name in the moved member binds as before, and each name that the edits wrote is the target class."""
+        after = analyze_workspace(new_workspace)
+        [target_class] = [
+            statement
+            for statement in new_workspace.file(self.target.path).tree.body
+            if isinstance(statement, ast.ClassDef) and statement.name == self.target_class_name
+        ]
+        target_symbol = symbol_of_class(AnalyzedWorkspace(new_workspace, after), new_workspace.file(self.target.path), target_class)
+        if new_node(self.source, self.member) not in target_class.body:
+            raise moved_code_changed("the member is not in the target class.")
+
+        def check_is_target(path: str, node: ast.AST) -> None:
+            occurrences = after.module_of_file(path).occurrences_of_node(node)
+            if not occurrences or any(o.alternatives or after.origin_of(o.symbol) != target_symbol for o in occurrences):
+                raise moved_code_changed(f"a name written in {path} is not the target class.")
+
+        check = MovedCodeCheck(self.context.bindings, after, self.source.path, self.target.path, _is_same_symbol)
+        receivers = {id(receiver) for _, receiver in references}
+        for node in ast.walk(self.member):
+            if id(node) not in receivers:
+                check.compare_names(node, new_node(self.source, node))
+        in_member = {id(node) for node in ast.walk(self.member)}
+        for file, receiver in references:
+            check_is_target(self.target.path if id(receiver) in in_member else file.path, new_node(file, receiver))
+        for path, new_import in imports.items():
+            check_is_target(path, new_node_of[id(new_import.statement.names[0])])
+
+
+def _is_same_symbol(old: Symbol, new: Symbol) -> bool:
+    """A variable inside the member moves with it; everything else is the same symbol."""
+    if old.kind is SymbolKind.BINDING and old.scope:
+        same_scopes = [key.kind for key in old.scope] == [key.kind for key in new.scope]
+        return new.kind is SymbolKind.BINDING and old.name == new.name and same_scopes
+    return old == new
 
 
 def _request_from_options(location: Location, options: dict) -> MoveStaticMemberRequest:

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "target.Target"
+  },
+  "refuse": "staticmethod-not-builtin",
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "naiveShouldFail": true
+}

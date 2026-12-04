@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "Target"
+  },
+  "refuse": "member-not-movable",
+  "spec": [
+    "Python §3.3.2 Customizing attribute access"
+  ],
+  "naiveShouldFail": true
+}

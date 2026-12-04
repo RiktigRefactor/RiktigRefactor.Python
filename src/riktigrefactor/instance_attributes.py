@@ -28,7 +28,7 @@ from riktigrefactor.workspace import SourceFile
 _ATTRIBUTE_HOOKS = {"__slots__", "__getattr__", "__getattribute__", "__setattr__", "__delattr__", "__init_subclass__"}
 _ATTRIBUTES_REACHING_ATTRIBUTE_NAMES = {"__dict__", "__class__", "__getattribute__", "__setattr__", "__delattr__"}
 _ATTRIBUTES_REACHING_METHODS = {"__func__", "__self__"}
-_METHODS_OF_FILES_AND_GENERATORS = {
+METHODS_OF_FILES_AND_GENERATORS = {
     "write", "flush", "read", "readline", "readinto", "seek", "tell", "isatty", "fileno", "close", "send", "throw"
 }  # fmt: skip
 _BUILTINS_TAKING_AN_ATTRIBUTE_NAME = {"getattr", "setattr", "hasattr", "delattr"}
@@ -151,7 +151,7 @@ def _check_class_definition_is_closed(
         raise _unsupported(f"{class_node.name} has a base class, class keyword or decorator.", location)
     module = context.bindings.module_of_file(file.path)
     class_scope = module.scope_of(class_node)
-    conventional = names & _METHODS_OF_FILES_AND_GENERATORS
+    conventional = names & METHODS_OF_FILES_AND_GENERATORS
     if conventional:
         raise _unsupported(
             f"{sorted(conventional)[0]} is a name that Python looks up on files and generators, as in print(file=...).",

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "target": "Target"
+  },
+  "spec": [
+    "Python §8.8 Class definitions"
+  ],
+  "naiveShouldFail": true
+}

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "target": "target.Target"
+  },
+  "refuse": "reference-not-movable",
+  "spec": [
+    "Python §7.11 The import statement"
+  ]
+}

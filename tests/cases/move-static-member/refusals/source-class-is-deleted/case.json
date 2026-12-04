@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "Target"
+  },
+  "refuse": "class-not-closed",
+  "spec": [
+    "Python §7.5 The del statement"
+  ],
+  "naiveShouldFail": true
+}
