@@ -1,0 +1,9 @@
+{
+  "refuse": "unsupported-position",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.4.2 except* clause",
+    "Python §7.8 The raise statement"
+  ],
+  "notes": "The except* clause around the inner try statement still compares the traceback."
+}

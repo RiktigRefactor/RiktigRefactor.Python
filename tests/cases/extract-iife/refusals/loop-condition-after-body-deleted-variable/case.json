@@ -1,0 +1,9 @@
+{
+  "refuse": "possibly-unbound-variable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.2 The while statement",
+    "Python §7.5 The del statement"
+  ],
+  "notes": "The condition runs again after the body."
+}

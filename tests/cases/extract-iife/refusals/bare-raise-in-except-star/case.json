@@ -1,0 +1,9 @@
+{
+  "refuse": "unsupported-position",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.4.2 except* clause",
+    "Python §7.8 The raise statement"
+  ],
+  "notes": "Python merges a re-raised group only when its traceback is the same, and the new function adds an entry."
+}

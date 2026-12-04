@@ -60,6 +60,18 @@ After the edit it checks the result in four ways:
 3. the code inside the generated function is the selected code, node by node and in order, and each name in it means what it meant before, where a variable that became a parameter means that parameter; every other name in the new text is one the tool generated;
 4. the generated function has no free variables, checked both in the tool's binding model and in CPython's `symtable` (the symbol table's free variables are empty, and the function declares no `global` or `nonlocal` names).
 
+## Objects that clean up when they are freed
+
+CPython frees an object when its last reference goes away, and a variable that is not returned goes away when the generated function returns.
+Statements are refused with `resource-freed-earlier` when they assign one of these to a variable that is not used after them:
+
+- a temporary file or directory of `tempfile`, which is removed;
+- a connection: `socket`, `sqlite3.connect`, `urllib.request.urlopen`, which is closed;
+- a file that is written to, which then gets what was buffered: `shelve.open`, and `open`, `io`, `os.fdopen`, `codecs`, `gzip`, `bz2`, `lzma`, `zipfile`, `tarfile`, and `path.open` with a literal mode that writes.
+
+A `with` statement in the selection is fine, because it cleans up at its own end.
+Other objects are a [limitation](limitations.md#what-a-program-can-observe-about-itself).
+
 ## Why behavior is preserved
 
 This is the specification's [safety argument](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/extract-iife.md#safety-argument) for Python.
@@ -91,7 +103,7 @@ The codes are in [refusal-codes.md](../refusal-codes.md). The selection is refus
 - it uses `super` in a class, or `__class__`, or `locals`, `vars`, `globals`, `eval`, `exec`, or `dir`, or can call one of them under another name; statements are also refused when their function uses `locals`, `vars`, `eval`, `exec`, or `dir`, because they could see the new local function or the missing assignments;
 - it contains a `global` or `nonlocal` declaration, or assigns a variable declared that way, or a variable of an enclosing function;
 - an expression assigns with `:=`, deletes, or is itself assigned or deleted; statements delete a variable that is declared outside them;
-- a variable it needs might not be assigned yet, including a loop variable after the loop, a variable assigned in only one branch, and a variable assigned in a `with` block (a context manager can swallow the exception).
+- a variable it needs might not be assigned yet, including a variable that the body of a loop around the selection deletes (an earlier iteration may have), a loop variable after the loop, a variable assigned in only one branch, and a variable assigned in a `with` block (a context manager can swallow the exception).
   The analysis knows that `for`/`else` assigns on every path, that a `match` guard can read the names its pattern captured, that an operand evaluated earlier in the same statement assigned a variable with `:=`, and that a free variable of an enclosing function assigned only after the function was defined can be passed when the expression is a straight line of reads and operators (no calls, no `and`/`or`/conditionals, no comprehensions);
 - the selection, inside a nested function or generator expression, reads a variable of an enclosing function that is not assigned exactly once before the selection (or never, for a parameter), and that read is not among the selection's first steps: the owner could be a suspended generator or coroutine that the selection resumes, or be running in another thread, and the call copies the variable before the selection runs.
   Loading names and constants, and building tuples, lists, and slices, run no code; any other step can (an operator, attribute access, a call, a truth test, formatting, unpacking, or an assignment, which can free the old value), so every read of the variable must come before the first such step (of the first statement, for statements), as in `value.upper()`, `report(value)` with `report` a local, or `text = value.upper()` followed by anything that does not read `value`.
@@ -105,7 +117,8 @@ The codes are in [refusal-codes.md](../refusal-codes.md). The selection is refus
 - the statements are an `elif` clause;
 - in a class body, a function or comprehension in the selection reads a global with the name of a class variable that would become a parameter;
 - the statements are directly in a class body, include a docstring, or contain `from m import *`;
-- an expression is in a class body whose namespace could hold names the analysis cannot see: the class has a keyword (such as `metaclass=`) or a base that is not a builtin class or a plain class of the same file, the class body uses `locals`, `vars`, `eval`, `exec`, or `dir`, or the expression reads `__qualname__` or `__module__`;
+- an expression is in a class body whose namespace could hold names the analysis cannot see: the class has a keyword (such as `metaclass=`) or a base that is not a builtin class or a plain class of the same file, the class body uses `locals`, `vars`, `eval`, `exec`, or `dir`, or the expression reads a name that Python itself puts there, such as `__qualname__`, `__module__`, `__doc__`, or `__firstlineno__`;
+- statements in an `except*` clause have a bare `raise`: Python puts a re-raised exception back in its group only when its traceback is the same, and the generated function adds an entry;
 - the position cannot hold a lambda: inside an f-string, a match pattern, an annotation, a definition with type parameters, or as the callee of a call with keyword arguments.
 
 ## Command

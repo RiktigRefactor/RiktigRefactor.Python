@@ -1,0 +1,9 @@
+{
+  "refuse": "possibly-unbound-variable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.4 The try statement",
+    "Python §7.5 The del statement"
+  ],
+  "notes": "The type of the clause is evaluated after the body of the try statement."
+}

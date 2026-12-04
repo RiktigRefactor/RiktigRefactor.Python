@@ -1,0 +1,6 @@
+{
+  "spec": [
+    "Python §7.5 The del statement"
+  ],
+  "notes": "Each iteration assigns the variable before the selection."
+}

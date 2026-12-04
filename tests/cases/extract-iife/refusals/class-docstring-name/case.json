@@ -1,0 +1,8 @@
+{
+  "refuse": "dynamic-class-namespace",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.8 Class definitions"
+  ],
+  "notes": "The class body has a variable __doc__; a function in it would find the one of the module."
+}

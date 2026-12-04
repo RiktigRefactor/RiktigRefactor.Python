@@ -49,6 +49,7 @@ from riktigrefactor.semantics import (
     WorkspaceBindings,
     analyze_workspace,
 )
+from riktigrefactor.resources_freed_with_variables import resources_kept_in_variables
 from riktigrefactor.source_statements import is_fully_parenthesized, is_trivia, lines_with_endings, parent_map, statement_fills_its_lines, statement_start, string_continuation_lines
 from riktigrefactor.verification import OffsetShifter, symbols_after_edits, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -82,6 +83,7 @@ class Codes:
     ENCLOSING_VARIABLE_COULD_CHANGE = "enclosing-variable-could-change"
     SYNTAX_NOT_SUPPORTED = "syntax-not-supported"
     PARAMETER_WOULD_CAPTURE = "parameter-would-capture"
+    RESOURCE_FREED_EARLIER = "resource-freed-earlier"
 
 
 _READ_ROLES = frozenset({OccurrenceRole.READ, OccurrenceRole.AUGMENTED_WRITE, OccurrenceRole.DELETE})
@@ -96,6 +98,23 @@ _WRITE_ROLES = frozenset(
     }
 )
 _WRITE_OR_DELETE_ROLES = _WRITE_ROLES | {OccurrenceRole.DELETE}
+_IMPLICIT_NAMES_OF_A_CLASS_BODY = frozenset(
+    {
+        "__annotate__",
+        "__annotate_func__",
+        "__annotations__",
+        "__classcell__",
+        "__classdict__",
+        "__classdictcell__",
+        "__conditional_annotations__",
+        "__doc__",
+        "__firstlineno__",
+        "__module__",
+        "__qualname__",
+        "__static_attributes__",
+        "__type_params__",
+    }
+)
 _DYNAMIC_BUILTINS_IN_SELECTION = frozenset({"eval", "exec", "locals", "vars", "globals", "dir"})
 _DYNAMIC_BUILTINS_IN_FUNCTION = frozenset({"eval", "exec", "locals", "vars", "dir"})
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -426,11 +445,13 @@ class _Flow:
             self.reads([statement.test], state)
             return _meet(self.block(statement.body, state), self.block(statement.orelse, state))
         if isinstance(statement, ast.While):
-            self.reads([statement.test], state)
-            return self._loop(statement, state, state)
+            again = self._at_start_of_any_iteration(statement, state)
+            self.reads([statement.test], again)
+            return self._loop(statement, state, again)
         if isinstance(statement, (ast.For, ast.AsyncFor)):
             self.reads([statement.iter, statement.target], state)
-            return self._loop(statement, state, self._union(state, self.target_symbols(statement.target)))
+            again = self._at_start_of_any_iteration(statement, state)
+            return self._loop(statement, state, self._union(again, self.target_symbols(statement.target)))
         if isinstance(statement, (ast.With, ast.AsyncWith)):
             targets: set[Symbol] = set()
             for item in statement.items:
@@ -452,6 +473,10 @@ class _Flow:
         """The first context manager can suppress what later items, and unpacking into its own target, raise."""
         first_target = statement.items[0].optional_vars
         return self.target_symbols(first_target) if isinstance(first_target, ast.Name) else set()
+
+    def _at_start_of_any_iteration(self, loop: ast.For | ast.AsyncFor | ast.While, state: State) -> State:
+        """What an earlier iteration deleted may still be unbound."""
+        return None if state is None else state - self.deleted_in(loop.body)
 
     def _loop(self, statement, state: State, body_state: State) -> State:
         self.break_states.append([])
@@ -778,6 +803,12 @@ class Extraction:
                 raise self.refuse(Codes.NON_LOCAL_CONTROL_FLOW, "The selection contains break or continue that leaves it.")
             if isinstance(node, (ast.Yield, ast.YieldFrom)):
                 self.check_yield()
+            if isinstance(node, ast.Raise) and node.exc is None and self.is_in_except_star_clause():
+                raise self.refuse(
+                    Codes.UNSUPPORTED_POSITION,
+                    "The selection re-raises what an except* clause around it caught, which only the clause itself can do "
+                    "without adding a traceback entry; with one, Python puts the exception in another group.",
+                )
             is_async_comprehension = isinstance(node, ast.comprehension) and node.is_async
             if isinstance(node, (ast.Await, ast.AsyncFor, ast.AsyncWith)) or is_async_comprehension:
                 raise self.refuse(Codes.AWAIT_IN_SELECTION, "The selection contains await or an async construct.")
@@ -803,6 +834,15 @@ class Extraction:
             return
         for child in ast.iter_child_nodes(node):
             self._scan(child, nested, loop_depth)
+
+    def is_in_except_star_clause(self) -> bool:
+        node = self.parents.get(id(self.selection.anchor))
+        while node is not None and not isinstance(node, (*_FUNCTION_NODES, ast.Lambda, ast.ClassDef)):
+            parent = self.parents.get(id(node))
+            if isinstance(node, ast.ExceptHandler) and type(parent).__name__ == "TryStar":
+                return True
+            node = parent
+        return False
 
     def check_yield(self) -> None:
         raise self.refuse(Codes.YIELD_IN_SELECTION, "The selection contains yield.")
@@ -982,8 +1022,21 @@ class Extraction:
             flow.target_ids = {id(anchor_statement)}
             flow.block(body, initial)
             result = flow.snapshots.get(id(anchor_statement), frozenset())
+            if result is not None:
+                result -= flow.deleted_in(self._statements_that_may_run_before_the_selection(anchor_statement))
         self.state_cache[key] = result
         return result
+
+    def _statements_that_may_run_before_the_selection(self, statement: ast.stmt) -> list[ast.stmt]:
+        """Those inside the statement: a loop's condition runs again after its body, and a handler's type after the try's."""
+        if isinstance(statement, ast.While) and self.inside_node(statement.test):
+            return statement.body
+        if any(h.type is not None and self.inside_node(h.type) for h in getattr(statement, "handlers", [])):
+            return statement.body
+        return []
+
+    def inside_node(self, node: ast.AST) -> bool:
+        return self.file.start_offset(node) <= self.start and self.end <= self.file.end_offset(node)
 
     def bound_before(self, symbol: Symbol) -> bool:
         if symbol in self.guard_captures or symbol in self.walrus_bound_before:
@@ -1094,6 +1147,7 @@ class Extraction:
                     "An exception raised in the selection after it assigned a variable would lose that assignment, "
                     "which a try or with block could observe.",
                 )
+        self.check_resources_outlive_the_selection(plan.returned)
         needed: set[Symbol] = set()
         for symbol in self.reads:
             if symbol.scope != self.scope.path or not self.is_statements or symbol in exposed:
@@ -1116,6 +1170,17 @@ class Extraction:
         else:
             plan.returned.sort(key=lambda s: self.first_seen.get(s, 0))
         return plan
+
+    def check_resources_outlive_the_selection(self, returned: list[Symbol]) -> None:
+        """A variable of the generated function ends with the call, and some objects clean up when nothing refers to them."""
+        for resource, description in resources_kept_in_variables(self.bindings, self.module, self.selection.statements or []):
+            names = {o.symbol for name in resource.names for o in self.module.occurrences_of_node(name)}
+            if not names <= set(returned):
+                raise self.refuse(
+                    Codes.RESOURCE_FREED_EARLIER,
+                    f"{resource.names[0].id} holds {description}, which cleans up when it is freed; that would be at the end "
+                    "of the selection, not of the function.",
+                )
 
     def check_bare_annotations(self) -> None:
         """`x: int` makes `x` a local variable of the function, which it must stay when nothing else does that."""
@@ -1403,7 +1468,7 @@ class Extraction:
         class_node = self.scope_node
         assert isinstance(class_node, ast.ClassDef)
         for node in ast.walk(self.selection.anchor):
-            if isinstance(node, ast.Name) and node.id in ("__qualname__", "__module__"):
+            if isinstance(node, ast.Name) and node.id in _IMPLICIT_NAMES_OF_A_CLASS_BODY:
                 raise self.refuse(
                     Codes.DYNAMIC_CLASS_NAMESPACE,
                     f"{node.id} is an implicit name of the class body, which a lambda cannot see.",

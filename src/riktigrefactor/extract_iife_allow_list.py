@@ -69,7 +69,8 @@ SELECTED_NODES: dict[str, str] = _entries(
     ),
     (
         "Expr Pass Assert Raise If For While",
-        "Control flow that ends inside the selection; an exception leaves the generated function as it left the selection.",
+        "Control flow that ends inside the selection; an exception leaves the generated function as it left the selection. "
+        "A bare raise is refused in an except* clause, which compares tracebacks.",
     ),
     (
         "Break Continue",
