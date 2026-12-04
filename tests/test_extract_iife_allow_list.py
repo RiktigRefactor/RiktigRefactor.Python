@@ -17,13 +17,7 @@ from riktigrefactor.markers import strip_markers
 from riktigrefactor.protocol import ExtractIifeRequest, Refused
 from riktigrefactor.source_statements import parent_map
 from riktigrefactor.workspace import Workspace
-
-
-def concrete_node_classes():
-    """Every class of syntax tree node in the running Python, except the base classes and the deprecated ones."""
-    classes = [c for c in vars(ast).values() if isinstance(c, type) and issubclass(c, ast.AST)]
-    deprecated = {"AugLoad", "AugStore", "Param", "Suite", "Index", "ExtSlice", "slice"}
-    return [c for c in classes if c.__name__ not in deprecated and not (c.__subclasses__() and c.__base__ is ast.AST) and c is not ast.AST]
+from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
 
 
 def refusal_code(source):
@@ -49,7 +43,7 @@ def test_the_nodes_that_no_selection_may_contain():
     TypeVar
     TypeVarTuple
     """
-    refused = {c.__name__ for c in concrete_node_classes()} - set(SELECTED_NODES)
+    refused = names_of_concrete_node_classes() - set(SELECTED_NODES)
     verify_inline("\n".join(sorted(refused)))
 
 

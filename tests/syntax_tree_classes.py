@@ -1,0 +1,18 @@
+"""The classes that syntax trees of the running Python are made of."""
+
+import ast
+
+
+def concrete_node_classes() -> list[type[ast.AST]]:
+    """Every class of syntax tree node in the running Python, except the base classes and the deprecated ones."""
+    classes = [c for c in vars(ast).values() if isinstance(c, type) and issubclass(c, ast.AST)]
+    deprecated = {"AugLoad", "AugStore", "Param", "Suite", "Index", "ExtSlice", "slice"}
+    return [
+        c
+        for c in classes
+        if c is not ast.AST and c.__name__ not in deprecated and not (c.__subclasses__() and c.__base__ is ast.AST)
+    ]
+
+
+def names_of_concrete_node_classes() -> set[str]:
+    return {c.__name__ for c in concrete_node_classes()}

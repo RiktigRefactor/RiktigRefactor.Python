@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "Purchase"
+  },
+  "refuse": "string-names-symbol",
+  "spec": [
+    "Python §4.2.6 Interaction with dynamic features"
+  ],
+  "naiveShouldFail": true
+}

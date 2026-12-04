@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "width"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "spec": [
+    "Python §6.3.4 Calls"
+  ],
+  "naiveShouldFail": true
+}

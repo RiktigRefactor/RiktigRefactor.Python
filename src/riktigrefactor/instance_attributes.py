@@ -27,6 +27,10 @@ from riktigrefactor.workspace import SourceFile
 
 _ATTRIBUTE_HOOKS = {"__slots__", "__getattr__", "__getattribute__", "__setattr__", "__delattr__", "__init_subclass__"}
 _ATTRIBUTES_REACHING_ATTRIBUTE_NAMES = {"__dict__", "__class__", "__getattribute__", "__setattr__", "__delattr__"}
+_ATTRIBUTES_REACHING_METHODS = {"__func__", "__self__"}
+_METHODS_OF_FILES_AND_GENERATORS = {
+    "write", "flush", "read", "readline", "readinto", "seek", "tell", "isatty", "fileno", "close", "send", "throw"
+}  # fmt: skip
 _BUILTINS_TAKING_AN_ATTRIBUTE_NAME = {"getattr", "setattr", "hasattr", "delattr"}
 _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES = {"eval", "exec", "compile", "vars"}
 _ATTRIBUTE_ROLES = {OccurrenceRole.ATTRIBUTE_READ, OccurrenceRole.ATTRIBUTE_WRITE, OccurrenceRole.ATTRIBUTE_DELETE}
@@ -147,6 +151,12 @@ def _check_class_definition_is_closed(
         raise _unsupported(f"{class_node.name} has a base class, class keyword or decorator.", location)
     module = context.bindings.module_of_file(file.path)
     class_scope = module.scope_of(class_node)
+    conventional = names & _METHODS_OF_FILES_AND_GENERATORS
+    if conventional:
+        raise _unsupported(
+            f"{sorted(conventional)[0]} is a name that Python looks up on files and generators, as in print(file=...).",
+            location,
+        )
     bound_in_class = class_scope.bound_names & (names | _ATTRIBUTE_HOOKS)
     if bound_in_class:
         raise _unsupported(f"{class_node.name} defines {sorted(bound_in_class)[0]} in its body.", location)
@@ -190,7 +200,7 @@ def find_dynamic_attribute_access(
         }
         for node in ast.walk(file.tree):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if node.value in names or format_field.search(node.value):
+                if names & set(node.value.split(".")) or format_field.search(node.value):
                     if id(node) in names_given_to_getattr_and_relatives:
                         access = DynamicAccess.GETATTR
                     else:
@@ -202,6 +212,12 @@ def find_dynamic_attribute_access(
                 else:
                     access = DynamicAccess.GETATTR
                 yield access, f"the use of .{node.attr}", file.location_of_node(node)
+            elif isinstance(node, ast.Attribute) and node.attr in _ATTRIBUTES_REACHING_METHODS:
+                yield (
+                    DynamicAccess.GETATTR,
+                    f"the method object used through .{node.attr}, which may get an object of another type as self,",
+                    file.location_of_node(node),
+                )
             elif isinstance(node, ast.Name):
                 builtin_occurrences = [
                     o for o in module.occurrences_of_node(node) if o.symbol.kind is SymbolKind.BUILTIN
@@ -211,6 +227,12 @@ def find_dynamic_attribute_access(
                 if node.id in _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES:
                     access = access_of_builtin(context, node.id, builtin_occurrences[0])
                     yield access, f"a use of {node.id}", file.location_of_node(node)
+                elif node.id == "type" and _may_call_a_method_of_the_type(context, file, node):
+                    yield (
+                        DynamicAccess.GETATTR,
+                        "a use of type, whose methods may get an object of another type as self,",
+                        file.location_of_node(node),
+                    )
                 elif node.id in _BUILTINS_TAKING_AN_ATTRIBUTE_NAME:
                     call = context.parents.of(file, node)
                     is_called_with_literal_name = (
@@ -222,6 +244,17 @@ def find_dynamic_attribute_access(
                     if not is_called_with_literal_name:
                         description = f"a use of {node.id} with a name that is not a literal"
                         yield DynamicAccess.GETATTR, description, file.location_of_node(node)
+
+
+def _may_call_a_method_of_the_type(context: AnalyzedWorkspace, file: SourceFile, name: ast.Name) -> bool:
+    """False for `type(x).__name__`, `type(x) is Line`, and `type` as a class; `type(x).method(other)` is the danger."""
+    call = context.parents.of(file, name)
+    if not (isinstance(call, ast.Call) and call.func is name):
+        return isinstance(call, ast.Call)
+    use = context.parents.of(file, call)
+    if isinstance(use, ast.Attribute):
+        return not (use.attr.startswith("__") and use.attr.endswith("__"))
+    return not isinstance(use, (ast.Compare, ast.FormattedValue, ast.Expr))
 
 
 def check_dynamic_attribute_access(

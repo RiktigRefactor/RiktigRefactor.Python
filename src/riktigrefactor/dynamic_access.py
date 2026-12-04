@@ -16,6 +16,15 @@ _FRAME_ATTRIBUTES_REACHING_GLOBALS = {"f_globals", "__globals__"}
 _GETATTR_FAMILY = {"getattr", "setattr", "delattr", "hasattr"}
 _ATTRIBUTES_LISTING_A_NAMESPACE = frozenset({"__dict__", "__globals__", "f_globals"})
 _FUNCTIONS_LISTING_A_NAMESPACE = frozenset({"vars", "dir", "getmembers", "getmembers_static"})
+_FUNCTIONS_RETURNING_A_MODULE = (
+    ("importlib", "import_module"),
+    ("importlib", "__import__"),
+    ("importlib", "reload"),
+    ("inspect", "getmodule"),
+    ("pkgutil", "resolve_name"),
+    ("runpy", "run_module"),
+    ("runpy", "run_path"),
+)
 
 
 class _Parents:
@@ -86,6 +95,8 @@ def find_dynamic_access(
         names = {symbol.name for symbol in global_symbols}
         if new_name is not None:
             names.add(new_name)
+        for description, location in find_module_objects_used_as_values(context, global_modules, names):
+            yield DynamicAccess.IMPORT_MODULE, description, location
         if not any(module_object_by_name_may_reach(context, name) for name in names):
             return
         for function_name, occurrence in _module_importing_function_reads(context):
@@ -103,6 +114,82 @@ def module_object_by_name_may_reach(context: AnalyzedWorkspace, name: str) -> bo
     if next(find_uses_of_the_spelling_outside_the_binding_model(context, name), None) is not None:
         return True
     return _some_module_namespace_may_be_read_whole(context)
+
+
+def find_module_objects_used_as_values(
+    context: AnalyzedWorkspace, modules: set[str], names: set[str]
+) -> Iterator[tuple[str, Location]]:
+    """Uses of a module, or a package that holds it, after which `x.name` may read its global for an unknown `x`.
+
+    `for module in [lib]: module.describe()` is one, and so is a name that is bound to the module only sometimes.
+    Nothing is yielded unless the workspace spells one of the names where the binding model cannot follow it.
+    """
+    if not any(_is_spelled_outside_the_binding_model_and_dunder_all(context, name) for name in sorted(names)):
+        return
+    for occurrence in context.bindings.occurrences:
+        origin = context.bindings.origin_of(occurrence.symbol)
+        file = context.file(occurrence.file)
+        location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+        if occurrence.role in (OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ):
+            parent = context.parents.of(file, occurrence.node)
+            is_base_of_attribute = isinstance(parent, ast.Attribute) and parent.value is occurrence.node
+            if (
+                _is_module_or_its_package(origin, modules)
+                and not is_base_of_attribute
+                and not _is_first_argument_of_a_builtin(context, file, occurrence.node, parent)
+            ):
+                yield f"the module {origin.module} used as a value in {file.path}", location
+        elif occurrence.role is OccurrenceRole.IMPORT_BINDING:
+            is_in_class = occurrence.scope.kind is ScopeKind.CLASS  # reached as `self.lib`
+            if not is_in_class and origin.kind is not SymbolKind.BINDING:
+                continue
+            if _import_names_one_of(context, file, occurrence.node, modules):
+                if is_in_class:
+                    yield f"the module {occurrence.source_name} as an attribute of a class in {file.path}", location
+                    continue
+                yield f"{occurrence.source_name} in {file.path}, which is not always the same module,", location
+
+
+def _is_spelled_outside_the_binding_model_and_dunder_all(context: AnalyzedWorkspace, name: str) -> bool:
+    """As find_uses_of_the_spelling_outside_the_binding_model, but without the strings in statements about `__all__`."""
+    about_dunder_all: set[Location] = set()
+    for file in context.workspace.files.values():
+        for statement in ast.walk(file.tree):
+            if not isinstance(statement, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Expr, ast.Assert)):
+                continue
+            nodes = list(ast.walk(statement))
+            if any("__all__" in (getattr(node, "id", None), getattr(node, "attr", None)) for node in nodes):
+                about_dunder_all.update(file.location_of_node(node) for node in nodes if isinstance(node, ast.Constant))
+    return any(
+        location not in about_dunder_all for _, location in find_uses_of_the_spelling_outside_the_binding_model(context, name)
+    )
+
+
+_BUILTINS_USING_A_MODULE_WITHOUT_KEEPING_IT = {"print", "repr", "str", "id", "isinstance", "dir", "vars"}
+
+
+def _is_first_argument_of_a_builtin(context: AnalyzedWorkspace, file: SourceFile, node: ast.AST, parent: ast.AST | None) -> bool:
+    """`getattr(lib, ...)` and `vars(lib)`, which are checked on their own, and `print(lib)`, which reads no global of it."""
+    if not (isinstance(parent, ast.Call) and parent.args and parent.args[0] is node):
+        return False
+    allowed = set(_BUILTINS_USING_A_MODULE_WITHOUT_KEEPING_IT)
+    if len(parent.args) > 1 and isinstance(parent.args[1], ast.Constant):
+        allowed |= _GETATTR_FAMILY
+    callee = context.bindings.module_of_file(file.path).occurrences_of_node(parent.func)
+    return any(o.symbol.kind is SymbolKind.BUILTIN and o.symbol.name in allowed for o in callee)
+
+
+def _is_module_or_its_package(symbol: Symbol, modules: set[str]) -> bool:
+    return symbol.kind is SymbolKind.MODULE and any(
+        module == symbol.module or module.startswith(f"{symbol.module}.") for module in modules
+    )
+
+
+def _import_names_one_of(context: AnalyzedWorkspace, file: SourceFile, alias: ast.alias, modules: set[str]) -> bool:
+    if isinstance(context.parents.of(file, alias), ast.Import):
+        return any(module == alias.name or module.startswith(f"{alias.name}.") for module in modules)
+    occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(alias)
+    return any(_is_module_or_its_package(context.bindings.origin_of(o.symbol), modules) for o in occurrences)
 
 
 def _some_module_namespace_may_be_read_whole(context: AnalyzedWorkspace) -> bool:
@@ -125,7 +212,7 @@ def sys_modules_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
 
 def _module_importing_function_reads(context: AnalyzedWorkspace) -> Iterator[tuple[str, Occurrence]]:
     """Every read of a function that returns the module named by a string: its globals are then reachable by name."""
-    for module_name, function_name in (("importlib", "import_module"), ("importlib", "__import__")):
+    for module_name, function_name in _FUNCTIONS_RETURNING_A_MODULE:
         for occurrence in _reads_of_module_member(context, module_name, function_name):
             yield f"{module_name}.{function_name}", occurrence
     for occurrence in _reads_of_module_member(context, "builtins", "__import__"):
@@ -277,6 +364,8 @@ def _dynamic_builtin_may_use(
 ) -> bool:
     call_scope_path = call_site.scope.path
     file = context.file(call_site.file)
+    if builtin_name not in ("compile", "globals") and not is_called_directly(context, call_site):
+        return True  # `e = eval`: it sees the variables of whatever code calls it, which can be anywhere
     for symbol in symbols:
         if builtin_name in _SCOPE_BASED_DYNAMIC_BUILTINS:
             # Code run by eval or exec can import any module and read or write its globals.

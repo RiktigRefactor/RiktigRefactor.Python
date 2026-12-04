@@ -26,6 +26,7 @@ from riktigrefactor.instance_attributes import (
     class_whose_instance_attribute_is_at,
     uses_of_instance_attribute,
 )
+from riktigrefactor.names_in_strings import find_strings_naming_globals
 from riktigrefactor.protocol import (
     DynamicAccess,
     Location,
@@ -41,6 +42,7 @@ from riktigrefactor.protocol import (
     allow_open_class_from_options,
     allowed_dynamic_accesses_from_options,
 )
+from riktigrefactor.rename_allow_list import is_renameable, occurrence_that_is_not_allowed, syntax_not_understood_in
 from riktigrefactor.rename_codes import DYNAMIC_ACCESS_WARNING, STRING_MATCHES_NAME_WARNING, RenameRefusalCodes
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
@@ -93,6 +95,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     offset = file.offset_of_position(request.position)
     bindings = analyze_workspace(workspace)
     context = AnalyzedWorkspace(workspace, bindings)
+    _refuse_syntax_not_understood(workspace)
 
     at_cursor = bindings.occurrences_at_cursor(file.path, offset)
     if not at_cursor:
@@ -104,6 +107,13 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
         _refuse_unsupported_kind(context, occurrence, occurrence.symbol)
     symbols = _close_over_imports(context, {occurrence.symbol for occurrence in at_cursor})
     occurrences = _occurrences_to_rename(context, symbols)
+    not_allowed = occurrence_that_is_not_allowed(occurrences)
+    if not_allowed is not None:
+        raise _refuse(
+            RenameRefusalCodes.NOT_RENAMEABLE,
+            f"{not_allowed.source_name} is used in a way that Rename does not support.",
+            _location_of(bindings, not_allowed),
+        )
     old_spellings = {occurrence.source_name for occurrence in occurrences}
 
     new_name = request.new_name
@@ -123,7 +133,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     parameter_warnings = [
         warning
         for symbol in symbols
-        for warning in _check_parameter(context, symbol, DynamicAccess.KWARGS in allowed)
+        for warning in _check_parameter(context, symbol, new_name, DynamicAccess.KWARGS in allowed)
     ]
 
     edits = [
@@ -234,6 +244,18 @@ def _refuse_unsupported_kind(context: AnalyzedWorkspace, occurrence: Occurrence,
         raise _refuse(RenameRefusalCodes.NOT_RENAMEABLE, f"{name} comes from outside the workspace.", location)
     if kind is SymbolKind.UNRESOLVED_NAME:
         raise _refuse(RenameRefusalCodes.NOT_RENAMEABLE, f"{name} is not defined in the workspace.", location)
+    if not is_renameable(symbol) or occurrence_that_is_not_allowed([occurrence]):
+        raise _refuse(RenameRefusalCodes.NOT_RENAMEABLE, f"{name} is not a kind of name that Rename supports.", location)
+
+
+def _refuse_syntax_not_understood(workspace: Workspace) -> None:
+    for file in workspace.files.values():
+        node = syntax_not_understood_in(file.tree)
+        if node is not None:
+            raise _refuse(
+                RenameRefusalCodes.SYNTAX_NOT_SUPPORTED,
+                f"{file.path} contains syntax that Rename does not know: {type(node).__name__}.",
+            )
 
 
 def _same_span_partners(context: AnalyzedWorkspace, occurrence: Occurrence) -> list[Occurrence]:
@@ -332,7 +354,7 @@ def _refuse_ambiguous_class_lookups(context: AnalyzedWorkspace, symbols: set[Sym
 
 
 def _dynamic_access_warnings(context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str) -> list[RefactoringWarning]:
-    found = [(description, location) for _, description, location in find_dynamic_access(context, symbols, new_name)]
+    found = [(description, location) for _, description, location in _find_all_dynamic_access(context, symbols, new_name)]
     found.extend(_find_main_module_reach(context, symbols))
     return [
         RefactoringWarning(
@@ -344,10 +366,18 @@ def _dynamic_access_warnings(context: AnalyzedWorkspace, symbols: set[Symbol], n
     ]
 
 
+def _find_all_dynamic_access(
+    context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str
+) -> Iterator[tuple[DynamicAccess, str, Location | None]]:
+    yield from find_dynamic_access(context, symbols, new_name)
+    for description, location in find_strings_naming_globals(context, symbols, new_name):
+        yield DynamicAccess.MATCHING_STRINGS, description, location
+
+
 def _refuse_dynamic_access(
     context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str, allowed: frozenset[DynamicAccess]
 ) -> None:
-    for access, description, location in find_dynamic_access(context, symbols, new_name):
+    for access, description, location in _find_all_dynamic_access(context, symbols, new_name):
         if access not in allowed:
             raise RefusalError(
                 RenameRefusalCodes.DYNAMIC_ACCESS_POSSIBLE,
@@ -481,7 +511,9 @@ class _WhyCallsAreNotTraced:
     location: Location | None = None
 
 
-def _check_parameter(context: AnalyzedWorkspace, symbol: Symbol, is_kwargs_access_allowed: bool) -> list[RefactoringWarning]:
+def _check_parameter(
+    context: AnalyzedWorkspace, symbol: Symbol, new_name: str, is_kwargs_access_allowed: bool
+) -> list[RefactoringWarning]:
     """A parameter can be passed by keyword: every call that may do so has to be known, or there must be none.
 
     A `**` call passes names by their spelling, so allowing that access turns its refusal into a warning.
@@ -513,7 +545,7 @@ def _check_parameter(context: AnalyzedWorkspace, symbol: Symbol, is_kwargs_acces
             continue
         calls = _all_calls_of_function_if_known(context, owner)
         if isinstance(calls, _WhyCallsAreNotTraced):
-            _check_untraced_calls(context, symbol, occurrence, calls, refuse_or_warn)
+            _check_untraced_calls(context, symbol, new_name, occurrence, calls, refuse_or_warn)
             continue
         for file, call in calls:
             if any(keyword_argument.arg is None for keyword_argument in call.keywords):
@@ -527,6 +559,7 @@ def _check_parameter(context: AnalyzedWorkspace, symbol: Symbol, is_kwargs_acces
 def _check_untraced_calls(
     context: AnalyzedWorkspace,
     symbol: Symbol,
+    new_name: str,
     parameter_occurrence: Occurrence,
     why: _WhyCallsAreNotTraced,
     refuse_or_warn: Callable[[str, Location], None],
@@ -538,19 +571,70 @@ def _check_untraced_calls(
         where = f" at {why.location.file}:{why.location.start.line}"
     not_traced = f"The calls of the function cannot all be traced, because {why.description}{where}"
     name = parameter_occurrence.source_name
+    function = parameter_occurrence.scope.node
+    names = {symbol.name}
+    if function.args.kwarg is not None:
+        names.add(new_name)  # `**options` receives it now, and the renamed parameter would
     for occurrence in bindings.occurrences:
-        if occurrence.symbol.kind is SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE and occurrence.symbol.name == symbol.name:
+        if occurrence.symbol.kind is SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE and occurrence.symbol.name in names:
             raise _refuse(
                 RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
-                f"{not_traced}; and {name}= is passed by keyword to some callee.",
+                f"{not_traced}; and {occurrence.symbol.name}= is passed by keyword to some callee.",
                 _location_of(bindings, occurrence),
             )
+    if _library_may_unpack_a_dict_into_a_call(context, context.file(parameter_occurrence.file), function):
+        for key_name, location in _names_used_as_dict_keys(context):
+            if key_name in names:
+                refuse_or_warn(f"{not_traced}; and a dict with the key {key_name!r} may be given to it as arguments.", location)
     for use in bindings.dynamic_name_uses():
         if use.kind == "keyword-unpacking-call" and not _callee_is_builtin_name(context, use):
             refuse_or_warn(
                 f"{not_traced}; and this call with ** unpacking may pass {name} by keyword.",
                 context.file(use.file).location_of_offsets(use.start_offset, use.end_offset),
             )
+
+
+_PARAMETERS_THAT_TAKE_KEYWORD_ARGUMENTS_AS_A_DICT = {"kwargs", "kwds", "keywords", "kwarg"}
+
+
+def _library_may_unpack_a_dict_into_a_call(
+    context: AnalyzedWorkspace, function_file: SourceFile, function: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
+) -> bool:
+    """`Thread(target=function, kwargs={"x": 1})`: a call gets the function, or has a parameter for such a dict."""
+    for file in context.workspace.files.values():
+        for call in ast.walk(file.tree):
+            if not isinstance(call, ast.Call):
+                continue
+            if any(k.arg in _PARAMETERS_THAT_TAKE_KEYWORD_ARGUMENTS_AS_A_DICT for k in call.keywords):
+                return True
+            values = [*call.args, *(k.value for k in call.keywords)]
+            if isinstance(function, ast.Lambda):
+                gets_function = file is function_file and function in values
+            else:
+                gets_function = any(
+                    function.name in (getattr(value, "id", None), getattr(value, "attr", None)) for value in values
+                )
+            callee = context.bindings.module_of_file(file.path).occurrences_of_node(call.func)
+            if gets_function and not any(o.symbol.kind is SymbolKind.BUILTIN for o in callee):
+                return True
+    return False
+
+
+def _names_used_as_dict_keys(context: AnalyzedWorkspace) -> Iterator[tuple[str, Location]]:
+    """`{"x": 1}`, `dict(x=1)`, and `options["x"] = 1`."""
+    for occurrence in context.bindings.occurrences:
+        if occurrence.symbol.kind is SymbolKind.KEYWORD_OF_BUILTIN:
+            yield occurrence.symbol.name, _location_of(context.bindings, occurrence)
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            keys: list[ast.expr | None] = []
+            if isinstance(node, ast.Dict):
+                keys = node.keys
+            elif isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store):
+                keys = [node.slice]
+            for key in keys:
+                if isinstance(key, ast.Constant) and isinstance(key.value, str):
+                    yield key.value, file.location_of_node(key)
 
 
 def _callee_is_builtin_name(context: AnalyzedWorkspace, use: DynamicNameUse) -> bool:
@@ -739,6 +823,8 @@ def _refuse_string_annotations(context: AnalyzedWorkspace, symbols: set[Symbol],
                 annotations = [a.annotation for a in every_argument] + [node.returns]
             elif isinstance(node, ast.AnnAssign):
                 annotations = [node.annotation]
+            elif isinstance(node, (ast.Subscript, ast.Call)):
+                annotations = _forward_reference_places(context, file, node)
             for annotation in annotations:
                 if annotation is None:
                     continue
@@ -751,6 +837,33 @@ def _refuse_string_annotations(context: AnalyzedWorkspace, symbols: set[Symbol],
                                 "string annotations are evaluated by name later and are not rewritten.",
                                 file.location_of_node(inner),
                             )
+
+
+_TYPING_MODULES = {"typing", "typing_extensions"}
+_TYPING_CALLS_STARTING_WITH_THEIR_OWN_NAME = {
+    "NamedTuple", "NewType", "ParamSpec", "TypeAliasType", "TypedDict", "TypeVar", "TypeVarTuple"
+}  # fmt: skip
+
+
+def _forward_reference_places(context: AnalyzedWorkspace, file: SourceFile, node: ast.Subscript | ast.Call) -> list[ast.expr]:
+    """Where a string is a type outside an annotation: `Optional["Order"]`, `list["Order"]`, `cast("Order", x)`."""
+    target = node.value if isinstance(node, ast.Subscript) else node.func
+    if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+        name, target = target.attr, target.value
+    elif isinstance(target, ast.Name):
+        name = target.id
+    else:
+        return []
+    occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(target)
+    origins = [context.bindings.origin_of(occurrence.symbol) for occurrence in occurrences]
+    if any(origin.kind is SymbolKind.EXTERNAL and origin.module in _TYPING_MODULES for origin in origins):
+        name = next((origin.name for origin in origins if origin.name), name)
+        if isinstance(node, ast.Subscript):
+            return [] if name == "Literal" else [node.slice]
+        values = [*node.args, *(k.value for k in node.keywords)]
+        return values[1:] if name in _TYPING_CALLS_STARTING_WITH_THEIR_OWN_NAME else values
+    is_generic = any(origin.kind in (SymbolKind.BUILTIN, SymbolKind.EXTERNAL) and origin.name for origin in origins)
+    return [node.slice] if isinstance(node, ast.Subscript) and is_generic else []
 
 
 # ---- __all__ and strings -----------------------------------------------------------------------------------

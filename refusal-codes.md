@@ -40,7 +40,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `statements-in-class-body` | Extract IIFE: the statements are directly in a class body, where a def would become a method; select an expression instead. |
 | `docstring-in-selection` | Extract IIFE: the selection includes a docstring, which would stop being one. |
 | `module-variable-visible-elsewhere` | Extract IIFE: module-level statements assign a variable that a function or another module also uses, and the statements could run code that sees it. |
-| `syntax-not-supported` | Extract IIFE: the selection contains, or is inside, syntax that is not on the [allow-list](src/riktigrefactor/extract_iife_allow_list.py), such as syntax of a later version of Python. |
+| `syntax-not-supported` | Extract IIFE: the selection contains, or is inside, syntax that is not on the [allow-list](src/riktigrefactor/extract_iife_allow_list.py), such as syntax of a later version of Python. Rename: a file of the workspace has syntax that is not on the [allow-list](src/riktigrefactor/rename_allow_list.py). |
 | `parameter-would-capture` | Extract IIFE: in a class body, a function or comprehension in the selection reads a global that has the name of a class variable that would become a parameter. |
 | `star-import-in-selection` | Extract IIFE: the selection contains `from m import *`. |
 | `not-a-nested-function` | Move to module level: the cursor is not on a function that is defined once inside another function. |

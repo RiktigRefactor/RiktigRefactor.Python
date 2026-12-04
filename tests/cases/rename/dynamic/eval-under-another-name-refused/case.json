@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "number"
+  },
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python §4.2.6 Interaction with dynamic features"
+  ]
+}

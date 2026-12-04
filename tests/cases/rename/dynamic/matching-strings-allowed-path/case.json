@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "summarize",
+    "allowMatchingStringsAccess": true
+  },
+  "warnings": [
+    "dynamic-access"
+  ],
+  "spec": [
+    "Python §4.2.6 Interaction with dynamic features"
+  ]
+}
