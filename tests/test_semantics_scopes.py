@@ -1,5 +1,7 @@
 """The binding model follows the scope rules of the Language Reference, "Naming and binding"."""
 
+import sys
+
 import pytest
 
 from riktigrefactor.semantics import OccurrenceRole as Role
@@ -570,3 +572,11 @@ def test_every_occurrence_span_holds_its_source_name():
     assert bindings.occurrences
     for found in bindings.occurrences:
         assert source[found.start_offset : found.end_offset] == found.source_name
+
+
+@pytest.mark.skipif(sys.version_info < (3, 15), reason="unpacking in comprehensions is new in Python 3.15")
+def test_unpacking_in_a_dict_comprehension():
+    bindings = analyze_source("parts = [{1: 2}]\nwhole = {**part for part in parts}\n")
+    [unpacked] = occurrences_named(bindings, "part", Role.READ)
+    [target] = occurrences_named(bindings, "part", Role.WRITE)
+    assert unpacked.symbol == target.symbol

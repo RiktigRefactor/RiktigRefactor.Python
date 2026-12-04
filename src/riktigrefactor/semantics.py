@@ -774,8 +774,7 @@ class _FileScopeWalker(ast.NodeVisitor):
                 self.visit(generator.target)
                 self._visit_all(generator.ifs)
             if isinstance(node, ast.DictComp):
-                self.visit(node.key)
-                self.visit(node.value)
+                self._visit_all([node.key, node.value])  # `{**d for d in ds}` has no value
             else:
                 self.visit(node.elt)
 
