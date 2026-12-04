@@ -125,7 +125,6 @@ _DYNAMIC_BUILTINS_IN_SELECTION = frozenset({"eval", "exec", "locals", "vars", "g
 _DYNAMIC_BUILTINS_IN_FUNCTION = frozenset({"eval", "exec", "locals", "vars", "dir"})
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _COMPREHENSION_NODES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
-_CLOSURE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.GeneratorExp)
 _BUILTINS_THAT_USE_UP_A_FUNCTION = frozenset(
     {"all", "any", "dict", "frozenset", "list", "max", "min", "next", "set", "sorted", "sum", "tuple"}
 )
@@ -165,6 +164,17 @@ class Selection:
     def anchor(self) -> ast.AST:
         return self.expression if self.expression is not None else self.statements[0]
 
+
+
+def runs_at_once(scope: Scope) -> bool:
+    """Whether the code of the scope runs where it is written, and never again.
+
+    Code of every other kind of scope may run later: functions and lambdas, generator expressions, and also annotations,
+    the values of type aliases, and the bounds and defaults of type parameters, which run when something asks for them.
+    """
+    if scope.kind is ScopeKind.COMPREHENSION:
+        return isinstance(scope.node, (ast.ListComp, ast.SetComp, ast.DictComp))
+    return scope.kind is ScopeKind.CLASS
 
 def _refuse(code: str, message: str, file: SourceFile | None = None, start: int = 0, end: int = 0) -> RefusalError:
     location = file.location_of_offsets(start, end) if file is not None else None
@@ -717,10 +727,10 @@ class Extraction:
 
     @staticmethod
     def is_closure_between(occurrence_scope: Scope, owner: Scope) -> bool:
-        """Whether code in `occurrence_scope` runs later than the code of `owner` that created it (through a function)."""
+        """Whether code in `occurrence_scope` may run later than the code of `owner` around it."""
         scope: Scope | None = occurrence_scope
         while scope is not None and scope is not owner:
-            if isinstance(scope.node, _CLOSURE_NODES) or scope.kind is ScopeKind.ANNOTATION:
+            if not runs_at_once(scope):
                 return True
             scope = scope.parent
         return False
@@ -1100,9 +1110,7 @@ class Extraction:
         """Whether the code is in a function that the selection creates, other than one that a builtin uses up at once."""
         scope: Scope | None = occurrence_scope
         while scope is not None and scope not in (self.scope, *self.scope.enclosing_scopes()):
-            if scope.kind is ScopeKind.ANNOTATION:
-                return True
-            if isinstance(scope.node, _CLOSURE_NODES) and not self.is_used_up_at_once(scope.node):
+            if not runs_at_once(scope) and not self.is_used_up_at_once(scope.node):
                 return True
             scope = scope.parent
         return False
@@ -1427,10 +1435,14 @@ class Extraction:
         return plan
 
     def check_old_values_are_not_freed_later(self) -> None:
-        """The caller's variable holds its old value until the generated function returns."""
-        for symbol in self.writes:
-            held = self.held_before(symbol)
-            if held is not None and not self.is_assigned_only_as_the_last_step({symbol}):
+        """The caller's variable holds its old value until the generated function returns.
+
+        With two such variables, the call could also assign them, and so free their old values, in another order.
+        """
+        all_held = {symbol: held for symbol in self.writes if (held := self.held_before(symbol)) is not None}
+        for symbol, held in all_held.items():
+            others_freed = (set(self.kept) & self.symbols_in(self.selection.statements[-1]) if self.is_statements else set()) - {symbol}
+            if others_freed or len(all_held) > 1 or not self.is_assigned_only_as_the_last_step({symbol}):
                 raise self.refuse(
                     Codes.RESOURCE_FREED_EARLIER,
                     f"The selection assigns {self.spelling(symbol)} again, which may free {held.what}, and then does more; "
@@ -1448,7 +1460,8 @@ class Extraction:
             held = self.lifetimes.held_by_binding(binding) if can_be_old else None
             if held is not None:
                 return held
-        return None
+        uses = [o for o in self.bindings.occurrences_of(symbol) if o.start_offset < self.start or self.in_enclosing_loop(o.start_offset)]
+        return self.lifetimes.put_into(use for use in uses if not self.inside(use.start_offset))
 
     def check_bare_annotations(self) -> None:
         """`x: int` makes `x` a local variable of the function, which it must stay when nothing else does that."""
@@ -1803,7 +1816,8 @@ class Extraction:
             if occurrence.start_offset < self.end or self.in_enclosing_loop(occurrence.start_offset):
                 raise self.refuse(
                     Codes.CLOSURE_OBSERVES_WRITTEN_VARIABLE,
-                    f"A function outside the selection uses {self.spelling(symbol)}, which the selection assigns; it could run in between.",
+                    f"A function, or code that runs late like one, uses {self.spelling(symbol)} outside the selection, which "
+                    "assigns it; it could run in between.",
                 )
 
     def check_module_variables(self, symbols: set[Symbol]) -> None:
@@ -1834,8 +1848,9 @@ class Extraction:
                     f"{other.path}:{statement.lineno} may import {self.file.path} by another name, so it could read "
                     f"{symbol.name} while the statements run.",
                 )
+            possible_uses = {id(occurrence) for occurrence in self.bindings.occurrences_with_origin(symbol)}
             for occurrence in self.bindings.occurrences:
-                uses_symbol = any(
+                uses_symbol = id(occurrence) in possible_uses or any(
                     symbol in self.bindings.alias_chain(candidate) for candidate in (occurrence.symbol, *occurrence.alternatives)
                 )
                 is_by_attribute = occurrence.symbol == symbol and occurrence.role in _ROLES_THROUGH_A_MODULE
@@ -1857,7 +1872,7 @@ class Extraction:
         return not any(
             self.file.start_offset(scope.node) <= offset < self.file.end_offset(scope.node)
             for scope in self.module.scopes
-            if isinstance(scope.node, _CLOSURE_NODES)
+            if scope is not self.module.root_scope and not runs_at_once(scope)
         )
 
     # ---- generating the text ----

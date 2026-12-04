@@ -67,11 +67,11 @@ CPython frees an object when its last reference goes away, and the variables of 
 Some objects then do something: a file is written and closed, a temporary directory is removed, a suspended generator runs its `finally`, a `memoryview` unlocks its buffer, and `__del__` runs.
 So a variable that the statements assign is also returned when nothing reads it later, unless its value is [proven](../src/riktigrefactor/object_lifetimes.py) to do nothing when it is freed:
 
-- constants, strings, numbers, functions, classes, and modules, and the results of operators, unless a class of the workspace defines the operator to give something else;
-- containers, and objects of workspace classes without `__del__`, that hold only such values;
+- constants, strings, numbers, classes, and modules, functions whose defaults and variables of enclosing functions are such values, and the results of operators, unless a class of the workspace defines the operator to give something else;
+- containers, exceptions, slices, and objects of workspace classes without `__del__`, that hold only such values;
 - the results of workspace functions that give only such values, and of builtins, methods, and standard-library functions that are known to;
 - values that another variable, an attribute, or a container still holds;
-- what a `with` statement binds, because it cleans up at its own end.
+- what a `with` statement binds, because it cleans up at its own end, unless it is an object of a workspace class with `__del__`.
 
 The result of any other function outside the workspace is not proven, so it is returned too.
 
