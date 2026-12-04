@@ -346,6 +346,7 @@ class MoveStaticMemberRequest:
     selection_pattern: str | None = None
     allow_import_changes: bool = False
     create_target: bool = False
+    allow_open_class: bool = False
 
     def to_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {"target": self.target}
@@ -353,6 +354,8 @@ class MoveStaticMemberRequest:
             options[ALLOW_IMPORT_CHANGES_OPTION] = True
         if self.create_target:
             options[CREATE_TARGET_OPTION] = True
+        if self.allow_open_class:
+            options[ALLOW_OPEN_CLASS_OPTION] = True
         return {
             "refactoring": "move-static-member",
             "workspace": workspace,

@@ -19,6 +19,8 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`.
 - Whether two equal constants are one object (`is`, `id`), which Python does not promise.
 - Names that are computed at run time, and code in strings, except where Rename and Move static member [detect it](rename.md#names-in-strings).
+- A library that looks for an attribute by name on an object of the workspace, where the object reaches it by a path that Rename and Move static member [do not follow](move-static-member.md#objects-that-a-library-gets).
+  Examples are an object that is registered under a computed name, that an attribute hook or `__iter__` gives, that a library finds through a module or `gc`, or that code outside the workspace fetches by itself.
 - Files that are not Python source in the workspace: templates, configuration, notebooks, stubs, compiled modules, saved data such as pickles, and code that imports the workspace.
 - A library that calls a function of the workspace with keyword arguments of its own, such as `argparse`, which calls `formatter_class(prog=...)`: renaming the parameter breaks it.
   The arguments that pytest passes by name are known, and refused.
@@ -43,7 +45,7 @@ Files under other hidden directories, hidden files, and files under directories 
 - A name that may be a builtin, before or after the rename, is refused for a global that is not proven to be bound whenever it is read (`binding-would-change`); see [Rename](rename.md#names-that-are-also-builtins).
 - Rename covers names (locals, parameters, functions, classes, and module-level names, including through imports of workspace modules) and some [instance attributes](rename.md#instance-attributes).
   Other attributes, methods, and fields, which are reached with `obj.name`, are not renamed and are refused with a code.
-- With `allowOpenClass`, Rename does not follow the objects of a class that is used other than by calling it, so it can change behavior.
+- With `allowOpenClass`, Rename does not follow the objects of a class that is used other than by calling it, or that a library gets, so it can change behavior.
 - Renaming an instance attribute changes what code outside the workspace, and data saved by name (such as pickles), must use.
 - Names that Python looks up by spelling at run time are not followed: `globals()`, `locals()`, `vars()`, `getattr` and its relatives, `eval`, `exec`, `__all__`, `from m import *`, and keyword arguments forwarded through `**kwargs` or `functools.partial`.
   The tool refuses where it can detect them; see the refusal codes.
@@ -148,6 +150,7 @@ Files under other hidden directories, hidden files, and files under directories 
 - A file that already uses the target class's name for something else is refused, and so is one on whose module other code sets or looks for that name.
 - A static method that uses a builtin moves to another module only where nothing is seen to give either module a global of that name.
   A module object that is used as a value counts as code that may do so.
+- With `allowOpenClass`, a library may get either class or an object of it, so a library that looks for the member by name can behave differently.
 - The member's `__qualname__` changes, and code outside the workspace, `sys.modules`, `importlib`, `inspect`, and `gc` are not followed.
 
 ## Extract Constant

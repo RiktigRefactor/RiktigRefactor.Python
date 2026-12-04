@@ -38,8 +38,10 @@ from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.names_in_strings import find_strings_naming_globals
 from riktigrefactor.names_of_test_frameworks import is_found_in_a_class, uses_a_test_framework
 from riktigrefactor.names_set_from_outside import star_import_that_may_bind, why_global_may_be_set_from_outside
+from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
 from riktigrefactor.protocol import (
     ALLOW_IMPORT_CHANGES_OPTION,
+    ALLOW_OPEN_CLASS_OPTION,
     CREATE_TARGET_OPTION,
     Location,
     MoveStaticMemberRequest,
@@ -54,6 +56,7 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor, required_name
 from riktigrefactor.rename import imported_module_keys, module_may_run_as_main
+from riktigrefactor.rename_codes import OPEN_CLASS_WARNING
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import OccurrenceRole, ScopeKind, Symbol, SymbolKind, analyze_workspace
 from riktigrefactor.source_statements import (
@@ -611,6 +614,18 @@ class _Move:
                     f"{class_node.name} {why}, so a subclass or another object might change which {self.name} is found.",
                     file.location_of_node(class_node),
                 )
+            given = where_given_to_a_library(self.context, file, class_node)
+            if given is not None:
+                message = f"{given[0]} gets {class_node.name} or an object of it, and may look for {self.name} on it by name"
+                if not self.request.allow_open_class:
+                    raise self.refuse(
+                        MoveStaticMemberCodes.CLASS_NOT_CLOSED,
+                        f"{message}.",
+                        given[1],
+                        f"To move it anyway, which can change behavior, set the option {ALLOW_OPEN_CLASS_OPTION} "
+                        "(--allow-open-class).",
+                    )
+                self.warnings.append(RefactoringWarning(OPEN_CLASS_WARNING, f"{message}; the move can change that.", given[1]))
             unsupported: ast.AST | None = unsupported_class_body_statement(class_node)
             if getattr(class_node, "type_params", None):
                 unsupported = class_node
@@ -1129,6 +1144,7 @@ def _request_from_options(location: Location, options: dict) -> MoveStaticMember
         location.selection_pattern,
         true_or_false_option(options, ALLOW_IMPORT_CHANGES_OPTION),
         true_or_false_option(options, CREATE_TARGET_OPTION),
+        true_or_false_option(options, ALLOW_OPEN_CLASS_OPTION),
     )
 
 
@@ -1141,6 +1157,11 @@ def _add_options(command: argparse.ArgumentParser) -> None:
     )
     command.add_argument(
         "--create-target", action="store_true", help="create the target module next to the file if it does not exist"
+    )
+    command.add_argument(
+        "--allow-open-class",
+        action="store_true",
+        help="move even if a library gets one of the classes or an object of it; this can change behavior",
     )
 
 
@@ -1160,5 +1181,6 @@ DESCRIPTOR = RefactoringDescriptor(
         location.selection_pattern,
         arguments.allow_import_changes,
         arguments.create_target,
+        arguments.allow_open_class,
     ),
 )

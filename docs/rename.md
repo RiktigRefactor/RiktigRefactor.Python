@@ -75,10 +75,11 @@ With the cursor on `self.name` in a method, the attribute is renamed when the wo
 - the class assigns `self.name`;
 - the class has no base other than `object`, no class keyword or decorator, defines neither the old nor the new name nor `__slots__` or an attribute hook in its body, and is used only by calling it (and importing it), so it has no subclasses;
 - no attribute has the new name, and no class pattern matches either name;
-- where the workspace uses `runtime_checkable`, no class with a base declares either name, since `isinstance` with a protocol looks for the attribute by name.
+- where the workspace uses `runtime_checkable`, no class with a base declares either name, since `isinstance` with a protocol looks for the attribute by name;
+- [no library visibly gets the class or an object of it](move-static-member.md#objects-that-a-library-gets), as in `logger.addHandler(self)`, since it can look for any attribute by name.
 
 A class that is used other than by calling it (a value in a list, a base class) is refused, because the tool cannot follow it.
-With `allowOpenClass` (`--allow-open-class`), the attribute is renamed anyway, and each such use gets the warning `open-class`; the program can behave differently or fail.
+With `allowOpenClass` (`--allow-open-class`), the attribute is renamed in spite of that and of a library that gets an object, and each such use gets the warning `open-class`; the program can behave differently or fail.
 The option also leaves alone `self.name` in the methods of other classes that have no base other than `object` and no class keyword.
 The other conditions above still apply, so `.name` on anything but `self`, and `self.name` in a class with a base, are still refused.
 `allowDynamicAccess` does not include this option.

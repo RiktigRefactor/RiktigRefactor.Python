@@ -72,7 +72,7 @@ def _has_plain_namespace(context: AnalyzedWorkspace, file: SourceFile, class_nod
 def _is_plain_base(context: AnalyzedWorkspace, file: SourceFile, base: ast.expr, seen: set[int]) -> bool:
     if isinstance(base, ast.Subscript):
         base = base.value
-    origin = _origin_of(context, file, base.func if isinstance(base, ast.Call) else base)
+    origin = origin_of_expression(context, file, base.func if isinstance(base, ast.Call) else base)
     if origin is None:
         return False
     if origin.kind is SymbolKind.EXTERNAL and (origin.module, origin.name) in _FUNCTIONS_THAT_MAKE_OR_STAND_FOR_PLAIN_CLASSES:
@@ -87,7 +87,7 @@ def _is_plain_base(context: AnalyzedWorkspace, file: SourceFile, base: ast.expr,
 
 
 def _is_plain_metaclass(context: AnalyzedWorkspace, file: SourceFile, node: ast.expr, seen: set[int]) -> bool:
-    origin = _origin_of(context, file, node)
+    origin = origin_of_expression(context, file, node)
     if origin is None:
         return False
     definition = _definition_of(context, origin)
@@ -111,7 +111,7 @@ def _is_plain_standard_metaclass(metaclass: type) -> bool:
     return all("__prepare__" not in vars(parent) for parent in metaclass.__mro__ if parent is not type)
 
 
-def _origin_of(context: AnalyzedWorkspace, file: SourceFile, node: ast.expr) -> Symbol | None:
+def origin_of_expression(context: AnalyzedWorkspace, file: SourceFile, node: ast.expr) -> Symbol | None:
     if not isinstance(node, (ast.Name, ast.Attribute)):
         return None
     occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(node)
@@ -119,7 +119,7 @@ def _origin_of(context: AnalyzedWorkspace, file: SourceFile, node: ast.expr) -> 
         return None
     origin = context.bindings.origin_of(occurrences[0].symbol)
     if origin.kind is SymbolKind.ATTRIBUTE and isinstance(node, ast.Attribute):
-        owner = _origin_of(context, file, node.value)
+        owner = origin_of_expression(context, file, node.value)
         if owner is not None and owner.kind is SymbolKind.EXTERNAL:
             return Symbol(SymbolKind.EXTERNAL, owner.module, (), f"{owner.name}.{node.attr}".lstrip("."))
     return origin

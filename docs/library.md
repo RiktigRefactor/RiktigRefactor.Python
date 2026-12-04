@@ -18,7 +18,7 @@ extracted = extract_iife(ExtractIifeRequest("src/order.py", Position(12, 19), Po
 The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAssignmentRequest`, `InlineVariableRequest`, `ReturnFromEachBranchRequest`, `ReplaceParameterWithValueRequest`, `UnrollLoopRequest`, `RemoveUnusedImportRequest`, and `IntroduceGuardClauseRequest`, each with the function of the matching module, such as `riktigrefactor.inline_variable.inline_variable`.
 `ConvertToInstanceMethodRequest` takes a cursor, the `receiver`, and `allow_open_class`.
 `MakeMethodStaticRequest` takes a cursor and `receiver_name` (optional), for `riktigrefactor.make_method_static.make_method_static`.
-`MoveStaticMemberRequest` takes a cursor, `target` (a class name, or `module.Class`), `allow_import_changes`, and `create_target`, for `riktigrefactor.move_static_member.move_static_member`.
+`MoveStaticMemberRequest` takes a cursor, `target` (a class name, or `module.Class`), `allow_import_changes`, `create_target`, and `allow_open_class`, for `riktigrefactor.move_static_member.move_static_member`.
 `ExtractConstantRequest` takes a range, the `name`, and `additional_occurrences`, a tuple of `Location`s.
 `InlineFunctionRequest` takes a cursor, and `inline_all` and `new_local_names`, for `riktigrefactor.inline_function.inline_function`.
 

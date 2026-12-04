@@ -50,6 +50,7 @@ The cursor is on the name in the `def` or the assignment, or on a `Source.name` 
   The module is named and placed by the same rules as [Move to module](move-to-module.md).
   If the module exists but the class does not, the tool refuses.
 - `allowImportChanges` (`--allow-import-changes`): make an import that may run code earlier or at all, and report an `import-change` warning for each.
+- `allowOpenClass` (`--allow-open-class`): move the member even if [a library gets one of the classes or an object of it](#objects-that-a-library-gets), with an `open-class` warning; the program can behave differently.
 - `widenAccessibility`: accepted, and has no effect, because Python has no enforced accessibility.
 
 ## Imports
@@ -79,6 +80,23 @@ These are always refused:
 - A static method that uses a name other than a builtin or its own locals, such as a global of the source module.
 - A use through the module, such as `mod.Source.name`.
 
+## Objects that a library gets
+
+A library can look for any attribute by name on an object that it gets, as `csv.writer(out, dialect=Semicolons())` looks for `delimiter`.
+So the move is refused with `class-not-closed` when code outside the workspace visibly gets the source or target class, or an object of it:
+
+- as an argument of a function, class, or method that is not proven to be in the workspace;
+- by an assignment to an attribute or an element of an object from a library, as in `function.argtypes = [Semicolons]` and `sys.meta_path.insert(0, Finder())`;
+- as the return value of a function that a library gets or decorates;
+- as an attribute of a class that has a base class or a decorator from a library.
+
+The tool follows the class and its objects through variables, parameters, return values, containers, and attributes, in all files.
+It follows an attribute by its name alone, so it also refuses where another object has an attribute of that name.
+Builtins, and [some modules and functions of the standard library](../src/riktigrefactor/objects_given_to_libraries.py), such as `collections`, `functools`, `dataclasses`, `json`, and the methods of a logger, look up only special methods, so they can get the objects.
+So can the `assert` methods of a test.
+
+`allowOpenClass` lifts this refusal and no other.
+
 ## Why behavior is preserved
 
 This is the specification's [safety argument](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/move-static-member.md#safety-argument) for Python.
@@ -88,7 +106,7 @@ The member may be only one of these, and its syntax, its value, and the statemen
 - one `name = literal`, which is a constant, a signed number, or a tuple, list, set, or dict of them that can always be built.
 
 1. *Same references.*
-   Every use is `Source.name`, no subclass or instance can find another member, and nothing rebinds or deletes either class, so each use found the member and still does.
+   Every use is `Source.name`, no subclass or instance can find another member, no library visibly gets either class or an object of it, and nothing rebinds or deletes either class, so each use found the member and still does.
    After the edit, the tool compares each name in the moved member with what it meant before, and checks that each rewritten use and each new import is the target class.
 1. *Same initialization.*
    A literal can be evaluated at any time, and `staticmethod` only wraps the function.

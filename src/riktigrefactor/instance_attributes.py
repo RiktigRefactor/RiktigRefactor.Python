@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, access_of_builtin, suggestion_to_allow
+from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
 from riktigrefactor.protocol import (
     ALLOW_OPEN_CLASS_OPTION,
     DynamicAccess,
@@ -102,6 +103,19 @@ def uses_of_instance_attribute(
             )
         open_class_warnings.append(
             RefactoringWarning(OPEN_CLASS_WARNING, f"{message}; the rename can change what the program does.", location)
+        )
+    given = where_given_to_a_library(context, class_file, class_node)
+    if given is not None:
+        message = f"{given[0]} gets an object of {class_node.name}, and may look for {old_name} or {new_name} on it by name"
+        if not allow_open_class:
+            raise RefusalError(
+                RenameRefusalCodes.ATTRIBUTE_NOT_SUPPORTED,
+                f"{message}.",
+                given[1],
+                f"To rename anyway, which can change behavior, set the option {ALLOW_OPEN_CLASS_OPTION}.",
+            )
+        open_class_warnings.append(
+            RefactoringWarning(OPEN_CLASS_WARNING, f"{message}; the rename can change what the program does.", given[1])
         )
     occurrences: list[Occurrence] = []
     other_classes_occurrences: list[Occurrence] = []

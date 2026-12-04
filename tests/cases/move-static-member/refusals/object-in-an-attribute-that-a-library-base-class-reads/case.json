@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "T"
+  },
+  "refuse": "class-not-closed",
+  "spec": [
+    "Python §3.3.2 Customizing attribute access"
+  ],
+  "naiveShouldFail": true
+}
