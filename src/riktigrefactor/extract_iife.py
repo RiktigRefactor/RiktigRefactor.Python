@@ -26,6 +26,7 @@ from riktigrefactor.dynamic_access import (
     uses_of_callers_scope,
 )
 from riktigrefactor.extract_iife_allow_list import unsupported_position_around, unsupported_syntax_in
+from riktigrefactor.module_import_effects import imports_that_may_reach_by_another_module_name
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
@@ -1712,6 +1713,12 @@ class Extraction:
                 f"The statements assign module variables, which {description} could read while they run.",
             )
         for symbol in module_globals:
+            for other, statement in imports_that_may_reach_by_another_module_name(self.workspace, self.file, symbol.name):
+                raise self.refuse(
+                    RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
+                    f"{other.path}:{statement.lineno} may import {self.file.path} by another name, so it could read "
+                    f"{symbol.name} while the statements run.",
+                )
             for occurrence in self.bindings.occurrences:
                 uses_symbol = any(
                     symbol in self.bindings.alias_chain(candidate) for candidate in (occurrence.symbol, *occurrence.alternatives)

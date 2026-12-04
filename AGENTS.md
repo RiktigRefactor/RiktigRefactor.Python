@@ -15,6 +15,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 
 - `protocol.py`: request and result types, `RefusalError`, and the shared refusal codes.
 - `workspace.py`: loading a project root, module names, and offset/position conversion (`ast` columns are UTF-8 bytes; protocol columns are Unicode scalar values).
+- `source_files.py`: which files are source, and whether `src` is a package.
 - `semantics.py`: the binding model; every name occurrence and the symbol it binds to.
   See [docs/semantic-model.md](docs/semantic-model.md).
 - `selection_pattern.py`: checking a location against its `selectionPattern`; `SKILL.md`: what `riktig-py skill` prints.

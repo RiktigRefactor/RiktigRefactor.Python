@@ -135,7 +135,7 @@ def strip_markers_from_files(files: dict[str, str]) -> tuple[dict[str, str], str
     stripped_files = {}
     found: list[tuple[str, markers.Selection]] = []
     for path, text in files.items():
-        if path.endswith(".py"):
+        if path.endswith((".py", ".pyw")):
             text, selection = markers.strip_markers(text)
             if selection is not None:
                 found.append((path, selection))
@@ -192,9 +192,7 @@ def test_case(case_directory: Path, tmp_path: Path) -> None:
     unmarked_files, selection_file, selection = strip_markers_from_files(input_files)
     input_outcome = run_input_program(program_directory, unmarked_files, python_path)
     try:
-        workspace = Workspace.from_texts(
-            program_directory, {path: text for path, text in unmarked_files.items() if path.endswith(".py")}
-        )
+        workspace = Workspace.load(program_directory)
     except RefusalError as error:  # a file does not parse, so no refactoring starts
         assert error.code == metadata.get("refuse")
         return
@@ -229,7 +227,7 @@ def run_batch_case(
 ) -> None:
     python_path = metadata.get("pythonPath", [])
     input_outcome = run_input_program(program_directory, input_files, python_path)
-    workspace = Workspace.from_texts(program_directory, {path: text for path, text in input_files.items() if path.endswith(".py")})
+    workspace = Workspace.load(program_directory)
     actions = parse_actions((case_directory / "actions.jsonl").read_text(encoding="utf-8"), workspace)
     result = run_batch(actions, workspace, allow_experimental=True)
 

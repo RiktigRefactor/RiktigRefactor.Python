@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "lib.pkg.target.Target",
+    "allowImportChanges": true
+  },
+  "refuse": "module-may-have-another-name",
+  "spec": [
+    "Python §5.3 Searching"
+  ],
+  "notes": "Every import is relative, so nothing shows that the package is pkg and not lib.pkg."
+}

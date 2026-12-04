@@ -107,6 +107,7 @@ In detail:
 - Every use of the name in the workspace is `Source.name`, in any file; `self.name` and `obj.name` are refused, because they might find an instance's or a subclass's attribute.
 - A use is not inside an f-string, and is not in a scope that binds the target's name.
 - Both classes are closed, as for [Convert to instance method](convert-to-instance-method.md), have no type parameters, and are never deleted, and no other class body binds the name.
+- A file gains an import of the target only when some other import, not a relative one, shows that the target's module name works.
 - No file that has either class under its name, or would import the target, has a star import that may bind that name: the module must be in the workspace and have no such global.
 - An attribute's value is a literal, so evaluating it later or in another class changes nothing.
 - A static method has no annotation or non-constant default and does not use `super`, `__class__`, `global`, or private names; its other names mean the same in the target because both classes are at module level.

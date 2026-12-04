@@ -117,6 +117,7 @@ The codes are in [refusal-codes.md](../refusal-codes.md). The selection is refus
   A generator expression that is an argument of a builtin that uses it up at once (`sum`, `any`, `all`, `min`, `max`, `sorted`, `list`, `tuple`, `set`, `frozenset`, `dict`, `next`), and a `key` function of one of them, are fine;
 - an `except ... as name` clause in the statements unbinds a variable that would be returned;
 - statements define a function or class that the rest of the function uses (at module level, any), or are at module level and contain an annotated assignment (`x: int = 1` records `__annotations__`), or a lazy or `from __future__` import, or only their annotation `x: int` makes `x` a local variable;
+- statements at module level assign a variable that code could read while they run, also through an import of the module by a shorter name (`module-may-have-another-name`);
 - the statements are an `elif` clause;
 - in a class body, a function or comprehension in the selection reads a global with the name of a class variable that would become a parameter;
 - the statements are directly in a class body, include a docstring, or contain `from m import *`;

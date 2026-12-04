@@ -114,7 +114,7 @@ def _without_excluded_files(workspace: Workspace, target_path: str, excluded_pat
 
     if is_excluded(target_path):
         raise RefusalError(RefusalCodes.INVALID_SELECTION, f"{target_path} is one of the excluded files.")
-    kept = Workspace(workspace.root, [file for path, file in workspace.files.items() if not is_excluded(path)])
+    kept = Workspace(workspace.root, [file for path, file in workspace.files.items() if not is_excluded(path)], workspace.src_is_package)
     for path, file in workspace.files.items():
         if is_excluded(path):
             _check_imports_no_workspace_module(kept, file)

@@ -21,7 +21,6 @@ from riktigrefactor.dynamic_access import (
 )
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
-    names_the_path_may_be_imported_as,
     why_first_import_may_have_effects,
     why_import_may_have_effects,
 )
@@ -40,6 +39,7 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind, WorkspaceBindings, analyze_workspace
+from riktigrefactor.source_files import names_the_path_may_be_imported_as, without_suffix
 from riktigrefactor.source_statements import lines_of_statement, newline_of, statement_fills_its_lines, statement_start
 from riktigrefactor.workspace import SourceFile, Workspace, module_name_for_path
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor, required_name
@@ -681,10 +681,11 @@ def path_of_new_module(workspace: Workspace, source: SourceFile, name: str) -> s
         raise unusable(f"a new module goes next to {source.path}, so it must be {where}")
     directory = source.path.rpartition("/")[0]
     path = f"{directory}/{last}.py" if directory else f"{last}.py"
-    if module_name_for_path(path)[0] != name:
+    if module_name_for_path(path, workspace.src_is_package)[0] != name:
         raise unusable(f"{path} would not be the module {name}")
-    if path in workspace.files or (workspace.root / path).exists() or (workspace.root / path).with_suffix("").exists():
-        raise unusable(f"{path}, or a directory {path[: -len('.py')]}, already exists")
+    taken = [path, f"{path}w", without_suffix(path)]
+    if any(other in workspace.files or (workspace.root / other).exists() for other in taken):
+        raise unusable(f"{path}, {path}w, or a directory {without_suffix(path)} already exists")
     for other_name in names_the_path_may_be_imported_as(path):
         if "." not in other_name and (other_name in sys.stdlib_module_names or _is_installed(other_name)):
             raise unusable(f"it may be imported as {other_name}, which would hide the module of that name")

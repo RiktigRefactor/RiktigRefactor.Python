@@ -62,6 +62,7 @@ from riktigrefactor.semantics import (
     WorkspaceBindings,
     analyze_workspace,
 )
+from riktigrefactor.source_files import without_suffix
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
@@ -458,7 +459,7 @@ def _refuse_submodule_name_clash(context: AnalyzedWorkspace, symbols: set[Symbol
         if not symbol.is_module_global:
             continue
         module = context.bindings.modules.get(symbol.module)
-        if module is None or not module.file.path.replace("\\", "/").endswith("__init__.py"):
+        if module is None or not module.file.is_package_initializer:
             continue
         for name in (symbol.name, new_name):
             if f"{symbol.module}.{name}" in known:
@@ -511,8 +512,7 @@ def imported_module_keys(context: AnalyzedWorkspace) -> set[str]:
 
 def module_may_run_as_main(context: AnalyzedWorkspace, module_key: str) -> bool:
     module = context.bindings.modules[module_key]
-    stem = module.file.path.replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".py")
-    if stem in ("main", "__main__"):
+    if without_suffix(module.file.path).rpartition("/")[2] in ("main", "__main__"):
         return True
     if any(_is_main_guard(node) for node in ast.walk(module.file.tree)):
         return True

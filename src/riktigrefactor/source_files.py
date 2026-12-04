@@ -1,0 +1,215 @@
+"""Which files under a project root are its source, and whether a directory `src` is an import root or a package.
+
+Directories such as `build` and hidden ones mostly hold copies and other people's code, but they can hold a part of the
+program. So a file in one is source when the rest of the program imports it, or when it imports the rest of the program.
+"""
+
+import ast
+import sys
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+PYTHON_SUFFIXES = (".py", ".pyw")
+_DIRECTORIES_NEVER_READ = {
+    "__pycache__",
+    "site-packages",
+    ".cache",
+    ".eggs",
+    ".git",
+    ".hg",
+    ".hypothesis",
+    ".ipynb_checkpoints",
+    ".mypy_cache",
+    ".nox",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".svn",
+    ".tox",
+}
+_DIRECTORIES_READ_WHEN_CONNECTED = {"build", "dist", "node_modules"}
+_FUNCTIONS_IMPORTING_BY_NAME = {"import_module", "__import__"}
+
+Parts = tuple[str, ...]
+
+
+def without_suffix(path: str) -> str:
+    """The path of a Python file without `.py` or `.pyw`."""
+    return path.rpartition(".")[0]
+
+
+def parts_of(path: str) -> Parts:
+    """The directories and the name of the module, or the directories of the package that the file initializes."""
+    parts = tuple(without_suffix(path).split("/"))
+    return parts[:-1] if parts[-1] == "__init__" else parts
+
+
+def names_the_path_may_be_imported_as(path: str) -> set[str]:
+    """Its module name, and each shorter name it has when a directory above it is an import root."""
+    parts = parts_of(path)
+    names = set()
+    for start in range(len(parts) - 1, -1, -1):
+        if not parts[start].isidentifier():
+            break
+        names.add(".".join(parts[start:]))
+    return names
+
+
+def python_files(root: Path) -> tuple[list[Path], dict[Path, Path]]:
+    """The files that are source, and those that are source only when connected with them, each with the directory (or
+    hidden file) that holds them back."""
+    source: list[Path] = []
+    held_back: dict[Path, Path] = {}
+
+    def visit(directory: Path, holder: Path | None) -> None:
+        for entry in directory.iterdir():
+            entry_holder = holder
+            if holder is None and (entry.name.startswith(".") or entry.name in _DIRECTORIES_READ_WHEN_CONNECTED):
+                entry_holder = entry
+            if entry.is_dir():
+                is_environment = (entry / "pyvenv.cfg").exists()
+                if entry.name not in _DIRECTORIES_NEVER_READ and not is_environment and not entry.is_symlink():
+                    visit(entry, entry_holder)
+            elif entry.suffix in PYTHON_SUFFIXES:
+                if holder is None and not entry.name.startswith("."):
+                    source.append(entry)
+                else:
+                    held_back[entry] = entry_holder or entry
+
+    visit(root, None)
+    return sorted(source), held_back
+
+
+@dataclass
+class ImportsOfFile:
+    absolute: set[str] = field(default_factory=set)
+    """Dotted names of what may be modules: `from a import b` has `a` and `a.b`."""
+    relative: set[Parts] = field(default_factory=set)
+    """The same for relative imports, as paths from the project root."""
+    bases_of_relative: set[Parts] = field(default_factory=set)
+    """The directories that must be packages for the relative imports to work."""
+    in_strings: set[str] = field(default_factory=set)
+    """Strings that look like dotted names, such as a path for mock.patch."""
+
+
+def imports_of(path: str, tree: ast.Module) -> ImportsOfFile:
+    found = ImportsOfFile()
+    directory = tuple(path.split("/"))[:-1]
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.absolute |= {name for alias in node.names for name in _with_parents(alias.name)}
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            found.absolute |= {*_with_parents(node.module), *(f"{node.module}.{alias.name}" for alias in node.names)}
+        elif isinstance(node, ast.ImportFrom) and node.level <= len(directory) + 1:
+            base = directory[: len(directory) - (node.level - 1)]
+            found.bases_of_relative.add(base)
+            module = (*base, *(node.module.split(".") if node.module else ()))
+            found.relative |= {*(module[:length] for length in range(len(base), len(module) + 1)), *((*module, alias.name) for alias in node.names)}
+        elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+            function = getattr(node.func, "id", getattr(node.func, "attr", None))
+            if function in _FUNCTIONS_IMPORTING_BY_NAME and isinstance(node.args[0].value, str):
+                found.absolute |= _with_parents(node.args[0].value)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and "." in node.value[1:-1]:
+            if all(part.isidentifier() for part in node.value.split(".")):
+                found.in_strings.add(node.value)
+    return found
+
+
+def _with_parents(name: str) -> set[str]:
+    parts = name.split(".")
+    return {".".join(parts[:length]) for length in range(1, len(parts) + 1)}
+
+
+def connected_files(source: Mapping[str, ast.Module], held_back: Mapping[str, tuple[str, ast.Module]]) -> set[str]:
+    """The files held back that source imports, or that import source, directly or through one another.
+
+    A file that imports something which its own directory also holds, such as `build/lib/pkg/a.py` importing `pkg`,
+    means that one: it is a copy of the program.
+    """
+    own_places = _places(held_back)
+    own_places |= {(*place[:-2], "*", place[-1]) for place in own_places if len(place) >= 2}
+    candidates = {path: imports_of(path, tree) for path, (_, tree) in held_back.items()}
+    connected: set[str] = set()
+    names = {name for path in source for name in names_the_path_may_be_imported_as(path)}
+    places = {parts_of(path) for path in source}
+    pending = [imports_of(path, tree) for path, tree in source.items()]
+
+    def is_in_own_directory(path: str, top: str) -> bool:
+        holder = tuple(held_back[path][0].split("/"))
+        directory = tuple(path.split("/"))[:-1]
+        return any(
+            (*directory[:length], top) in own_places or (*directory[:length], "*", top) in own_places
+            for length in range(len(holder), len(directory) + 1)
+        )
+
+    def imports_source(path: str) -> bool:
+        imports = candidates[path]
+        if any(place in places for place in imports.relative):
+            return True
+        return any(
+            name in names
+            and name.partition(".")[0] not in sys.stdlib_module_names
+            and not is_in_own_directory(path, name.partition(".")[0])
+            for name in imports.absolute
+        )
+
+    while True:
+        wanted_names = {name for imports in pending for name in imports.absolute | imports.in_strings if name not in names}
+        wanted_names = {name for name in wanted_names if name.partition(".")[0] not in sys.stdlib_module_names}
+        wanted_places = {place for imports in pending for place in imports.relative}
+        added = [
+            path
+            for path in candidates
+            if path not in connected
+            and (
+                parts_of(path) in wanted_places
+                or not wanted_names.isdisjoint(names_the_path_may_be_imported_as(path))
+                or imports_source(path)
+            )
+        ]
+        if not added:
+            return connected
+        connected.update(added)
+        for path in added:
+            names |= names_the_path_may_be_imported_as(path)
+            places.add(parts_of(path))
+        pending = [candidates[path] for path in added]
+
+
+def _places(paths: Iterable[str]) -> set[Parts]:
+    """The files and the directories that hold them, without suffixes."""
+    return {
+        parts[:length] for path in paths for parts in [tuple(without_suffix(path).split("/"))] for length in range(1, len(parts) + 1)
+    }
+
+
+@dataclass(frozen=True)
+class EvidenceAboutSrc:
+    of_package: str | None
+    """A file that imports `src` or from it, or that has a relative import which needs `src` to be a package."""
+    of_import_root: str | None
+    """A file that imports a module of `src` without naming `src`."""
+
+
+def evidence_about_src(source: Mapping[str, ast.Module]) -> EvidenceAboutSrc:
+    places = _places(source)
+    of_package = of_import_root = None
+    for path, tree in source.items():
+        imports = imports_of(path, tree)
+        if ("src",) in imports.bases_of_relative or any(
+            _names_a_place_in_src(name, places) for name in imports.absolute | imports.in_strings
+        ):
+            of_package = of_package or path
+        directory = tuple(path.split("/"))[:-1]
+        for name in imports.absolute:
+            top = name.partition(".")[0]
+            is_next_to_the_file = directory != ("src",) and (*directory, top) in places
+            if ("src", top) in places and (top,) not in places and not is_next_to_the_file:
+                if top not in sys.stdlib_module_names:
+                    of_import_root = of_import_root or path
+    return EvidenceAboutSrc(of_package, of_import_root)
+
+
+def _names_a_place_in_src(name: str, places: set[Parts]) -> bool:
+    parts = tuple(name.split("."))
+    return parts == ("src",) or (parts[0] == "src" and parts[:2] in places)

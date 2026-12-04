@@ -40,6 +40,7 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind, analyze_workspace
+from riktigrefactor.source_files import parts_of
 from riktigrefactor.source_statements import newline_of, statement_fills_its_lines
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -551,7 +552,7 @@ class _Grouping:
         """Whether `dataclass` above the function is dataclasses.dataclass; refuses when it is something else."""
         symbol = Symbol(SymbolKind.BINDING, self.file.module_key, (), "dataclass")
         definitions = self.bindings.binding_occurrences_of(symbol)
-        shadowed = any(path == "dataclasses.py" or path.endswith("/dataclasses.py") for path in self.workspace.files)
+        shadowed = any(parts_of(path)[-1:] == ("dataclasses",) for path in self.workspace.files)
         if not shadowed:
             if not any(o.source_name == "dataclass" for o in self.bindings.occurrences_in_file(self.file.path)):
                 return False

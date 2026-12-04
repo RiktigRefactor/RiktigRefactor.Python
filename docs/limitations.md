@@ -23,6 +23,21 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - A library that calls a function of the workspace with keyword arguments of its own, such as `argparse`, which calls `formatter_class(prog=...)`: renaming the parameter breaks it.
   The arguments that pytest passes by name are known, and refused.
 
+## Files that are not read
+
+The workspace is the `*.py` and `*.pyw` files under its root.
+These are never read, so a name in them is not changed and does not cause a refusal:
+
+- virtual environments (directories with a `pyvenv.cfg`), and directories named `site-packages`, `__pycache__`, `.cache`, `.eggs`, `.git`, `.hg`, `.hypothesis`, `.ipynb_checkpoints`, `.mypy_cache`, `.nox`, `.pytest_cache`, `.ruff_cache`, `.svn`, and `.tox`;
+- directories that are symbolic links;
+- files with any other name, such as a script without a suffix, a stub (`.pyi`), a notebook, and Cython source.
+
+Files under other hidden directories, hidden files, and files under directories named `build`, `dist`, and `node_modules` are read only when they belong to the program: a file that is read imports them, or they import a file that is read, directly or through one another.
+
+- An import counts by any name that the file could have if a directory above it is an import root, also in `import_module`, and in a string with the whole dotted name.
+- An import of something that the same `build`, `dist`, `node_modules`, or hidden directory holds too means that copy, so `build/lib/pkg`, which setuptools writes, is not read.
+- A file that does not parse, or is not UTF-8, is not read there; elsewhere it refuses every refactoring.
+
 ## Rename
 
 - A name that may be a builtin, before or after the rename, is refused for a global that is not proven to be bound whenever it is read (`binding-would-change`); see [Rename](rename.md#names-that-are-also-builtins).
@@ -222,4 +237,5 @@ This applies to every refactoring that checks for code using a module-level name
 - The scope analysis is the tool's own, written from the Language Reference and cross-checked against CPython's `symtable`; it refuses a file where the two disagree.
 - Which scopes annotations are evaluated in depends on the Python version (annotation scopes exist from Python 3.14, unless `from __future__ import annotations` is used), and the tool follows the interpreter that runs it.
 - Imports are resolved from the workspace's paths alone: a module that is importable only because of `sys.path` changes, a script's own directory, or an installed package that shadows a workspace module is not seen.
+- Move static member adds an import of a module only when some file imports, not relatively, from the same import root and package, which shows that the name works.
 - Source files must be UTF-8.

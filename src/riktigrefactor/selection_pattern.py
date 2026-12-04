@@ -136,7 +136,7 @@ def _mismatch_message(
         if len(selected) > _LONGEST_SELECTION_QUOTED:
             selected = selected[:_LONGEST_SELECTION_QUOTED] + "..."
         found = f"The text at the location is {selected!r}."
-    normalized_file = SourceFile(file.path, text, file.module_name, file.is_package_initializer)
+    normalized_file = SourceFile(file.path, text)
     places = []
     for start, end in _places_described(pattern, text, is_cursor):
         first = normalized_file.position_of_offset(start)

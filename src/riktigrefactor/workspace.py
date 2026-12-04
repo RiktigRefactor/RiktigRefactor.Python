@@ -15,9 +15,9 @@ from pathlib import Path
 from typing import Any
 
 from riktigrefactor.protocol import Location, Position, RefusalCodes, RefusalError, TextEdit
+from riktigrefactor.source_files import connected_files, evidence_about_src, python_files, without_suffix
 
 _LINE_BREAK = re.compile(r"\r\n|\r|\n")
-_NOT_SOURCE_DIRECTORY_NAMES = {"__pycache__", "node_modules", "site-packages", "build", "dist"}
 _UTF8_BYTE_ORDER_MARK = "﻿"
 
 
@@ -33,14 +33,12 @@ class SourceFile:
         self,
         path: str,
         text: str,
-        module_name: str | None,
-        is_package_initializer: bool,
         has_byte_order_mark: bool = False,
     ) -> None:
         self.path = path
         self.text = text
-        self.module_name = module_name
-        self.is_package_initializer = is_package_initializer
+        self.module_name: str | None = None
+        self.is_package_initializer = False
         self.has_byte_order_mark = has_byte_order_mark
         self._line_starts = [0] + [match.end() for match in _LINE_BREAK.finditer(text)]
         self._line_bytes_cache: dict[int, bytes] = {}
@@ -143,21 +141,20 @@ class SourceFile:
         return self.location_of_offsets(self.start_offset(node), self.end_offset(node))
 
 
-def module_name_for_path(path: str) -> tuple[str | None, bool]:
-    """Returns (dotted module name or None when the path is not importable, whether it is a package `__init__.py`)."""
-    parts = path.split("/")
-    if len(parts) > 1 and parts[0] == "src":
+def module_name_for_path(path: str, src_is_package: bool = False) -> tuple[str | None, bool]:
+    """Returns (dotted module name or None when the path is not importable, whether it is a package `__init__.py`).
+
+    A top-level directory `src` is an import root, unless it is itself a package.
+    """
+    parts = without_suffix(path).split("/")
+    if len(parts) > 1 and parts[0] == "src" and not src_is_package:
         parts = parts[1:]
-    stem = parts[-1][: -len(".py")]
+    stem = parts[-1]
     is_package_initializer = stem == "__init__"
     module_parts = parts[:-1] if is_package_initializer else parts[:-1] + [stem]
     if not module_parts or not all(part.isidentifier() for part in module_parts):
         return None, is_package_initializer
     return ".".join(module_parts), is_package_initializer
-
-
-def _is_virtual_environment(directory: Path) -> bool:
-    return (directory / "pyvenv.cfg").exists()
 
 
 def _decode_source(path: str, data: bytes) -> tuple[str, bool]:
@@ -175,10 +172,11 @@ def _decode_source(path: str, data: bytes) -> tuple[str, bool]:
 
 
 class Workspace:
-    """A project root directory and the parsed `*.py` files under it."""
+    """A project root directory and the parsed Python files under it (see source_files.py)."""
 
-    def __init__(self, root: Path, files: Iterable[SourceFile]) -> None:
+    def __init__(self, root: Path, files: Iterable[SourceFile], src_is_package: bool = False) -> None:
         self.root = root
+        self.src_is_package = src_is_package
         self.files: dict[str, SourceFile] = {file.path: file for file in sorted(files, key=lambda f: f.path)}
         self.modules: dict[str, SourceFile] = {}
         for file in self.files.values():
@@ -202,43 +200,59 @@ class Workspace:
         root_path = Path(root).resolve()
         if not root_path.is_dir():
             raise RefusalError(RefusalCodes.FILE_NOT_FOUND, f"The workspace directory {root} does not exist.")
-        files = []
-        for path in sorted(Workspace._python_files(root_path)):
+
+        def read(path: Path) -> SourceFile:
             relative = path.relative_to(root_path).as_posix()
-            text, has_byte_order_mark = _decode_source(relative, path.read_bytes())
-            module_name, is_initializer = module_name_for_path(relative)
-            files.append(SourceFile(relative, text, module_name, is_initializer, has_byte_order_mark))
-        return Workspace(root_path, files)
+            return SourceFile(relative, *_decode_source(relative, path.read_bytes()))
+
+        source, held_back = python_files(root_path)
+        files = [read(path) for path in source]
+        candidates: dict[str, SourceFile] = {}
+        holders: dict[str, str] = {}
+        for path, holder in held_back.items():
+            try:
+                candidate = read(path)
+            except RefusalError:
+                continue  # it is not for this version of Python, so the program cannot import it
+            candidates[candidate.path] = candidate
+            holders[candidate.path] = holder.relative_to(root_path).as_posix()
+        if candidates:
+            connected = connected_files(
+                {file.path: file.tree for file in files},
+                {path: (holders[path], candidate.tree) for path, candidate in candidates.items()},
+            )
+            files += [candidates[path] for path in sorted(connected)]
+        return Workspace._with_module_names(root_path, files)
 
     @staticmethod
-    def _python_files(directory: Path) -> Iterable[Path]:
-        for entry in directory.iterdir():
-            if entry.is_dir():
-                if entry.name.startswith(".") or entry.name in _NOT_SOURCE_DIRECTORY_NAMES:
-                    continue
-                if _is_virtual_environment(entry) or entry.is_symlink():
-                    continue
-                yield from Workspace._python_files(entry)
-            elif entry.suffix == ".py" and not entry.name.startswith("."):
-                yield entry
+    def _with_module_names(root: Path, files: list[SourceFile]) -> "Workspace":
+        src_is_package = False
+        if any(file.path.startswith("src/") for file in files):
+            evidence = evidence_about_src({file.path: file.tree for file in files})
+            if evidence.of_package is not None and evidence.of_import_root is not None:
+                raise RefusalError(
+                    RefusalCodes.AMBIGUOUS_MODULE_NAME,
+                    f"The directory src is both a package, as {evidence.of_package} uses it, and an import root, as "
+                    f"{evidence.of_import_root} uses it, so its modules have two names.",
+                )
+            has_initializer = any(without_suffix(file.path) == "src/__init__" for file in files)
+            src_is_package = evidence.of_package is not None or (has_initializer and evidence.of_import_root is None)
+        for file in files:
+            file.module_name, file.is_package_initializer = module_name_for_path(file.path, src_is_package)
+        return Workspace(root, files, src_is_package)
 
     @staticmethod
     def from_texts(root: str | Path, texts: Mapping[str, str]) -> "Workspace":
-        files = []
-        for path, text in texts.items():
-            module_name, is_initializer = module_name_for_path(path)
-            files.append(SourceFile(path, text, module_name, is_initializer))
-        return Workspace(Path(root), files)
+        return Workspace._with_module_names(Path(root), [SourceFile(path, text) for path, text in texts.items()])
 
     def with_texts(self, texts: Mapping[str, str]) -> "Workspace":
         """A workspace where the given files (relative paths) have new text; other files are shared, not re-parsed."""
         files = dict(self.files)
         for path, text in texts.items():
             old = self.files.get(path)
-            module_name, is_initializer = module_name_for_path(path)
-            has_byte_order_mark = old.has_byte_order_mark if old else False
-            files[path] = SourceFile(path, text, module_name, is_initializer, has_byte_order_mark)
-        return Workspace(self.root, files.values())
+            files[path] = SourceFile(path, text, old.has_byte_order_mark if old else False)
+            files[path].module_name, files[path].is_package_initializer = module_name_for_path(path, self.src_is_package)
+        return Workspace(self.root, files.values(), self.src_is_package)
 
     def file(self, path: str) -> SourceFile:
         normalized = self.relative_path(path)

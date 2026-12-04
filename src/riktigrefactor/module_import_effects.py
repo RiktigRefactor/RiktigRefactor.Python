@@ -6,6 +6,7 @@ import sys
 from collections.abc import Iterator
 from types import ModuleType
 
+from riktigrefactor.source_files import names_the_path_may_be_imported_as, parts_of
 from riktigrefactor.workspace import SourceFile, Workspace
 
 ImportStatement = ast.Import | ast.ImportFrom
@@ -34,9 +35,7 @@ def module_imported_from(file: SourceFile, statement: ast.ImportFrom) -> str:
 
 def is_standard_module_without_effects(workspace: Workspace, module: str) -> bool:
     top = module.partition(".")[0]
-    is_shadowed = any(
-        path == f"{top}.py" or path.endswith(f"/{top}.py") or path.endswith(f"{top}/__init__.py") for path in workspace.files
-    )
+    is_shadowed = any(parts_of(path)[-1:] == (top,) for path in workspace.files)
     return module in STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS and top in sys.stdlib_module_names and not is_shadowed
 
 
@@ -413,13 +412,16 @@ def imports_that_may_reach_by_another_module_name(
 ) -> Iterator[tuple[SourceFile, ImportStatement]]:
     """Each import statement that may reach the file's global `name` through a module name the workspace model does not
     resolve to the file (see names_the_file_may_be_imported_as): importing the name or `*` from it, or importing the
-    module itself when some file reads an attribute spelled `name`."""
+    module itself, or a package that may hold it, when some file reads an attribute spelled `name`."""
     other_names = names_the_file_may_be_imported_as(file) - {file.module_name}
+    other_packages = {module.partition(".")[0] for module in other_names if "." in module} - set(workspace.modules)
     attribute_is_read = _attribute_is_read_anywhere(workspace, name)
     for other in workspace.files.values():
         for node in ast.walk(other.tree):
             if isinstance(node, ast.Import):
-                if attribute_is_read and any(alias.name in other_names for alias in node.names):
+                if attribute_is_read and any(
+                    alias.name in other_names or alias.name.partition(".")[0] in other_packages for alias in node.names
+                ):
                     yield other, node
             elif isinstance(node, ast.ImportFrom):
                 module = module_imported_from(other, node)
@@ -433,16 +435,3 @@ def names_the_file_may_be_imported_as(file: SourceFile) -> set[str]:
     """Its module name, and each shorter name it has when a directory above it is an import root, as pytest makes
     the directory of a test file: tests/helpers.py may be imported as `helpers` as well as `tests.helpers`."""
     return names_the_path_may_be_imported_as(file.path)
-
-
-def names_the_path_may_be_imported_as(path: str) -> set[str]:
-    """See names_the_file_may_be_imported_as."""
-    parts = path[: -len(".py")].split("/")
-    if parts[-1] == "__init__":
-        parts = parts[:-1]
-    names = set()
-    for start in range(len(parts) - 1, -1, -1):
-        if not parts[start].isidentifier():
-            break
-        names.add(".".join(parts[start:]))
-    return names

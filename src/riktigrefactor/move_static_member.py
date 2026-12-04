@@ -59,6 +59,7 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
     statement_start,
 )
+from riktigrefactor.source_files import imports_of, parts_of
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -742,6 +743,7 @@ class _Move:
                     file.location_of_node(receiver),
                 )
             self._check_no_star_import_of(file)
+            self._check_module_name_of_target_works(file)
             statement = ast.parse(f"from {self.target_module_name} import {self.target_class_name}").body[0]
             existing = self._import_of_target_module_before(file, first_use)
             index, offset = self._import_position(file, existing)
@@ -768,6 +770,33 @@ class _Move:
                 f"{file.path} would import {name}, and this may use {name} as a global of its module already.",
                 users[0],
             )
+
+    def _check_module_name_of_target_works(self, file: SourceFile) -> None:
+        """Some import shows that the directory we take for the import root is one; relative imports do not show it."""
+        if self.is_shown_to_be_importable(self.target):
+            return
+        raise self.refuse(
+            RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
+            f"{file.path} would import {self.target_module_name}, but no file shows that {self.target.path} can be imported "
+            "by that name; its import root may be another directory.",
+        )
+
+    def is_shown_to_be_importable(self, target: SourceFile) -> bool:
+        def root_and_package(file: SourceFile) -> tuple[str, str]:
+            name = file.module_name or ""
+            length = len(parts_of(file.path)) - name.count(".") - 1
+            return "/".join(parts_of(file.path)[:length]), name.partition(".")[0] if "." in name else ""
+
+        root, package = root_and_package(target)
+        for file in self.workspace.files.values():
+            for name in imports_of(file.path, file.tree).absolute:
+                imported = self.workspace.modules.get(name)
+                if imported is None:
+                    continue
+                imported_root, imported_package = root_and_package(imported)
+                if imported_root == root and package in ("", imported_package, imported.module_name):
+                    return True
+        return False
 
     def _check_no_star_import_of(self, file: SourceFile) -> None:
         for other in self.workspace.files.values():

@@ -141,7 +141,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - Code that may use the name by its spelling (`dynamic-access-possible`): `eval`, `exec`, and `compile` in the name's scope, `locals()` and `vars()` in the same scope, `globals()` and `from m import *`, `sys.modules` for module-level names, `importlib.import_module` and `__import__` where they [may reach the name](limitations.md#module-objects-from-strings), `getattr`, `setattr`, `hasattr`, and `delattr` with the old name as a string, and `module.__dict__`.
 - Source text the program can see (`string-names-symbol`): a name in a template string's interpolation, an `=` field of an f-string that cannot be rewritten, and a string annotation that contains the name.
   `f"{qq=}"` is rewritten to `f"qq={zz!r}"` so that its output stays the same.
-- A module-level name that a file may import by a shorter module name, as pytest allows when a directory above the module is an import root: `from helpers import name` for `tests/helpers.py` (`module-may-have-another-name`).
+- A module-level name that a file may import, or reach through an imported package, by a shorter module name, as pytest allows when a directory above the module is an import root: `from helpers import name` for `tests/helpers.py` (`module-may-have-another-name`).
 - A global of a package's `__init__` that has the name of a submodule of the package, before or after the rename (`binding-would-change`).
 - A keyword argument whose callee cannot be determined (`keyword-callee-unknown`), and parameters that may be passed by keyword (`parameter-keyword-use-possible`).
 - An `__all__` that is built in some other way (`dunder-all-not-analyzable`).

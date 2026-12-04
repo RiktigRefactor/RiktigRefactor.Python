@@ -36,6 +36,56 @@ def test_load_finds_python_files_and_skips_environments_and_hidden_directories(t
     verify_inline("\n".join(sorted(workspace.files)))
 
 
+def test_load_reads_a_file_in_build_or_hidden_directories_only_when_it_belongs_to_the_program(tmp_path):
+    """
+    .github/check.py
+    app.py
+    build/steps.py
+    core.py
+    tools/window.pyw
+    """
+    workspace = make_workspace(
+        tmp_path,
+        {
+            "app.py": "import build.steps, core\n",
+            "core.py": "x = 1\n",
+            "tools/window.pyw": "y = 2\n",
+            "build/steps.py": "print('imported by app.py')\n",
+            "build/unrelated.py": "print('not imported')\n",
+            "build/lib/core.py": "x = 1\n",
+            "build/lib/app.py": "import core  # its own copy\n",
+            ".github/check.py": "from core import x\n",
+            ".hidden/standard.py": "import json\n",
+            ".hidden/older_python.py": "import core\nprint core.x\n",
+            ".ipynb_checkpoints/copy.py": "import core\n",
+            "node_modules/tool/run.py": "import tool_helpers\n",
+            "node_modules/tool/tool_helpers.py": "",
+        },
+    )
+    verify_inline("\n".join(sorted(workspace.files)))
+
+
+@pytest.mark.parametrize(
+    ("files", "module_name"),
+    [
+        ({"src/pkg/a.py": ""}, "pkg.a"),
+        ({"src/pkg/a.py": "", "tests/test_a.py": "import pkg.a\n"}, "pkg.a"),
+        ({"src/pkg/a.py": "", "src/__init__.py": "", "tests/test_a.py": "import pkg.a\n"}, "pkg.a"),
+        ({"src/pkg/a.py": "", "src/__init__.py": ""}, "src.pkg.a"),
+        ({"src/pkg/a.py": "", "main.py": "from src.pkg import a\n"}, "src.pkg.a"),
+        ({"src/pkg/a.py": "from .. import b\n", "src/b.py": ""}, "src.pkg.a"),
+    ],
+)
+def test_src_is_a_package_when_it_is_used_as_one(files, module_name):
+    assert Workspace.from_texts("/w", files).file("src/pkg/a.py").module_name == module_name
+
+
+def test_src_used_as_a_package_and_as_an_import_root_is_refused():
+    with pytest.raises(RefusalError) as refusal:
+        Workspace.from_texts("/w", {"src/a.py": "", "main.py": "import src.a\n", "other.py": "import a\n"})
+    assert refusal.value.code == "ambiguous-module-name"
+
+
 def test_module_names_support_packages_and_src_layout():
     """
     app.py -> ('app', False)

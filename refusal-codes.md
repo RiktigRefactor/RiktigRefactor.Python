@@ -15,11 +15,11 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `file-not-found` | The file is not a Python file of the workspace, or the workspace directory does not exist. |
 | `file-not-parseable` | A file of the workspace does not parse. |
 | `unsupported-encoding` | A file of the workspace is not UTF-8. |
-| `ambiguous-module-name` | Two files of the workspace have the same module name, such as `a.py` and `src/a.py`. |
+| `ambiguous-module-name` | Two files of the workspace have the same module name, such as `a.py` and `src/a.py`; or some files use the directory `src` as a package (`import src.a`) and others as an import root (`import a`). |
 | `unsupported-scoping` | The scope analysis cannot model a construct, or disagrees with CPython's symbol table. |
 | `not-implemented` | The refactoring is not implemented yet. |
 | `experimental-refactoring` | The refactoring is [experimental](docs/command-line.md#experimental-refactorings), and neither `--experimental` nor `allow_experimental` of `run_batch` was given. |
-| `module-may-have-another-name` | Rename, Move to module, Move static member, and Extract object from arguments: a file imports the module by a shorter name than the workspace gives it, as pytest allows when a directory above it is an import root (`tests/helpers.py` imported as `helpers`), and that import may reach the name. |
+| `module-may-have-another-name` | Rename, Extract IIFE, Move to module, Move static member, and Extract object from arguments: a file imports the module, or a package that holds it, by a shorter name than the workspace gives it, as pytest allows when a directory above it is an import root (`tests/helpers.py` imported as `helpers`), and that import may reach the name. Move static member: a file would gain an import of the target, and every import that could show its module name is relative. |
 | `unsupported-position` | Extract IIFE: the selection is where a lambda or def cannot go or would change meaning: in an f-string, a match pattern, an annotation, a definition with type parameters, the slices of a subscript, or the callee of a call with keyword arguments; or it has a bare `raise` and is in an `except*` clause. |
 | `non-local-control-flow` | Extract IIFE: the selection contains `return`, or a `break` or `continue` that leaves it. |
 | `yield-in-selection` | Extract IIFE: the selection contains `yield` or `yield from`. |
