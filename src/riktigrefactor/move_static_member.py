@@ -32,6 +32,7 @@ from riktigrefactor.move_static_member_allow_list import (
 from riktigrefactor.move_to_module import files_imported_by, is_docstring, path_of_new_module
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.names_in_strings import find_strings_naming_globals
+from riktigrefactor.names_of_test_frameworks import is_found_in_a_class, uses_a_test_framework
 from riktigrefactor.protocol import (
     ALLOW_IMPORT_CHANGES_OPTION,
     CREATE_TARGET_OPTION,
@@ -308,6 +309,10 @@ class _Move:
         if len(source_class.body) == 1:
             raise refuse(
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE, "is the only statement of its class, which would be left empty"
+            )
+        if isinstance(member, _FUNCTION_NODES) and is_found_in_a_class(name) and uses_a_test_framework(self.workspace):
+            raise refuse(
+                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE, "has a name that pytest looks up in test classes, and runs"
             )
         following = source_class.body[1]
         if member is source_class.body[0] and is_docstring(following):

@@ -27,6 +27,12 @@ from riktigrefactor.instance_attributes import (
     uses_of_instance_attribute,
 )
 from riktigrefactor.names_in_strings import find_strings_naming_globals
+from riktigrefactor.names_of_test_frameworks import (
+    gets_arguments_by_name,
+    is_fixture,
+    module_name_role,
+    uses_a_test_framework,
+)
 from riktigrefactor.protocol import (
     DynamicAccess,
     Location,
@@ -125,6 +131,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     _refuse_ambiguous_class_lookups(context, symbols)
     allowed = request.allowed_dynamic_accesses
     _refuse_dynamic_access(context, symbols, new_name, allowed)
+    _refuse_names_of_test_frameworks(context, symbols, new_name)
     _refuse_submodule_name_clash(context, symbols, new_name)
     if DynamicAccess.MAIN_IMPORT not in allowed:
         _refuse_main_module_reach(context, symbols)
@@ -385,6 +392,30 @@ def _refuse_dynamic_access(
                 location,
                 suggestion_to_allow(access),
             )
+
+
+def _refuse_names_of_test_frameworks(context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str) -> None:
+    """unittest and pytest run functions and classes, and pass arguments, because of their names."""
+    if not uses_a_test_framework(context.workspace):
+        return
+    for symbol in symbols:
+        for occurrence in context.bindings.binding_occurrences_of(symbol):
+            location = _location_of(context.bindings, occurrence)
+            if occurrence.role is OccurrenceRole.PARAMETER and gets_arguments_by_name(occurrence.scope.node):
+                raise _refuse(
+                    RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
+                    f"pytest passes {symbol.name} by its name, to a test, a fixture, or a hook.",
+                    location,
+                )
+            if not symbol.is_module_global:
+                continue
+            old_role, new_role = module_name_role(symbol.name), module_name_role(new_name)
+            if old_role != new_role or is_fixture(occurrence.node):
+                raise _refuse(
+                    RenameRefusalCodes.RUNTIME_PROTOCOL_NAME,
+                    f"unittest or pytest finds {symbol.name if old_role or not new_role else new_name} by its name.",
+                    location,
+                )
 
 
 # ---- modules and packages -----------------------------------------------------------------------------------

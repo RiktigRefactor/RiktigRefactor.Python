@@ -43,7 +43,7 @@ from naive import (
 from program_runner import ProgramOutcome, run_program
 from riktigrefactor import markers
 from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
-from riktigrefactor.protocol import Location, Refused, Result, Success
+from riktigrefactor.protocol import Location, Refused, RefusalError, Result, Success
 from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
 from riktigrefactor.workspace import Workspace
 
@@ -191,9 +191,13 @@ def test_case(case_directory: Path, tmp_path: Path) -> None:
     refactoring = REFACTORINGS[case_directory.relative_to(CASES_ROOT).parts[0]]
     unmarked_files, selection_file, selection = strip_markers_from_files(input_files)
     input_outcome = run_input_program(program_directory, unmarked_files, python_path)
-    workspace = Workspace.from_texts(
-        program_directory, {path: text for path, text in unmarked_files.items() if path.endswith(".py")}
-    )
+    try:
+        workspace = Workspace.from_texts(
+            program_directory, {path: text for path, text in unmarked_files.items() if path.endswith(".py")}
+        )
+    except RefusalError as error:  # a file does not parse, so no refactoring starts
+        assert error.code == metadata.get("refuse")
+        return
     request = refactoring.make_request(selection_file, selection, metadata.get("options", {}))
     result = refactoring.run(request, workspace)
 
