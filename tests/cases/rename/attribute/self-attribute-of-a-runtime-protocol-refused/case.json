@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "name"
+  },
+  "refuse": "attribute-not-supported",
+  "spec": [
+    "Python feature: typing.runtime_checkable",
+    "Python §3.3.4 Customizing instance and subclass checks"
+  ]
+}

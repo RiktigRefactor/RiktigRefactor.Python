@@ -1,0 +1,8 @@
+{
+  "options": {
+    "newName": "name"
+  },
+  "spec": [
+    "Python feature: typing.Protocol"
+  ]
+}

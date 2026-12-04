@@ -74,7 +74,8 @@ With the cursor on `self.name` in a method, the attribute is renamed when the wo
 - every `.name` in the workspace is `self.name` in a method of one class, where `self` is the method's first positional parameter, never rebound, and the method is not decorated;
 - the class assigns `self.name`;
 - the class has no base other than `object`, no class keyword or decorator, defines neither the old nor the new name nor `__slots__` or an attribute hook in its body, and is used only by calling it (and importing it), so it has no subclasses;
-- no attribute has the new name, and no class pattern matches either name.
+- no attribute has the new name, and no class pattern matches either name;
+- where the workspace uses `runtime_checkable`, no class with a base declares either name, since `isinstance` with a protocol looks for the attribute by name.
 
 A class that is used other than by calling it (a value in a list, a base class) is refused, because the tool cannot follow it.
 With `allowOpenClass` (`--allow-open-class`), the attribute is renamed anyway, and each such use gets the warning `open-class`; the program can behave differently or fail.

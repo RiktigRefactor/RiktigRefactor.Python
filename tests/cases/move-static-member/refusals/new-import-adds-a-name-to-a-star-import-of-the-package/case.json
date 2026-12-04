@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "shop.format.Pricing"
+  },
+  "refuse": "re-export-possible",
+  "spec": [
+    "Python §5.4.2 Submodules",
+    "Python §7.11 The import statement"
+  ]
+}

@@ -22,6 +22,7 @@ from typing import Any
 from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access, suggestion_to_allow
 from riktigrefactor.module_import_effects import imports_that_may_reach_by_another_module_name, names_of_submodules
+from riktigrefactor.imports_of_another_file import ambiguous_imports, files_led_through
 from riktigrefactor.instance_attributes import (
     check_dynamic_attribute_access,
     class_whose_instance_attribute_is_at,
@@ -141,6 +142,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     if DynamicAccess.MAIN_IMPORT not in allowed:
         _refuse_main_module_reach(context, symbols)
     _refuse_imports_by_another_module_name(context, symbols)
+    _refuse_imports_that_may_mean_another_file(context, symbols, occurrences)
     _refuse_string_annotations(context, symbols, new_name)
     parameter_warnings = [
         warning
@@ -550,6 +552,24 @@ def _refuse_imports_by_another_module_name(context: AnalyzedWorkspace, symbols: 
                 f"This import may reach {symbol.name} of {file.path} by a shorter module name, as when a directory "
                 "above it is an import root, which Rename cannot follow.",
                 other.location_of_node(statement),
+            )
+
+
+def _refuse_imports_that_may_mean_another_file(
+    context: AnalyzedWorkspace, symbols: set[Symbol], occurrences: list[Occurrence]
+) -> None:
+    ambiguous = ambiguous_imports(context)
+    if not ambiguous:
+        return
+    files = files_led_through(context, occurrences)
+    files |= {symbol_file(context, symbol) for symbol in symbols if any(o.role is OccurrenceRole.PARAMETER for o in context.bindings.binding_occurrences_of(symbol))}
+    for found in ambiguous:
+        if found.file.path in files or (found.other.path in files and any(not symbol.is_module_global for symbol in symbols)):
+            raise RefusalError(
+                RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
+                f"This import may mean {found.file.path}, or {found.other.path} when a script next to that file runs, so "
+                "Rename cannot know which names it reaches.",
+                found.importer.location_of_node(found.statement),
             )
 
 

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "pricing.Pricing"
+  },
+  "refuse": "syntax-not-supported",
+  "spec": [
+    "Python feature: Explicit lazy imports"
+  ],
+  "notes": "__lazy_modules__ has an effect from Python 3.15 on; before it, the program is the same after the edit."
+}

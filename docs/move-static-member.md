@@ -68,9 +68,10 @@ These are always refused:
 
 - `import-cycle`: the target module imports, perhaps indirectly, a file that would gain the import.
 - `re-export-possible`: a star import of the source or target module, or of a file that would gain the import, or `__all__` in either module.
-- A target module that defines `__getattr__`, and a lazy import of either module.
+- A target module that defines `__getattr__`, a lazy import of either module or that binds either class, and a file that names `__lazy_modules__` or `sys.set_lazy_imports`.
+- A new import of a submodule, such as `shop.pricing`, that would bind `pricing` in `shop` where `shop/__init__.py` uses that name for something else, or where a star import of `shop` would then take it.
 - An attribute that can change, where the source module may run both as the script and as an imported module.
-- `module-may-have-another-name`: a file may import either module by another name.
+- `module-may-have-another-name`: a file may import either module by another name, or an import may mean either module or another file of the same name, which is next to a script.
 - A use before the target class is defined in the target file.
 - A file that already uses the target class's name for something else, or on whose module other code sets that name or looks for it with `hasattr` and the like.
 - A file where other code may replace the imported source class (`user.Source = fake`, `mock.patch("user.Source")`).

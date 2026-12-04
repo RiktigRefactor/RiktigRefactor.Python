@@ -237,6 +237,7 @@ This applies to every refactoring that checks for code using a module-level name
 
 - The scope analysis is the tool's own, written from the Language Reference and cross-checked against CPython's `symtable`; it refuses a file where the two disagree.
 - Which scopes annotations are evaluated in depends on the Python version (annotation scopes exist from Python 3.14, unless `from __future__ import annotations` is used), and the tool follows the interpreter that runs it.
-- Imports are resolved from the workspace's paths alone: a module that is importable only because of `sys.path` changes, a script's own directory, or an installed package that shadows a workspace module is not seen.
+- Imports are resolved from the workspace's paths alone: a module that is importable only because of `sys.path` changes, or an installed package that shadows a workspace module is not seen.
+  A script's own directory is: where two files have one module name below different directories, and a script next to one of them runs an import of that name, Rename and Move static member refuse (`module-may-have-another-name`).
 - Move static member adds an import of a module only when some file imports, not relatively, from the same import root and package, which shows that the name works.
 - Source files must be UTF-8.

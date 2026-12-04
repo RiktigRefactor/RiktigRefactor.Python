@@ -133,7 +133,29 @@ def uses_of_instance_attribute(
         for node in ast.walk(file.tree):
             if isinstance(node, ast.MatchClass) and {old_name, new_name} & set(node.kwd_attrs):
                 raise _unsupported("A class pattern matches the attribute by name.", file.location_of_node(node))
+    protocol = runtime_protocol_declaring(context, {old_name, new_name})
+    if protocol is not None:
+        raise _unsupported("isinstance with this class may look for the attribute by name (runtime_checkable).", protocol)
     return InstanceAttributeUses(occurrences, other_classes_occurrences, open_class_warnings)
+
+
+def runtime_protocol_declaring(context: AnalyzedWorkspace, names: set[str]) -> Location | None:
+    """A class that may be a runtime-checkable Protocol and declares one of the names, such as `label: str`."""
+    files = context.workspace.files.values()
+    if not any(
+        "runtime_checkable" in (getattr(node, "id", None), getattr(node, "attr", None), getattr(node, "name", None))
+        for file in files
+        for node in ast.walk(file.tree)
+    ):
+        return None
+    for file in files:
+        for node in ast.walk(file.tree):
+            if not isinstance(node, ast.ClassDef) or not node.bases:
+                continue
+            declared = {s.target.id for s in node.body if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)}
+            if names & (declared | context.bindings.module_of_file(file.path).scope_of(node).bound_names):
+                return file.location_of_node(node)
+    return None
 
 
 def _has_base(class_node: ast.ClassDef) -> bool:

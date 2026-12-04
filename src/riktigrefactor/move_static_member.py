@@ -17,6 +17,7 @@ from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_pl
 from riktigrefactor.closed_classes import symbol_of_class, why_class_definition_is_not_closed
 from riktigrefactor.convert_to_instance_method import check_dynamic_access
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
+from riktigrefactor.imports_of_another_file import ambiguous_imports, file_that_a_new_import_may_mean, files_led_through
 from riktigrefactor.instance_attributes import METHODS_OF_FILES_AND_GENERATORS
 from riktigrefactor.make_method_static import check_staticmethod_is_the_builtin
 from riktigrefactor.module_import_effects import (
@@ -24,6 +25,7 @@ from riktigrefactor.module_import_effects import (
     may_read_attribute,
     module_imported_from,
     why_first_import_may_have_effects,
+    workspace_makes_imports_lazy,
 )
 from riktigrefactor.module_window import code_that_may_use_before
 from riktigrefactor.move_static_member_allow_list import (
@@ -267,6 +269,7 @@ class _Move:
         self._check_uses_have_the_source_class(references)
         self._check_no_star_import_binds_the_classes(references)
         self._check_no_metaclass_looks_up_the_classes(references)
+        self._check_no_import_may_mean_another_file(references)
         if self.is_cross_file:
             self._check_source_module_runs_once(references)
         if self.is_cross_file:
@@ -433,19 +436,37 @@ class _Move:
                 )
 
     def _check_lazy_imports(self) -> None:
+        """A lazy import runs its module at the first use of a name that it binds, which the move would change."""
+        lazy_file = workspace_makes_imports_lazy(self.workspace)
+        if lazy_file is not None:
+            raise self.refuse(
+                MoveStaticMemberCodes.SYNTAX_NOT_SUPPORTED,
+                f"{lazy_file.path} uses __lazy_modules__ or sys.set_lazy_imports, so an import may run its module at the first "
+                "use, which the move would change.",
+            )
         for file in self.workspace.files.values():
             for node in ast.walk(file.tree):
-                if not getattr(node, "is_lazy", False):
-                    continue
-                names = {alias.name for alias in node.names}
-                if isinstance(node, ast.ImportFrom):
-                    names = {module_imported_from(file, node)}
-                if names & {self.source.module_name, self.target_module_name}:
+                if getattr(node, "is_lazy", False) and self._may_import_the_classes(file, node):
                     raise self.refuse(
                         MoveStaticMemberCodes.SYNTAX_NOT_SUPPORTED,
                         "A lazy import of the source or target module runs it at its first use, which the move would change.",
                         file.location_of_node(node),
                     )
+
+    def _may_import_the_classes(self, file: SourceFile, statement: ast.Import | ast.ImportFrom) -> bool:
+        modules = {self.source.module_name, self.target_module_name}
+        names = {alias.name for alias in statement.names}
+        if isinstance(statement, ast.ImportFrom):
+            module = module_imported_from(file, statement)
+            names = {module, *(f"{module}.{name}" for name in names)}
+        if any(f"{module}.".startswith(f"{name}.") for module in modules for name in names):
+            return True
+        bindings = self.context.bindings
+        return any(
+            bindings.origin_of(occurrence.symbol).module in modules
+            for alias in statement.names
+            for occurrence in bindings.module_of_file(file.path).occurrences_of_node(alias)
+        )
 
     def _check_strings_naming_the_classes(self, target_class: ast.ClassDef | None) -> None:
         """`mock.patch("lib.Order")` replaces a class: the uses of the member then find another one."""
@@ -526,6 +547,17 @@ class _Move:
                 "which can answer a name by its spelling.",
                 where,
             )
+
+    def _check_no_import_may_mean_another_file(self, references: list[tuple[SourceFile, ast.Name]]) -> None:
+        receivers = [o for file, r in references for o in self.context.bindings.module_of_file(file.path).occurrences_of_node(r)]
+        files = files_led_through(self.context, receivers) | {self.source.path, self.target.path}
+        for found in ambiguous_imports(self.context):
+            if found.file.path in files or found.other.path in files:
+                raise self.refuse(
+                    RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
+                    f"This import may mean {found.file.path}, or {found.other.path} when a script next to that file runs.",
+                    found.importer.location_of_node(found.statement),
+                )
 
     def _import_of_the_source_class(self, file: SourceFile, receivers: list[ast.Name]) -> ast.stmt | None:
         """The import at the top of the module that gives every use its class.
@@ -759,8 +791,9 @@ class _Move:
                     "an import cycle.",
                     file.location_of_node(receiver),
                 )
-            self._check_no_star_import_of(file)
+            self._check_no_star_import_of(file, self.target_class_name)
             self._check_module_name_of_target_works(file)
+            self._check_import_does_not_bind_over_a_package_global(file, first_use)
             statement = ast.parse(f"from {self.target_module_name} import {self.target_class_name}").body[0]
             existing = self._import_of_target_module_before(file, first_use)
             index, offset = self._import_position(file, existing)
@@ -790,6 +823,13 @@ class _Move:
 
     def _check_module_name_of_target_works(self, file: SourceFile) -> None:
         """Some import shows that the directory we take for the import root is one; relative imports do not show it."""
+        other = file_that_a_new_import_may_mean(self.context, file, self.target)
+        if other is not None:
+            raise self.refuse(
+                RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
+                f"{file.path} would import {self.target_module_name}, which means {other.path} when a script next to that file "
+                "runs.",
+            )
         if self.is_shown_to_be_importable(self.target):
             return
         raise self.refuse(
@@ -797,6 +837,42 @@ class _Move:
             f"{file.path} would import {self.target_module_name}, but no file shows that {self.target.path} can be imported "
             "by that name; its import root may be another directory.",
         )
+
+    def _check_import_does_not_bind_over_a_package_global(self, file: SourceFile, first_use: int) -> None:
+        """The first import of `p.b` binds `b` in `p`, which the package may use for something else, or as a builtin."""
+        if self._import_of_target_module_before(file, first_use) is not None:
+            return
+        parts = self.target_module_name.split(".")
+        for length in range(1, len(parts)):
+            package = self.workspace.modules.get(".".join(parts[:length]))
+            name = parts[length]
+            if package is None or self._runs_first(package, ".".join(parts[: length + 1]), name):
+                continue
+            bound = self.context.bindings.module_of_file(package.path).module_level_names
+            uses = [n for n in ast.walk(package.tree) if isinstance(n, ast.Name) and n.id == name]
+            if name in bound or uses:
+                raise self.refuse(
+                    MoveStaticMemberCodes.MEMBER_NAME_TAKEN,
+                    f"{file.path} would import {self.target_module_name}, which binds {name} in {package.path}, where that name "
+                    "already means something else.",
+                    package.location_of_node(uses[0]) if uses else None,
+                )
+            self._check_no_star_import_of(package, name)
+
+    def _runs_first(self, package: SourceFile, submodule: str, name: str) -> bool:
+        """Whether the package itself imports the submodule before anything uses the name, so a later import binds nothing."""
+        for statement in package.tree.body:
+            imported = set()
+            if isinstance(statement, ast.Import):
+                imported = {alias.name for alias in statement.names}
+            elif isinstance(statement, ast.ImportFrom):
+                module = module_imported_from(package, statement)
+                imported = {module, *(f"{module}.{alias.name}" for alias in statement.names)}
+            if any(f"{other}.".startswith(f"{submodule}.") for other in imported):
+                return True
+            if any(getattr(node, "id", getattr(node, "name", None)) == name for node in ast.walk(statement)):
+                return False
+        return False
 
     def is_shown_to_be_importable(self, target: SourceFile) -> bool:
         def root_and_package(file: SourceFile) -> tuple[str, str]:
@@ -815,14 +891,14 @@ class _Move:
                     return True
         return False
 
-    def _check_no_star_import_of(self, file: SourceFile) -> None:
+    def _check_no_star_import_of(self, file: SourceFile, name: str) -> None:
         for other in self.workspace.files.values():
             for node in ast.walk(other.tree):
                 if isinstance(node, ast.ImportFrom) and any(a.name == "*" for a in node.names):
                     if module_imported_from(other, node) == file.module_name:
                         raise self.refuse(
                             MoveStaticMemberCodes.RE_EXPORT_POSSIBLE,
-                            f"This import takes every name of {file.path}, which would gain {self.target_class_name}.",
+                            f"This import takes every name of {file.path}, which would gain {name}.",
                             other.location_of_node(node),
                         )
 
