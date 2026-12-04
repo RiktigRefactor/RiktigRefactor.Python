@@ -20,7 +20,7 @@ def table_rows(text: str) -> list[list[str]]:
 
 
 def problems_in(text: str) -> list[str]:
-    header, *rows = table_rows(text)
+    header, *rows = table_rows(text.partition("## Adversarial passes")[0])
     columns = [name.lower().replace(" ", "-") for name in header[1:]]
     if columns != COLUMNS:
         return [f"the columns are {columns}"]

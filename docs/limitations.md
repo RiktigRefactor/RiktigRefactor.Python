@@ -14,7 +14,8 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - [Line numbers and frames](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md#line-numbers-change): tracebacks, `inspect.stack()`, `warnings` (`stacklevel`, and the registry that shows a warning once per line), and `logging` (`stacklevel`, `funcName`, `lineno`).
   Extract IIFE adds a frame, so `warnings.warn(..., stacklevel=2)` in the selection names another line.
 - When objects are freed: a `__del__` method, a weak reference, or `weakref.finalize` can run earlier or later.
-  For example, `folder = tempfile.TemporaryDirectory()` in statements that Extract IIFE wraps deletes the directory when the generated function returns, if `folder` is not used after the selection; use `with`, which is preserved.
+  Extract IIFE ends a variable when the generated function returns, if the variable is not used after the selection.
+  It refuses that for [some objects of the standard library](extract-iife.md#objects-that-clean-up-when-they-are-freed), but not for classes of the workspace or of other packages, nor for an object that only another object holds.
 - Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`.
 - Whether two equal constants are one object (`is`, `id`), which Python does not promise.
 - Names that are computed at run time, and code in strings, except where Rename and Move static member [detect it](rename.md#names-in-strings).
@@ -24,6 +25,7 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 
 ## Rename
 
+- A name that may be a builtin, before or after the rename, is refused for a global that is not proven to be bound whenever it is read (`binding-would-change`); see [Rename](rename.md#names-that-are-also-builtins).
 - Rename covers names (locals, parameters, functions, classes, and module-level names, including through imports of workspace modules) and some [instance attributes](rename.md#instance-attributes).
   Other attributes, methods, and fields, which are reached with `obj.name`, are not renamed and are refused with a code.
 - With `allowOpenClass`, Rename does not follow the objects of a class that is used other than by calling it, so it can change behavior.
@@ -42,7 +44,7 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - A module that is used as a value (`for m in [lib]`, `mock.patch.object(lib, ...)`), imported in a class body, or bound by only one of several imports is refused only where the workspace uses the old or new name on an object that the tool does not know, or as a string.
 - Where the workspace uses unittest or pytest, names that they look up are refused: fixtures, tests and test classes that would stop or start to be found, parameters of tests and fixtures, and hooks such as `setUpModule` and `pytest_configure`.
 - `getattr(Name, "x")` is accepted when `Name` is bound only by `class` statements.
-- Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with that name, and no `**` call, exists in the workspace.
+- Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with the old or the new name, and no `**` call, exists in the workspace.
   Any `**` call in the workspace therefore blocks renaming such a parameter, unless `allowKwargsAccess` is given.
 - A name that is bound in a class body and also read there, such as `x = x + 1` in a class body when `x` is also global, is refused: whether the read finds the class name or the global one depends on timing.
 - A self-documenting f-string, `f"{qq=}"`, prints the source text of its expression, so renaming `qq` rewrites it to keep its output: `f"qq={zz!r}"` (a format spec keeps `format`, `!s` and `!a` are kept).
@@ -73,7 +75,7 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - Extracting statements adds one local name, `_extractedN`, to the function (a global at module level).
   Code that lists names, such as `locals()`, `vars()`, `dir()`, `eval`, and `exec`, could see it, so the tool refuses where the function uses them.
   Traceback frames also show the new function.
-- The tool refuses when a variable it would pass might not be assigned (it cannot prove an assignment through a loop that may not run, a `with` block that may swallow an exception, or an `if` without `else`), even when the original code would never read it on that path.
+- The tool refuses when a variable it would pass might not be assigned (a loop that deletes it anywhere counts, even when the loop assigns it again; it cannot prove an assignment through a loop that may not run, a `with` block that may swallow an exception, or an `if` without `else`), even when the original code would never read it on that path.
 - When statements assign a variable that the function reads afterwards, they are refused inside a `try` body, a `try` clause that a finally clause follows, or a `with` body, unless the only assignment is the last step of the selection (see [Extract IIFE](extract-iife.md)).
   An except clause body with no enclosing `try` or `with` is fine.
 - A variable of an enclosing function that a nested function assigns (`nonlocal`) is refused when the selection uses it, because arguments are read before the selection's own code runs.
@@ -83,7 +85,7 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
   Every variable they bind is returned and assigned again, because it is a module attribute; the order in which the attributes first appear in `vars(module)` follows the order of first assignment in the text.
   A module-level loop variable or a conditionally assigned name that is not yet bound is refused, because it cannot be returned when it is unbound.
   Module-level and class-level annotated assignments and `from __future__` imports are refused.
-- Expressions in a class body are refused when the class has a keyword such as `metaclass=`, or a base that is not a builtin class or a plain class of the same file, or the body uses `locals`, `vars`, `eval`, `exec`, or `dir`, or the expression reads `__qualname__` or `__module__`.
+- Expressions in a class body are refused when the class has a keyword such as `metaclass=`, or a base that is not a builtin class or a plain class of the same file, or the body uses `locals`, `vars`, `eval`, `exec`, or `dir`, or the expression reads a name that Python itself puts in a class body, such as `__qualname__`, `__module__`, `__doc__`, or `__firstlineno__`.
   A metaclass that a plain-looking workspace base inherits is also a risk when it defines `__prepare__`; the tool follows workspace bases only, which are plain unless they have keywords, so this applies to a base that gets its metaclass from somewhere the tool does not follow (a rare case, and not detected for classes whose bases it cannot see).
 - A free variable of an enclosing function that is assigned after the nested function is defined is passed only in straight-line expressions; anything with a call, `and`, `or`, a conditional, or a comprehension is refused.
 - A variable of an enclosing function that is not assigned exactly once before the selection is passed only when the selection reads it before its first step that could run code, and reads no global or builtin before it, so `print(value)` is refused even when no other code assigns `print`.
@@ -127,7 +129,9 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - Every use must be `Source.name`, where `Source` is the name of the class, or an alias of it from a from-import; `self.name`, instance uses, and `module.Source.name` are refused.
 - A file that gains `from module import Target` may run the target module earlier, and a decorated definition (every `@staticmethod`) counts as running code, so that needs `allowImportChanges`; a literal attribute moved to a module of only undecorated definitions, constants, and such imports needs no option.
 - A star import of either module, `__all__` in either module, and an import cycle through the target module are refused, even with `allowImportChanges`.
-- A file that already uses the target class's name for something else is refused.
+- A file that already uses the target class's name for something else is refused, and so is one on whose module other code sets or looks for that name.
+- A static method that uses a builtin moves to another module only where nothing is seen to give either module a global of that name.
+  A module object that is used as a value counts as code that may do so.
 - The member's `__qualname__` changes, and code outside the workspace, `sys.modules`, `importlib`, `inspect`, and `gc` are not followed.
 
 ## Extract Constant
