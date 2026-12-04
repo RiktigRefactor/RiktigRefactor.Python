@@ -1,0 +1,548 @@
+"""Whether a program can notice when the object that a variable holds is freed.
+
+CPython frees an object when its last variable ends, and some objects then do something: a file is written and closed, a
+suspended generator runs its `finally`, a `memoryview` unlocks its buffer, `__del__` runs code.
+Weak references are not considered: see docs/limitations.md.
+A value counts as unnoticeable only when it is proven to be of a type where nothing happens, or when it is read from where
+it stays: a variable that keeps it, an attribute, or an element.
+"""
+
+import ast
+import datetime
+import pathlib
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+
+from riktigrefactor.class_namespaces import origin_of_expression
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.objects_given_to_libraries import definitions_at_the_top_of_any_module, parameters_that_may_get
+from riktigrefactor.semantics import Occurrence, OccurrenceRole, ScopeKind, Symbol, SymbolKind
+from riktigrefactor.workspace import SourceFile
+
+_FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
+_SCOPES_OF_THEIR_OWN = (*_FUNCTION_NODES, ast.ClassDef, ast.Lambda)
+_LOOP_NODES = (ast.For, ast.AsyncFor, ast.While)
+_COMPREHENSION_NODES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+_TRY_AND_WITH_NODES = (ast.Try, ast.TryStar, ast.With, ast.AsyncWith)
+
+_OBJECTS_THAT_CLEAN_UP = {
+    "bz2": "a file",
+    "codecs.open": "a file",
+    "gzip": "a file",
+    "io.FileIO": "a file",
+    "io.open": "a file",
+    "lzma": "a file",
+    "mmap": "a memory map",
+    "os.fdopen": "a file",
+    "os.popen": "a process",
+    "os.scandir": "an open directory",
+    "shelve.open": "a file",
+    "socket": "a connection",
+    "sqlite3.connect": "a connection",
+    "subprocess.Popen": "a process",
+    "tarfile": "a file",
+    "tempfile.NamedTemporaryFile": "a temporary file",
+    "tempfile.SpooledTemporaryFile": "a temporary file",
+    "tempfile.TemporaryDirectory": "a temporary directory",
+    "tempfile.TemporaryFile": "a temporary file",
+    "urllib.request.urlopen": "a connection",
+    "zipfile": "a file",
+}
+_METHODS_GIVING_AN_OBJECT_THAT_CLEANS_UP = {"getbuffer": "a view of a buffer", "makefile": "a file", "open": "a file"}
+_CALLEES_WITH_A_PLAIN_RESULT = set(
+    """
+    abc ast base64 binascii bisect calendar cmath collections colorsys configparser contextlib.AbstractContextManager copy csv dataclasses datetime decimal difflib
+    enum fnmatch fractions functools getpass gettext glob.glob hashlib heapq hmac html inspect io.BytesIO io.StringIO ipaddress itertools json
+    keyword linecache locale logging math numbers operator os.cpu_count os.environ os.fspath os.getcwd os.getenv os.getpid os.listdir
+    os.path os.sep os.stat os.urandom pathlib platform pprint random re reprlib secrets shlex shutil statistics string struct
+    subprocess.check_output subprocess.run sys textwrap threading.Event threading.Lock threading.RLock time tokenize types typing
+    typing_extensions unicodedata urllib.parse uuid zlib
+    """.split()
+)
+"""Functions, classes, and whole modules of the standard library; what they give holds at most their arguments."""
+_FUNCTIONS_GIVING_A_CALLABLE_WITH_A_PLAIN_RESULT = {
+    "collections.namedtuple", "operator.attrgetter", "operator.itemgetter", "operator.methodcaller", "typing.NamedTuple",
+}  # fmt: skip
+_BUILTINS_HOLDING_THE_ARGUMENT = {"enumerate", "filter", "getattr", "iter", "map", "reversed", "zip"}
+_BUILTINS_HOLDING_THE_ITEMS = {"dict", "frozenset", "list", "max", "min", "next", "set", "sorted", "tuple"}
+_METHODS_TAKING_ITEMS_OUT = {"pop", "popitem", "popleft"}
+_METHODS_WITH_A_PLAIN_RESULT = {
+    name
+    for plain in (
+        str, bytes, bytearray, int, float, complex, list, tuple, dict, set, frozenset, range,
+        datetime.datetime, datetime.date, datetime.timedelta, pathlib.Path, re.Pattern, re.Match,
+    )
+    for name in dir(plain)
+    if not name.startswith("__")
+} - {"open", *_METHODS_TAKING_ITEMS_OUT}  # fmt: skip
+_METHODS_PUTTING_IN_AN_ITEM = {"add", "append", "appendleft", "extend", "insert", "setdefault", "update"}
+_SPECIAL_METHOD_OF_OPERATOR = {
+    ast.Add: "add", ast.Sub: "sub", ast.Mult: "mul", ast.MatMult: "matmul", ast.Div: "truediv", ast.FloorDiv: "floordiv",
+    ast.Mod: "mod", ast.Pow: "pow", ast.LShift: "lshift", ast.RShift: "rshift", ast.BitOr: "or", ast.BitXor: "xor",
+    ast.BitAnd: "and", ast.USub: "neg", ast.UAdd: "pos", ast.Invert: "invert",
+}  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Noticeable:
+    what: str
+    is_known: bool = True
+    """False for a value that only is not proven to be unnoticeable."""
+
+
+class ObjectLifetimes:
+    def __init__(self, context: AnalyzedWorkspace) -> None:
+        self.context = context
+        self.bindings = context.bindings
+        self.visited: set[tuple[str, int, bool]] = set()
+        self.unnoticeable: set[tuple[str, int, bool]] = set()
+        self.depth = 0
+        self.variables_have_ended = False
+        """True in a function that was called: what its variables held is freed, unless the function gives it back."""
+        self.functions: dict[str, list[tuple[SourceFile, ast.FunctionDef | ast.AsyncFunctionDef]]] = {}
+        self.writes_of_attribute: dict[str, list[Occurrence]] = {}
+        self.reads_of_attribute: dict[str, list[Occurrence]] = {}
+        for occurrence in context.bindings.occurrences:
+            if occurrence.role is OccurrenceRole.ATTRIBUTE_WRITE:
+                self.writes_of_attribute.setdefault(occurrence.symbol.name, []).append(occurrence)
+            elif occurrence.role is OccurrenceRole.ATTRIBUTE_READ:
+                self.reads_of_attribute.setdefault(occurrence.symbol.name, []).append(occurrence)
+            elif occurrence.role is OccurrenceRole.DEFINITION and isinstance(occurrence.node, _FUNCTION_NODES):
+                if occurrence.symbol.scope and occurrence.symbol.scope[-1].kind is ScopeKind.CLASS:
+                    found = self.functions.setdefault(occurrence.symbol.name, [])
+                    found.append((context.file(occurrence.file), occurrence.node))
+
+    # ---- variables ----
+
+    def held_by_binding(self, binding: Occurrence) -> Noticeable | None:
+        """What the variable holds after this binding of it."""
+        file = self.context.file(binding.file)
+        node = binding.node
+        if isinstance(node, _FUNCTION_NODES):
+            return None if not node.decorator_list else self._decorated(file, node)
+        if binding.role in (OccurrenceRole.PARAMETER, OccurrenceRole.IMPORT_BINDING, OccurrenceRole.EXCEPT_NAME):
+            return None
+        if isinstance(node, ast.ClassDef):
+            return None if not node.decorator_list else Noticeable("the result of a decorator", False)
+        if binding.role is OccurrenceRole.MATCH_CAPTURE:
+            while not isinstance(node, ast.Match):
+                node = self.context.parents.of(file, node)
+            return self.value(file, node.subject)
+        parent = self.context.parents.of(file, node)
+        while isinstance(parent, (ast.Tuple, ast.List, ast.Starred)):
+            parent = self.context.parents.of(file, parent)
+        if isinstance(parent, (ast.Assign, ast.AnnAssign, ast.NamedExpr, ast.AugAssign)):
+            return None if parent.value is None else self.value(file, parent.value)
+        if isinstance(parent, (ast.For, ast.AsyncFor, ast.comprehension)):
+            return self.element(file, parent.iter)
+        if isinstance(parent, ast.withitem):
+            return None  # the with statement cleans up
+        return Noticeable("a value", False)
+
+    def put_into(self, uses: Iterable[Occurrence]) -> Noticeable | None:
+        """What the uses put into the object that a variable holds: `x.append(v)`, `x[k] = v`, `x.a = v`, `fill(x)`."""
+        return self._first([self._put_into_by(self.context.file(use.file), use.node) for use in uses])
+
+    def _put_into_by(self, file: SourceFile, use: ast.AST) -> Noticeable | None:
+        holder = self.context.parents.of(file, use)
+        if isinstance(holder, ast.Call) and use in holder.args:
+            return self._first(
+                self._visit(("put", id(parameter)), lambda: self.put_into(self._uses_bound_by(function_file, parameter)))
+                for function_file, function in self._definitions(file, holder.func)
+                if isinstance(function, _FUNCTION_NODES)
+                for parameter in parameters_that_may_get(function, holder, use)
+            )
+        if not isinstance(holder, (ast.Attribute, ast.Subscript)) or holder.value is not use:
+            return None
+        parent = self.context.parents.of(file, holder)
+        if isinstance(parent, ast.Call) and parent.func is holder and isinstance(holder, ast.Attribute):
+            if holder.attr in _METHODS_PUTTING_IN_AN_ITEM:
+                return self._any(file, [*parent.args, *(keyword.value for keyword in parent.keywords)])
+        elif isinstance(parent, ast.Assign) and holder in parent.targets:
+            return self.value(file, parent.value)
+        return None
+
+    def _uses_bound_by(self, file: SourceFile, node: ast.AST) -> list[Occurrence]:
+        symbols = {o.symbol for o in self.bindings.module_of_file(file.path).occurrences_of_node(node)}
+        return [use for symbol in symbols for use in self.bindings.occurrences_of(symbol)]
+
+    def _contents(self, file: SourceFile, container: ast.expr) -> Noticeable | None:
+        """What a container holds that an element is taken out of."""
+        if isinstance(container, ast.Attribute):
+            bound, uses = self.writes_of_attribute.get(container.attr, []), self.reads_of_attribute.get(container.attr, [])
+        elif isinstance(container, ast.Name):
+            occurrences = self.bindings.module_of_file(file.path).occurrences_of_node(container)
+            symbols = {self.bindings.origin_of(o.symbol) for o in occurrences}
+            bound = [b for symbol in symbols for b in self.bindings.binding_occurrences_of(symbol)]
+            uses = [use for symbol in symbols for use in self.bindings.occurrences_of(symbol)]
+        else:
+            return self.value(file, container)
+        if not bound or any(b.role is OccurrenceRole.PARAMETER for b in bound):
+            return Noticeable(f"an element of {_text(container)}", False)
+        return self._first([self.put_into(uses), *(self.held_by_binding(binding) for binding in bound)])
+
+    # ---- expressions ----
+
+    def value(self, file: SourceFile, node: ast.expr) -> Noticeable | None:
+        return self._visit(("value", id(node)), lambda: self._value(file, node))
+
+    def element(self, file: SourceFile, node: ast.expr) -> Noticeable | None:
+        """What iterating over the expression gives."""
+        return self._visit(("element", id(node)), lambda: self._element(file, node))
+
+    def _visit(self, node: tuple[str, int], search: Callable[[], Noticeable | None]) -> Noticeable | None:
+        """Searches each expression and function once, since whatever is found anywhere is the answer for the first one."""
+        key = (*node, self.variables_have_ended)
+        if key in self.visited or key in self.unnoticeable:
+            return None
+        self.visited.add(key)
+        self.depth += 1
+        try:
+            found = search()
+        finally:
+            self.depth -= 1
+        if self.depth == 0:
+            if found is None:
+                self.unnoticeable |= self.visited
+            self.visited.clear()
+        return found
+
+    def _any(self, file: SourceFile, nodes: Iterable[ast.expr | None]) -> Noticeable | None:
+        for node in nodes:
+            found = None if node is None else self.value(file, node)
+            if found is not None:
+                return found
+        return None
+
+    def _value(self, file: SourceFile, node: ast.expr) -> Noticeable | None:
+        if isinstance(node, ast.Name):
+            return self._held_by_name(file, node)
+        if isinstance(node, ast.Attribute):
+            return self._first([self._held_by_attribute(node.attr), self.value(file, node.value)])
+        if isinstance(node, ast.Subscript):
+            return self.element(file, node.value)
+        if isinstance(node, ast.Call):
+            return self._result(file, node)
+        if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+            return self._any(file, node.elts)
+        if isinstance(node, ast.Dict):
+            return self._any(file, [*node.keys, *node.values])
+        if isinstance(node, ast.GeneratorExp):
+            return self._any(file, [generator.iter for generator in node.generators])
+        if isinstance(node, (ast.ListComp, ast.SetComp)):
+            return self.value(file, node.elt)
+        if isinstance(node, ast.DictComp):
+            return self._any(file, [node.key, node.value])
+        if isinstance(node, ast.BoolOp):
+            return self._any(file, node.values)
+        if isinstance(node, ast.IfExp):
+            return self._any(file, [node.body, node.orelse])
+        if isinstance(node, (ast.Starred, ast.NamedExpr)):
+            return self.value(file, node.value)
+        if isinstance(node, (ast.BinOp, ast.UnaryOp)):
+            return self._of_operator(file, node)
+        if isinstance(node, (ast.Await, ast.YieldFrom)):
+            return Noticeable("the result of a coroutine or generator", False)
+        return None  # a constant, comparison, formatted string, lambda, or slice; or what the caller sent, and holds
+
+    def _of_operator(self, file: SourceFile, node: ast.BinOp | ast.UnaryOp) -> Noticeable | None:
+        """Operators give plain values, such as numbers and strings, except those that a class of the workspace defines."""
+        name = _SPECIAL_METHOD_OF_OPERATOR.get(type(node.op))
+        for method in () if name is None else (f"__{name}__", f"__r{name}__"):
+            for definition in self.functions.get(method, []):
+                found = self._result_of_function(*definition)
+                if found is not None:
+                    return found
+        operands = [node.left, node.right] if isinstance(node, ast.BinOp) else [node.operand]
+        return self._any(file, [o for o in operands if isinstance(o, (ast.BinOp, ast.List, ast.Tuple, ast.ListComp))])
+
+    def _held_by_name(self, file: SourceFile, node: ast.Name) -> Noticeable | None:
+        """None when the variable keeps the object; otherwise what its bindings give it."""
+        [first, *others] = self.bindings.module_of_file(file.path).occurrences_of_node(node) or [None]
+        if first is None or others or first.symbol.kind is not SymbolKind.BINDING or not first.symbol.scope:
+            return None
+        bindings = self.bindings.binding_occurrences_of(first.symbol)
+        is_kept = len(bindings) == 1 and not self._is_rebound(file, bindings[0].node)
+        is_deleted = any(o.role is OccurrenceRole.DELETE for o in self.bindings.occurrences_of(first.symbol))
+        if self.variables_have_ended:
+            put = self._visit(("uses", id(node)), lambda: self.put_into(self.bindings.occurrences_of(first.symbol)))
+            return self._first([put, *(self.held_by_binding(binding) for binding in bindings)])
+        if is_kept and not is_deleted:
+            return None
+        return self._first(self.held_by_binding(binding) for binding in bindings)
+
+    def _is_rebound(self, file: SourceFile, node: ast.AST | None) -> bool:
+        """Whether a loop or comprehension repeats the binding."""
+        while node is not None and not isinstance(node, _SCOPES_OF_THEIR_OWN):
+            if isinstance(node, (*_LOOP_NODES, *_COMPREHENSION_NODES)):
+                return True
+            node = self.context.parents.of(file, node)
+        return False
+
+    @staticmethod
+    def _first(found: Iterable[Noticeable | None]) -> Noticeable | None:
+        """A known one, if there is one."""
+        every = [noticeable for noticeable in found if noticeable is not None]
+        return min(every, key=lambda noticeable: not noticeable.is_known, default=None)
+
+    def _held_by_attribute(self, name: str) -> Noticeable | None:
+        """The object keeps it, unless a property makes it, or a method other than `__init__` can replace it."""
+        found = [self._result_of_definition(*definition) for definition in self.functions.get(name, []) if definition[1].decorator_list]
+        writes = self.writes_of_attribute.get(name, [])
+        if any(getattr(write.scope.node, "name", None) != "__init__" for write in writes):
+            found += [self.held_by_binding(write) for write in writes]
+        return self._first(found)
+
+    def _element(self, file: SourceFile, node: ast.expr) -> Noticeable | None:
+        if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+            return self._any(file, node.elts)
+        if isinstance(node, ast.Dict):
+            return self._any(file, [*node.keys, *node.values])
+        if isinstance(node, (ast.GeneratorExp, ast.ListComp, ast.SetComp)):
+            return self.value(file, node.elt)
+        if isinstance(node, ast.DictComp):
+            return self._any(file, [node.key, node.value])
+        if isinstance(node, (ast.IfExp, ast.BoolOp)):
+            parts = node.values if isinstance(node, ast.BoolOp) else [node.body, node.orelse]
+            return self._first(self.element(file, part) for part in parts)
+        if isinstance(node, (ast.Starred, ast.NamedExpr)):
+            return self.element(file, node.value)
+        if isinstance(node, ast.Name):
+            if self.variables_have_ended:
+                return self.value(file, node)
+            values = [self._assigned(binding) for binding in self._bindings_of(file, node)]
+            return self._first(self.element(*value) for value in values if value is not None and isinstance(value[1], ast.Call))
+        if isinstance(node, ast.Call):
+            return self._element_of_result(file, node)
+        if isinstance(node, (ast.Await, ast.YieldFrom)):
+            return self.value(file, node)
+        return None  # an attribute or an element keeps what it holds
+
+    def _bindings_of(self, file: SourceFile, node: ast.Name) -> list[Occurrence]:
+        occurrences = self.bindings.module_of_file(file.path).occurrences_of_node(node)
+        return [b for o in occurrences if o.symbol.scope for b in self.bindings.binding_occurrences_of(o.symbol)]
+
+    def _assigned(self, binding: Occurrence) -> tuple[SourceFile, ast.expr] | None:
+        file = self.context.file(binding.file)
+        parent = self.context.parents.of(file, binding.node)
+        if isinstance(parent, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and parent.value is not None:
+            return file, parent.value
+        return None
+
+    def _element_of_result(self, file: SourceFile, call: ast.Call) -> Noticeable | None:
+        origin = origin_of_expression(self.context, file, call.func)
+        if origin is not None and origin.kind is SymbolKind.BUILTIN:
+            if origin.name == "map" and call.args:
+                return self._result_of_callee(file, call.args[0], None)
+            if origin.name in _BUILTINS_HOLDING_THE_ARGUMENT | _BUILTINS_HOLDING_THE_ITEMS:
+                return self._first(self.element(file, argument) for argument in call.args)
+            return None  # such as the lines of a file and the numbers of a range
+        definitions = self._definitions(file, call.func)
+        if not definitions:
+            return self._result(file, call)
+        return self._first(
+            [*(self._in_called_function(("elements", id(d)), lambda: self._elements_given_by(f, d)) for f, d in definitions)]
+        )
+
+    def _elements_given_by(self, file: SourceFile, function: ast.AST) -> Noticeable | None:
+        if not isinstance(function, ast.FunctionDef) or function.decorator_list:
+            return Noticeable(f"an element of what {function.name} gives", False)
+        return self._first(
+            self.value(file, n.value) if isinstance(n, ast.Yield) else self.element(file, n.value)
+            for n in _nodes_of_its_scope(function)
+            if isinstance(n, (ast.Yield, ast.YieldFrom, ast.Return)) and n.value is not None
+        )
+
+    # ---- calls ----
+
+    def _result(self, file: SourceFile, call: ast.Call) -> Noticeable | None:
+        return self._result_of_callee(file, call.func, call)
+
+    def _result_of_callee(self, file: SourceFile, callee: ast.expr, call: ast.Call | None) -> Noticeable | None:
+        arguments = [] if call is None else [*call.args, *(keyword.value for keyword in call.keywords)]
+        unknown = Noticeable(f"the result of {_text(callee)}", False)
+        if isinstance(callee, ast.Lambda):
+            return self.value(file, callee.body)
+        origin = origin_of_expression(self.context, file, callee)
+        if origin is not None and origin.kind is SymbolKind.BUILTIN:
+            return self._result_of_builtin(file, origin.name, arguments)
+        if origin is not None and origin.kind is SymbolKind.EXTERNAL:
+            what = _of_path(origin, _OBJECTS_THAT_CLEAN_UP)
+            if what is not None:
+                return Noticeable(_OBJECTS_THAT_CLEAN_UP[what])
+            return self._any(file, arguments) if _of_path(origin, _CALLEES_WITH_A_PLAIN_RESULT) else unknown
+        definitions = self._definitions(file, callee)
+        if definitions:
+            found = [self._result_of_definition(f, d) for f, d in definitions]
+            return self._first([*found, self._any(file, arguments)])
+        own_class = self._class_that_it_names(file, callee)
+        if own_class is not None:
+            return self._first([self._result_of_definition(file, own_class), self._any(file, arguments)])
+        if self._gives_plain_results(file, callee):
+            return self._any(file, arguments)
+        if not isinstance(callee, ast.Attribute):
+            value = None
+            if isinstance(callee, ast.Name):
+                assigned = [self._assigned(binding) for binding in self._bindings_of(file, callee)]
+                value = assigned[0] if len(assigned) == 1 else None
+            return self._result_of_callee(*value, call) if value is not None and id(value[1]) != id(callee) else unknown
+        if callee.attr in _METHODS_GIVING_AN_OBJECT_THAT_CLEANS_UP:
+            return Noticeable(_METHODS_GIVING_AN_OBJECT_THAT_CLEANS_UP[callee.attr])
+        if self._is_of_unknown_type(file, callee.value):
+            return unknown
+        if callee.attr in _METHODS_TAKING_ITEMS_OUT:
+            return self._contents(file, callee.value)
+        return None if callee.attr in _METHODS_WITH_A_PLAIN_RESULT else unknown
+
+    def _class_that_it_names(self, file: SourceFile, callee: ast.expr) -> ast.ClassDef | None:
+        """The class for `cls` in a class method, and for `self.__class__`."""
+        names_the_class = not (isinstance(callee, ast.Attribute) and callee.attr == "__class__")
+        if not names_the_class:
+            callee = callee.value
+        function = self.context.parents.of(file, callee)
+        while function is not None and not isinstance(function, _SCOPES_OF_THEIR_OWN):
+            function = self.context.parents.of(file, function)
+        if not isinstance(callee, ast.Name) or not isinstance(function, _FUNCTION_NODES):
+            return None
+        class_node = self.context.parents.of(file, function)
+        parameters = [*function.args.posonlyargs, *function.args.args]
+        is_first = bool(parameters) and parameters[0].arg == callee.id and len(self._bindings_of(file, callee)) == 1
+        is_class_method = any(isinstance(d, ast.Name) and d.id == "classmethod" for d in function.decorator_list)
+        return class_node if is_first and names_the_class is is_class_method and isinstance(class_node, ast.ClassDef) else None
+
+    def _gives_plain_results(self, file: SourceFile, callee: ast.expr) -> bool:
+        """Whether the callee is a variable for a named tuple class and the like."""
+        if not isinstance(callee, ast.Name):
+            return False
+        occurrences = self.bindings.module_of_file(file.path).occurrences_of_node(callee)
+        bindings = [b for o in occurrences for b in self.bindings.binding_occurrences_of(self.bindings.origin_of(o.symbol))]
+        values = [self._assigned(binding) for binding in bindings]
+        for value in values:
+            origin = None
+            if value is not None and isinstance(value[1], ast.Call):
+                origin = origin_of_expression(self.context, value[0], value[1].func)
+            if origin is None or origin.kind is not SymbolKind.EXTERNAL:
+                return False
+            if not _of_path(origin, _FUNCTIONS_GIVING_A_CALLABLE_WITH_A_PLAIN_RESULT):
+                return False
+        return bool(values)
+
+    def _is_of_unknown_type(self, file: SourceFile, receiver: ast.expr) -> bool:
+        """Whether it is the result of a call that is not proven to be plain."""
+        if isinstance(receiver, ast.Call):
+            return self.value(file, receiver) is not None
+        if isinstance(receiver, ast.Name):
+            values = [self._assigned(binding) for binding in self._bindings_of(file, receiver)]
+        elif isinstance(receiver, ast.Attribute) and receiver.attr not in ("__name__", "__qualname__", "__module__", "__doc__"):
+            values = [self._assigned(write) for write in self.writes_of_attribute.get(receiver.attr, [])]
+        else:
+            values = []
+        return any(v is not None and isinstance(v[1], ast.Call) and self.value(*v) is not None for v in values)
+
+    def _result_of_builtin(self, file: SourceFile, name: str, arguments: list[ast.expr]) -> Noticeable | None:
+        if name == "open":
+            return Noticeable("a file")
+        if name == "memoryview":
+            return Noticeable("a view of a buffer")
+        if name in _BUILTINS_HOLDING_THE_ARGUMENT:
+            return self._any(file, arguments)
+        if name in _BUILTINS_HOLDING_THE_ITEMS:
+            return self._first(self.element(file, argument) for argument in arguments)
+        return None
+
+    def _definitions(self, file: SourceFile, callee: ast.expr) -> list[tuple[SourceFile, ast.AST]]:
+        """The functions and classes of the workspace that the callee can be; a method by its name alone."""
+        origin = origin_of_expression(self.context, file, callee)
+        if origin is None:
+            return []
+        if origin.kind is SymbolKind.ATTRIBUTE:
+            return list(self.functions.get(origin.name, []))
+        if origin.kind is SymbolKind.UNRESOLVED_NAME and origin.module in self.bindings.modules:
+            return list(definitions_at_the_top_of_any_module(self.context, origin.name))
+        bindings = self.bindings.binding_occurrences_of(origin)
+        if any(not isinstance(b.node, (*_FUNCTION_NODES, ast.ClassDef)) for b in bindings):
+            return []
+        return [(self.context.file(b.file), b.node) for b in bindings]
+
+    def _result_of_definition(self, file: SourceFile, definition: ast.AST) -> Noticeable | None:
+        if isinstance(definition, ast.ClassDef):
+            return self._in_called_function(("result", id(definition)), lambda: self._new_object(file, definition))
+        return self._in_called_function(("result", id(definition)), lambda: self._result_of_function(file, definition))
+
+    def _in_called_function(self, node: tuple[str, int], search: Callable[[], Noticeable | None]) -> Noticeable | None:
+        had_ended, self.variables_have_ended = self.variables_have_ended, True
+        try:
+            return self._visit(node, search)
+        finally:
+            self.variables_have_ended = had_ended
+
+    def _decorated(self, file: SourceFile, function: ast.FunctionDef | ast.AsyncFunctionDef) -> Noticeable | None:
+        for decorator in function.decorator_list:
+            origin = origin_of_expression(self.context, file, decorator.func if isinstance(decorator, ast.Call) else decorator)
+            is_plain = origin is not None and (
+                origin.kind is SymbolKind.BUILTIN
+                or (origin.kind is SymbolKind.EXTERNAL and _of_path(origin, _CALLEES_WITH_A_PLAIN_RESULT))
+            )
+            if not is_plain:
+                return Noticeable(f"what the decorator {_text(decorator)} gives", False)
+        return None
+
+    def _result_of_function(self, file: SourceFile, function: ast.FunctionDef | ast.AsyncFunctionDef) -> Noticeable | None:
+        if isinstance(function, ast.AsyncFunctionDef):
+            return Noticeable("a coroutine")
+        decorated = self._decorated(file, function)
+        if decorated is not None:
+            return decorated
+        nodes = list(_nodes_of_its_scope(function))
+        if any(isinstance(node, (ast.Yield, ast.YieldFrom)) for node in nodes):
+            if any(isinstance(node, _TRY_AND_WITH_NODES) for node in nodes):
+                return Noticeable("a generator that cleans up")
+            return self._first(
+                self.value(file, node.value) for node in nodes if isinstance(node, (ast.Assign, ast.NamedExpr, ast.YieldFrom))
+            )
+        return self._first(self.value(file, n.value) for n in nodes if isinstance(n, ast.Return) and n.value is not None)
+
+    def _new_object(self, file: SourceFile, class_node: ast.ClassDef) -> Noticeable | None:
+        """An object of the class, which holds what its methods assign to `self.name`."""
+        names = {s.name for s in class_node.body if isinstance(s, _FUNCTION_NODES)}
+        if "__del__" in names:
+            return Noticeable(f"a {class_node.name}, which has __del__")
+        if "__new__" in names or class_node.keywords:
+            return Noticeable(f"a {class_node.name}", False)
+        for base in class_node.bases:
+            definitions = self._definitions(file, base)
+            origin = origin_of_expression(self.context, file, base.value if isinstance(base, ast.Subscript) else base)
+            is_builtin = origin is not None and origin.kind is SymbolKind.BUILTIN
+            is_plain = origin is not None and origin.kind is SymbolKind.EXTERNAL and _of_path(origin, _CALLEES_WITH_A_PLAIN_RESULT)
+            if not definitions and not is_builtin and not is_plain and not self._gives_plain_results(file, base):
+                return Noticeable(f"a {class_node.name}", False)
+            found = self._first(self._result_of_definition(*definition) for definition in definitions)
+            if found is not None:
+                return found
+        return self._first(
+            self.value(file, node.value)
+            for node in ast.walk(class_node)
+            if isinstance(node, ast.Assign)
+            and any(isinstance(t, ast.Attribute) and _text(t.value) == "self" for t in node.targets)
+        )
+
+
+def _nodes_of_its_scope(function: ast.AST) -> Iterable[ast.AST]:
+    pending: list[ast.AST] = list(ast.iter_child_nodes(function))
+    while pending:
+        node = pending.pop()
+        yield node
+        if not isinstance(node, _SCOPES_OF_THEIR_OWN):
+            pending.extend(ast.iter_child_nodes(node))
+
+
+def _of_path(origin: Symbol, paths: Iterable[str]) -> str | None:
+    """The path that names the object, or the module or class that holds it."""
+    parts = [*origin.module.split("."), *(origin.name.split(".") if origin.name else [])]
+    return next((p for p in (".".join(parts[:n]) for n in range(1, len(parts) + 1)) if p in paths), None)
+
+
+def _text(node: ast.AST) -> str:
+    text = ast.unparse(node)
+    return text if len(text) <= 60 else f"{text[:57]}..."

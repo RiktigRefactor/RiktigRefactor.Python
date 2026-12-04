@@ -13,9 +13,10 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
   Some uses of these are refused, because they could also reach a value by its name.
 - [Line numbers and frames](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md#line-numbers-change): tracebacks, `inspect.stack()`, `warnings` (`stacklevel`, and the registry that shows a warning once per line), and `logging` (`stacklevel`, `funcName`, `lineno`).
   Extract IIFE adds a frame, so `warnings.warn(..., stacklevel=2)` in the selection names another line.
-- When objects are freed: a `__del__` method, a weak reference, or `weakref.finalize` can run earlier or later.
-  Extract IIFE ends a variable when the generated function returns, if the variable is not used after the selection.
-  It refuses that for [some objects of the standard library](extract-iife.md#objects-that-clean-up-when-they-are-freed), but not for classes of the workspace or of other packages, nor for an object that only another object holds.
+- Weak references to objects of workspace classes and of other packages: a `weakref.ref` callback or `weakref.finalize` can run earlier or later, and a weak reference can be dead earlier.
+- When an object is freed that the tool takes to be held elsewhere.
+  Extract IIFE [keeps alive](extract-iife.md#objects-that-clean-up-when-they-are-freed) what a variable of the selection holds, unless it proves that nothing happens when that is freed.
+  It assumes that the caller of the function around the selection holds the arguments that it passes and the values that it sends, that an attribute or element that the selection reads stays where it is, that a container is filled only by its own methods and by functions that are called by their name, and that a `with` statement cleans up what it binds.
 - Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`.
 - Whether two equal constants are one object (`is`, `id`), which Python does not promise.
 - Names that are computed at run time, and code in strings, except where Rename and Move static member [detect it](rename.md#names-in-strings).

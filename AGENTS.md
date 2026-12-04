@@ -29,7 +29,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `module_window.py`: which code may use a name before the statement that defines it.
 - `imports_of_another_file.py`: imports that mean another file of the workspace when a script runs from its own directory.
 - `objects_given_to_libraries.py`: whether the program visibly gives a class, or an object of it, to code outside the workspace.
-- `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin; `resources_freed_with_variables.py`: standard-library objects that clean up when they are freed.
+- `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin; `object_lifetimes.py`: whether a program can notice when the object that a variable holds is freed.
 - `source_statements.py`: where statements are in source text.
 - `refactorings.py`: the list of every refactoring, which the command line, batch mode, the tests, and the fuzzer read.
   Each refactoring is in the module of its name, such as `rename.py` or `extract_iife.py`, which ends with its `DESCRIPTOR` (see `refactoring_descriptor.py`).

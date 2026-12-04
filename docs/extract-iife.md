@@ -41,7 +41,7 @@ def step(a, b):
 - Module globals and builtins are not passed, because Python looks them up by name; a local that shadows one is a local, so it is passed.
 - For statements, a variable the selection assigns is returned and assigned back when the rest of the function can read it: anything read after the selection, in a loop that contains the selection, or by a function defined in the function.
   That includes a variable that only the selection reads, when a loop around it repeats it and it may read what an earlier iteration assigned, as in `total += x; last = total`.
-  A variable that is only assigned, or always assigned before it is read, stays inside.
+  A variable that is only assigned, or always assigned before it is read, stays inside, unless its object may [do something when it is freed](#objects-that-clean-up-when-they-are-freed).
 - A variable that the selection assigns only on some paths is also passed in, so that it keeps its old value on the others.
 - Statements at the top level of a module return and re-assign every variable they bind, even one that nothing else reads, because module variables are attributes of the module that other code can see (`getattr`, `vars`, star imports, code outside the workspace).
   They are supported when no function or other module uses such a variable, and no file uses `__main__`, unless the statements only copy constants and names into plain names, which cannot run other code.
@@ -63,15 +63,24 @@ After the edit it checks the result in four ways:
 
 ## Objects that clean up when they are freed
 
-CPython frees an object when its last reference goes away, and a variable that is not returned goes away when the generated function returns.
-Statements are refused with `resource-freed-earlier` when they assign one of these to a variable that is not used after them:
+CPython frees an object when its last reference goes away, and the variables of the generated function go away when it returns.
+Some objects then do something: a file is written and closed, a temporary directory is removed, a suspended generator runs its `finally`, a `memoryview` unlocks its buffer, and `__del__` runs.
+So a variable that the statements assign is also returned when nothing reads it later, unless its value is [proven](../src/riktigrefactor/object_lifetimes.py) to do nothing when it is freed:
 
-- a temporary file or directory of `tempfile`, which is removed;
-- a connection: `socket`, `sqlite3.connect`, `urllib.request.urlopen`, which is closed;
-- a file that is written to, which then gets what was buffered: `shelve.open`, and `open`, `io`, `os.fdopen`, `codecs`, `gzip`, `bz2`, `lzma`, `zipfile`, `tarfile`, and `path.open` with a literal mode that writes.
+- constants, strings, numbers, functions, classes, and modules, and the results of operators, unless a class of the workspace defines the operator to give something else;
+- containers, and objects of workspace classes without `__del__`, that hold only such values;
+- the results of workspace functions that give only such values, and of builtins, methods, and standard-library functions that are known to;
+- values that another variable, an attribute, or a container still holds;
+- what a `with` statement binds, because it cleans up at its own end.
 
-A `with` statement in the selection is fine, because it cleans up at its own end.
-Other objects are a [limitation](limitations.md#what-a-program-can-observe-about-itself).
+The result of any other function outside the workspace is not proven, so it is returned too.
+
+The statements are refused with `resource-freed-earlier` when such a variable cannot be returned: it is not always assigned, it is assigned by `:=` in a selected expression, or an exception in a `try` or `with` statement could lose it.
+They are also refused when they assign a variable whose old value is not proven to do nothing, and then do more.
+Python frees the old value at the assignment, but the caller's variable would keep it until the generated function returns.
+That is so for a variable that each iteration of a loop assigns again, such as `response = client.get(url)` in a loop, when the selection does more after the assignment.
+
+What is left is a [limitation](limitations.md#what-a-program-can-observe-about-itself).
 
 ## Why behavior is preserved
 
@@ -92,7 +101,7 @@ This is the specification's [safety argument](https://github.com/RiktigRefactor/
    The function is in the same class and module, so private names, globals, and builtins mean the same.
    Code that looks at its caller (`super()`, `locals()`, `eval`, `f_locals`) is refused, also under another name.
 
-*Assumptions:* nothing depends on [what a program can observe about itself](limitations.md#what-a-program-can-observe-about-itself), such as its frames and when objects are freed; a library does not read the variables of its caller; threads do not race with the selection on an object.
+*Assumptions:* nothing depends on [what a program can observe about itself](limitations.md#what-a-program-can-observe-about-itself), such as its frames and its weak references; a library does not read the variables of its caller; threads do not race with the selection on an object.
 [hazards.md](hazards.md) answers each hazard, with test cases.
 
 ## Refusals

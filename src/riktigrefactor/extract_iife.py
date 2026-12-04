@@ -32,6 +32,7 @@ from riktigrefactor.module_import_effects import (
     workspace_makes_imports_lazy,
 )
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
+from riktigrefactor.object_lifetimes import Noticeable, ObjectLifetimes
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
     Location,
@@ -55,7 +56,6 @@ from riktigrefactor.semantics import (
     WorkspaceBindings,
     analyze_workspace,
 )
-from riktigrefactor.resources_freed_with_variables import resources_kept_in_variables
 from riktigrefactor.source_statements import is_fully_parenthesized, is_trivia, lines_with_endings, parent_map, statement_fills_its_lines, statement_start, string_continuation_lines
 from riktigrefactor.verification import OffsetShifter, symbols_after_edits, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -694,6 +694,7 @@ class Extraction:
         self.region_end = self.end
         self.is_statements = self.selection.expression is None
         self.bindings: WorkspaceBindings = analyze_workspace(workspace)
+        self.context = AnalyzedWorkspace(workspace, self.bindings)
         self.module: ModuleBindings = self.bindings.modules[self.file.module_key]
         self.index = OccurrenceIndex(self.module.occurrences)
         self.scope_by_path: dict[tuple, Scope] = {scope.path: scope for scope in self.module.scopes}
@@ -778,6 +779,7 @@ class Extraction:
         self.scan_structure()
         self.check_nothing_sees_the_locals_of_its_caller()
         self.collect_ancestors()
+        self.collect_variables_to_keep()
         self.classify_occurrences()
         plan = self.plan()
         new_text, generated_offset, kind, name = self.generate(plan)
@@ -862,7 +864,7 @@ class Extraction:
 
     def check_nothing_sees_the_locals_of_its_caller(self) -> None:
         """`locals` and its relatives see the function that calls them, under whatever name they are called."""
-        context = AnalyzedWorkspace(self.workspace, self.bindings)
+        context = self.context
         region = (self.start, self.end)
         if self.is_statements:
             region = (self.file.start_offset(self.scope_node), self.file.end_offset(self.scope_node)) if self.scope.path else region
@@ -1124,6 +1126,57 @@ class Extraction:
     def crossing(self, symbol: Symbol) -> bool:
         return any(not self.inside(o.start_offset) for o in self.bindings.occurrences_of(symbol))
 
+    def collect_variables_to_keep(self) -> None:
+        """Variables that are returned although nothing reads them later, because their object does something when it is freed.
+
+        Those of the generated function end with the call, and then CPython frees what only they hold.
+        """
+        self.kept: dict[Symbol, Noticeable] = {}
+        self.lifetimes = ObjectLifetimes(self.context)
+        if self.scope.kind is ScopeKind.MODULE:
+            return  # every variable is returned
+        for occurrence in self.index.within(self.start, self.end):
+            symbol = occurrence.symbol
+            if occurrence.role not in _WRITE_ROLES or symbol.scope != self.scope.path or symbol in self.kept:
+                continue
+            uses = [o for o in self.bindings.occurrences_of(symbol) if self.inside(o.start_offset)]
+            held = self.lifetimes.held_by_binding(occurrence) or self.lifetimes.put_into(uses)
+            if held is not None and not self.is_deleted_at_the_end(symbol):
+                self.kept[symbol] = held
+            held = self.held_before(symbol)
+            if held is not None:
+                self.kept.setdefault(symbol, held)  # the assignment frees the old value, also of the caller's variable
+        unread = [symbol for symbol in self.kept if not self.may_be_read_after(symbol)]
+        if not unread:
+            return
+        if not self.is_statements:
+            raise self.refuse_to_free_earlier(unread[0])
+        end_state = _Flow(self.file, self.module, self.index, self.scope.path).block(self.selection.statements, frozenset())
+        for symbol in unread:
+            is_definition = any(
+                o.symbol == symbol and o.role is OccurrenceRole.DEFINITION for o in self.index.within(self.start, self.end)
+            )
+            is_bound = end_state is None or symbol in end_state or self.bound_before(symbol)
+            if is_definition or not is_bound:
+                raise self.refuse_to_free_earlier(symbol)
+
+    def is_deleted_at_the_end(self, symbol: Symbol) -> bool:
+        deletions = [s for s in self.selection.statements or [] if isinstance(s, ast.Delete)]
+        last = max((self.file.start_offset(s) for s in deletions if symbol in self.symbols_in(s)), default=-1)
+        return last >= 0 and all(o.start_offset >= last or self.inside(o.start_offset) for o in self.bindings.occurrences_of(symbol))
+
+    def symbols_in(self, node: ast.AST) -> set[Symbol]:
+        return {o.symbol for o in self.index.within(self.file.start_offset(node), self.file.end_offset(node))}
+
+    def refuse_to_free_earlier(self, symbol: Symbol) -> RefusalError:
+        held = self.kept[symbol]
+        certainty = "which does something" if held.is_known else "which may do something"
+        return self.refuse(
+            Codes.RESOURCE_FREED_EARLIER,
+            f"{self.spelling(symbol)} holds {held.what}, {certainty} when it is freed; that would be at the end of the "
+            "selection, not of the function, and the variable cannot be returned here.",
+        )
+
     def classify_occurrences(self) -> None:
         scope_path = self.scope.path
         is_module = self.scope.kind is ScopeKind.MODULE
@@ -1154,7 +1207,7 @@ class Extraction:
                 if self.is_ephemeral_module_name(symbol):
                     continue
             is_attribute = module_global or self.scope.kind is ScopeKind.CLASS
-            is_used_again = self.crossing(symbol) or self.is_carried_by_a_loop(symbol)
+            is_used_again = self.crossing(symbol) or self.is_carried_by_a_loop(symbol) or symbol in self.kept
             if not is_used_again and not ((is_attribute or owner_path != scope_path) and occurrence.role in _WRITE_ROLES):
                 continue
             owner = self.scope_by_path.get(owner_path)
@@ -1264,6 +1317,9 @@ class Extraction:
     # ---- the plan ----
 
     def live_after(self, symbol: Symbol) -> bool:
+        return symbol in self.kept or self.may_be_read_after(symbol)
+
+    def may_be_read_after(self, symbol: Symbol) -> bool:
         if self.is_carried_by_a_loop(symbol):
             return True
         owner = self.scope_by_path[symbol.scope]
@@ -1339,12 +1395,14 @@ class Extraction:
                     self.check_returnable(symbol)
                     plan.returned.append(symbol)
             if plan.returned and self.try_like_ancestor and self.writes_can_be_lost():
+                if not any(self.may_be_read_after(symbol) for symbol in plan.returned):
+                    raise self.refuse_to_free_earlier(plan.returned[0])
                 raise self.refuse(
                     Codes.WRITES_LOST_ON_EXCEPTION,
                     "An exception raised in the selection after it assigned a variable would lose that assignment, "
                     "which a try or with block could observe.",
                 )
-        self.check_resources_outlive_the_selection(plan.returned)
+        self.check_old_values_are_not_freed_later()
         needed: set[Symbol] = set()
         for symbol in self.reads:
             if symbol.scope != self.scope.path or not self.is_statements or symbol in exposed:
@@ -1368,16 +1426,29 @@ class Extraction:
             plan.returned.sort(key=lambda s: self.first_seen.get(s, 0))
         return plan
 
-    def check_resources_outlive_the_selection(self, returned: list[Symbol]) -> None:
-        """A variable of the generated function ends with the call, and some objects clean up when nothing refers to them."""
-        for resource, description in resources_kept_in_variables(self.bindings, self.module, self.selection.statements or []):
-            names = {o.symbol for name in resource.names for o in self.module.occurrences_of_node(name)}
-            if not names <= set(returned):
+    def check_old_values_are_not_freed_later(self) -> None:
+        """The caller's variable holds its old value until the generated function returns."""
+        for symbol in self.writes:
+            held = self.held_before(symbol)
+            if held is not None and not self.is_assigned_only_as_the_last_step({symbol}):
                 raise self.refuse(
                     Codes.RESOURCE_FREED_EARLIER,
-                    f"{resource.names[0].id} holds {description}, which cleans up when it is freed; that would be at the end "
-                    "of the selection, not of the function.",
+                    f"The selection assigns {self.spelling(symbol)} again, which may free {held.what}, and then does more; "
+                    "the variable would keep that until the end of the selection.",
                 )
+
+    def held_before(self, symbol: Symbol) -> Noticeable | None:
+        """What the variable may hold when the selection assigns it."""
+        is_repeated = self.is_shared_by_iterations(symbol)
+        for binding in self.bindings.binding_occurrences_of(symbol):
+            if self.inside(binding.start_offset):
+                can_be_old = is_repeated
+            else:
+                can_be_old = binding.start_offset < self.start or self.in_enclosing_loop(binding.start_offset)
+            held = self.lifetimes.held_by_binding(binding) if can_be_old else None
+            if held is not None:
+                return held
+        return None
 
     def check_bare_annotations(self) -> None:
         """`x: int` makes `x` a local variable of the function, which it must stay when nothing else does that."""
@@ -1565,12 +1636,17 @@ class Extraction:
         binds the name after it has imported.
         """
         statements = self.selection.statements
-        returned = {s for s in self.writes if self.live_after(s) or self.scope.kind is ScopeKind.MODULE}
+        return not self.is_assigned_only_as_the_last_step(
+            {s for s in self.writes if self.live_after(s) or self.scope.kind is ScopeKind.MODULE}
+        )
+
+    def is_assigned_only_as_the_last_step(self, symbols: set[Symbol]) -> bool:
+        statements = self.selection.statements
         for index, statement in enumerate(statements):
             start, end = statement_start(self.file, statement), self.file.end_offset(statement)
-            if any(o.symbol in returned and o.role in _WRITE_ROLES for o in self.index.within(start, end)):
-                return not (index == len(statements) - 1 and self._assignment_is_last_step(statement))
-        return False
+            if any(o.symbol in symbols and o.role in _WRITE_ROLES for o in self.index.within(start, end)):
+                return index == len(statements) - 1 and self._assignment_is_last_step(statement)
+        return True
 
     def _assignment_is_last_step(self, statement: ast.stmt) -> bool:
         def has_walrus(node: ast.AST | None) -> bool:
@@ -1737,7 +1813,7 @@ class Extraction:
         self.check_no_variable_is_imported_lazily(module_globals)
         if self.cannot_run_code():
             return
-        context = AnalyzedWorkspace(self.workspace, self.bindings)
+        context = self.context
         for _, description, location in find_dynamic_access(context, module_globals):
             if location is not None and self.runs_only_after_the_selection(location):
                 continue

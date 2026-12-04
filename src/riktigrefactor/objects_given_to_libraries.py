@@ -332,7 +332,7 @@ class _Search:
             for decorator in function.decorator_list:
                 if self.is_outside(file, decorator):
                     raise self.found(file, function, f"{_text(decorator)}, which decorates the function that gets it,")
-        for parameter in _parameters_that_may_get(function, call, argument):
+        for parameter in parameters_that_may_get(function, call, argument):
             self.follow_symbol(self.symbol_bound_by(file, parameter))
 
     def functions_called(
@@ -351,7 +351,7 @@ class _Search:
             return
         origin = origin_of_expression(self.context, file, callee)
         if origin is not None and origin.kind is SymbolKind.UNRESOLVED_NAME and origin.module in self.bindings.modules:
-            star_imported = list(self.functions_of_any_module(origin.name))
+            star_imported = list(definitions_at_the_top_of_any_module(self.context, origin.name))
             yield from star_imported or [None]
             return
         if origin is None or origin.kind in (SymbolKind.EXTERNAL, SymbolKind.UNRESOLVED_NAME, SymbolKind.MODULE):
@@ -375,13 +375,6 @@ class _Search:
                 yield None
             for value_file, value in values:
                 yield from self.functions_called(value_file, value, seen)
-
-    def functions_of_any_module(self, name: str) -> Iterator[tuple[SourceFile, _Function | ast.ClassDef]]:
-        """What a star import may give the module, when nothing else does."""
-        for file in self.context.workspace.files.values():
-            for statement in file.tree.body:
-                if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and statement.name == name:
-                    yield file, statement
 
     def values_of_binding(self, file: SourceFile, binding: Occurrence) -> list[tuple[SourceFile, ast.expr]]:
         """What the binding assigns; for a parameter, what the calls of its function pass."""
@@ -409,7 +402,7 @@ class _Search:
             if not isinstance(call, ast.Call) or call.func is not use.node:
                 continue
             for argument in [*call.args, *call.keywords]:
-                if binding.node in _parameters_that_may_get(function, call, argument):
+                if binding.node in parameters_that_may_get(function, call, argument):
                     values.append((use_file, argument.value if isinstance(argument, ast.keyword) else argument))
         defaults = _defaults(function).get(id(binding.node))
         return [*values, *([(file, defaults)] if defaults is not None else [])]
@@ -452,6 +445,16 @@ class _Search:
             for binding in bound
             for value_file, value in self.values_of_binding(self.context.file(binding.file), binding)
         )
+
+
+def definitions_at_the_top_of_any_module(
+    context: AnalyzedWorkspace, name: str
+) -> Iterator[tuple[SourceFile, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef]]:
+    """What a star import of a workspace module may give, when nothing else binds the name."""
+    for file in context.workspace.files.values():
+        for statement in file.tree.body:
+            if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and statement.name == name:
+                yield file, statement
 
 
 def _is_in_class(symbol: Symbol) -> bool:
@@ -500,7 +503,7 @@ def _defaults(function: _Function) -> dict[int, ast.expr]:
     return found | {id(p): d for p, d in zip(arguments.kwonlyargs, arguments.kw_defaults) if d is not None}
 
 
-def _parameters_that_may_get(function: _Function, call: ast.Call, argument: ast.AST) -> list[ast.arg]:
+def parameters_that_may_get(function: _Function, call: ast.Call, argument: ast.AST) -> list[ast.arg]:
     """The parameters of the function that the argument of the call can reach, also when the call passes a receiver."""
     arguments = function.args
     if isinstance(argument, ast.keyword):
