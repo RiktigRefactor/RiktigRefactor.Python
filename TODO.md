@@ -6,6 +6,12 @@
 
 ## Remaining work
 
+- Refusals that are not needed, found by an adversarial pass:
+  - Extract IIFE reports `internal-verification-failed` for a keyword argument of a local function, for two lambdas with equal parameters on one line, and for a package passed as a parameter, where `pkg.name` no longer resolves.
+  - Extract IIFE refuses statements at module level that assign `__version__` or `__author__`, as it does for every dunder name, and names that a class body with a third-party base class reads.
+  - Extract IIFE refuses (`resource-freed-earlier`) the body of a loop that assigns the result of a function outside the workspace and then does more, because nothing shows that the result does nothing when it is freed.
+  - Move static member and Rename of `self.name` refuse an object that is only passed through a library, as in `Thread(target=run, args=(order,))` and `executor.submit(run, order)`.
+    They follow attributes by name alone, so an attribute of the same name on another object counts too.
 - Unroll loop reports `internal-verification-failed` when re-indenting would change an expression split across lines inside a template string or a self-documenting f-string; it should refuse with a precondition.
   Pull request #30 covers only the lines of triple-quoted template strings; pull request #29 adds `check_reindented_copy_means_the_same`, which could be shared.
 - Specification pull request #34 does not mention that Move statement into branches and Consolidate duplicate conditional fragments refuse when re-indenting would change a statement, or that Move statement into branches refuses before a later `global` or `nonlocal`.
