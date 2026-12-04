@@ -24,6 +24,7 @@ The test cases below do not use ApprovalTests; their format is the specification
 
 Test cases live in `tests/cases/<refactoring>/<group>/<case>/`, in the [format defined by the specification](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-format.md): a `case.json`, an `input/` directory, and an `expected/` directory unless the case expects a refusal.
 The program's entry point is `main.py` in `input/` and in `expected/`, and each must exit with status 0.
+Both must also print the same to standard output, and end any traceback with the same exception, so let a program `print` what a wrong refactoring could change.
 Programs run with `python -s -B main.py` in a temporary copy of the directory, so sibling modules can be imported; a case can list extra import roots, relative to the directory, in `"pythonPath"` (for example `["src"]`).
 
 `case.json` fields: `options` (such as `{"newName": "count"}`), `refuse` (the expected refusal code), `naiveShouldFail`, `warnings`, `spec`, and `notes`.
@@ -58,5 +59,5 @@ The runner rejects any other form.
 
 A kata, under `tests/katas/<kata>/`, is a chain of refactorings: an `input/` program and `steps/<name>/`, run in name order.
 Each step's `actions.jsonl` holds protocol requests with locations in the previous step's output; several requests in one step are a batch.
-Each step's `expected/` holds the files it changed, and the program must pass after every step.
+Each step's `expected/` holds the files it changed, and the program must pass, and behave as the input does, after every step.
 `tennis1` is from Emily Bache's [Tennis Refactoring Kata](https://github.com/emilybache/Tennis-Refactoring-Kata), under the MIT license in its directory.

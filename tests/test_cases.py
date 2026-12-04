@@ -1,7 +1,7 @@
 """Runs the test cases under tests/cases (the specification's test-format.md).
 
 For each case: (1) the input program passes; (2) the refactoring gives the expected outcome;
-(3) its output equals expected/ exactly; (4) the output program passes.
+(3) its output equals expected/ exactly; (4) the output program passes, and prints, exits, and fails as the input does.
 Cases under tests/cases/batch have no markers: their actions.jsonl holds the requests, with locations in input/.
 `RIKTIG_WRITE_EXPECTED=1` writes expected/ from the actual output; review it before keeping it.
 """
@@ -40,7 +40,7 @@ from naive import (
     naive_return_from_each_branch,
     naive_unroll_loop,
 )
-from program_runner import run_program
+from program_runner import ProgramOutcome, run_program
 from riktigrefactor import markers
 from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
 from riktigrefactor.protocol import Location, Refused, Result, Success
@@ -144,6 +144,23 @@ def strip_markers_from_files(files: dict[str, str]) -> tuple[dict[str, str], str
     return stripped_files, found[0][0], found[0][1]
 
 
+def run_input_program(program_directory: Path, files: dict[str, str], python_path: list[str] | None = None) -> ProgramOutcome:
+    write_tree(program_directory, files)
+    outcome = run_program(program_directory, python_path)
+    assert outcome.passed, f"the input program fails (a bad test):\n{outcome.output}"
+    return outcome
+
+
+def check_same_behavior(
+    program_directory: Path, files: dict[str, str], input_outcome: ProgramOutcome, python_path: list[str] | None = None
+) -> None:
+    """Runs the refactored program where the input program ran, since a program can print its path."""
+    write_tree(program_directory, files)
+    output_outcome = run_program(program_directory, python_path)
+    assert output_outcome.passed, f"the refactored program fails (a correctness bug):\n{output_outcome.output}"
+    assert output_outcome.behavior == input_outcome.behavior, "the refactored program behaves differently (a correctness bug)"
+
+
 BATCH = "batch"
 
 
@@ -167,18 +184,15 @@ def test_case(case_directory: Path, tmp_path: Path) -> None:
     python_path = metadata.get("pythonPath", [])
 
     input_files = read_tree(case_directory / "input")
-    input_directory = tmp_path / "input"
-    write_tree(input_directory, {path: text for path, text in input_files.items()})
-    input_outcome = run_program(input_directory, python_path)
-    assert input_outcome.passed, f"the input program fails (a bad test):\n{input_outcome.output}"
-
+    program_directory = tmp_path / "program"
     if case_directory.relative_to(CASES_ROOT).parts[0] == BATCH:
-        run_batch_case(case_directory, metadata, input_files, input_directory, tmp_path)
+        run_batch_case(case_directory, metadata, input_files, program_directory, tmp_path)
         return
     refactoring = REFACTORINGS[case_directory.relative_to(CASES_ROOT).parts[0]]
     unmarked_files, selection_file, selection = strip_markers_from_files(input_files)
+    input_outcome = run_input_program(program_directory, unmarked_files, python_path)
     workspace = Workspace.from_texts(
-        input_directory, {path: text for path, text in unmarked_files.items() if path.endswith(".py")}
+        program_directory, {path: text for path, text in unmarked_files.items() if path.endswith(".py")}
     )
     request = refactoring.make_request(selection_file, selection, metadata.get("options", {}))
     result = refactoring.run(request, workspace)
@@ -196,10 +210,7 @@ def test_case(case_directory: Path, tmp_path: Path) -> None:
             write_tree(case_directory / "expected", actual_files)
         expected_files = read_tree(case_directory / "expected")
         assert actual_files == expected_files, "the output differs from expected/"
-        output_directory = tmp_path / "output"
-        write_tree(output_directory, actual_files)
-        output_outcome = run_program(output_directory, python_path)
-        assert output_outcome.passed, f"the refactored program fails (a correctness bug):\n{output_outcome.output}"
+        check_same_behavior(program_directory, actual_files, input_outcome, python_path)
 
     if metadata.get("naiveShouldFail"):
         naive_texts = refactoring.naive(workspace, request)
@@ -210,10 +221,11 @@ def test_case(case_directory: Path, tmp_path: Path) -> None:
 
 
 def run_batch_case(
-    case_directory: Path, metadata: dict[str, Any], input_files: dict[str, str], input_directory: Path, tmp_path: Path
+    case_directory: Path, metadata: dict[str, Any], input_files: dict[str, str], program_directory: Path, tmp_path: Path
 ) -> None:
     python_path = metadata.get("pythonPath", [])
-    workspace = Workspace.from_texts(input_directory, {path: text for path, text in input_files.items() if path.endswith(".py")})
+    input_outcome = run_input_program(program_directory, input_files, python_path)
+    workspace = Workspace.from_texts(program_directory, {path: text for path, text in input_files.items() if path.endswith(".py")})
     actions = parse_actions((case_directory / "actions.jsonl").read_text(encoding="utf-8"), workspace)
     result = run_batch(actions, workspace)
 
@@ -229,10 +241,7 @@ def run_batch_case(
             write_tree(case_directory / "expected", actual_files)
         expected_files = read_tree(case_directory / "expected")
         assert actual_files == expected_files, "the output differs from expected/"
-        output_directory = tmp_path / "output"
-        write_tree(output_directory, actual_files)
-        output_outcome = run_program(output_directory, python_path)
-        assert output_outcome.passed, f"the refactored program fails (a correctness bug):\n{output_outcome.output}"
+        check_same_behavior(program_directory, actual_files, input_outcome, python_path)
 
     if metadata.get("naiveShouldFail"):
         naive_directory = tmp_path / "naive"

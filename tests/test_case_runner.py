@@ -80,6 +80,13 @@ def test_success_case_fails_when_output_differs_from_expected(cases_root, tmp_pa
         test_cases.test_case(case, tmp_path / "run")
 
 
+def test_success_case_fails_when_the_output_program_prints_something_else(cases_root, tmp_path):
+    prints_names = "print(f.__code__.co_varnames)\n"
+    case = make_case(cases_root, "prints", PROGRAM + prints_names, {}, RENAMED + prints_names)
+    with pytest.raises(AssertionError, match="behaves differently"):
+        test_cases.test_case(case, tmp_path / "run")
+
+
 def test_expected_directory_is_written_on_request(cases_root, tmp_path, monkeypatch):
     case = make_case(cases_root, "write", PROGRAM, {})
     monkeypatch.setattr(test_cases, "WRITE_EXPECTED", True)
