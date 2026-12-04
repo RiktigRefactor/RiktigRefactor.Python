@@ -1,6 +1,8 @@
 """What the command line, batch mode, and the tests need to know about one refactoring.
 
 Each refactoring module declares one `DESCRIPTOR`; riktigrefactor.refactorings lists them all.
+A refactoring is experimental until it meets "Experimental refactorings" in the specification's principles.md, and the
+command line and batch mode refuse it unless the caller accepts that; the refactoring functions themselves do not.
 """
 
 import argparse
@@ -9,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from riktigrefactor.protocol import Location, Position, Result
+from riktigrefactor.protocol import Location, Position, Reason, RefusalCodes, Result
 from riktigrefactor.workspace import Workspace
 
 _POSITION = re.compile(r"^(\d+):(\d+)$")
@@ -67,6 +69,15 @@ class RefactoringDescriptor:
     request_from_command_line: Callable[[Location, argparse.Namespace], Any] | None = None
     """Builds the request from the command line's location and arguments, raising `UsageError` for a malformed one;
     None when the request holds only the location."""
+    is_experimental: bool = True
+
+    def experimental_refusal_reason(self, location: Location | None = None) -> Reason:
+        return Reason(
+            RefusalCodes.EXPERIMENTAL_REFACTORING,
+            f"{self.name} is experimental: it might change behavior in cases that nobody has found yet.",
+            location,
+            "Pass --experimental to run it anyway, and check its result.",
+        )
 
     def request_from_protocol(self, location: Location, options: dict[str, Any]) -> Any:
         if self.request_from_options is None:

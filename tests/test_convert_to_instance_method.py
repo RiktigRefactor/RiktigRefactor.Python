@@ -55,7 +55,7 @@ def test_the_command_takes_the_receiver(tmp_path, capsys):
     program = "def label(game):\n    return 1\n\n\nclass Game:\n    def show(self):\n        return label(self)\n"
     (tmp_path / "app.py").write_text(program, encoding="utf-8", newline="")
     arguments = ["convert-to-instance-method", "--workspace", str(tmp_path), "--file", "app.py", "--at", "1:5"]
-    arguments += ["--receiver", "game", "--selection-pattern", "def (label)", "--apply"]
+    arguments += ["--receiver", "game", "--selection-pattern", "def (label)", "--experimental", "--apply"]
     assert cli.main(arguments) == cli.EXIT_SUCCESS
     expected = "class Game:\n    def show(self):\n        return self.label()\n\n    def label(game):\n        return 1\n"
     assert (tmp_path / "app.py").read_text(encoding="utf-8") == expected

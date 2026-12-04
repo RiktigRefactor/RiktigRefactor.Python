@@ -24,6 +24,14 @@ The markers are removed from the file when the changes are previewed or applied.
 The exit code is 0 on success, 1 when the refactoring is refused, and 2 on an error such as an unknown file or a file that does not parse.
 Each refusal has a code, listed in [refusal codes](../refusal-codes.md); see also [refusals and limitations](limitations.md).
 
+## Experimental refactorings
+
+Every refactoring is experimental except Rename, Extract IIFE, and Move static member; `riktig-py --help` marks them `[experimental]`.
+An experimental refactoring does not yet meet the specification's [Experimental refactorings](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/principles.md#experimental-refactorings), so it might change behavior in cases that nobody has found yet.
+
+`--experimental` runs it; without the option, the command refuses with the code `experimental-refactoring`.
+`batch` takes the option too, for all its actions; without it, only the experimental actions are refused.
+
 ## Checking the location
 
 `--selection-pattern` takes a regular expression for the code you mean to change, and the command refuses if the location holds something else, as the specification's [Checking the location](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/protocol.md#checking-the-location) describes.

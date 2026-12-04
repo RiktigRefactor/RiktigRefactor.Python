@@ -22,7 +22,7 @@ KATAS_ROOT = Path(__file__).parent / "katas"
 def apply_step(actions_text: str, workspace: Workspace) -> dict[str, str]:
     request_lines = actions_text.splitlines()
     if len(request_lines) > 1:
-        batch_result = run_batch(parse_actions(actions_text, workspace), workspace)
+        batch_result = run_batch(parse_actions(actions_text, workspace), workspace, allow_experimental=True)
         assert batch_result.status == BatchStatus.SUCCESS, batch_result
         return workspace.apply_edits(batch_result.edits)
 

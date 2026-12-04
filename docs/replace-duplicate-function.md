@@ -44,5 +44,5 @@ A public duplicate gives the warning `duplicate-may-be-used-outside-workspace`.
 ## Command
 
 ```shell
-riktig-py replace-duplicate-function --workspace . --file src/shapes.py --at 5:5 --keep area
+riktig-py replace-duplicate-function --experimental --workspace . --file src/shapes.py --at 5:5 --keep area
 ```

@@ -45,5 +45,5 @@ Moving a function into a class as a method is not supported.
 ## Command
 
 ```shell
-riktig-py move-to-module-level --workspace . --file src/tennis.py --at 12:13
+riktig-py move-to-module-level --experimental --workspace . --file src/tennis.py --at 12:13
 ```

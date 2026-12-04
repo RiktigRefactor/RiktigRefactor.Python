@@ -29,7 +29,7 @@ def run_and_execute(program, requests):
     exec(compile(program, "main.py", "exec"), {})
     workspace = Workspace.from_texts("/project", {"main.py": program})
     actions = parse_actions("\n".join(json.dumps(one) for one in requests))
-    result = run_batch(actions, workspace, best_effort=True)
+    result = run_batch(actions, workspace, best_effort=True, allow_experimental=True)
     new_program = workspace.apply_edits(result.edits).get("main.py", program)
     exec(compile(new_program, "main.py", "exec"), {})
     return result, new_program
@@ -39,7 +39,7 @@ def test_an_action_that_creates_a_file_is_refused():
     program = "def f():\n    return 1\n\n\nassert f() == 1\n"
     workspace = Workspace.from_texts("/project", {"main.py": program})
     actions = parse_actions(json.dumps(request("move-to-module", (1, 5), target="helpers", createTarget=True)))
-    result = run_batch(actions, workspace, best_effort=True)
+    result = run_batch(actions, workspace, best_effort=True, allow_experimental=True)
     assert [action.result.reasons[0].code for action in result.actions] == ["not-implemented"]
 
 

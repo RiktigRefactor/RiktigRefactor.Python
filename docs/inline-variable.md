@@ -33,5 +33,5 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 ## Command
 
 ```shell
-riktig-py inline-variable --workspace . --file src/tennis.py --at 12:5
+riktig-py inline-variable --experimental --workspace . --file src/tennis.py --at 12:5
 ```

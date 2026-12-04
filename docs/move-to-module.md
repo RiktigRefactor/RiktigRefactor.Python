@@ -68,5 +68,5 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 ## Command
 
 ```shell
-riktig-py move-to-module --workspace . --file src/shop.py --at 5:5 --target pricing
+riktig-py move-to-module --experimental --workspace . --file src/shop.py --at 5:5 --target pricing
 ```

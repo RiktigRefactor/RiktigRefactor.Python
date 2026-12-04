@@ -10,6 +10,7 @@ def run_command(workspace, *extra_arguments):
     return cli.main(
         [
             "extract-variable",
+            "--experimental",
             "--workspace", str(workspace),
             "--file", "main.py",
             "--range", "2:12-2:13",

@@ -227,7 +227,7 @@ def run_batch_case(
     input_outcome = run_input_program(program_directory, input_files, python_path)
     workspace = Workspace.from_texts(program_directory, {path: text for path, text in input_files.items() if path.endswith(".py")})
     actions = parse_actions((case_directory / "actions.jsonl").read_text(encoding="utf-8"), workspace)
-    result = run_batch(actions, workspace)
+    result = run_batch(actions, workspace, allow_experimental=True)
 
     if "refuse" in metadata:
         assert result.status == BatchStatus.REFUSED, f"expected the refusal {metadata['refuse']}, got {result}"

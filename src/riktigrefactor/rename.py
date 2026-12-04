@@ -916,6 +916,7 @@ def _rename_request_from_options(location: Location, options: dict[str, Any]) ->
 
 DESCRIPTOR = RefactoringDescriptor(
     name="rename",
+    is_experimental=False,
     help="rename a symbol and its references",
     location_kind=AtCursor(),
     request_class=RenameRequest,

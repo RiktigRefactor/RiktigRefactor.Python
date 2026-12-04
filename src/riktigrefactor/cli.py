@@ -10,7 +10,7 @@ from pathlib import Path
 from riktigrefactor import markers
 from riktigrefactor.batch import BatchRequestError, BatchResult, BatchStatus, parse_actions, run_batch
 from riktigrefactor.diff import unified_diff
-from riktigrefactor.protocol import Location, RefusalError, Result, Success, to_json
+from riktigrefactor.protocol import Location, Refused, RefusalError, Result, Success, to_json
 from riktigrefactor.refactoring_descriptor import OverRange, UsageError, parse_position, parse_range
 from riktigrefactor.refactorings import REFACTORINGS, REFACTORINGS_BY_NAME
 from riktigrefactor.workspace import Workspace
@@ -28,6 +28,9 @@ def build_argument_parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
+    def add_experimental_argument(command: argparse.ArgumentParser) -> None:
+        command.add_argument("--experimental", action="store_true", help="allow refactorings marked [experimental] in --help")
+
     def add_common_arguments(command: argparse.ArgumentParser) -> None:
         command.add_argument("--workspace", default=".", help="the project root directory (default: the current directory)")
         command.add_argument("--file", help="the file to refactor; optional when exactly one file has selection markers")
@@ -37,9 +40,11 @@ def build_argument_parser() -> argparse.ArgumentParser:
             "--selection-pattern",
             help="a regular expression for the code you mean to change; refuse if the location holds something else",
         )
+        add_experimental_argument(command)
 
     for refactoring in REFACTORINGS:
-        command = commands.add_parser(refactoring.name, help=refactoring.help)
+        mark = " [experimental]" if refactoring.is_experimental else ""
+        command = commands.add_parser(refactoring.name, help=refactoring.help + mark)
         add_common_arguments(command)
         if isinstance(refactoring.location_kind, OverRange):
             command.add_argument(
@@ -58,6 +63,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     mode.add_argument("--best-effort", action="store_true", help="apply the actions that succeed without conflict")
     batch_command.add_argument("--apply", action="store_true", help="write the changes to disk instead of printing a diff")
     batch_command.add_argument("--json", action="store_true", help="print the batch result as JSON instead of a diff")
+    add_experimental_argument(batch_command)
     commands.add_parser("skill", help="print the instructions for AI agents (SKILL.md)")
     return parser
 
@@ -78,6 +84,8 @@ def _marked_selection(workspace: Workspace, file: str | None) -> tuple[Workspace
 def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     refactoring = REFACTORINGS_BY_NAME[arguments.command]
     original = Workspace.load(arguments.workspace)
+    if refactoring.is_experimental and not arguments.experimental:
+        return original, original, Refused(original.root_text, (refactoring.experimental_refusal_reason(),))
     workspace = original
     if isinstance(refactoring.location_kind, OverRange):
         explicit_range = parse_range(arguments.range) if arguments.range else None
@@ -127,7 +135,9 @@ def _main_batch(arguments: argparse.Namespace) -> int:
         workspace = Workspace.load(arguments.workspace)
         actions_text = Path(arguments.actions).read_text(encoding="utf-8")
         actions = parse_actions(actions_text, workspace)
-        result = run_batch(actions, workspace, best_effort=arguments.best_effort)
+        result = run_batch(
+            actions, workspace, best_effort=arguments.best_effort, allow_experimental=arguments.experimental
+        )
     except (OSError, BatchRequestError, RefusalError) as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_ERROR

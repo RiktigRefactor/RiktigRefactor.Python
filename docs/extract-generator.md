@@ -38,5 +38,5 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 ## Command
 
 ```shell
-riktig-py extract-generator --workspace . --file src/report.py --range 3:5-4:23
+riktig-py extract-generator --experimental --workspace . --file src/report.py --range 3:5-4:23
 ```

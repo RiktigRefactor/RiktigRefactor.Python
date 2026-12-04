@@ -22,6 +22,8 @@ The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAss
 `ExtractConstantRequest` takes a range, the `name`, and `additional_occurrences`, a tuple of `Location`s.
 `InlineFunctionRequest` takes a cursor, and `inline_all` and `new_local_names`, for `riktigrefactor.inline_function.inline_function`.
 
+The functions run [experimental refactorings](command-line.md#experimental-refactorings) without asking: only the command line and `run_batch` refuse them.
+
 Every request also takes `selection_pattern`, which makes the refactoring refuse a location that holds [something else](command-line.md#checking-the-location).
 
 The package is not published yet.
@@ -34,7 +36,7 @@ A batch runs several requests together (see [the command line](command-line.md#b
 from riktigrefactor.batch import parse_actions, run_batch
 
 actions = parse_actions(open("actions.jsonl", encoding="utf-8").read(), workspace)
-result = run_batch(actions, workspace, best_effort=False)
+result = run_batch(actions, workspace, best_effort=False, allow_experimental=False)
 new_texts = workspace.apply_edits(result.edits)
 ```
 

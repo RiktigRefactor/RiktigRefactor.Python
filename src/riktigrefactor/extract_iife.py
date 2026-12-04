@@ -1540,6 +1540,7 @@ def extract_iife(request: ExtractIifeRequest, workspace: Workspace) -> Result:
 
 DESCRIPTOR = RefactoringDescriptor(
     name="extract-iife",
+    is_experimental=False,
     help="wrap a selection in an immediately-invoked function",
     location_kind=OverRange("the selection"),
     request_class=ExtractIifeRequest,

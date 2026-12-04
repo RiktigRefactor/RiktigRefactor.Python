@@ -66,5 +66,5 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 ## Command
 
 ```shell
-riktig-py unroll-loop --workspace . --file src/tennis.py --at 24:5 --selection-pattern '(for) player_number in range\(1, 3\)'
+riktig-py unroll-loop --experimental --workspace . --file src/tennis.py --at 24:5 --selection-pattern '(for) player_number in range\(1, 3\)'
 ```

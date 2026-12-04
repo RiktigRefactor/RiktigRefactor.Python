@@ -40,6 +40,8 @@ The tool has these refactorings, and Batch to run any of them together:
 
 ✅ available · 🚧 in development · ⚪ prototype: may change behavior · ❌ not yet
 
+The ⚪ refactorings run only with [`--experimental`](docs/command-line.md#experimental-refactorings).
+
 ### Rename
 
 Rename renames a local, parameter, function, class, or module-level name and every reference to it across the workspace, including through imports.

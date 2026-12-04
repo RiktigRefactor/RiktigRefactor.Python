@@ -221,17 +221,20 @@ def _length_change(span: EditSpan) -> int:
     return len(span.new_text) - (span.end_offset - span.start_offset)
 
 
-def run_batch(actions: Sequence[BatchAction], workspace: Workspace, *, best_effort: bool = False) -> BatchResult:
+def run_batch(
+    actions: Sequence[BatchAction], workspace: Workspace, *, best_effort: bool = False, allow_experimental: bool = False
+) -> BatchResult:
     """Runs the actions together on the workspace, which is not modified.
 
     Atomic by default: if any action is refused, the result has no edits. With `best_effort`, the edits of the actions
-    that succeed without conflict are kept.
+    that succeed without conflict are kept. Experimental refactorings are refused without `allow_experimental`.
     """
-    return _Batch(actions, workspace).run(best_effort)
+    return _Batch(actions, workspace, allow_experimental).run(best_effort)
 
 
 class _Batch:
-    def __init__(self, actions: Sequence[BatchAction], workspace: Workspace) -> None:
+    def __init__(self, actions: Sequence[BatchAction], workspace: Workspace, allow_experimental: bool) -> None:
+        self.allow_experimental = allow_experimental
         self.actions = list(actions)
         self.snapshot = workspace
         self.refusals: dict[int, _Refusal] = {}
@@ -276,6 +279,10 @@ class _Batch:
         if request is None:
             self.refuse(index, RefusalCodes.NOT_IMPLEMENTED, f"The refactoring {action.refactoring!r} is not implemented.")
             return
+        refactoring = REFACTORINGS_BY_NAME[action.refactoring]
+        if refactoring.is_experimental and not self.allow_experimental:
+            self.refusals[index] = _Refusal((refactoring.experimental_refusal_reason(self.location(index)),))
+            return
         if isinstance(request, RenameRequest):
             try:
                 plan = plan_rename(request, self.snapshot)
@@ -291,7 +298,7 @@ class _Batch:
                 self.refused_alone_for_collision[index] = refusal
             self.rename_plans[index] = plan
             return
-        result = REFACTORINGS_BY_NAME[action.refactoring].run(request, self.snapshot)
+        result = refactoring.run(request, self.snapshot)
         if isinstance(result, Refused):
             self.refusals[index] = _Refusal(result.reasons)
             return

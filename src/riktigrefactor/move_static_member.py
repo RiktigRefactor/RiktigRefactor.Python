@@ -682,6 +682,7 @@ def _add_options(command: argparse.ArgumentParser) -> None:
 
 DESCRIPTOR = RefactoringDescriptor(
     name="move-static-member",
+    is_experimental=False,
     help="move a @staticmethod or literal class attribute to another closed class",
     location_kind=AtCursor(),
     request_class=MoveStaticMemberRequest,

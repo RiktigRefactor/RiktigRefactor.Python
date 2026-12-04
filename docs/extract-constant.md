@@ -46,7 +46,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 ## Command
 
 ```shell
-riktig-py extract-constant --workspace . --file src/tennis.py --range 12:20-12:67 --selection-pattern '\{0: "Love".*\}' --name POINT_NAMES --also 30:12-30:59
+riktig-py extract-constant --experimental --workspace . --file src/tennis.py --range 12:20-12:67 --selection-pattern '\{0: "Love".*\}' --name POINT_NAMES --also 30:12-30:59
 ```
 
 In a protocol request, the refactoring is `extract-constant`, the location is a range, and the options are `name` (required) and `additionalOccurrences`.

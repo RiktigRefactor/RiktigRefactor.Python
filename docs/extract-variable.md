@@ -82,5 +82,5 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 ## Command
 
 ```shell
-riktig-py extract-variable --workspace . --file src/order.py --range 12:12-12:23 --selection-pattern 'price \* qty' --new-name subtotal
+riktig-py extract-variable --experimental --workspace . --file src/order.py --range 12:12-12:23 --selection-pattern 'price \* qty' --new-name subtotal
 ```

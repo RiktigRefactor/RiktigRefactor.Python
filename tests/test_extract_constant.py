@@ -75,6 +75,7 @@ def test_the_command_applies_with_additional_occurrences(tmp_path, capsys):
     exit_code = cli.main(
         [
             "extract-constant",
+            "--experimental",
             "--workspace", str(tmp_path),
             "--file", "main.py",
             "--range", "2:12-2:13",

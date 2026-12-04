@@ -56,5 +56,5 @@ Methods of classes that are not closed, dunder methods other than `__init__`, pr
 ## Command
 
 ```shell
-riktig-py extract-object-from-arguments --workspace . --file src/order.py --at 1:5 --parameter price --parameter qty --type-name QuoteLine
+riktig-py extract-object-from-arguments --experimental --workspace . --file src/order.py --at 1:5 --parameter price --parameter qty --type-name QuoteLine
 ```

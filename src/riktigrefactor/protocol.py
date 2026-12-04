@@ -23,6 +23,7 @@ class RefusalCodes:
     AMBIGUOUS_MODULE_NAME = "ambiguous-module-name"
     UNSUPPORTED_SCOPING = "unsupported-scoping"
     NOT_IMPLEMENTED = "not-implemented"
+    EXPERIMENTAL_REFACTORING = "experimental-refactoring"
     SELECTION_PATTERN_MISMATCH = "selection-pattern-mismatch"
     INVALID_SELECTION_PATTERN = "invalid-selection-pattern"
     MODULE_MAY_HAVE_ANOTHER_NAME = "module-may-have-another-name"

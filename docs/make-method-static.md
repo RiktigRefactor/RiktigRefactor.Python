@@ -69,5 +69,5 @@ A call on another object, such as `other.total(2)`, is refused, because it might
 ## Command
 
 ```shell
-riktig-py make-method-static --workspace . --file src/order.py --at 5:9 --selection-pattern 'def (total)' --receiver-name order
+riktig-py make-method-static --experimental --workspace . --file src/order.py --at 5:9 --selection-pattern 'def (total)' --receiver-name order
 ```

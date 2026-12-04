@@ -67,6 +67,6 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 ## Command
 
 ```shell
-riktig-py inline-function --workspace . --file src/tennis.py --at 12:16 --selection-pattern area
-riktig-py inline-function --workspace . --file src/tennis.py --at 3:5 --inline-all --new-local-name total=subtotal
+riktig-py inline-function --experimental --workspace . --file src/tennis.py --at 12:16 --selection-pattern area
+riktig-py inline-function --experimental --workspace . --file src/tennis.py --at 3:5 --inline-all --new-local-name total=subtotal
 ```
