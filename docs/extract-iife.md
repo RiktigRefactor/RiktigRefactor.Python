@@ -84,6 +84,7 @@ After a use that is not known to only read it, such as an argument of a function
 
 The statements are refused with `resource-freed-earlier` when such a variable cannot be returned: it is not always assigned, it is assigned by `:=` in a selected expression, or an exception in a `try` or `with` statement could lose it.
 They are also refused when they assign a variable whose old value is not proven to do nothing, and then do more.
+  That proof comes from how the old value was made; a value read from an element or an attribute, or by `getattr`, is not proven, since the container or object may have let it go before the selection.
 Python frees the old value at the assignment, but the caller's variable would keep it until the generated function returns.
 That is so for a variable that each iteration of a loop assigns again, such as `response = client.get(url)` in a loop, when the selection does more after the assignment.
 
