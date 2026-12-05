@@ -858,6 +858,13 @@ class _Move:
                     "an import cycle.",
                     file.location_of_node(receiver),
                 )
+            if self.target.path in reached:
+                raise self.refuse(
+                    MoveStaticMemberCodes.IMPORT_CYCLE,
+                    f"{self.target_module_name} imports itself through other modules, so a new import of it in {file.path} "
+                    "can change which module of the cycle runs first.",
+                    file.location_of_node(receiver),
+                )
             self._check_no_star_import_of(file, self.target_class_name)
             self._check_module_name_of_target_works(file)
             self._check_import_does_not_bind_over_a_package_global(file, first_use)

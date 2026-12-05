@@ -1,0 +1,12 @@
+{
+  "refuse": "import-cycle",
+  "options": {
+    "target": "b.B",
+    "allowImportChanges": true
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names",
+    "Python §4.2.5 Builtins and restricted execution"
+  ]
+}
