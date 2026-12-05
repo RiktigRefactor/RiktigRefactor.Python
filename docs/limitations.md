@@ -18,7 +18,11 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
   Extract IIFE [keeps alive](extract-iife.md#objects-that-clean-up-when-they-are-freed) what a variable of the selection holds, unless it proves that nothing happens when that is freed.
   It assumes that the caller of the function around the selection holds the arguments that it passes, unless a call of the workspace visibly makes an object that cleans up, as in `f(open(path))`.
   It assumes that the caller holds the values that it sends, that an attribute or element that the selection reads stays where it is, that a container is filled only by its own methods and by functions that are called by their name, and that a `with` statement cleans up what it binds, unless that is an object with `__del__` of a workspace class.
+  An exception keeps the frame of the generated function, with its parameters, until it is handled.
+  Extract IIFE refuses that only where the function itself handles the exception and then assigns or deletes a variable that visibly holds an object that cleans up.
+  Elsewhere, such as where a caller handles the exception or the value is unknown, the object can be freed later.
 - Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`.
+- Dispatch on the name of a class or function, as in `getattr(self, "visit_" + type(node).__name__)`, which `ast.NodeVisitor` also does: renaming the class `Add` makes it look for `visit_` and the new name.
 - Whether two equal constants are one object (`is`, `id`), which Python does not promise.
 - Names that are computed at run time, and code in strings, except where Rename and Move static member [detect it](rename.md#names-in-strings).
 - A library that looks for an attribute by name on an object of the workspace, where the object reaches it by a path that Rename and Move static member [do not follow](move-static-member.md#objects-that-a-library-gets).
@@ -34,7 +38,10 @@ These are never read, so a name in them is not changed and does not cause a refu
 
 - virtual environments (directories with a `pyvenv.cfg`), and directories named `site-packages`, `__pycache__`, `.cache`, `.eggs`, `.git`, `.hg`, `.hypothesis`, `.ipynb_checkpoints`, `.mypy_cache`, `.nox`, `.pytest_cache`, `.ruff_cache`, `.svn`, and `.tox`;
 - directories that are symbolic links;
-- files with any other name, such as a script without a suffix, a stub (`.pyi`), a notebook, and Cython source.
+- files with any other name, such as a stub (`.pyi`), a notebook, and Cython source.
+
+A file without a suffix is never changed, but it is searched for names when it is a Python script: its first line is `#!` with `python`, or it parses as Python and imports a module of the workspace.
+Rename and Move static member refuse (`dynamic-access-possible`) when it mentions the name.
 
 Files under other hidden directories, hidden files, and files under directories named `build`, `dist`, and `node_modules` are read only when they belong to the program: a file that is read imports them, or they import a file that is read, directly or through one another.
 

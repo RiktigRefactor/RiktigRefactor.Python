@@ -18,6 +18,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `source_files.py`: which files are source, and whether `src` is a package.
 - `semantics.py`: the binding model; every name occurrence and the symbol it binds to.
   See [docs/semantic-model.md](docs/semantic-model.md).
+- `standard_modules.py`: the modules that Python finds before any file, so a workspace file with such a name is not what an import means.
 - `name_meanings.py`: the one place that decides what a name or dotted path certainly is, and what it can be; `names_set_by_spelling.py` finds code that sets globals by their spelling.
   Never follow an import or a path to a module, function, or class in any other way.
 - `selection_pattern.py`: checking a location against its `selectionPattern`; `SKILL.md`: what `riktig-py skill` prints.
@@ -26,11 +27,14 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `extract_iife_allow_list.py`, `rename_allow_list.py`, `move_static_member_allow_list.py`: the syntax each refactoring accepts, with reasons; everything else is refused.
   A new Python version's syntax goes here only after a reason is found.
 - `docs/hazards.md` answers every hazard of the specification for the refactorings that are not experimental.
-- `dynamic_access.py`: finding code that may use a name by its spelling; `names_in_strings.py`: paths and code in strings; `names_of_test_frameworks.py`: names that unittest and pytest look up.
+- `dynamic_access.py`: finding code that may use a name by its spelling; `names_in_strings.py`: paths and code in strings, and scripts without a suffix; `names_of_test_frameworks.py`: names that unittest and pytest look up.
 - `class_namespaces.py`: whether a class body looks names up in a plain dict, or a metaclass may answer them.
 - `module_window.py`: which code may use a name before the statement that defines it.
 - `imports_of_another_file.py`: imports that mean another file of the workspace when a script runs from its own directory.
 - `objects_given_to_libraries.py`: whether the program visibly gives a class, or an object of it, to code outside the workspace.
+- `names_looked_up.py`: the names that Python and the standard library look up on objects that they get.
+  `tests/test_names_looked_up.py` derives them from the running Python; when a new version makes it fail, run it with `RIKTIG_WRITE_EXPECTED=1` and read the difference.
+  Never trust a library call that the tests do not derive.
 - `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin; `object_lifetimes.py`: whether a program can notice when the object that a variable holds is freed.
 - `source_statements.py`: where statements are in source text.
 - `refactorings.py`: the list of every refactoring, which the command line, batch mode, the tests, and the fuzzer read.
