@@ -122,7 +122,8 @@ The codes are in [refusal-codes.md](../refusal-codes.md). The selection is refus
 
 - it contains `return`, a `break` or `continue` that leaves it, `yield`, `await`, `async for`, or `async with`;
 - it has syntax that is not on the allow-list;
-- it uses `super` in a class, or `__class__`, or `locals`, `vars`, `globals`, `eval`, `exec`, or `dir`, or can call one of them under another name; statements are also refused when their function uses `locals`, `vars`, `eval`, `exec`, or `dir`, because they could see the new local function or the missing assignments;
+- it uses `super` in a class, or `__class__`, or `locals`, `vars`, `globals`, `eval`, `exec`, or `dir`, or can call one of them under another name; statements are also refused when their function uses `locals`, `vars`, `eval`, `exec`, or `dir`, because they could see the new local function or the missing assignments.
+  This looks only in the same module: at module level the new function `_extracted1` is a global, and another module's `vars(lib)` or `dir(lib)` lists it, which is [listing reflection](limitations.md#what-a-program-can-observe-about-itself) and not refused;
 - it contains a `global` or `nonlocal` declaration, or assigns a variable declared that way, or a variable of an enclosing function;
 - an expression assigns with `:=`, deletes, or is itself assigned or deleted; statements delete a variable that is declared outside them;
 - a variable it needs might not be assigned yet, including a variable that the body of a loop around the selection deletes (an earlier iteration may have), a loop variable after the loop, a variable assigned in only one branch, and a variable assigned in a `with` block (a context manager can swallow the exception).

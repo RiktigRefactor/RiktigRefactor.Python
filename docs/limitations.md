@@ -69,6 +69,8 @@ Files under other hidden directories, hidden files, and files under directories 
 - The `__name__` and `__qualname__` of a renamed function or class change, and so do tracebacks, `repr`, and `inspect.signature`.
   A program that reads them can behave differently; the tool does not check for that.
 - Names read with `getattr` and its relatives are found only when the name is a string literal that equals the old name; a name computed at run time is not seen, and `dir()` is not followed.
+  This holds for every lookup by name, also through a module's own `__getattribute__`, `__setattr__` or `__delattr__`: Rename refuses `lib.__getattribute__("get_foo")`, but it renames `get_foo` when the name is computed, as in `getattr(lib, "get" + "_" + "foo")`, `lib.__getattribute__(name)` or `setattr(lib, name, value)`.
+  The rename applies, and such a lookup then fails or finds something else.
 - Renaming a module-level name is refused when the workspace uses `sys.modules` at all, even where it cannot reach that module.
   `importlib.import_module` and `__import__` count only where they [may reach the name](#module-objects-from-strings).
   `importlib.reload`, `inspect.getmodule`, `pkgutil.resolve_name`, and `runpy` count like `import_module`.
