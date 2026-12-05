@@ -53,3 +53,4 @@ That model sees the specification and the tool, but not the source, the tests, o
 | 2026-12-05 | 1090, by Sonnet instead of Fable | 3 ways to change behavior: 2 in Move static member and 1 in Rename, none in Extract IIFE. Each has cases above. |
 | 2026-12-05 | 560, by Sonnet instead of Fable | 1 way for Rename to change behavior, none in Extract IIFE and Move static member. It has cases above. |
 | 2026-12-05 | about 1290, by Sonnet instead of Fable | 1 way for Extract IIFE to change behavior, none in Rename and Move static member. It has cases above. |
+| 2026-12-05 | 855, by Sonnet instead of Fable | Nothing. A rename changed what `inspect.signature` and a copied `__name__` show, and a move with `allowImportChanges` ran a module earlier; all three are documented. |
