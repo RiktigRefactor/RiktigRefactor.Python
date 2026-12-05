@@ -1,3 +1,6 @@
+import sys
+from pathlib import Path
+
 import pytest
 
 from inline_approval import verify_inline
@@ -235,3 +238,35 @@ def test_with_texts_reparses_only_the_given_files():
     assert changed.file("b.py") is workspace.file("b.py")
     assert changed.file("a.py").text == "x = 2\n"
     assert workspace.file("a.py").text == "x = 1\n"
+
+
+def test_write_texts_restores_what_it_wrote_when_a_write_fails(tmp_path, monkeypatch):
+    workspace = make_workspace(tmp_path, {"a.py": "x = 1\n", "b.py": "y = 2\n"})
+    write_bytes = Path.write_bytes
+
+    def fail_on_b(path, data):
+        if path.name == "b.py":
+            raise PermissionError("b.py is locked")
+        return write_bytes(path, data)
+
+    monkeypatch.setattr(Path, "write_bytes", fail_on_b)
+    with pytest.raises(OSError, match="b.py is locked"):
+        workspace.write_texts({"a.py": "x = 10\n", "new/c.py": "z = 3\n", "b.py": "y = 20\n"})
+    assert (tmp_path / "a.py").read_bytes() == b"x = 1\n"
+    assert not (tmp_path / "new").exists()
+
+
+def test_load_reads_a_directory_reached_through_a_link_once(tmp_path):
+    workspace = make_workspace(tmp_path, {"pkg/__init__.py": "", "pkg/mod.py": "def f():\n    return 1\n"})
+    try:
+        if sys.platform == "win32":
+            import _winapi
+
+            _winapi.CreateJunction(str(tmp_path / "pkg"), str(tmp_path / "pkg_link"))
+        else:
+            (tmp_path / "pkg_link").symlink_to(tmp_path / "pkg", target_is_directory=True)
+    except OSError as error:
+        pytest.skip(f"cannot link a directory here: {error}")
+    workspace = Workspace.load(tmp_path)
+    assert sorted(workspace.files) == ["pkg/__init__.py", "pkg/mod.py"]
+    assert workspace.files["pkg/mod.py"].paths_through_links == ("pkg_link/mod.py",)

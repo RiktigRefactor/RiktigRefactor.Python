@@ -6,6 +6,7 @@ Offsets are indexes into `SourceFile.text` (Unicode scalar values).
 
 import ast
 import bisect
+import contextlib
 import io
 import re
 import tokenize
@@ -17,9 +18,11 @@ from typing import Any
 from riktigrefactor.protocol import Location, Position, RefusalCodes, RefusalError, TextEdit
 from riktigrefactor.source_files import (
     connected_files,
+    directory_links,
     evidence_about_src,
     files_without_suffix,
     names_the_path_may_be_imported_as,
+    paths_through_links,
     python_files,
     text_if_python_script,
     without_suffix,
@@ -49,6 +52,8 @@ class SourceFile:
         self.module_name: str | None = None
         self.is_package_initializer = False
         self.has_byte_order_mark = has_byte_order_mark
+        self.paths_through_links: tuple[str, ...] = ()
+        """The other paths of the file, through links to directories (see source_files.directory_links)."""
         self._line_starts = [0] + [match.end() for match in _LINE_BREAK.finditer(text)]
         self._line_bytes_cache: dict[int, bytes] = {}
         self.tree = self._parse()
@@ -204,6 +209,7 @@ class Workspace:
                 )
             self.modules[file.module_name] = file
         self.analysis_cache: dict[str, Any] = {}
+        self.directory_links: list[tuple[str, str]] = []
 
     @property
     def root_text(self) -> str:
@@ -243,6 +249,9 @@ class Workspace:
                 texts[path.relative_to(root_path).as_posix()] = text
         workspace = Workspace._with_module_names(root_path, files)
         workspace.scripts = texts
+        workspace.directory_links = directory_links(root_path)
+        for file in files:
+            file.paths_through_links = paths_through_links(file.path, workspace.directory_links)
         return workspace
 
     @staticmethod
@@ -273,7 +282,10 @@ class Workspace:
             old = self.files.get(path)
             files[path] = SourceFile(path, text, old.has_byte_order_mark if old else False)
             files[path].module_name, files[path].is_package_initializer = module_name_for_path(path, self.src_is_package)
-        return Workspace(self.root, files.values(), self.src_is_package, self.scripts)
+            files[path].paths_through_links = paths_through_links(path, self.directory_links)
+        workspace = Workspace(self.root, files.values(), self.src_is_package, self.scripts)
+        workspace.directory_links = self.directory_links
+        return workspace
 
     def file(self, path: str) -> SourceFile:
         normalized = self.relative_path(path)
@@ -332,12 +344,50 @@ class Workspace:
         return {path: sorted(spans, key=lambda s: (s.start_offset, s.end_offset)) for path, spans in spans_by_file.items()}
 
     def write_texts(self, texts: Mapping[str, str]) -> None:
-        for path, text in texts.items():
-            prefix = ""
-            if path in self.files and self.files[path].has_byte_order_mark:
-                prefix = _UTF8_BYTE_ORDER_MARK
-            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / path).write_bytes((prefix + text).encode("utf-8"))
+        """Writes all the files or none: it encodes every text and opens every file that exists for writing before it
+        writes any, and if a write fails, it puts back what it wrote and removes what it created."""
+        contents = {self.root / path: self._encoded(path, text) for path, text in texts.items()}
+        originals = {target: target.read_bytes() if target.exists() else None for target in contents}
+        for target, original in originals.items():
+            if original is not None:
+                with target.open("r+b"):
+                    pass
+        written: list[Path] = []
+        created: list[Path] = []
+        try:
+            for target, content in contents.items():
+                missing = [directory for directory in (target.parent, *target.parent.parents) if not directory.exists()]
+                target.parent.mkdir(parents=True, exist_ok=True)
+                created += reversed(missing)
+                written.append(target)
+                target.write_bytes(content)
+        except OSError as error:
+            not_restored = self._restore(originals, written, created)
+            if not_restored:
+                error.add_note(f"These files could not be restored: {', '.join(not_restored)}.")
+            raise
+
+    def _encoded(self, path: str, text: str) -> bytes:
+        prefix = ""
+        if path in self.files and self.files[path].has_byte_order_mark:
+            prefix = _UTF8_BYTE_ORDER_MARK
+        return (prefix + text).encode("utf-8")
+
+    def _restore(self, originals: Mapping[Path, bytes | None], written: list[Path], created: list[Path]) -> list[str]:
+        not_restored = []
+        for target in reversed(written):
+            original = originals[target]
+            try:
+                if original is None:
+                    target.unlink(missing_ok=True)
+                else:
+                    target.write_bytes(original)
+            except OSError:
+                not_restored.append(target.relative_to(self.root).as_posix())
+        for directory in reversed(created):
+            with contextlib.suppress(OSError):
+                directory.rmdir()
+        return not_restored
 
 
 def apply_spans(text: str, spans: Sequence[EditSpan]) -> str:

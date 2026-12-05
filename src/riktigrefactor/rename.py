@@ -575,7 +575,7 @@ def _refuse_imports_by_another_module_name(context: AnalyzedWorkspace, symbols: 
             raise RefusalError(
                 RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
                 f"This import may reach {symbol.name} of {file.path} by another module name, as when a directory above it is an "
-                "import root, or may mean a module of Python with that name, so Rename cannot follow it.",
+                "import root or a link to a directory leads to it, or may mean a module of Python with that name, so Rename cannot follow it.",
                 other.location_of_node(statement),
             )
 

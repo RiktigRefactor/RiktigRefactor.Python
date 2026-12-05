@@ -23,7 +23,8 @@ The markers are removed from the file when the changes are previewed or applied.
 - `--apply` writes the changes to disk.
 - `--json` prints the result using the shared protocol, without the diff.
 
-The exit code is 0 on success, 1 when the refactoring is refused, and 2 on an error such as an unknown file or a file that does not parse.
+The exit code is 0 on success, 1 when the refactoring is refused, and 2 on an error such as an unknown file, a file that does not parse, a file that cannot be written, or a failure of the tool itself.
+`--apply` writes all the files or none: it opens every file it changes for writing before it writes any, and if a write fails, it puts back what it wrote and removes what it created.
 Each refusal has a code, listed in [refusal codes](../refusal-codes.md); see also [refusals and limitations](limitations.md).
 
 ## Experimental refactorings
@@ -77,4 +78,4 @@ The JSON result has an overall `status` (`success`, `partial` when `--best-effor
 Each result has the action's `line` in the file, its `refactoring`, and the protocol result: its own share of the edits, or its `reasons`, plus `conflictsWith` (the lines of the actions it conflicts with) for a conflict.
 In an atomic batch that is refused, the actions that would succeed still show their edits, but the overall `edits` are empty.
 
-The exit code is 0 when every action succeeds, 1 when any action is refused (even when `--best-effort` applied the others), and 2 when a line is not a request or the workspace cannot be loaded.
+The exit code is 0 when every action succeeds, 1 when any action is refused (even when `--best-effort` applied the others), and 2 when a line is not a request, the workspace cannot be loaded, a file cannot be written, or the tool itself fails.

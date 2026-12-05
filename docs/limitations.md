@@ -37,8 +37,11 @@ The workspace is the `*.py` and `*.pyw` files under its root.
 These are never read, so a name in them is not changed and does not cause a refusal:
 
 - virtual environments (directories with a `pyvenv.cfg`), and directories named `site-packages`, `__pycache__`, `.cache`, `.eggs`, `.git`, `.hg`, `.hypothesis`, `.ipynb_checkpoints`, `.mypy_cache`, `.nox`, `.pytest_cache`, `.ruff_cache`, `.svn`, and `.tox`;
-- directories that are symbolic links;
+- directories that are links: symbolic links, and junctions on Windows;
 - files with any other name, such as a stub (`.pyi`), a notebook, and Cython source.
+
+A link to a directory of the workspace, or to one that holds the workspace, gives each file below that directory another path, and so another module name, such as `pkg_link.mod` for `pkg/mod.py`.
+An import by that name counts as an import of the file, as one by a shorter name does when a directory above the file may be an import root.
 
 A file without a suffix is never changed, but it is searched for names when it is a Python script: its first line is `#!` with `python`, or it parses as Python and imports a module of the workspace.
 Rename and Move static member refuse (`dynamic-access-possible`) when it mentions the name.

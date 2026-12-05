@@ -1,10 +1,13 @@
 import json
+import os
+import stat
+import sys
 from dataclasses import replace
 
 import pytest
 
 from inline_approval import verify_inline
-from riktigrefactor import cli
+from riktigrefactor import batch, cli
 from riktigrefactor.protocol import Position, Refused, Success, TextEdit
 
 
@@ -281,3 +284,94 @@ def test_extract_variable_checks_the_pattern_and_applies(tmp_path):
     assert cli.main([*arguments, "--selection-pattern", "a \\+ b"]) == cli.EXIT_REFUSED
     assert cli.main([*arguments, "--selection-pattern", "a \\* b"]) == cli.EXIT_SUCCESS
     assert (tmp_path / "app.py").read_text() == "def f(a, b):\n    product = a * b\n    return product + 1\n"
+
+
+def make_read_only(path):
+    path.chmod(stat.S_IREAD)
+    if os.access(path, os.W_OK):
+        pytest.skip("this user can write to read-only files")
+
+
+def link_directory(link, target):
+    """A junction on Windows, where making a symbolic link needs a privilege, and a symbolic link elsewhere."""
+    try:
+        if sys.platform == "win32":
+            import _winapi
+
+            _winapi.CreateJunction(str(target), str(link))
+        else:
+            link.symlink_to(target, target_is_directory=True)
+    except OSError as error:
+        pytest.skip(f"cannot link a directory here: {error}")
+
+
+def test_apply_writes_nothing_when_a_file_cannot_be_written(tmp_path, capsys):
+    (tmp_path / "a.py").write_text("def helper():\n    return 1\n", encoding="utf-8")
+    (tmp_path / "b.py").write_text("from a import helper\n\nprint(helper())\n", encoding="utf-8")
+    make_read_only(tmp_path / "b.py")
+    arguments = ["rename", "--workspace", str(tmp_path), "--file", "a.py", "--at", "1:5", "--new-name", "h2", "--apply"]
+    assert cli.main(arguments) == cli.EXIT_ERROR
+    assert "b.py" in capsys.readouterr().err
+    assert (tmp_path / "a.py").read_text(encoding="utf-8") == "def helper():\n    return 1\n"
+
+
+def test_apply_creates_no_target_when_a_file_cannot_be_written(tmp_path, capsys):
+    order = 'class Order:\n    @staticmethod\n    def discount(amount):\n        return amount - 1\n\n    def label(self):\n        return "order"\n'
+    (tmp_path / "order.py").write_text(order, encoding="utf-8")
+    (tmp_path / "report.py").write_text("from order import Order\n\nprint(Order.discount(3))\n", encoding="utf-8")
+    make_read_only(tmp_path / "report.py")
+    arguments = ["move-static-member", "--workspace", str(tmp_path), "--file", "order.py", "--at", "3:9"]
+    arguments += ["--target", "pricing.Pricing", "--create-target", "--allow-import-changes", "--apply"]
+    assert cli.main(arguments) == cli.EXIT_ERROR
+    assert "report.py" in capsys.readouterr().err
+    assert (tmp_path / "order.py").read_text(encoding="utf-8") == order
+    assert not (tmp_path / "pricing.py").exists()
+
+
+def test_an_unexpected_exception_is_an_error_with_exit_code_2(project, capsys, monkeypatch):
+    def rename(request, workspace):
+        raise KeyError("surprise")
+
+    replace_rename_with(monkeypatch, rename)
+    code = cli.main(["rename", "--workspace", str(project), "--file", "app.py", "--at", "1:1", "--new-name", "n"])
+    assert code == cli.EXIT_ERROR
+    assert capsys.readouterr().err == "error: riktig-py failed unexpectedly: KeyError: 'surprise'\n"
+
+
+def test_an_unexpected_exception_in_a_batch_is_an_error_with_exit_code_2(tmp_path, capsys, monkeypatch):
+    def plan_rename(request, workspace):
+        raise KeyError("surprise")
+
+    monkeypatch.setattr(batch, "plan_rename", plan_rename)
+    code = cli.main(write_batch(tmp_path, (7, "c")))
+    assert code == cli.EXIT_ERROR
+    assert "KeyError" in capsys.readouterr().err
+
+
+def test_a_long_expression_can_be_renamed(tmp_path):
+    (tmp_path / "main.py").write_text(f"x = 1\nr = {' + '.join(['x'] * 3000)}\nprint(r)\n", encoding="utf-8")
+    arguments = ["rename", "--workspace", str(tmp_path), "--file", "main.py", "--at", "1:1", "--new-name", "y"]
+    assert cli.main([*arguments, "--apply"]) == cli.EXIT_SUCCESS
+    assert (tmp_path / "main.py").read_text(encoding="utf-8").startswith("y = 1\nr = y + y + ")
+
+
+def test_a_package_reached_through_a_directory_link_has_another_name(tmp_path, capsys):
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+    (tmp_path / "pkg" / "mod.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+    (tmp_path / "main.py").write_text("import pkg_link.mod as m\n\nprint(m.f())\n", encoding="utf-8")
+    link_directory(tmp_path / "pkg_link", tmp_path / "pkg")
+    code = cli.main(["rename", "--workspace", str(tmp_path), "--file", "pkg/mod.py", "--at", "1:5", "--new-name", "g"])
+    assert code == cli.EXIT_REFUSED
+    assert "module-may-have-another-name" in capsys.readouterr().err
+
+
+def test_a_link_to_the_workspace_gives_every_module_another_name(tmp_path, capsys):
+    (tmp_path / "util.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+    (tmp_path / "main.py").write_text("from here.util import f\n\nprint(f())\n", encoding="utf-8")
+    (tmp_path / "here").mkdir()
+    link_directory(tmp_path / "here" / "here", tmp_path)
+    (tmp_path / "here" / "__init__.py").write_text("", encoding="utf-8")
+    code = cli.main(["rename", "--workspace", str(tmp_path), "--file", "util.py", "--at", "1:5", "--new-name", "g"])
+    assert code == cli.EXIT_REFUSED
+    assert "module-may-have-another-name" in capsys.readouterr().err

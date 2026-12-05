@@ -68,7 +68,7 @@ def python_files(root: Path) -> tuple[list[Path], dict[Path, Path]]:
                 entry_holder = entry
             if entry.is_dir():
                 is_environment = (entry / "pyvenv.cfg").exists()
-                if entry.name not in _DIRECTORIES_NEVER_READ and not is_environment and not entry.is_symlink():
+                if entry.name not in _DIRECTORIES_NEVER_READ and not is_environment and not is_link(entry):
                     visit(entry, entry_holder)
             elif entry.suffix in PYTHON_SUFFIXES:
                 if holder is None and not entry.name.startswith("."):
@@ -80,6 +80,45 @@ def python_files(root: Path) -> tuple[list[Path], dict[Path, Path]]:
     return sorted(source), held_back
 
 
+def is_link(path: Path) -> bool:
+    """A symbolic link, or a junction of Windows, which Python follows as it follows a symbolic link."""
+    return path.is_symlink() or path.is_junction()
+
+
+def directory_links(root: Path) -> list[tuple[str, str]]:
+    """Each link in the workspace to a directory that holds files of the workspace, as the path that the link gives them
+    and the path of that directory, both relative to the root ("" is the root): the files below have both paths, so
+    their modules have a name for each."""
+    links: list[tuple[str, str]] = []
+    pending = [root]
+    while pending:
+        for entry in pending.pop().iterdir():
+            if not entry.is_dir() or entry.name in _DIRECTORIES_NEVER_READ or (entry / "pyvenv.cfg").exists():
+                continue
+            if not is_link(entry):
+                pending.append(entry)
+                continue
+            link = entry.relative_to(root).as_posix()
+            target = entry.resolve()
+            if target.is_relative_to(root):
+                relative = target.relative_to(root).as_posix()
+                links.append((link, "" if relative == "." else relative))
+            elif root.is_relative_to(target):
+                links.append((f"{link}/{root.relative_to(target).as_posix()}", ""))
+    return sorted(links)
+
+
+def paths_through_links(path: str, links: list[tuple[str, str]]) -> tuple[str, ...]:
+    """The other paths of a file below the targets of the links (see directory_links)."""
+    paths = []
+    for link, target in links:
+        if target == "":
+            paths.append(f"{link}/{path}")
+        elif path.startswith(f"{target}/"):
+            paths.append(f"{link}{path[len(target):]}")
+    return tuple(paths)
+
+
 def files_without_suffix(root: Path) -> list[Path]:
     """Files such as `bin/report`, which can be scripts."""
     found: list[Path] = []
@@ -89,7 +128,7 @@ def files_without_suffix(root: Path) -> list[Path]:
             if entry.name.startswith(".") or entry.name in _DIRECTORIES_NEVER_READ | _DIRECTORIES_READ_WHEN_CONNECTED:
                 continue
             if entry.is_dir():
-                if not (entry / "pyvenv.cfg").exists() and not entry.is_symlink():
+                if not (entry / "pyvenv.cfg").exists() and not is_link(entry):
                     pending.append(entry)
             elif not entry.suffix:
                 found.append(entry)

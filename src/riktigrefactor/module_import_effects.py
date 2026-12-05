@@ -469,5 +469,9 @@ def workspace_makes_imports_lazy(workspace: Workspace) -> SourceFile | None:
 
 def names_the_file_may_be_imported_as(file: SourceFile) -> set[str]:
     """Its module name, and each shorter name it has when a directory above it is an import root, as pytest makes
-    the directory of a test file: tests/helpers.py may be imported as `helpers` as well as `tests.helpers`."""
-    return names_the_path_may_be_imported_as(file.path)
+    the directory of a test file: tests/helpers.py may be imported as `helpers` as well as `tests.helpers`; and the
+    names of its paths through links to directories."""
+    names = names_the_path_may_be_imported_as(file.path)
+    for path in file.paths_through_links:
+        names |= names_the_path_may_be_imported_as(path)
+    return names

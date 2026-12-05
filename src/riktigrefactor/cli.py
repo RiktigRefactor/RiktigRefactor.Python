@@ -3,7 +3,8 @@
 import argparse
 import json
 import sys
-from collections.abc import Sequence
+import threading
+from collections.abc import Callable, Mapping, Sequence
 from importlib import resources
 from pathlib import Path
 
@@ -18,6 +19,9 @@ from riktigrefactor.workspace import Workspace
 EXIT_SUCCESS = 0
 EXIT_REFUSED = 1
 EXIT_ERROR = 2
+
+_STACK_SIZE = 128 * 1024 * 1024
+_RECURSION_LIMIT = 100_000
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
@@ -149,7 +153,8 @@ def _main_batch(arguments: argparse.Namespace) -> int:
             print(refusals, file=sys.stderr)
     new_texts = workspace.apply_edits(result.edits)
     if arguments.apply:
-        workspace.write_texts(new_texts)
+        if not _write(workspace, new_texts):
+            return EXIT_ERROR
         if not arguments.json and new_texts:
             print(f"applied changes to {len(new_texts)} file(s)")
     elif not arguments.json:
@@ -162,8 +167,51 @@ def _main_batch(arguments: argparse.Namespace) -> int:
     return EXIT_REFUSED
 
 
+def _write(workspace: Workspace, new_texts: Mapping[str, str]) -> bool:
+    try:
+        workspace.write_texts(new_texts)
+    except OSError as error:
+        notes = getattr(error, "__notes__", None)
+        outcome = " ".join(notes) if notes else "No file was changed."
+        print(f"error: cannot apply the changes: {error}. {outcome}", file=sys.stderr)
+        return False
+    return True
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = build_argument_parser().parse_args(argv)
+    return _with_a_deep_stack(lambda: _main_reporting_failures(arguments))
+
+
+def _with_a_deep_stack(run: Callable[[], int]) -> int:
+    """The analysis recurses once for each level of the syntax tree, so a long chain of operators needs a deep stack."""
+    results: list[int] = []
+    previous_stack_size = threading.stack_size(_STACK_SIZE)
+    previous_recursion_limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(max(previous_recursion_limit, _RECURSION_LIMIT))
+    try:
+        thread = threading.Thread(target=lambda: results.append(run()))
+        thread.start()
+        thread.join()
+    finally:
+        threading.stack_size(previous_stack_size)
+        sys.setrecursionlimit(previous_recursion_limit)
+    return results[0] if results else EXIT_ERROR
+
+
+def _main_reporting_failures(arguments: argparse.Namespace) -> int:
+    """Exit code 1 means refused, so a failure of the tool itself must not end with it, as an uncaught exception does."""
+    try:
+        return _main(arguments)
+    except RecursionError:
+        print("error: the code is nested too deeply for riktig-py to analyze.", file=sys.stderr)
+        return EXIT_ERROR
+    except Exception as error:
+        print(f"error: riktig-py failed unexpectedly: {type(error).__name__}: {error}", file=sys.stderr)
+        return EXIT_ERROR
+
+
+def _main(arguments: argparse.Namespace) -> int:
     if arguments.command == "batch":
         return _main_batch(arguments)
     if arguments.command == "skill":
@@ -187,7 +235,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     new_texts.update(workspace.apply_edits(result.edits))
     original_texts = {path: original.files[path].text for path in new_texts if path in original.files}
     if arguments.apply:
-        workspace.write_texts(new_texts)
+        if not _write(workspace, new_texts):
+            return EXIT_ERROR
         if not arguments.json:
             print(f"applied changes to {len(new_texts)} file(s)")
     elif not arguments.json:
