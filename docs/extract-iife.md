@@ -69,6 +69,9 @@ So a variable that the statements assign is also returned when nothing reads it 
 
 - constants, strings, numbers, classes, and modules, functions whose defaults and variables of enclosing functions are such values, and the results of operators, unless a class of the workspace defines the operator to give something else;
 - containers, exceptions, slices, and objects of workspace classes without `__del__`, that hold only such values;
+  a class has `__del__` when it or a base defines it in its body, and every class of the workspace may have it when code gives one `__del__` in another way: by assignment, `setattr`, `type()`, or a name or key that is computed;
+  a class with a decorator of the workspace, or a base of Python that has `__del__` (derived from the running Python) while the class overrides any method, as a subclass of `io.StringIO` that overrides `close`, is not proven;
+  an object of a class of Python with `__del__` is not proven either, except `io.StringIO` and `io.BytesIO`, whose `__del__` only frees memory;
 - the results of workspace functions that give only such values, and of builtins, methods, and standard-library functions that are known to;
 - values that another variable, an attribute, or a container still holds;
 - what a `with` statement binds, because it cleans up at its own end, unless it is an object of a workspace class with `__del__`.

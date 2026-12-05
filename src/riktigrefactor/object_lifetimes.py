@@ -11,13 +11,15 @@ A function holds its defaults and the variables around it, and most other object
 import ast
 import collections
 import datetime
+import functools
+import io
 import pathlib
 import re
 import unittest
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from riktigrefactor.class_namespaces import origin_of_expression
+from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_looked_up import METHODS_LOGGING_AN_ARGUMENT
 from riktigrefactor.objects_given_to_libraries import definitions_at_the_top_of_any_module, parameters_that_may_get
@@ -52,9 +54,12 @@ _OBJECTS_THAT_CLEAN_UP = {
     "tempfile.SpooledTemporaryFile": "a temporary file",
     "tempfile.TemporaryDirectory": "a temporary directory",
     "tempfile.TemporaryFile": "a temporary file",
+    "tokenize.open": "a file",
     "urllib.request.urlopen": "a connection",
     "zipfile": "a file",
 }
+_CLASSES_WHOSE_FINALIZER_ONLY_FREES_MEMORY = (io.BytesIO, io.StringIO)
+"""Their `__del__`, of `IOBase`, calls `close`, which only frees the buffer when a subclass does not override it."""
 _METHODS_GIVING_AN_OBJECT_THAT_CLEANS_UP = {"getbuffer": "a view of a buffer", "makefile": "a file", "open": "a file"}
 _CALLEES_WITH_A_PLAIN_RESULT = set(
     """
@@ -790,6 +795,8 @@ class ObjectLifetimes:
                 return Noticeable(_OBJECTS_THAT_CLEAN_UP[what])
             if not _of_path(origin, _CALLEES_WITH_A_PLAIN_RESULT):
                 return unknown
+            if is_class_whose_objects_do_something_when_freed(origin):
+                return Noticeable(f"a {origin.module}.{origin.name}, which has __del__")
             made = [
                 self.value(file, argument.body) if isinstance(argument, ast.Lambda) else self._result_of_definition(f, d)
                 for argument in arguments
@@ -909,7 +916,7 @@ class ObjectLifetimes:
         finally:
             self.variables_have_ended = had_ended
 
-    def _decorated(self, file: SourceFile, function: ast.FunctionDef | ast.AsyncFunctionDef) -> Noticeable | None:
+    def _decorated(self, file: SourceFile, function: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> Noticeable | None:
         for decorator in function.decorator_list:
             origin = origin_of_expression(self.context, file, decorator.func if isinstance(decorator, ast.Call) else decorator)
             is_plain = origin is not None and (
@@ -937,11 +944,22 @@ class ObjectLifetimes:
 
     def _new_object(self, file: SourceFile, class_node: ast.ClassDef) -> Noticeable | None:
         """An object of the class, which holds what its methods assign to `self.name`."""
-        names = {s.name for s in class_node.body if isinstance(s, _FUNCTION_NODES)}
+        names = _names_bound_in_the_body_of(class_node)
         if "__del__" in names:
             return Noticeable(f"a {class_node.name}, which has __del__")
         if "__new__" in names or class_node.keywords:
             return Noticeable(f"a {class_node.name}", False)
+        elsewhere = self._finalizer_may_be_set_by()
+        if elsewhere is not None:
+            return Noticeable(f"a {class_node.name}, whose class may get __del__ from {elsewhere}")
+        decorated = self._decorated(file, class_node)
+        if decorated is not None:
+            return decorated
+        finalized_base = self._standard_base_with_a_finalizer(file, class_node, set())
+        if finalized_base is not None and any(isinstance(s, _FUNCTION_NODES) for s in class_node.body):
+            return Noticeable(
+                f"a {class_node.name}, whose base {finalized_base} has __del__, which may call the methods it overrides"
+            )
         for base in class_node.bases:
             definitions = self._definitions(file, base)
             origin = origin_of_expression(self.context, file, base.value if isinstance(base, ast.Subscript) else base)
@@ -960,6 +978,34 @@ class ObjectLifetimes:
             ]
         )
 
+    def _finalizer_may_be_set_by(self) -> str | None:
+        """Code of the workspace that may give a class `__del__` other than by `def` in its body: by assignment, `setattr`,
+        `type()`, or a name or key that is computed."""
+        if not hasattr(self, "_finalizer_setter"):
+            self._finalizer_setter = next(
+                (f"{_text(node)} in {file.path}" for file in self.context.workspace.files.values()
+                 for node in ast.walk(file.tree) if _may_set_a_finalizer(node)),
+                None,
+            )  # fmt: skip
+        return self._finalizer_setter
+
+    def _standard_base_with_a_finalizer(self, file: SourceFile, class_node: ast.ClassDef, seen: set[int]) -> str | None:
+        """A class of Python among the bases, also through classes of the workspace, that has `__del__`."""
+        seen.add(id(class_node))
+        for base in class_node.bases:
+            base = base.value if isinstance(base, ast.Subscript) else base
+            origin = origin_of_expression(self.context, file, base)
+            is_plain = origin is not None and origin.kind is SymbolKind.EXTERNAL and _of_path(origin, _CALLEES_WITH_A_PLAIN_RESULT)
+            if origin is not None and (origin.kind is SymbolKind.BUILTIN or is_plain):
+                if class_has_a_finalizer(origin):
+                    return origin.name if origin.kind is SymbolKind.BUILTIN else f"{origin.module}.{origin.name}"
+            for base_file, definition in self._definitions(file, base):
+                if isinstance(definition, ast.ClassDef) and id(definition) not in seen:
+                    found = self._standard_base_with_a_finalizer(base_file, definition, seen)
+                    if found is not None:
+                        return found
+        return None
+
     def _put_into_self_by(self, file: SourceFile, node: ast.AST) -> Noticeable | None:
         if isinstance(node, ast.keyword) and node.arg == "default_factory":  # of a field of a dataclass
             return self._result_of_callee(file, node.value, None)
@@ -971,6 +1017,59 @@ class ObjectLifetimes:
             if _is_reached_from_self(node.func.value):
                 return self._any(file, [*node.args, *(keyword.value for keyword in node.keywords)])
         return None
+
+
+def _names_bound_in_the_body_of(class_node: ast.ClassDef) -> set[str]:
+    names = set()
+    for node in _nodes_of_its_scope(class_node):
+        if isinstance(node, (*_FUNCTION_NODES, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+            names.add(node.id)
+        elif isinstance(node, ast.alias):
+            names.add(node.asname or node.name.partition(".")[0])
+    return names
+
+
+def _may_set_a_finalizer(node: ast.AST) -> bool:
+    """`__del__` spelled anywhere but in `def __del__`, which counts for its own class, and the calls and subscripts that
+    can set an attribute or a name of a class body by a name that is computed."""
+    if isinstance(node, ast.Constant):
+        return node.value == "__del__"
+    if isinstance(node, ast.Attribute):
+        return node.attr == "__del__" and not isinstance(node.ctx, ast.Load)
+    if isinstance(node, ast.Name):
+        return node.id == "__del__" and not isinstance(node.ctx, ast.Load)
+    if isinstance(node, ast.alias):
+        return node.asname == "__del__"
+    if isinstance(node, ast.Subscript) and not isinstance(node.ctx, ast.Load):
+        return isinstance(node.value, ast.Call) and _text(node.value.func) in ("locals", "vars") and not _is_text(node.slice)
+    if not isinstance(node, ast.Call):
+        return False
+    callee = _text(node.func).rpartition(".")[2]
+    if callee in ("setattr", "__setattr__"):
+        return len(node.args) < 2 or not _is_text(node.args[1 if callee == "setattr" else -2])
+    if callee in ("type", "new_class", "make_dataclass") and len(node.args) + len(node.keywords) > 1:
+        namespace = node.args[2] if len(node.args) > 2 else None
+        return not (isinstance(namespace, ast.Dict) and all(key is not None and _is_text(key) for key in namespace.keys))
+    return False
+
+
+def _is_text(node: ast.AST) -> bool:
+    return isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
+@functools.cache
+def class_has_a_finalizer(origin: Symbol) -> bool:
+    """Whether the class of Python that the symbol names has `__del__`, as the running Python has it."""
+    found = standard_object(origin)
+    return isinstance(found, type) and any("__del__" in vars(kind) for kind in found.__mro__ if kind is not object)
+
+
+def is_class_whose_objects_do_something_when_freed(origin: Symbol) -> bool:
+    """A class of Python with `__del__`, other than those whose `__del__` only frees memory when nothing overrides their
+    methods."""
+    return class_has_a_finalizer(origin) and standard_object(origin) not in _CLASSES_WHOSE_FINALIZER_ONLY_FREES_MEMORY
 
 
 def _names_of_special_methods(operation: str) -> set[str]:

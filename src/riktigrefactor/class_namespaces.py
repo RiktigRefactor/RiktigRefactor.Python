@@ -82,7 +82,7 @@ def _is_plain_base(context: AnalyzedWorkspace, file: SourceFile, base: ast.expr,
     definition = _definition_of(context, origin)
     if definition is not None:
         return _has_plain_namespace(context, *definition, seen)
-    found = _standard_object(origin)
+    found = standard_object(origin)
     return isinstance(found, type) and _is_plain_standard_metaclass(type(found))
 
 
@@ -92,7 +92,7 @@ def _is_plain_metaclass(context: AnalyzedWorkspace, file: SourceFile, node: ast.
         return False
     definition = _definition_of(context, origin)
     if definition is None:
-        found = _standard_object(origin)
+        found = standard_object(origin)
         return isinstance(found, type) and issubclass(found, type) and _is_plain_standard_metaclass(found)
     metaclass_file, metaclass = definition
     if id(metaclass) in seen:
@@ -134,7 +134,7 @@ def _definition_of(context: AnalyzedWorkspace, origin: Symbol) -> tuple[SourceFi
     return context.file(bindings[0].file), bindings[0].node
 
 
-def _standard_object(origin: Symbol) -> object | None:
+def standard_object(origin: Symbol) -> object | None:
     """The builtin, or the object of the standard library, that the symbol names."""
     module = "builtins" if origin.kind is SymbolKind.BUILTIN else origin.module
     if origin.kind not in (SymbolKind.BUILTIN, SymbolKind.EXTERNAL) or not origin.name:
