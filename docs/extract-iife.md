@@ -80,6 +80,10 @@ They are also refused when they assign a variable whose old value is not proven 
 Python frees the old value at the assignment, but the caller's variable would keep it until the generated function returns.
 That is so for a variable that each iteration of a loop assigns again, such as `response = client.get(url)` in a loop, when the selection does more after the assignment.
 
+An exception that leaves the generated function keeps its parameters until the exception is handled.
+So the selection is refused when it is in the body of a `try`, an `except` or `finally` clause assigns or deletes a variable that the selection reads, and that variable visibly holds an object that cleans up.
+The same applies to assignments after the `try`, when an `except` clause binds the exception, which the function could keep.
+
 What is left is a [limitation](limitations.md#what-a-program-can-observe-about-itself).
 
 ## Why behavior is preserved

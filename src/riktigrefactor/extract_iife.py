@@ -1428,6 +1428,7 @@ class Extraction:
             plan.parameters.append(symbol)
         self.check_parameters_capture_nothing(plan.parameters)
         self.check_enclosing_variables_cannot_change(plan.parameters)
+        self.check_traceback_keeps_no_resource(plan.parameters)
         if module_level:
             plan.returned.sort(key=lambda s: self.writes[s])
         else:
@@ -1498,6 +1499,52 @@ class Extraction:
                 )
 
     # ---- what the selection can do while it runs ----
+
+    def check_traceback_keeps_no_resource(self, parameters: list[Symbol]) -> None:
+        """An exception keeps the frame of the generated function, and so its parameters, while the function handles it.
+
+        When the function then assigns or deletes such a variable, the parameter still holds the old value.
+        """
+        handlers: list[ast.AST] = []
+        can_outlive = False
+        for node in ast.walk(self.scope.node):
+            if not isinstance(node, (ast.Try, ast.TryStar, ast.With, ast.AsyncWith)) or not any(
+                self.file.start_offset(s) < self.end and self.start < self.file.end_offset(s) for s in node.body
+            ):
+                continue
+            if isinstance(node, (ast.With, ast.AsyncWith)):
+                can_outlive = can_outlive or self.workspace_defines_a_context_manager()
+            else:
+                handlers += [*node.handlers, *node.finalbody]
+                can_outlive = can_outlive or any(handler.name is not None for handler in node.handlers)
+        if not handlers and not can_outlive:
+            return
+        for symbol in parameters:
+            changes = [
+                o.start_offset
+                for o in self.bindings.occurrences_of(symbol)
+                if o.role is not OccurrenceRole.READ and not self.inside(o.start_offset)
+            ]
+            is_changed = any(
+                (can_outlive and (offset > self.end or self.in_enclosing_loop(offset)))
+                or any(self.file.start_offset(h) <= offset < self.file.end_offset(h) for h in handlers)
+                for offset in changes
+            )
+            held = self.held_before(symbol) if is_changed else None
+            if held is not None and held.is_known:
+                raise self.refuse(
+                    Codes.RESOURCE_FREED_EARLIER,
+                    f"{self.spelling(symbol)} may hold {held.what}, and an exception from the generated function would keep "
+                    "that until it is handled, although the function assigns or deletes the variable there.",
+                )
+
+    def workspace_defines_a_context_manager(self) -> bool:
+        """Its `__exit__` gets the traceback, and can keep it."""
+        return any(
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in ("__exit__", "__aexit__")
+            for file in self.context.workspace.files.values()
+            for node in ast.walk(file.tree)
+        )
 
     def check_enclosing_variables_cannot_change(self, parameters: list[Symbol]) -> None:
         """A variable that an enclosing function can assign while the selection runs must be copied as it is read.
