@@ -47,3 +47,5 @@ That model sees the specification and the tool, but not the source, the tests, o
 | 2026-12-04 | about 1950 by hand and 7200 enumerated | 9 ways to change behavior, in all three refactorings. Each has a case above. |
 | 2026-12-04 | 851 | 6 ways to change behavior: 4 in Rename, 2 in Extract IIFE, none in Move static member. Each has a case above. |
 | 2026-12-04 | about 980 | 9 ways to change behavior: 8 in Rename, of which 1 also in Move static member, and 1 about finalizers in Extract IIFE. Each has a case above. |
+| 2026-12-05 | about 480, of a pass by Fable that was interrupted | 3 kinds of behavior change: mapping patterns that call `get`, `isinstance` and class patterns that check the names of members, and containers filled through aliases. Each has cases above. |
+| 2026-12-05 | 535, by Sonnet instead of Fable | No behavior change inside the refactorings. 3 problems around them: `--apply` was not all or nothing, links to directories gave modules another name, and crashes exited like refusals. Each is fixed, with tests. |
