@@ -6,14 +6,18 @@ tables, and read the difference: a name that is looked up can no longer be renam
 
 import asyncio
 import collections
+import collections.abc
 import contextlib
 import functools
 import importlib
 import io
+import json
 import logging
 import os
 import queue
 import re
+import subprocess
+import sys
 import typing
 import unittest
 import unittest.mock
@@ -36,6 +40,8 @@ from derived_lookups import (
 
 from riktigrefactor import names_looked_up
 from riktigrefactor.names_looked_up import (
+    NAMES_A_MAPPING_PATTERN_LOOKS_UP,
+    NAMES_CHECKED_BY_TYPES,
     NAMES_LOOKED_UP_BY_CALLS,
     NAMES_LOOKED_UP_BY_METHODS,
     NAMES_THE_LANGUAGE_LOOKS_UP,
@@ -210,6 +216,24 @@ _SYNTAX = [
     "i = g()\nnext(i)\ni.send(1)",
     "i = g()\nnext(i)\ni.throw(ValueError)",
     "i = g()\nnext(i)\ni.close()",
+    "async def h():\n    async with x: pass\nh().send(None)",
+    "async def h():\n    async for _ in x: pass\nh().send(None)",
+    "async def h(): await x\nh().send(None)",
+    "async def h(): return [a async for a in x]\nh().send(None)",
+    "try: raise x\nexcept Exception: pass",
+    "raise ValueError from x",
+    "try: pass\nexcept x: pass\ntry: raise ValueError\nexcept x: pass",
+    "try: raise ExceptionGroup('', [ValueError()])\nexcept* x: pass",
+    "class C(x): pass",
+    "class C(metaclass=x): pass",
+    "@x\ndef h(): pass",
+    "x[0], x[1:] = 1, [2]",
+    "del x[0]",
+    "x += 1",
+    "-x, x + 1, 1 - x, x @ x, x ** 2",
+    "isinstance(1, x), issubclass(int, x)",
+    "type T = x",
+    "assert not x, x",
 ]
 
 
@@ -275,6 +299,44 @@ def test_base_classes_look_up_nothing_on_what_a_subclass_keeps(path: str) -> Non
         result = unittest.TextTestRunner(stream=io.StringIO()).run(unittest.defaultTestLoader.loadTestsFromTestCase(Tests))
         assert result.testsRun == 2
     assert {name for name in looked_up if not is_special(name)} <= NAMES_THE_LANGUAGE_LOOKS_UP
+
+
+def test_abstract_classes_and_protocols_look_for_only_the_names_in_the_table() -> None:
+    script = Path(__file__).with_name("derived_type_checks.py")
+    output = subprocess.run([sys.executable, "-I", str(script)], capture_output=True, text=True, check=True).stdout
+    derived = json.loads(output)
+    missing = {
+        kind: names for kind, names in derived["names"].items()
+        if not set(names) <= set(NAMES_CHECKED_BY_TYPES.get(kind, "").split())
+    }  # fmt: skip
+    assert missing == {}, "NAMES_CHECKED_BY_TYPES does not have these"
+    assert derived["names"]["AsyncGenerator"] == ["aclose", "asend", "athrow"]
+    assert set(derived["metaclasses"]) <= _METACLASSES_THAT_ANSWER_ISINSTANCE
+
+
+_METACLASSES_THAT_ANSWER_ISINSTANCE = {
+    "_py_abc.ABCMeta", "abc.ABCMeta", "builtins.type", "collections.abc._DeprecateByteStringMeta", "types.UnionType", "types.GenericAlias",
+    "typing._AnyMeta", "typing._BaseGenericAlias", "typing._CallableGenericAlias", "typing._DeprecatedGenericAlias", "typing._SpecialForm", "typing._GenericAlias", "typing._ProtocolMeta",
+    "typing._SpecialGenericAlias", "typing._TypedDictMeta", "typing._UnionGenericAlias", "typing._UnionGenericAliasMeta",
+}  # fmt: skip
+"""ABCMeta asks `__subclasshook__`, _ProtocolMeta looks for the members, and the others look for none."""
+
+
+@pytest.mark.parametrize("pattern", ["{'a': 1}", "{'a': 1, **rest}", "[1, *_]", "{}", "int()", "str(a)", "{'a': [x]} | [x]"])
+@pytest.mark.parametrize("kind", [None, collections.abc.Mapping, collections.abc.MutableMapping, collections.abc.Sequence])
+def test_patterns_look_up_only_the_names_in_the_table(pattern: str, kind: type | None) -> None:
+    class Registered(Recorder):
+        pass
+
+    if kind is not None:
+        kind.register(Registered)
+    names: set[str] = set()
+    with contextlib.suppress(Exception):
+        exec(f"match subject:\n    case {pattern}: pass", {"subject": Registered(names)})
+    names = {name for name in names if not is_special(name)}
+    assert names <= NAMES_THE_LANGUAGE_LOOKS_UP | NAMES_A_MAPPING_PATTERN_LOOKS_UP
+    if pattern == "{'a': 1}" and kind is not None and issubclass(kind, collections.abc.Mapping):
+        assert names == {"get"}
 
 
 def test_computed_names_are_those_that_the_derivation_takes_them_for() -> None:

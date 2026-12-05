@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "T"
+  },
+  "refuse": "member-not-movable",
+  "spec": [
+    "Python §8.6.4.8 Mapping Patterns"
+  ],
+  "naiveShouldFail": true
+}

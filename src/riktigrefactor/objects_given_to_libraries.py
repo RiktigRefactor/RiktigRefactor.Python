@@ -8,6 +8,7 @@ An attribute is followed by its name alone, on any object.
 """
 
 import ast
+import sys
 from collections import defaultdict
 from collections.abc import Iterator
 
@@ -189,6 +190,8 @@ class _Search:
         elif isinstance(parent, ast.Match):
             for case in parent.cases:
                 for pattern in ast.walk(case.pattern):
+                    if isinstance(pattern, ast.MatchClass) and self.is_of_another_package(file, pattern.cls):
+                        raise self.found(file, pattern, f"{_text(pattern.cls)}, which may look at the members of the object,")
                     for occurrence in self.bindings.module_of_file(file.path).occurrences_of_node(pattern):
                         if occurrence.role is OccurrenceRole.MATCH_CAPTURE:
                             self.follow_symbol(occurrence.symbol)
@@ -262,6 +265,8 @@ class _Search:
                 self.follow_container(file, call.args[0])
                 if isinstance(call.args[1], ast.Constant):
                     self.follow_attribute(str(call.args[1].value))
+            if origin.name in ("isinstance", "issubclass") and any(self.is_of_another_package(file, n) for n in ast.walk(call.args[-1])):
+                raise self.found(file, call, f"{_text(call.args[-1])}, which may look at the members of the object,")
             if origin.name in _BUILTINS_GIVING_BACK_AN_ARGUMENT_OR_ITS_ITEMS:
                 self.follow(file, call)
         elif origin is not None and origin.kind is SymbolKind.EXTERNAL and not call_may_look_up(_path_of(origin), self.names):
@@ -282,6 +287,11 @@ class _Search:
             return
         if calls_an_argument and any(self.is_outside(file, other) for other in others):
             raise self.found(file, call, f"a function that {_text(callee)} calls, which is not from the workspace,")
+
+    def is_of_another_package(self, file: SourceFile, node: ast.AST) -> bool:
+        """Not of the standard library, whose types that look for members are known (see names_checked_by_types.py)."""
+        origin = origin_of_expression(self.context, file, node) if isinstance(node, (ast.Name, ast.Attribute)) else None
+        return origin is not None and origin.kind is SymbolKind.EXTERNAL and origin.module.partition(".")[0] not in sys.stdlib_module_names
 
     def is_method_of_a_library(self, file: SourceFile, callee: ast.Attribute) -> bool:
         if isinstance(callee.value, ast.Call) and _text(callee.value.func) == "super":

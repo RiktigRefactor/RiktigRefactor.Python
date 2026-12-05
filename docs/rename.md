@@ -82,6 +82,7 @@ With the cursor on `self.name` in a method, the attribute is renamed when the wo
 - the class has no base other than `object`, no class keyword or decorator, defines neither the old nor the new name nor `__slots__` or an attribute hook in its body, and is used only by calling it (and importing it), so it has no subclasses;
 - no attribute has the new name, and no class pattern matches either name;
 - where the workspace uses `runtime_checkable`, no class with a base declares either name, since `isinstance` with a protocol looks for the attribute by name;
+- the workspace does not mention an abstract class or protocol of the standard library that looks for either name, such as `Traversable` for `name` ([a table](../src/riktigrefactor/names_looked_up.py) lists them), and has no mapping pattern, which calls `get`, where it may register a class as a mapping;
 - [no library visibly gets the class or an object of it](move-static-member.md#objects-that-a-library-gets), as in `logger.addHandler(self)`, since it can look for any attribute by name;
 - neither name is one that Python itself looks up on any object, such as `keys` for `**x`.
 
@@ -157,6 +158,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - A name of a file whose module name is that of a built-in or frozen module of Python, such as `time.py`, when the workspace imports that module: Python finds its own first (`module-may-have-another-name`).
 - A module-level name that a file imports from two modules in the same block, `from a import f` and then `from b import f`, since renaming one would rename the other (`not-renameable`).
 - A module-level name, or a keyword with the parameter's name, on an object that is not known, where the workspace makes modules from files with `importlib.util.module_from_spec`, `exec_module`, `pydoc.importfile`, or similar functions (`dynamic-access-possible`, `parameter-keyword-use-possible`).
+- A module-level name that such a type or a runtime-checkable protocol looks for, where the module is used as a value, as in `isinstance(lib, Plugin)` (`dynamic-access-possible`).
 - A global of a package's `__init__` that has the name of a submodule of the package, before or after the rename (`binding-would-change`).
 - A keyword argument whose callee cannot be determined (`keyword-callee-unknown`), and parameters that may be passed by keyword (`parameter-keyword-use-possible`).
 - An `__all__` that is built in some other way (`dunder-all-not-analyzable`).

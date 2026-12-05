@@ -97,6 +97,9 @@ Some functions of the standard library, such as those of `collections`, `functoo
 The same holds for the methods of containers and loggers, and for the `assert` methods of a test.
 A test class may keep the objects in its attributes.
 Names that Python itself looks up, such as `keys` for `**x` and `write` for `print(file=x)`, are refused on every object.
+So are names that a type looks for in `isinstance`, `issubclass`, or a class pattern, where the workspace mentions that type: `aclose` for `AsyncGenerator`, `name` for `Traversable`, and the members of its own runtime-checkable protocols.
+`get` is refused where the workspace has a mapping pattern, which calls it, and may register a class as a mapping.
+An object that `isinstance` or a class pattern compares with a type of another package counts as given to a library.
 The tests derive the table from the source of the standard library and from running the calls, so a new version of Python that looks up more makes them fail.
 
 `allowOpenClass` lifts this refusal and no other.

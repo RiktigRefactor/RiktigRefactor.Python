@@ -12,6 +12,28 @@ NAMES_THE_LANGUAGE_LOOKS_UP = frozenset(
 """What the syntax, the builtins, and the methods of builtin types look up: those of mappings in `**x`, `{**x}`, and
 `dict(x)`, of generators in `yield from x`, and of files in `print(file=x)` and for `sys.stdout`."""
 
+NAMES_A_MAPPING_PATTERN_LOOKS_UP = frozenset({"get"})
+"""On an object of a class that is registered as a mapping, as in `Mapping.register(Settings)`; beside `keys`."""
+
+NAMES_CHECKED_BY_TYPES: dict[str, str] = {
+    "AsyncGenerator": "aclose asend athrow",
+    "Coroutine": "close send throw",
+    "ErrorStream": "flush write writelines",
+    "Generator": "close send throw",
+    "InputStream": "read readline readlines",
+    "PackageMetadata": "get get_all json",
+    "PathInfo": "exists is_dir is_file is_symlink",
+    "Reader": "read",
+    "SimplePath": "exists joinpath parent read_bytes read_text",
+    "Traversable": "is_dir is_file iterdir joinpath name open read_bytes read_text",
+    "Writer": "write",
+    "_PathParser": "altsep normcase sep split splitext",
+    "_Readable": "read",
+}
+"""What `isinstance`, `issubclass`, and class patterns with the abstract classes and protocols of the standard library look for.
+
+A protocol that is not runtime-checkable is included, because a runtime-checkable one can inherit its members."""
+
 ANY_NAME = "*"
 """Stands for a call that can look up names that are not known."""
 
@@ -106,7 +128,7 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "pprint.pformat": "append pformat",
     "pprint.pp": "append pprint",
     "pprint.pprint": "append pprint",
-    "pytest.approx": "",
+    "pytest.approx": "items",
     "pytest.fixture": "",
     "pytest.mark": "",
     "pytest.param": "",

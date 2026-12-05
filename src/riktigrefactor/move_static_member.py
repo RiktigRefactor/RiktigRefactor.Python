@@ -35,6 +35,7 @@ from riktigrefactor.move_static_member_allow_list import (
 from riktigrefactor.move_to_module import files_imported_by, is_docstring, path_of_new_module
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.names_in_strings import find_strings_naming_globals
+from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.names_looked_up import NAMES_THE_LANGUAGE_LOOKS_UP
 from riktigrefactor.names_of_test_frameworks import is_found_in_a_class, uses_a_test_framework
 from riktigrefactor.names_set_from_outside import star_import_that_may_bind, why_global_may_be_set_from_outside
@@ -306,6 +307,9 @@ class _Move:
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
                 "has a name that Python looks up on files, generators, and mappings, as in print(file=...)",
             )
+        looking = type_or_pattern_looking_for(self.context, {name})
+        if looking is not None:
+            raise refuse(MoveStaticMemberCodes.MEMBER_NOT_MOVABLE, f"may be looked for by {looking[0]}", looking[1])
         occurrences = self.context.bindings.occurrences_of(member_symbol)
         if (
             sum(1 for s in source_class.body if _is_member_named(s, name)) != 1

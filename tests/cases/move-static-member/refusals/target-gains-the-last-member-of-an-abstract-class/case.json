@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "T"
+  },
+  "refuse": "member-not-movable",
+  "spec": [
+    "Python §3.3.4 Customizing instance and subclass checks"
+  ],
+  "naiveShouldFail": true
+}

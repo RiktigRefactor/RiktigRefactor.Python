@@ -5,6 +5,7 @@ import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
+from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.protocol import DynamicAccess, Location
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, ScopeKind, Symbol, SymbolKind, WorkspaceBindings
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -158,6 +159,7 @@ def find_module_objects_used_as_values(
     if not any(_is_spelled_outside_the_binding_model_and_dunder_all(context, name) for name in sorted(names)):
         return
     yield from _star_imports_binding_one_of(context, modules)
+    is_checked_by_a_type = type_or_pattern_looking_for(context, names) is not None
     for occurrence in context.bindings.occurrences:
         origins = context.bindings.possible_origins_of(occurrence.symbol)
         module = next((origin.module for origin in origins if _is_module_or_its_package(origin, modules)), None)
@@ -169,7 +171,10 @@ def find_module_objects_used_as_values(
             if (
                 module is not None
                 and not is_base_of_attribute
-                and not _is_first_argument_of_a_builtin(context, file, occurrence.node, parent)
+                and (
+                    not _is_first_argument_of_a_builtin(context, file, occurrence.node, parent)
+                    or (is_checked_by_a_type and getattr(parent.func, "id", "") == "isinstance")  # type: ignore[union-attr]
+                )
             ):
                 yield f"the module {module} used as a value in {file.path}", location
         elif occurrence.role is OccurrenceRole.IMPORT_BINDING:
@@ -573,6 +578,9 @@ def find_uses_of_the_spelling_outside_the_binding_model(
 
     Attributes that the binding model resolves to a module's member are not included.
     """
+    looking = type_or_pattern_looking_for(context, {name})
+    if looking is not None:
+        yield looking
     meanings = context.bindings.meanings
     for occurrence in context.bindings.occurrences:
         if occurrence.source_name != name or isinstance(occurrence.node, ast.Name):

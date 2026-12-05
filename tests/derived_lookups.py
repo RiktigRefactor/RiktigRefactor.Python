@@ -9,6 +9,7 @@ Two independent ways, whose results are joined:
 import ast
 import builtins
 import collections
+import collections.abc
 import contextlib
 import functools
 import importlib
@@ -781,9 +782,21 @@ _A_STRING = "a_string"
 """A name that a function gets from its caller is written in the program, where it is looked for."""
 
 
-def _argument_lists(names: set[str], denied: frozenset[str]) -> list[list[object]]:
+class RecorderOfMapping(Recorder):
+    """A library may ask with isinstance, and then use the names that the type promises."""
+
+
+class RecorderOfSequence(Recorder):
+    """As RecorderOfMapping."""
+
+
+collections.abc.MutableMapping.register(RecorderOfMapping)
+collections.abc.MutableSequence.register(RecorderOfSequence)
+
+
+def _argument_lists(names: set[str], denied: frozenset[str], kind: type[Recorder]) -> list[list[object]]:
     def new() -> Recorder:
-        return Recorder(names, 0, denied)
+        return kind(names, 0, denied)
 
     def pool() -> list[object]:
         return [new(), [new()], {"a": new()}, 1, _A_STRING, abs, b"ab", None, iter([new(), new()])]
@@ -815,7 +828,8 @@ def record(function: Callable) -> set[str]:
 
 def _record(function: Callable, denied: frozenset[str]) -> set[str]:
     names: set[str] = set()
-    for arguments in _argument_lists(names, denied):
+    kinds = [Recorder] if denied else [Recorder, RecorderOfMapping, RecorderOfSequence]
+    for arguments in [arguments for kind in kinds for arguments in _argument_lists(names, denied, kind)]:
         try:
             with _no_output():
                 result = function(*arguments)
