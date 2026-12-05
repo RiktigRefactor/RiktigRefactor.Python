@@ -780,8 +780,12 @@ class ObjectLifetimes:
             return self._element_of_result(file, node)
         if isinstance(node, (ast.Await, ast.YieldFrom)):
             return self.value(file, node)
-        if self.holders_may_let_go and not isinstance(node, (ast.Constant, ast.JoinedStr)):
-            return Noticeable(f"an element of {_text(node)}, which may have let it go", False)
+        if self.holders_may_let_go:
+            if isinstance(node, ast.Subscript) and not isinstance(node.value, (ast.Name, ast.Attribute, ast.Subscript)):
+                return self.element(file, node.value)  # a slice of what was just made
+            if isinstance(node, (ast.Attribute, ast.Subscript)):
+                return Noticeable(f"an element of {_text(node)}, which may have let it go", False)
+            return self.value(file, node)  # the elements are part of a value made here
         return None  # an attribute or an element keeps what it holds
 
     def _contents_of_variable(self, file: SourceFile, node: ast.Name) -> Noticeable | None:
