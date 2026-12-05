@@ -256,7 +256,10 @@ This applies to every refactoring that checks for code using a module-level name
 
 - The scope analysis is the tool's own, written from the Language Reference and cross-checked against CPython's `symtable`; it refuses a file where the two disagree.
 - Which scopes annotations are evaluated in depends on the Python version (annotation scopes exist from Python 3.14, unless `from __future__ import annotations` is used), and the tool follows the interpreter that runs it.
-- Imports are resolved from the workspace's paths alone: a module that is importable only because of `sys.path` changes, or an installed package that shadows a workspace module is not seen.
+- Imports are resolved from the workspace's paths alone: an installed package that shadows a workspace module, or a directory outside the workspace that PYTHONPATH names, is not seen.
   A script's own directory is: where two files have one module name below different directories, and a script next to one of them runs an import of that name, Rename and Move static member refuse (`module-may-have-another-name`).
+  So are changes to the import path in the workspace: code that changes `sys.path`, `sys.meta_path` or `sys.path_hooks` in any way but reading it, calls of `site` that add directories, `.pth` files, and any file that names PYTHONPATH, such as a launcher script.
+  Where a module name involved may then mean another file of the workspace, the two refactorings refuse (`module-may-have-another-name`).
+  Only `sys.path.insert` or `sys.path.append` of a directory computed from `__file__` with `os.path` and literals is resolved to that directory; any other change may put any directory of the workspace first.
 - Move static member adds an import of a module only when some file imports, not relatively, from the same import root and package, which shows that the name works.
 - Source files must be UTF-8.

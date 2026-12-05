@@ -30,7 +30,8 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `dynamic_access.py`: finding code that may use a name by its spelling; `names_in_strings.py`: paths and code in strings, and scripts without a suffix; `names_of_test_frameworks.py`: names that unittest and pytest look up.
 - `class_namespaces.py`: whether a class body looks names up in a plain dict, or a metaclass may answer them.
 - `module_window.py`: which code may use a name before the statement that defines it.
-- `imports_of_another_file.py`: imports that mean another file of the workspace when a script runs from its own directory.
+- `imports_of_another_file.py`: imports that mean another file of the workspace when a script runs from its own directory, or after a change to the import path.
+- `import_path_changes.py`: code and files that change `sys.path`, and which other files a module name may then mean.
 - `objects_given_to_libraries.py`: whether the program visibly gives a class, or an object of it, to code outside the workspace.
 - `names_looked_up.py`: the names that Python and the standard library look up on objects that they get.
   `tests/test_names_looked_up.py` derives them from the running Python; when a new version makes it fail, run it with `RIKTIG_WRITE_EXPECTED=1` and read the difference.

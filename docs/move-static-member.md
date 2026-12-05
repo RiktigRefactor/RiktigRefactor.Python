@@ -67,16 +67,17 @@ The option does not lift the other refusals below.
 
 These are always refused:
 
-- `import-cycle`: the target module imports, perhaps indirectly, a file that would gain the import.
+- `import-cycle`: the target module imports, perhaps indirectly, a file that would gain the import, or it imports itself through other modules, so that a new import of it can change which module of the cycle runs first.
 - `re-export-possible`: a star import of the source or target module, or of a file that would gain the import, or `__all__` in either module.
 - A target module that defines `__getattr__`, a lazy import of either module or that binds either class, and a file that names `__lazy_modules__` or `sys.set_lazy_imports`.
 - A new import of a submodule, such as `shop.pricing`, that would bind `pricing` in `shop` where `shop/__init__.py` uses that name for something else, or where a star import of `shop` would then take it.
 - An attribute that can change, where the source module may run both as the script and as an imported module.
-- `module-may-have-another-name`: a file may import either module by another name, or an import may mean either module or another file of the same name, which is next to a script.
+- `module-may-have-another-name`: a file may import either module by another name, or an import may mean either module or another file of the same name, which is next to a script or in a directory that a change to the import path may put first.
 - A use before the target class is defined in the target file.
 - A file that already uses the target class's name for something else, or on whose module other code sets that name or looks for it with `hasattr` and the like.
 - A file where other code may replace the imported source class (`user.Source = fake`, `mock.patch("user.Source")`).
 - A static method that uses a builtin, when a star import or code elsewhere may give the source or the target module a global of that name, as `module.len = fake` and `mock.patch("module.len")` do.
+- A member that uses a builtin, or has an import or a class statement, which look up `__import__` and `__build_class__`, when either module binds `__builtins__` or code may set it there: that module looks up every builtin in what it binds.
 - A static method that uses a name other than a builtin or its own locals, such as a global of the source module.
 - A use through the module, such as `mod.Source.name`.
 

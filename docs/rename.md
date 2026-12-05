@@ -163,6 +163,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
   `f"{qq=}"` is rewritten to `f"qq={zz!r}"` so that its output stays the same.
 - A module-level name that a file may import, or reach through an imported package, by a shorter module name, as pytest allows when a directory above the module is an import root: `from helpers import name` for `tests/helpers.py` (`module-may-have-another-name`).
 - A name of a file whose module name is that of a built-in or frozen module of Python, such as `time.py`, when the workspace imports that module: Python finds its own first (`module-may-have-another-name`).
+- A name reached through a module name that may mean another file of the workspace after a change to the import path: `sys.path.insert(0, "lib")` makes `import helper` find `lib/helper.py` first; see [limitations](limitations.md) for what counts as a change (`module-may-have-another-name`).
 - A module-level name that a file imports from two modules in the same block, `from a import f` and then `from b import f`, since renaming one would rename the other (`not-renameable`).
 - A module-level name, or a keyword with the parameter's name, on an object that is not known, where the workspace makes modules from files with `importlib.util.module_from_spec`, `exec_module`, `pydoc.importfile`, or similar functions (`dynamic-access-possible`, `parameter-keyword-use-possible`).
 - A module-level name that such a type or a runtime-checkable protocol looks for, where the module is used as a value, as in `isinstance(lib, Plugin)` (`dynamic-access-possible`).
