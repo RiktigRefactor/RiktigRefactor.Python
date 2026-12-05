@@ -17,10 +17,10 @@ The tool has these refactorings, and Batch to run any of them together:
 
 | Refactoring | Status |
 |---|:-:|
-| [Rename](docs/rename.md) | 🚧 |
-| [Extract IIFE](docs/extract-iife.md) | 🚧 |
+| [Rename](docs/rename.md) | ✅ |
+| [Extract IIFE](docs/extract-iife.md) | ✅ |
 | [Make method static](docs/make-method-static.md) | ⚪ |
-| [Move static member](docs/move-static-member.md) | 🚧 |
+| [Move static member](docs/move-static-member.md) | ✅ |
 | [Convert to instance method](docs/convert-to-instance-method.md) | ⚪ |
 | [Extract object from arguments](docs/extract-object-from-arguments.md) | ⚪ |
 | [Replace duplicate method (Python: function)](docs/replace-duplicate-function.md) | ⚪ |
@@ -39,6 +39,8 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Move to module](docs/move-to-module.md) | ⚪ |
 
 ✅ available · 🚧 in development · ⚪ experimental: may change behavior · ❌ not yet
+
+The last adversarial pass over the ✅ refactorings found nothing; it was run by Sonnet, a weaker attacker than Fable, so it is weaker evidence (see [docs/hazards.md](docs/hazards.md)).
 
 The ⚪ refactorings run only with [`--experimental`](docs/command-line.md#experimental-refactorings).
 
