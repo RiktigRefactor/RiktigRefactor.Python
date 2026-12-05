@@ -1,0 +1,8 @@
+{
+  "refuse": "deletes-outer-variable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.1 Objects, values and types",
+    "Python §4.2.2 Resolution of names"
+  ]
+}

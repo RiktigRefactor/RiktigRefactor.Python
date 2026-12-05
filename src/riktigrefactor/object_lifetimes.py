@@ -149,8 +149,12 @@ class Noticeable:
 
 
 class ObjectLifetimes:
-    def __init__(self, context: AnalyzedWorkspace) -> None:
+    def __init__(self, context: AnalyzedWorkspace, holders_may_let_go: bool = False) -> None:
         self.context = context
+        self.holders_may_let_go = holders_may_let_go
+        self._attributes_replaced: set[str] | None = None
+        """True for the value that a variable held before code that runs later: by then a container, an object or a
+        global variable that it was read from may have let it go, so the variable may be all that holds it."""
         self.bindings = context.bindings
         self.visited: set[tuple[str, int, bool]] = set()
         self.unnoticeable: set[tuple[str, int, bool]] = set()
@@ -191,10 +195,16 @@ class ObjectLifetimes:
                 node = self.context.parents.of(file, node)
             return self.value(file, node.subject)
         parent = self.context.parents.of(file, node)
+        is_unpacked = False
         while isinstance(parent, (ast.Tuple, ast.List, ast.Starred)):
+            is_unpacked = True
             parent = self.context.parents.of(file, parent)
         if isinstance(parent, (ast.Assign, ast.AnnAssign, ast.NamedExpr, ast.AugAssign)):
-            return None if parent.value is None else self.value(file, parent.value)
+            if parent.value is None:
+                return None
+            if is_unpacked and self.holders_may_let_go and isinstance(parent.value, (ast.Name, ast.Attribute, ast.Subscript)):
+                return self._first([self.value(file, parent.value), self.element(file, parent.value)])
+            return self.value(file, parent.value)
         if isinstance(parent, (ast.For, ast.AsyncFor, ast.comprehension)):
             return self.element(file, parent.iter)
         if isinstance(parent, ast.withitem):
@@ -207,7 +217,8 @@ class ObjectLifetimes:
             return None
         origin = origin_of_expression(self.context, file, manager.func)
         if origin is not None and origin.kind is SymbolKind.EXTERNAL and _of_path(origin, _MANAGERS_GIVING_THE_ARGUMENT):
-            return self._only_known(self._any(file, manager.args))
+            found_in_arguments = self._any(file, manager.args)
+            return found_in_arguments if self.holders_may_let_go else self._only_known(found_in_arguments)
         found = []
         for definition_file, definition in self._definitions(file, manager.func):
             if isinstance(definition, ast.FunctionDef) and definition.decorator_list:
@@ -623,6 +634,8 @@ class ObjectLifetimes:
         if isinstance(node, ast.Name):
             return self._held_by_name(file, node)
         if isinstance(node, ast.Attribute):
+            if self.holders_may_let_go and self._attribute_may_be_replaced(node.attr):
+                return Noticeable(f"the value of the attribute {node.attr}, which the object may have let go", False)
             return self._first([self._held_by_attribute(node.attr), self.value(file, node.value)])
         if isinstance(node, ast.Subscript):
             return self.element(file, node.value)
@@ -680,6 +693,8 @@ class ObjectLifetimes:
     def _held_by_name(self, file: SourceFile, node: ast.Name) -> Noticeable | None:
         """None when the variable keeps the object; otherwise what its bindings give it."""
         [first, *others] = self.bindings.module_of_file(file.path).occurrences_of_node(node) or [None]
+        if self.holders_may_let_go and first is not None and not others and first.symbol.kind is SymbolKind.BINDING and not first.symbol.scope:
+            return self._first(self.held_by_binding(binding) for binding in self.bindings.binding_occurrences_of(first.symbol))
         if first is None or others or first.symbol.kind is not SymbolKind.BINDING or not first.symbol.scope:
             return None
         bindings = self.bindings.binding_occurrences_of(first.symbol)
@@ -708,6 +723,28 @@ class ObjectLifetimes:
         every = [noticeable for noticeable in found if noticeable is not None]
         return min(every, key=lambda noticeable: not noticeable.is_known, default=None)
 
+    def _attribute_read_by_getattr_stays(self, arguments: list[ast.expr]) -> bool:
+        if len(arguments) != 2 or not isinstance(arguments[1], ast.Constant) or not isinstance(arguments[1].value, str):
+            return False
+        return not self._attribute_may_be_replaced(arguments[1].value)
+
+    def _attribute_may_be_replaced(self, name: str) -> bool:
+        """Whether code of the workspace may assign or delete an attribute with the name, or any attribute by a name that
+        is not a literal; then an object may let go of what it held there."""
+        if self._attributes_replaced is None:
+            names: set[str] = set(self.writes_of_attribute)
+            names |= {o.symbol.name for o in self.bindings.occurrences if o.role is OccurrenceRole.ATTRIBUTE_DELETE}
+            for file in self.context.workspace.files.values():
+                for node in ast.walk(file.tree):
+                    if isinstance(node, ast.Attribute) and node.attr == "__dict__" or isinstance(node, ast.Name) and node.id == "vars":
+                        names.add("*")
+                    elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("setattr", "delattr"):
+                        literal = node.args[1] if len(node.args) > 1 else None
+                        is_literal = isinstance(literal, ast.Constant) and isinstance(literal.value, str)
+                        names.add(literal.value if is_literal else "*")
+            self._attributes_replaced = names
+        return name in self._attributes_replaced or "*" in self._attributes_replaced
+
     def _held_by_attribute(self, name: str) -> Noticeable | None:
         """The object keeps it, unless a property makes it, or a method other than `__init__` can replace it."""
         found = [self._result_of_definition(*definition) for definition in self.functions.get(name, []) if definition[1].decorator_list]
@@ -731,6 +768,10 @@ class ObjectLifetimes:
         if isinstance(node, (ast.Starred, ast.NamedExpr)):
             return self.element(file, node.value)
         if isinstance(node, ast.Name):
+            if self.holders_may_let_go:
+                symbols = {o.symbol for o in self.bindings.module_of_file(file.path).occurrences_of_node(node)}
+                uses = [use for symbol in symbols for use in self.bindings.occurrences_of(symbol)]
+                return self._first([self._contents_of_variable(file, node), self.put_into(uses)])
             if self.variables_have_ended:
                 return self.value(file, node)
             values = [self._assigned(binding) for binding in self._bindings_of(file, node)]
@@ -739,7 +780,33 @@ class ObjectLifetimes:
             return self._element_of_result(file, node)
         if isinstance(node, (ast.Await, ast.YieldFrom)):
             return self.value(file, node)
+        if self.holders_may_let_go and not isinstance(node, (ast.Constant, ast.JoinedStr)):
+            return Noticeable(f"an element of {_text(node)}, which may have let it go", False)
         return None  # an attribute or an element keeps what it holds
+
+    def _contents_of_variable(self, file: SourceFile, node: ast.Name) -> Noticeable | None:
+        """What iterating over the values that the variable's bindings give may give."""
+        if self._is_an_enumeration(file, node):
+            return None  # its members, which the class holds
+        bindings = self._bindings_of(file, node)
+        if not bindings:
+            return Noticeable(f"an element of {node.id}", False)
+        found: list[Noticeable | None] = []
+        for binding in bindings:
+            assigned = self._assigned(binding)
+            found.append(self.element(*assigned) if assigned is not None else self.held_by_binding(binding))
+        return self._first(found)
+
+    def _is_an_enumeration(self, file: SourceFile, node: ast.Name) -> bool:
+        """A class of the workspace bound once, with a base of the module `enum` and nothing else that could iterate."""
+        occurrences = self.bindings.module_of_file(file.path).occurrences_of_node(node)
+        bindings = [b for o in occurrences for b in self.bindings.binding_occurrences_of(o.symbol)]
+        if len(bindings) != 1 or not isinstance(bindings[0].node, ast.ClassDef) or bindings[0].node.keywords:
+            return False
+        bases = [origin_of_expression(self.context, self.context.file(bindings[0].file), base) for base in bindings[0].node.bases]
+        return bool(bases) and all(
+            base is not None and base.kind is SymbolKind.EXTERNAL and base.module == "enum" for base in bases
+        )
 
     def _bindings_of(self, file: SourceFile, node: ast.Name) -> list[Occurrence]:
         occurrences = self.bindings.module_of_file(file.path).occurrences_of_node(node)
@@ -880,6 +947,8 @@ class ObjectLifetimes:
             return Noticeable("a file")
         if name == "memoryview":
             return Noticeable("a view of a buffer")
+        if name == "getattr" and self.holders_may_let_go and not self._attribute_read_by_getattr_stays(arguments):
+            return Noticeable("the value of an attribute, which the object may have let go", False)
         if name in _BUILTINS_HOLDING_THE_ARGUMENT:
             return self._any(file, arguments)
         if name in _BUILTINS_HOLDING_THE_ITEMS:

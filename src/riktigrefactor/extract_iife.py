@@ -1141,6 +1141,7 @@ class Extraction:
         """
         self.kept: dict[Symbol, Noticeable] = {}
         self.lifetimes = ObjectLifetimes(self.context)
+        self.old_lifetimes = ObjectLifetimes(self.context, holders_may_let_go=True)
         if self.scope.kind is ScopeKind.MODULE:
             return  # every variable is returned
         for occurrence in self.index.within(self.start, self.end):
@@ -1458,11 +1459,11 @@ class Extraction:
                 can_be_old = is_repeated
             else:
                 can_be_old = binding.start_offset < self.start or self.in_enclosing_loop(binding.start_offset)
-            held = self.lifetimes.held_by_binding(binding) if can_be_old else None
+            held = self.old_lifetimes.held_by_binding(binding) if can_be_old else None
             if held is not None:
                 return held
         uses = [o for o in self.bindings.occurrences_of(symbol) if o.start_offset < self.start or self.in_enclosing_loop(o.start_offset)]
-        return self.lifetimes.put_into(use for use in uses if not self.inside(use.start_offset))
+        return self.old_lifetimes.put_into(use for use in uses if not self.inside(use.start_offset))
 
     def check_bare_annotations(self) -> None:
         """`x: int` makes `x` a local variable of the function, which it must stay when nothing else does that."""
