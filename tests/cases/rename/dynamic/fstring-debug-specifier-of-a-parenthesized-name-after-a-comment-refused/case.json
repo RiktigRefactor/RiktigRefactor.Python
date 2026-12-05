@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "refuse": "string-names-symbol",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §2.4.3 f-strings",
+    "Python §2.1.4 Comments",
+    "Python §2.1.5 Explicit line joining"
+  ]
+}

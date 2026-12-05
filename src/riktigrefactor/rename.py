@@ -934,14 +934,28 @@ def _edits_for_observable_source_text(context: AnalyzedWorkspace, occurrences: l
     return edits
 
 
+def _end_of_closing_parentheses_and_comments(text: str, position: int) -> int:
+    """Where the next token of the field starts: past whitespace, closing parentheses, comments and line continuations,
+    all of which may come between a field's expression and its `=`."""
+    while position < len(text):
+        if text[position].isspace() or text[position] == ")":
+            position += 1
+        elif text[position] == "#":
+            while position < len(text) and text[position] not in "\r\n":
+                position += 1
+        elif text[position] == "\\" and text[position + 1 : position + 2] in ("\r", "\n"):
+            position += 1
+        else:
+            break
+    return position
+
+
 def _debug_field_edits(
     context: AnalyzedWorkspace, file: SourceFile, field_node: ast.FormattedValue, previous: ast.AST | None, in_spec: bool, renamed_inside
 ) -> list[TextEdit]:
     text = file.text
     brace = file.start_offset(field_node)
-    position = file.end_offset(field_node.value)
-    while position < len(text) and (text[position].isspace() or text[position] == ")"):
-        position += 1
+    position = _end_of_closing_parentheses_and_comments(text, file.end_offset(field_node.value))
     if position >= len(text) or text[position] != "=":
         return []  # not a self-documenting field
     equals = position
