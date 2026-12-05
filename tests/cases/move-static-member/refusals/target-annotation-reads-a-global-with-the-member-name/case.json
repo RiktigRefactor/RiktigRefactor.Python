@@ -1,0 +1,11 @@
+{
+  "refuse": "member-name-taken",
+  "options": {
+    "target": "Pricing"
+  },
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "Since Python 3.14, annotations are evaluated when they are read, in the class's scope, so after the move they would mean the member."
+}

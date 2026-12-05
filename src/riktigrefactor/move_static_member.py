@@ -10,7 +10,7 @@ import ast
 import copy
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain, origin_of_expression
@@ -265,6 +265,8 @@ class _Move:
                 "before the target exists.",
             )
         self._check_name_is_free()
+        if target_class is not None:
+            self._check_target_body_does_not_read_the_name(target_class)
         references = self._references(target_class)
         check_dynamic_access(self.context, member_symbol, name)
         self._check_strings_naming_the_classes(target_class)
@@ -657,6 +659,18 @@ class _Move:
                         f"A class pattern matches an attribute named {self.name}.",
                         file.location_of_node(node),
                     )
+
+    def _check_target_body_does_not_read_the_name(self, target_class: ast.ClassDef) -> None:
+        """A name read in the scope of the class may mean the member once the class has it, as in an annotation, which is
+        evaluated when it is read."""
+        for node in _nodes_in_the_scope_of(target_class):
+            if isinstance(node, ast.Name) and node.id == self.name:
+                raise self.refuse(
+                    MoveStaticMemberCodes.MEMBER_NAME_TAKEN,
+                    f"The body of {target_class.name} reads the name {self.name}, which would mean the moved member "
+                    "where it reads it in the scope of the class.",
+                    self.target.location_of_node(node),
+                )
 
     def _references(self, target_class: ast.ClassDef | None) -> list[tuple[SourceFile, ast.Name]]:
         """The `Source` in each `Source.name`; refuses any other use of an attribute with the name."""
@@ -1174,6 +1188,31 @@ def _add_options(command: argparse.ArgumentParser) -> None:
         action="store_true",
         help="move even if a library gets one of the classes or an object of it; this can change behavior",
     )
+
+
+def _nodes_in_the_scope_of(class_node: ast.ClassDef) -> Iterator[ast.AST]:
+    """The nodes of the class body, and of what it evaluates in its scope, such as decorators and defaults, but not the
+    bodies of functions and classes in it, which have scopes of their own."""
+    pending: list[ast.AST] = list(class_node.body)
+    while pending:
+        node = pending.pop()
+        yield node
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            pending.extend(node.args.defaults)
+            pending.extend(default for default in node.args.kw_defaults if default is not None)
+            if not isinstance(node, ast.Lambda):
+                pending.extend(node.decorator_list)
+                pending.extend(argument.annotation for argument in _arguments_of(node.args) if argument.annotation)
+                pending.extend([node.returns] if node.returns else [])
+        elif isinstance(node, ast.ClassDef):
+            pending.extend([*node.decorator_list, *node.bases, *node.keywords])
+        else:
+            pending.extend(ast.iter_child_nodes(node))
+
+
+def _arguments_of(arguments: ast.arguments) -> list[ast.arg]:
+    rest = [argument for argument in (arguments.vararg, arguments.kwarg) if argument is not None]
+    return [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, *rest]
 
 
 DESCRIPTOR = RefactoringDescriptor(

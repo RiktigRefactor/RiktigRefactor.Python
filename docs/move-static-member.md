@@ -133,6 +133,7 @@ In detail:
 - Every use of the name in the workspace is `Source.name`, in any file; `self.name` and `obj.name` are refused, because they might find an instance's or a subclass's attribute.
 - A use is not inside an f-string, is not in a scope that binds the target's name, and is not in a class body whose metaclass may have `__prepare__`.
 - Both classes are closed, as for [Convert to instance method](convert-to-instance-method.md), have no type parameters, and are never deleted, and no other class body binds the name.
+- The target class does not read the name in its own scope: in its body, a decorator, a default, or an annotation, which Python evaluates when it is read.
 - A file gains an import of the target only when some other import, not a relative one, shows that the target's module name works.
 - No file that has either class under its name, or would import the target, has a star import that may bind that name: the module must be in the workspace and have no such global.
 - An attribute's value is a literal, so evaluating it later or in another class changes nothing.
