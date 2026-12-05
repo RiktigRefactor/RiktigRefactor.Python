@@ -42,6 +42,7 @@ from enum import StrEnum
 from typing import Any
 
 from riktigrefactor import name_locations
+from riktigrefactor.module_attributes import attributes_reaching_the_namespace
 from riktigrefactor.name_meanings import ImportedName, NameMeanings, NamesOfFile, StarImport
 from riktigrefactor.names_set_by_spelling import (
     modules_set_by_computed_names,
@@ -1132,7 +1133,12 @@ class _WorkspaceAnalyzer:
         """
         for path, walker in self.walkers.items():
             tree = walker.file.tree
-            attribute_bases = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+            attribute_bases = {
+                id(node.value)
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Attribute)
+                and not (isinstance(node.ctx, ast.Load) and node.attr in attributes_reaching_the_namespace())
+            }
             for node in ast.walk(tree):
                 if isinstance(node, ast.Attribute):
                     self._note_attribute_rebinding(path, node)

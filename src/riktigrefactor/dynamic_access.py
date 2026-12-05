@@ -6,6 +6,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
 from riktigrefactor.frames_of_python import uses_of_frames
+from riktigrefactor.module_attributes import reading_it_lets_the_module_escape
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.protocol import DynamicAccess, Location
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, ScopeKind, Symbol, SymbolKind, WorkspaceBindings
@@ -172,7 +173,11 @@ def find_module_objects_used_as_values(
         location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
         if occurrence.role in (OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ):
             parent = context.parents.of(file, occurrence.node)
-            is_base_of_attribute = isinstance(parent, ast.Attribute) and parent.value is occurrence.node
+            is_base_of_attribute = (
+                isinstance(parent, ast.Attribute)
+                and parent.value is occurrence.node
+                and not _attribute_lets_the_module_escape(context, file, parent)
+            )
             if (
                 module is not None
                 and not is_base_of_attribute
@@ -191,6 +196,15 @@ def find_module_objects_used_as_values(
                     yield f"the module {occurrence.source_name} as an attribute of a class in {file.path}", location
                     continue
                 yield f"{occurrence.source_name} in {file.path}, which is not always the same module,", location
+
+
+def _attribute_lets_the_module_escape(context: AnalyzedWorkspace, file: SourceFile, attribute: ast.Attribute) -> bool:
+    """`lib.__getattribute__`, `lib.__setattr__` and the like hand out the namespace, as the module itself would."""
+    if not isinstance(attribute.ctx, ast.Load):
+        return False
+    symbols = [o.symbol for o in context.bindings.module_of_file(file.path).occurrences_of_node(attribute)]
+    is_bound = any(symbol.kind in (SymbolKind.BINDING, SymbolKind.MODULE) for symbol in symbols)
+    return reading_it_lets_the_module_escape(attribute.attr, is_bound)
 
 
 def _find_replacements_of_module(context: AnalyzedWorkspace, modules: set[str]) -> Iterator[tuple[str, Location]]:
