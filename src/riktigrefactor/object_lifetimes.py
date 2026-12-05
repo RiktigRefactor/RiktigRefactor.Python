@@ -9,14 +9,17 @@ A function holds its defaults and the variables around it, and most other object
 """
 
 import ast
+import collections
 import datetime
 import pathlib
 import re
+import unittest
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.names_looked_up import METHODS_LOGGING_AN_ARGUMENT
 from riktigrefactor.objects_given_to_libraries import definitions_at_the_top_of_any_module, parameters_that_may_get
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, ScopeKind, Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
@@ -88,6 +91,42 @@ _METHODS_WITH_A_PLAIN_RESULT = {
     if not name.startswith("__")
 } - {"open", *_METHODS_TAKING_ITEMS_OUT}  # fmt: skip
 _METHODS_PUTTING_IN_AN_ITEM = {"add", "append", "appendleft", "extend", "insert", "setdefault", "update"}
+_METHODS_OF_CONTAINERS = {
+    name
+    for kind in (list, dict, set, collections.deque, collections.Counter, collections.defaultdict, collections.OrderedDict)
+    for name in dir(kind)
+    if not name.startswith("_")
+}
+"""They put in only their arguments."""
+_METHODS_THAT_ONLY_KEEP_OR_READ_THEIR_ARGUMENTS = {
+    *_METHODS_WITH_A_PLAIN_RESULT,
+    *METHODS_LOGGING_AN_ARGUMENT,
+    *(name for name in dir(unittest.TestCase) if name.startswith("assert") and "Raises" not in name),
+}
+_METHODS_GIVING_WHAT_HOLDS_NOTHING = {
+    name
+    for kind in (str, bytes, int, float, datetime.datetime, datetime.timedelta, re.Match)
+    for name in dir(kind)
+    if not name.startswith("__")
+} - {*_METHODS_OF_CONTAINERS, "split", "rsplit", "splitlines", "groupdict"}
+_BUILTINS_GIVING_WHAT_HOLDS_NOTHING = _BUILTINS_WITH_A_PLAIN_RESULT - {"dir", "globals", "locals"} | {"property", "slice"}
+_BUILTINS_RUNNING_GIVEN_CODE = {"exec"}
+_CALLEES_GIVING_WHAT_HOLDS_NOTHING = set(
+    """
+    base64 binascii cmath csv.reader csv.writer datetime decimal fractions functools.reduce getpass hashlib hmac html io.BytesIO io.StringIO json.dumps
+    locale logging math os os.path pathlib platform random re.compile re.escape re.fullmatch re.match re.search re.sub secrets
+    shutil string.Template struct textwrap.dedent textwrap.fill textwrap.indent threading.Event threading.Lock threading.RLock time
+    unicodedata uuid zlib
+    """.split()
+) - {"os"}
+"""What they give is immutable, or takes only text and bytes."""
+_NODES_THAT_ONLY_READ = (
+    ast.Expr, ast.Assert, ast.UnaryOp, ast.FormattedValue, ast.Delete, ast.Raise, ast.match_case, ast.Slice,
+)  # fmt: skip
+_NODES_WITH_THE_VALUE_OF_A_PART = (
+    ast.BoolOp, ast.IfExp, ast.Starred, ast.Tuple, ast.List, ast.Set, ast.Dict, ast.ListComp, ast.SetComp, ast.DictComp,
+    ast.GeneratorExp, ast.Await,
+)  # fmt: skip
 _SPECIAL_METHOD_OF_OPERATOR = {
     ast.Add: "add", ast.Sub: "sub", ast.Mult: "mul", ast.MatMult: "matmul", ast.Div: "truediv", ast.FloorDiv: "floordiv",
     ast.Mod: "mod", ast.Pow: "pow", ast.LShift: "lshift", ast.RShift: "rshift", ast.BitOr: "or", ast.BitXor: "xor",
@@ -110,6 +149,7 @@ class ObjectLifetimes:
         self.bindings = context.bindings
         self.visited: set[tuple[str, int, bool]] = set()
         self.unnoticeable: set[tuple[str, int, bool]] = set()
+        self.noticed: dict[tuple[str, int, bool], Noticeable] = {}
         self.depth = 0
         self.variables_have_ended = False
         """True in a function that was called: what its variables held is freed, unless the function gives it back."""
@@ -226,32 +266,301 @@ class ObjectLifetimes:
                     free.setdefault(occurrence.symbol, inner)
         return self._any(file, free.values())
 
-    def put_into(self, uses: Iterable[Occurrence]) -> Noticeable | None:
-        """What the uses put into the object that a variable holds: `x.append(v)`, `x[k] = v`, `x.a = v`, `fill(x)`."""
-        return self._first([self._put_into_by(self.context.file(use.file), use.node) for use in uses])
+    # ---- what is put into an object ----
 
-    def _put_into_by(self, file: SourceFile, use: ast.AST) -> Noticeable | None:
-        holder = self.context.parents.of(file, use)
-        if isinstance(holder, ast.Call) and use in holder.args:
-            return self._first(
-                self._visit(("put", id(parameter)), lambda: self.put_into(self._uses_bound_by(function_file, parameter)))
-                for function_file, function in self._definitions(file, holder.func)
-                if isinstance(function, _FUNCTION_NODES)
-                for parameter in parameters_that_may_get(function, holder, use)
-            )
-        if not isinstance(holder, (ast.Attribute, ast.Subscript)) or holder.value is not use:
-            return None
+    def put_into(self, uses: Iterable[Occurrence]) -> Noticeable | None:
+        """What the uses may put into the object that a variable holds, or into something that it holds.
+
+        A container that the program visibly makes may hold anything after a use that is not known to only read it. Other
+        objects are held elsewhere, or not proven themselves, so only what the uses put in directly counts.
+        """
+        found = []
+        for use in uses:
+            if self._is_put_in_directly(use) or self._is_made_mutable(use.symbol):
+                found.append(self._put_by(self.context.file(use.file), use.node, use.symbol))
+        return self._first(found)
+
+    def _is_put_in_directly(self, use: Occurrence) -> bool:
+        """`x.append(v)`, `x[k] = v`, and `x.a = v`, for the variable or attribute `x`."""
+        file = self.context.file(use.file)
+        holder = self.context.parents.of(file, use.node)
+        if not isinstance(holder, (ast.Attribute, ast.Subscript)) or holder.value is not use.node:
+            return False
+        if isinstance(holder.ctx, ast.Store):
+            return True
         parent = self.context.parents.of(file, holder)
-        if isinstance(parent, ast.Call) and parent.func is holder and isinstance(holder, ast.Attribute):
-            if holder.attr in _METHODS_PUTTING_IN_AN_ITEM:
-                return self._any(file, [*parent.args, *(keyword.value for keyword in parent.keywords)])
-        elif isinstance(parent, ast.Assign) and holder in parent.targets:
-            return self.value(file, parent.value)
+        is_called = isinstance(parent, ast.Call) and parent.func is holder
+        return is_called and isinstance(holder, ast.Attribute) and holder.attr in _METHODS_PUTTING_IN_AN_ITEM
+
+    def _is_made_mutable(self, symbol: Symbol) -> bool:
+        if symbol.kind is not SymbolKind.BINDING or not symbol.scope:
+            return False
+        return any(self._is_bound_to_what_may_be_filled(binding) for binding in self.bindings.binding_occurrences_of(symbol))
+
+    def _is_bound_to_what_may_be_filled(self, binding: Occurrence) -> bool:
+        file = self.context.file(binding.file)
+        parent = self.context.parents.of(file, binding.node)
+        while isinstance(parent, (ast.Tuple, ast.List, ast.Starred)):
+            parent = self.context.parents.of(file, parent)
+        if isinstance(parent, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
+            return parent.value is not None and self._may_be_filled(file, parent.value, set())
+        if isinstance(parent, (ast.For, ast.AsyncFor, ast.comprehension)):
+            return self._may_be_filled(file, parent.iter, set(), is_operand=True)
+        if isinstance(parent, ast.withitem):  # a manager of a library gives a file or the like
+            manager = parent.context_expr
+            return isinstance(manager, ast.Call) and bool(self._definitions(file, manager.func))
+        return False
+
+    def _may_be_filled(self, file: SourceFile, node: ast.expr, seen: set[int], is_operand: bool = False) -> bool:
+        """Whether the expression makes an object that another object can be put into, or gives a part of one.
+
+        What it only reads is held elsewhere. An operator gives such an object only for the displays among its operands.
+        """
+        if id(node) in seen:
+            return False
+        seen.add(id(node))
+        if isinstance(node, (ast.List, ast.Set, ast.Dict, ast.ListComp, ast.SetComp, ast.DictComp)):
+            return True
+        if isinstance(node, (ast.Attribute, ast.Subscript)):
+            return not is_operand and self._may_be_filled(file, node.value, seen)
+        if isinstance(node, (ast.Tuple, ast.BoolOp, ast.IfExp, ast.Starred, ast.NamedExpr, ast.BinOp)):
+            parts = [child for child in ast.iter_child_nodes(node) if isinstance(child, ast.expr)]
+            is_operand = is_operand or isinstance(node, ast.BinOp)
+            return any(self._may_be_filled(file, part, seen, is_operand) for part in parts)
+        if isinstance(node, ast.Name):
+            values = [self._assigned(binding) for binding in self._bindings_of(file, node)]
+            return any(value is not None and self._may_be_filled(*value, seen, is_operand) for value in values)
+        if not isinstance(node, ast.Call) or is_operand:
+            return False
+        origin = origin_of_expression(self.context, file, node.func)
+        if origin is not None and origin.kind is SymbolKind.BUILTIN:
+            return origin.name not in _BUILTINS_GIVING_WHAT_HOLDS_NOTHING
+        if origin is not None and origin.kind is SymbolKind.EXTERNAL:
+            return _of_path(origin, _CALLEES_GIVING_WHAT_HOLDS_NOTHING) is None
+        definitions = self._definitions(file, node.func)
+        if not definitions:
+            return not (isinstance(node.func, ast.Attribute) and node.func.attr in _METHODS_GIVING_WHAT_HOLDS_NOTHING)
+        return any(
+            not isinstance(definition, ast.FunctionDef)
+            or any(
+                self._may_be_filled(definition_file, returned.value, seen)
+                for returned in _nodes_of_its_scope(definition)
+                if isinstance(returned, ast.Return) and returned.value is not None
+            )
+            for definition_file, definition in definitions
+        )
+
+    def _put_by(self, file: SourceFile, node: ast.AST, root: Symbol) -> Noticeable | None:
+        """What is put into the object that the expression gives, which is the one in `root`, or is reached from it."""
+        return self._visit(("put", id(node)), lambda: self._put_by_its_parent(file, node, root))
+
+    def _put_by_its_parent(self, file: SourceFile, node: ast.AST, root: Symbol) -> Noticeable | None:
+        parent = self.context.parents.of(file, node)
+        unknown = Noticeable(f"what {_text(parent)} puts into it", False) if isinstance(parent, (ast.expr, ast.stmt)) else None
+        if isinstance(node, (*_FUNCTION_NODES, ast.ClassDef, ast.arg)) or isinstance(getattr(node, "ctx", None), (ast.Store, ast.Del)):
+            return None if isinstance(node, (ast.Name, ast.arg, *_FUNCTION_NODES, ast.ClassDef)) else self._stored(file, node, root)
+        if isinstance(parent, ast.Attribute):
+            return self._put_by(file, parent, root)
+        if isinstance(parent, ast.Subscript):
+            put = self._put_by(file, parent, root) if parent.value is node else None
+            return self._first([put, self._put_by_operator(file, parent, node)])
+        if isinstance(parent, ast.keyword):
+            call = self.context.parents.of(file, parent)
+            return self._put_by_call(file, call, parent, root) if isinstance(call, ast.Call) else None
+        if isinstance(parent, ast.Call):
+            return self._put_by_call(file, parent, node, root)
+        if isinstance(parent, ast.Lambda):
+            return self._put_by(file, parent, root)
+        if isinstance(parent, ast.NamedExpr):
+            return self._first([self._put_into_target(file, parent.target), self._put_by(file, parent, root)])
+        if isinstance(parent, (ast.Assign, ast.AnnAssign)):
+            targets = parent.targets if isinstance(parent, ast.Assign) else [parent.target]
+            return self._first(self._put_into_target(file, target) for target in targets)
+        if isinstance(parent, (ast.For, ast.AsyncFor, ast.comprehension)):
+            return self._put_into_target(file, parent.target)
+        if isinstance(parent, ast.withitem):
+            return None if parent.optional_vars is None else self._put_into_target(file, parent.optional_vars)
+        if isinstance(parent, ast.Match):
+            module = self.bindings.module_of_file(file.path)
+            captures = [o for case in parent.cases for n in ast.walk(case.pattern) for o in module.occurrences_of_node(n)]
+            return self._first(self._put_through(o.symbol) for o in captures if o.role is OccurrenceRole.MATCH_CAPTURE)
+        if isinstance(parent, ast.Return):
+            return self._put_into_result(file, parent, root)
+        if isinstance(parent, (ast.BinOp, ast.Compare, ast.AugAssign)):
+            put = self._put_by(file, parent, root) if isinstance(parent, ast.BinOp) else None
+            return self._first([put, self._put_by_operator(file, parent, node)])
+        if isinstance(parent, _NODES_THAT_ONLY_READ) or isinstance(parent, (ast.IfExp, ast.While, ast.If)) and parent.test is node:
+            return None
+        if isinstance(parent, _NODES_WITH_THE_VALUE_OF_A_PART):
+            return self._put_by(file, parent, root)
+        if isinstance(parent, (ast.Yield, ast.YieldFrom)):
+            return None
+        if isinstance(parent, ast.arguments):
+            function = self.context.parents.of(file, parent)
+            every = [*parent.posonlyargs, *parent.args, *parent.kwonlyargs]
+            put = [self._put_through_parameter(file, function, parameter) for parameter in every]
+            return self._first([*put, *(self._given_by_any_call(function, parameter) for parameter in every)])
+        return unknown or Noticeable("something", False)
+
+    def _put_by_operator(self, file: SourceFile, node: ast.AST, operand: ast.AST) -> Noticeable | None:
+        """The operators of builtin types put nothing in, but a special method of the workspace gets the other operands."""
+        if isinstance(node, ast.Compare):
+            names = {name for o in node.ops for name in _names_of_special_methods(_SPECIAL_METHOD_OF_COMPARISON.get(type(o), "contains"))}
+        elif isinstance(node, ast.Subscript):
+            names = {"__getitem__", "__setitem__", "__delitem__"}
+        else:
+            names = _names_of_special_methods(_SPECIAL_METHOD_OF_OPERATOR.get(type(node.op), ""))  # type: ignore[attr-defined]
+        if not any(name in self.functions for name in names):
+            return None
+        return self._any(file, [n for n in ast.iter_child_nodes(node) if isinstance(n, ast.expr) and n is not operand])
+
+    def _stored(self, file: SourceFile, node: ast.AST, root: Symbol) -> Noticeable | None:
+        """`x.name = v`, `x[k] = v`, also as a part of a target, and `x[k] += v`."""
+        if isinstance(node.ctx, ast.Del):  # type: ignore[attr-defined]
+            return None
+        statement = self.context.parents.of(file, node)
+        while isinstance(statement, (ast.Tuple, ast.List, ast.Starred)):
+            statement = self.context.parents.of(file, statement)
+        if isinstance(statement, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            return None if statement.value is None else self._put_value(file, statement.value, root)
+        return Noticeable(f"what {_text(node)} gets", False)
+
+    def _put_value(self, file: SourceFile, value: ast.expr, root: Symbol) -> Noticeable | None:
+        """What the value gives to the object; in another function than that of the variable, its own variables end."""
+        function = self._function_around(file, value)
+        if function is None or not self._is_other_function(file, function, root):
+            return self._first([self.value(file, value), self.element(file, value)])
+        found = [self._in_called_function(("given", id(value)), lambda: self._first([self._value(file, value), self._element(file, value)]))]
+        module = self.bindings.module_of_file(file.path)
+        for name in ast.walk(value):
+            for occurrence in module.occurrences_of_node(name) if isinstance(name, ast.Name) else ():
+                for binding in self.bindings.binding_occurrences_of(occurrence.symbol):
+                    if binding.role is OccurrenceRole.PARAMETER and binding.scope.node is function:
+                        found.append(self._given_by_any_call(function, binding.node))
+        return self._first(found)
+
+    def _given_by_any_call(self, function: ast.AST, parameter: ast.AST) -> Noticeable | None:
+        if not isinstance(function, _FUNCTION_NODES):
+            return Noticeable(f"the argument {getattr(parameter, 'arg', '')} of a lambda", False)
+        return self._first(
+            self.value(file, argument.value if isinstance(argument, ast.keyword) else argument)
+            for file, call in self._calls_of(function)
+            for argument in [*call.args, *call.keywords]
+            if parameter in parameters_that_may_get(function, call, argument)
+        )
+
+    def _function_around(self, file: SourceFile, node: ast.AST | None) -> _Function | None:
+        while node is not None and not isinstance(node, (*_FUNCTION_NODES, ast.Lambda)):
+            node = self.context.parents.of(file, node)
+        return node
+
+    def _is_other_function(self, file: SourceFile, function: _Function, root: Symbol) -> bool:
+        return root.scope != self.bindings.module_of_file(file.path).scope_of(function).path
+
+    def _put_into_target(self, file: SourceFile, target: ast.expr) -> Noticeable | None:
+        """Another variable holds it too; an attribute or an element keeps it."""
+        module = self.bindings.module_of_file(file.path)
+        names = [n for n in ast.walk(target) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+        return self._first(self._put_through(o.symbol) for name in names for o in module.occurrences_of_node(name))
+
+    def _put_through(self, symbol: Symbol) -> Noticeable | None:
+        return self._first([self._put_by(self.context.file(o.file), o.node, symbol) for o in self.bindings.occurrences_of(symbol)])
+
+    def _put_into_result(self, file: SourceFile, node: ast.Return, root: Symbol) -> Noticeable | None:
+        """A nested function gives its callers the variable of the function around it; other results are followed from the call."""
+        function = self._function_around(file, node)
+        if function is None or isinstance(function, ast.Lambda) or not self._is_other_function(file, function, root):
+            return None
+        definitions = self.bindings.module_of_file(file.path).occurrences_of_node(function)
+        return self._first(self._put_through(o.symbol) for o in definitions if o.role is OccurrenceRole.DEFINITION)
+
+    def _put_by_call(self, file: SourceFile, call: ast.Call, node: ast.AST, root: Symbol) -> Noticeable | None:
+        callee = call.func
+        others = [a.value if isinstance(a, ast.keyword) else a for a in [*call.args, *call.keywords] if a is not node]
+        unknown = Noticeable(f"what {_text(callee)} puts into it", False)
+
+        def given() -> list[Noticeable | None]:
+            """The other arguments, and what is put into the result, which can be the object or a part of it."""
+            return [*(self._put_value(file, other, root) for other in others), self._put_by(file, call, root)]
+
+        if callee is node:
+            definitions = self._definitions(file, callee)
+            if definitions and all(isinstance(definition, ast.ClassDef) for _, definition in definitions):
+                return None  # a new object gets the arguments, not the class
+            return self._first([*given(), *self._put_by_callee(file, callee)])
+        if isinstance(callee, ast.Lambda):
+            return self._first([*given(), *self._put_by_function(file, callee, call, node)])
+        origin = origin_of_expression(self.context, file, callee)
+        if origin is not None and origin.kind is SymbolKind.BUILTIN:
+            if origin.name in _BUILTINS_WITH_A_PLAIN_RESULT - _BUILTINS_RUNNING_GIVEN_CODE:
+                return self._first(given()) if origin.name == "setattr" else None
+            if origin.name in _BUILTINS_RUNNING_ANY_CODE | _BUILTINS_RUNNING_GIVEN_CODE:
+                return unknown
+            return self._first([*given(), *self._put_by_functions_among(file, others)])
+        if origin is not None and origin.kind is SymbolKind.EXTERNAL:
+            if not _of_path(origin, _CALLEES_WITH_A_PLAIN_RESULT):
+                return unknown
+            return self._first([*given(), *self._put_by_functions_among(file, others)])
+        definitions = self._definitions(file, callee)
+        if definitions:
+            return self._first([*given(), *(p for f, d in definitions for p in self._put_by_function(f, d, call, node))])
+        if isinstance(callee, ast.Attribute):
+            if callee.attr not in _METHODS_THAT_ONLY_KEEP_OR_READ_THEIR_ARGUMENTS:
+                return unknown
+            return self._first([*given(), self._put_through_a_container_that_ends(file, callee.value)])
+        values = [self._assigned(binding) for binding in self._bindings_of(file, callee)] if isinstance(callee, ast.Name) else []
+        if len(values) == 1 and values[0] is not None and isinstance(values[0][1], ast.Lambda):
+            return self._first([*given(), *self._put_by_function(*values[0], call, node)])
+        return unknown
+
+    def _put_by_functions_among(self, file: SourceFile, arguments: Iterable[ast.expr]) -> list[Noticeable | None]:
+        """`map(fill, boxes)` calls the function with what it gets."""
+        return [
+            self._put_through_parameter(function_file, function, parameter)
+            for argument in arguments
+            for function_file, function in self._functions_given_as(file, argument)
+            for parameter in [*function.args.posonlyargs, *function.args.args, *filter(None, [function.args.vararg])]
+        ]
+
+    def _functions_given_as(self, file: SourceFile, argument: ast.expr) -> list[tuple[SourceFile, _Function]]:
+        if isinstance(argument, ast.Lambda):
+            return [(file, argument)]
+        if not isinstance(argument, (ast.Name, ast.Attribute)):
+            return []
+        return [(f, d) for f, d in self._definitions(file, argument) if isinstance(d, _FUNCTION_NODES)]
+
+    def _put_through_a_container_that_ends(self, file: SourceFile, container: ast.expr) -> Noticeable | None:
+        """A container keeps what is put into it, unless its variable is deleted or assigned again."""
+        occurrences = self.bindings.module_of_file(file.path).occurrences_of_node(container) if isinstance(container, ast.Name) else []
+        for symbol in {o.symbol for o in occurrences if o.symbol.kind is SymbolKind.BINDING and o.symbol.scope}:
+            bindings = self.bindings.binding_occurrences_of(symbol)
+            is_deleted = any(o.role is OccurrenceRole.DELETE for o in self.bindings.occurrences_of(symbol))
+            if is_deleted or len(bindings) > 1 or self._is_rebound(file, bindings[0].node):
+                return self._put_through(symbol)
         return None
 
-    def _uses_bound_by(self, file: SourceFile, node: ast.AST) -> list[Occurrence]:
-        symbols = {o.symbol for o in self.bindings.module_of_file(file.path).occurrences_of_node(node)}
-        return [use for symbol in symbols for use in self.bindings.occurrences_of(symbol)]
+    def _put_by_callee(self, file: SourceFile, callee: ast.expr) -> list[Noticeable | None]:
+        """What calling a method of the object, or an object that is reached from it, puts in beside the arguments."""
+        if not isinstance(callee, ast.Attribute):
+            return []
+        definitions = self.functions.get(callee.attr, [])
+        if not definitions and callee.attr not in _METHODS_OF_CONTAINERS:
+            return [Noticeable(f"what {_text(callee)} puts into it", False)]
+        return [
+            self._put_through_parameter(definition_file, function, parameter)
+            for definition_file, function in definitions
+            for parameter in [*function.args.posonlyargs, *function.args.args][:1]
+        ]
+
+    def _put_by_function(self, file: SourceFile, function: ast.AST, call: ast.Call, argument: ast.AST) -> list[Noticeable | None]:
+        if isinstance(function, ast.ClassDef):
+            functions = [s for s in function.body if isinstance(s, _FUNCTION_NODES) and s.name in ("__init__", "__new__")]
+            return [put for inner in functions for put in self._put_by_function(file, inner, call, argument)]
+        return [self._put_through_parameter(file, function, p) for p in parameters_that_may_get(function, call, argument)]
+
+    def _put_through_parameter(self, file: SourceFile, function: _Function, parameter: ast.arg) -> Noticeable | None:
+        [symbol] = {o.symbol for o in self.bindings.module_of_file(file.path).occurrences_of_node(parameter)}
+        return self._in_called_function(("parameter", id(parameter)), lambda: self._put_through(symbol))
 
     def _contents(self, file: SourceFile, container: ast.expr) -> Noticeable | None:
         """What a container holds that an element is taken out of."""
@@ -278,8 +587,10 @@ class ObjectLifetimes:
         return self._visit(("element", id(node)), lambda: self._element(file, node))
 
     def _visit(self, node: tuple[str, int], search: Callable[[], Noticeable | None]) -> Noticeable | None:
-        """Searches each expression and function once, since whatever is found anywhere is the answer for the first one."""
+        """Searches each expression and function once."""
         key = (*node, self.variables_have_ended)
+        if key in self.noticed:
+            return self.noticed[key]
         if key in self.visited or key in self.unnoticeable:
             return None
         self.visited.add(key)
@@ -288,8 +599,10 @@ class ObjectLifetimes:
             found = search()
         finally:
             self.depth -= 1
+        if found is not None:
+            self.noticed[key] = found  # the caller may not count it, and another one may
         if self.depth == 0:
-            if found is None:
+            if self.visited.isdisjoint(self.noticed):
                 self.unnoticeable |= self.visited
             self.visited.clear()
         return found
@@ -475,7 +788,17 @@ class ObjectLifetimes:
             what = _of_path(origin, _OBJECTS_THAT_CLEAN_UP)
             if what is not None:
                 return Noticeable(_OBJECTS_THAT_CLEAN_UP[what])
-            return self._any(file, arguments) if _of_path(origin, _CALLEES_WITH_A_PLAIN_RESULT) else unknown
+            if not _of_path(origin, _CALLEES_WITH_A_PLAIN_RESULT):
+                return unknown
+            made = [
+                self.value(file, argument.body) if isinstance(argument, ast.Lambda) else self._result_of_definition(f, d)
+                for argument in arguments
+                if isinstance(argument, (ast.Name, ast.Attribute, ast.Lambda))
+                for f, d in ([(file, argument)] if isinstance(argument, ast.Lambda) else self._definitions(file, argument))
+            ]
+            if _of_path(origin, {"collections.defaultdict"}):
+                made += [self._result_of_callee(file, factory, None) for factory in arguments[:1]]
+            return self._first([*made, self._any(file, arguments)])
         definitions = self._definitions(file, callee)
         if definitions:
             found = [self._result_of_definition(f, d) for f, d in definitions]
@@ -629,8 +952,12 @@ class ObjectLifetimes:
             found = self._first(self._result_of_definition(*definition) for definition in definitions)
             if found is not None:
                 return found
+        methods = [s for s in class_node.body if isinstance(s, _FUNCTION_NODES) and [*s.args.posonlyargs, *s.args.args]]
         return self._first(
-            [self._put_into_self_by(file, node) for node in ast.walk(class_node)]
+            [
+                *(self._put_into_self_by(file, node) for node in ast.walk(class_node)),
+                *(self._put_through_parameter(file, m, [*m.args.posonlyargs, *m.args.args][0]) for m in methods),
+            ]
         )
 
     def _put_into_self_by(self, file: SourceFile, node: ast.AST) -> Noticeable | None:
@@ -644,6 +971,10 @@ class ObjectLifetimes:
             if _is_reached_from_self(node.func.value):
                 return self._any(file, [*node.args, *(keyword.value for keyword in node.keywords)])
         return None
+
+
+def _names_of_special_methods(operation: str) -> set[str]:
+    return {f"__{prefix}{operation}__" for prefix in ("", "r", "i")} if operation else set()
 
 
 def _is_reached_from_self(node: ast.AST) -> bool:

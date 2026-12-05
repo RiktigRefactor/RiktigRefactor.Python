@@ -17,7 +17,7 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - When an object is freed that the tool takes to be held elsewhere.
   Extract IIFE [keeps alive](extract-iife.md#objects-that-clean-up-when-they-are-freed) what a variable of the selection holds, unless it proves that nothing happens when that is freed.
   It assumes that the caller of the function around the selection holds the arguments that it passes, unless a call of the workspace visibly makes an object that cleans up, as in `f(open(path))`.
-  It assumes that the caller holds the values that it sends, that an attribute or element that the selection reads stays where it is, that a container is filled only by its own methods and by functions that are called by their name, and that a `with` statement cleans up what it binds, unless that is an object with `__del__` of a workspace class.
+  It assumes that the caller holds the values that it sends, that an attribute or element that the selection reads stays where it is, that a container which the function did not visibly make is filled only where that is visible, and that a `with` statement cleans up what it binds, unless that is an object with `__del__` of a workspace class.
   An exception keeps the frame of the generated function, with its parameters, until it is handled.
   Extract IIFE refuses that only where the function itself handles the exception and then assigns or deletes a variable that visibly holds an object that cleans up.
   Elsewhere, such as where a caller handles the exception or the value is unknown, the object can be freed later.

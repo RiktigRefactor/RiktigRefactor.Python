@@ -75,6 +75,10 @@ So a variable that the statements assign is also returned when nothing reads it 
 
 The result of any other function outside the workspace is not proven, so it is returned too.
 
+A container or object that the program visibly makes is followed through all its uses, also through other variables, what it holds, and functions that get it.
+It holds what its methods and those functions put in.
+After a use that is not known to only read it, such as an argument of a function outside the workspace that is not in the tool's lists, it may hold anything, so it is returned too.
+
 The statements are refused with `resource-freed-earlier` when such a variable cannot be returned: it is not always assigned, it is assigned by `:=` in a selected expression, or an exception in a `try` or `with` statement could lose it.
 They are also refused when they assign a variable whose old value is not proven to do nothing, and then do more.
 Python frees the old value at the assignment, but the caller's variable would keep it until the generated function returns.
