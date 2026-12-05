@@ -18,6 +18,7 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
   Extract IIFE [keeps alive](extract-iife.md#objects-that-clean-up-when-they-are-freed) what a variable of the selection holds, unless it proves that nothing happens when that is freed.
   It assumes that the caller of the function around the selection holds the arguments that it passes, unless a call of the workspace visibly makes an object that cleans up, as in `f(open(path))`.
   It assumes that the caller holds the values that it sends, that an attribute or element that the selection reads stays where it is, that a container which the function did not visibly make is filled only where that is visible, and that a `with` statement cleans up what it binds, unless that is an object with `__del__` of a workspace class.
+  It assumes that `__del__` of `io.StringIO` and `io.BytesIO` only frees memory when a subclass overrides none of their methods, and that a class of another package has `__del__` only where its objects are not proven anyway.
   An exception keeps the frame of the generated function, with its parameters, until it is handled.
   Extract IIFE refuses that only where the function itself handles the exception and then assigns or deletes a variable that visibly holds an object that cleans up.
   Elsewhere, such as where a caller handles the exception or the value is unknown, the object can be freed later.
@@ -83,6 +84,7 @@ Files under other hidden directories, hidden files, and files under directories 
 - String annotations are evaluated by name later (`typing.get_type_hints`, `dataclasses`), and Rename does not rewrite them: a global rename is refused when any string inside an annotation contains the old or the new name as a word (`string-names-symbol`).
   Under `from __future__ import annotations` the annotations are code and are renamed, but `__annotations__` then holds the new spelling, and the names in `__type_params__`, `inspect.signature`, and `inspect.getmembers` change with the rename; the tool does not check for programs that read them.
 - Reflection that can reach the names of any module is refused for module-level names: `eval`, `exec`, and `compile` anywhere in the workspace, frames (`sys._getframe`, `inspect.currentframe`, `f_locals`, `f_globals`, `f_back`, `__globals__`), `builtins.globals` and the like, and `import __main__`.
+  For a variable or parameter, anything of Python that can give a frame, a traceback, or the cells of a closure is refused too, as `inspect.stack`, `__traceback__`, and `inspect.getclosurevars` ([frames](rename.md#frames)); a frame or traceback given to a library outside the standard library is not followed.
   `locals()`, `vars()`, and `dir()` without arguments count as `locals()`, including inside comprehensions (which share the function's variables) and in nested functions that read the variable.
   The [dynamic access options](rename.md#dynamic-access-options) give up behavior preservation for the code they cover.
   `unittest.mock.patch` with a path to the name is refused; a path that is put together at run time, such as `".".join(["lib", "describe"])`, is not seen.
