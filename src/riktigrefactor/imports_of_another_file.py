@@ -9,6 +9,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.import_path_changes import other_files_of_modules
 from riktigrefactor.module_import_effects import ImportStatement, names_the_file_may_be_imported_as
 from riktigrefactor.semantics import Occurrence, SymbolKind
 from riktigrefactor.source_files import Parts, imports_of, parts_of, without_suffix
@@ -22,7 +23,8 @@ class AmbiguousImport:
     file: SourceFile
     """What the workspace model takes the import to mean."""
     other: SourceFile
-    """What it means when a script in the directory above this file runs."""
+    """What it may mean instead."""
+    when: str = "when a script next to that file runs"
 
 
 def ambiguous_imports(context: AnalyzedWorkspace) -> list[AmbiguousImport]:
@@ -31,11 +33,16 @@ def ambiguous_imports(context: AnalyzedWorkspace) -> list[AmbiguousImport]:
     return context.cache["ambiguous-imports"]
 
 
-def file_that_a_new_import_may_mean(context: AnalyzedWorkspace, importer: SourceFile, file: SourceFile) -> SourceFile | None:
-    """Another file that `importer` may get when it imports `file` by its module name."""
+def file_that_a_new_import_may_mean(
+    context: AnalyzedWorkspace, importer: SourceFile, file: SourceFile
+) -> tuple[SourceFile, str] | None:
+    """Another file that `importer` may get when it imports `file` by its module name, and when."""
     for other, directory in _other_files_with_the_name(context, file):
         if importer.path in _files_run_from(context, directory):
-            return other
+            return other, "when a script next to that file runs"
+    for found in other_files_of_modules(context):
+        if found.file is file:
+            return found.other, f"when {found.change.description}"
     return None
 
 
@@ -61,6 +68,11 @@ def _find_ambiguous_imports(context: AnalyzedWorkspace) -> Iterator[AmbiguousImp
                 for statement in ast.walk(importer.tree):
                     if isinstance(statement, (ast.Import, ast.ImportFrom)) and _may_lead_to(statement, file.module_name):
                         yield AmbiguousImport(importer, statement, file, other)
+    for found in other_files_of_modules(context):
+        for importer in context.workspace.files.values():
+            for statement in ast.walk(importer.tree):
+                if isinstance(statement, (ast.Import, ast.ImportFrom)) and _may_lead_to(statement, found.file.module_name):
+                    yield AmbiguousImport(importer, statement, found.file, found.other, f"when {found.change.description}")
 
 
 def _other_files_with_the_name(context: AnalyzedWorkspace, file: SourceFile) -> Iterator[tuple[SourceFile, Parts]]:

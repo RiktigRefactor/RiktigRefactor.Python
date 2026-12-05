@@ -592,7 +592,7 @@ def _refuse_imports_that_may_mean_another_file(
         if found.file.path in files or (found.other.path in files and any(not symbol.is_module_global for symbol in symbols)):
             raise RefusalError(
                 RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
-                f"This import may mean {found.file.path}, or {found.other.path} when a script next to that file runs, so "
+                f"This import may mean {found.file.path}, or {found.other.path} {found.when}, so "
                 "Rename cannot know which names it reaches.",
                 found.importer.location_of_node(found.statement),
             )

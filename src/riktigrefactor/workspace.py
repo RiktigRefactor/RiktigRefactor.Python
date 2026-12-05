@@ -19,6 +19,7 @@ from riktigrefactor.protocol import Location, Position, RefusalCodes, RefusalErr
 from riktigrefactor.source_files import (
     connected_files,
     directory_links,
+    files_that_change_the_import_path,
     evidence_about_src,
     files_without_suffix,
     names_the_path_may_be_imported_as,
@@ -210,6 +211,8 @@ class Workspace:
             self.modules[file.module_name] = file
         self.analysis_cache: dict[str, Any] = {}
         self.directory_links: list[tuple[str, str]] = []
+        self.files_changing_the_import_path: list[str] = []
+        """Files other than Python code that may put directories on `sys.path` (see source_files.py)."""
 
     @property
     def root_text(self) -> str:
@@ -250,6 +253,7 @@ class Workspace:
         workspace = Workspace._with_module_names(root_path, files)
         workspace.scripts = texts
         workspace.directory_links = directory_links(root_path)
+        workspace.files_changing_the_import_path = files_that_change_the_import_path(root_path)
         for file in files:
             file.paths_through_links = paths_through_links(file.path, workspace.directory_links)
         return workspace

@@ -138,6 +138,28 @@ def files_without_suffix(root: Path) -> list[Path]:
 _LARGEST_SCRIPT = 1_000_000
 
 
+def files_that_change_the_import_path(root: Path) -> list[str]:
+    """The paths of `.pth` files, which `site` reads, and of files that name PYTHONPATH, such as a launcher script or an
+    environment file: either may put other directories on `sys.path`."""
+    found: list[str] = []
+    pending = [root]
+    while pending:
+        for entry in pending.pop().iterdir():
+            if entry.is_dir():
+                if not entry.name.startswith(".") and entry.name not in _DIRECTORIES_NEVER_READ and not (entry / "pyvenv.cfg").exists() and not is_link(entry):
+                    pending.append(entry)
+            elif entry.suffix == ".pth" or _names_pythonpath(entry):
+                found.append(entry.relative_to(root).as_posix())
+    return sorted(found)
+
+
+def _names_pythonpath(path: Path) -> bool:
+    try:
+        return path.stat().st_size <= _LARGEST_SCRIPT and b"PYTHONPATH" in path.read_bytes()
+    except OSError:
+        return False
+
+
 def text_if_python_script(path: Path, modules: set[str]) -> str | None:
     """The text of a file that starts with a Python shebang, or that is Python and imports one of the modules."""
     if path.stat().st_size > _LARGEST_SCRIPT:

@@ -590,7 +590,7 @@ class _Move:
             if found.file.path in files or found.other.path in files:
                 raise self.refuse(
                     RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
-                    f"This import may mean {found.file.path}, or {found.other.path} when a script next to that file runs.",
+                    f"This import may mean {found.file.path}, or {found.other.path} {found.when}.",
                     found.importer.location_of_node(found.statement),
                 )
 
@@ -897,12 +897,12 @@ class _Move:
 
     def _check_module_name_of_target_works(self, file: SourceFile) -> None:
         """Some import shows that the directory we take for the import root is one; relative imports do not show it."""
-        other = file_that_a_new_import_may_mean(self.context, file, self.target)
-        if other is not None:
+        found = file_that_a_new_import_may_mean(self.context, file, self.target)
+        if found is not None:
+            other, when = found
             raise self.refuse(
                 RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
-                f"{file.path} would import {self.target_module_name}, which means {other.path} when a script next to that file "
-                "runs.",
+                f"{file.path} would import {self.target_module_name}, which means {other.path} {when}.",
             )
         if self.is_shown_to_be_importable(self.target):
             return

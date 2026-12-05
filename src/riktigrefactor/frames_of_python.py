@@ -54,7 +54,7 @@ def uses_of_frames(context: "AnalyzedWorkspace") -> Iterator[tuple[SourceFile, a
                     if gives_frames(f"{node.module}.{alias.name}"):
                         yield file, node, f"{node.module}.{alias.name}"
             elif isinstance(node, (ast.Name, ast.Attribute)) and _spelled(node) in _LAST_PARTS:
-                path = _path_of(context, file, node)
+                path = dotted_path_of(context, file, node)
                 if path is not None and gives_frames(path):
                     yield file, node, path
 
@@ -63,7 +63,7 @@ def _spelled(node: ast.Name | ast.Attribute) -> str:
     return node.id if isinstance(node, ast.Name) else node.attr
 
 
-def _path_of(context: "AnalyzedWorkspace", file: SourceFile, node: ast.expr) -> str | None:
+def dotted_path_of(context: "AnalyzedWorkspace", file: SourceFile, node: ast.expr) -> str | None:
     """The dotted path of what the name or attribute certainly is, in a module outside the workspace."""
     if not isinstance(node, (ast.Name, ast.Attribute)):
         return None
@@ -72,5 +72,5 @@ def _path_of(context: "AnalyzedWorkspace", file: SourceFile, node: ast.expr) -> 
         return f"{certain.module}.{certain.name}".rstrip(".") if certain.kind is SymbolKind.EXTERNAL else None
     if isinstance(node, ast.Name):
         return None
-    owner = _path_of(context, file, node.value)
+    owner = dotted_path_of(context, file, node.value)
     return None if owner is None else f"{owner}.{node.attr}"
