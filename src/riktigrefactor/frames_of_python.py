@@ -1,0 +1,76 @@
+"""What of Python can give a frame, a traceback, the cells of a closure, or the locals or globals of a frame, so that
+code can read variables by their names.
+
+tests/derived_frames.py finds them in the running Python, by calling the functions of the modules that deal with frames
+with what ordinary code has (exceptions, functions, generators, coroutines) and by reading the attributes of those, and a
+test checks that these sets hold all that it finds. A class counts with all of its methods.
+"""
+
+import ast
+from collections.abc import Iterator
+from typing import TYPE_CHECKING
+
+from riktigrefactor.semantics import SymbolKind
+from riktigrefactor.workspace import SourceFile
+
+if TYPE_CHECKING:
+    from riktigrefactor.dynamic_access import AnalyzedWorkspace
+
+ATTRIBUTES_GIVING_FRAMES = frozenset(
+    {"__closure__", "__traceback__", "ag_frame", "cr_frame", "f_back", "f_locals", "gi_frame", "tb_frame", "tb_next"}
+)
+"""Of exceptions, functions, generators, coroutines, frames, and tracebacks; `f_globals` and `__globals__` give only
+globals, and are checked as globals."""
+FUNCTIONS_GIVING_FRAMES = frozenset(
+    """
+    gc.get_objects gc.get_referents gc.get_referrers
+    inspect.currentframe inspect.getargvalues inspect.getasyncgenlocals inspect.getclosurevars inspect.getcoroutinelocals
+    inspect.getgeneratorlocals inspect.getinnerframes inspect.getmembers inspect.getmembers_static inspect.getouterframes
+    inspect.stack inspect.trace
+    sys._current_frames sys._getframe sys._setprofileallthreads sys._settraceallthreads sys.exc_info sys.last_traceback
+    sys.setprofile sys.settrace
+    threading.setprofile threading.setprofile_all_threads threading.settrace threading.settrace_all_threads
+    traceback.StackSummary traceback.TracebackException traceback.walk_stack traceback.walk_tb
+    """.split()
+)
+"""Functions and classes of the standard library, by their dotted paths."""
+_LAST_PARTS = {path.rpartition(".")[2] for path in FUNCTIONS_GIVING_FRAMES}
+
+
+def gives_frames(path: str) -> bool:
+    """Whether the dotted path names one of the functions or classes, or a method of one of the classes."""
+    return any(path == known or path.startswith(f"{known}.") for known in FUNCTIONS_GIVING_FRAMES)
+
+
+def uses_of_frames(context: "AnalyzedWorkspace") -> Iterator[tuple[SourceFile, ast.AST, str]]:
+    """Each attribute, name, or import in the workspace that can give a frame, a traceback, or the cells of a closure,
+    with how it is written."""
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if isinstance(node, ast.Attribute) and node.attr in ATTRIBUTES_GIVING_FRAMES:
+                yield file, node, f".{node.attr}"
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                for alias in node.names:
+                    if gives_frames(f"{node.module}.{alias.name}"):
+                        yield file, node, f"{node.module}.{alias.name}"
+            elif isinstance(node, (ast.Name, ast.Attribute)) and _spelled(node) in _LAST_PARTS:
+                path = _path_of(context, file, node)
+                if path is not None and gives_frames(path):
+                    yield file, node, path
+
+
+def _spelled(node: ast.Name | ast.Attribute) -> str:
+    return node.id if isinstance(node, ast.Name) else node.attr
+
+
+def _path_of(context: "AnalyzedWorkspace", file: SourceFile, node: ast.expr) -> str | None:
+    """The dotted path of what the name or attribute certainly is, in a module outside the workspace."""
+    if not isinstance(node, (ast.Name, ast.Attribute)):
+        return None
+    certain = context.bindings.meanings.of_expression(file, node).certain
+    if certain is not None:
+        return f"{certain.module}.{certain.name}".rstrip(".") if certain.kind is SymbolKind.EXTERNAL else None
+    if isinstance(node, ast.Name):
+        return None
+    owner = _path_of(context, file, node.value)
+    return None if owner is None else f"{owner}.{node.attr}"

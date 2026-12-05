@@ -36,6 +36,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
   `tests/test_names_looked_up.py` derives them from the running Python; when a new version makes it fail, run it with `RIKTIG_WRITE_EXPECTED=1` and read the difference.
   Never trust a library call that the tests do not derive.
 - `names_checked_by_types.py`: whether `isinstance`, a class pattern, or a mapping pattern of the workspace may look for a member by name.
+- `frames_of_python.py`: what of Python can give a frame, a traceback, or the cells of a closure (derived by `tests/derived_frames.py`).
 - `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin; `object_lifetimes.py`: whether a program can notice when the object that a variable holds is freed.
 - `source_statements.py`: where statements are in source text.
 - `refactorings.py`: the list of every refactoring, which the command line, batch mode, the tests, and the fuzzer read.

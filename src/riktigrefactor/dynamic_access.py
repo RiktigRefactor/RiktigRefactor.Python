@@ -5,6 +5,7 @@ import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
+from riktigrefactor.frames_of_python import uses_of_frames
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.protocol import DynamicAccess, Location
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, ScopeKind, Symbol, SymbolKind, WorkspaceBindings
@@ -93,6 +94,10 @@ def find_dynamic_access(
         else:
             access = DynamicAccess.FRAMES
         yield access, f"the frame or namespace access .{node.attr} in {file.path}", file.location_of_node(node)
+    if any(symbol.kind is not SymbolKind.ATTRIBUTE for symbol in symbols):
+        for file, node, written in uses_of_frames(context):
+            description = f"{written} in {file.path}, which can give a frame, a traceback, or the cells of a closure,"
+            yield DynamicAccess.FRAMES, description, file.location_of_node(node)
     if global_symbols:
         yield from _find_name_strings_given_to_the_runtime(context, global_symbols, new_name)
         for description, location in _find_replacements_of_module(context, global_modules):
