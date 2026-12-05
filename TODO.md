@@ -10,6 +10,7 @@
   - Extract IIFE reports `internal-verification-failed` for a keyword argument of a local function, for two lambdas with equal parameters on one line, and for a package passed as a parameter, where `pkg.name` no longer resolves.
   - Extract IIFE refuses statements at module level that assign `__version__` or `__author__`, as it does for every dunder name, and names that a class body with a third-party base class reads.
   - Extract IIFE refuses (`resource-freed-earlier`) the body of a loop that assigns the result of a function outside the workspace and then does more, because nothing shows that the result does nothing when it is freed.
+  - Extract IIFE takes a list or object that the program makes for one that may hold anything once a function outside the workspace gets it, such as `monkeypatch.setitem` or `weakref.ref`, and so returns it or refuses.
   - Move static member and Rename of `self.name` refuse an object that is only passed through a library, as in `Thread(target=run, args=(order,))` and `executor.submit(run, order)`.
     They follow attributes by name alone, so an attribute of the same name on another object counts too.
   - Rename refuses `f"{order['total']=}"`, because it does not copy quotes into the literal part of the f-string.
