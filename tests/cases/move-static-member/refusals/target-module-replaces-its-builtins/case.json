@@ -1,0 +1,11 @@
+{
+  "refuse": "member-not-movable",
+  "options": {
+    "target": "b.B"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names",
+    "Python §4.2.5 Builtins and restricted execution"
+  ]
+}

@@ -253,6 +253,8 @@ class _Move:
             check_staticmethod_is_the_builtin(self.context, self.source, self.source_class, self.location)
             if self.is_cross_file:
                 self._check_module_means_the_same_to(member)
+        if self.is_cross_file:
+            self._check_neither_module_replaces_its_builtins()
         if target_class is not None:
             check_staticmethod_is_the_builtin(self.context, self.target, target_class, self.location)
         self._check_lazy_imports()
@@ -424,6 +426,31 @@ class _Move:
                 if occurrence.symbol.kind is SymbolKind.BUILTIN and occurrence.source_name not in checked:
                     checked.add(occurrence.source_name)
                     self._check_builtin_is_no_global_at_run_time(occurrence.source_name)
+
+    def _check_neither_module_replaces_its_builtins(self) -> None:
+        """A module that binds `__builtins__` looks up every builtin in what it binds, so a builtin in the moved code
+        may mean another object, including those that import statements and class statements look up."""
+        uses = [
+            node
+            for node in ast.walk(self.member)
+            if isinstance(node, (ast.Import, ast.ImportFrom, ast.ClassDef))
+            or any(o.symbol.kind is SymbolKind.BUILTIN for o in self.context.bindings.module_of_file(self.source.path).occurrences_of_node(node))
+        ]
+        if not uses:
+            return
+        for file in (self.source, self.target):
+            if "__builtins__" in self.context.bindings.module_of_file(file.path).module_level_names:
+                why, location = f"{file.path} binds __builtins__", None
+            else:
+                found = why_global_may_be_set_from_outside(self.context, file, "__builtins__")
+                if found is None:
+                    continue
+                why, location = f"{found[0]}, in {file.path}", found[1]
+            raise self.refuse(
+                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
+                f"{self.name} uses builtins, which may be other objects in one of the modules: {why}.",
+                location or self.source.location_of_node(uses[0]),
+            )
 
     def _check_builtin_is_no_global_at_run_time(self, name: str) -> None:
         """A global that other code or a star import gives either module would hide the builtin there, not in both."""

@@ -1,0 +1,12 @@
+{
+  "refuse": "class-not-closed",
+  "options": {
+    "target": "b.B"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names",
+    "Python §4.2.5 Builtins and restricted execution"
+  ],
+  "notes": "Any global of the module may be written, so the class itself may be another object; the same check covers the builtins that the method uses."
+}
