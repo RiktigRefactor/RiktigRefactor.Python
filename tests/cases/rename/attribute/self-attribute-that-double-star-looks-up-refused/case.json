@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "renamed"
+  },
+  "refuse": "attribute-not-supported",
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §6.2.7 Dictionary displays"
+  ]
+}

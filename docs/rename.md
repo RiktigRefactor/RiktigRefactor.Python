@@ -60,12 +60,16 @@ On the command line each option has its own flag, such as `--allow-eval-access`.
 
 A string that a library resolves to a module-level name is refused with `dynamic-access-possible`, for the old and the new name:
 
-- a path, as in `mock.patch("lib.describe")`, `pkgutil.resolve_name("lib:describe")`, and the `"()"` of a logging configuration, starting with any name the module can be imported by, and going through modules that import it;
+- a path, as in `mock.patch("lib.describe")`, `pkgutil.resolve_name("lib:describe")`, and the `"()"` of a logging configuration, starting with any name the module can be imported by, with anything before or after it (`"ext://lib.stream"`), and going through modules that import it;
 - a path after a computed module, as in `f"{module}.describe"` and `"%s.describe" % module`;
-- the module and the name in one call, as in `mock.patch.multiple("lib", describe=...)`;
-- code: doctests where the workspace imports `doctest`, the arguments of `timeit`, and the string after `"-c"`.
+- the module and the name in one call, as in `mock.patch.multiple("lib", describe=...)`, also with the module itself as the argument;
+- a format field, as in `"{0.VERSION}".format(lib)`;
+- code: doctests where the workspace imports `doctest`, the arguments of `timeit`, `cProfile.run`, `exec`, `eval`, and similar functions, also through a variable, and the string after `"-c"`;
+- a [script without a suffix](limitations.md#files-that-are-not-read) that mentions the name.
 
 `allowMatchingStringsAccess` lifts these.
+A function that such a string names can be called with any keyword, so its parameters are treated like those of a [function used as a value](#parameters-and-keyword-arguments).
+The words of the code, and the keys of a dict next to the function, as in `{"()": "lib.make_handler", "stream": out}`, then count as keyword arguments.
 A string that `typing` takes for a type, such as `Optional["Order"]` or `cast("Order", x)`, is refused like a [string annotation](#what-is-refused).
 Any other string that equals the old name gives the warning `string-matches-name`.
 
@@ -78,7 +82,8 @@ With the cursor on `self.name` in a method, the attribute is renamed when the wo
 - the class has no base other than `object`, no class keyword or decorator, defines neither the old nor the new name nor `__slots__` or an attribute hook in its body, and is used only by calling it (and importing it), so it has no subclasses;
 - no attribute has the new name, and no class pattern matches either name;
 - where the workspace uses `runtime_checkable`, no class with a base declares either name, since `isinstance` with a protocol looks for the attribute by name;
-- [no library visibly gets the class or an object of it](move-static-member.md#objects-that-a-library-gets), as in `logger.addHandler(self)`, since it can look for any attribute by name.
+- [no library visibly gets the class or an object of it](move-static-member.md#objects-that-a-library-gets), as in `logger.addHandler(self)`, since it can look for any attribute by name;
+- neither name is one that Python itself looks up on any object, such as `keys` for `**x`.
 
 A class that is used other than by calling it (a value in a list, a base class) is refused, because the tool cannot follow it.
 With `allowOpenClass` (`--allow-open-class`), the attribute is renamed in spite of that and of a library that gets an object, and each such use gets the warning `open-class`; the program can behave differently or fail.
@@ -149,6 +154,9 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - Source text the program can see (`string-names-symbol`): a name in a template string's interpolation, an `=` field of an f-string that cannot be rewritten, and a string annotation that contains the name.
   `f"{qq=}"` is rewritten to `f"qq={zz!r}"` so that its output stays the same.
 - A module-level name that a file may import, or reach through an imported package, by a shorter module name, as pytest allows when a directory above the module is an import root: `from helpers import name` for `tests/helpers.py` (`module-may-have-another-name`).
+- A name of a file whose module name is that of a built-in or frozen module of Python, such as `time.py`, when the workspace imports that module: Python finds its own first (`module-may-have-another-name`).
+- A module-level name that a file imports from two modules in the same block, `from a import f` and then `from b import f`, since renaming one would rename the other (`not-renameable`).
+- A module-level name, or a keyword with the parameter's name, on an object that is not known, where the workspace makes modules from files with `importlib.util.module_from_spec`, `exec_module`, `pydoc.importfile`, or similar functions (`dynamic-access-possible`, `parameter-keyword-use-possible`).
 - A global of a package's `__init__` that has the name of a submodule of the package, before or after the rename (`binding-would-change`).
 - A keyword argument whose callee cannot be determined (`keyword-callee-unknown`), and parameters that may be passed by keyword (`parameter-keyword-use-possible`).
 - An `__all__` that is built in some other way (`dunder-all-not-analyzable`).

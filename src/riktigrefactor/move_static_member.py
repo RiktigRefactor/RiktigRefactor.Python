@@ -18,7 +18,6 @@ from riktigrefactor.closed_classes import symbol_of_class, why_class_definition_
 from riktigrefactor.convert_to_instance_method import check_dynamic_access
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
 from riktigrefactor.imports_of_another_file import ambiguous_imports, file_that_a_new_import_may_mean, files_led_through
-from riktigrefactor.instance_attributes import METHODS_OF_FILES_AND_GENERATORS
 from riktigrefactor.make_method_static import check_staticmethod_is_the_builtin
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
@@ -36,6 +35,7 @@ from riktigrefactor.move_static_member_allow_list import (
 from riktigrefactor.move_to_module import files_imported_by, is_docstring, path_of_new_module
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.names_in_strings import find_strings_naming_globals
+from riktigrefactor.names_looked_up import NAMES_THE_LANGUAGE_LOOKS_UP
 from riktigrefactor.names_of_test_frameworks import is_found_in_a_class, uses_a_test_framework
 from riktigrefactor.names_set_from_outside import star_import_that_may_bind, why_global_may_be_set_from_outside
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
@@ -72,7 +72,6 @@ from riktigrefactor.workspace import SourceFile, Workspace
 _STRING_WITH_SOURCE_TEXT_NODES = tuple(getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name))
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 IMPORT_CHANGE_WARNING = "import-change"
-_NAMES_LOOKED_UP_ON_ANY_OBJECT = METHODS_OF_FILES_AND_GENERATORS | {"keys"}
 _FUTURE_FEATURES_THAT_CHANGE_CODE = {"annotations", "barry_as_FLUFL"}
 _KINDS_OF_NAME_THAT_STAY_VALID_IN_ANOTHER_MODULE = {
     SymbolKind.BUILTIN,
@@ -302,7 +301,7 @@ class _Move:
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
                 "has a private or special name, which Python mangles or looks up by spelling",
             )
-        if name in _NAMES_LOOKED_UP_ON_ANY_OBJECT:
+        if name in NAMES_THE_LANGUAGE_LOOKS_UP:
             raise refuse(
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
                 "has a name that Python looks up on files, generators, and mappings, as in print(file=...)",
@@ -476,11 +475,11 @@ class _Move:
         symbols = [symbol_of_class(self.context, self.source, self.source_class)]
         if target_class is not None:
             symbols.append(symbol_of_class(self.context, self.target, target_class))
-        for description, where in find_strings_naming_globals(self.context, symbols, member=self.name):
+        for found in find_strings_naming_globals(self.context, symbols, member=self.name):
             raise self.refuse(
                 MoveStaticMemberCodes.DYNAMIC_ACCESS_POSSIBLE,
-                f"{description} may reach {self.name} or replace one of the classes by its spelling.",
-                where,
+                f"{found.description} may reach {self.name} or replace one of the classes by its spelling.",
+                found.location,
             )
 
     def _check_uses_have_the_source_class(self, references: list[tuple[SourceFile, ast.Name]]) -> None:
@@ -614,7 +613,7 @@ class _Move:
                     f"{class_node.name} {why}, so a subclass or another object might change which {self.name} is found.",
                     file.location_of_node(class_node),
                 )
-            given = where_given_to_a_library(self.context, file, class_node)
+            given = where_given_to_a_library(self.context, file, class_node, {self.name})
             if given is not None:
                 message = f"{given[0]} gets {class_node.name} or an object of it, and may look for {self.name} on it by name"
                 if not self.request.allow_open_class:

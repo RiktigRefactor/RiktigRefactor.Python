@@ -92,8 +92,12 @@ So the move is refused with `class-not-closed` when code outside the workspace v
 
 The tool follows the class and its objects through variables, parameters, return values, containers, and attributes, in all files.
 It follows an attribute by its name alone, so it also refuses where another object has an attribute of that name.
-Builtins, and [some modules and functions of the standard library](../src/riktigrefactor/objects_given_to_libraries.py), such as `collections`, `functools`, `dataclasses`, `json`, and the methods of a logger, look up only special methods, so they can get the objects.
-So can the `assert` methods of a test.
+Some functions of the standard library, such as those of `collections`, `functools`, and `json`, can get the objects, unless they may look up the name of the member.
+[A table](../src/riktigrefactor/names_looked_up.py) holds the names that each looks up, such as `insert` for `bisect.insort`.
+The same holds for the methods of containers and loggers, and for the `assert` methods of a test.
+A test class may keep the objects in its attributes.
+Names that Python itself looks up, such as `keys` for `**x` and `write` for `print(file=x)`, are refused on every object.
+The tests derive the table from the source of the standard library and from running the calls, so a new version of Python that looks up more makes them fail.
 
 `allowOpenClass` lifts this refusal and no other.
 

@@ -28,7 +28,7 @@ from riktigrefactor.instance_attributes import (
     class_whose_instance_attribute_is_at,
     uses_of_instance_attribute,
 )
-from riktigrefactor.names_in_strings import find_strings_naming_globals
+from riktigrefactor.names_in_strings import find_strings_naming_globals, texts_reaching_function
 from riktigrefactor.names_of_test_frameworks import (
     gets_arguments_by_name,
     is_fixture,
@@ -290,6 +290,7 @@ def _close_over_imports(context: AnalyzedWorkspace, start: set[Symbol]) -> set[S
         if symbol in included:
             continue
         included.add(symbol)
+        _refuse_two_imports_in_one_block(context, symbol)
         for occurrence in context.bindings.occurrences_of(symbol):
             if occurrence.role not in (OccurrenceRole.IMPORT_BINDING, OccurrenceRole.IMPORT_SOURCE_NAME):
                 continue
@@ -310,6 +311,30 @@ def _close_over_imports(context: AnalyzedWorkspace, start: set[Symbol]) -> set[S
                 _refuse_unsupported_kind(context, partner, partner.symbol)
                 queue.append(partner.symbol)
     return included
+
+
+def _refuse_two_imports_in_one_block(context: AnalyzedWorkspace, symbol: Symbol) -> None:
+    """`from a import f` and then `from b import f`: renaming one would rename the other, which has nothing to do with it.
+
+    In the branches of an `if` or `try`, they are two versions of the same name, and are renamed together.
+    """
+    sources: dict[int, Symbol] = {}
+    for occurrence in context.bindings.binding_occurrences_of(symbol):
+        if occurrence.role is not OccurrenceRole.IMPORT_BINDING or not isinstance(occurrence.node, ast.alias):
+            continue
+        file = context.file(occurrence.file)
+        statement = context.parents.of(file, occurrence.node)
+        block = context.parents.of(file, statement)
+        blocks = [value for _, value in ast.iter_fields(block) if isinstance(value, list) and statement in value]
+        for partner in _same_span_partners(context, occurrence):
+            origin = context.bindings.origin_of(partner.symbol)
+            if sources.setdefault(id(blocks[0]), origin) != origin:
+                raise _refuse(
+                    RenameRefusalCodes.NOT_RENAMEABLE,
+                    f"{symbol.name} is imported from two modules, here and above, so renaming it would rename both; "
+                    "write `import ... as` first, or remove the import that is not used.",
+                    _location_of(context.bindings, occurrence),
+                )
 
 
 def _occurrences_to_rename(context: AnalyzedWorkspace, symbols: Iterable[Symbol]) -> list[Occurrence]:
@@ -410,8 +435,8 @@ def _find_all_dynamic_access(
     context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str
 ) -> Iterator[tuple[DynamicAccess, str, Location | None]]:
     yield from find_dynamic_access(context, symbols, new_name)
-    for description, location in find_strings_naming_globals(context, symbols, new_name):
-        yield DynamicAccess.MATCHING_STRINGS, description, location
+    for found in find_strings_naming_globals(context, symbols, new_name):
+        yield DynamicAccess.MATCHING_STRINGS, found.description, found.location
 
 
 def _refuse_dynamic_access(
@@ -549,8 +574,8 @@ def _refuse_imports_by_another_module_name(context: AnalyzedWorkspace, symbols: 
         for other, statement in imports_that_may_reach_by_another_module_name(context.workspace, file, symbol.name):
             raise RefusalError(
                 RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
-                f"This import may reach {symbol.name} of {file.path} by a shorter module name, as when a directory "
-                "above it is an import root, which Rename cannot follow.",
+                f"This import may reach {symbol.name} of {file.path} by another module name, as when a directory above it is an "
+                "import root, or may mean a module of Python with that name, so Rename cannot follow it.",
                 other.location_of_node(statement),
             )
 
@@ -636,11 +661,11 @@ def _refuse_keywords_to_a_replaced_function(context: AnalyzedWorkspace, paramete
         return
     function = Symbol(SymbolKind.BINDING, parameter.module, parameter.scope[:-1], owner.name)
     names = {o.symbol for o in bindings.occurrences_with_origin(function) if o.symbol.is_module_global}
-    for description, location in find_strings_naming_globals(context, names):
+    for found in find_strings_naming_globals(context, names):
         raise _refuse(
             RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
-            f"{parameter.name}= is passed by keyword, and {description} may replace the function that gets it.",
-            location,
+            f"{parameter.name}= is passed by keyword, and {found.description} may replace the function that gets it.",
+            found.location,
         )
 
 
@@ -670,7 +695,12 @@ def _check_untraced_calls(
                 f"{not_traced}; and {occurrence.symbol.name}= is passed by keyword to some callee.",
                 _location_of(bindings, occurrence),
             )
-    if _library_may_unpack_a_dict_into_a_call(context, context.file(parameter_occurrence.file), function):
+    function_file = context.file(parameter_occurrence.file)
+    reaching = [] if isinstance(function, ast.Lambda) else list(texts_reaching_function(context, function_file, function))
+    for found in reaching:
+        if not names.isdisjoint(found.words):
+            refuse_or_warn(f"{not_traced}; and {found.description} may pass {name} by keyword.", found.location)
+    if reaching or _library_may_unpack_a_dict_into_a_call(context, function_file, function):
         for key_name, location in _names_used_as_dict_keys(context):
             if key_name in names:
                 refuse_or_warn(f"{not_traced}; and a dict with the key {key_name!r} may be given to it as arguments.", location)
@@ -714,20 +744,33 @@ def _calls_another_function(
 def _library_may_unpack_a_dict_into_a_call(
     context: AnalyzedWorkspace, function_file: SourceFile, function: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
 ) -> bool:
-    """`Thread(target=function, kwargs={"x": 1})`: a call gets the function, or has a parameter for such a dict."""
+    """`Thread(target=function, kwargs={"x": 1})`: a call gets the function, or has a parameter for such a dict.
+
+    So does `{"()": function, "x": 1}`, which holds both, and `options["()"] = function`.
+    """
+
+    def is_function(file: SourceFile, value: ast.expr) -> bool:
+        if isinstance(function, ast.Lambda):
+            return file is function_file and value is function
+        return function.name in (getattr(value, "id", None), getattr(value, "attr", None))
+
     for file in context.workspace.files.values():
         for call in ast.walk(file.tree):
+            held: list[ast.expr] = []
+            if isinstance(call, ast.Dict):
+                held = call.values
+            elif isinstance(call, (ast.List, ast.Tuple, ast.Set)):
+                held = call.elts
+            elif isinstance(call, ast.Assign) and any(isinstance(t, (ast.Subscript, ast.Attribute)) for t in call.targets):
+                held = [call.value]
+            if any(is_function(file, value) for value in held):
+                return True
             if not isinstance(call, ast.Call):
                 continue
             if any(k.arg in _PARAMETERS_THAT_TAKE_KEYWORD_ARGUMENTS_AS_A_DICT for k in call.keywords):
                 return True
             values = [*call.args, *(k.value for k in call.keywords)]
-            if isinstance(function, ast.Lambda):
-                gets_function = file is function_file and function in values
-            else:
-                gets_function = any(
-                    function.name in (getattr(value, "id", None), getattr(value, "attr", None)) for value in values
-                )
+            gets_function = any(is_function(file, value) for value in values)
             callee = context.bindings.module_of_file(file.path).occurrences_of_node(call.func)
             if gets_function and not any(o.symbol.kind is SymbolKind.BUILTIN for o in callee):
                 return True
@@ -788,6 +831,12 @@ def _all_calls_of_function_if_known(
         return why("its name is bound more than once")
     for _, description, location in find_dynamic_access(context, [function_symbol]):
         return why(f"{description} may use it by its spelling", location)
+    for found in texts_reaching_function(context, context.file(defining[0].file), owner):
+        return why(f"{found.description} may name it", found.location)
+    if function_symbol.is_module_global:
+        own_file = context.file(defining[0].file)
+        for other, statement in imports_that_may_reach_by_another_module_name(context.workspace, own_file, function_symbol.name):
+            return why("this import may reach it by another module name", other.location_of_node(statement))
     if bindings.global_may_be_rebound_elsewhere(function_symbol):
         return why("its name may be rebound from elsewhere")
     calls: list[tuple[SourceFile, ast.Call]] = []

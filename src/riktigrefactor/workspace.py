@@ -15,7 +15,16 @@ from pathlib import Path
 from typing import Any
 
 from riktigrefactor.protocol import Location, Position, RefusalCodes, RefusalError, TextEdit
-from riktigrefactor.source_files import connected_files, evidence_about_src, python_files, without_suffix
+from riktigrefactor.source_files import (
+    connected_files,
+    evidence_about_src,
+    files_without_suffix,
+    names_the_path_may_be_imported_as,
+    python_files,
+    text_if_python_script,
+    without_suffix,
+)
+from riktigrefactor.standard_modules import MODULES_FOUND_BEFORE_ANY_FILE
 
 _LINE_BREAK = re.compile(r"\r\n|\r|\n")
 _UTF8_BYTE_ORDER_MARK = "﻿"
@@ -145,6 +154,7 @@ def module_name_for_path(path: str, src_is_package: bool = False) -> tuple[str |
     """Returns (dotted module name or None when the path is not importable, whether it is a package `__init__.py`).
 
     A top-level directory `src` is an import root, unless it is itself a package.
+    A file with the name of a module that Python finds before any file, such as `time.py`, has no module name.
     """
     parts = without_suffix(path).split("/")
     if len(parts) > 1 and parts[0] == "src" and not src_is_package:
@@ -152,7 +162,7 @@ def module_name_for_path(path: str, src_is_package: bool = False) -> tuple[str |
     stem = parts[-1]
     is_package_initializer = stem == "__init__"
     module_parts = parts[:-1] if is_package_initializer else parts[:-1] + [stem]
-    if not module_parts or not all(part.isidentifier() for part in module_parts):
+    if not module_parts or not all(part.isidentifier() for part in module_parts) or module_parts[0] in MODULES_FOUND_BEFORE_ANY_FILE:
         return None, is_package_initializer
     return ".".join(module_parts), is_package_initializer
 
@@ -174,8 +184,12 @@ def _decode_source(path: str, data: bytes) -> tuple[str, bool]:
 class Workspace:
     """A project root directory and the parsed Python files under it (see source_files.py)."""
 
-    def __init__(self, root: Path, files: Iterable[SourceFile], src_is_package: bool = False) -> None:
+    def __init__(
+        self, root: Path, files: Iterable[SourceFile], src_is_package: bool = False, scripts: Mapping[str, str] | None = None
+    ) -> None:
         self.root = root
+        self.scripts = dict(scripts or {})
+        """The texts of Python scripts without a suffix, which are read but never changed."""
         self.src_is_package = src_is_package
         self.files: dict[str, SourceFile] = {file.path: file for file in sorted(files, key=lambda f: f.path)}
         self.modules: dict[str, SourceFile] = {}
@@ -222,7 +236,14 @@ class Workspace:
                 {path: (holders[path], candidate.tree) for path, candidate in candidates.items()},
             )
             files += [candidates[path] for path in sorted(connected)]
-        return Workspace._with_module_names(root_path, files)
+        texts = {}
+        for path in files_without_suffix(root_path):
+            text = text_if_python_script(path, {name for file in files for name in names_the_path_may_be_imported_as(file.path)})
+            if text is not None:
+                texts[path.relative_to(root_path).as_posix()] = text
+        workspace = Workspace._with_module_names(root_path, files)
+        workspace.scripts = texts
+        return workspace
 
     @staticmethod
     def _with_module_names(root: Path, files: list[SourceFile]) -> "Workspace":
@@ -252,7 +273,7 @@ class Workspace:
             old = self.files.get(path)
             files[path] = SourceFile(path, text, old.has_byte_order_mark if old else False)
             files[path].module_name, files[path].is_package_initializer = module_name_for_path(path, self.src_is_package)
-        return Workspace(self.root, files.values(), self.src_is_package)
+        return Workspace(self.root, files.values(), self.src_is_package, self.scripts)
 
     def file(self, path: str) -> SourceFile:
         normalized = self.relative_path(path)

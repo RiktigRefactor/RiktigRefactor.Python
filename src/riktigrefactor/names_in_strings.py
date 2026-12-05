@@ -1,29 +1,53 @@
-"""Finds strings that a library resolves to a module global: `mock.patch("lib.describe")`, `pkgutil.resolve_name("lib:describe")`."""
+"""Decides whether a string, or a call that gets names, can name a symbol: a module global, an attribute, or a parameter.
+
+These are the ways in which the text of a program names something without the syntax of a name:
+- a path to it, with any prefix and suffix: `"lib.describe"`, `"lib:describe"`, `"ext://lib.STREAM"`, f"{module}.describe";
+- a field of a format string: `"{0.total}"`, `"{module.VERSION}"`;
+- code in a string that a library runs: doctests, timeit, cProfile, `python -c`;
+- a keyword of a call that also gets the module: `mock.patch.multiple(lib, describe=...)`;
+- a Python script without a suffix, which is not among the files that the tool changes.
+"""
 
 import ast
 import re
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 
-from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.dynamic_access import AnalyzedWorkspace, spells_in_a_format_field
 from riktigrefactor.module_import_effects import names_the_file_may_be_imported_as
-from riktigrefactor.protocol import Location
+from riktigrefactor.protocol import Location, Position
 from riktigrefactor.semantics import Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
 
 _WORD = re.compile(r"[^\W\d]\w*")
-_DOTTED_PATH = re.compile(r"(\w+(?:\.\w+)*)(?::(\w+(?:\.\w+)*))?")
+_PATH_IN_TEXT = re.compile(r"(?<![\w.])[^\W\d]\w*(?:[.:][^\W\d]\w*)+")
 _PATH_AFTER_A_COMPUTED_MODULE = re.compile(r"(?:%s|\{[^{}]*\})[.:](\w+)")
 _REST_OF_A_PATH = re.compile(r"[.:](\w+)(?:\.\w+)*")
+_LIBRARIES_RUNNING_STRINGS = {"bdb", "cProfile", "code", "pdb", "profile", "profiling", "timeit", "trace"}
+_FUNCTIONS_OF_LIBRARIES_RUNNING_STRINGS = {
+    "Timer", "default_timer", "push", "repeat", "run", "runcode", "runctx", "runeval", "runsource", "timeit",
+}  # fmt: skip
+_BUILTINS_RUNNING_STRINGS = {"compile", "eval", "exec"}
+
+
+@dataclass(frozen=True)
+class NameInText:
+    """A text that can name one of the symbols."""
+
+    description: str
+    location: Location
+    words: frozenset[str] = frozenset()
+    """Every word of the text when it is code, which can pass a parameter by keyword; nothing for a path."""
 
 
 def find_strings_naming_globals(
     context: AnalyzedWorkspace, symbols: Iterable[Symbol], new_name: str | None = None, member: str | None = None
-) -> Iterator[tuple[str, Location]]:
-    """Yields each string that is a path to one of the module globals, or to the `new_name` beside it, or through it.
+) -> Iterator[NameInText]:
+    """Yields each text that can name one of the module globals, or the `new_name` beside it, or that goes through it.
 
-    With `member`, a path through the global to a member with another name is left out.
+    With `member`, a path through the global to a member with another name is left out, and code that names the member counts.
 
-    The path starts with any name that the module may be imported by, and can go through other modules that import it.
+    A path starts with any name that the module may be imported by, and can go through other modules that import it.
     A path that starts with a computed module name, such as f"{module}.describe", is taken to mean any module.
     """
     names_by_module: dict[str, set[str]] = {}
@@ -38,8 +62,93 @@ def find_strings_naming_globals(
     yield from _Finder(context, names_by_module, member).find()
 
 
+def find_code_in_strings_naming(context: AnalyzedWorkspace, names: set[str]) -> Iterator[NameInText]:
+    """Code in strings, and scripts without a suffix, that have one of the names as a word."""
+    for file in context.workspace.files.values():
+        for node in _strings_run_as_code(context, file):
+            words = frozenset(_WORD.findall(node.value))
+            if not names.isdisjoint(words):
+                yield NameInText(f"the code in a string in {file.path}", file.location_of_node(node), words)
+    for path, text in context.workspace.scripts.items():
+        words = frozenset(_WORD.findall(text))
+        if not names.isdisjoint(words):
+            yield NameInText(f"the script {path}, which is not a .py file,", Location(path, Position(1, 1), Position(1, 1)), words)
+
+
+def texts_reaching_function(
+    context: AnalyzedWorkspace, file: SourceFile, function: ast.FunctionDef | ast.AsyncFunctionDef
+) -> Iterator[NameInText]:
+    """Texts through which a library can get the function, or the class that calls it, and then call it."""
+    holder = context.parents.of(file, function)
+    if isinstance(holder, ast.ClassDef):
+        definition, member = holder, None if function.name.startswith("__") else function.name
+    else:
+        definition, member = function, None
+    if definition not in ast.walk(file.tree) or context.parents.of(file, definition) is None:
+        return
+    origin = Symbol(SymbolKind.BINDING, file.module_key, (), definition.name)
+    names = {o.symbol for o in context.bindings.occurrences_with_origin(origin) if o.symbol.is_module_global}
+    yield from find_strings_naming_globals(context, names, member=member)
+
+
 def _literal_strings(nodes: Iterable[ast.expr]) -> Iterator[ast.Constant]:
     return (node for node in nodes if isinstance(node, ast.Constant) and isinstance(node.value, str))
+
+
+def _strings_run_as_code(context: AnalyzedWorkspace, file: SourceFile) -> list[ast.Constant]:
+    key = ("strings-run-as-code", file.path)
+    if key not in context.cache:
+        context.cache[key] = list(_find_strings_run_as_code(context, file))
+    return context.cache[key]
+
+
+def _find_strings_run_as_code(context: AnalyzedWorkspace, file: SourceFile) -> Iterator[ast.Constant]:
+    """Doctests in a workspace that imports doctest, what timeit, cProfile, exec, and the like get, and `python -c "..."`."""
+    uses_doctest, uses_a_library = _uses(context, {"doctest"}), _uses(context, _LIBRARIES_RUNNING_STRINGS)
+    for node in ast.walk(file.tree):
+        if uses_doctest and isinstance(node, ast.Constant) and isinstance(node.value, str) and ">>> " in node.value:
+            yield node
+        elif isinstance(node, ast.Call):
+            function = getattr(node.func, "id", getattr(node.func, "attr", None))
+            if function in _BUILTINS_RUNNING_STRINGS or (
+                uses_a_library and (function in _FUNCTIONS_OF_LIBRARIES_RUNNING_STRINGS or _is_imported_function(context, file, node.func))
+            ):
+                for argument in [*node.args, *(keyword.value for keyword in node.keywords)]:
+                    yield from _strings_that_it_can_be(context, file, argument)
+        elif isinstance(node, (ast.List, ast.Tuple)) and any(isinstance(e, ast.Constant) and e.value == "-c" for e in node.elts):
+            yield from _literal_strings(node.elts)
+
+
+def _is_imported_function(context: AnalyzedWorkspace, file: SourceFile, function: ast.expr) -> bool:
+    """`from cProfile import run as profile`"""
+    return any(
+        origin.kind is SymbolKind.EXTERNAL and origin.module.partition(".")[0] in _LIBRARIES_RUNNING_STRINGS
+        for occurrence in context.bindings.module_of_file(file.path).occurrences_of_node(function)
+        for origin in context.bindings.possible_origins_of(occurrence.symbol)
+    )
+
+
+def _strings_that_it_can_be(context: AnalyzedWorkspace, file: SourceFile, node: ast.expr) -> Iterator[ast.Constant]:
+    yield from _literal_strings(ast.walk(node))  # type: ignore[arg-type]
+    for occurrence in context.bindings.module_of_file(file.path).occurrences_of_node(node):
+        for binding in context.bindings.bindings_that_may_give(occurrence):
+            parent = context.parents.of(context.file(binding.file), binding.node)
+            if binding.file == file.path and isinstance(parent, (ast.Assign, ast.AnnAssign)) and parent.value is not None:
+                yield from _literal_strings(ast.walk(parent.value))  # type: ignore[arg-type]
+
+
+def _uses(context: AnalyzedWorkspace, libraries: set[str]) -> bool:
+    imported = context.cache.get("imported-libraries")
+    if imported is None:
+        imported = set()
+        for file in context.workspace.files.values():
+            for node in ast.walk(file.tree):
+                if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    imported.add(node.module.partition(".")[0])
+                elif isinstance(node, ast.Import):
+                    imported |= {alias.name.partition(".")[0] for alias in node.names}
+        context.cache["imported-libraries"] = imported
+    return not libraries.isdisjoint(imported)
 
 
 class _Finder:
@@ -53,45 +162,26 @@ class _Finder:
             for name in names_the_file_may_be_imported_as(file):
                 self.modules_by_name.setdefault(name, set()).add(file.module_key)
 
-    def find(self) -> Iterator[tuple[str, Location]]:
+    def find(self) -> Iterator[NameInText]:
+        yield from find_code_in_strings_naming(self.context, self.all_names | ({self.member} if self.member else set()))
         for file in self.context.workspace.files.values():
-            for node in self._strings_run_as_code(file):
-                if self.all_names & set(_WORD.findall(node.value)):
-                    yield f"the code in a string in {file.path}", file.location_of_node(node)
             for node in ast.walk(file.tree):
                 if isinstance(node, ast.Constant) and isinstance(node.value, str) and self._string_names_one(node, file):
-                    yield f"the string {node.value!r} in {file.path}", file.location_of_node(node)
-                elif isinstance(node, ast.Call) and self._names_module_and_member(node):
-                    yield f"a call with the name of a module and of its member in {file.path}", file.location_of_node(node)
-
-    def _strings_run_as_code(self, file: SourceFile) -> Iterator[ast.Constant]:
-        """Doctests in a workspace that imports doctest, the arguments of timeit, and `[sys.executable, "-c", "..."]`."""
-        uses_timeit = self._uses("timeit")
-        for node in ast.walk(file.tree):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str) and ">>> " in node.value and self._uses("doctest"):
-                yield node
-            elif isinstance(node, ast.Call) and uses_timeit:
-                callee = ast.unparse(node.func)
-                if "timeit" in callee or "repeat" in callee or "Timer" in callee:
-                    yield from _literal_strings([*node.args, *(keyword.value for keyword in node.keywords)])
-            elif isinstance(node, (ast.List, ast.Tuple)) and any(isinstance(e, ast.Constant) and e.value == "-c" for e in node.elts):
-                yield from _literal_strings(node.elts)
-
-    def _uses(self, module_name: str) -> bool:
-        return any(
-            isinstance(node, ast.ImportFrom)
-            and node.module == module_name
-            or isinstance(node, ast.Import)
-            and any(alias.name == module_name for alias in node.names)
-            for file in self.context.workspace.files.values()
-            for node in ast.walk(file.tree)
-        )
+                    yield NameInText(f"the string {_shortened(node.value)!r} in {file.path}", file.location_of_node(node))
+                elif isinstance(node, ast.Call) and self._names_module_and_member(file, node):
+                    description = f"a call with a module, or the name of one, and the name of its member in {file.path}"
+                    yield NameInText(description, file.location_of_node(node))
 
     def _string_names_one(self, node: ast.Constant, file: SourceFile) -> bool:
         text = node.value
-        path = _DOTTED_PATH.fullmatch(text)
-        if path is not None:
-            return self._path_names_one(path.group(1).split("."), path.group(2))
+        if self.all_names.isdisjoint(_WORD.findall(text)) and self._goes_through_no_module(text):
+            return False
+        if isinstance(self.context.parents.of(file, node), ast.Expr):
+            return False  # a docstring, or a string that nothing uses
+        for path in _PATH_IN_TEXT.findall(text):
+            parts = re.split("[.:]", path)
+            if any(self._path_names_one(parts[start:]) for start in range(len(parts) - 1)):
+                return True
         if any(name in self.all_names for name in _PATH_AFTER_A_COMPUTED_MODULE.findall(text)):
             return True
         rest = _REST_OF_A_PATH.fullmatch(text)
@@ -100,9 +190,10 @@ class _Finder:
         joined = (ast.BinOp, *(getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name)))
         return isinstance(self.context.parents.of(file, node), joined)
 
-    def _path_names_one(self, parts: list[str], after_colon: str | None) -> bool:
-        if after_colon is not None:
-            return self._member_path_names_one(self.modules_by_name.get(".".join(parts), set()), after_colon.split("."))
+    def _goes_through_no_module(self, text: str) -> bool:
+        return "." not in text and ":" not in text
+
+    def _path_names_one(self, parts: list[str]) -> bool:
         return any(
             self._member_path_names_one(self.modules_by_name.get(".".join(parts[:length]), set()), parts[length:])
             for length in range(1, len(parts))
@@ -118,12 +209,40 @@ class _Finder:
                 return True
         return False
 
-    def _names_module_and_member(self, call: ast.Call) -> bool:
-        """`mock.patch.multiple("lib", describe=...)` and the like."""
-        strings = {argument.value for argument in call.args if isinstance(argument, ast.Constant) and isinstance(argument.value, str)}
-        members = strings | {keyword.arg for keyword in call.keywords if keyword.arg is not None}
-        return any(
-            members & self.names_by_module.get(module, set())
+    def _names_module_and_member(self, file: SourceFile, call: ast.Call) -> bool:
+        """`mock.patch.multiple("lib", describe=...)`, `mock.patch.multiple(lib, describe=...)`, and the like."""
+        keywords = {keyword.arg for keyword in call.keywords if keyword.arg is not None}
+        strings = {argument.value for argument in _literal_strings(call.args)}
+        if (keywords | strings).isdisjoint(self.all_names):
+            return False
+        if any(
+            (keywords | strings) & self.names_by_module.get(module, set())
             for string in strings
             for module in self.modules_by_name.get(string, set())
-        )
+        ):
+            return True
+        module_of_file = self.context.bindings.module_of_file(file.path)
+        unknown_keywords = {
+            keyword.arg
+            for keyword in call.keywords
+            for occurrence in module_of_file.occurrences_of_node(keyword)
+            if occurrence.symbol.kind is SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE
+        }
+        if unknown_keywords.isdisjoint(self.all_names):
+            return False
+        modules = {
+            meaning.module
+            for argument in call.args
+            for meaning in self.context.bindings.meanings.of_expression(file, argument).possible
+            if meaning.kind is SymbolKind.MODULE
+        }
+        return any(unknown_keywords & self.names_by_module.get(module, set()) for module in modules)
+
+
+def _shortened(text: str) -> str:
+    return text if len(text) <= 60 else f"{text[:57]}..."
+
+
+def spells_an_attribute(text: str, names: set[str]) -> bool:
+    """`"total"`, `"order.total"` for attrgetter, and `"{0.total}"`."""
+    return not names.isdisjoint(text.split(".")) or spells_in_a_format_field(text, names)

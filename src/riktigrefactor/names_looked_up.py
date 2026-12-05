@@ -1,0 +1,194 @@
+"""Names that Python and its standard library look up by convention on any object that they get.
+
+tests/test_names_looked_up.py derives the tables from the running Python, by reading the source and by running the calls
+with an object that records what is looked up on it.
+"""
+
+from collections.abc import Iterable
+
+NAMES_THE_LANGUAGE_LOOKS_UP = frozenset(
+    "close fileno flush isatty keys read readinto readline seek send tell throw write".split()
+)
+"""What the syntax, the builtins, and the methods of builtin types look up: those of mappings in `**x`, `{**x}`, and
+`dict(x)`, of generators in `yield from x`, and of files in `print(file=x)` and for `sys.stdout`."""
+
+ANY_NAME = "*"
+"""Stands for a call that can look up names that are not known."""
+
+NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
+    "abc": "",
+    "asyncio.create_task": "",
+    "asyncio.ensure_future": "",
+    "asyncio.gather": "",
+    "asyncio.run": "",
+    "asyncio.shield": "",
+    "asyncio.wait_for": "",
+    "base64": "",
+    "base64.a85decode": "append clear endswith startswith",
+    "base64.a85encode": "append",
+    "base64.b16decode": "translate upper",
+    "base64.b16encode": "upper",
+    "base64.b32decode": "maketrans rstrip to_bytes translate upper",
+    "base64.b32hexdecode": "rstrip to_bytes translate upper",
+    "base64.b64decode": "maketrans translate",
+    "base64.b64encode": "maketrans translate",
+    "base64.b85decode": "append",
+    "base64.encodebytes": "append",
+    "base64.standard_b64decode": "translate",
+    "base64.standard_b64encode": "translate",
+    "base64.urlsafe_b64decode": "translate",
+    "base64.urlsafe_b64encode": "translate",
+    "base64.z85decode": "append translate",
+    "base64.z85encode": "translate",
+    "binascii": "",
+    "bisect": "",
+    "bisect.insort": "insert",
+    "bisect.insort_left": "insert",
+    "bisect.insort_right": "insert",
+    "collections": "",
+    "collections.OrderedDict": "items",
+    "contextlib": "",
+    "contextlib.aclosing": "aclose",
+    "contextlib.asynccontextmanager": "aclose athrow",
+    "contextlib.contextmanager": "aclose athrow",
+    "contextlib.redirect_stderr": "*",
+    "contextlib.redirect_stdout": "*",
+    "contextlib.suppress": "split",
+    "copy": "",
+    "copy.copy": "append copy get update",
+    "copy.deepcopy": "append get update",
+    "dataclasses": "",
+    "dataclasses.asdict": "_field_type append get items name update values",
+    "dataclasses.astuple": "_field_type append get name update values",
+    "dataclasses.fields": "_field_type values",
+    "dataclasses.replace": "_field_type default init name values",
+    "datetime": "",
+    "decimal.Decimal": "",
+    "enum": "",
+    "enum.EnumMeta": "_member_names append get items pop setdefault",
+    "enum.EnumType": "_member_names append get items pop setdefault",
+    "enum.global_enum_repr": "_name_",
+    "enum.global_flag_repr": "_name_ _value_",
+    "enum.global_str": "_name_",
+    "enum.pickle_by_enum_name": "_name_",
+    "enum.pickle_by_global_name": "name",
+    "functools": "",
+    "functools.total_ordering": "*",
+    "functools.update_wrapper": "clear get update",
+    "functools.wraps": "clear get update",
+    "glob": "",
+    "hashlib": "",
+    "hashlib.file_digest": "getbuffer readable update",
+    "hashlib.new": "get",
+    "heapq": "",
+    "heapq.heappop": "pop",
+    "heapq.heappop_max": "pop",
+    "heapq.heappush": "append",
+    "heapq.heappush_max": "append",
+    "heapq.merge": "append pop",
+    "heapq.nlargest": "sort",
+    "heapq.nsmallest": "sort",
+    "itertools": "",
+    "json": "",
+    "json.JSONDecodeError": "count",
+    "json.dump": "iterencode",
+    "json.dumps": "encode",
+    "json.loads": "decode",
+    "math": "",
+    "os.fsdecode": "",
+    "os.fsencode": "",
+    "os.fspath": "",
+    "os.path": "",
+    "os.path.samestat": "st_ino",
+    "pathlib": "",
+    "pprint": "",
+    "pprint.PrettyPrinter": "append",
+    "pprint.pformat": "append pformat",
+    "pprint.pp": "append pprint",
+    "pprint.pprint": "append pprint",
+    "pytest.approx": "",
+    "pytest.fixture": "",
+    "pytest.mark": "",
+    "pytest.param": "",
+    "pytest.raises": "",
+    "queue": "",
+    "random.choice": "",
+    "random.choices": "",
+    "random.sample": "",
+    "random.shuffle": "",
+    "re": "",
+    "re.PatternError": "count",
+    "re.error": "count",
+    "reprlib.repr": "",
+    "string": "",
+    "string.capwords": "join split",
+    "struct": "",
+    "sys.getrefcount": "",
+    "sys.getsizeof": "",
+    "textwrap": "",
+    "textwrap.dedent": "isspace split",
+    "textwrap.fill": "expandtabs translate",
+    "textwrap.indent": "isspace splitlines",
+    "textwrap.shorten": "split strip",
+    "textwrap.wrap": "expandtabs translate",
+    "time": "",
+    "types": "",
+    "types.DynamicClassAttribute": "overwrite_doc",
+    "types.coroutine": "co_flags gi_code gi_frame gi_running gi_state gi_suspended gi_yieldfrom replace",
+    "types.get_original_bases": "get",
+    "types.new_class": "pop",
+    "types.prepare_class": "pop",
+    "typing": "",
+    "typing.OrderedDict": "items",
+    "typing_extensions": "",
+    "uuid": "",
+    "uuid.UUID": "replace strip",
+    "uuid.uuid3": "bytes",
+    "uuid.uuid5": "bytes",
+    "weakref": "",
+    "weakref.WeakKeyDictionary": "items",
+    "weakref.WeakValueDictionary": "items",
+}
+"""For functions, classes, and whole modules, beside the names that the language looks up; the longest path counts."""
+
+BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES = frozenset({"unittest.TestCase", "unittest.IsolatedAsyncioTestCase"})
+"""They use what a test keeps in `self.order`, if at all, only as the language does."""
+
+NAMES_LOOKED_UP_BY_METHODS: dict[str, str] = {
+    "assertEndsWith": "endswith",
+    "assertNotEndsWith": "endswith",
+    "assertNotRegex": "end pattern search start",
+    "assertNotStartsWith": "startswith",
+    "assertRegex": "search",
+    "assertSetEqual": "difference",
+    "assertStartsWith": "startswith",
+    "update": "items",
+}
+"""For the methods of containers, loggers, and tests below; those that are not here look up nothing else."""
+
+METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER = frozenset(
+    "add append appendleft count discard extend extendleft fill index insert put put_nowait remove setdefault update".split()
+)
+METHODS_READING_A_CONTAINER = frozenset("copy get get_nowait items keys pop popitem popleft setdefault values".split())
+METHODS_OF_CONTAINERS = METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER | METHODS_READING_A_CONTAINER
+METHODS_LOGGING_AN_ARGUMENT = frozenset("critical debug error exception info log warning".split())
+
+
+def names_of(table: dict[str, str], path: str) -> set[str] | None:
+    """What the longest entry that the dotted path starts with has; None when there is none."""
+    parts = path.split(".")
+    for length in range(len(parts), 0, -1):
+        names = table.get(".".join(parts[:length]))
+        if names is not None:
+            return set(names.split())
+    return None
+
+
+def call_may_look_up(path: str, names: Iterable[str]) -> bool:
+    """Whether the function or class of a library may look up one of the names on an object that it gets."""
+    known = names_of(NAMES_LOOKED_UP_BY_CALLS, path)
+    return known is None or ANY_NAME in known or not known.isdisjoint(names)
+
+
+def method_may_look_up(method: str, names: Iterable[str]) -> bool:
+    return not NAMES_THE_LANGUAGE_LOOKS_UP.isdisjoint(names) or not set(NAMES_LOOKED_UP_BY_METHODS.get(method, "").split()).isdisjoint(names)

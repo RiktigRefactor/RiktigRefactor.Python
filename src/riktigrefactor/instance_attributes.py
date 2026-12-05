@@ -9,12 +9,13 @@ base keep their own `self.name`.
 """
 
 import ast
-import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor.closed_classes import uses_of_class_other_than_calls
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, access_of_builtin, suggestion_to_allow
+from riktigrefactor.names_in_strings import find_code_in_strings_naming, spells_an_attribute
+from riktigrefactor.names_looked_up import NAMES_THE_LANGUAGE_LOOKS_UP
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
 from riktigrefactor.protocol import (
     ALLOW_OPEN_CLASS_OPTION,
@@ -30,9 +31,6 @@ from riktigrefactor.workspace import SourceFile
 _ATTRIBUTE_HOOKS = {"__slots__", "__getattr__", "__getattribute__", "__setattr__", "__delattr__", "__init_subclass__"}
 _ATTRIBUTES_REACHING_ATTRIBUTE_NAMES = {"__dict__", "__class__", "__getattribute__", "__setattr__", "__delattr__"}
 _ATTRIBUTES_REACHING_METHODS = {"__func__", "__self__"}
-METHODS_OF_FILES_AND_GENERATORS = {
-    "write", "flush", "read", "readline", "readinto", "seek", "tell", "isatty", "fileno", "close", "send", "throw"
-}  # fmt: skip
 _BUILTINS_TAKING_AN_ATTRIBUTE_NAME = {"getattr", "setattr", "hasattr", "delattr"}
 _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES = {"eval", "exec", "compile", "vars"}
 _ATTRIBUTE_ROLES = {OccurrenceRole.ATTRIBUTE_READ, OccurrenceRole.ATTRIBUTE_WRITE, OccurrenceRole.ATTRIBUTE_DELETE}
@@ -105,7 +103,7 @@ def uses_of_instance_attribute(
         open_class_warnings.append(
             RefactoringWarning(OPEN_CLASS_WARNING, f"{message}; the rename can change what the program does.", location)
         )
-    given = where_given_to_a_library(context, class_file, class_node)
+    given = where_given_to_a_library(context, class_file, class_node, {old_name, new_name})
     if given is not None:
         message = f"{given[0]} gets an object of {class_node.name}, and may look for {old_name} or {new_name} on it by name"
         if not allow_open_class:
@@ -188,10 +186,10 @@ def _check_class_definition_is_closed(
         raise _unsupported(f"{class_node.name} has a base class, class keyword or decorator.", location)
     module = context.bindings.module_of_file(file.path)
     class_scope = module.scope_of(class_node)
-    conventional = names & METHODS_OF_FILES_AND_GENERATORS
+    conventional = names & NAMES_THE_LANGUAGE_LOOKS_UP
     if conventional:
         raise _unsupported(
-            f"{sorted(conventional)[0]} is a name that Python looks up on files and generators, as in print(file=...).",
+            f"{sorted(conventional)[0]} is a name that Python looks up on files, generators, and mappings, as in print(file=...).",
             location,
         )
     bound_in_class = class_scope.bound_names & (names | _ATTRIBUTE_HOOKS)
@@ -211,7 +209,8 @@ def _symbol_of_class(context: AnalyzedWorkspace, file: SourceFile, class_node: a
 def find_dynamic_attribute_access(
     context: AnalyzedWorkspace, names: set[str]
 ) -> Iterator[tuple[DynamicAccess, str, Location]]:
-    format_field = re.compile(r"\{[^{}]*\.(" + "|".join(map(re.escape, sorted(names))) + r")\b")
+    for found in find_code_in_strings_naming(context, names):
+        yield DynamicAccess.MATCHING_STRINGS, found.description, found.location
     for file in context.workspace.files.values():
         module = context.bindings.module_of_file(file.path)
         names_given_to_getattr_and_relatives = {
@@ -224,7 +223,7 @@ def find_dynamic_attribute_access(
         }
         for node in ast.walk(file.tree):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if names & set(node.value.split(".")) or format_field.search(node.value):
+                if spells_an_attribute(node.value, names):
                     if id(node) in names_given_to_getattr_and_relatives:
                         access = DynamicAccess.GETATTR
                     else:

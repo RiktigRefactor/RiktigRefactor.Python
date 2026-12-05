@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "renamed"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "spec": [
+    "Python §5.4 Loading",
+    "Python §6.3.4 Calls"
+  ]
+}

@@ -80,6 +80,45 @@ def python_files(root: Path) -> tuple[list[Path], dict[Path, Path]]:
     return sorted(source), held_back
 
 
+def files_without_suffix(root: Path) -> list[Path]:
+    """Files such as `bin/report`, which can be scripts."""
+    found: list[Path] = []
+    pending = [root]
+    while pending:
+        for entry in pending.pop().iterdir():
+            if entry.name.startswith(".") or entry.name in _DIRECTORIES_NEVER_READ | _DIRECTORIES_READ_WHEN_CONNECTED:
+                continue
+            if entry.is_dir():
+                if not (entry / "pyvenv.cfg").exists() and not entry.is_symlink():
+                    pending.append(entry)
+            elif not entry.suffix:
+                found.append(entry)
+    return sorted(found)
+
+
+_LARGEST_SCRIPT = 1_000_000
+
+
+def text_if_python_script(path: Path, modules: set[str]) -> str | None:
+    """The text of a file that starts with a Python shebang, or that is Python and imports one of the modules."""
+    if path.stat().st_size > _LARGEST_SCRIPT:
+        return None
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    first_line = text.partition("\n")[0]
+    if first_line.startswith("#!"):
+        return text if "python" in first_line else None
+    if "import" not in text:
+        return None
+    try:
+        imports = imports_of(path.name, ast.parse(text))
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+    return None if modules.isdisjoint(imports.absolute) else text
+
+
 @dataclass
 class ImportsOfFile:
     absolute: set[str] = field(default_factory=set)

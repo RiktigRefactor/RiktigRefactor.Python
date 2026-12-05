@@ -1,8 +1,9 @@
 """Whether the program visibly gives a class, or an object of it, to code outside the workspace.
 
 A library can look for any attribute on an object that it gets, as `csv.writer` looks for `delimiter` on a dialect, so a
-member of such a class cannot be renamed or moved. This follows the objects forward: through variables, parameters, return
-values, attributes, and containers, in all files. It stops at what is no longer such an object, such as `order.total`.
+member of such a class cannot be renamed or moved, unless the call is known to look up no such name (see
+names_looked_up.py). This follows the objects forward: through variables, parameters, return values, attributes, and
+containers, in all files. It stops at what is no longer such an object, such as `order.total`.
 An attribute is followed by its name alone, on any object.
 """
 
@@ -13,6 +14,14 @@ from collections.abc import Iterator
 from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.closed_classes import symbol_of_class
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.names_looked_up import (
+    BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES,
+    METHODS_LOGGING_AN_ARGUMENT,
+    METHODS_OF_CONTAINERS,
+    METHODS_READING_A_CONTAINER,
+    call_may_look_up,
+    method_may_look_up,
+)
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, ScopeKind, Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
@@ -27,34 +36,16 @@ _BUILTINS_GIVING_BACK_AN_ARGUMENT_OR_ITS_ITEMS = {
     "sorted", "tuple", "zip",
 }  # fmt: skip
 _BUILTINS_CALLING_AN_ARGUMENT = {"filter", "map", "max", "min", "sorted"}
-_CALLEES_LOOKING_UP_ONLY_SPECIAL_METHODS = set(
-    """
-    abc asyncio.create_task asyncio.ensure_future asyncio.gather asyncio.run asyncio.shield asyncio.wait_for base64 binascii
-    bisect collections contextlib copy dataclasses datetime decimal.Decimal enum functools glob hashlib heapq itertools json
-    logging.critical logging.debug logging.error logging.exception logging.info logging.log logging.warning math os pathlib
-    pprint pytest.approx pytest.fixture pytest.mark pytest.param pytest.raises queue random.choice random.choices random.sample
-    random.shuffle re reprlib.repr string struct sys.getrefcount sys.getsizeof textwrap time types typing typing_extensions
-    unittest.TestCase uuid weakref
-    """.split()
-)
-"""Functions, classes, and whole modules that look up no attributes of an object other than special methods, and those of
-files (`read`, `write`, ...), which are never renamed or moved."""
 _MODULES_CALLING_AN_ARGUMENT = {"functools", "itertools"}
-_METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER = {
-    "add", "append", "appendleft", "count", "discard", "extend", "extendleft", "fill", "index", "insert", "put", "put_nowait",
-    "remove", "setdefault", "update",
-}  # fmt: skip
-_METHODS_READING_A_CONTAINER = {
-    "copy", "get", "get_nowait", "items", "keys", "pop", "popitem", "popleft", "setdefault", "values",
-}  # fmt: skip
-_METHODS_LOGGING_AN_ARGUMENT = {"critical", "debug", "error", "exception", "info", "log", "warning"}
+_CALLS_MAKING_ATTRIBUTES_OF_THEIR_KEYWORDS = {"types.SimpleNamespace", "copy.replace", "dataclasses.replace"}
 
 
 def where_given_to_a_library(
-    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
+    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef, names: set[str]
 ) -> tuple[str, Location] | None:
-    """What gets the class or an object of it, and where; None when the program does not visibly do that."""
-    return _Search(context).run(file, class_node)
+    """What gets the class or an object of it and may look up one of the names on it, and where; None when the program does
+    not visibly do that."""
+    return _Search(context, names).run(file, class_node)
 
 
 class _Found(Exception):
@@ -65,8 +56,9 @@ class _Found(Exception):
 
 
 class _Search:
-    def __init__(self, context: AnalyzedWorkspace) -> None:
+    def __init__(self, context: AnalyzedWorkspace, names: set[str]) -> None:
         self.context = context
+        self.names = names
         self.bindings = context.bindings
         self.followed: set[object] = set()
         self.pending: list[tuple[SourceFile, ast.AST]] = []
@@ -164,7 +156,7 @@ class _Search:
                 raise self.found(file, parent, f"the class statement of {holder.name}")
         elif isinstance(parent, ast.Attribute):
             call = self.context.parents.of(file, parent)
-            if parent.attr in _METHODS_READING_A_CONTAINER and isinstance(call, ast.Call) and call.func is parent:
+            if parent.attr in METHODS_READING_A_CONTAINER and isinstance(call, ast.Call) and call.func is parent:
                 self.follow(file, call)
         elif isinstance(parent, _NODES_WITH_THE_VALUE_OF_A_PART):
             if isinstance(parent, ast.NamedExpr):
@@ -247,7 +239,15 @@ class _Search:
 
     def check_class_is_not_used_by_a_library(self, file: SourceFile, holder: ast.ClassDef | None, target: ast.expr) -> None:
         """A base class or decorator from outside reads attributes of the class by name, such as a formatter."""
-        if holder is not None and any(self.is_outside(file, n) for n in [*holder.bases, *holder.decorator_list]):
+        if holder is None:
+            return
+        for node in [*holder.bases, *holder.decorator_list]:
+            origin = origin_of_expression(self.context, file, node)
+            if origin is not None and origin.kind is SymbolKind.EXTERNAL:
+                if _path_of(origin) in BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES:
+                    continue
+            if not self.is_outside(file, node):
+                continue
             raise self.found(file, target, f"the base class or decorator of {holder.name}, as an attribute,")
 
     # ---- calls ----
@@ -264,9 +264,11 @@ class _Search:
                     self.follow_attribute(str(call.args[1].value))
             if origin.name in _BUILTINS_GIVING_BACK_AN_ARGUMENT_OR_ITS_ITEMS:
                 self.follow(file, call)
-        elif origin is not None and origin.kind is SymbolKind.EXTERNAL and _takes_any_object(origin):
+        elif origin is not None and origin.kind is SymbolKind.EXTERNAL and not call_may_look_up(_path_of(origin), self.names):
             calls_an_argument = origin.module in _MODULES_CALLING_AN_ARGUMENT
             self.follow(file, call)
+            if _path_of(origin) in _CALLS_MAKING_ATTRIBUTES_OF_THEIR_KEYWORDS and isinstance(argument, ast.keyword) and argument.arg:
+                self.follow_attribute(argument.arg)
         else:
             functions = list(self.functions_called(file, callee, set()))
             if isinstance(callee, ast.Attribute) and self.is_method_of_a_library(file, callee):
@@ -289,17 +291,19 @@ class _Search:
     def is_taken_by_a_method(self, file: SourceFile, call: ast.Call, callee: ast.Attribute) -> bool:
         """Whether the method is, by its name and its receiver, one of a container, a logger, or a test."""
         receiver = callee.value
+        if method_may_look_up(callee.attr, self.names):
+            return False
         if isinstance(receiver, ast.Call) and _text(receiver.func) == "super":
             return not self.is_method_of_a_library(file, callee)
         if self.is_outside(file, receiver):
-            return callee.attr in _METHODS_LOGGING_AN_ARGUMENT and "log" in _text(receiver).lower()
+            return callee.attr in METHODS_LOGGING_AN_ARGUMENT and "log" in _text(receiver).lower()
         if self.is_compiled_pattern(file, receiver):
             return True
-        if callee.attr in _METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER | _METHODS_READING_A_CONTAINER:
+        if callee.attr in METHODS_OF_CONTAINERS:
             self.follow_container(file, receiver)
             self.follow(file, call)
             return True
-        return callee.attr in _METHODS_LOGGING_AN_ARGUMENT or callee.attr.startswith(("assert", "subTest")) or _is_plain(receiver)
+        return callee.attr in METHODS_LOGGING_AN_ARGUMENT or callee.attr.startswith(("assert", "subTest")) or _is_plain(receiver)
 
     def is_compiled_pattern(self, file: SourceFile, receiver: ast.expr) -> bool:
         occurrences = self.bindings.module_of_file(file.path).occurrences_of_node(receiver)
@@ -466,9 +470,12 @@ def _is_static(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     return any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in function.decorator_list)
 
 
+def _path_of(origin: Symbol) -> str:
+    return f"{origin.module}.{origin.name}" if origin.name else origin.module
+
+
 def _takes_any_object(origin: Symbol) -> bool:
-    path = [*origin.module.split("."), *(origin.name.split(".") if origin.name else [])]
-    return any(".".join(path[:length]) in _CALLEES_LOOKING_UP_ONLY_SPECIAL_METHODS for length in range(1, len(path) + 1))
+    return not call_may_look_up(_path_of(origin), ())
 
 
 def _is_plain(node: ast.expr) -> bool:

@@ -1,0 +1,281 @@
+"""The tables in names_looked_up.py hold everything that the running Python looks up by name on an object that it gets.
+
+A new version of Python that looks up more makes these tests fail. Run them with RIKTIG_WRITE_EXPECTED=1 to add it to the
+tables, and read the difference: a name that is looked up can no longer be renamed or moved on an object that the call gets.
+"""
+
+import asyncio
+import collections
+import contextlib
+import functools
+import importlib
+import io
+import logging
+import os
+import queue
+import re
+import typing
+import unittest
+import unittest.mock
+import weakref
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import pytest
+from derived_lookups import (
+    ANY_NAME,
+    BUILTIN_TYPES,
+    Recorder,
+    is_special,
+    looked_up_by_methods_of,
+    looked_up_by_source,
+    looked_up_when_run,
+    record,
+    record_result,
+)
+
+from riktigrefactor import names_looked_up
+from riktigrefactor.names_looked_up import (
+    NAMES_LOOKED_UP_BY_CALLS,
+    NAMES_LOOKED_UP_BY_METHODS,
+    NAMES_THE_LANGUAGE_LOOKS_UP,
+)
+
+pytestmark = pytest.mark.filterwarnings("ignore")
+
+_READ_AND_RUN = {
+    "bisect", "contextlib", "copy", "decimal.Decimal", "dataclasses.field", "dataclasses.replace", "dataclasses.asdict",
+    "dataclasses.astuple", "dataclasses.fields", "functools.partial", "functools.partialmethod", "functools.reduce",
+    "functools.cmp_to_key", "functools.update_wrapper", "functools.wraps", "functools.total_ordering", "hashlib", "heapq",
+    "itertools", "json.dump", "json.dumps", "math", "os.path", "pprint", "queue", "random.choice", "random.choices",
+    "random.sample", "random.shuffle", "reprlib.repr", "sys.getrefcount", "sys.getsizeof", "types", "base64", "binascii",
+}  # fmt: skip
+_ONLY_RUN = {
+    "abc", "collections", "datetime", "enum", "functools", "glob", "json", "pathlib", "re", "string", "struct", "textwrap",
+    "time", "typing", "uuid", "weakref", "os.fspath", "os.fsdecode", "os.fsencode", "dataclasses", "pytest.approx", "pytest.param",
+    "pytest.raises",
+}  # fmt: skip
+"""Their source handles many other objects by the same names, so what it looks up on the one that it gets cannot be read off."""
+
+_CLASSES_OF_CONTAINERS = [
+    list, dict, set, collections.deque, collections.Counter, collections.OrderedDict,
+    collections.ChainMap, collections.UserDict, collections.UserList, queue.Queue,
+    queue.SimpleQueue, asyncio.Queue, weakref.WeakValueDictionary, weakref.WeakKeyDictionary, weakref.WeakSet,
+]  # fmt: skip
+
+
+def _public_callables(path: str) -> Iterator[tuple[str, str]]:
+    module_name, _, name = path.rpartition(".")
+    try:
+        module = importlib.import_module(path)
+    except ImportError:
+        yield module_name, name
+        return
+    for name in getattr(module, "__all__", None) or [n for n in dir(module) if not n.startswith("_")]:
+        if callable(getattr(module, name, None)) and not isinstance(getattr(module, name), typing.TypeVar):
+            yield path, name
+
+
+@pytest.fixture(autouse=True)
+def nothing_left_behind() -> Iterator[None]:
+    logger = logging.getLogger()
+    handler = logging.StreamHandler(io.StringIO())
+    raise_exceptions, logging.raiseExceptions = logging.raiseExceptions, False
+    registry = dict(weakref.finalize._registry)
+    logger.addHandler(handler)
+    yield
+    logger.removeHandler(handler)
+    logging.raiseExceptions = raise_exceptions
+    weakref.finalize._registry.clear()
+    weakref.finalize._registry.update(registry)
+
+
+def _derived_by_calls() -> dict[str, set[str]]:
+    derived: dict[str, set[str]] = {}
+    for entry in sorted(_ONLY_RUN | _READ_AND_RUN):
+        for module_name, name in _public_callables(entry):
+            path = f"{module_name}.{name}"
+            names = set(looked_up_when_run(path))
+            if entry in _READ_AND_RUN:
+                by_source, why_any = looked_up_by_source(module_name, name)
+                names |= {ANY_NAME} if why_any else by_source
+            derived[path] = derived.get(path, set()) | names
+    for name, use in _USES_OF_ASYNCIO.items():
+        derived[f"asyncio.{name}"] = record(use) | record_result(use)
+    return derived
+
+
+def _in_a_loop(use: Callable) -> Callable:
+    async def run(argument: object) -> None:
+        if callable(argument) and not isinstance(argument, Recorder):
+            make = argument
+
+            async def returning() -> object:
+                return make()
+
+            argument = returning()
+        with contextlib.suppress(Exception):
+            await use(argument)
+
+    return lambda argument: asyncio.run(run(argument))
+
+
+_USES_OF_ASYNCIO = {
+    "create_task": _in_a_loop(lambda a: asyncio.create_task(a)),
+    "ensure_future": _in_a_loop(lambda a: asyncio.ensure_future(a)),
+    "gather": _in_a_loop(lambda a: asyncio.gather(a, asyncio.sleep(0))),
+    "shield": _in_a_loop(lambda a: asyncio.shield(a)),
+    "wait_for": _in_a_loop(lambda a: asyncio.wait_for(a, 1)),
+}
+
+
+def _derived_by_methods() -> dict[str, set[str]]:
+    derived: dict[str, set[str]] = {}
+
+    def add(make: Callable[[], object], name: str) -> None:
+        derived.setdefault(name, set()).update(record(lambda *a, **k: getattr(make(), name)(*a, **k)))
+
+    for kind in _CLASSES_OF_CONTAINERS:
+        for name in sorted(names_looked_up.METHODS_OF_CONTAINERS & set(dir(kind)) - {"get", "put"}):
+            add(kind, name)
+    add(lambda: queue.Queue(), "put")
+    for name in sorted(names_looked_up.METHODS_LOGGING_AN_ARGUMENT):
+        add(lambda: logging.getLogger("derived"), name)
+    for name in dir(re.compile("a")):
+        if not name.startswith("_"):
+            add(lambda: re.compile("a"), name)
+    for kind in (unittest.TestCase, unittest.mock.Mock):
+        for name in dir(kind):
+            if name.startswith(("assert", "subTest")):
+                add(kind, name)
+    return derived
+
+
+def _check_table(table_name: str, table: dict[str, str], derived: dict[str, set[str]]) -> None:
+    missing = {}
+    for path, names in sorted(derived.items()):
+        known = names_looked_up.names_of(table, path) if table is NAMES_LOOKED_UP_BY_CALLS else set(table.get(path, "").split())
+        new = names - known - NAMES_THE_LANGUAGE_LOOKS_UP
+        if new and ANY_NAME not in known:
+            missing[path] = " ".join(sorted(known | names - NAMES_THE_LANGUAGE_LOOKS_UP)) if ANY_NAME not in names else ANY_NAME
+    if missing and os.environ.get("RIKTIG_WRITE_EXPECTED"):
+        source = Path(names_looked_up.__file__)
+        text = source.read_text(encoding="utf-8")
+        start = text.index(f"{table_name}: dict[str, str] = {{\n")
+        end = text.index("\n}\n", start)
+        entries = {**table, **missing}
+        lines = [f'    "{path}": "{names}",' for path, names in sorted(entries.items())]
+        new_text = f"{table_name}: dict[str, str] = {{\n" + "\n".join(lines)
+        source.write_text(text[:start] + new_text + text[end:], encoding="utf-8", newline="\n")
+    assert missing == {}, f"{table_name} does not have these"
+
+
+def test_calls_look_up_only_the_names_in_the_table() -> None:
+    _check_table("NAMES_LOOKED_UP_BY_CALLS", NAMES_LOOKED_UP_BY_CALLS, _derived_by_calls())
+
+
+def test_methods_look_up_only_the_names_in_the_table() -> None:
+    _check_table("NAMES_LOOKED_UP_BY_METHODS", NAMES_LOOKED_UP_BY_METHODS, _derived_by_methods())
+
+
+def test_every_call_that_is_trusted_is_derived() -> None:
+    derived = {f"{module}.{name}" for entry in _ONLY_RUN | _READ_AND_RUN for module, name in _public_callables(entry)}
+    derived |= {f"asyncio.{name}" for name in _USES_OF_ASYNCIO}
+    prefixes = {".".join(path.split(".")[:length]) for path in derived for length in range(1, path.count(".") + 2)}
+    assert set(NAMES_LOOKED_UP_BY_CALLS) - prefixes == _TRUSTED_WITHOUT_A_DERIVATION
+
+
+_TRUSTED_WITHOUT_A_DERIVATION = {"asyncio.run", "pytest.fixture", "pytest.mark", "typing_extensions"}
+"""asyncio.run cannot run in another loop, and is used by every check of asyncio. The others are not of the standard library."""
+
+
+_SYNTAX = [
+    "{**x}",
+    "dict(**x)",
+    "print(1, file=x, flush=True)",
+    "[*x]",
+    "a, *b = x",
+    "f'{x} {x!r} {x:>3}'",
+    "x[0], x[1:2]",
+    "x[0] = 1",
+    "x < 1, x == 1, x in [1], 1 in x",
+    "bool(x) and not x",
+    "with x: pass",
+    "for _ in x: pass",
+    "list(g())\ndef unused(): pass",
+    "class C(metaclass=lambda *a, **k: None): y = x",
+    "try: raise ValueError(x)\nexcept ValueError as e: str(e)",
+    "match x:\n    case {'a': 1, **rest}: pass\n    case [1, *_]: pass\n    case int(): pass\n    case str(a): pass",
+    "g().send(None)",
+    "i = g()\nnext(i)\ni.send(1)",
+    "i = g()\nnext(i)\ni.throw(ValueError)",
+    "i = g()\nnext(i)\ni.close()",
+]
+
+
+def test_the_language_and_builtins_look_up_only_the_names_in_the_table() -> None:
+    import builtins
+
+    looked_up: set[str] = set().union(*looked_up_by_methods_of(BUILTIN_TYPES).values())
+    for name in dir(builtins):
+        if callable(getattr(builtins, name)) and not name.startswith("_"):
+            looked_up |= looked_up_when_run(f"builtins.{name}")
+    looked_up -= {ANY_NAME}
+    for code in _SYNTAX:
+        names: set[str] = set()
+        namespace = {"x": Recorder(names)}
+        exec("def g():\n    yield from x", namespace)
+        with contextlib.suppress(Exception), contextlib.redirect_stdout(io.StringIO()):
+            exec(code, namespace)
+        looked_up |= {name for name in names if not is_special(name)}
+    assert looked_up - NAMES_THE_LANGUAGE_LOOKS_UP == set()
+    assert {"keys", "write", "flush", "send", "throw", "close"} <= looked_up
+
+
+@pytest.mark.parametrize(
+    "decorate_and_call",
+    [
+        lambda make: functools.cache(make)(),
+        lambda make: functools.lru_cache(maxsize=2)(make)(),
+        lambda make: functools.wraps(make)(lambda: make())(),
+        lambda make: functools.singledispatch(lambda argument: make())(1),
+        lambda make: _with_member(functools.cached_property(lambda self: make())).member,
+        lambda make: _with_member(functools.partialmethod(lambda self: make())).member(),
+        lambda make: typing.final(typing.overload(make)),
+        lambda make: next(contextlib.contextmanager(lambda: (yield make()))().gen),
+    ],
+)
+def test_decorators_look_up_nothing_on_what_the_function_returns(decorate_and_call: Callable) -> None:
+    assert record_result(decorate_and_call) == set()
+
+
+def _with_member(member: object) -> typing.Any:
+    kind = type("Kind", (), {"member": member})
+    if hasattr(member, "__set_name__"):
+        member.__set_name__(kind, "member")
+    return kind()
+
+
+@pytest.mark.parametrize("path", sorted(names_looked_up.BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES))
+def test_base_classes_look_up_nothing_on_what_a_subclass_keeps(path: str) -> None:
+    base = getattr(unittest, path.removeprefix("unittest."))
+    looked_up: set[str] = set()
+    for name in ["order", *(name for name in vars(unittest.TestCase) if not name.startswith("__") and not callable(getattr(base, name)))]:
+
+        class Tests(base):
+            def setUp(self) -> None:
+                setattr(self, name, Recorder(looked_up))
+
+            def test_passing(self) -> None:
+                self.assertEqual("a", "a")
+
+            def test_failing(self) -> None:
+                self.assertEqual(["a"] * 50, ["b"] * 50, "message")
+
+        result = unittest.TextTestRunner(stream=io.StringIO()).run(unittest.defaultTestLoader.loadTestsFromTestCase(Tests))
+        assert result.testsRun == 2
+    assert {name for name in looked_up if not is_special(name)} <= NAMES_THE_LANGUAGE_LOOKS_UP
+
+
+def test_computed_names_are_those_that_the_derivation_takes_them_for() -> None:
+    assert all(is_special(name) for name in functools.WRAPPER_ASSIGNMENTS + functools.WRAPPER_UPDATES)

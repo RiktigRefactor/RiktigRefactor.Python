@@ -1,6 +1,7 @@
 """Finds code that may use a name by its spelling at run time, which no refactoring can follow."""
 
 import ast
+import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
@@ -16,6 +17,11 @@ _FRAME_ATTRIBUTES_REACHING_GLOBALS = {"f_globals", "__globals__"}
 _GETATTR_FAMILY = {"getattr", "setattr", "delattr", "hasattr"}
 _ATTRIBUTES_LISTING_A_NAMESPACE = frozenset({"__dict__", "__globals__", "f_globals"})
 _FUNCTIONS_LISTING_A_NAMESPACE = frozenset({"vars", "dir", "getmembers", "getmembers_static"})
+_FUNCTIONS_MAKING_A_MODULE = {
+    "exec_module", "importfile", "load_module", "load_source", "locate", "module_from_spec", "safeimport", "spec_from_file_location",
+    "spec_from_loader", "run_module", "run_path",
+}  # fmt: skip
+"""Of importlib.util, of loaders, of pydoc, and of runpy; they are known by these names alone, on any object."""
 _FUNCTIONS_RETURNING_A_MODULE = (
     ("importlib", "import_module"),
     ("importlib", "__import__"),
@@ -110,6 +116,15 @@ def find_dynamic_access(
             file = context.file(occurrence.file)
             location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
             yield DynamicAccess.IMPORT_MODULE, f"a use of {function_name} in {file.path}", location
+        for occurrence in context.bindings.occurrences:
+            if occurrence.role in _ROLES_THAT_GET_A_FUNCTION and occurrence.source_name in _FUNCTIONS_MAKING_A_MODULE:
+                file = context.file(occurrence.file)
+                location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+                description = f"a use of {occurrence.source_name} in {file.path}, which can make a module from a file,"
+                yield DynamicAccess.IMPORT_MODULE, description, location
+
+
+_ROLES_THAT_GET_A_FUNCTION = {OccurrenceRole.ATTRIBUTE_READ, OccurrenceRole.IMPORT_SOURCE_NAME}
 
 
 def _attributes_of_what_may_be_a_module(
@@ -571,5 +586,26 @@ def find_uses_of_the_spelling_outside_the_binding_model(
             yield f"an attribute .{name} in {file.path}", location
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            if isinstance(node, ast.Constant) and node.value == name:
-                yield f"the string {name!r} in {file.path}", file.location_of_node(node)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if node.value == name or spells_in_a_format_field(node.value, {name}):
+                    yield f"the string {node.value!r} in {file.path}", file.location_of_node(node)
+            elif isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", None)) in _FUNCTIONS_TAKING_PATHS:
+                for argument in node.args:
+                    if isinstance(argument, ast.Constant) and name in str(argument.value).split(".")[1:]:
+                        yield f"the string {argument.value!r} in {file.path}", file.location_of_node(argument)
+            elif isinstance(node, ast.Call) and getattr(node.func, "attr", None) in _FUNCTIONS_REPLACING_KEYWORDS:
+                for keyword in node.keywords:
+                    if keyword.arg == name:
+                        yield f"the keyword {name}= in {file.path}", file.location_of_node(keyword)
+
+
+_FUNCTIONS_TAKING_PATHS = {"attrgetter"}
+_FUNCTIONS_REPLACING_KEYWORDS = {"multiple"}
+"""`mock.patch.multiple(module, describe=...)`"""
+
+
+def spells_in_a_format_field(text: str, names: Iterable[str]) -> bool:
+    """`"{0.total}"`, `"{.total}"`, and `"{order.total:>8}"`, for str.format."""
+    if "{" not in text:
+        return False
+    return re.search(r"\{[^{}]*\.(?:" + "|".join(map(re.escape, sorted(names))) + r")\b", text) is not None
