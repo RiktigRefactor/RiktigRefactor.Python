@@ -597,7 +597,8 @@ class ObjectLifetimes:
         return self._in_called_function(("parameter", id(parameter)), lambda: self._put_through(symbol))
 
     def _contents(self, file: SourceFile, container: ast.expr) -> Noticeable | None:
-        """What a container holds that an element is taken out of."""
+        """What a container holds that an element is taken out of, followed through every binding that gives the container;
+        what cannot be followed exactly is unproven."""
         if isinstance(container, ast.Attribute):
             bound, uses = self.writes_of_attribute.get(container.attr, []), self.reads_of_attribute.get(container.attr, [])
         elif isinstance(container, ast.Name):
@@ -606,10 +607,54 @@ class ObjectLifetimes:
             bound = [b for symbol in symbols for b in self.bindings.binding_occurrences_of(symbol)]
             uses = [use for symbol in symbols for use in self.bindings.occurrences_of(symbol)]
         else:
-            return self.value(file, container)
+            return self._contents_of_value(file, container)
         if not bound or any(b.role is OccurrenceRole.PARAMETER for b in bound):
             return Noticeable(f"an element of {_text(container)}", False)
-        return self._first([self.put_into(uses), *(self.held_by_binding(binding) for binding in bound)])
+        return self._first([self.put_into(uses), *(self._contents_after(binding) for binding in bound)])
+
+    def _contents_after(self, binding: Occurrence) -> Noticeable | None:
+        """What the container that the binding gives holds: an assignment of the whole value, or a loop over a display."""
+        assigned = self._assigned(binding)
+        if assigned is not None:
+            return self._contents_of_value(*assigned)
+        file = self.context.file(binding.file)
+        parent = self.context.parents.of(file, binding.node)
+        if isinstance(parent, (ast.For, ast.AsyncFor, ast.comprehension)) and parent.target is binding.node:
+            if isinstance(parent.iter, (ast.Tuple, ast.List, ast.Set)):
+                return self._first(self._contents_of_value(file, element) for element in parent.iter.elts)
+        return Noticeable(f"what {binding.symbol.name} holds", False)
+
+    def _contents_of_value(self, file: SourceFile, node: ast.expr) -> Noticeable | None:
+        """What the container that the expression gives holds."""
+        if isinstance(node, (ast.Name, ast.Attribute)):
+            return self._visit(("contents", id(node)), lambda: self._contents(file, node))
+        if isinstance(node, (ast.Constant, ast.JoinedStr)):
+            return None
+        if isinstance(node, ast.IfExp):
+            return self._first([self._contents_of_value(file, node.body), self._contents_of_value(file, node.orelse)])
+        if isinstance(node, ast.BoolOp):
+            return self._first(self._contents_of_value(file, value) for value in node.values)
+        if isinstance(node, ast.NamedExpr):
+            return self._contents_of_value(file, node.value)
+        if isinstance(node, ast.Subscript):
+            return self._contents_of_value(file, node.value)  # the items of an item are reached from the container
+        if isinstance(node, (ast.Tuple, ast.List, ast.Set, ast.Dict, *_COMPREHENSION_NODES)):
+            return self.element(file, node)
+        if isinstance(node, ast.Call):
+            return self._contents_of_result(file, node)
+        return Noticeable(f"what {_text(node)} holds", False)
+
+    def _contents_of_result(self, file: SourceFile, call: ast.Call) -> Noticeable | None:
+        """A copy of a container holds what the container held; other results hold what iterating over them gives."""
+        origin = origin_of_expression(self.context, file, call.func)
+        if origin is not None and origin.kind is SymbolKind.BUILTIN and origin.name in _BUILTINS_HOLDING_THE_ITEMS | _BUILTINS_HOLDING_THE_ARGUMENT:
+            if origin.name != "map":
+                return self._first(self._contents_of_value(file, argument) for argument in call.args)
+        callee = call.func
+        if isinstance(callee, ast.Attribute) and callee.attr in _METHODS_WITH_A_PLAIN_RESULT and not self.functions.get(callee.attr):
+            given_back = _arguments_given_back(callee.attr, call)
+            return self._first([self._contents_of_value(file, callee.value), *(self._contents_of_value(file, a) for a in given_back)])
+        return self._first([self.element(file, call), self._result(file, call)])
 
     # ---- expressions ----
 
@@ -894,7 +939,9 @@ class ObjectLifetimes:
             ]
             if _of_path(origin, {"collections.defaultdict"}):
                 made += [self._result_of_callee(file, factory, None) for factory in arguments[:1]]
-            return self._first([*made, self._any(file, arguments)])
+            # It may give back what its arguments hold, as heapq.heappop does, unless that is proven to be unnoticeable.
+            held = [self._contents_of_value(file, a) for a in arguments if not isinstance(a, (ast.Lambda, ast.Constant))]
+            return self._first([*made, self._any(file, arguments), *held])
         definitions = self._definitions(file, callee)
         if definitions:
             found = [self._result_of_definition(f, d) for f, d in definitions]
