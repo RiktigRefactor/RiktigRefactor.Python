@@ -1,0 +1,8 @@
+{
+  "refuse": "resource-freed-earlier",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.1 Objects, values and types"
+  ],
+  "notes": "The caller gives the value that get takes out of a dict that holds the object."
+}

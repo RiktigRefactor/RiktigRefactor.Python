@@ -15,12 +15,14 @@ import functools
 import io
 import pathlib
 import re
+import types
 import unittest
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.methods_of_containers import arguments_given_back, is_method_of_a_container
 from riktigrefactor.names_looked_up import METHODS_LOGGING_AN_ARGUMENT
 from riktigrefactor.objects_given_to_libraries import definitions_at_the_top_of_any_module, parameters_that_may_get
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, ScopeKind, Symbol, SymbolKind
@@ -95,6 +97,22 @@ _METHODS_WITH_A_PLAIN_RESULT = {
     for name in dir(plain)
     if not name.startswith("__")
 } - {"open", *_METHODS_TAKING_ITEMS_OUT}  # fmt: skip
+_TYPES_OF_TEXT_AND_NUMBERS = (str, bytes, bytearray, int, float, complex, bool)
+_METHODS_GIVING_ONLY_NEW_TEXT_AND_NUMBERS = {
+    name
+    for kind in _TYPES_OF_TEXT_AND_NUMBERS
+    for name, member in vars(kind).items()
+    if not name.startswith("__") and not isinstance(member, (classmethod, staticmethod, types.ClassMethodDescriptorType))
+} - {
+    name
+    for kind in (
+        list, tuple, dict, set, frozenset, range, collections.deque, datetime.datetime, datetime.date, datetime.timedelta,
+        pathlib.Path, re.Pattern, re.Match,
+    )
+    for name in dir(kind)
+}  # fmt: skip
+"""Methods of text and numbers, whose results are made of text and numbers only, and that no other plain type has; not the
+class methods, which make an object of the class they are called on."""
 _METHODS_PUTTING_IN_AN_ITEM = {"add", "append", "appendleft", "extend", "insert", "setdefault", "update"}
 _METHODS_OF_CONTAINERS = {
     name
@@ -897,9 +915,14 @@ class ObjectLifetimes:
             return Noticeable(_METHODS_GIVING_AN_OBJECT_THAT_CLEANS_UP[callee.attr])
         if self._is_of_unknown_type(file, callee.value):
             return unknown
+        given_back = _arguments_given_back(callee.attr, call)
         if callee.attr in _METHODS_TAKING_ITEMS_OUT:
-            return self._contents(file, callee.value)
-        return None if callee.attr in _METHODS_WITH_A_PLAIN_RESULT else unknown
+            return self._first([self._contents(file, callee.value), self._any(file, given_back)])
+        if callee.attr in _METHODS_GIVING_ONLY_NEW_TEXT_AND_NUMBERS:
+            return None
+        if callee.attr in _METHODS_WITH_A_PLAIN_RESULT:
+            return self._any(file, [callee.value, *given_back])  # a copy, a view, or an iterator of what it holds
+        return unknown
 
     def _class_that_it_names(self, file: SourceFile, callee: ast.expr) -> ast.ClassDef | None:
         """The class for `cls` in a class method, and for `self.__class__`."""
@@ -1090,6 +1113,18 @@ class ObjectLifetimes:
             if _is_reached_from_self(node.func.value):
                 return self._any(file, [*node.args, *(keyword.value for keyword in node.keywords)])
         return None
+
+
+def _arguments_given_back(method: str, call: ast.Call | None) -> list[ast.expr]:
+    """The arguments that the method may give back, or hold in what it gives: all of them, unless it is a method of the
+    containers of Python, whose arguments that can come back are known (see methods_of_containers.py)."""
+    if call is None:
+        return []
+    keywords = [keyword.value for keyword in call.keywords]
+    positions = arguments_given_back(method) if is_method_of_a_container(method) else None
+    if positions is None or any(isinstance(argument, ast.Starred) for argument in call.args):
+        return [*call.args, *keywords]
+    return [argument for i, argument in enumerate(call.args) if i in positions] + keywords
 
 
 def _names_bound_in_the_body_of(class_node: ast.ClassDef) -> set[str]:
