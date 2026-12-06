@@ -1,139 +1,124 @@
-"""The entry points that the build files of the workspace declare, which name a module and an object in it by text.
+"""The references that the build and task files of the workspace hold by text, which name a module and an object in it.
 
-An installer writes a script for each one, which imports the module and calls the object, as `pkg.cli:main` does:
-`[project.scripts]`, `[project.gui-scripts]` and `[project.entry-points.<group>]` in `pyproject.toml`, and their
-`[tool.poetry]` forms; `[options.entry_points]` in `setup.cfg`; and an `entry_points` argument of `setup(...)` in
-`setup.py` that is a literal. A build file that does not parse cannot be built, so it declares nothing.
+An installer writes a script for each entry point, which imports the module and calls the object, as `pkg.cli:main` does;
+task runners such as those of `[tool.pdm.scripts]` and `[tool.poe.tasks]`, and `tox.ini`, do the same with their own keys.
+Rather than knowing the tables of each tool, every string of `pyproject.toml`, `setup.cfg`, `tox.ini`, a file that
+`setup.cfg` reads with `file:`, and every string literal of `setup.py` is read: each part of the form `module:path` or
+`module.path` is a reference, which names the object when its module is a module of the workspace. A file that does not
+parse cannot be built or run, so it declares nothing.
 """
 
 import ast
 import configparser
+import re
 import tomllib
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 from riktigrefactor.protocol import Location, Position
 from riktigrefactor.source_files import build_files
 
+_REFERENCE = re.compile(r"(?<![\w.])[^\W\d]\w*(?:\.[^\W\d]\w*)*(?:[ \t]*:[ \t]*[^\W\d]\w*(?:\.[^\W\d]\w*)*)?")
+
 
 @dataclass(frozen=True)
 class EntryPoint:
-    module: str
-    attributes: tuple[str, ...]
-    """The dotted path after the colon, such as `("App", "run")` for `pkg.cli:App.run`."""
+    parts: tuple[str, ...]
+    """The dotted names of the reference, such as `("pkg", "cli", "App", "run")` for `pkg.cli:App.run`."""
+    colon: int | None
+    """How many of the parts name the module, when a colon says so; otherwise the module can be any start of the path."""
+    text: str
     location: Location
 
+    def _splits(self) -> range:
+        return range(self.colon, self.colon + 1) if self.colon is not None else range(1, len(self.parts))
+
+    def modules(self) -> set[str]:
+        return {".".join(self.parts[:split]) for split in self._splits()}
+
     def names_a_global(self, module: str | None, name: str) -> bool:
-        return self.module == module and self.attributes[:1] == (name,)
+        return any(".".join(self.parts[:s]) == module and self.parts[s : s + 1] == (name,) for s in self._splits())
 
     def names_an_attribute(self, name: str) -> bool:
         """Of an object that a global holds, such as `run` of `pkg.cli:App.run`."""
-        return name in self.attributes[1:]
-
-    @property
-    def text(self) -> str:
-        return f"{self.module}:{'.'.join(self.attributes)}" if self.attributes else self.module
+        return any(name in self.parts[s + 1 :] for s in self._splits())
 
 
 def entry_points_in(root: Path) -> list[EntryPoint]:
-    found: list[EntryPoint] = []
+    found: dict[tuple[str, str], EntryPoint] = {}
     for path in build_files(root):
-        try:
-            text = (root / path).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
-        for value in _declared_values(path, text):
-            entry = _parsed(path, text, value)
-            if entry is not None:
-                found.append(entry)
-    return found
+        for read_path, text, strings in _strings_of(root, path):
+            for string in strings:
+                for match in _REFERENCE.finditer(string):
+                    entry = _parsed(read_path, text, match.group())
+                    if entry is not None:
+                        found.setdefault((read_path, entry.text), entry)
+    return list(found.values())
 
 
-def _declared_values(path: str, text: str) -> Iterator[str]:
+def _read(root: Path, path: str) -> str | None:
+    try:
+        return (root / path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _strings_of(root: Path, path: str) -> Iterator[tuple[str, str, list[str]]]:
+    text = _read(root, path)
+    if text is None:
+        return
     name = path.rpartition("/")[2]
     if name == "pyproject.toml":
-        yield from _values_in_pyproject(text)
-    elif name == "setup.cfg":
-        yield from _values_in_setup_cfg(text)
+        try:
+            yield path, text, list(_strings_in_toml(tomllib.loads(text)))
+        except tomllib.TOMLDecodeError:
+            return
+    elif name.endswith((".cfg", ".ini")):
+        parser = configparser.ConfigParser(interpolation=None)
+        try:
+            parser.read_string(text)
+        except configparser.Error:
+            return
+        values = [value for section in parser.sections() for _, value in parser.items(section, raw=True)]
+        yield path, text, values
+        directory = path.rpartition("/")[0]
+        for value in values:
+            if value.strip().startswith("file:"):
+                for referenced in value.strip().removeprefix("file:").split(","):
+                    referenced_path = f"{directory}/{referenced.strip()}".lstrip("/")
+                    referenced_text = _read(root, referenced_path)
+                    if referenced_text is not None:
+                        yield referenced_path, referenced_text, [referenced_text]
     else:
-        yield from _values_in_setup_py(text)
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            return
+        yield path, text, [node.value for node in ast.walk(tree) if isinstance(node, ast.Constant) and isinstance(node.value, str)]
 
 
-def _values_in_pyproject(text: str) -> Iterator[str]:
-    try:
-        document = tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
-        return
-    project = _table(document.get("project"))
-    poetry = _table(_table(document.get("tool")).get("poetry"))
-    tables = [project.get("scripts"), project.get("gui-scripts"), *_table(project.get("entry-points")).values()]
-    tables += [poetry.get("scripts"), *_table(poetry.get("plugins")).values()]
-    for table in tables:
-        for value in _table(table).values():
-            if isinstance(value, dict):  # poetry: {callable = "pkg.cli:main"} or {reference = ...}
-                value = value.get("callable", value.get("reference"))
-            if isinstance(value, str):
-                yield value
+def _strings_in_toml(value: object) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from _strings_in_toml(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings_in_toml(item)
 
 
-def _table(value: object) -> dict:
-    return value if isinstance(value, dict) else {}
-
-
-def _values_in_setup_cfg(text: str) -> Iterator[str]:
-    parser = configparser.ConfigParser(interpolation=None)
-    try:
-        parser.read_string(text)
-    except configparser.Error:
-        return
-    for section in ("options.entry_points", "entry_points"):
-        if parser.has_section(section):
-            for _, lines in parser.items(section):
-                yield from _values_of_lines(lines)
-
-
-def _values_of_lines(lines: str) -> Iterator[str]:
-    for line in lines.splitlines():
-        name, equals, value = line.partition("=")
-        if equals and name.strip():
-            yield value
-
-
-def _values_in_setup_py(text: str) -> Iterator[str]:
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
-        return
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            for keyword in node.keywords:
-                if keyword.arg == "entry_points":
-                    yield from _values_of_literal(keyword.value)
-
-
-def _values_of_literal(node: ast.expr) -> Iterator[str]:
-    try:
-        value = ast.literal_eval(node)
-    except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
-        return
-    groups: Iterable[object] = value.values() if isinstance(value, dict) else [value]
-    for group in groups:
-        for item in [group] if isinstance(group, str) else group if isinstance(group, (list, tuple)) else []:
-            if isinstance(item, str):
-                yield from _values_of_lines(item) if "=" in item else []
-
-
-def _parsed(path: str, text: str, value: str) -> EntryPoint | None:
-    """`module.path:object.path [extras]`, as the specification of entry points has it."""
-    reference = value.partition("[")[0].strip()
-    module, _, attributes = reference.partition(":")
-    module, attributes = module.strip(), attributes.strip()
-    if not module or not all(part.isidentifier() for part in module.split(".")):
+def _parsed(path: str, text: str, reference: str) -> EntryPoint | None:
+    """`module.path:object.path`, as the specification of entry points has it, or a dotted path."""
+    module, colon, attributes = reference.partition(":")
+    module_parts = tuple(part.strip() for part in module.split("."))
+    attribute_parts = tuple(part.strip() for part in attributes.split(".")) if colon else ()
+    parts = module_parts + attribute_parts
+    if not colon and len(parts) < 2:
         return None
-    parts = tuple(attributes.split(".")) if attributes else ()
-    if not all(part.isidentifier() for part in parts):
-        return None
-    line = next((number for number, text_line in enumerate(text.splitlines(), 1) if module in text_line), 1)
+    line = next((number for number, text_line in enumerate(text.splitlines(), 1) if module.strip() in text_line), 1)
     location = Location(path, Position(line, 1), Position(line, 1))
-    return EntryPoint(module, parts, location)
+    written = f"{module.strip()}:{attributes.strip()}" if colon else module.strip()
+    return EntryPoint(parts, len(module_parts) if colon else None, written, location)

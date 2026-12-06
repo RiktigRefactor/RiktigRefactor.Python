@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "go"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python §5 The import system"
+  ],
+  "notes": "pdm run calls pkg.cli:run, as [tool.pdm.scripts] says."
+}

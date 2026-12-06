@@ -1,0 +1,2 @@
+[tool.flit.scripts]
+tool = "pkg.cli:App.run"

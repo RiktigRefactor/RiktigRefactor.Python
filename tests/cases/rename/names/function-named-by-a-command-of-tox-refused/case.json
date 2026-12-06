@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "go"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python §5 The import system"
+  ],
+  "notes": "tox runs a command that calls pkg.cli.run."
+}

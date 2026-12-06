@@ -257,7 +257,7 @@ class Workspace:
         workspace.scripts = texts
         workspace.directory_links = directory_links(root_path)
         workspace.files_changing_the_import_path = files_that_change_the_import_path(root_path)
-        workspace.entry_points = entry_points_in(root_path)
+        workspace.entry_points = [e for e in entry_points_in(root_path) if not e.modules().isdisjoint(workspace.modules)]
         for file in files:
             file.paths_through_links = paths_through_links(file.path, workspace.directory_links)
         return workspace

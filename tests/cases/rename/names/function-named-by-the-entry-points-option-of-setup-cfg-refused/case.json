@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "go"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python §5 The import system"
+  ],
+  "notes": "The entry_points option of [options] declares pkg.cli:run."
+}

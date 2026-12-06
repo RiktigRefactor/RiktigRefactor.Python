@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 PYTHON_SUFFIXES = (".py", ".pyw")
-_NAMES_OF_BUILD_FILES = {"pyproject.toml", "setup.cfg", "setup.py"}
+_NAMES_OF_BUILD_FILES = {"pyproject.toml", "setup.cfg", "setup.py", "tox.ini"}
 _DIRECTORIES_NEVER_READ = {
     "__pycache__",
     "site-packages",
@@ -148,7 +148,8 @@ def files_that_change_the_import_path(root: Path) -> list[str]:
 
 
 def build_files(root: Path) -> list[str]:
-    """The paths of the files that describe how a Python project is built: `pyproject.toml`, `setup.cfg`, and `setup.py`."""
+    """The paths of the files that describe how a Python project is built and its tasks are run: `pyproject.toml`,
+    `setup.cfg`, `setup.py`, and `tox.ini`."""
     return sorted(entry.relative_to(root).as_posix() for entry in _files_under(root) if entry.name in _NAMES_OF_BUILD_FILES)
 
 

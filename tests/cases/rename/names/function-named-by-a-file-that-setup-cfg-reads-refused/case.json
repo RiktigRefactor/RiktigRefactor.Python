@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "go"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python §5 The import system"
+  ],
+  "notes": "setup.cfg reads the entry points from entry_points.cfg with file:."
+}

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "go"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python §5 The import system"
+  ],
+  "notes": "poe runs pkg.cli:run, as [tool.poe.tasks] says."
+}
