@@ -311,6 +311,9 @@ class _Move:
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
                 "has a name that Python looks up on files, generators, and mappings, as in print(file=...)",
             )
+        for entry in self.workspace.entry_points:
+            if entry.names_an_attribute(name):
+                raise refuse(MoveStaticMemberCodes.MEMBER_NOT_MOVABLE, f"is named by the entry point {entry.text}", entry.location)
         looking = type_or_pattern_looking_for(self.context, {name})
         if looking is not None:
             raise refuse(MoveStaticMemberCodes.MEMBER_NOT_MOVABLE, f"may be looked for by {looking[0]}", looking[1])

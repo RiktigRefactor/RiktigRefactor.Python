@@ -6,11 +6,12 @@ program. So a file in one is source when the rest of the program imports it, or 
 
 import ast
 import sys
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
 PYTHON_SUFFIXES = (".py", ".pyw")
+_NAMES_OF_BUILD_FILES = {"pyproject.toml", "setup.cfg", "setup.py"}
 _DIRECTORIES_NEVER_READ = {
     "__pycache__",
     "site-packages",
@@ -141,16 +142,25 @@ _LARGEST_SCRIPT = 1_000_000
 def files_that_change_the_import_path(root: Path) -> list[str]:
     """The paths of `.pth` files, which `site` reads, and of files that name PYTHONPATH, such as a launcher script or an
     environment file: either may put other directories on `sys.path`."""
-    found: list[str] = []
+    return sorted(
+        entry.relative_to(root).as_posix() for entry in _files_under(root) if entry.suffix == ".pth" or _names_pythonpath(entry)
+    )
+
+
+def build_files(root: Path) -> list[str]:
+    """The paths of the files that describe how a Python project is built: `pyproject.toml`, `setup.cfg`, and `setup.py`."""
+    return sorted(entry.relative_to(root).as_posix() for entry in _files_under(root) if entry.name in _NAMES_OF_BUILD_FILES)
+
+
+def _files_under(root: Path) -> Iterator[Path]:
     pending = [root]
     while pending:
         for entry in pending.pop().iterdir():
             if entry.is_dir():
                 if not entry.name.startswith(".") and entry.name not in _DIRECTORIES_NEVER_READ and not (entry / "pyvenv.cfg").exists() and not is_link(entry):
                     pending.append(entry)
-            elif entry.suffix == ".pth" or _names_pythonpath(entry):
-                found.append(entry.relative_to(root).as_posix())
-    return sorted(found)
+            else:
+                yield entry
 
 
 def _names_pythonpath(path: Path) -> bool:

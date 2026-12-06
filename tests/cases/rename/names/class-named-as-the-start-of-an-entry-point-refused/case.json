@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "Application"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python §5 The import system"
+  ],
+  "notes": "pkg.cli:App.run reads App from pkg.cli, then run from it."
+}

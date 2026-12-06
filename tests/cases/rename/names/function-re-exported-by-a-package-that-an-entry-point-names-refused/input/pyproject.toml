@@ -1,0 +1,6 @@
+[project]
+name = "x"
+version = "1"
+
+[project.scripts]
+xcli = "pkg:main"
