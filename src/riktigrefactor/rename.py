@@ -28,6 +28,7 @@ from riktigrefactor.instance_attributes import (
     class_whose_instance_attribute_is_at,
     uses_of_instance_attribute,
 )
+from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
 from riktigrefactor.names_in_strings import find_strings_naming_globals, texts_reaching_function
 from riktigrefactor.names_of_test_frameworks import (
     gets_arguments_by_name,
@@ -137,7 +138,11 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     _refuse_lookups_by_a_metaclass(context, occurrences)
     _refuse_falling_back_to_a_builtin(context, symbols, new_name)
     allowed = request.allowed_dynamic_accesses
-    _refuse_names_of_entry_points(context, symbols)
+    for symbol in symbols:
+        if symbol.is_module_global or (symbol.scope and symbol.scope[-1].kind is ScopeKind.CLASS):
+            module = context.workspace.modules.get(symbol.module)
+            if module is not None:
+                _refuse_names_in_build_files(context, symbol.name, module)
     _refuse_dynamic_access(context, symbols, new_name, allowed)
     _refuse_names_of_test_frameworks(context, symbols, new_name)
     _refuse_submodule_name_clash(context, symbols, new_name)
@@ -175,13 +180,7 @@ def _plan_instance_attribute_rename(
     _check_old_names(context, [cursor])
     if cursor.source_name == new_name:
         return RenamePlan((), {}, ())
-    for entry in context.workspace.entry_points:
-        if entry.names_an_attribute(cursor.symbol.name):
-            raise _refuse(
-                RenameRefusalCodes.RUNTIME_PROTOCOL_NAME,
-                f"The entry point {entry.text} names {cursor.symbol.name}, and the build file does not change.",
-                entry.location,
-            )
+    _refuse_names_in_build_files(context, cursor.symbol.name, context.file(cursor.file))
     uses = uses_of_instance_attribute(context, class_node, cursor, new_name, request.allow_open_class)
     occurrences = uses.occurrences_to_rename
     _check_old_names(context, occurrences)
@@ -461,20 +460,15 @@ def _refuse_dynamic_access(
             )
 
 
-def _refuse_names_of_entry_points(context: AnalyzedWorkspace, symbols: set[Symbol]) -> None:
-    """An installer writes a script that imports the module of an entry point and reads its path, such as `pkg.cli:main`."""
-    for symbol in symbols:
-        module = context.workspace.modules.get(symbol.module)
-        module_name = module.module_name if module is not None else None
-        is_in_class = bool(symbol.scope) and symbol.scope[-1].kind is ScopeKind.CLASS
-        for entry in context.workspace.entry_points:
-            names_it = symbol.is_module_global and entry.names_a_global(module_name, symbol.name)
-            if names_it or (is_in_class and entry.names_an_attribute(symbol.name)):
-                raise _refuse(
-                    RenameRefusalCodes.RUNTIME_PROTOCOL_NAME,
-                    f"The entry point {entry.text} names {symbol.name}, and the build file does not change.",
-                    entry.location,
-                )
+def _refuse_names_in_build_files(context: AnalyzedWorkspace, name: str, file: SourceFile) -> None:
+    """A build or task file that mentions both the name and its module may name it, as `pkg.cli:main` does."""
+    found = build_file_mentioning(context.workspace.build_files, name, module_spelling(file))
+    if found is not None:
+        raise _refuse(
+            RenameRefusalCodes.RUNTIME_PROTOCOL_NAME,
+            f"{found.path} mentions {name} and its module, so it may name it, and the file does not change.",
+            found.location_of(name),
+        )
 
 
 def _refuse_names_of_test_frameworks(context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str) -> None:

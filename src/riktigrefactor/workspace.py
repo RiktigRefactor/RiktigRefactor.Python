@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from riktigrefactor.entry_points import EntryPoint, entry_points_in
+from riktigrefactor.names_in_build_files import BuildFile, build_files_in
 from riktigrefactor.protocol import Location, Position, RefusalCodes, RefusalError, TextEdit
 from riktigrefactor.source_files import (
     connected_files,
@@ -214,8 +214,8 @@ class Workspace:
         self.directory_links: list[tuple[str, str]] = []
         self.files_changing_the_import_path: list[str] = []
         """Files other than Python code that may put directories on `sys.path` (see source_files.py)."""
-        self.entry_points: list[EntryPoint] = []
-        """The entry points that the build files declare (see entry_points.py)."""
+        self.build_files: list[BuildFile] = []
+        """The build and task files, which can name a module and an object in it (see names_in_build_files.py)."""
 
     @property
     def root_text(self) -> str:
@@ -257,7 +257,7 @@ class Workspace:
         workspace.scripts = texts
         workspace.directory_links = directory_links(root_path)
         workspace.files_changing_the_import_path = files_that_change_the_import_path(root_path)
-        workspace.entry_points = [e for e in entry_points_in(root_path) if not e.modules().isdisjoint(workspace.modules)]
+        workspace.build_files = build_files_in(root_path)
         for file in files:
             file.paths_through_links = paths_through_links(file.path, workspace.directory_links)
         return workspace
@@ -294,7 +294,7 @@ class Workspace:
         workspace = Workspace(self.root, files.values(), self.src_is_package, self.scripts)
         workspace.directory_links = self.directory_links
         workspace.files_changing_the_import_path = self.files_changing_the_import_path
-        workspace.entry_points = self.entry_points
+        workspace.build_files = self.build_files
         return workspace
 
     def file(self, path: str) -> SourceFile:

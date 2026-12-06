@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "T"
+  },
+  "refuse": "member-not-movable",
+  "spec": [
+    "Python §5 The import system"
+  ],
+  "notes": "setuptools reads version = attr: s.S.VERSION; the build file does not change."
+}

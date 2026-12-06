@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "RELEASE"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python §5 The import system"
+  ],
+  "notes": "setuptools reads version = attr: app.VERSION; the build file does not change."
+}

@@ -34,6 +34,7 @@ from riktigrefactor.move_static_member_allow_list import (
 )
 from riktigrefactor.move_to_module import files_imported_by, is_docstring, path_of_new_module
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
+from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
 from riktigrefactor.names_in_strings import find_strings_naming_globals
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.names_looked_up import NAMES_THE_LANGUAGE_LOOKS_UP
@@ -311,9 +312,13 @@ class _Move:
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
                 "has a name that Python looks up on files, generators, and mappings, as in print(file=...)",
             )
-        for entry in self.workspace.entry_points:
-            if entry.names_an_attribute(name):
-                raise refuse(MoveStaticMemberCodes.MEMBER_NOT_MOVABLE, f"is named by the entry point {entry.text}", entry.location)
+        named = build_file_mentioning(self.workspace.build_files, name, module_spelling(file))
+        if named is not None:
+            raise refuse(
+                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
+                f"is mentioned with its module by {named.path}, which may name it",
+                named.location_of(name),
+            )
         looking = type_or_pattern_looking_for(self.context, {name})
         if looking is not None:
             raise refuse(MoveStaticMemberCodes.MEMBER_NOT_MOVABLE, f"may be looked for by {looking[0]}", looking[1])
