@@ -73,6 +73,8 @@ So a variable that the statements assign is also returned when nothing reads it 
   a class with a decorator of the workspace, or a base of Python that has `__del__` (derived from the running Python) while the class overrides any method, as a subclass of `io.StringIO` that overrides `close`, is not proven;
   an object of a class of Python with `__del__` is not proven either, except `io.StringIO` and `io.BytesIO`, whose `__del__` only frees memory;
 - the results of workspace functions that give only such values, and of builtins, methods, and standard-library functions that are known to;
+  a method can give a copy, a view, or an iterator of what its object and its arguments hold, as `copy`, `get`, `setdefault`, `items`, and `values` do, so its result is proven only when they are;
+  for the methods of Python's containers, only the arguments that can come back count, such as the default of `get` and `pop` but not the key, and the methods of text and numbers that no other type of Python has give only new text and numbers (both derived from the running Python);
 - values that another variable, an attribute, or a container still holds;
 - what a `with` statement binds, because it cleans up at its own end, unless it is an object of a workspace class with `__del__`.
 

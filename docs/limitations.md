@@ -29,7 +29,8 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - Names that are computed at run time, and code in strings, except where Rename and Move static member [detect it](rename.md#names-in-strings).
 - A library that looks for an attribute by name on an object of the workspace, where the object reaches it by a path that Rename and Move static member [do not follow](move-static-member.md#objects-that-a-library-gets).
   Examples are an object that is registered under a computed name, that an attribute hook or `__iter__` gives, that a library finds through a module or `gc`, or that code outside the workspace fetches by itself.
-- Files that are not Python source in the workspace: templates, configuration, notebooks, stubs, compiled modules, saved data such as pickles, and code that imports the workspace.
+- Files that are not Python source in the workspace: templates, configuration such as a `logging.ini` that names a class, notebooks, stubs, compiled modules, saved data such as pickles, and code that imports the workspace.
+  The entry points of the build files are read, and Rename and Move static member refuse what they name: `[project.scripts]`, `[project.gui-scripts]` and `[project.entry-points.*]` of `pyproject.toml` and their `[tool.poetry]` forms, `entry_points` of `setup.cfg`, and an `entry_points` of `setup.py` that is a literal; one that `setup.py` computes is not seen.
 - A library that calls a function of the workspace with keyword arguments of its own, where the function reaches the library by a path that Rename does not follow, such as a container, a return value, or an object that the library looks into: renaming the parameter breaks it.
   Where the program [visibly gives it](rename.md#parameters-and-keyword-arguments), or the function overrides a method of a library's class, the rename is refused.
   The arguments that pytest passes by name are known, and refused.

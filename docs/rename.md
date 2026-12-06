@@ -165,6 +165,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - A new name that is not an identifier, is a keyword, or is not NFKC-normalized (`invalid-identifier`).
   Soft keywords (`match`, `case`, `type`, `_`) are accepted when the result still parses and binds the same.
 - Dunder names, and names that unittest or pytest look up in a workspace that uses them (`runtime-protocol-name`), and private names that start with two underscores, which Python mangles (`private-name`), as the old or the new name.
+- A name that an entry point of a build file names, such as `main` for `pkg.cli:main` in `[project.scripts]` of `pyproject.toml`, or `App` and `run` for `pkg.cli:App.run`, since the build file does not change (`runtime-protocol-name`); see the [limitations](limitations.md) for the build files that are read.
 - A module that other code replaces, as in `pkg.lib = fake`, `setattr(pkg, "lib", fake)`, and `mock.patch("user.lib")` (`dynamic-access-possible`).
 - A collision or capture (`binding-would-change`), including a class-body name that is looked up in the class first and then globally.
 - A name that a class body looks up, also in a decorator, a default, or an annotation, when the metaclass of the class may have `__prepare__`, whose mapping can answer a name by its spelling (`binding-would-change`).
