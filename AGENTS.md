@@ -34,8 +34,8 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `import_path_changes.py`: code and files that change `sys.path`, and which other files a module name may then mean.
 - `objects_given_to_libraries.py`: whether the program visibly gives a class, or an object of it, to code outside the workspace.
 - `methods_of_containers.py`: which arguments the methods of Python's containers can give back, derived by calling them.
-- `entry_points.py`: the entry points that `pyproject.toml`, `setup.cfg`, and `setup.py` declare, which name a module and an object in it by text.
-- `outside_callers.py`: whether code outside the workspace may call a function or method, and so pass its parameters by keyword.
+- `entry_points.py`: the references that `pyproject.toml`, `setup.cfg`, `setup.py`, and `tox.ini` hold by text, which name a module and an object in it.
+- `outside_callers.py`: whether code outside the workspace, or a protocol of Python such as `__getnewargs_ex__` or a class created by `type(...)`, may call a function or method, and so pass its parameters by keyword.
 - `names_looked_up.py`: the names that Python and the standard library look up on objects that they get.
   `tests/test_names_looked_up.py` derives them from the running Python; when a new version makes it fail, run it with `RIKTIG_WRITE_EXPECTED=1` and read the difference.
   Never trust a library call that the tests do not derive.

@@ -74,6 +74,8 @@ So a variable that the statements assign is also returned when nothing reads it 
   an object of a class of Python with `__del__` is not proven either, except `io.StringIO` and `io.BytesIO`, whose `__del__` only frees memory;
 - the results of workspace functions that give only such values, and of builtins, methods, and standard-library functions that are known to;
   a method can give a copy, a view, or an iterator of what its object and its arguments hold, as `copy`, `get`, `setdefault`, `items`, and `values` do, so its result is proven only when they are;
+  what a container holds is followed through every binding that gives it, such as `alias = box`, a walrus, a conditional expression, or a loop over a display, and through copies; a binding that cannot be followed exactly, such as unpacking, makes what it holds unproven;
+  a function of the standard library or outside the workspace may give back what its arguments hold, as `heapq.heappop` does, so its result is proven only when they are;
   for the methods of Python's containers, only the arguments that can come back count, such as the default of `get` and `pop` but not the key, and the methods of text and numbers that no other type of Python has give only new text and numbers (both derived from the running Python);
 - values that another variable, an attribute, or a container still holds;
 - what a `with` statement binds, because it cleans up at its own end, unless it is an object of a workspace class with `__del__`.

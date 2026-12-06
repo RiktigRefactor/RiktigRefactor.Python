@@ -165,7 +165,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - A new name that is not an identifier, is a keyword, or is not NFKC-normalized (`invalid-identifier`).
   Soft keywords (`match`, `case`, `type`, `_`) are accepted when the result still parses and binds the same.
 - Dunder names, and names that unittest or pytest look up in a workspace that uses them (`runtime-protocol-name`), and private names that start with two underscores, which Python mangles (`private-name`), as the old or the new name.
-- A name that an entry point of a build file names, such as `main` for `pkg.cli:main` in `[project.scripts]` of `pyproject.toml`, or `App` and `run` for `pkg.cli:App.run`, since the build file does not change (`runtime-protocol-name`); see the [limitations](limitations.md) for the build files that are read.
+- A name that a build or task file names, such as `main` for `pkg.cli:main` in `[project.scripts]` of `pyproject.toml`, `App` and `run` for `pkg.cli:App.run`, or `run` for `pkg.cli.run` in a command of `tox.ini`, since the file does not change (`runtime-protocol-name`); see the [limitations](limitations.md) for the files that are read.
 - A module that other code replaces, as in `pkg.lib = fake`, `setattr(pkg, "lib", fake)`, and `mock.patch("user.lib")` (`dynamic-access-possible`).
 - A collision or capture (`binding-would-change`), including a class-body name that is looked up in the class first and then globally.
 - A name that a class body looks up, also in a decorator, a default, or an annotation, when the metaclass of the class may have `__prepare__`, whose mapping can answer a name by its spelling (`binding-would-change`).
@@ -183,6 +183,8 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - A module-level name that such a type or a runtime-checkable protocol looks for, where the module is used as a value, as in `isinstance(lib, Plugin)` (`dynamic-access-possible`).
 - A global of a package's `__init__` that has the name of a submodule of the package, before or after the rename (`binding-would-change`).
 - A keyword argument whose callee cannot be determined (`keyword-callee-unknown`), and parameters that may be passed by keyword (`parameter-keyword-use-possible`).
+- A parameter of a method that Python calls with keywords that the program spells elsewhere (`parameter-keyword-use-possible`): `__init_subclass__` when the workspace creates a class with keywords other than by a class statement, as `type("C", (Base,), {}, flag=1)` and `types.new_class` do; `__new__` when the workspace has `__getnewargs_ex__`, `__reduce__`, `__reduce_ex__`, or `copyreg.__newobj_ex__`, whose keywords `copy` and `pickle` pass; and `__replace__`, which `copy.replace` calls with the keywords of its caller.
+  These are derived from the running Python by `tests/test_protocols_calling_with_keywords.py`.
 - An `__all__` that is built in some other way (`dunder-all-not-analyzable`).
 
 ## Command
