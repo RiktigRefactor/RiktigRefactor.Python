@@ -128,6 +128,8 @@ So a parameter is refused, whatever the calls of the workspace pass, when code o
 - a function or class that the program gives to code outside the workspace: as an argument of a call that may not be of the workspace, as a decorator, or by assigning it to an attribute of a library; it is followed through variables and parameters of the workspace, and a method is followed by its name.
 
 A base class that cannot be looked into, such as one of another package or one that a call makes, counts as having the attribute.
+A callee that star imports of the workspace give is code of the workspace when they can be followed: a module with an `__all__` of literals, or one that binds only its own names.
+It counts as code outside the workspace when they cannot, as when the module's names may be set by computed names, such as with `globals()[name] = ...` or by giving `vars(module)` to a function.
 A base class `object` counts as no base, since every class has it.
 A builtin does not count as such code, since it calls what it gets without keywords, and neither does the `setter`, `getter`, or `deleter` of a property.
 Neither do decorators of the standard library that give back the function, or call it with the arguments of the program's own calls, such as `functools.cache` and `contextlib.contextmanager`.
