@@ -1,0 +1,6 @@
+{
+  "spec": [
+    "Python §3.1 Objects, values and types"
+  ],
+  "notes": "Documents a limitation (docs/limitations.md#what-a-program-can-observe-about-itself): when an object is freed is garbage collection timing, which the language does not promise. The old value of out is a file that is not closed; it is flushed and closed when the generated function returns, not at the assignment. Only the code is checked; the program reads the file after the function ends."
+}

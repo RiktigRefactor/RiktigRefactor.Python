@@ -14,8 +14,8 @@ def f(text):
         numbers = [int(word) for word in words]
         point = scaled(Point(*numbers), 2)
         total = point.x + point.y
-        return total
-    total = _extracted1(text)
+        return words, numbers, point, total
+    words, numbers, point, total = _extracted1(text)
     return total
 
 

@@ -4,7 +4,8 @@ def totals(rows):
         def _extracted1(row, found):
             factor = len(row)
             found.append(sum(value * factor for value in row))
-        _extracted1(row, found)
+            return factor
+        factor = _extracted1(row, found)
     return found
 
 

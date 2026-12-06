@@ -1,0 +1,7 @@
+{
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.1 Objects, values and types"
+  ],
+  "notes": "The selection reads the element and deletes it from the dict; the variable then keeps it alive."
+}

@@ -1,8 +1,0 @@
-{
-  "refuse": "resource-freed-earlier",
-  "naiveShouldFail": true,
-  "spec": [
-    "Python §3.1 Objects, values and types"
-  ],
-  "notes": "The walrus binds alias to the list that box holds."
-}

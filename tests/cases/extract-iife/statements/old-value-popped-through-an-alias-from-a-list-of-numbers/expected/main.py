@@ -8,7 +8,8 @@ def f():
     def _extracted1():
         x = None
         log.append("after")
-    _extracted1()
+        return x
+    x = _extracted1()
     return box
 
 

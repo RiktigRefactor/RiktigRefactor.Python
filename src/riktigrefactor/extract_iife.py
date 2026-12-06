@@ -32,7 +32,6 @@ from riktigrefactor.module_import_effects import (
     workspace_makes_imports_lazy,
 )
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
-from riktigrefactor.object_lifetimes import Noticeable, ObjectLifetimes
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
     Location,
@@ -89,7 +88,6 @@ class Codes:
     ENCLOSING_VARIABLE_COULD_CHANGE = "enclosing-variable-could-change"
     SYNTAX_NOT_SUPPORTED = "syntax-not-supported"
     PARAMETER_WOULD_CAPTURE = "parameter-would-capture"
-    RESOURCE_FREED_EARLIER = "resource-freed-earlier"
 
 
 _READ_ROLES = frozenset({OccurrenceRole.READ, OccurrenceRole.AUGMENTED_WRITE, OccurrenceRole.DELETE})
@@ -1135,39 +1133,41 @@ class Extraction:
         return any(not self.inside(o.start_offset) for o in self.bindings.occurrences_of(symbol))
 
     def collect_variables_to_keep(self) -> None:
-        """Variables that are returned although nothing reads them later, because their object does something when it is freed.
+        """Variables of the function that the selection assigns, which are returned although nothing reads them later.
 
-        Those of the generated function end with the call, and then CPython frees what only they hold.
+        In the original the variable keeps its value until it is assigned again or the function ends, so the caller assigns
+        it too. Where it cannot be returned, because it may not be assigned or is a definition, only when its value is freed
+        changes, which Python does not promise (garbage collection timing).
         """
-        self.kept: dict[Symbol, Noticeable] = {}
-        self.lifetimes = ObjectLifetimes(self.context)
-        self.old_lifetimes = ObjectLifetimes(self.context, holders_may_let_go=True)
-        if self.scope.kind is ScopeKind.MODULE:
-            return  # every variable is returned
+        self.kept: set[Symbol] = set()
+        if self.scope.kind is ScopeKind.MODULE or not self.is_statements:
+            return  # every variable is returned, or a lambda cannot assign
+        candidates: list[Symbol] = []
         for occurrence in self.index.within(self.start, self.end):
             symbol = occurrence.symbol
-            if occurrence.role not in _WRITE_ROLES or symbol.scope != self.scope.path or symbol in self.kept:
+            if occurrence.role not in _WRITE_ROLES or symbol.scope != self.scope.path or symbol in candidates:
                 continue
-            uses = [o for o in self.bindings.occurrences_of(symbol) if self.inside(o.start_offset)]
-            held = self.lifetimes.held_by_binding(occurrence) or self.lifetimes.put_into(uses)
-            if held is not None and not self.is_deleted_at_the_end(symbol):
-                self.kept[symbol] = held
-            held = self.held_before(symbol)
-            if held is not None:
-                self.kept.setdefault(symbol, held)  # the assignment frees the old value, also of the caller's variable
-        unread = [symbol for symbol in self.kept if not self.may_be_read_after(symbol)]
-        if not unread:
-            return
-        if not self.is_statements:
-            raise self.refuse_to_free_earlier(unread[0])
+            if not self.is_deleted_at_the_end(symbol):
+                candidates.append(symbol)
         end_state = _Flow(self.file, self.module, self.index, self.scope.path).block(self.selection.statements, frozenset())
-        for symbol in unread:
+        for symbol in candidates:
+            if self.may_be_read_after(symbol):
+                self.kept.add(symbol)
+                continue
             is_definition = any(
                 o.symbol == symbol and o.role is OccurrenceRole.DEFINITION for o in self.index.within(self.start, self.end)
             )
             is_bound = end_state is None or symbol in end_state or self.bound_before(symbol)
-            if is_definition or not is_bound:
-                raise self.refuse_to_free_earlier(symbol)
+            is_unbound_inside = any(
+                o.symbol == symbol and o.role in (OccurrenceRole.DELETE, OccurrenceRole.EXCEPT_NAME)
+                for o in self.index.within(self.start, self.end)
+            )
+            if not is_definition and is_bound and not is_unbound_inside:
+                self.kept.add(symbol)
+
+    def is_kept_only(self, symbol: Symbol) -> bool:
+        """Returned only so that its value is freed when it was, as nothing outside the selection uses the variable."""
+        return symbol in self.kept and not self.crossing(symbol) and not self.is_carried_by_a_loop(symbol)
 
     def is_deleted_at_the_end(self, symbol: Symbol) -> bool:
         deletions = [s for s in self.selection.statements or [] if isinstance(s, ast.Delete)]
@@ -1176,15 +1176,6 @@ class Extraction:
 
     def symbols_in(self, node: ast.AST) -> set[Symbol]:
         return {o.symbol for o in self.index.within(self.file.start_offset(node), self.file.end_offset(node))}
-
-    def refuse_to_free_earlier(self, symbol: Symbol) -> RefusalError:
-        held = self.kept[symbol]
-        certainty = "which does something" if held.is_known else "which may do something"
-        return self.refuse(
-            Codes.RESOURCE_FREED_EARLIER,
-            f"{self.spelling(symbol)} holds {held.what}, {certainty} when it is freed; that would be at the end of the "
-            "selection, not of the function, and the variable cannot be returned here.",
-        )
 
     def classify_occurrences(self) -> None:
         scope_path = self.scope.path
@@ -1383,7 +1374,7 @@ class Extraction:
                     )
         for occurrence in self.index.within(self.start, self.end):
             symbol = occurrence.symbol
-            if occurrence.role in _READ_ROLES and symbol in tracked:
+            if occurrence.role in _READ_ROLES and symbol in tracked and not self.is_kept_only(symbol):
                 if self.is_closure_inside_selection(occurrence.scope) and not self.is_stable(symbol):
                     raise self.refuse(
                         Codes.CLOSURE_CAPTURES_VARIABLE,
@@ -1404,14 +1395,13 @@ class Extraction:
                     self.check_returnable(symbol)
                     plan.returned.append(symbol)
             if plan.returned and self.try_like_ancestor and self.writes_can_be_lost():
-                if not any(self.may_be_read_after(symbol) for symbol in plan.returned):
-                    raise self.refuse_to_free_earlier(plan.returned[0])
+                plan.returned = [symbol for symbol in plan.returned if self.may_be_read_after(symbol)]  # the rest: when it is freed
+            if plan.returned and self.try_like_ancestor and self.writes_can_be_lost():
                 raise self.refuse(
                     Codes.WRITES_LOST_ON_EXCEPTION,
                     "An exception raised in the selection after it assigned a variable would lose that assignment, "
                     "which a try or with block could observe.",
                 )
-        self.check_old_values_are_not_freed_later()
         needed: set[Symbol] = set()
         for symbol in self.reads:
             if symbol.scope != self.scope.path or not self.is_statements or symbol in exposed:
@@ -1429,41 +1419,11 @@ class Extraction:
             plan.parameters.append(symbol)
         self.check_parameters_capture_nothing(plan.parameters)
         self.check_enclosing_variables_cannot_change(plan.parameters)
-        self.check_traceback_keeps_no_resource(plan.parameters)
         if module_level:
             plan.returned.sort(key=lambda s: self.writes[s])
         else:
             plan.returned.sort(key=lambda s: self.first_seen.get(s, 0))
         return plan
-
-    def check_old_values_are_not_freed_later(self) -> None:
-        """The caller's variable holds its old value until the generated function returns.
-
-        With two such variables, the call could also assign them, and so free their old values, in another order.
-        """
-        all_held = {symbol: held for symbol in self.writes if (held := self.held_before(symbol)) is not None}
-        for symbol, held in all_held.items():
-            others_freed = (set(self.kept) & self.symbols_in(self.selection.statements[-1]) if self.is_statements else set()) - {symbol}
-            if others_freed or len(all_held) > 1 or not self.is_assigned_only_as_the_last_step({symbol}):
-                raise self.refuse(
-                    Codes.RESOURCE_FREED_EARLIER,
-                    f"The selection assigns {self.spelling(symbol)} again, which may free {held.what}, and then does more; "
-                    "the variable would keep that until the end of the selection.",
-                )
-
-    def held_before(self, symbol: Symbol) -> Noticeable | None:
-        """What the variable may hold when the selection assigns it."""
-        is_repeated = self.is_shared_by_iterations(symbol)
-        for binding in self.bindings.binding_occurrences_of(symbol):
-            if self.inside(binding.start_offset):
-                can_be_old = is_repeated
-            else:
-                can_be_old = binding.start_offset < self.start or self.in_enclosing_loop(binding.start_offset)
-            held = self.old_lifetimes.held_by_binding(binding) if can_be_old else None
-            if held is not None:
-                return held
-        uses = [o for o in self.bindings.occurrences_of(symbol) if o.start_offset < self.start or self.in_enclosing_loop(o.start_offset)]
-        return self.old_lifetimes.put_into(use for use in uses if not self.inside(use.start_offset))
 
     def check_bare_annotations(self) -> None:
         """`x: int` makes `x` a local variable of the function, which it must stay when nothing else does that."""
@@ -1500,52 +1460,6 @@ class Extraction:
                 )
 
     # ---- what the selection can do while it runs ----
-
-    def check_traceback_keeps_no_resource(self, parameters: list[Symbol]) -> None:
-        """An exception keeps the frame of the generated function, and so its parameters, while the function handles it.
-
-        When the function then assigns or deletes such a variable, the parameter still holds the old value.
-        """
-        handlers: list[ast.AST] = []
-        can_outlive = False
-        for node in ast.walk(self.scope.node):
-            if not isinstance(node, (ast.Try, ast.TryStar, ast.With, ast.AsyncWith)) or not any(
-                self.file.start_offset(s) < self.end and self.start < self.file.end_offset(s) for s in node.body
-            ):
-                continue
-            if isinstance(node, (ast.With, ast.AsyncWith)):
-                can_outlive = can_outlive or self.workspace_defines_a_context_manager()
-            else:
-                handlers += [*node.handlers, *node.finalbody]
-                can_outlive = can_outlive or any(handler.name is not None for handler in node.handlers)
-        if not handlers and not can_outlive:
-            return
-        for symbol in parameters:
-            changes = [
-                o.start_offset
-                for o in self.bindings.occurrences_of(symbol)
-                if o.role is not OccurrenceRole.READ and not self.inside(o.start_offset)
-            ]
-            is_changed = any(
-                (can_outlive and (offset > self.end or self.in_enclosing_loop(offset)))
-                or any(self.file.start_offset(h) <= offset < self.file.end_offset(h) for h in handlers)
-                for offset in changes
-            )
-            held = self.held_before(symbol) if is_changed else None
-            if held is not None and held.is_known:
-                raise self.refuse(
-                    Codes.RESOURCE_FREED_EARLIER,
-                    f"{self.spelling(symbol)} may hold {held.what}, and an exception from the generated function would keep "
-                    "that until it is handled, although the function assigns or deletes the variable there.",
-                )
-
-    def workspace_defines_a_context_manager(self) -> bool:
-        """Its `__exit__` gets the traceback, and can keep it."""
-        return any(
-            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in ("__exit__", "__aexit__")
-            for file in self.context.workspace.files.values()
-            for node in ast.walk(file.tree)
-        )
 
     def check_enclosing_variables_cannot_change(self, parameters: list[Symbol]) -> None:
         """A variable that an enclosing function can assign while the selection runs must be copied as it is read.

@@ -1,8 +1,0 @@
-{
-  "refuse": "resource-freed-earlier",
-  "naiveShouldFail": true,
-  "spec": [
-    "Python §3.1 Objects, values and types"
-  ],
-  "notes": "The old value of x is a copy of a list that holds the object."
-}

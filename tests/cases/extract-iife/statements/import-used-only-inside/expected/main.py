@@ -3,8 +3,8 @@ def root(n):
         import math
 
         r = math.isqrt(n)
-        return r
-    r = _extracted1(n)
+        return math, r
+    math, r = _extracted1(n)
     return r
 
 

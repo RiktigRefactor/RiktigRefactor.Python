@@ -1,8 +1,0 @@
-{
-  "refuse": "resource-freed-earlier",
-  "naiveShouldFail": true,
-  "spec": [
-    "Python §3.1 Objects, values and types"
-  ],
-  "notes": "Either branch of the conditional expression can give the list."
-}

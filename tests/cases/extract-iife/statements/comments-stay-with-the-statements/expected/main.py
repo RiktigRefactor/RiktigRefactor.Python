@@ -3,8 +3,8 @@ def compute(a):
         b = a * a  # the square
         # then add one
         c = b + 1
-        return c
-    c = _extracted1(a)
+        return b, c
+    b, c = _extracted1(a)
     return c
 
 
