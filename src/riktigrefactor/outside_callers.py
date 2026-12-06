@@ -25,7 +25,7 @@ _CONSTRUCTORS = ("__init__", "__new__")
 _NODES_WITH_THE_VALUE_OF_A_PART = (
     ast.Tuple, ast.List, ast.Set, ast.Dict, ast.Starred, ast.BoolOp, ast.IfExp, ast.NamedExpr, ast.Await,
 )  # fmt: skip
-_STANDARD_DECORATORS_THAT_ADD_NO_CALLER = {
+STANDARD_DECORATORS_THAT_ADD_NO_CALLER = {
     "abc.abstractmethod", "contextlib.asynccontextmanager", "contextlib.contextmanager", "dataclasses.dataclass",
     "functools.cache", "functools.cached_property", "functools.lru_cache", "functools.singledispatch",
     "functools.singledispatchmethod", "functools.total_ordering", "functools.wraps", "typing.final", "typing.overload",
@@ -234,7 +234,7 @@ class _Search:
         if self.is_method_of_a_property(file, callee, set()):
             return False
         if origin is not None and origin.kind is SymbolKind.EXTERNAL:
-            return f"{origin.module}.{origin.name}".rstrip(".") not in _STANDARD_DECORATORS_THAT_ADD_NO_CALLER
+            return f"{origin.module}.{origin.name}".rstrip(".") not in STANDARD_DECORATORS_THAT_ADD_NO_CALLER
         return any(found is None for found in self.functions_called(file, callee))
 
     def is_method_of_a_property(self, file: SourceFile, callee: ast.expr, seen: set[int]) -> bool:

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "mapping"
+  },
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §7.11 The import statement"
+  ],
+  "notes": "pkg.curry is the class of pkg/functoolz.py: the star imports of the package reach it through a module with __all__ of literals and a module that binds only its own names, so the decorator is code of the workspace, and no call passes d by keyword."
+}
