@@ -64,39 +64,18 @@ After the edit it checks the result in four ways:
 ## Objects that clean up when they are freed
 
 CPython frees an object when its last reference goes away, and the variables of the generated function go away when it returns.
-Some objects then do something: a file is written and closed, a temporary directory is removed, a suspended generator runs its `finally`, a `memoryview` unlocks its buffer, and `__del__` runs.
-So a variable that the statements assign is also returned when nothing reads it later, unless its value is [proven](../src/riktigrefactor/object_lifetimes.py) to do nothing when it is freed:
+Some objects then do something: `__del__` runs, an unclosed file is flushed and closed, or a suspended generator runs its `finally`.
+In the original, a variable of the function keeps its value until it is assigned again or the function ends.
+So every variable of the function that the statements assign, in any way, is returned and assigned by the caller, whether or not anything reads it later.
+Where it cannot be returned, because it may not be assigned at the end, it is a `def` or `class` that nothing reads later, an exception could lose it, or it is assigned by `:=` in a selected expression, it is not returned.
 
-- constants, strings, numbers, classes, and modules, functions whose defaults and variables of enclosing functions are such values, and the results of operators, unless a class of the workspace defines the operator to give something else;
-- containers, exceptions, slices, and objects of workspace classes without `__del__`, that hold only such values;
-  a class has `__del__` when it or a base defines it in its body, and every class of the workspace may have it when code gives one `__del__` in another way: by assignment, `setattr`, `type()`, or a name or key that is computed;
-  a class with a decorator of the workspace, or a base of Python that has `__del__` (derived from the running Python) while the class overrides any method, as a subclass of `io.StringIO` that overrides `close`, is not proven;
-  an object of a class of Python with `__del__` is not proven either, except `io.StringIO` and `io.BytesIO`, whose `__del__` only frees memory;
-- the results of workspace functions that give only such values, and of builtins, methods, and standard-library functions that are known to;
-  a method can give a copy, a view, or an iterator of what its object and its arguments hold, as `copy`, `get`, `setdefault`, `items`, and `values` do, so its result is proven only when they are;
-  what a container holds is followed through every binding that gives it, such as `alias = box`, a walrus, a conditional expression, or a loop over a display, and through copies; a binding that cannot be followed exactly, such as unpacking, makes what it holds unproven;
-  a function of the standard library or outside the workspace may give back what its arguments hold, as `heapq.heappop` does, so its result is proven only when they are;
-  for the methods of Python's containers, only the arguments that can come back count, such as the default of `get` and `pop` but not the key, and the methods of text and numbers that no other type of Python has give only new text and numbers (both derived from the running Python);
-- values that another variable, an attribute, or a container still holds;
-- what a `with` statement binds, because it cleans up at its own end, unless it is an object of a workspace class with `__del__`.
+What the tool does not preserve is when an object is freed, which the Python language reference does not promise ([garbage collection timing](limitations.md#what-a-program-can-observe-about-itself)):
 
-The result of any other function outside the workspace is not proven, so it is returned too.
+- a value that only a variable of the generated function holds is freed when the call returns, not when the function ends;
+- the old value of a variable that the selection assigns again or deletes is freed when the call returns, not at the assignment;
+- an exception that leaves the generated function keeps its parameters until the exception is handled.
 
-A container or object that the program visibly makes is followed through all its uses, also through other variables, what it holds, and functions that get it.
-It holds what its methods and those functions put in.
-After a use that is not known to only read it, such as an argument of a function outside the workspace that is not in the tool's lists, it may hold anything, so it is returned too.
-
-The statements are refused with `resource-freed-earlier` when such a variable cannot be returned: it is not always assigned, it is assigned by `:=` in a selected expression, or an exception in a `try` or `with` statement could lose it.
-They are also refused when they assign a variable whose old value is not proven to do nothing, and then do more.
-  That proof comes from how the old value was made; a value read from an element or an attribute, or by `getattr`, is not proven, since the container or object may have let it go before the selection.
-Python frees the old value at the assignment, but the caller's variable would keep it until the generated function returns.
-That is so for a variable that each iteration of a loop assigns again, such as `response = client.get(url)` in a loop, when the selection does more after the assignment.
-
-An exception that leaves the generated function keeps its parameters until the exception is handled.
-So the selection is refused when it is in the body of a `try`, an `except` or `finally` clause assigns or deletes a variable that the selection reads, and that variable visibly holds an object that cleans up.
-The same applies to assignments after the `try`, when an `except` clause binds the exception, which the function could keep.
-
-What is left is a [limitation](limitations.md#what-a-program-can-observe-about-itself).
+Cleanup at a fixed point in the code is preserved: a `with` statement moves as a whole or stays outside, and an explicit `close()`, or a generator's `finally` that the program itself runs, stays where it was.
 
 ## Why behavior is preserved
 

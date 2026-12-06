@@ -33,8 +33,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `imports_of_another_file.py`: imports that mean another file of the workspace when a script runs from its own directory, or after a change to the import path.
 - `import_path_changes.py`: code and files that change `sys.path`, and which other files a module name may then mean.
 - `objects_given_to_libraries.py`: whether the program visibly gives a class, or an object of it, to code outside the workspace.
-- `methods_of_containers.py`: which arguments the methods of Python's containers can give back, derived by calling them.
-- `entry_points.py`: the references that `pyproject.toml`, `setup.cfg`, `setup.py`, and `tox.ini` hold by text, which name a module and an object in it.
+- `names_in_build_files.py`: the words of `pyproject.toml`, `setup.cfg`, `setup.py`, `tox.ini`, and the files that `setup.cfg` reads, which may name a module and an object in it.
 - `outside_callers.py`: whether code outside the workspace, or a protocol of Python such as `__getnewargs_ex__` or a class created by `type(...)`, may call a function or method, and so pass its parameters by keyword.
 - `names_looked_up.py`: the names that Python and the standard library look up on objects that they get.
   `tests/test_names_looked_up.py` derives them from the running Python; when a new version makes it fail, run it with `RIKTIG_WRITE_EXPECTED=1` and read the difference.
@@ -42,7 +41,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `names_checked_by_types.py`: whether `isinstance`, a class pattern, or a mapping pattern of the workspace may look for a member by name.
 - `module_attributes.py`: which attributes of a module object reach its namespace, derived from the running Python.
 - `frames_of_python.py`: what of Python can give a frame, a traceback, or the cells of a closure (derived by `tests/derived_frames.py`).
-- `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin; `object_lifetimes.py`: whether a program can notice when the object that a variable holds is freed.
+- `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin.
 - `source_statements.py`: where statements are in source text.
 - `refactorings.py`: the list of every refactoring, which the command line, batch mode, the tests, and the fuzzer read.
   Each refactoring is in the module of its name, such as `rename.py` or `extract_iife.py`, which ends with its `DESCRIPTOR` (see `refactoring_descriptor.py`).

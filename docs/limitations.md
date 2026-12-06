@@ -14,15 +14,10 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - [Line numbers and frames](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md#line-numbers-change): tracebacks, `inspect.stack()`, `warnings` (`stacklevel`, and the registry that shows a warning once per line), and `logging` (`stacklevel`, `funcName`, `lineno`).
   Extract IIFE adds a frame, so `warnings.warn(..., stacklevel=2)` in the selection names another line.
 - Weak references to objects of workspace classes and of other packages: a `weakref.ref` callback or `weakref.finalize` can run earlier or later, and a weak reference can be dead earlier.
-- When an object is freed that the tool takes to be held elsewhere.
-  Extract IIFE [keeps alive](extract-iife.md#objects-that-clean-up-when-they-are-freed) what a variable of the selection holds, unless it proves that nothing happens when that is freed.
-  It assumes that the caller of the function around the selection holds the arguments that it passes, unless a call of the workspace visibly makes an object that cleans up, as in `f(open(path))`.
-  It assumes that the caller holds the values that it sends, that an attribute or element that the selection reads stays where it is, that a container which the function did not visibly make is filled only where that is visible, and that a `with` statement cleans up what it binds, unless that is an object with `__del__` of a workspace class.
-  None of that excuses the old value of a variable that the selection assigns: by then code before the selection may have taken it out of the container or object that it came from (`del d[k]`, `d.clear()`, `o.a = 0`), or rebound the global it came from, so it must be proven by its type, from the displays, calls and classes that made it.
-  It assumes that `__del__` of `io.StringIO` and `io.BytesIO` only frees memory when a subclass overrides none of their methods, and that a class of another package has `__del__` only where its objects are not proven anyway.
-  An exception keeps the frame of the generated function, with its parameters, until it is handled.
-  Extract IIFE refuses that only where the function itself handles the exception and then assigns or deletes a variable that visibly holds an object that cleans up.
-  Elsewhere, such as where a caller handles the exception or the value is unknown, the object can be freed later.
+- When an object is freed, which the Python language reference does not promise (garbage collection timing).
+  Extract IIFE can move it to the end of the extracted call: `__del__` of an object, the flush and close of a file that is not closed, and the `finally` of a generator that is not finished then run when the call returns, instead of when the original assigned the variable again or deleted it, or the caller's handling of an exception that leaves the call.
+  Extract IIFE [returns](extract-iife.md#objects-that-clean-up-when-they-are-freed) every variable that the selection assigns, so what it holds lives at least as long as before, except where a variable cannot be returned.
+  Cleanup at a fixed point in the code, such as a `with` statement or an explicit `close()`, is preserved.
 - Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`.
 - Dispatch on the name of a class or function, as in `getattr(self, "visit_" + type(node).__name__)`, which `ast.NodeVisitor` also does: renaming the class `Add` makes it look for `visit_` and the new name.
 - Whether two equal constants are one object (`is`, `id`), which Python does not promise.
@@ -30,9 +25,9 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - A library that looks for an attribute by name on an object of the workspace, where the object reaches it by a path that Rename and Move static member [do not follow](move-static-member.md#objects-that-a-library-gets).
   Examples are an object that is registered under a computed name, that an attribute hook or `__iter__` gives, that a library finds through a module or `gc`, or that code outside the workspace fetches by itself.
 - Files that are not Python source in the workspace: templates, configuration such as a `logging.ini` that names a class, notebooks, stubs, compiled modules, saved data such as pickles, and code that imports the workspace.
-  The build and task files are read, and Rename and Move static member refuse what they name: every string of `pyproject.toml` (any table, such as `[project.scripts]`, `[tool.flit.scripts]`, `[tool.pdm.scripts]`, and `[tool.poe.tasks]`), every value of `setup.cfg` and `tox.ini` and of a file that `setup.cfg` reads with `file:`, and every string literal of `setup.py`.
-  Each part of such a string of the form `module:path` or `module.path`, where a start of the path is a module of the workspace, names what follows it.
-  A reference that `setup.py` computes is not seen, nor one in any other file, such as a `Makefile` or a CI workflow.
+  The build and task files are read as text: `pyproject.toml`, `setup.cfg`, `setup.py`, `tox.ini`, and a file that `setup.cfg` names after `file:`, whether or not they parse.
+  Rename and Move static member refuse a name when one of these files has it as a word and also the first part of the name of its module, in any syntax, such as `attr:`, `python -c "import ..."`, or strings that are joined.
+  A reference in any other file, such as a `Makefile` or a CI workflow, is not seen.
 - A library that calls a function of the workspace with keyword arguments of its own, where the function reaches the library by a path that Rename does not follow, such as a container, a return value, or an object that the library looks into: renaming the parameter breaks it.
   Where the program [visibly gives it](rename.md#parameters-and-keyword-arguments), or the function overrides a method of a library's class, the rename is refused.
   The arguments that pytest passes by name are known, and refused.
