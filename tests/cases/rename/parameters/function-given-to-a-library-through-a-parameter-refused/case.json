@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "program"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "The function goes through a parameter of the workspace to argparse, which calls formatter_class(prog=...)."
+}

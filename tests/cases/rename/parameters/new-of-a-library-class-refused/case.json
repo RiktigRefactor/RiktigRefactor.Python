@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "count"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "timedelta has __new__, so code outside the workspace may call the override with days= by keyword."
+}

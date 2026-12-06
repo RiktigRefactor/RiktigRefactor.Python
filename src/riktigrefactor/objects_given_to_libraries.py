@@ -10,7 +10,7 @@ An attribute is followed by its name alone, on any object.
 import ast
 import sys
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.closed_classes import symbol_of_class
@@ -47,6 +47,14 @@ def where_given_to_a_library(
     """What gets the class or an object of it and may look up one of the names on it, and where; None when the program does
     not visibly do that."""
     return _Search(context, names).run(file, class_node)
+
+
+def finder_of_functions_called(
+    context: AnalyzedWorkspace,
+) -> Callable[[SourceFile, ast.expr], list[tuple[SourceFile, _Function | ast.ClassDef] | None]]:
+    """For a callee, the functions and classes of the workspace that it can be, with None for anything else."""
+    search = _Search(context, set())
+    return lambda file, callee: list(search.functions_called(file, callee, set()))
 
 
 class _Found(Exception):

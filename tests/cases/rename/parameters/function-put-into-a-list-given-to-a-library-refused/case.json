@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "The list that gets the function goes to functools.reduce, which is not from the workspace."
+}

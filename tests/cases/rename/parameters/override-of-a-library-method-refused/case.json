@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "target"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "argparse makes the action with action_class(option_strings=..., dest=..., ...), so the parameters of an override of a method of its class are passed by keyword from outside the workspace."
+}

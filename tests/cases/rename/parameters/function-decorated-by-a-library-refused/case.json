@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "code"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "atexit.register gets the function as a decorator, and code outside the workspace may call it by keyword."
+}

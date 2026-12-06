@@ -36,6 +36,7 @@ from riktigrefactor.names_of_test_frameworks import (
     uses_a_test_framework,
 )
 from riktigrefactor.names_set_from_outside import may_be_a_builtin, why_global_may_be_unbound
+from riktigrefactor.outside_callers import why_outside_code_may_call
 from riktigrefactor.protocol import (
     DynamicAccess,
     Location,
@@ -640,6 +641,7 @@ def _check_parameter(
         if not is_passed_by_keyword_possible:
             continue
         _refuse_keywords_to_a_replaced_function(context, symbol, owner)
+        _refuse_calls_from_outside(context, occurrence)
         calls = _all_calls_of_function_if_known(context, owner)
         if isinstance(calls, _WhyCallsAreNotTraced):
             _check_untraced_calls(context, symbol, new_name, occurrence, calls, refuse_or_warn)
@@ -666,6 +668,18 @@ def _refuse_keywords_to_a_replaced_function(context: AnalyzedWorkspace, paramete
             RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
             f"{parameter.name}= is passed by keyword, and {found.description} may replace the function that gets it.",
             found.location,
+        )
+
+
+def _refuse_calls_from_outside(context: AnalyzedWorkspace, parameter: Occurrence) -> None:
+    """Code outside the workspace calls with the keywords of its own signature, as argparse calls `formatter_class(prog=...)`."""
+    found = why_outside_code_may_call(context, context.file(parameter.file), parameter.scope.node)
+    if found is not None:
+        what, location = found
+        raise _refuse(
+            RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
+            f"{what}, so code outside the workspace may call it with {parameter.source_name}= by keyword.",
+            location,
         )
 
 

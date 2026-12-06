@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "program"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "argparse makes the formatter with formatter_class(prog=...); the class gets __init__ from HelpFormatter through a base class of the workspace."
+}
