@@ -33,6 +33,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `imports_of_another_file.py`: imports that mean another file of the workspace when a script runs from its own directory, or after a change to the import path.
 - `import_path_changes.py`: code and files that change `sys.path`, and which other files a module name may then mean.
 - `objects_given_to_libraries.py`: whether the program visibly gives a class, or an object of it, to code outside the workspace.
+- `outside_callers.py`: whether code outside the workspace may call a function or method, and so pass its parameters by keyword.
 - `names_looked_up.py`: the names that Python and the standard library look up on objects that they get.
   `tests/test_names_looked_up.py` derives them from the running Python; when a new version makes it fail, run it with `RIKTIG_WRITE_EXPECTED=1` and read the difference.
   Never trust a library call that the tests do not derive.

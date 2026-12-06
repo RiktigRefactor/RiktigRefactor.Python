@@ -121,6 +121,17 @@ With `allowKwargsAccess`, a `**` call does not refuse the rename: each one gets 
 A library can also get the arguments from a dict, as `threading.Thread(target=work, kwargs={"size": 3})` does.
 So when a call gets the function as an argument, or has an argument such as `kwargs=`, a dict key with the parameter's name refuses the rename too.
 
+Code outside the workspace calls with the keywords of its own signature, as `argparse` calls `formatter_class(prog=...)`, and makes an action with `dest=...`.
+So a parameter is refused, whatever the calls of the workspace pass, when code outside the workspace may call the function:
+
+- a method of a class with a base class from outside the workspace, when that base, or a class in its order of base classes up to `object` and `type`, has an attribute of the method's name; that covers `__init__`, `__new__` and the special methods;
+- a function or class that the program gives to code outside the workspace: as an argument of a call that may not be of the workspace, as a decorator, or by assigning it to an attribute of a library; it is followed through variables and parameters of the workspace, and a method is followed by its name.
+
+A base class that cannot be looked into, such as one of another package or one that a call makes, counts as having the attribute.
+A base class `object` counts as no base, since every class has it.
+A builtin does not count as such code, since it calls what it gets without keywords, and neither does the `setter`, `getter`, or `deleter` of a property.
+Neither do decorators of the standard library that give back the function, or call it with the arguments of the program's own calls, such as `functools.cache` and `contextlib.contextmanager`.
+
 ## Why behavior is preserved
 
 This is the specification's [safety argument](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/rename.md#safety-argument) for Python.

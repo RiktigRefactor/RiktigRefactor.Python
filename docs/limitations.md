@@ -30,7 +30,8 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - A library that looks for an attribute by name on an object of the workspace, where the object reaches it by a path that Rename and Move static member [do not follow](move-static-member.md#objects-that-a-library-gets).
   Examples are an object that is registered under a computed name, that an attribute hook or `__iter__` gives, that a library finds through a module or `gc`, or that code outside the workspace fetches by itself.
 - Files that are not Python source in the workspace: templates, configuration, notebooks, stubs, compiled modules, saved data such as pickles, and code that imports the workspace.
-- A library that calls a function of the workspace with keyword arguments of its own, such as `argparse`, which calls `formatter_class(prog=...)`: renaming the parameter breaks it.
+- A library that calls a function of the workspace with keyword arguments of its own, where the function reaches the library by a path that Rename does not follow, such as a container, a return value, or an object that the library looks into: renaming the parameter breaks it.
+  Where the program [visibly gives it](rename.md#parameters-and-keyword-arguments), or the function overrides a method of a library's class, the rename is refused.
   The arguments that pytest passes by name are known, and refused.
 
 ## Files that are not read
