@@ -24,8 +24,8 @@ class TennisGame1:
                 return result
             result = _extracted1(self)
         elif self.player1_points >= 4 or self.player2_points >= 4:
-            def _extracted2(self):
-                score_difference = self.player1_points - self.player2_points
+            score_difference = self.player1_points - self.player2_points
+            def _extracted2(score_difference):
                 if score_difference == 1:
                     result = "Advantage player1"
                 elif score_difference == -1:
@@ -35,9 +35,9 @@ class TennisGame1:
                 else:
                     result = "Win for player2"
                 return result
-            result = _extracted2(self)
+            result = _extracted2(score_difference)
         else:
-            def _extracted3(self, result):
+            def _extracted3(points, self, result):
                 for i in range(1, 3):
                     if i == 1:
                         points = self.player1_points
@@ -50,6 +50,6 @@ class TennisGame1:
                         2: "Thirty",
                         3: "Forty",
                     }[points]
-                return result
-            result = _extracted3(self, result)
+                return points, result
+            points, result = _extracted3(points, self, result)
         return result

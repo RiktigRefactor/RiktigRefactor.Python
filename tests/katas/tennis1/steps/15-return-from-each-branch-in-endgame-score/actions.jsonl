@@ -1,1 +1,1 @@
-{"refactoring":"return-from-each-branch","location":{"file":"tennis1.py","start":{"line":20,"column":12},"end":{"line":20,"column":12}},"options":{}}
+{"refactoring":"return-from-each-branch","location":{"file":"tennis1.py","start":{"line":19,"column":12},"end":{"line":19,"column":12}},"options":{}}
