@@ -1,0 +1,12 @@
+{
+  "refuse": "parameter-keyword-use-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.1 Basic customization",
+    "Python feature: copyreg __newobj_ex__"
+  ],
+  "options": {
+    "newName": "m"
+  },
+  "notes": "copyreg.__newobj_ex__ calls __new__ with the keywords that __reduce__ gives."
+}

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "mode"
+  },
+  "spec": [
+    "Python §3.3.3.2 Customizing class creation"
+  ],
+  "notes": "type without keywords passes none to __init_subclass__."
+}

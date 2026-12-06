@@ -6,10 +6,18 @@ with `action(option_strings=..., dest=...)`. So a parameter cannot be renamed wh
 - a method of a class whose base class, from outside the workspace, has an attribute of that name, through the whole order
   of its base classes, including `object` and `type`; that covers `__init__`, `__new__` and the special methods;
 - a function or class that the program visibly gives to code outside the workspace: as an argument, as a decorator, or by
-  assigning it to an attribute of a library, also through variables and parameters of the workspace.
+  assigning it to an attribute of a library, also through variables and parameters of the workspace;
+- a method that Python calls with the keywords of a class creation, when the workspace creates a class with keywords in a
+  way other than a class statement, such as `type("C", (Base,), {}, flag=1)` or `types.new_class`;
+- a method that `copy` and `pickle` call with keywords from a dict that the program builds, such as `__new__` for
+  `__getnewargs_ex__`, and `__replace__` for `copy.replace`.
 """
 
 import ast
+import copy
+import copyreg
+import inspect
+import types
 
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.closed_classes import symbol_of_class
@@ -33,6 +41,20 @@ STANDARD_DECORATORS_THAT_ADD_NO_CALLER = {
 }  # fmt: skip
 """They give back the function, or a wrapper that calls it with the arguments of the calls of the program."""
 _METHODS_OF_PROPERTY = ("getter", "setter", "deleter")
+METHODS_GETTING_THE_KEYWORDS_OF_A_CLASS_CREATION = {"__init_subclass__"}
+"""Of the base classes; a metaclass's `__new__`, `__init__` and `__prepare__` are those of `type`, which is from outside."""
+FUNCTIONS_CREATING_A_CLASS_WITH_KEYWORDS = {
+    f"types.{name}"
+    for name, function in vars(types).items()
+    if inspect.isfunction(function) and "kwds" in inspect.signature(function).parameters
+}
+"""Such as `types.new_class(name, bases, kwds)`, derived from their signatures."""
+METHODS_GIVING_KEYWORDS_FOR_NEW = {"__getnewargs_ex__", "__reduce__", "__reduce_ex__"}
+"""`copy` and `pickle` call `cls.__new__(cls, *args, **kwargs)` with what they give (see tests/test_outside_callers.py)."""
+NAMES_GIVING_KEYWORDS_FOR_NEW = {name for name in vars(copyreg) if name.endswith("_ex__") and callable(getattr(copyreg, name))}
+"""`copyreg.__newobj_ex__`, which `__reduce__` can give with any class and keywords."""
+METHODS_CALLED_WITH_THE_KEYWORDS_OF_THEIR_CALLER = {"__replace__"} if hasattr(copy, "replace") else set()
+"""`copy.replace(obj, x=1)` calls `obj.__replace__(x=1)`."""
 
 
 def why_outside_code_may_call(context: AnalyzedWorkspace, file: SourceFile, function: _Function) -> tuple[str, Location] | None:
@@ -44,6 +66,9 @@ def why_outside_code_may_call(context: AnalyzedWorkspace, file: SourceFile, func
         base = _base_from_outside_with(context, file, class_node, function.name, set())
         if base is not None:
             return f"{base}, a base class of {class_node.name} from outside the workspace, has {function.name}", file.location_of_node(class_node)
+        found = _protocol_calling_with_keywords(context, function.name, file.location_of_node(function))
+        if found is not None:
+            return found
     search = _Search(context)
     if not isinstance(function, ast.Lambda):
         search.check_decorators(file, function)
@@ -55,6 +80,42 @@ def why_outside_code_may_call(context: AnalyzedWorkspace, file: SourceFile, func
             search.check_decorators(file, class_node)
             search.follow_value(file, class_node)
     return search.found
+
+
+def _protocol_calling_with_keywords(context: AnalyzedWorkspace, method: str, where: Location) -> tuple[str, Location] | None:
+    """What of Python may call the method with keywords that the program spells elsewhere; anything not followed counts."""
+    if method in METHODS_CALLED_WITH_THE_KEYWORDS_OF_THEIR_CALLER:
+        return f"copy.replace calls {method} with the keywords of its caller", where
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if method in METHODS_GETTING_THE_KEYWORDS_OF_A_CLASS_CREATION and isinstance(node, ast.Call):
+                if _creates_a_class_with_keywords(context, file, node):
+                    return f"{_text(node)} creates a class with keywords, which go to {method}", file.location_of_node(node)
+            if method == "__new__":
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in METHODS_GIVING_KEYWORDS_FOR_NEW:
+                    return f"{node.name} may give keywords that copy and pickle pass to __new__", file.location_of_node(node)
+                spelled = getattr(node, "id", getattr(node, "attr", getattr(node, "value", None)))
+                if isinstance(spelled, str) and spelled in NAMES_GIVING_KEYWORDS_FOR_NEW:
+                    return f"{spelled} passes keywords to __new__", file.location_of_node(node)
+    return None
+
+
+def _creates_a_class_with_keywords(context: AnalyzedWorkspace, file: SourceFile, call: ast.Call) -> bool:
+    """`type(name, bases, namespace, **keywords)`, a function that takes such keywords as a dict, or a call of a class of
+    the workspace that may be a metaclass; a callee that is not resolved has its keywords checked as any call's are."""
+    origin = origin_of_expression(context, file, call.func)
+    if origin is None:
+        return False
+    if origin == Symbol(SymbolKind.BUILTIN, "", (), "type"):
+        return bool(call.keywords)
+    if origin.kind is SymbolKind.EXTERNAL:
+        return f"{origin.module}.{origin.name}" in FUNCTIONS_CREATING_A_CLASS_WITH_KEYWORDS and (
+            len(call.args) > 2 or any(k.arg in ("kwds", None) for k in call.keywords) or any(isinstance(a, ast.Starred) for a in call.args)
+        )
+    definition = _class_of_the_workspace(context, origin)
+    if definition is None or not (call.keywords or len(call.args) > 1):
+        return False
+    return _base_from_outside_with(context, *definition, "__prepare__", set()) is not None
 
 
 def _base_from_outside_with(

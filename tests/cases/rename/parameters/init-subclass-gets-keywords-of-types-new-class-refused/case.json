@@ -1,0 +1,11 @@
+{
+  "refuse": "parameter-keyword-use-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.3.2 Customizing class creation"
+  ],
+  "options": {
+    "newName": "mode"
+  },
+  "notes": "types.new_class passes the keys of kwds to __init_subclass__."
+}
