@@ -1,0 +1,8 @@
+{
+  "refuse": "closure-captures-variable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "This module's own sorted keeps its key function; only the builtin sorted runs key= and drops it."
+}

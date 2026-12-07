@@ -123,9 +123,16 @@ _DYNAMIC_BUILTINS_IN_SELECTION = frozenset({"eval", "exec", "locals", "vars", "g
 _DYNAMIC_BUILTINS_IN_FUNCTION = frozenset({"eval", "exec", "locals", "vars", "dir"})
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _COMPREHENSION_NODES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
-_BUILTINS_THAT_USE_UP_A_FUNCTION = frozenset(
-    {"all", "any", "dict", "frozenset", "list", "max", "min", "next", "set", "sorted", "sum", "tuple"}
+_ARGUMENTS_THAT_BUILTINS_USE_UP: frozenset[tuple[str, int | str]] = frozenset(
+    {
+        *((name, 0) for name in ("all", "any", "dict", "frozenset", "list", "max", "min", "next", "set", "sorted", "sum", "tuple")),
+        *((name, "key") for name in ("max", "min", "sorted")),
+    }
 )
+"""(builtin, parameter) pairs where the builtin runs the function or the generator that it gets there, and keeps no
+reference to it: by position (the first positional argument) or by keyword. Any other argument may be stored, as
+`dict(key=f)` and `max(a, b)` keep theirs."""
+_BUILTINS_GIVING_BACK_ONE_OF_SEVERAL_ARGUMENTS = frozenset({"max", "min"})
 _LOOP_NODES = (ast.For, ast.AsyncFor, ast.While)
 _TRY_LIKE_NODES = tuple(getattr(ast, name) for name in ("Try", "TryStar", "With", "AsyncWith") if hasattr(ast, name))
 _OPAQUE_STRING_NODES = tuple(
@@ -1114,20 +1121,26 @@ class Extraction:
         return False
 
     def is_used_up_at_once(self, node: ast.AST) -> bool:
-        """An argument of a builtin that keeps no reference to it."""
+        """An argument of a builtin that is proven to run it and keep no reference to it."""
         parent = self.parents.get(id(node))
+        parameter: int | str
         if isinstance(parent, ast.keyword):
-            if parent.arg != "key":
+            if parent.arg is None:
                 return False
+            parameter = parent.arg
             parent = self.parents.get(id(parent))
-        elif not isinstance(node, ast.GeneratorExp):
-            return False
+        else:
+            if not isinstance(node, ast.GeneratorExp) or not isinstance(parent, ast.Call) or node not in parent.args:
+                return False
+            if any(isinstance(argument, ast.Starred) for argument in parent.args):
+                return False
+            parameter = parent.args.index(node)
         if not isinstance(parent, ast.Call) or node is parent.func or not isinstance(parent.func, ast.Name):
             return False
-        return any(
-            o.symbol.kind is SymbolKind.BUILTIN and o.symbol.name in _BUILTINS_THAT_USE_UP_A_FUNCTION
-            for o in self.module.occurrences_of_node(parent.func)
-        )
+        builtins = [o.symbol.name for o in self.module.occurrences_of_node(parent.func) if o.symbol.kind is SymbolKind.BUILTIN]
+        if len(builtins) != 1 or (builtins[0], parameter) not in _ARGUMENTS_THAT_BUILTINS_USE_UP:
+            return False
+        return parameter != 0 or builtins[0] not in _BUILTINS_GIVING_BACK_ONE_OF_SEVERAL_ARGUMENTS or len(parent.args) == 1
 
     def crossing(self, symbol: Symbol) -> bool:
         return any(not self.inside(o.start_offset) for o in self.bindings.occurrences_of(symbol))

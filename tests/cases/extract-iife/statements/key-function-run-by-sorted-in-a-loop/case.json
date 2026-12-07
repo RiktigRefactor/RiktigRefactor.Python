@@ -1,0 +1,7 @@
+{
+  "naiveShouldFail": false,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "sorted runs its key= function and drops it, so a copy of the variable cannot go stale."
+}
