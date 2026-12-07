@@ -45,10 +45,9 @@ def build_files_in(root: Path) -> list[BuildFile]:
         path = pending.pop()
         if path in found:
             continue
-        try:
-            text = (root / path).read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
+        if not (root / path).exists():
+            continue  # a file that `file:` names and that is not there
+        text = (root / path).read_text(encoding="utf-8", errors="replace")  # one that is there but cannot be read stops the tool
         found[path] = BuildFile(path, text, frozenset(_WORD.findall(text)))
         directory = path.rpartition("/")[0]
         for directive in _FILE_DIRECTIVE.findall(text):

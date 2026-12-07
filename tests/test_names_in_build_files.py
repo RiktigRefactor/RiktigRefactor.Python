@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from riktigrefactor.names_in_build_files import build_file_mentioning, build_files_in
 
 
@@ -44,3 +46,24 @@ def test_build_files_in_subdirectories_are_read(tmp_path: Path) -> None:
     (tmp_path / "tool" / "pyproject.toml").write_text('[project.scripts]\na = "tool.cli:main"\n', encoding="utf-8")
 
     assert mentioning(tmp_path, "main", "tool.cli") == "tool/pyproject.toml"
+
+
+def test_a_build_file_that_cannot_be_read_stops_the_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "setup.cfg").write_text("[metadata]\nversion = attr: app.VERSION\n", encoding="utf-8")
+    original = Path.read_text
+
+    def unreadable(path: Path, *args: object, **kwargs: object) -> str:
+        if path.name == "setup.cfg":
+            raise PermissionError(13, "Permission denied", str(path))
+        return original(path, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Path, "read_text", unreadable)
+
+    with pytest.raises(PermissionError):
+        build_files_in(tmp_path)
+
+
+def test_a_file_that_file_names_and_is_missing_is_skipped(tmp_path: Path) -> None:
+    (tmp_path / "setup.cfg").write_text("[metadata]\nlong_description = file: missing.md\n", encoding="utf-8")
+
+    assert [file.path for file in build_files_in(tmp_path)] == ["setup.cfg"]
