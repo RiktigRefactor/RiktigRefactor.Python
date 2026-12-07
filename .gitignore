@@ -9,3 +9,5 @@ __pycache__/
 /build/
 .env
 *.received.*
+# Test case inputs can need an egg-info folder.
+!tests/cases/**/*.egg-info/

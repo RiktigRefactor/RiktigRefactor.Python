@@ -1,0 +1,2 @@
+[console_scripts]
+make-it = lib:make
