@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "BuildWarning"
+  },
+  "refuse": "runtime-protocol-name",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python feature: build and task files"
+  ],
+  "notes": "pytest imports the category of each filterwarnings entry by its dotted path."
+}

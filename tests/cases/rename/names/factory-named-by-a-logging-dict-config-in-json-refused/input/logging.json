@@ -1,0 +1,1 @@
+{"version": 1, "handlers": {"h": {"()": "lib.make_handler"}}, "root": {"handlers": ["h"]}}

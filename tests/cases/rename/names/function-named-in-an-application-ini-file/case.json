@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "build"
+  },
+  "spec": [
+    "Python feature: build and task files"
+  ],
+  "notes": "A data file of the application, which the tool does not read: a lookup by a name from it is a run-time name lookup, a documented limitation."
+}

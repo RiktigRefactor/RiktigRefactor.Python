@@ -24,9 +24,16 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - Names that are computed at run time, and code in strings, except where Rename and Move static member [detect it](rename.md#names-in-strings).
 - A library that looks for an attribute by name on an object of the workspace, where the object reaches it by a path that Rename and Move static member [do not follow](move-static-member.md#objects-that-a-library-gets).
   Examples are an object that is registered under a computed name, that an attribute hook or `__iter__` gives, that a library finds through a module or `gc`, or that code outside the workspace fetches by itself.
-- Files that are not Python source in the workspace: templates, configuration such as a `logging.ini` that names a class, notebooks, stubs, compiled modules, saved data such as pickles, and code that imports the workspace.
-  The build and task files are read as text: `pyproject.toml`, `setup.cfg`, `setup.py`, `tox.ini`, and a file that `setup.cfg` names after `file:`, whether or not they parse.
-  A build or task file that is there but cannot be read stops the tool with an error, as an unreadable source file does; a file that `file:` names and that is missing is skipped.
+- Files that are not Python source in the workspace: templates, data files of the application, notebooks, stubs, compiled modules, saved data such as pickles, and code that imports the workspace.
+  An application that reads a module or attribute name from its own data files (any `.json`, `.yaml`, `.toml`, `.ini`, `.txt`, `.csv`, or README that is not one of the files below) looks the name up at run time, like `getattr` with a computed name, and the tool does not see it.
+  The files that Python, its standard library, pytest, or tox resolve names from are read as text, whether or not they parse:
+  - build and task files: `pyproject.toml`, `setup.cfg`, `setup.py`, `tox.ini`, `tox.toml`, and a file that `setup.cfg` names after `file:`;
+  - `entry_points.txt` anywhere in the workspace, also in `*.egg-info` and `*.dist-info`;
+  - pytest's configuration: `pytest.ini`, `.pytest.ini`, `pytest.toml`, and `.pytest.toml`;
+  - files that run commands: `Makefile`, `GNUmakefile`, `*.mk`, `*.make`, `*.sh`, `*.bash`, `*.zsh`, `*.bat`, `*.cmd`, `*.ps1`, `Dockerfile`, `Containerfile`, and `justfile`;
+  - every `.ini`, `.cfg`, and `.conf` file that `logging.config.fileConfig` could read (one that parses with `configparser` and has a `loggers`, `handlers`, or `formatters` section), and every `.json`, `.yaml`, `.yml`, and `.toml` file that has the words `version` and one of `handlers`, `formatters`, `filters`, `loggers`, or `root`, as `logging.config.dictConfig` needs.
+  Directories that start with a dot, such as `.github`, are not read.
+  A file of these kinds that is there but cannot be read stops the tool with an error, as an unreadable source file does; a file that `file:` names and that is missing is skipped.
   Rename and Move static member refuse a name when one of these files has it as a word and also the first part of the name of its module, in any syntax, such as `attr:`, `python -c "import ..."`, or strings that are joined.
   A reference in any other file, such as a `Makefile` or a CI workflow, is not seen.
 - A library that calls a function of the workspace with keyword arguments of its own, where the function reaches the library by a path that Rename does not follow, such as a container, a return value, or an object that the library looks into: renaming the parameter breaks it.

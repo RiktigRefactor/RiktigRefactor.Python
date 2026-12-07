@@ -67,3 +67,26 @@ def test_a_file_that_file_names_and_is_missing_is_skipped(tmp_path: Path) -> Non
     (tmp_path / "setup.cfg").write_text("[metadata]\nlong_description = file: missing.md\n", encoding="utf-8")
 
     assert [file.path for file in build_files_in(tmp_path)] == ["setup.cfg"]
+
+
+def test_files_that_tools_resolve_names_from_are_read(tmp_path: Path) -> None:
+    (tmp_path / "demo.egg-info").mkdir()
+    (tmp_path / "demo.egg-info" / "entry_points.txt").write_text("[console_scripts]\na = pkg.cli:main\n", encoding="utf-8")
+    (tmp_path / "Makefile").write_text('run:\n\tpython -c "import tool; tool.go()"\n', encoding="utf-8")
+    (tmp_path / "pytest.ini").write_text("[pytest]\nfilterwarnings = error::app.Noisy\n", encoding="utf-8")
+
+    assert mentioning(tmp_path, "main", "pkg.cli") == "demo.egg-info/entry_points.txt"
+    assert mentioning(tmp_path, "go", "tool") == "Makefile"
+    assert mentioning(tmp_path, "Noisy", "app") == "pytest.ini"
+
+
+def test_configuration_files_are_read_unless_they_cannot_configure_logging(tmp_path: Path) -> None:
+    (tmp_path / "logging.ini").write_text("[handlers]\nkeys=h\n[handler_h]\nclass=app.Handler\n", encoding="utf-8")
+    (tmp_path / "logging.yaml").write_text("version: 1\nhandlers:\n  h:\n    (): app.make\n", encoding="utf-8")
+    (tmp_path / "app.ini").write_text("[app]\nentry = data:load\n", encoding="utf-8")
+    (tmp_path / "app.json").write_text('{"module": "data", "function": "save"}', encoding="utf-8")
+
+    assert mentioning(tmp_path, "Handler", "app") == "logging.ini"
+    assert mentioning(tmp_path, "make", "app") == "logging.yaml"
+    assert mentioning(tmp_path, "load", "data") is None
+    assert mentioning(tmp_path, "save", "data") is None
