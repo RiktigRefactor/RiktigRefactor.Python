@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "Bar"
+  },
+  "warnings": [
+    "string-matches-name"
+  ],
+  "spec": [
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "The function of the workspace uses the string only as text."
+}

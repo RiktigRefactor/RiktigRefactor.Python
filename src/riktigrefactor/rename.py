@@ -12,7 +12,6 @@ See docs/rename.md. The steps follow the specification's algorithm:
 
 import argparse
 import ast
-import builtins
 import functools
 import keyword
 import re
@@ -166,8 +165,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     edits.extend(_edits_for_observable_source_text(context, occurrences))
     string_edits = _dunder_all_edits(context, symbols, new_name)
     edits.extend(string_edits.edits)
-    if DynamicAccess.MATCHING_STRINGS not in allowed:
-        _refuse_strings_that_may_be_types(context, symbols, new_name, string_edits.updated_spans)
+    _refuse_strings_that_may_be_types(context, symbols, new_name, string_edits.updated_spans)
     warnings = _string_warnings(context, symbols, string_edits.updated_spans)
     if allowed:
         warnings.extend(_dynamic_access_warnings(context, symbols, new_name))
@@ -1158,13 +1156,11 @@ def _refuse_string_annotations(context: AnalyzedWorkspace, symbols: set[Symbol],
                             )
 
 
-def _refuse_strings_that_may_be_types(
-    context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str, updated_spans: set[tuple[str, int]]
-) -> None:
-    """Any string that reads as an expression naming the old or the new name of a global may be used as a type:
-    `Box["Order"]` of a generic of the workspace, `Alias = "Order"` used as an annotation, or a string that a library
-    evaluates. It is accepted only where the rename rewrites it, as in `__all__`, or where its value is proven never to
-    become a type (see _is_proven_not_a_type). `allowMatchingStringsAccess` lifts this."""
+def _refuse_strings_that_may_be_types(context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str, updated_spans: set[tuple[str, int]]) -> None:
+    """A string that reads as an expression naming the old or the new name of a global, and that reaches a place where
+    it is a type: `Box["Order"]` of a generic of the workspace, `Alias = "Order"` with `Alias` used in an annotation, or
+    `f.__annotations__ = {"x": kind}` given the string as `kind`. Code that gets the string and evaluates it as a type
+    outside the workspace, or by a name built at run time, is not seen (a documented limitation)."""
     global_names = {symbol.name for symbol in symbols if symbol.is_module_global}
     if not global_names:
         return
@@ -1176,10 +1172,10 @@ def _refuse_strings_that_may_be_types(
             if (file.path, file.start_offset(node)) in updated_spans:
                 continue
             named = names & _names_in_expression(node.value)
-            if named and not _is_proven_not_a_type(context, file, node):
+            if named and _reaches_a_type_position(context, file, node, set()):
                 raise _refuse(
                     RenameRefusalCodes.STRING_NAMES_SYMBOL,
-                    f"The string {node.value!r} names {sorted(named)[0]} and may be used as a type, which is evaluated by "
+                    f"The string {node.value!r} names {sorted(named)[0]} and is used as a type, which is evaluated by "
                     "name later; strings are not rewritten.",
                     file.location_of_node(node),
                 )
@@ -1196,106 +1192,122 @@ def _names_in_expression(text: str) -> set[str]:
     return {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
 
 
-_METHODS_OF_A_LOGGER = frozenset({"debug", "info", "warning", "warn", "error", "exception", "critical", "log"})
-
-
-def _is_proven_not_a_type(context: AnalyzedWorkspace, file: SourceFile, node: ast.expr) -> bool:
-    """Where the value of a string is proven never to be used as a type: it is a docstring or otherwise thrown away, it is
-    compared, printed, the message of an `assert` or of a raised builtin exception, or it is in `__all__`; a string that
-    an f-string, `+`, `%`, or a method of the string makes from it is followed to where it goes."""
-    parents = context.parents
-    while True:
-        parent = parents.of(file, node)
-        if isinstance(parent, (ast.JoinedStr, ast.FormattedValue)) or (
-            isinstance(parent, ast.BinOp) and isinstance(parent.op, (ast.Add, ast.Mod))
-        ):
-            node = parent
+def _reaches_a_type_position(context: AnalyzedWorkspace, file: SourceFile, node: ast.expr, followed: set[Symbol]) -> bool:
+    """The value is in a type position, or is bound to a name, or passed to a parameter of a function of the workspace,
+    that reaches one."""
+    if _is_in_a_type_position(context, file, node):
+        return True
+    carrier = node
+    parent = context.parents.of(file, carrier)
+    while isinstance(parent, (ast.BinOp, ast.JoinedStr, ast.FormattedValue, ast.IfExp, ast.BoolOp, ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Starred)):
+        if isinstance(parent, ast.IfExp) and parent.test is carrier:
+            return False
+        carrier, parent = parent, context.parents.of(file, parent)
+    for symbol in _symbols_given_the_value(context, file, carrier, parent):
+        origin = context.bindings.origin_of(symbol)
+        if origin in followed:
             continue
-        if isinstance(parent, ast.Attribute) and parent.value is node:
-            call = parents.of(file, parent)
-            if isinstance(call, ast.Call) and call.func is parent:
-                node = call  # a method of the string, as `.format` or `.join`
+        followed.add(origin)
+        for occurrence in context.bindings.occurrences_with_origin(origin):
+            if occurrence.role is OccurrenceRole.READ and isinstance(occurrence.node, ast.expr):
+                if _reaches_a_type_position(context, context.file(occurrence.file), occurrence.node, followed):
+                    return True
+    return False
+
+
+def _symbols_given_the_value(context: AnalyzedWorkspace, file: SourceFile, value: ast.expr, parent: ast.AST | None) -> list[Symbol]:
+    """The names that an assignment binds to the value, or the parameters that a call of a function of the workspace,
+    spelled as a name, passes it to."""
+    module = context.bindings.module_of_file(file.path)
+    targets: list[ast.expr] = []
+    if isinstance(parent, ast.Assign) and parent.value is value:
+        targets = parent.targets
+    elif isinstance(parent, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr)) and parent.value is value:
+        targets = [parent.target]
+    if targets:
+        return [
+            occurrence.symbol
+            for target in targets
+            for name in ast.walk(target)
+            if isinstance(name, ast.Name)
+            for occurrence in module.occurrences_of_node(name)
+        ]
+    if not (isinstance(parent, ast.Call) and isinstance(parent.func, ast.Name)) or parent.func is value:
+        return []
+    keyword = next((k.arg for k in parent.keywords if k.value is value), None)
+    index = next((i for i, argument in enumerate(parent.args) if argument is value), None)
+    symbols = []
+    for occurrence in module.occurrences_of_node(parent.func):
+        for binding in context.bindings.binding_occurrences_of(context.bindings.origin_of(occurrence.symbol)):
+            definition = binding.node
+            if not isinstance(definition, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
-            return False
-        if isinstance(parent, (ast.Expr, ast.Compare)):
+            arguments = definition.args
+            positional = [*arguments.posonlyargs, *arguments.args]
+            parameters = [p for p in [*positional, *arguments.kwonlyargs] if p.arg == keyword] if keyword else []
+            if index is not None:
+                parameters = [positional[index]] if index < len(positional) else [arguments.vararg] if arguments.vararg else []
+            elif keyword is None or not parameters:
+                parameters = [arguments.kwarg] if arguments.kwarg else []
+            definition_module = context.bindings.module_of_file(binding.file)
+            symbols.extend(o.symbol for parameter in parameters for o in definition_module.occurrences_of_node(parameter))
+    return symbols
+
+
+_MODULES_THAT_TAKE_STRINGS_FOR_TYPES = frozenset({"typing", "typing_extensions", "types", "annotationlib", "dataclasses"})
+
+
+def _is_in_a_type_position(context: AnalyzedWorkspace, file: SourceFile, node: ast.expr) -> bool:
+    """An annotation, a type alias, a bound of a type parameter, the slice of a subscript that is read, an argument of
+    something from `typing` and its relatives, or a write to `__annotations__`."""
+    child: ast.AST = node
+    parent = context.parents.of(file, child)
+    while parent is not None:
+        if isinstance(parent, ast.arg) and parent.annotation is child:
             return True
-        if isinstance(parent, ast.Assert):
-            return parent.msg is node
-        if isinstance(parent, ast.Call) and parent.args == [node] and not parent.keywords and any(
-            _is_builtin_call(context, file, parent, name) for name in ("sorted", "list", "tuple", "set", "frozenset", "len")
-        ):
-            node = parent  # a copy of strings, or a count, goes where it goes
-            continue
-        if isinstance(parent, ast.Call) and node in parent.args:
-            if _is_builtin_call(context, file, parent, "print"):
+        if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)) and parent.returns is child:
+            return True
+        if isinstance(parent, ast.AnnAssign) and parent.annotation is child:
+            return True
+        if isinstance(parent, (ast.TypeAlias, ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)):
+            return True
+        if isinstance(parent, ast.Subscript) and parent.slice is child and isinstance(parent.ctx, ast.Load):
+            if not isinstance(parent.value, (ast.Dict, ast.List, ast.Tuple, ast.Set, ast.Constant, ast.JoinedStr)):
                 return True
-            if len(parent.args) > 1 and parent.args[1] is node and any(
-                _is_builtin_call(context, file, parent, name) for name in ("getattr", "hasattr", "setattr", "delattr")
-            ):
-                return True  # the name of an attribute, which Rename's checks of dynamic access cover
-            if isinstance(parent.func, ast.Attribute) and isinstance(parent.func.value, ast.Name) and parent.func.value.id == "__all__":
-                return True  # `__all__.append("name")`, which the rename rewrites
-            if isinstance(parent.func, ast.Attribute) and parent.func.attr in _METHODS_OF_A_LOGGER and _is_a_logger(context, file, parent.func.value):
+        if isinstance(parent, ast.Call) and parent.func is not child:
+            if _comes_from(context, file, parent.func, _MODULES_THAT_TAKE_STRINGS_FOR_TYPES):
                 return True
-            raised = parents.of(file, parent)
-            return isinstance(raised, ast.Raise) and raised.exc is parent and _is_builtin_exception(context, file, parent.func)
-        if isinstance(parent, (ast.List, ast.Tuple, ast.Set)):
-            if _is_in_dunder_all(context, file, parent):
+            if any(_mentions_annotations(argument) for argument in [parent.func, *parent.args]):
+                return True  # `setattr(f, "__annotations__", ...)`, `f.__annotations__.update(...)`
+        if isinstance(parent, (ast.Assign, ast.AugAssign, ast.AnnAssign)) and parent.value is child:
+            targets = parent.targets if isinstance(parent, ast.Assign) else [parent.target]
+            if any(_mentions_annotations(target) for target in targets):
                 return True
-            node = parent  # a display of strings goes where the display goes
-            continue
-        return False
-
-
-def _is_builtin_call(context: AnalyzedWorkspace, file: SourceFile, call: ast.Call, name: str) -> bool:
-    if not isinstance(call.func, ast.Name) or call.func.id != name:
-        return False
-    occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(call.func)
-    return bool(occurrences) and all(o.symbol.kind is SymbolKind.BUILTIN for o in occurrences)
-
-
-def _is_builtin_exception(context: AnalyzedWorkspace, file: SourceFile, func: ast.expr) -> bool:
-    if not isinstance(func, ast.Name) or not isinstance(getattr(builtins, func.id, None), type):
-        return False
-    if not issubclass(getattr(builtins, func.id), BaseException):
-        return False
-    occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(func)
-    return bool(occurrences) and all(o.symbol.kind is SymbolKind.BUILTIN for o in occurrences)
-
-
-def _is_a_logger(context: AnalyzedWorkspace, file: SourceFile, value: ast.expr) -> bool:
-    """`logging` itself, or a variable that only `logging.getLogger(...)` gives."""
-    if not isinstance(value, ast.Name):
-        return False
-    occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(value)
-    if not occurrences:
-        return False
-    for occurrence in occurrences:
-        origin = context.bindings.origin_of(occurrence.symbol)
-        if origin.kind is SymbolKind.EXTERNAL and origin.module == "logging" and not origin.name:
-            continue
-        bindings = context.bindings.binding_occurrences_of(origin) if origin.kind is SymbolKind.BINDING else []
-        if not bindings:
+        if isinstance(parent, ast.stmt):
             return False
-        for binding in bindings:
-            statement = context.parents.of(context.file(binding.file), binding.node)
-            if not (isinstance(statement, ast.Assign) and isinstance(statement.value, ast.Call)):
-                return False
-            getter = statement.value.func
-            if not (isinstance(getter, ast.Attribute) and getter.attr == "getLogger" and isinstance(getter.value, ast.Name) and getter.value.id == "logging"):
-                return False
-    return True
+        child, parent = parent, context.parents.of(file, parent)
+    return False
 
 
-def _is_in_dunder_all(context: AnalyzedWorkspace, file: SourceFile, display: ast.expr) -> bool:
-    """An element of `__all__ = [...]`, `__all__ += [...]`, or `__all__.extend([...])`, which the rename rewrites."""
-    parent = context.parents.of(file, display)
-    if isinstance(parent, ast.Assign):
-        return any(isinstance(target, ast.Name) and target.id == "__all__" for target in parent.targets)
-    if isinstance(parent, (ast.AugAssign, ast.AnnAssign)):
-        return isinstance(parent.target, ast.Name) and parent.target.id == "__all__"
-    if isinstance(parent, ast.Call) and isinstance(parent.func, ast.Attribute):
-        return isinstance(parent.func.value, ast.Name) and parent.func.value.id == "__all__"
+def _mentions_annotations(node: ast.AST) -> bool:
+    return any(
+        getattr(inner, "id", None) in ("__annotations__", "__annotate__")
+        or getattr(inner, "attr", None) in ("__annotations__", "__annotate__")
+        or (isinstance(inner, ast.Constant) and inner.value in ("__annotations__", "__annotate__"))
+        for inner in ast.walk(node)
+    )
+
+
+def _comes_from(context: AnalyzedWorkspace, file: SourceFile, callee: ast.expr, modules: frozenset[str]) -> bool:
+    root = callee
+    while isinstance(root, ast.Attribute):
+        root = root.value
+    if not isinstance(root, ast.Name):
+        return False
+    for occurrence in context.bindings.module_of_file(file.path).occurrences_of_node(root):
+        origin = context.bindings.origin_of(occurrence.symbol)
+        if origin.kind in (SymbolKind.EXTERNAL, SymbolKind.MODULE) and (origin.module or "").partition(".")[0] in modules:
+            return True
     return False
 
 

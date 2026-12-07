@@ -78,9 +78,9 @@ A string that a library resolves to a module-level name is refused with `dynamic
 A function that such a string names can be called with any keyword, so its parameters are treated like those of a [function used as a value](#parameters-and-keyword-arguments).
 The words of the code, and the keys of a dict next to the function, as in `{"()": "lib.make_handler", "stream": out}`, then count as keyword arguments.
 A string that `typing` takes for a type, such as `Optional["Order"]` or `cast("Order", x)`, is refused like a [string annotation](#what-is-refused).
-Any other string that reads as an expression naming the old or the new name of a global may become a type too, as `Box["Order"]` of a generic of the workspace or `Alias = "Order"` used in an annotation, so it is refused (`string-names-symbol`) unless it is proven never to be one.
-That proof covers a docstring or other string statement, a comparison, `print`, a method of `logging` or of `logging.getLogger(...)`, the message of an `assert` or of a raised builtin exception, the attribute name of `getattr` and its relatives, and `__all__`; a string made from it with `+`, `%`, an f-string, a method of the string, a display, or `sorted`, `list`, `tuple`, `set`, `frozenset`, or `len` is followed to where it goes.
-Such a string in a proven place that equals the old name gives the warning `string-matches-name`.
+Any other string that reads as an expression naming the old or the new name of a global is refused (`string-names-symbol`) where it reaches a type position in the workspace: an annotation, a type alias, a bound of a type parameter, the slice of a subscript that is read, an argument of something from `typing`, `types`, `annotationlib`, or `dataclasses`, or a write to `__annotations__`.
+It is followed through `+`, `%`, f-strings, conditional expressions and displays, through the names that it is assigned to, and through the parameters of a function of the workspace that is called by its name, so `Box["Order"]` of a generic of the workspace and `Alias = "Order"` with `Alias` used in an annotation are refused.
+Any other string that equals the old name gives the warning `string-matches-name`.
 
 ## Instance attributes
 
@@ -175,7 +175,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
   What a method's own body reads is not affected.
 - A `compile(...)` that is a whole statement is ignored, because its code object is dropped and can never run.
 - Code that may use the name by its spelling (`dynamic-access-possible`): `eval`, `exec`, and `compile` in the name's scope, `locals()` and `vars()` in the same scope, `globals()` and `from m import *`, `sys.modules` for module-level names, `importlib.import_module` and `__import__` where they [may reach the name](limitations.md#module-objects-from-strings), `getattr`, `setattr`, `hasattr`, and `delattr` with the old name as a string, and `module.__dict__`.
-- Source text the program can see (`string-names-symbol`): a name in a template string's interpolation, an `=` field of an f-string that cannot be rewritten, and a string annotation that contains the name, or another string that may be used as a type ([names in strings](#names-in-strings)).
+- Source text the program can see (`string-names-symbol`): a name in a template string's interpolation, an `=` field of an f-string that cannot be rewritten, and a string annotation that contains the name, or another string that reaches a type position ([names in strings](#names-in-strings)).
   `f"{qq=}"` is rewritten to `f"qq={zz!r}"` so that its output stays the same.
 - A module-level name that a file may import, or reach through an imported package, by a shorter module name, as pytest allows when a directory above the module is an import root: `from helpers import name` for `tests/helpers.py` (`module-may-have-another-name`).
 - A name of a file whose module name is that of a built-in or frozen module of Python, such as `time.py`, when the workspace imports that module: Python finds its own first (`module-may-have-another-name`).

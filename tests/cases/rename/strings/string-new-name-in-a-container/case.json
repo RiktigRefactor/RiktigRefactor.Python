@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "Bar"
+  },
+  "spec": [
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "A string in a list that never reaches a type position is not a type; strings are not changed."
+}

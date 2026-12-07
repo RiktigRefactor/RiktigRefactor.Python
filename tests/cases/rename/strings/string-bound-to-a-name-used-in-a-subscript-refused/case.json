@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "Bar"
+  },
+  "refuse": "string-names-symbol",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.5 Emulating generic types"
+  ],
+  "notes": "name holds a string that becomes a forward reference in list[name], which get_type_hints evaluates."
+}
