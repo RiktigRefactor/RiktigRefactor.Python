@@ -18,7 +18,7 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
   Extract IIFE can move it to the end of the extracted call: `__del__` of an object, the flush and close of a file that is not closed, and the `finally` of a generator that is not finished then run when the call returns, instead of when the original assigned the variable again or deleted it, or the caller's handling of an exception that leaves the call.
   Extract IIFE [returns](extract-iife.md#objects-that-clean-up-when-they-are-freed) every variable that the selection assigns, so what it holds lives at least as long as before, except where a variable cannot be returned.
   Cleanup at a fixed point in the code, such as a `with` statement or an explicit `close()`, is preserved.
-- Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`.
+- Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`, or the parameter in the `TypeError` for a missing argument.
 - Dispatch on the name of a class or function, as in `getattr(self, "visit_" + type(node).__name__)`, which `ast.NodeVisitor` also does: renaming the class `Add` makes it look for `visit_` and the new name.
 - Whether two equal constants are one object (`is`, `id`), which Python does not promise.
 - Names that are computed at run time, and code in strings, except where Rename and Move static member [detect it](rename.md#names-in-strings).
@@ -73,7 +73,7 @@ Files under other hidden directories, hidden files, and files under directories 
 - Names in string annotations and other strings are not changed.
 - Only the files of the workspace are changed; code outside it that imports the workspace is not seen.
   Renaming a module-level name changes the attribute of the module that other code outside the workspace may use, and renaming a parameter changes what callers outside the workspace must pass by keyword.
-- The `__name__` and `__qualname__` of a renamed function or class change, and so do tracebacks, `repr`, and `inspect.signature`.
+- The `__name__` and `__qualname__` of a renamed function or class change, and so do tracebacks, `repr` (also the `repr` that `dataclass` writes), and `inspect.signature`.
   A program that reads them can behave differently; the tool does not check for that.
 - Names read with `getattr` and its relatives are found only when the name is a string literal that equals the old name; a name computed at run time is not seen, and `dir()` is not followed.
   This holds for every lookup by name, also through a module's own `__getattribute__`, `__setattr__` or `__delattr__`: Rename refuses `lib.__getattribute__("get_foo")`, but it renames `get_foo` when the name is computed, as in `getattr(lib, "get" + "_" + "foo")`, `lib.__getattribute__(name)` or `setattr(lib, name, value)`.
