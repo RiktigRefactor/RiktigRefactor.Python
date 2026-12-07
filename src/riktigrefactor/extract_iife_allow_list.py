@@ -1,4 +1,4 @@
-"""The syntax that Extract IIFE accepts, and why each entry means the same inside the generated function.
+"""The syntax that Extract Non-capturing Lambda / IIFE accepts, and why each entry means the same inside the generated function.
 
 Everything else is refused, including syntax that a later version of Python adds. Entries are names of `ast` classes,
 since some classes do not exist in every supported version. extract_iife.py narrows many entries further: it refuses, for

@@ -1,4 +1,4 @@
-"""Tries Extract IIFE on every expression and every run of up to three statements of some programs, and Rename on every
+"""Tries Extract Non-capturing Lambda / IIFE on every expression and every run of up to three statements of some programs, and Rename on every
 name, and checks that each accepted result prints what the program printed.
 
 The programs are in tests/enumeration: each file, and each directory with a main.py. They combine many features and print a lot.
@@ -116,7 +116,7 @@ class Attempt:
         where = f"{self.file}:{self.start.line}:{self.start.column}"
         if self.new_name is not None:
             return f"Rename {where} to {self.new_name}"
-        return f"Extract IIFE {where}-{self.end.line}:{self.end.column}"
+        return f"Extract Non-capturing Lambda / IIFE {where}-{self.end.line}:{self.end.column}"
 
     def run(self, workspace: Workspace):
         if self.new_name is not None:

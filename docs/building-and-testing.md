@@ -57,7 +57,7 @@ The runner rejects any other form.
 
 ## Enumeration
 
-`tests/test_enumeration.py` tries Extract IIFE on every expression and every run of up to three statements of the programs in `tests/enumeration/`, and Rename on every name, and checks that each result that is not refused prints the same.
+`tests/test_enumeration.py` tries Extract Non-capturing Lambda / IIFE on every expression and every run of up to three statements of the programs in `tests/enumeration/`, and Rename on every name, and checks that each result that is not refused prints the same.
 A normal run tries a sample, chosen with a fixed seed, which takes less than a minute.
 Run it with `RIKTIG_ENUMERATE_ALL=1` to try everything, which takes a few minutes; do that after changing one of these refactorings.
 A new program is one file, or a directory with a `main.py`; it should combine features, depend on the order of what it does, and print a lot.

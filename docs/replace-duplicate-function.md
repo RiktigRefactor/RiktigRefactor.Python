@@ -33,7 +33,7 @@ print(area(2, 3))
 - Their syntax trees are equal except for their own names, so parameters and locals must have the same names.
 - The kept function comes first, with only definitions that run nothing between the two.
 
-For a duplicated block, extract each copy with [Extract IIFE](extract-iife.md), [move them to module level](move-to-module-level.md), and then use this.
+For a duplicated block, extract each copy with [Extract Non-capturing Lambda / IIFE](extract-iife.md), [move them to module level](move-to-module-level.md), and then use this.
 
 ## What is refused
 

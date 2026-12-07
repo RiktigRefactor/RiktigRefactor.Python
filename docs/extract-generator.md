@@ -23,7 +23,7 @@ def report(rows):
     yield from _extracted1(rows)
 ```
 
-Variables are passed and returned as by [Extract IIFE](extract-iife.md), whose other refusals also apply; a returned value is the result of `yield from`.
+Variables are passed and returned as by [Extract Non-capturing Lambda / IIFE](extract-iife.md), whose other refusals also apply; a returned value is the result of `yield from`.
 `yield from` passes `send`, `throw`, and `close` on to the new generator.
 
 ## What is also refused

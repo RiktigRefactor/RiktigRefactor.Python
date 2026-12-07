@@ -1,6 +1,6 @@
 """Extract generator: moves statements that yield into a nested generator function, called with `yield from`.
 
-It is Extract IIFE for statements, which also accepts `yield`; see docs/extract-generator.md.
+It is Extract Non-capturing Lambda / IIFE for statements, which also accepts `yield`; see docs/extract-generator.md.
 """
 
 import ast
@@ -15,7 +15,7 @@ from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescript
 
 
 class ExtractGeneratorCodes:
-    """The refusal codes of Extract generator, besides those of Extract IIFE (see refusal-codes.md)."""
+    """The refusal codes of Extract generator, besides those of Extract Non-capturing Lambda / IIFE (see refusal-codes.md)."""
 
     NOT_STATEMENTS_OF_A_GENERATOR = "not-statements-of-a-generator"
     NO_YIELD_IN_SELECTION = "no-yield-in-selection"

@@ -18,7 +18,7 @@ The tool has these refactorings, and Batch to run any of them together:
 | Refactoring | Status |
 |---|:-:|
 | [Rename](docs/rename.md) | ✅ |
-| [Extract IIFE](docs/extract-iife.md) | ✅ |
+| [Extract Non-capturing Lambda / IIFE](docs/extract-iife.md) | ✅ |
 | [Make method static](docs/make-method-static.md) | ⚪ |
 | [Move static member](docs/move-static-member.md) | ✅ |
 | [Convert to instance method](docs/convert-to-instance-method.md) | ⚪ |
@@ -72,9 +72,9 @@ def receipt(items):
 
 See more details in [docs/rename.md](docs/rename.md).
 
-### Extract IIFE
+### Extract Non-capturing Lambda / IIFE
 
-Extract IIFE wraps a selected expression, or whole statements, in an immediately-invoked lambda or function that captures nothing from enclosing function scopes.
+Extract Non-capturing Lambda / IIFE wraps a selected expression, or whole statements, in an immediately-invoked lambda or function that captures nothing from enclosing function scopes.
 Every local it reads becomes a parameter, and every local it writes that the rest of the function reads is returned and assigned back.
 
 #### Before
@@ -104,7 +104,7 @@ See more details in [docs/extract-iife.md](docs/extract-iife.md).
 
 ### Move to module level
 
-Moves a nested function that captures nothing, such as one made by Extract IIFE, out to module level.
+Moves a nested function that captures nothing, such as one made by Extract Non-capturing Lambda / IIFE, out to module level.
 See [docs/move-to-module-level.md](docs/move-to-module-level.md).
 
 ### Remove dead assignment

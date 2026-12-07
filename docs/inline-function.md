@@ -2,7 +2,7 @@
 
 Replaces a call of a module-level function with the function's body, following the specification's [Inline Function](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/inline-function.md).
 Each argument is assigned to a new local named after its parameter, the body's statements come next, and the returned expression takes the call's place.
-It is the counterpart of [Extract IIFE](extract-iife.md).
+It is the counterpart of [Extract Non-capturing Lambda / IIFE](extract-iife.md).
 The cursor is on the name of the call.
 
 ## Before

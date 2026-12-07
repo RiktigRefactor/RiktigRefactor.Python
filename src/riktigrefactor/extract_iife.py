@@ -1,4 +1,4 @@
-"""Extract IIFE, also called extract no-capture lambda (the specification's refactorings/extract-iife.md, Python section).
+"""Extract Non-capturing Lambda / IIFE, also called extract no-capture lambda (the specification's refactorings/extract-iife.md, Python section).
 
 A selected expression becomes `(lambda a, b: <expr>)(a, b)`; selected whole statements become a nested
 `def _extractedN(a, b): ...` immediately before `a, b = _extractedN(a, b)`.
@@ -62,7 +62,7 @@ from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescript
 
 
 class Codes:
-    """The refusal codes of Extract IIFE (see refusal-codes.md)."""
+    """The refusal codes of Extract Non-capturing Lambda / IIFE (see refusal-codes.md)."""
 
     UNSUPPORTED_POSITION = "unsupported-position"
     NON_LOCAL_CONTROL_FLOW = "non-local-control-flow"
@@ -2146,7 +2146,7 @@ def extract_iife(request: ExtractIifeRequest, workspace: Workspace) -> Result:
 DESCRIPTOR = RefactoringDescriptor(
     name="extract-iife",
     is_experimental=False,
-    help="wrap a selection in an immediately-invoked function",
+    help="Extract Non-capturing Lambda / IIFE: wrap a selection in an immediately-invoked function",
     location_kind=OverRange("the selection"),
     request_class=ExtractIifeRequest,
     run=extract_iife,

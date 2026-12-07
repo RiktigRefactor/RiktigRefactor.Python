@@ -1,6 +1,6 @@
-# Extract IIFE
+# Extract Non-capturing Lambda / IIFE
 
-Extract IIFE wraps a selected expression, or whole statements of one block, in an immediately-invoked lambda or nested function that captures nothing from enclosing function scopes: it takes every local it reads as a parameter, and returns every local it writes that the rest of the function reads.
+Extract Non-capturing Lambda / IIFE wraps a selected expression, or whole statements of one block, in an immediately-invoked lambda or nested function that captures nothing from enclosing function scopes: it takes every local it reads as a parameter, and returns every local it writes that the rest of the function reads.
 
 An expression becomes a `lambda`:
 

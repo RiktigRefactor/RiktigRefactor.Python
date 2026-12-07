@@ -7,10 +7,10 @@
 ## Remaining work
 
 - Refusals that are not needed, found by an adversarial pass:
-  - Extract IIFE reports `internal-verification-failed` for a keyword argument of a local function, for two lambdas with equal parameters on one line, and for a package passed as a parameter, where `pkg.name` no longer resolves.
-  - Extract IIFE refuses statements at module level that assign `__version__` or `__author__`, as it does for every dunder name, and names that a class body with a third-party base class reads.
-  - Extract IIFE refuses (`resource-freed-earlier`) the body of a loop that assigns the result of a function outside the workspace and then does more, because nothing shows that the result does nothing when it is freed.
-  - Extract IIFE takes a list or object that the program makes for one that may hold anything once a function outside the workspace gets it, such as `monkeypatch.setitem` or `weakref.ref`, and so returns it or refuses.
+  - Extract Non-capturing Lambda / IIFE reports `internal-verification-failed` for a keyword argument of a local function, for two lambdas with equal parameters on one line, and for a package passed as a parameter, where `pkg.name` no longer resolves.
+  - Extract Non-capturing Lambda / IIFE refuses statements at module level that assign `__version__` or `__author__`, as it does for every dunder name, and names that a class body with a third-party base class reads.
+  - Extract Non-capturing Lambda / IIFE refuses (`resource-freed-earlier`) the body of a loop that assigns the result of a function outside the workspace and then does more, because nothing shows that the result does nothing when it is freed.
+  - Extract Non-capturing Lambda / IIFE takes a list or object that the program makes for one that may hold anything once a function outside the workspace gets it, such as `monkeypatch.setitem` or `weakref.ref`, and so returns it or refuses.
   - Move static member and Rename of `self.name` refuse an object that is only passed through a library, as in `Thread(target=run, args=(order,))` and `executor.submit(run, order)`.
     They follow attributes by name alone, so an attribute of the same name on another object counts too.
   - Rename refuses `f"{order['total']=}"`, because it does not copy quotes into the literal part of the f-string.
@@ -21,8 +21,8 @@
   - Move static member refuses when `type` is used anywhere in the workspace, and when another class body binds the member's name.
   - Move static member reports `internal-verification-failed` when the target class body reads a global with the member's name.
   - Rename refuses attributes other than `self.name` of a closed class, and every `__private` name.
-  - Extract IIFE takes a local type alias for possibly unbound, and refuses assignments in the body of a `with` statement over a plain lock, such as two statements in `with lock:`.
-  - Extract IIFE refuses to assign a variable of the function again when a type alias or the body of a generic class uses it, even when that cannot run during the selection.
+  - Extract Non-capturing Lambda / IIFE takes a local type alias for possibly unbound, and refuses assignments in the body of a `with` statement over a plain lock, such as two statements in `with lock:`.
+  - Extract Non-capturing Lambda / IIFE refuses to assign a variable of the function again when a type alias or the body of a generic class uses it, even when that cannot run during the selection.
 - Unroll loop reports `internal-verification-failed` when re-indenting would change an expression split across lines inside a template string or a self-documenting f-string; it should refuse with a precondition.
   Pull request #30 covers only the lines of triple-quoted template strings; pull request #29 adds `check_reindented_copy_means_the_same`, which could be shared.
 - Specification pull request #34 does not mention that Move statement into branches and Consolidate duplicate conditional fragments refuse when re-indenting would change a statement, or that Move statement into branches refuses before a later `global` or `nonlocal`.

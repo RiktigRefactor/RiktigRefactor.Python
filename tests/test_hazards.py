@@ -10,6 +10,8 @@ from riktigrefactor.refactorings import REFACTORINGS
 REPOSITORY = Path(__file__).parent.parent
 HAZARDS = [f"H-{number}" for number in range(1, 21)]
 COLUMNS = ["rename", "extract-iife", "move-static-member"]
+# Headings that are not their refactoring's name with spaces for hyphens.
+NAMES = {"Extract Non-capturing Lambda / IIFE": "extract-iife"}
 ANSWER = re.compile(r"(Cannot arise|Refused|Preserved|Limitation)\b")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
@@ -21,7 +23,7 @@ def table_rows(text: str) -> list[list[str]]:
 
 def problems_in(text: str) -> list[str]:
     header, *rows = table_rows(text.partition("## Adversarial passes")[0])
-    columns = [name.lower().replace(" ", "-") for name in header[1:]]
+    columns = [NAMES.get(name, name.lower().replace(" ", "-")) for name in header[1:]]
     if columns != COLUMNS:
         return [f"the columns are {columns}"]
     answers = {re.match(r"\[(H-\d+)\]", row[0]).group(1): row[1:] for row in rows}

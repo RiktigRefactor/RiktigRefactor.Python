@@ -12,11 +12,11 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - [Reflection](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md#reflection-and-dynamic-access): `dir`, `inspect.getmembers`, `vars(obj)`, and `__dict__` list members that moved or have another name, and `__name__`, `__qualname__`, `__module__`, `__annotations__`, and `inspect.signature` show the new names.
   Some uses of these are refused, because they could also reach a value by its name.
 - [Line numbers and frames](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md#line-numbers-change): tracebacks, `inspect.stack()`, `warnings` (`stacklevel`, and the registry that shows a warning once per line), and `logging` (`stacklevel`, `funcName`, `lineno`).
-  Extract IIFE adds a frame, so `warnings.warn(..., stacklevel=2)` in the selection names another line.
+  Extract Non-capturing Lambda / IIFE adds a frame, so `warnings.warn(..., stacklevel=2)` in the selection names another line.
 - Weak references to objects of workspace classes and of other packages: a `weakref.ref` callback or `weakref.finalize` can run earlier or later, and a weak reference can be dead earlier.
 - When an object is freed, which the Python language reference does not promise (garbage collection timing).
-  Extract IIFE can move it to the end of the extracted call: `__del__` of an object, the flush and close of a file that is not closed, and the `finally` of a generator that is not finished then run when the call returns, instead of when the original assigned the variable again or deleted it, or the caller's handling of an exception that leaves the call.
-  Extract IIFE [returns](extract-iife.md#objects-that-clean-up-when-they-are-freed) every variable that the selection assigns, so what it holds lives at least as long as before, except where a variable cannot be returned.
+  Extract Non-capturing Lambda / IIFE can move it to the end of the extracted call: `__del__` of an object, the flush and close of a file that is not closed, and the `finally` of a generator that is not finished then run when the call returns, instead of when the original assigned the variable again or deleted it, or the caller's handling of an exception that leaves the call.
+  Extract Non-capturing Lambda / IIFE [returns](extract-iife.md#objects-that-clean-up-when-they-are-freed) every variable that the selection assigns, so what it holds lives at least as long as before, except where a variable cannot be returned.
   Cleanup at a fixed point in the code, such as a `with` statement or an explicit `close()`, is preserved.
 - Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`, or the parameter in the `TypeError` for a missing argument.
 - Dispatch on the name of a class or function, as in `getattr(self, "visit_" + type(node).__name__)`, which `ast.NodeVisitor` also does: renaming the class `Add` makes it look for `visit_` and the new name.
@@ -114,7 +114,7 @@ Files under other hidden directories, hidden files, and files under directories 
 - The literal is created in the function's code instead of the caller's, so whether it is the same object as another equal literal (`is`, `id`) can differ; Python does not promise either way for immutable values.
 - The function's signature changes (`inspect.signature`, `__code__`, `__defaults__`, tracebacks), but the function is accepted only when nothing uses it other than by calling it.
 
-## Extract IIFE
+## Extract Non-capturing Lambda / IIFE
 
 - Statements become a nested `def`, so their `__qualname__` gains `<locals>` parts (and so does that of a lambda or function defined inside an extracted expression), which shows in `repr` and in `pickle` by name.
   A function or class that is defined in the statements and used after them is refused for the same reason.
@@ -122,7 +122,7 @@ Files under other hidden directories, hidden files, and files under directories 
   Code that lists names, such as `locals()`, `vars()`, `dir()`, `eval`, and `exec`, could see it, so the tool refuses where the function uses them.
   Traceback frames also show the new function.
 - The tool refuses when a variable it would pass might not be assigned (a loop that deletes it anywhere counts, even when the loop assigns it again; it cannot prove an assignment through a loop that may not run, a `with` block that may swallow an exception, or an `if` without `else`), even when the original code would never read it on that path.
-- When statements assign a variable that the function reads afterwards, they are refused inside a `try` body, a `try` clause that a finally clause follows, or a `with` body, unless the only assignment is the last step of the selection (see [Extract IIFE](extract-iife.md)).
+- When statements assign a variable that the function reads afterwards, they are refused inside a `try` body, a `try` clause that a finally clause follows, or a `with` body, unless the only assignment is the last step of the selection (see [Extract Non-capturing Lambda / IIFE](extract-iife.md)).
   An except clause body with no enclosing `try` or `with` is fine.
 - A variable of an enclosing function that a nested function assigns (`nonlocal`) is refused when the selection uses it, because arguments are read before the selection's own code runs.
 - A type alias, and a bound or default of a type parameter, counts as a function that may run at any time, and so does the body of a class with type parameters.

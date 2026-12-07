@@ -2,7 +2,7 @@
 
 Moves a nested function that captures nothing to module level, before the top-level statement that contains it.
 Its calls stay as they are, and now find it as a module global.
-It follows Extract IIFE: the extracted function can be moved out and then renamed.
+It follows Extract Non-capturing Lambda / IIFE: the extracted function can be moved out and then renamed.
 The specification has no page for this refactoring yet.
 
 ## Before

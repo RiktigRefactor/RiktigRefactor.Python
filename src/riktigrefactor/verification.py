@@ -172,7 +172,7 @@ def verify_edits(
     `renamed_symbols` maps each symbol (as it is before the edits) that the refactoring renames to its new name.
     Occurrences touched by an edit are compared region by region: the multiset of (role, symbol, alternatives,
     origin) inside the replaced text must equal the one inside its replacement. With
-    `edited_regions_are_rewritten=True` (for refactorings such as Extract IIFE that restructure the edited
+    `edited_regions_are_rewritten=True` (for refactorings such as Extract Non-capturing Lambda / IIFE that restructure the edited
     code) those regions, and symbols whose scopes start inside them, are not compared; the refactoring must check
     them itself. Occurrences outside the edited regions are always compared.
     `moved_symbols` maps each symbol that the refactoring moves to another scope to the symbol it becomes.

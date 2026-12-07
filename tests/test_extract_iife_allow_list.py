@@ -1,4 +1,4 @@
-"""Extract IIFE accepts only syntax that its allow-list has a reason for."""
+"""Extract Non-capturing Lambda / IIFE accepts only syntax that its allow-list has a reason for."""
 
 import ast
 import sys
