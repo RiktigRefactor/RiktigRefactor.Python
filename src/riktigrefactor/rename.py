@@ -12,8 +12,11 @@ See docs/rename.md. The steps follow the specification's algorithm:
 
 import argparse
 import ast
+import builtins
+import functools
 import keyword
 import re
+import sys
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
@@ -32,9 +35,8 @@ from riktigrefactor.names_in_build_files import build_file_mentioning, module_sp
 from riktigrefactor.names_in_strings import find_strings_naming_globals, texts_reaching_function
 from riktigrefactor.names_of_test_frameworks import (
     gets_arguments_by_name,
-    is_fixture,
+    may_be_fixture,
     module_name_role,
-    uses_a_test_framework,
 )
 from riktigrefactor.names_set_from_outside import may_be_a_builtin, why_global_may_be_unbound
 from riktigrefactor.outside_callers import why_outside_code_may_call
@@ -164,6 +166,8 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     edits.extend(_edits_for_observable_source_text(context, occurrences))
     string_edits = _dunder_all_edits(context, symbols, new_name)
     edits.extend(string_edits.edits)
+    if DynamicAccess.MATCHING_STRINGS not in allowed:
+        _refuse_strings_that_may_be_types(context, symbols, new_name, string_edits.updated_spans)
     warnings = _string_warnings(context, symbols, string_edits.updated_spans)
     if allowed:
         warnings.extend(_dynamic_access_warnings(context, symbols, new_name))
@@ -473,12 +477,12 @@ def _refuse_names_in_build_files(context: AnalyzedWorkspace, name: str, file: So
 
 def _refuse_names_of_test_frameworks(context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str) -> None:
     """unittest and pytest run functions and classes, and pass arguments, because of their names."""
-    if not uses_a_test_framework(context.workspace):
-        return
+    reaches_pytest = _workspace_mentions_pytest(context.workspace)
     for symbol in symbols:
         for occurrence in context.bindings.binding_occurrences_of(symbol):
             location = _location_of(context.bindings, occurrence)
-            if occurrence.role is OccurrenceRole.PARAMETER and gets_arguments_by_name(occurrence.scope.node):
+            is_proven_not_a_fixture = functools.partial(_is_proven_not_a_fixture, context, occurrence.file, reaches_pytest)
+            if occurrence.role is OccurrenceRole.PARAMETER and gets_arguments_by_name(occurrence.scope.node, is_proven_not_a_fixture):
                 raise _refuse(
                     RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
                     f"pytest passes {symbol.name} by its name, to a test, a fixture, or a hook.",
@@ -487,12 +491,71 @@ def _refuse_names_of_test_frameworks(context: AnalyzedWorkspace, symbols: set[Sy
             if not symbol.is_module_global:
                 continue
             old_role, new_role = module_name_role(symbol.name), module_name_role(new_name)
-            if old_role != new_role or is_fixture(occurrence.node):
+            if old_role != new_role or may_be_fixture(occurrence.node, is_proven_not_a_fixture):
                 raise _refuse(
                     RenameRefusalCodes.RUNTIME_PROTOCOL_NAME,
                     f"unittest or pytest finds {symbol.name if old_role or not new_role else new_name} by its name.",
                     location,
                 )
+
+
+def _workspace_mentions_pytest(workspace: Workspace) -> bool:
+    """Whether any file spells `pytest` or `_pytest`, as a name, an import, an attribute, or in a string: code of the
+    workspace can make a fixture only with `pytest.fixture`, which it has to reach by that name. (A module name computed
+    at run time is a documented limitation.)"""
+    return any(re.search(r"(?<![\w])_?pytest(?![\w])", file.text) for file in workspace.files.values())
+
+
+def _is_proven_not_a_fixture(
+    context: AnalyzedWorkspace, path: str, reaches_pytest: bool, decorator: ast.expr, seen: frozenset[int] = frozenset()
+) -> bool:
+    """A decorator that is a builtin or comes from the standard library, which has no pytest fixtures; code of the
+    workspace when no file of it reaches pytest; or the `.setter`, `.getter`, or `.deleter` of a property made by
+    such decorators. A decorator from any other library may be a fixture (`pytest_cases.fixture`, say)."""
+    target = decorator.func if isinstance(decorator, ast.Call) else decorator
+    accessor = isinstance(target, ast.Attribute) and target.attr in ("setter", "getter", "deleter") and isinstance(target.value, ast.Name)
+    while isinstance(target, ast.Attribute):
+        target = target.value
+    if not isinstance(target, ast.Name):
+        return False
+    occurrences = context.bindings.module_of_file(path).occurrences_of_node(target)
+    if not occurrences:
+        return False
+    for occurrence in occurrences:
+        origin = context.bindings.origin_of(occurrence.symbol)
+        if origin.kind is SymbolKind.BUILTIN:
+            continue
+        if origin.kind is SymbolKind.EXTERNAL and (origin.module or "").partition(".")[0] in sys.stdlib_module_names:
+            continue
+        if not reaches_pytest and (
+            origin.kind is SymbolKind.BINDING
+            or (origin.kind is SymbolKind.MODULE and origin.module in context.workspace.modules)
+        ):
+            continue  # code of the workspace
+        if accessor and origin.kind is SymbolKind.BINDING and _is_a_property_of_proven_decorators(context, origin, reaches_pytest, seen):
+            continue
+        return False
+    return True
+
+
+def _is_a_property_of_proven_decorators(
+    context: AnalyzedWorkspace, symbol: Symbol, reaches_pytest: bool, seen: frozenset[int]
+) -> bool:
+    """Every binding of the name is a `def` whose decorators are proven not to be fixtures, one of them `property` or
+    an accessor of one."""
+    bindings = context.bindings.binding_occurrences_of(symbol)
+    if not bindings:
+        return False
+    for binding in bindings:
+        definition = binding.node
+        if not isinstance(definition, (ast.FunctionDef, ast.AsyncFunctionDef)) or not definition.decorator_list:
+            return False
+        if id(definition) in seen:
+            continue  # being checked already, further up
+        inner = seen | {id(definition)}
+        if not all(_is_proven_not_a_fixture(context, binding.file, reaches_pytest, decorator, inner) for decorator in definition.decorator_list):
+            return False
+    return True
 
 
 # ---- modules and packages -----------------------------------------------------------------------------------
@@ -750,22 +813,61 @@ _PARAMETERS_THAT_TAKE_KEYWORD_ARGUMENTS_AS_A_DICT = {"kwargs", "kwds", "keywords
 def _calls_another_function(
     context: AnalyzedWorkspace, keyword_occurrence: Occurrence, function: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
 ) -> bool:
-    """The call is of a function of another name, and this function is only ever called by its own name."""
-    if isinstance(function, ast.Lambda) or function.name.startswith("__") or function.decorator_list:
-        return False
+    """The call is proven to be of something other than this function.
+
+    A callee spelled as a name is proven by its bindings: every one is an undecorated `def` of another function, or the
+    callee is a builtin or comes from outside the workspace. A method call cannot be resolved that way; it counts only
+    when this function is undecorated, not a dunder, and spelled only as the callee of direct calls of its own name.
+    """
     file = context.file(keyword_occurrence.file)
     call = context.parents.of(file, keyword_occurrence.node)
-    if not isinstance(call, ast.Call) or function.name == getattr(call.func, "id", getattr(call.func, "attr", function.name)):
+    if not isinstance(call, ast.Call):
         return False
+    if isinstance(call.func, ast.Name):
+        return _callee_is_proven_another_function(context, file, call.func, function)
+    if not isinstance(call.func, ast.Attribute) or isinstance(function, ast.Lambda):
+        return False
+    if function.name.startswith("__") or function.decorator_list or call.func.attr == function.name:
+        return False
+    return _is_only_called_by_its_own_name(context, function.name)
+
+
+def _callee_is_proven_another_function(
+    context: AnalyzedWorkspace, file: SourceFile, callee: ast.Name, function: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
+) -> bool:
+    occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(callee)
+    if not occurrences:
+        return False
+    for occurrence in occurrences:
+        origin = context.bindings.origin_of(occurrence.symbol)
+        if origin.kind in (SymbolKind.BUILTIN, SymbolKind.EXTERNAL):
+            continue
+        if origin.kind is not SymbolKind.BINDING:
+            return False
+        bindings = context.bindings.binding_occurrences_of(origin)
+        if not bindings:
+            return False
+        for binding in bindings:
+            definition = binding.node
+            if binding.role is not OccurrenceRole.DEFINITION or not isinstance(definition, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                return False
+            if definition is function or definition.decorator_list:
+                return False
+    return True
+
+
+def _is_only_called_by_its_own_name(context: AnalyzedWorkspace, name: str) -> bool:
+    """No spelling of the name other than as the callee of a call, no import under another name, no string of it, and no
+    `getattr` with a computed name, anywhere in the workspace."""
     for other in context.workspace.files.values():
         for node in ast.walk(other.tree):
-            if isinstance(node, (ast.Name, ast.Attribute)) and function.name in (getattr(node, "id", None), getattr(node, "attr", None)):
+            if isinstance(node, (ast.Name, ast.Attribute)) and name in (getattr(node, "id", None), getattr(node, "attr", None)):
                 parent = context.parents.of(other, node)
                 if not (isinstance(parent, ast.Call) and parent.func is node):
                     return False
-            elif isinstance(node, ast.alias) and node.name.rpartition(".")[2] == function.name and node.asname is not None:
+            elif isinstance(node, ast.alias) and node.name.rpartition(".")[2] == name and node.asname is not None:
                 return False
-            elif isinstance(node, ast.Constant) and node.value == function.name:
+            elif isinstance(node, ast.Constant) and node.value == name:
                 return False
             elif isinstance(node, ast.Call) and getattr(node.func, "id", None) == "getattr" and len(node.args) > 1:
                 if not isinstance(node.args[1], ast.Constant):
@@ -1054,6 +1156,147 @@ def _refuse_string_annotations(context: AnalyzedWorkspace, symbols: set[Symbol],
                                 "string annotations are evaluated by name later and are not rewritten.",
                                 file.location_of_node(inner),
                             )
+
+
+def _refuse_strings_that_may_be_types(
+    context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str, updated_spans: set[tuple[str, int]]
+) -> None:
+    """Any string that reads as an expression naming the old or the new name of a global may be used as a type:
+    `Box["Order"]` of a generic of the workspace, `Alias = "Order"` used as an annotation, or a string that a library
+    evaluates. It is accepted only where the rename rewrites it, as in `__all__`, or where its value is proven never to
+    become a type (see _is_proven_not_a_type). `allowMatchingStringsAccess` lifts this."""
+    global_names = {symbol.name for symbol in symbols if symbol.is_module_global}
+    if not global_names:
+        return
+    names = global_names | {new_name}
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+                continue
+            if (file.path, file.start_offset(node)) in updated_spans:
+                continue
+            named = names & _names_in_expression(node.value)
+            if named and not _is_proven_not_a_type(context, file, node):
+                raise _refuse(
+                    RenameRefusalCodes.STRING_NAMES_SYMBOL,
+                    f"The string {node.value!r} names {sorted(named)[0]} and may be used as a type, which is evaluated by "
+                    "name later; strings are not rewritten.",
+                    file.location_of_node(node),
+                )
+
+
+def _names_in_expression(text: str) -> set[str]:
+    """The names that the text reads when it is evaluated as a Python expression; none when it is not one."""
+    if not re.search(r"[^\W\d]", text) or len(text) > 2000:
+        return set()
+    try:
+        tree = ast.parse(text.strip(), mode="eval")
+    except (SyntaxError, ValueError):
+        return set()
+    return {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+
+
+_METHODS_OF_A_LOGGER = frozenset({"debug", "info", "warning", "warn", "error", "exception", "critical", "log"})
+
+
+def _is_proven_not_a_type(context: AnalyzedWorkspace, file: SourceFile, node: ast.expr) -> bool:
+    """Where the value of a string is proven never to be used as a type: it is a docstring or otherwise thrown away, it is
+    compared, printed, the message of an `assert` or of a raised builtin exception, or it is in `__all__`; a string that
+    an f-string, `+`, `%`, or a method of the string makes from it is followed to where it goes."""
+    parents = context.parents
+    while True:
+        parent = parents.of(file, node)
+        if isinstance(parent, (ast.JoinedStr, ast.FormattedValue)) or (
+            isinstance(parent, ast.BinOp) and isinstance(parent.op, (ast.Add, ast.Mod))
+        ):
+            node = parent
+            continue
+        if isinstance(parent, ast.Attribute) and parent.value is node:
+            call = parents.of(file, parent)
+            if isinstance(call, ast.Call) and call.func is parent:
+                node = call  # a method of the string, as `.format` or `.join`
+                continue
+            return False
+        if isinstance(parent, (ast.Expr, ast.Compare)):
+            return True
+        if isinstance(parent, ast.Assert):
+            return parent.msg is node
+        if isinstance(parent, ast.Call) and parent.args == [node] and not parent.keywords and any(
+            _is_builtin_call(context, file, parent, name) for name in ("sorted", "list", "tuple", "set", "frozenset", "len")
+        ):
+            node = parent  # a copy of strings, or a count, goes where it goes
+            continue
+        if isinstance(parent, ast.Call) and node in parent.args:
+            if _is_builtin_call(context, file, parent, "print"):
+                return True
+            if len(parent.args) > 1 and parent.args[1] is node and any(
+                _is_builtin_call(context, file, parent, name) for name in ("getattr", "hasattr", "setattr", "delattr")
+            ):
+                return True  # the name of an attribute, which Rename's checks of dynamic access cover
+            if isinstance(parent.func, ast.Attribute) and isinstance(parent.func.value, ast.Name) and parent.func.value.id == "__all__":
+                return True  # `__all__.append("name")`, which the rename rewrites
+            if isinstance(parent.func, ast.Attribute) and parent.func.attr in _METHODS_OF_A_LOGGER and _is_a_logger(context, file, parent.func.value):
+                return True
+            raised = parents.of(file, parent)
+            return isinstance(raised, ast.Raise) and raised.exc is parent and _is_builtin_exception(context, file, parent.func)
+        if isinstance(parent, (ast.List, ast.Tuple, ast.Set)):
+            if _is_in_dunder_all(context, file, parent):
+                return True
+            node = parent  # a display of strings goes where the display goes
+            continue
+        return False
+
+
+def _is_builtin_call(context: AnalyzedWorkspace, file: SourceFile, call: ast.Call, name: str) -> bool:
+    if not isinstance(call.func, ast.Name) or call.func.id != name:
+        return False
+    occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(call.func)
+    return bool(occurrences) and all(o.symbol.kind is SymbolKind.BUILTIN for o in occurrences)
+
+
+def _is_builtin_exception(context: AnalyzedWorkspace, file: SourceFile, func: ast.expr) -> bool:
+    if not isinstance(func, ast.Name) or not isinstance(getattr(builtins, func.id, None), type):
+        return False
+    if not issubclass(getattr(builtins, func.id), BaseException):
+        return False
+    occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(func)
+    return bool(occurrences) and all(o.symbol.kind is SymbolKind.BUILTIN for o in occurrences)
+
+
+def _is_a_logger(context: AnalyzedWorkspace, file: SourceFile, value: ast.expr) -> bool:
+    """`logging` itself, or a variable that only `logging.getLogger(...)` gives."""
+    if not isinstance(value, ast.Name):
+        return False
+    occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(value)
+    if not occurrences:
+        return False
+    for occurrence in occurrences:
+        origin = context.bindings.origin_of(occurrence.symbol)
+        if origin.kind is SymbolKind.EXTERNAL and origin.module == "logging" and not origin.name:
+            continue
+        bindings = context.bindings.binding_occurrences_of(origin) if origin.kind is SymbolKind.BINDING else []
+        if not bindings:
+            return False
+        for binding in bindings:
+            statement = context.parents.of(context.file(binding.file), binding.node)
+            if not (isinstance(statement, ast.Assign) and isinstance(statement.value, ast.Call)):
+                return False
+            getter = statement.value.func
+            if not (isinstance(getter, ast.Attribute) and getter.attr == "getLogger" and isinstance(getter.value, ast.Name) and getter.value.id == "logging"):
+                return False
+    return True
+
+
+def _is_in_dunder_all(context: AnalyzedWorkspace, file: SourceFile, display: ast.expr) -> bool:
+    """An element of `__all__ = [...]`, `__all__ += [...]`, or `__all__.extend([...])`, which the rename rewrites."""
+    parent = context.parents.of(file, display)
+    if isinstance(parent, ast.Assign):
+        return any(isinstance(target, ast.Name) and target.id == "__all__" for target in parent.targets)
+    if isinstance(parent, (ast.AugAssign, ast.AnnAssign)):
+        return isinstance(parent.target, ast.Name) and parent.target.id == "__all__"
+    if isinstance(parent, ast.Call) and isinstance(parent.func, ast.Attribute):
+        return isinstance(parent.func.value, ast.Name) and parent.func.value.id == "__all__"
+    return False
 
 
 _TYPING_MODULES = {"typing", "typing_extensions"}

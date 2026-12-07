@@ -38,7 +38,7 @@ from riktigrefactor.names_in_build_files import build_file_mentioning, module_sp
 from riktigrefactor.names_in_strings import find_strings_naming_globals
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.names_looked_up import NAMES_THE_LANGUAGE_LOOKS_UP
-from riktigrefactor.names_of_test_frameworks import is_found_in_a_class, uses_a_test_framework
+from riktigrefactor.names_of_test_frameworks import is_found_in_a_class
 from riktigrefactor.names_set_from_outside import star_import_that_may_bind, why_global_may_be_set_from_outside
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
 from riktigrefactor.protocol import (
@@ -336,7 +336,7 @@ class _Move:
             raise refuse(
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE, "is the only statement of its class, which would be left empty"
             )
-        if isinstance(member, _FUNCTION_NODES) and is_found_in_a_class(name) and uses_a_test_framework(self.workspace):
+        if isinstance(member, _FUNCTION_NODES) and is_found_in_a_class(name):
             raise refuse(
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE, "has a name that pytest looks up in test classes, and runs"
             )

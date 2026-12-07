@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "Bar"
+  },
+  "refuse": "string-names-symbol",
+  "spec": [
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "A string that names the new name can become a type too, and then finds the renamed class."
+}

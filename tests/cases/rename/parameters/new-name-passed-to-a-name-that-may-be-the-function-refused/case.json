@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "pick may be f, so zz= may be passed to f; a callee spelled as a name counts only when every binding is a def of another function."
+}

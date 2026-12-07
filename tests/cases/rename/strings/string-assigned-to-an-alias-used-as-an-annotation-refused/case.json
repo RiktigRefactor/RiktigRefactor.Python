@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "Bar"
+  },
+  "refuse": "string-names-symbol",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "Alias = \"Foo\" is evaluated as a type when it is used as an annotation."
+}

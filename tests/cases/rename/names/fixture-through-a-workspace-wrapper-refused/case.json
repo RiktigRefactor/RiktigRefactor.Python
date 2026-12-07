@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "database"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python feature: pytest fixtures"
+  ],
+  "notes": "A decorator of the workspace may make a fixture."
+}

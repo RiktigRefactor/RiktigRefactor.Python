@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "check_two"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python feature: pytest collection"
+  ],
+  "notes": "pytest.ini names checks.py, so pytest runs test_two although no file has a test name or imports a test framework."
+}

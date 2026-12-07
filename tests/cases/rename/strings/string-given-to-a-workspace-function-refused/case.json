@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "Bar"
+  },
+  "refuse": "string-names-symbol",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "A function of the workspace may use the string as a type."
+}

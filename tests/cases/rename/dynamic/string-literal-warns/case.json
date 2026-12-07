@@ -2,10 +2,9 @@
   "options": {
     "newName": "y"
   },
-  "warnings": [
-    "string-matches-name"
-  ],
   "spec": [
     "Python §4.2.2 Resolution of names"
-  ]
+  ],
+  "refuse": "string-names-symbol",
+  "notes": "A string that names the global may be used as a type, as an annotation that refers to the variable does; it is refused unless allowMatchingStringsAccess is given."
 }
