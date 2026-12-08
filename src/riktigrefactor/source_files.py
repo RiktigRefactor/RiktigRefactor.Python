@@ -140,10 +140,10 @@ _LARGEST_SCRIPT = 1_000_000
 
 
 def files_that_change_the_import_path(root: Path) -> list[str]:
-    """The paths of `.pth` files, which `site` reads, and of files that name PYTHONPATH, such as a launcher script or an
-    environment file: either may put other directories on `sys.path`."""
+    """The paths of `.pth` files, which `site` reads, and of files that name PYTHONPATH, such as an environment file: either
+    may put other directories on `sys.path`. Developer scripts are not read."""
     return sorted(
-        entry.relative_to(root).as_posix() for entry in _files_under(root) if entry.suffix == ".pth" or _names_pythonpath(entry)
+        entry.relative_to(root).as_posix() for entry in _files_under(root) if entry.suffix == ".pth" or (not _is_developer_script(entry) and _names_pythonpath(entry))
     )
 
 
@@ -160,27 +160,24 @@ _NAMES_OF_FILES_READ_FOR_NAMES = {
     ".pytest.ini",
     "pytest.toml",
     ".pytest.toml",
-    "Makefile",
-    "makefile",
-    "GNUmakefile",
-    "Dockerfile",
-    "Containerfile",
-    "justfile",
-    "Justfile",
-    ".justfile",
 }
-_SUFFIXES_OF_FILES_READ_FOR_NAMES = {
-    ".mk", ".make", ".sh", ".bash", ".zsh", ".bat", ".cmd", ".ps1", ".just", ".dockerfile",
-    ".ini", ".cfg", ".conf", ".json", ".yaml", ".yml", ".toml",
-}  # fmt: skip
+_SUFFIXES_OF_FILES_READ_FOR_NAMES = {".ini", ".cfg", ".conf", ".json", ".yaml", ".yml", ".toml"}
+_NAMES_OF_DEVELOPER_SCRIPTS = {"Makefile", "makefile", "GNUmakefile", "Dockerfile", "Containerfile", "justfile", "Justfile", ".justfile"}
+_SUFFIXES_OF_DEVELOPER_SCRIPTS = {".mk", ".make", ".sh", ".bash", ".zsh", ".bat", ".cmd", ".ps1", ".just", ".dockerfile"}
 
 
 def is_read_for_names(name: str) -> bool:
-    """Build and task files, `entry_points.txt`, pytest's configuration, scripts that run commands, and files that may
+    """Build and task files, `entry_points.txt`, pytest's configuration, and files that may
     configure logging, which Python, its standard library, pytest, or tox resolve module and object names from."""
-    if name in _NAMES_OF_BUILD_FILES or name in _NAMES_OF_FILES_READ_FOR_NAMES or name.startswith("Dockerfile."):
+    if name in _NAMES_OF_BUILD_FILES or name in _NAMES_OF_FILES_READ_FOR_NAMES:
         return True
     return "." in name and name[name.rindex("."):].lower() in _SUFFIXES_OF_FILES_READ_FOR_NAMES
+
+
+def _is_developer_script(path: Path) -> bool:
+    if path.name in _NAMES_OF_DEVELOPER_SCRIPTS or path.name.startswith("Dockerfile."):
+        return True
+    return path.suffix.lower() in _SUFFIXES_OF_DEVELOPER_SCRIPTS
 
 
 def _files_under(root: Path) -> Iterator[Path]:

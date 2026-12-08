@@ -30,15 +30,18 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
   - build and task files: `pyproject.toml`, `setup.cfg`, `setup.py`, `tox.ini`, `tox.toml`, and a file that `setup.cfg` names after `file:`;
   - `entry_points.txt` anywhere in the workspace, also in `*.egg-info` and `*.dist-info`;
   - pytest's configuration: `pytest.ini`, `.pytest.ini`, `pytest.toml`, and `.pytest.toml`;
-  - files that run commands: `Makefile`, `GNUmakefile`, `*.mk`, `*.make`, `*.sh`, `*.bash`, `*.zsh`, `*.bat`, `*.cmd`, `*.ps1`, `Dockerfile`, `Containerfile`, and `justfile`;
   - every `.ini`, `.cfg`, and `.conf` file that `logging.config.fileConfig` could read (one that parses with `configparser` and has a `loggers`, `handlers`, or `formatters` section), and every `.json`, `.yaml`, `.yml`, and `.toml` file that has the words `version` and one of `handlers`, `formatters`, `filters`, `loggers`, or `root`, as `logging.config.dictConfig` needs.
   Directories that start with a dot, such as `.github`, are not read.
   A file of these kinds that is there but cannot be read stops the tool with an error, as an unreadable source file does; a file that `file:` names and that is missing is skipped.
   Rename and Move static member refuse a name when one of these files has it as a word and also the first part of the name of its module, in any syntax, such as `attr:`, `python -c "import ..."`, or strings that are joined.
-  A reference in any other file, such as a `Makefile` or a CI workflow, is not seen.
+  A reference in any other file is not seen.
 - A library that calls a function of the workspace with keyword arguments of its own, where the function reaches the library by a path that Rename does not follow, such as a container, a return value, or an object that the library looks into: renaming the parameter breaks it.
   Where the program [visibly gives it](rename.md#parameters-and-keyword-arguments), or the function overrides a method of a library's class, the rename is refused.
   The arguments that pytest passes by name are known, and refused.
+
+## References outside the program
+
+References from outside the program are not checked or changed, such as developer scripts in any language (shell, PowerShell, batch, makefiles, Dockerfiles), CI workflows, team documentation such as a wiki, and local scripts that are not checked in.
 
 ## Files that are not read
 
@@ -272,7 +275,7 @@ This applies to every refactoring that checks for code using a module-level name
 - Which scopes annotations are evaluated in depends on the Python version (annotation scopes exist from Python 3.14, unless `from __future__ import annotations` is used), and the tool follows the interpreter that runs it.
 - Imports are resolved from the workspace's paths alone: an installed package that shadows a workspace module, or a directory outside the workspace that PYTHONPATH names, is not seen.
   A script's own directory is: where two files have one module name below different directories, and a script next to one of them runs an import of that name, Rename and Move static member refuse (`module-may-have-another-name`).
-  So are changes to the import path in the workspace: code that changes `sys.path`, `sys.meta_path` or `sys.path_hooks` in any way but reading it, calls of `site` that add directories, `.pth` files, and any file that names PYTHONPATH, such as a launcher script.
+  So are changes to the import path in the workspace: code that changes `sys.path`, `sys.meta_path` or `sys.path_hooks` in any way but reading it, calls of `site` that add directories, `.pth` files, and any file that names PYTHONPATH, other than a [developer script](#references-outside-the-program).
   Where a module name involved may then mean another file of the workspace, the two refactorings refuse (`module-may-have-another-name`).
   Only `sys.path.insert` or `sys.path.append` of a directory computed from `__file__` with `os.path` and literals is resolved to that directory; any other change may put any directory of the workspace first.
 - Move static member adds an import of a module only when some file imports, not relatively, from the same import root and package, which shows that the name works.

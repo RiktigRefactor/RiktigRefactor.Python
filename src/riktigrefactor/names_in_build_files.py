@@ -4,7 +4,7 @@ An installer writes a script for each entry point, as `pkg.cli:main` in `[projec
 `version = attr: pkg.VERSION`; task runners and `tox.ini` run commands such as `python -c "import pkg; pkg.run()"`.
 Rather than knowing each syntax, the files are read as words: `pyproject.toml`, `setup.cfg`, `setup.py`, `tox.ini`,
 and every file that one of them names after `file:`, whether or not it parses; so are `entry_points.txt`, pytest's
-configuration, scripts and makefiles that run commands, and files that may configure logging (see
+configuration, and files that may configure logging (see
 `source_files.is_read_for_names` and `_may_name_objects`). A file that mentions both a name and the
 module that defines it (or the start of the module's dotted path) may name it.
 """
