@@ -1,5 +1,6 @@
 [tools]
 python = "latest"
+dotnet = "11.0.100"
 
 [env]
 _.python.venv = { path = ".venv", create = true }
@@ -10,3 +11,11 @@ run = [
   "python -m pip install --quiet --editable \".[dev]\"",
   "python -m pytest",
 ]
+
+[tasks.tidy-code]
+description = "Update markdown snippets"
+run = [{ task = "mdsnippets" }]
+
+[tasks.mdsnippets]
+description = "Update snippets and the table of contents in markdown files"
+run = ["dotnet tool restore", "dotnet mdsnippets"]

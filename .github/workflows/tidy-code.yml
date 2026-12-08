@@ -1,0 +1,27 @@
+name: Tidy Code
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  tidy-code:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - run: ./tidy-code
+      - name: Check for changes
+        id: git-status
+        run: echo "changed=$(git status --porcelain | wc -l)" >> "$GITHUB_OUTPUT"
+      - name: Git Commit and Push
+        if: steps.git-status.outputs.changed != '0'
+        run: |
+          git config user.name "Github Actions"
+          git config user.email actions@github.com
+          git add -A
+          git commit -m ". a Tidy code and update markdown snippets"
+          git pull --rebase
+          git push
