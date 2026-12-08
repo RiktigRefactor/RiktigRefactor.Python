@@ -6,7 +6,13 @@
 ![Status: early development](https://img.shields.io/badge/status-early%20development-orange)
 
 *Riktig* means "correct" in Swedish/Norwegian.
-When the tool cannot prove a transformation is safe, it refuses with a clear reason instead of guessing.
+
+<!-- include: https://raw.githubusercontent.com/RiktigRefactor/.github/main/profile/about.include.md -->
+RiktigRefactor is a family of refactoring tools that always preserve behavior, including in weird edge cases, in untested code, and in very large and complicated code.
+The bar: select an arbitrary chunk in the middle of a 10,000-line method, extract a new method, and ship to production without worry.
+
+When a tool cannot prove a transformation is safe, it refuses with a clear reason instead of guessing.
+<!-- endInclude -->
 
 This is the Python implementation of the [RiktigRefactor specification](https://github.com/RiktigRefactor/riktigrefactor.spec).
 It uses only the Python standard library: `ast` for syntax and `symtable` for scopes.
