@@ -1,2 +1,0 @@
-[tool.flit.scripts]
-tool = "pkg.cli:run"

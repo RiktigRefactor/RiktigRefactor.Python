@@ -1,9 +1,0 @@
-{
-  "options": {
-    "newName": "purchase"
-  },
-  "refuse": "runtime-protocol-name",
-  "spec": [
-    "Python §4.2.6 Interaction with dynamic features"
-  ]
-}

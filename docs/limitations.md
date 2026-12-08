@@ -26,22 +26,20 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
   Examples are an object that is registered under a computed name, that an attribute hook or `__iter__` gives, that a library finds through a module or `gc`, or that code outside the workspace fetches by itself.
 - Files that are not Python source in the workspace: templates, data files of the application, notebooks, stubs, compiled modules, saved data such as pickles, and code that imports the workspace.
   An application that reads a module or attribute name from its own data files (any `.json`, `.yaml`, `.toml`, `.ini`, `.txt`, `.csv`, or README that is not one of the files below) looks the name up at run time, like `getattr` with a computed name, and the tool does not see it.
-  The files that Python, its standard library, pytest, or tox resolve names from are read as text, whether or not they parse:
-  - build and task files: `pyproject.toml`, `setup.cfg`, `setup.py`, `tox.ini`, `tox.toml`, and a file that `setup.cfg` names after `file:`;
+  The files that Python, its standard library, and the packaging standards resolve names from are read as text:
+  - the `[project.scripts]`, `[project.gui-scripts]`, and `[project.entry-points]` tables of `pyproject.toml`;
   - `entry_points.txt` anywhere in the workspace, also in `*.egg-info` and `*.dist-info`;
-  - pytest's configuration: `pytest.ini`, `.pytest.ini`, `pytest.toml`, and `.pytest.toml`;
   - every `.ini`, `.cfg`, and `.conf` file that `logging.config.fileConfig` could read (one that parses with `configparser` and has a `loggers`, `handlers`, or `formatters` section), and every `.json`, `.yaml`, `.yml`, and `.toml` file that has the words `version` and one of `handlers`, `formatters`, `filters`, `loggers`, or `root`, as `logging.config.dictConfig` needs.
   Directories that start with a dot, such as `.github`, are not read.
-  A file of these kinds that is there but cannot be read stops the tool with an error, as an unreadable source file does; a file that `file:` names and that is missing is skipped.
-  Rename and Move static member refuse a name when one of these files has it as a word and also the first part of the name of its module, in any syntax, such as `attr:`, `python -c "import ..."`, or strings that are joined.
+  A file of these kinds that is there but cannot be read stops the tool with an error, as an unreadable source file does.
+  Rename and Move static member refuse a name when one of these files has it as a word and also the first part of the name of its module, in any syntax.
   A reference in any other file is not seen.
 - A library that calls a function of the workspace with keyword arguments of its own, where the function reaches the library by a path that Rename does not follow, such as a container, a return value, or an object that the library looks into: renaming the parameter breaks it.
   Where the program [visibly gives it](rename.md#parameters-and-keyword-arguments), or the function overrides a method of a library's class, the rename is refused.
-  The arguments that pytest passes by name are known, and refused.
 
 ## References outside the program
 
-References from outside the program are not checked or changed, such as developer scripts in any language (shell, PowerShell, batch, makefiles, Dockerfiles), CI workflows, team documentation such as a wiki, and local scripts that are not checked in.
+References from outside the program are not checked or changed, such as developer scripts in any language (shell, PowerShell, batch, makefiles, Dockerfiles), CI workflows, the configuration of tools that are not part of Python or its packaging standards (such as pytest, tox, Ruff, and setuptools, including the names that pytest finds tests and fixtures by), team documentation such as a wiki, and local scripts that are not checked in.
 
 ## Files that are not read
 
@@ -85,8 +83,7 @@ Files under other hidden directories, hidden files, and files under directories 
   `importlib.import_module` and `__import__` count only where they [may reach the name](#module-objects-from-strings).
   `importlib.reload`, `inspect.getmodule`, `pkgutil.resolve_name`, and `runpy` count like `import_module`.
 - A module that is used as a value (`for m in [lib]`, `mock.patch.object(lib, ...)`), imported in a class body, or bound by only one of several imports is refused only where the workspace uses the old or new name on an object that the tool does not know, or as a string.
-- Names that unittest and pytest look up are refused in every workspace, since pytest collects any file that its configuration or command line names: fixtures, tests and test classes that would stop or start to be found, parameters of tests and fixtures, and hooks such as `setUpModule` and `pytest_configure`.
-  Any decorated function counts as a possible fixture unless every decorator is a builtin, comes from the standard library, or is code of a workspace in which no file spells `pytest`; a decorator from another library may be a fixture, as `pytest_cases.fixture` is.
+- The names that unittest looks up are refused: `load_tests`, `setUpModule`, `tearDownModule`, and test methods.
 - `getattr(Name, "x")` is accepted when `Name` is bound only by `class` statements.
 - Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with the old or the new name, and no `**` call, exists in the workspace.
   Any `**` call in the workspace therefore blocks renaming such a parameter, unless `allowKwargsAccess` is given.

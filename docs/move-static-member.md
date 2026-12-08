@@ -98,7 +98,7 @@ Some functions of the standard library, such as those of `collections`, `functoo
 The same holds for the methods of containers and loggers, and for the `assert` methods of a test.
 A test class may keep the objects in its attributes.
 Names that Python itself looks up, such as `keys` for `**x` and `write` for `print(file=x)`, are refused on every object.
-So is a name that a build or task file, `entry_points.txt`, pytest's configuration, or a logging configuration mentions as a word together with the first part of the name of its module, such as `run` for `pkg.cli:App.run` or `VERSION` for `version = attr: pkg.Config.VERSION` (see the [limitations](limitations.md) for the files that are read).
+So is a name that an entry point or a logging configuration mentions as a word together with the first part of the name of its module, such as `run` for `pkg.cli:App.run` (see the [limitations](limitations.md) for the files that are read).
 So are names that a type looks for in `isinstance`, `issubclass`, or a class pattern, where the workspace mentions that type: `aclose` for `AsyncGenerator`, `name` for `Traversable`, and the members of its own runtime-checkable protocols.
 `get` is refused where the workspace has a mapping pattern, which calls it, and may register a class as a mapping.
 An object that `isinstance` or a class pattern compares with a type of another package counts as given to a library.
@@ -122,7 +122,7 @@ The member may be only one of these, and its syntax, its value, and the statemen
    A file gains an import only next to one that already runs the target module, or where running that module does nothing observable.
    A use that could run before the source class exists, which fails now and would not after the move, is refused.
 1. *Same role.*
-   Members that Python, unittest, or pytest look up by name do not move, and no string becomes a docstring.
+   Members that Python or unittest look up by name do not move, and no string becomes a docstring.
 1. *Same context.*
    Both classes are at module level, where a method sees only globals and builtins, and those are the same in the target's module, or the tool refuses.
 

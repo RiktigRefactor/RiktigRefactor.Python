@@ -338,7 +338,7 @@ class _Move:
             )
         if isinstance(member, _FUNCTION_NODES) and is_found_in_a_class(name):
             raise refuse(
-                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE, "has a name that pytest looks up in test classes, and runs"
+                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE, "has a name that unittest looks up in test classes, and runs"
             )
         following = source_class.body[1]
         if member is source_class.body[0] and is_docstring(following):

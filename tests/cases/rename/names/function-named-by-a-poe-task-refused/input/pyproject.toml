@@ -1,2 +1,0 @@
-[tool.poe.tasks]
-tool = {script = "pkg.cli:run"}

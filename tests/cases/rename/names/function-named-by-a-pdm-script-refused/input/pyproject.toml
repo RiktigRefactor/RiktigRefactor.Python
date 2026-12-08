@@ -1,2 +1,0 @@
-[tool.pdm.scripts]
-tool = {call = "pkg.cli:run"}

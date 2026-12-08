@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 PYTHON_SUFFIXES = (".py", ".pyw")
-_NAMES_OF_BUILD_FILES = {"pyproject.toml", "setup.cfg", "setup.py", "tox.ini"}
 _DIRECTORIES_NEVER_READ = {
     "__pycache__",
     "site-packages",
@@ -148,28 +147,18 @@ def files_that_change_the_import_path(root: Path) -> list[str]:
 
 
 def build_files(root: Path) -> list[str]:
-    """The paths of the files that describe how a Python project is built and its tasks are run: `pyproject.toml`,
-    `setup.cfg`, `setup.py`, and `tox.ini`."""
+    """The paths of the files that may name objects (see names_in_build_files.py)."""
     return sorted(entry.relative_to(root).as_posix() for entry in _files_under(root) if is_read_for_names(entry.name))
 
 
-_NAMES_OF_FILES_READ_FOR_NAMES = {
-    "entry_points.txt",
-    "tox.toml",
-    "pytest.ini",
-    ".pytest.ini",
-    "pytest.toml",
-    ".pytest.toml",
-}
 _SUFFIXES_OF_FILES_READ_FOR_NAMES = {".ini", ".cfg", ".conf", ".json", ".yaml", ".yml", ".toml"}
 _NAMES_OF_DEVELOPER_SCRIPTS = {"Makefile", "makefile", "GNUmakefile", "Dockerfile", "Containerfile", "justfile", "Justfile", ".justfile"}
 _SUFFIXES_OF_DEVELOPER_SCRIPTS = {".mk", ".make", ".sh", ".bash", ".zsh", ".bat", ".cmd", ".ps1", ".just", ".dockerfile"}
 
 
 def is_read_for_names(name: str) -> bool:
-    """Build and task files, `entry_points.txt`, pytest's configuration, and files that may
-    configure logging, which Python, its standard library, pytest, or tox resolve module and object names from."""
-    if name in _NAMES_OF_BUILD_FILES or name in _NAMES_OF_FILES_READ_FOR_NAMES:
+    """`entry_points.txt`, `pyproject.toml`, and files that may configure logging."""
+    if name == "entry_points.txt":
         return True
     return "." in name and name[name.rindex("."):].lower() in _SUFFIXES_OF_FILES_READ_FOR_NAMES
 

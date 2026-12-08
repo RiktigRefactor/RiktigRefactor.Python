@@ -146,7 +146,7 @@ Only spelling changes, so behavior can change only through something that depend
    The tool accepts the names, uses, and syntax on an [allow-list](../src/riktigrefactor/rename_allow_list.py); a file with syntax that is not on it, such as syntax of a later Python, refuses every rename.
    The re-binding check then compares every name in the workspace before and after.
 1. *Names that Python or a library looks up.*
-   Dunder names, private names, the methods of files and generators, and the names that unittest and pytest look up are refused.
+   Dunder names, private names, the methods of files and generators, and the names that unittest looks up are refused.
 1. *Attributes.*
    A global is also an attribute of its module, and an instance attribute can be read on any object.
    Where the workspace uses the name on an object that the tool does not know, the rename is refused if the module or the object can get there.
@@ -166,8 +166,8 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - Builtins, names from outside the workspace, modules (`import m` binds the module name; write `import m as k` first), and names that are not defined (`not-renameable`).
 - A new name that is not an identifier, is a keyword, or is not NFKC-normalized (`invalid-identifier`).
   Soft keywords (`match`, `case`, `type`, `_`) are accepted when the result still parses and binds the same.
-- Dunder names, and names that unittest or pytest look up, in any workspace, since pytest collects any file that its configuration or command line names (`runtime-protocol-name`), and private names that start with two underscores, which Python mangles (`private-name`), as the old or the new name.
-- A name that a build or task file, `entry_points.txt`, pytest's configuration, or a logging configuration mentions as a word together with the first part of the name of its module, such as `main` for `pkg.cli:main` in `[project.scripts]` of `pyproject.toml`, `VERSION` for `version = attr: pkg.VERSION` in `setup.cfg`, or `run` in `python -c "from pkg import run; run()"` in `tox.ini`, since the file does not change and may name it (`runtime-protocol-name`); see the [limitations](limitations.md) for the files that are read.
+- Dunder names, and names that unittest looks up (`runtime-protocol-name`), and private names that start with two underscores, which Python mangles (`private-name`), as the old or the new name.
+- A name that an entry point or a logging configuration mentions as a word together with the first part of the name of its module, such as `main` for `pkg.cli:main` in `[project.scripts]` of `pyproject.toml`, since the file does not change and may name it (`runtime-protocol-name`); see the [limitations](limitations.md) for the files that are read.
 - A module that other code replaces, as in `pkg.lib = fake`, `setattr(pkg, "lib", fake)`, and `mock.patch("user.lib")` (`dynamic-access-possible`).
 - A collision or capture (`binding-would-change`), including a class-body name that is looked up in the class first and then globally.
 - A name that a class body looks up, also in a decorator, a default, or an annotation, when the metaclass of the class may have `__prepare__`, whose mapping can answer a name by its spelling (`binding-would-change`).
