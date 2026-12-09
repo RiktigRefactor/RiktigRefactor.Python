@@ -146,7 +146,7 @@ Only spelling changes, so behavior can change only through something that depend
    The tool accepts the names, uses, and syntax on an [allow-list](../src/riktigrefactor/rename_allow_list.py); a file with syntax that is not on it, such as syntax of a later Python, refuses every rename.
    The re-binding check then compares every name in the workspace before and after.
 1. *Names that Python or a library looks up.*
-   Dunder names, private names, the methods of files and generators, and the names that unittest looks up are refused.
+   Dunder names, private names, the methods of files and generators, and the names that unittest and pytest look up are refused.
 1. *Attributes.*
    A global is also an attribute of its module, and an instance attribute can be read on any object.
    Where the workspace uses the name on an object that the tool does not know, the rename is refused if the module or the object can get there.
@@ -167,6 +167,9 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - A new name that is not an identifier, is a keyword, or is not NFKC-normalized (`invalid-identifier`).
   Soft keywords (`match`, `case`, `type`, `_`) are accepted when the result still parses and binds the same.
 - Dunder names, and names that unittest looks up (`runtime-protocol-name`), and private names that start with two underscores, which Python mangles (`private-name`), as the old or the new name.
+- Where the workspace may run pytest (see the [limitations](limitations.md#rename) for how that is decided), the names that pytest looks up by spelling (`runtime-protocol-name`): a function that may be a fixture (any decorator that is not a builtin or of the standard library, such as `@pytest.fixture`, `@fixture` imported from pytest, an alias or a wrapper of it, also with `name=`), which tests ask for by parameter name and `usefixtures` and `getfixturevalue` by a string; a module-level or class-level name that starts with `test` or `Test`, as the old or the new name, since pytest would stop or start to collect it; and hooks and other names that pytest calls, such as `pytest_configure`, `pytest_plugins`, `setup_module`, and `collect_ignore`.
+  Where `python_functions` or `python_classes` is set, every module-level and class-level name counts.
+- A parameter that pytest fills by name (`parameter-keyword-use-possible`): of a test function or method, of any method of a `Test` class, of a hook, or of a function that may be a fixture, which includes one decorated with `parametrize`, as the old or the new name.
 - A name that an entry point or a logging configuration mentions as a word together with the first part of the name of its module, such as `main` for `pkg.cli:main` in `[project.scripts]` of `pyproject.toml`, since the file does not change and may name it (`runtime-protocol-name`); see the [limitations](limitations.md) for the files that are read.
 - A module that other code replaces, as in `pkg.lib = fake`, `setattr(pkg, "lib", fake)`, and `mock.patch("user.lib")` (`dynamic-access-possible`).
 - A collision or capture (`binding-would-change`), including a class-body name that is looked up in the class first and then globally.

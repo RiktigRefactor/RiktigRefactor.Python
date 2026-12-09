@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "prepare_orders"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python feature: pytest fixtures"
+  ],
+  "notes": "usefixtures names the fixture in a string.",
+  "naiveShouldFail": true
+}

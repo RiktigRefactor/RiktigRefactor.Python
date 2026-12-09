@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "numbers"
+  },
+  "spec": [
+    "Python feature: pytest fixtures"
+  ],
+  "notes": "pytest does not call the helper."
+}

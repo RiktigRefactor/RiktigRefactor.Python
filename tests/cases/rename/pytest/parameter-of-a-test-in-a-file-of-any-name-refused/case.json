@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "spec": [
+    "Python feature: pytest fixtures"
+  ],
+  "notes": "pytest collects any file that the command line names, and passes fixtures by parameter name."
+}

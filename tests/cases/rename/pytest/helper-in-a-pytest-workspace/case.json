@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "compute_total"
+  },
+  "spec": [
+    "Python feature: pytest test discovery"
+  ],
+  "notes": "A plain helper has no name that pytest looks up."
+}

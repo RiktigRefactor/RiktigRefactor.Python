@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "test_total"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python feature: pytest test discovery"
+  ],
+  "notes": "pytest would collect the helper as a test, and call it without arguments.",
+  "naiveShouldFail": true
+}

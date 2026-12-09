@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "build_database"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python feature: pytest fixtures"
+  ],
+  "notes": "The fixture is named by its name= argument, but any function that may be a fixture is refused."
+}

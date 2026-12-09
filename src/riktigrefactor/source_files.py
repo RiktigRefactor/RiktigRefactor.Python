@@ -142,13 +142,13 @@ def files_that_change_the_import_path(root: Path) -> list[str]:
     """The paths of `.pth` files, which `site` reads, and of files that name PYTHONPATH, such as an environment file: either
     may put other directories on `sys.path`. Developer scripts are not read."""
     return sorted(
-        entry.relative_to(root).as_posix() for entry in _files_under(root) if entry.suffix == ".pth" or (not _is_developer_script(entry) and _names_pythonpath(entry))
+        entry.relative_to(root).as_posix() for entry in files_under(root) if entry.suffix == ".pth" or (not _is_developer_script(entry) and _names_pythonpath(entry))
     )
 
 
 def build_files(root: Path) -> list[str]:
     """The paths of the files that may name objects (see names_in_build_files.py)."""
-    return sorted(entry.relative_to(root).as_posix() for entry in _files_under(root) if is_read_for_names(entry.name))
+    return sorted(entry.relative_to(root).as_posix() for entry in files_under(root) if is_read_for_names(entry.name))
 
 
 _SUFFIXES_OF_FILES_READ_FOR_NAMES = {".ini", ".cfg", ".conf", ".json", ".yaml", ".yml", ".toml"}
@@ -169,7 +169,8 @@ def _is_developer_script(path: Path) -> bool:
     return path.suffix.lower() in _SUFFIXES_OF_DEVELOPER_SCRIPTS
 
 
-def _files_under(root: Path) -> Iterator[Path]:
+def files_under(root: Path) -> Iterator[Path]:
+    """Every file under the root, outside the directories that are never read."""
     pending = [root]
     while pending:
         for entry in pending.pop().iterdir():

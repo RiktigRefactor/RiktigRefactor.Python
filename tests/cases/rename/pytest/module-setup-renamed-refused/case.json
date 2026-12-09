@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "prepare"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python feature: pytest xunit-style setup"
+  ],
+  "notes": "pytest runs setup_module of a test module before its tests.",
+  "naiveShouldFail": true
+}
