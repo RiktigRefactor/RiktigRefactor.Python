@@ -23,30 +23,30 @@ The tool has these refactorings, and Batch to run any of them together:
 |---|:-:|
 | [Rename](docs/rename.md) | ✅ |
 | [Extract Non-capturing Lambda / IIFE](docs/extract-iife.md) | ✅ |
-| [Make method static](docs/make-method-static.md) | ⚪ |
+| [Make method static](docs/make-method-static.md) | 🟡 |
 | [Move static member](docs/move-static-member.md) | ✅ |
-| [Convert to instance method](docs/convert-to-instance-method.md) | ⚪ |
-| [Extract object from arguments](docs/extract-object-from-arguments.md) | ⚪ |
-| [Replace duplicate method (Python: function)](docs/replace-duplicate-function.md) | ⚪ |
-| [Replace parameter with value](docs/replace-parameter-with-value.md) | ⚪ |
-| [Return from each branch](docs/return-from-each-branch.md) | ⚪ |
-| [Unroll loop](docs/unroll-loop.md) | ⚪ |
-| [Extract constant](docs/extract-constant.md) | ⚪ |
-| [Extract variable](docs/extract-variable.md) | ⚪ |
-| [Inline function](docs/inline-function.md) | ⚪ |
-| [Move to module level](docs/move-to-module-level.md) | ⚪ |
-| [Remove dead assignment](docs/remove-dead-assignment.md) | ⚪ |
-| [Inline variable](docs/inline-variable.md) | ⚪ |
-| [Remove unused import](docs/remove-unused-import.md) | ⚪ |
-| [Introduce guard clause](docs/introduce-guard-clause.md) | ⚪ |
-| [Extract generator](docs/extract-generator.md) | ⚪ |
-| [Move to module](docs/move-to-module.md) | ⚪ |
+| [Convert to instance method](docs/convert-to-instance-method.md) | 🟡 |
+| [Extract object from arguments](docs/extract-object-from-arguments.md) | 🟡 |
+| [Replace duplicate method (Python: function)](docs/replace-duplicate-function.md) | 🟡 |
+| [Replace parameter with value](docs/replace-parameter-with-value.md) | 🟡 |
+| [Return from each branch](docs/return-from-each-branch.md) | 🟡 |
+| [Unroll loop](docs/unroll-loop.md) | 🟡 |
+| [Extract constant](docs/extract-constant.md) | 🟡 |
+| [Extract variable](docs/extract-variable.md) | 🟡 |
+| [Inline function](docs/inline-function.md) | 🟡 |
+| [Move to module level](docs/move-to-module-level.md) | 🟡 |
+| [Remove dead assignment](docs/remove-dead-assignment.md) | 🟡 |
+| [Inline variable](docs/inline-variable.md) | 🟡 |
+| [Remove unused import](docs/remove-unused-import.md) | 🟡 |
+| [Introduce guard clause](docs/introduce-guard-clause.md) | 🟡 |
+| [Extract generator](docs/extract-generator.md) | 🟡 |
+| [Move to module](docs/move-to-module.md) | 🟡 |
 
-✅ available · 🚧 in development · ⚪ experimental: may change behavior · ❌ not yet
+✅ available · 🚧 in development · 🟡 experimental: may change behavior · ❌ not yet
 
 The last two adversarial passes over the ✅ refactorings found nothing; they were run by Sonnet, a weaker attacker than Fable, so they are weaker evidence (see [docs/hazards.md](docs/hazards.md)).
 
-The ⚪ refactorings run only with [`--experimental`](docs/command-line.md#experimental-refactorings).
+The 🟡 refactorings run only with [`--experimental`](docs/command-line.md#experimental-refactorings).
 
 ### Rename
 
