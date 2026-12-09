@@ -24,7 +24,7 @@ The test cases below do not use ApprovalTests; their format is the specification
 
 Test cases live in `tests/cases/<refactoring>/<group>/<case>/`, in the [format defined by the specification](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-format.md): a `case.json`, an `input/` directory, and an `expected/` directory unless the case expects a refusal.
 The program's entry point is `main.py` in `input/` and in `expected/`, and each must exit with status 0.
-Both must also print the same to standard output, and end any traceback with the same exception, so let a program `print` what a wrong refactoring could change.
+Printing is not an assertion: the runner does not compare what the two programs print, so each input must `assert` something about the refactored code that fails if the refactoring changes its behavior (a trace log asserted as a whole for order, direct assertions for identity and timing).
 Programs run with `python -s -B main.py` in a temporary copy of the directory, so sibling modules can be imported; a case can list extra import roots, relative to the directory, in `"pythonPath"` (for example `["src"]`).
 
 `case.json` fields: `options` (such as `{"newName": "count"}`), `refuse` (the expected refusal code), `naiveShouldFail`, `warnings`, `spec`, and `notes`.

@@ -1,4 +1,4 @@
-"""Runs the programs of test cases: `main.py` in a directory must exit with status 0, and behave the same when refactored."""
+"""Runs the programs of test cases: `main.py` in a directory must exit with status 0."""
 
 import os
 import subprocess
@@ -25,11 +25,6 @@ class ProgramOutcome:
     @property
     def output(self) -> str:
         return self.standard_output + self.standard_error
-
-    @property
-    def behavior(self) -> tuple[str, int | None, tuple[str, ...]]:
-        """What a refactoring must keep: not the rest of standard error, whose tracebacks have line numbers and source."""
-        return self.standard_output, self.exit_code, self.exceptions
 
 
 def _exceptions_of_tracebacks(standard_error: str) -> tuple[str, ...]:

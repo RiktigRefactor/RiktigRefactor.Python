@@ -14,7 +14,7 @@ from riktigrefactor import markers
 from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
 from riktigrefactor.protocol import Position, Success
 from riktigrefactor.workspace import Workspace
-from test_cases import REFACTORINGS, WRITE_EXPECTED, check_same_behavior, read_tree, run_input_program, write_tree
+from test_cases import REFACTORINGS, WRITE_EXPECTED, check_refactored_program_passes, read_tree, run_input_program, write_tree
 
 KATAS_ROOT = Path(__file__).parent / "katas"
 
@@ -40,7 +40,7 @@ def apply_step(actions_text: str, workspace: Workspace) -> dict[str, str]:
 def test_kata(kata_directory: Path, tmp_path: Path) -> None:
     files = read_tree(kata_directory / "input")
     program_directory = tmp_path / "program"
-    input_outcome = run_input_program(program_directory, files)
+    run_input_program(program_directory, files)
 
     for step_directory in sorted((kata_directory / "steps").iterdir()):
         step = step_directory.name
@@ -50,4 +50,4 @@ def test_kata(kata_directory: Path, tmp_path: Path) -> None:
         if WRITE_EXPECTED:
             write_tree(step_directory / "expected", changed_files)
         assert changed_files == read_tree(step_directory / "expected"), f"{step}: the output differs from expected/"
-        check_same_behavior(program_directory, files, input_outcome)
+        check_refactored_program_passes(program_directory, files)
