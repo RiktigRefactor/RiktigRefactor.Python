@@ -13,4 +13,3 @@ def running_totals(numbers):
 
 
 assert running_totals([1, 2, 3]) == (6, [0, 1, 3])
-print(running_totals([1, 2, 3]))

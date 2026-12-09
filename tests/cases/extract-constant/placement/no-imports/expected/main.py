@@ -7,3 +7,5 @@ def is_known(size):
 
 
 assert is_known("small")
+assert is_known("large")
+assert not is_known("medium")

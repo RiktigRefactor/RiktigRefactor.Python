@@ -8,4 +8,4 @@ def f():
     return x
 
 
-print(f())
+assert f() is None

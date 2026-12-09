@@ -16,5 +16,4 @@ def sizes(size):
     return result
 
 
-print(sizes(2))
 assert sizes(2) == (100, 3)

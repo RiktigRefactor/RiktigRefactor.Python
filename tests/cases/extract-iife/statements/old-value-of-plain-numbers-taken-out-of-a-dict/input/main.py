@@ -8,4 +8,4 @@ def f(holder):
     return held
 
 
-print(f({"k": 1}))
+assert f({"k": 1}) == 0

@@ -1,6 +1,6 @@
 def main():
-    print("hi")
+    return "hi"
 
 
 def run_helper():
-    print("help")
+    return "help"

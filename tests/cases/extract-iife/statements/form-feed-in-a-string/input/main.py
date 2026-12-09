@@ -6,5 +6,4 @@ two""" + text
     return result
 
 
-print(ascii(page("!")))
 assert page("!") == "one\x0cand\ntwo!"

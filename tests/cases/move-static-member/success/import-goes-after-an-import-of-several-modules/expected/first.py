@@ -1,1 +1,3 @@
-print("first runs")
+import events
+
+events.trace.append("first runs")

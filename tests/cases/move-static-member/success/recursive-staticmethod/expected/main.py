@@ -11,4 +11,3 @@ class Source:
 
 
 assert Target.factorial(5) == 120
-print(Target.factorial(5))

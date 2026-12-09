@@ -1,4 +1,6 @@
-print("target runs")
+import events
+
+events.trace.append("target runs")
 
 
 class Target:

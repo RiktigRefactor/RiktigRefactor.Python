@@ -1,4 +1,4 @@
 import lib
 
 MOCKED = "lib.describe"
-print(lib.report())
+assert lib.report() == "original"

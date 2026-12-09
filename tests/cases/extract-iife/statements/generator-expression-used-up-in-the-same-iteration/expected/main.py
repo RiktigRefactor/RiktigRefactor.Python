@@ -10,4 +10,3 @@ def totals(rows):
 
 
 assert totals([[1, 2], [3]]) == [6, 3]
-print(totals([[1, 2], [3]]))

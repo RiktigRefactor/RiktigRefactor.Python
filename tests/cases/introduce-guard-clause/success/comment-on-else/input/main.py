@@ -6,3 +6,8 @@ def half(n):
 
 
 assert half(4) == 2
+try:
+    half(3)
+    raise AssertionError("expected ValueError")
+except ValueError:
+    pass

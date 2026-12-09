@@ -11,4 +11,3 @@ class Source:
 
 
 assert Source.factorial(5) == 120
-print(Source.factorial(5))

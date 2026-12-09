@@ -21,5 +21,4 @@ def f():
 
 
 f()
-print(log)
 assert log == ["made", "end", "freed"]

@@ -1,4 +1,7 @@
 import lib
 
-print(lib.__name__, lib.__doc__, lib.f())
-print("f")
+assert lib.__name__ == "lib"
+assert lib.__doc__ == "The library."
+assert lib.f() == 1
+name = "f"
+assert name == "f"

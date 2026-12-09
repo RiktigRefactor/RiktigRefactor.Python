@@ -13,5 +13,4 @@ class Box:
         return self.name
 
 
-print(Box().text())
 assert Box().text() == "box"

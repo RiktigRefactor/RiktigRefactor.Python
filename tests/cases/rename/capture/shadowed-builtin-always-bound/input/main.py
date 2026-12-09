@@ -6,5 +6,4 @@ def ask():
     return input('x')
 
 
-print(ask())
 assert ask() == 'x'

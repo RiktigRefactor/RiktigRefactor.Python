@@ -1,9 +1,12 @@
+log = []
+
+
 def numbers():
     try:
         yield 1
         yield 2
     finally:
-        pass
+        log.append("closed")
 
 
 def first():
@@ -14,6 +17,7 @@ def first():
         doubled = value * 2
         return items, doubled
     items, doubled = _extracted1(value)
+    assert log == ["closed"]
     return doubled
 
 

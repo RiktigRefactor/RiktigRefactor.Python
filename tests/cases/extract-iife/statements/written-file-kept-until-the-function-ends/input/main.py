@@ -13,5 +13,4 @@ def f(path):
 
 with tempfile.TemporaryDirectory() as directory:
     text = f(os.path.join(directory, 'a.txt'))
-    print(repr(text))
     assert text == ''

@@ -7,6 +7,7 @@ def countdown(rounds):
             ticks += 1
             print(rounds, ticks)
             # ]
+    return ticks
 
 
-countdown(2)
+assert countdown(2) == 4

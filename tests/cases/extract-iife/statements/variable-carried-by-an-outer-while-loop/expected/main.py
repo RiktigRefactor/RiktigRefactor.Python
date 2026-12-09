@@ -8,6 +8,7 @@ def countdown(rounds):
                 print(rounds, ticks)
                 return ticks
             ticks = _extracted1(ticks, rounds)
+    return ticks
 
 
-countdown(2)
+assert countdown(2) == 4

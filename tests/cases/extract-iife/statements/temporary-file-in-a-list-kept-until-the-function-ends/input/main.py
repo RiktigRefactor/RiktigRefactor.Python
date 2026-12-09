@@ -10,5 +10,4 @@ def f():
     return os.path.exists(result)
 
 
-print(f())
 assert f() == True

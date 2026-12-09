@@ -1,6 +1,6 @@
 def main():
-    print("hi")
+    return "hi"
 
 
 def helper():  # |helper
-    print("help")
+    return "help"

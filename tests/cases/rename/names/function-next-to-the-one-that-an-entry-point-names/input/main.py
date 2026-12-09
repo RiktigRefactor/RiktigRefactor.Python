@@ -1,4 +1,4 @@
 from pkg.cli import helper, main
 
-main()
-helper()
+assert main() == "hi"
+assert helper() == "help"

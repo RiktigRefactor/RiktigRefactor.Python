@@ -21,3 +21,5 @@ def check(name):
 
 
 assert isinstance(check("Fo" + "o"), Foo)
+assert __doc__ == "Foo is the class."
+assert Foo.__doc__ == "A Foo."

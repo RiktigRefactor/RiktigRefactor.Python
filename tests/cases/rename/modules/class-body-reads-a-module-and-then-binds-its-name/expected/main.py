@@ -6,5 +6,4 @@ class K:
     lib = None
 
 
-print(K.value)
 assert K.value == 2

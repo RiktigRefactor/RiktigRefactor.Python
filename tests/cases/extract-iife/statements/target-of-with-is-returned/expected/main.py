@@ -29,5 +29,4 @@ def f():
 
 f()
 
-print(log)
 assert log == ["after", "free 1"]

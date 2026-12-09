@@ -7,4 +7,4 @@ def f(text):
     return x
 
 
-print(f(" a "))
+assert f(" a ") is None

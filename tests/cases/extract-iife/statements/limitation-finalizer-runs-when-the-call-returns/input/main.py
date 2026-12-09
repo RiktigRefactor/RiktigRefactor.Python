@@ -1,6 +1,9 @@
+log = []
+
+
 class Resource:
     def __del__(self):
-        pass
+        log.append("freed")
 
 
 def work():
@@ -9,6 +12,7 @@ def work():
     held = None
     total = 1 + 2
     # ]
+    assert log == ["freed"]
     return total
 
 

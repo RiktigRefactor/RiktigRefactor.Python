@@ -19,5 +19,4 @@ def f(box):
 
 f([Res(1)])
 
-print(log)
 assert log == ["after", "free 1"]

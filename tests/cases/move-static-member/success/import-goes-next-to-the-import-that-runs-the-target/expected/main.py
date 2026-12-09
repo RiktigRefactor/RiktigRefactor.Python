@@ -1,7 +1,9 @@
 from lib import Source
+import events
 
-print("main")
+events.trace.append("main")
 from target import Target
 import target
 
-print(Target.LIMIT)
+assert Target.LIMIT == 1
+assert events.trace == ["main", "target runs"]

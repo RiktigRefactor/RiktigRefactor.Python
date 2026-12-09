@@ -7,5 +7,4 @@ def f():
     return out
 
 
-print(f())
 assert f() == [0, 1, 2]
