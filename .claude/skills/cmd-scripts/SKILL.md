@@ -48,3 +48,4 @@ paired with a corresponding Bash script in the same location.
 Note that the bash script should not have an extension, so that `./foo` will work on both PowerShell and Mac/Linux.
 
 Requires Git for Windows, with `git` on the `PATH`; the wrapper finds `bash.exe` relative to `git.exe` instead of hard-coding the install location.
+

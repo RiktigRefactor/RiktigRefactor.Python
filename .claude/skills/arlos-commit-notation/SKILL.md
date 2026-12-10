@@ -7,7 +7,7 @@ description: Use whenever writing a commit message in a project that uses Arlo's
 
 Arlo's Commit Notation puts the commit's risk level and intention in the first three characters of the summary line, so a reader can scan a log and see which commits are safe and what each one was trying to do.
 
-Reference: <https://github.com/RefactoringCombos/ArlosCommitNotation>
+Reference: https://github.com/RefactoringCombos/ArlosCommitNotation
 
 ## Format
 

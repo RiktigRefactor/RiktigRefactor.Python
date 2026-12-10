@@ -1,6 +1,6 @@
 {
   "globs": ["**/*.md"],
-  "ignores": ["**/.venv/**", "**/node_modules/**", "tests/**"],
+  "ignores": [".claude/**", "**/.venv/**", "**/node_modules/**", "tests/**"],
   "gitignore": true,
   "config": {
     "MD003": false,

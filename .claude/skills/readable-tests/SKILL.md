@@ -12,3 +12,5 @@ Every detail that matters is there, and every detail that doesn't matter is hidd
 
 You may need to extract helper or builder methods to hide details that aren't relevant.
 Needing them is a hint that the code under test may want to be refactored to make this easier.
+
+Each line of code should be close enough to what the English for it would be, that you don't need documentation/comments.
