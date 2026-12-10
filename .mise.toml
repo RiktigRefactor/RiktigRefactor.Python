@@ -2,6 +2,7 @@
 python = "latest"
 dotnet = "11.0.100"
 ruff = "0.17.6"
+"npm:markdownlint-cli2" = "0.24.2"
 
 [env]
 _.python.venv = { path = ".venv", create = true }
@@ -14,8 +15,13 @@ run = [
 ]
 
 [tasks.tidy-code]
-description = "Format the code and update markdown snippets"
-run = ["ruff format src tests", { task = "mdsnippets" }]
+description = "Lint and format the code and update markdown snippets"
+run = [
+  "ruff check --fix src tests",
+  "ruff format src tests",
+  { task = "mdsnippets" },
+  "markdownlint-cli2 --fix",
+]
 
 [tasks.mdsnippets]
 description = "Update snippets and the table of contents in markdown files"
