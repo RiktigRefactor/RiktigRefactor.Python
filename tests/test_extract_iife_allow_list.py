@@ -4,8 +4,9 @@ import ast
 import sys
 
 import pytest
-
 from inline_approval import verify_inline
+from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
+
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.extract_iife_allow_list import (
     ENCLOSING_POSITIONS,
@@ -17,7 +18,6 @@ from riktigrefactor.markers import strip_markers
 from riktigrefactor.protocol import ExtractIifeRequest, Refused
 from riktigrefactor.source_statements import parent_map
 from riktigrefactor.workspace import Workspace
-from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
 
 
 def refusal_code(source):

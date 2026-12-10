@@ -45,6 +45,7 @@ from riktigrefactor.protocol import (
     TextEdit,
     returning_refusals,
 )
+from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor
 from riktigrefactor.rename import workspace_imports_main
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
@@ -69,7 +70,6 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import OffsetShifter, symbols_after_edits, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor
 
 
 class Codes:
@@ -1398,9 +1398,7 @@ class Extraction:
             elif (
                 isinstance(node, _COMPREHENSION_NODES)
                 and child is not node.generators[0]
-            ):
-                return True
-            elif isinstance(node, ast.comprehension) and child is not node.iter:
+            ) or (isinstance(node, ast.comprehension) and child is not node.iter):
                 return True
             child = node
             node = self.parents.get(id(node))
@@ -2092,9 +2090,7 @@ class Extraction:
                     evaluate_in_order([node.func, *node.args, *keyword_values])
                 return False
             operands_before_the_step: list[ast.AST] = []
-            if isinstance(node, ast.Starred):
-                operands_before_the_step = [node.value]
-            elif isinstance(node, ast.Attribute):
+            if isinstance(node, ast.Starred) or isinstance(node, ast.Attribute):
                 operands_before_the_step = [node.value]
             elif isinstance(node, ast.Subscript):
                 operands_before_the_step = [node.value, node.slice]
@@ -2119,9 +2115,9 @@ class Extraction:
             evaluate(self.selection.expression)
             return names
         first = self.selection.statements[0]
-        if isinstance(first, ast.Expr):
-            evaluate(first.value)
-        elif isinstance(first, (ast.Assign, ast.AnnAssign)) and first.value is not None:
+        if isinstance(first, ast.Expr) or (
+            isinstance(first, (ast.Assign, ast.AnnAssign)) and first.value is not None
+        ):
             evaluate(first.value)
         elif isinstance(first, ast.AugAssign) and isinstance(first.target, ast.Name):
             names.append(first.target)

@@ -12,11 +12,48 @@ from riktigrefactor.workspace import SourceFile, Workspace
 ImportStatement = ast.Import | ast.ImportFrom
 
 STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS = frozenset(
-    """
-    abc argparse ast bisect collections collections.abc contextlib copy dataclasses datetime decimal enum fractions
-    functools heapq importlib importlib.resources io itertools json keyword math operator os os.path pathlib random re
-    shutil statistics string subprocess symtable sys textwrap time tokenize types typing warnings
-    """.split()
+    [
+        "abc",
+        "argparse",
+        "ast",
+        "bisect",
+        "collections",
+        "collections.abc",
+        "contextlib",
+        "copy",
+        "dataclasses",
+        "datetime",
+        "decimal",
+        "enum",
+        "fractions",
+        "functools",
+        "heapq",
+        "importlib",
+        "importlib.resources",
+        "io",
+        "itertools",
+        "json",
+        "keyword",
+        "math",
+        "operator",
+        "os",
+        "os.path",
+        "pathlib",
+        "random",
+        "re",
+        "shutil",
+        "statistics",
+        "string",
+        "subprocess",
+        "symtable",
+        "sys",
+        "textwrap",
+        "time",
+        "tokenize",
+        "types",
+        "typing",
+        "warnings",
+    ]
 )
 PLATFORM_DEPENDENT_MODULES = frozenset(
     {"os", "os.path", "sys", "time", "subprocess", "shutil", "signal"}
@@ -113,7 +150,8 @@ def why_import_may_have_effects(
 ) -> str | None:
     """Why running the import statement in the file might do something observable, if it is the first import of its
     modules; None when they are standard modules without import effects, or workspace modules that
-    why_first_import_may_have_effects accepts. The caller checks that nothing reads `sys.modules`."""
+    why_first_import_may_have_effects accepts. The caller checks that nothing reads `sys.modules`.
+    """
     analysis = _FirstImportAnalysis(workspace, importing_file)
     if isinstance(statement, ast.Import):
         return analysis._why_import(importing_file, statement, _ModuleNames())
@@ -538,7 +576,8 @@ def imports_that_may_reach_by_another_module_name(
 ) -> Iterator[tuple[SourceFile, ImportStatement]]:
     """Each import statement that may reach the file's global `name` through a module name the workspace model does not
     resolve to the file (see names_the_file_may_be_imported_as): importing the name or `*` from it, or importing the
-    module itself, or a package that may hold it, when some file reads an attribute spelled `name`."""
+    module itself, or a package that may hold it, when some file reads an attribute spelled `name`.
+    """
     other_names = names_the_file_may_be_imported_as(file) - {file.module_name}
     other_packages = {
         module.partition(".")[0] for module in other_names if "." in module
@@ -555,19 +594,22 @@ def imports_that_may_reach_by_another_module_name(
                     yield other, node
             elif isinstance(node, ast.ImportFrom):
                 module = module_imported_from(other, node)
-                if module in other_names and any(
-                    alias.name in (name, "*") for alias in node.names
-                ):
-                    yield other, node
-                elif attribute_is_read and any(
-                    f"{module}.{alias.name}" in other_names for alias in node.names
+                if (
+                    module in other_names
+                    and any(alias.name in (name, "*") for alias in node.names)
+                ) or (
+                    attribute_is_read
+                    and any(
+                        f"{module}.{alias.name}" in other_names for alias in node.names
+                    )
                 ):
                     yield other, node
 
 
 def names_of_submodules(workspace: Workspace, file: SourceFile) -> set[str]:
     """The names that importing a submodule binds in the file's module: the files and directories of its package, and what
-    the workspace imports from below it, which can be an extension module or a file that `__path__` leads to."""
+    the workspace imports from below it, which can be an extension module or a file that `__path__` leads to.
+    """
     names = set()
     if file.is_package_initializer:
         package = parts_of(file.path)
@@ -595,7 +637,8 @@ def names_of_submodules(workspace: Workspace, file: SourceFile) -> set[str]:
 
 def workspace_makes_imports_lazy(workspace: Workspace) -> SourceFile | None:
     """A file that names `__lazy_modules__` or `sys.set_lazy_imports`, which make imports without `lazy` run at the first
-    use of their names."""
+    use of their names.
+    """
     for file in workspace.files.values():
         for node in ast.walk(file.tree):
             values = [
@@ -609,7 +652,8 @@ def workspace_makes_imports_lazy(workspace: Workspace) -> SourceFile | None:
 def names_the_file_may_be_imported_as(file: SourceFile) -> set[str]:
     """Its module name, and each shorter name it has when a directory above it is an import root, as pytest makes
     the directory of a test file: tests/helpers.py may be imported as `helpers` as well as `tests.helpers`; and the
-    names of its paths through links to directories."""
+    names of its paths through links to directories.
+    """
     names = names_the_path_may_be_imported_as(file.path)
     for path in file.paths_through_links:
         names |= names_the_path_may_be_imported_as(path)

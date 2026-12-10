@@ -20,8 +20,14 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
-    returning_refusals,
     locations_from_json,
+    returning_refusals,
+)
+from riktigrefactor.refactoring_descriptor import (
+    OverRange,
+    RefactoringDescriptor,
+    parse_range,
+    required_name,
 )
 from riktigrefactor.selection_pattern import check_location_pattern
 from riktigrefactor.semantics import (
@@ -40,12 +46,6 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import (
-    OverRange,
-    RefactoringDescriptor,
-    parse_range,
-    required_name,
-)
 
 
 class ExtractConstantCodes:
@@ -323,11 +323,10 @@ def _check_position(
         if _is_annotation(parent, child):
             raise refuse("in an annotation")
         if not is_evaluated_in_a_function:
-            if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
-                s is child for s in parent.body
-            ):
-                is_evaluated_in_a_function = True
-            elif isinstance(parent, ast.Lambda) and parent.body is child:
+            if (
+                isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and any(s is child for s in parent.body)
+            ) or (isinstance(parent, ast.Lambda) and parent.body is child):
                 is_evaluated_in_a_function = True
             elif isinstance(parent, ast.ClassDef) and any(
                 s is child for s in parent.body

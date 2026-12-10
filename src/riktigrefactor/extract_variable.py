@@ -17,14 +17,20 @@ from riktigrefactor.local_variables import DYNAMIC_ACCESS_POSSIBLE
 from riktigrefactor.protocol import (
     ExtractVariableRequest,
     Location,
-    RefusalCodes,
     RefactoringWarning,
+    RefusalCodes,
     RefusalError,
     Result,
     Success,
     allow_fewer_evaluations_from_options,
     locations_from_json,
     returning_refusals,
+)
+from riktigrefactor.refactoring_descriptor import (
+    OverRange,
+    RefactoringDescriptor,
+    parse_range,
+    required_name,
 )
 from riktigrefactor.rename_codes import RenameRefusalCodes
 from riktigrefactor.selection_pattern import (
@@ -47,12 +53,6 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import (
-    OverRange,
-    RefactoringDescriptor,
-    parse_range,
-    required_name,
-)
 
 
 class ExtractVariableCodes:
@@ -677,9 +677,9 @@ def _names_bound_or_used_in(node: ast.AST) -> set[str]:
             names.add(inner.asname or inner.name.split(".")[0])
         elif isinstance(inner, (ast.Global, ast.Nonlocal)):
             names.update(inner.names)
-        elif isinstance(inner, ast.ExceptHandler) and inner.name:
-            names.add(inner.name)
-        elif isinstance(inner, (ast.MatchAs, ast.MatchStar)) and inner.name:
+        elif (isinstance(inner, ast.ExceptHandler) and inner.name) or (
+            isinstance(inner, (ast.MatchAs, ast.MatchStar)) and inner.name
+        ):
             names.add(inner.name)
         elif isinstance(inner, ast.MatchMapping) and inner.rest:
             names.add(inner.rest)

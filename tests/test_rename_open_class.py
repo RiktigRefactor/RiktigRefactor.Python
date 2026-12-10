@@ -1,6 +1,7 @@
 import json
 
 from inline_approval import verify_inline
+
 from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
 from riktigrefactor.cli import build_argument_parser
 from riktigrefactor.protocol import Position, Refused, RenameRequest

@@ -22,6 +22,11 @@ from riktigrefactor.protocol import (
     TextEdit,
     returning_refusals,
 )
+from riktigrefactor.refactoring_descriptor import (
+    AtCursor,
+    RefactoringDescriptor,
+    required_name,
+)
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     Occurrence,
@@ -36,11 +41,6 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import OffsetShifter, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import (
-    AtCursor,
-    RefactoringDescriptor,
-    required_name,
-)
 
 
 class ReplaceDuplicateFunctionCodes:
@@ -234,10 +234,14 @@ def _check_equivalent(file: SourceFile, kept, duplicate) -> None:
             "their parameters or bodies differ (names of parameters and locals must match too)"
         )
     if any(
-        isinstance(node, ast.Import)
-        and any(alias.name.partition(".")[0] == "logging" for alias in node.names)
-        or isinstance(node, ast.ImportFrom)
-        and (node.module or "").partition(".")[0] == "logging"
+        (
+            isinstance(node, ast.Import)
+            and any(alias.name.partition(".")[0] == "logging" for alias in node.names)
+        )
+        or (
+            isinstance(node, ast.ImportFrom)
+            and (node.module or "").partition(".")[0] == "logging"
+        )
         for node in ast.walk(file.tree)
     ):
         raise differ("the file imports logging, which records the name of the function")

@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from naive import (
     naive_batch,
     naive_convert_to_instance_method,
@@ -27,13 +26,13 @@ from naive import (
     naive_extract_variable,
     naive_inline_function,
     naive_inline_variable,
+    naive_introduce_guard_clause,
     naive_make_method_static,
     naive_move_static_member,
     naive_move_to_module,
     naive_move_to_module_level,
     naive_remove_dead_assignment,
     naive_remove_unused_import,
-    naive_introduce_guard_clause,
     naive_rename,
     naive_replace_duplicate_function,
     naive_replace_parameter_with_value,
@@ -41,9 +40,10 @@ from naive import (
     naive_unroll_loop,
 )
 from program_runner import ProgramOutcome, run_program
+
 from riktigrefactor import markers
 from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
-from riktigrefactor.protocol import Location, Refused, RefusalError, Result, Success
+from riktigrefactor.protocol import Location, RefusalError, Refused, Result, Success
 from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
 from riktigrefactor.workspace import Workspace
 

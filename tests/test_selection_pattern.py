@@ -1,8 +1,8 @@
 import json
 
 import pytest
-
 from inline_approval import verify_inline
+
 from riktigrefactor import cli
 from riktigrefactor.batch import BatchRequestError, parse_actions, run_batch
 from riktigrefactor.extract_iife import extract_iife

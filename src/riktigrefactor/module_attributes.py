@@ -38,7 +38,7 @@ def _reaches_the_namespace(name: str) -> bool:
         before = dict(module.__dict__)
         try:
             result = getattr(module, name)(*arguments)
-        except Exception:  # noqa: BLE001 - an attribute that refuses these arguments shows nothing
+        except Exception:
             continue
         lists_it = isinstance(
             result, (list, tuple, set, frozenset, dict)
@@ -105,7 +105,8 @@ def plain_attributes() -> frozenset[str]:
 
 def reading_it_lets_the_module_escape(name: str, is_bound_by_the_module: bool) -> bool:
     """Reading `module.name` hands out the module's namespace, unless it is a name the module binds or a plain
-    attribute of every module."""
+    attribute of every module.
+    """
     if name in attributes_reaching_the_namespace():
         return True
     return not is_bound_by_the_module and name not in plain_attributes()

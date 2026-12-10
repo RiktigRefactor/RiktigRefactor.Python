@@ -7,7 +7,21 @@ with an object that records what is looked up on it.
 from collections.abc import Iterable
 
 NAMES_THE_LANGUAGE_LOOKS_UP = frozenset(
-    "close fileno flush isatty keys read readinto readline seek send tell throw write".split()
+    [
+        "close",
+        "fileno",
+        "flush",
+        "isatty",
+        "keys",
+        "read",
+        "readinto",
+        "readline",
+        "seek",
+        "send",
+        "tell",
+        "throw",
+        "write",
+    ]
 )
 """What the syntax, the builtins, and the methods of builtin types look up: those of mappings in `**x`, `{**x}`, and
 `dict(x)`, of generators in `yield from x`, and of files in `print(file=x)` and for `sys.stdout`."""
@@ -191,16 +205,43 @@ NAMES_LOOKED_UP_BY_METHODS: dict[str, str] = {
 """For the methods of containers, loggers, and tests below; those that are not here look up nothing else."""
 
 METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER = frozenset(
-    "add append appendleft count discard extend extendleft fill index insert put put_nowait remove setdefault update".split()
+    [
+        "add",
+        "append",
+        "appendleft",
+        "count",
+        "discard",
+        "extend",
+        "extendleft",
+        "fill",
+        "index",
+        "insert",
+        "put",
+        "put_nowait",
+        "remove",
+        "setdefault",
+        "update",
+    ]
 )
 METHODS_READING_A_CONTAINER = frozenset(
-    "copy get get_nowait items keys pop popitem popleft setdefault values".split()
+    [
+        "copy",
+        "get",
+        "get_nowait",
+        "items",
+        "keys",
+        "pop",
+        "popitem",
+        "popleft",
+        "setdefault",
+        "values",
+    ]
 )
 METHODS_OF_CONTAINERS = (
     METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER | METHODS_READING_A_CONTAINER
 )
 METHODS_LOGGING_AN_ARGUMENT = frozenset(
-    "critical debug error exception info log warning".split()
+    ["critical", "debug", "error", "exception", "info", "log", "warning"]
 )
 
 

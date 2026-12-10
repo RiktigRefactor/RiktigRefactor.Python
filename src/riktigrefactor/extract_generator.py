@@ -6,17 +6,16 @@ It is Extract Non-capturing Lambda / IIFE for statements, which also accepts `yi
 import ast
 import builtins
 
-from riktigrefactor.extract_iife import Extraction, locate_selection
+from riktigrefactor.extract_iife import Extraction
 from riktigrefactor.protocol import (
     ExtractGeneratorRequest,
-    RefusalError,
     Result,
     returning_refusals,
 )
+from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import SymbolKind
 from riktigrefactor.workspace import Workspace
-from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor
 
 
 class ExtractGeneratorCodes:

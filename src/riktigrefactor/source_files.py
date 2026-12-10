@@ -57,7 +57,8 @@ def names_the_path_may_be_imported_as(path: str) -> set[str]:
 
 def python_files(root: Path) -> tuple[list[Path], dict[Path, Path]]:
     """The files that are source, and those that are source only when connected with them, each with the directory (or
-    hidden file) that holds them back."""
+    hidden file) that holds them back.
+    """
     source: list[Path] = []
     held_back: dict[Path, Path] = {}
 
@@ -95,7 +96,8 @@ def is_link(path: Path) -> bool:
 def directory_links(root: Path) -> list[tuple[str, str]]:
     """Each link in the workspace to a directory that holds files of the workspace, as the path that the link gives them
     and the path of that directory, both relative to the root ("" is the root): the files below have both paths, so
-    their modules have a name for each."""
+    their modules have a name for each.
+    """
     links: list[tuple[str, str]] = []
     pending = [root]
     while pending:
@@ -155,7 +157,8 @@ _LARGEST_SCRIPT = 1_000_000
 
 def files_that_change_the_import_path(root: Path) -> list[str]:
     """The paths of `.pth` files, which `site` reads, and of files that name PYTHONPATH, such as an environment file: either
-    may put other directories on `sys.path`. Developer scripts are not read."""
+    may put other directories on `sys.path`. Developer scripts are not read.
+    """
     return sorted(
         entry.relative_to(root).as_posix()
         for entry in files_under(root)

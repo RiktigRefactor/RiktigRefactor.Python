@@ -13,11 +13,10 @@ Follow the `gitignore` skill.
 
 ## 2. `LICENSE`
 
-**Always ask the user which license they want before adding one** 
+**Always ask the user which license they want before adding one**
 
-- don't default a license silently. 
+- don't default a license silently.
 - when they answer, copy the verbatim license text from a reliable source
-
 
 ## 3. `.gitattributes`
 

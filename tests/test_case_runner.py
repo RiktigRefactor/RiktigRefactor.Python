@@ -5,8 +5,8 @@ import re
 from pathlib import Path
 
 import pytest
-
 import test_cases
+
 from riktigrefactor.protocol import Success
 from riktigrefactor.semantics import analyze_workspace
 

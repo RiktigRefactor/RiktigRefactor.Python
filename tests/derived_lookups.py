@@ -27,8 +27,43 @@ ANY_NAME = "*"
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 _COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 _BUILTINS_WITH_ANOTHER_RESULT = set(
-    "abs ascii bin bool bytearray bytes callable chr complex float format frozenset_ hash hex id input int isinstance issubclass "
-    "len memoryview oct open ord pow print range repr round str sum dir any all divmod".split()
+    [
+        "abs",
+        "ascii",
+        "bin",
+        "bool",
+        "bytearray",
+        "bytes",
+        "callable",
+        "chr",
+        "complex",
+        "float",
+        "format",
+        "frozenset_",
+        "hash",
+        "hex",
+        "id",
+        "input",
+        "int",
+        "isinstance",
+        "issubclass",
+        "len",
+        "memoryview",
+        "oct",
+        "open",
+        "ord",
+        "pow",
+        "print",
+        "range",
+        "repr",
+        "round",
+        "str",
+        "sum",
+        "dir",
+        "any",
+        "all",
+        "divmod",
+    ]
 )
 _METHODS_OF_BUILTIN_TYPES = {
     name
@@ -508,11 +543,12 @@ class _Body:
             return False
         kinds = kind if isinstance(kind, tuple) else (kind,)
         return all(
-            isinstance(k, type)
-            and not hasattr(type(k), "__instancecheck__")
-            or isinstance(k, type)
-            and "__subclasshook__" not in vars(k)
-            and not isinstance(object(), k)
+            (isinstance(k, type) and not hasattr(type(k), "__instancecheck__"))
+            or (
+                isinstance(k, type)
+                and "__subclasshook__" not in vars(k)
+                and not isinstance(object(), k)
+            )
             for k in kinds
         )
 
@@ -744,12 +780,12 @@ class _Body:
         ]
         callee = call.func
         is_own_class = (
-            isinstance(callee, ast.Attribute)
-            and callee.attr == "__class__"
-            or isinstance(callee, ast.Name)
-            and callee.id == "cls"
-            or isinstance(callee, ast.Call)
-            and getattr(callee.func, "id", "") == "type"
+            (isinstance(callee, ast.Attribute) and callee.attr == "__class__")
+            or (isinstance(callee, ast.Name) and callee.id == "cls")
+            or (
+                isinstance(callee, ast.Call)
+                and getattr(callee.func, "id", "") == "type"
+            )
         )
         if is_own_class:
             function = self.function

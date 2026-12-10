@@ -5,10 +5,10 @@ import sys
 from dataclasses import replace
 
 import pytest
-
 from inline_approval import verify_inline
+
 from riktigrefactor import batch, cli
-from riktigrefactor.protocol import Position, Refused, Success, TextEdit
+from riktigrefactor.protocol import Position, Success, TextEdit
 
 
 @pytest.fixture

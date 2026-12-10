@@ -48,9 +48,9 @@ from riktigrefactor.move_to_module import (
     path_of_new_module,
 )
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
+from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
 from riktigrefactor.names_in_strings import find_strings_naming_globals
-from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.names_looked_up import NAMES_THE_LANGUAGE_LOOKS_UP
 from riktigrefactor.names_of_test_frameworks import is_found_in_a_class
 from riktigrefactor.names_set_from_outside import (
@@ -88,13 +88,13 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
+from riktigrefactor.source_files import imports_of, parts_of
 from riktigrefactor.source_statements import (
     lines_of_statement,
     newline_of,
     statement_fills_its_lines,
     statement_start,
 )
-from riktigrefactor.source_files import imports_of, parts_of
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -560,7 +560,8 @@ class _Move:
 
     def _check_neither_module_replaces_its_builtins(self) -> None:
         """A module that binds `__builtins__` looks up every builtin in what it binds, so a builtin in the moved code
-        may mean another object, including those that import statements and class statements look up."""
+        may mean another object, including those that import statements and class statements look up.
+        """
         uses = [
             node
             for node in ast.walk(self.member)
@@ -919,7 +920,8 @@ class _Move:
         self, target_class: ast.ClassDef
     ) -> None:
         """A name read in the scope of the class may mean the member once the class has it, as in an annotation, which is
-        evaluated when it is read."""
+        evaluated when it is read.
+        """
         for node in _nodes_in_the_scope_of(target_class):
             if isinstance(node, ast.Name) and node.id == self.name:
                 raise self.refuse(
@@ -1298,7 +1300,8 @@ class _Move:
         self, file: SourceFile, existing: ast.stmt | None
     ) -> tuple[int, int]:
         """The index in the body, and the offset, that the import goes to: next to an existing import of the module, or else
-        before the first statement that is not a docstring or a `__future__` import."""
+        before the first statement that is not a docstring or a `__future__` import.
+        """
         body = file.tree.body
         if existing is not None:
             if not statement_fills_its_lines(file, existing):
@@ -1636,7 +1639,8 @@ def _add_options(command: argparse.ArgumentParser) -> None:
 
 def _nodes_in_the_scope_of(class_node: ast.ClassDef) -> Iterator[ast.AST]:
     """The nodes of the class body, and of what it evaluates in its scope, such as decorators and defaults, but not the
-    bodies of functions and classes in it, which have scopes of their own."""
+    bodies of functions and classes in it, which have scopes of their own.
+    """
     pending: list[ast.AST] = list(class_node.body)
     while pending:
         node = pending.pop()

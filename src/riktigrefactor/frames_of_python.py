@@ -32,16 +32,39 @@ ATTRIBUTES_GIVING_FRAMES = frozenset(
 """Of exceptions, functions, generators, coroutines, frames, and tracebacks; `f_globals` and `__globals__` give only
 globals, and are checked as globals."""
 FUNCTIONS_GIVING_FRAMES = frozenset(
-    """
-    gc.get_objects gc.get_referents gc.get_referrers
-    inspect.currentframe inspect.getargvalues inspect.getasyncgenlocals inspect.getclosurevars inspect.getcoroutinelocals
-    inspect.getgeneratorlocals inspect.getinnerframes inspect.getmembers inspect.getmembers_static inspect.getouterframes
-    inspect.stack inspect.trace
-    sys._current_frames sys._getframe sys._setprofileallthreads sys._settraceallthreads sys.exc_info sys.last_traceback
-    sys.setprofile sys.settrace
-    threading.setprofile threading.setprofile_all_threads threading.settrace threading.settrace_all_threads
-    traceback.StackSummary traceback.TracebackException traceback.walk_stack traceback.walk_tb
-    """.split()
+    [
+        "gc.get_objects",
+        "gc.get_referents",
+        "gc.get_referrers",
+        "inspect.currentframe",
+        "inspect.getargvalues",
+        "inspect.getasyncgenlocals",
+        "inspect.getclosurevars",
+        "inspect.getcoroutinelocals",
+        "inspect.getgeneratorlocals",
+        "inspect.getinnerframes",
+        "inspect.getmembers",
+        "inspect.getmembers_static",
+        "inspect.getouterframes",
+        "inspect.stack",
+        "inspect.trace",
+        "sys._current_frames",
+        "sys._getframe",
+        "sys._setprofileallthreads",
+        "sys._settraceallthreads",
+        "sys.exc_info",
+        "sys.last_traceback",
+        "sys.setprofile",
+        "sys.settrace",
+        "threading.setprofile",
+        "threading.setprofile_all_threads",
+        "threading.settrace",
+        "threading.settrace_all_threads",
+        "traceback.StackSummary",
+        "traceback.TracebackException",
+        "traceback.walk_stack",
+        "traceback.walk_tb",
+    ]
 )
 """Functions and classes of the standard library, by their dotted paths."""
 _LAST_PARTS = {path.rpartition(".")[2] for path in FUNCTIONS_GIVING_FRAMES}
@@ -59,7 +82,8 @@ def uses_of_frames(
     context: "AnalyzedWorkspace",
 ) -> Iterator[tuple[SourceFile, ast.AST, str]]:
     """Each attribute, name, or import in the workspace that can give a frame, a traceback, or the cells of a closure,
-    with how it is written."""
+    with how it is written.
+    """
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
             if (

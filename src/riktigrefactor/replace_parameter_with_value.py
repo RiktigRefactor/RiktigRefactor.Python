@@ -9,7 +9,6 @@ import re
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.protocol import (
-    Location,
     RefusalCodes,
     RefusalError,
     ReplaceParameterWithValueRequest,
@@ -18,6 +17,7 @@ from riktigrefactor.protocol import (
     TextEdit,
     returning_refusals,
 )
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.rename import _all_calls_of_function_if_known, _WhyCallsAreNotTraced
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, analyze_workspace
@@ -30,7 +30,6 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 class ReplaceParameterWithValueCodes:
@@ -277,7 +276,8 @@ def _span_without_neighbor_gap(
     file: SourceFile, elements: list[Span], index: int
 ) -> Span | None:
     """The text to delete to remove one element of a comma-separated list, with one comma next to it, if only
-    whitespace and that comma lie between it and its neighbor."""
+    whitespace and that comma lie between it and its neighbor.
+    """
     start, end = elements[index]
     if index + 1 < len(elements) and _ONLY_A_COMMA.fullmatch(
         file.text[end : elements[index + 1][0]]

@@ -2,8 +2,8 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from inline_approval import verify_inline
+
 from riktigrefactor.protocol import Position, RefusalError, TextEdit
 from riktigrefactor.workspace import Workspace, module_name_for_path
 

@@ -1,10 +1,7 @@
 """Cross-module bindings, aliases, attribute access on modules, keyword arguments, and dynamic name uses."""
 
 import pytest
-
 from inline_approval import verify_inline
-from riktigrefactor.semantics import OccurrenceRole as Role
-from riktigrefactor.semantics import SymbolKind
 from semantics_helpers import (
     analyze_files,
     analyze_source,
@@ -14,6 +11,9 @@ from semantics_helpers import (
     occurrences_named,
     symbol_of,
 )
+
+from riktigrefactor.semantics import OccurrenceRole as Role
+from riktigrefactor.semantics import SymbolKind
 
 
 def test_from_import_name_refers_to_the_symbol_in_the_other_module():

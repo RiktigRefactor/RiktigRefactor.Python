@@ -16,17 +16,24 @@ from riktigrefactor.source_files import files_under
 if TYPE_CHECKING:
     from riktigrefactor.workspace import Workspace
 
-_MODULE_NAMES = frozenset("load_tests setUpModule tearDownModule".split())
+_MODULE_NAMES = frozenset(["load_tests", "setUpModule", "tearDownModule"])
 _PYTEST_MODULE_NAMES = frozenset(
-    "setup_module teardown_module setup_function teardown_function collect_ignore collect_ignore_glob".split()
+    [
+        "setup_module",
+        "teardown_module",
+        "setup_function",
+        "teardown_function",
+        "collect_ignore",
+        "collect_ignore_glob",
+    ]
 )
 _PYTEST_METHOD_NAMES = frozenset(
-    "setup_class teardown_class setup_method teardown_method".split()
+    ["setup_class", "teardown_class", "setup_method", "teardown_method"]
 )
 _PYTEST_CONFIGURATION_FILES = frozenset(
-    "pytest.ini .pytest.ini pytest.toml .pytest.toml".split()
+    ["pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml"]
 )
-_FILES_THAT_MAY_CONFIGURE_PYTEST = frozenset("pyproject.toml setup.cfg tox.ini".split())
+_FILES_THAT_MAY_CONFIGURE_PYTEST = frozenset(["pyproject.toml", "setup.cfg", "tox.ini"])
 _SPELLS_PYTEST = re.compile(r"(?<!\w)_?pytest")
 _OPTIONS_THAT_CHANGE_COLLECTED_NAMES = re.compile(r"python_functions|python_classes")
 
@@ -51,7 +58,8 @@ class PytestUse:
 def uses_pytest(workspace: "Workspace") -> PytestUse:
     """pytest may run where a file spells `pytest` (an import, a plugin, a hook such as `pytest_configure`), where a
     file is named as pytest finds tests and plugins by default (`test_*.py`, `*_test.py`, `conftest.py`), or where
-    a configuration file of pytest is there. Computed once per workspace."""
+    a configuration file of pytest is there. Computed once per workspace.
+    """
     cached = workspace.analysis_cache.get("pytest use")
     if cached is None:
         cached = _pytest_use(workspace)
@@ -99,7 +107,8 @@ def _files_that_may_configure_pytest(root: Path) -> list[Path]:
 
 def pytest_name_role(name: str, collected_names_are_configured: bool) -> str | None:
     """What a module-level or class-level name does for pytest because of its spelling alone: pytest collects
-    `test*` functions and `Test*` classes, and calls hooks (`pytest_*`) and xunit-style setup by name."""
+    `test*` functions and `Test*` classes, and calls hooks (`pytest_*`) and xunit-style setup by name.
+    """
     if (
         name in _PYTEST_MODULE_NAMES
         or name in _PYTEST_METHOD_NAMES
@@ -118,7 +127,8 @@ def may_be_fixture(
 ) -> bool:
     """`@pytest.fixture`, however it is spelled (`fx = pytest.fixture`, a wrapper, a plugin's own `fixture`):
     tests and other fixtures ask for it with a parameter of the same name, and `usefixtures` and `getfixturevalue`
-    with a string. Any decorator counts, unless it is proven not to be one."""
+    with a string. Any decorator counts, unless it is proven not to be one.
+    """
     return any(
         not is_proven_not_a_fixture(decorator)
         for decorator in getattr(function, "decorator_list", [])
@@ -132,7 +142,8 @@ def gets_arguments_by_name(
     collected_names_are_configured: bool,
 ) -> bool:
     """A test, a method of a test class, a possible fixture, or a hook, which pytest calls with the fixtures and
-    `parametrize` arguments that its parameters name."""
+    `parametrize` arguments that its parameters name.
+    """
     if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
         return False
     if collected_names_are_configured or may_be_fixture(

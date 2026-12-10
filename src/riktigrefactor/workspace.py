@@ -26,8 +26,8 @@ from riktigrefactor.protocol import (
 from riktigrefactor.source_files import (
     connected_files,
     directory_links,
-    files_that_change_the_import_path,
     evidence_about_src,
+    files_that_change_the_import_path,
     files_without_suffix,
     names_the_path_may_be_imported_as,
     paths_through_links,
@@ -431,7 +431,8 @@ class Workspace:
 
     def write_texts(self, texts: Mapping[str, str]) -> None:
         """Writes all the files or none: it encodes every text and opens every file that exists for writing before it
-        writes any, and if a write fails, it puts back what it wrote and removes what it created."""
+        writes any, and if a write fails, it puts back what it wrote and removes what it created.
+        """
         contents = {
             self.root / path: self._encoded(path, text) for path, text in texts.items()
         }

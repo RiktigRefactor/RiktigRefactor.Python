@@ -18,9 +18,9 @@ from riktigrefactor.protocol import (
     Success,
     returning_refusals,
 )
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
-    Occurrence,
     OccurrenceRole,
     ScopeKind,
     Symbol,
@@ -36,7 +36,6 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 class MoveToModuleLevelCodes:

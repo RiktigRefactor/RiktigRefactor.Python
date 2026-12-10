@@ -3,7 +3,7 @@ name: csharp
 description: Use whenever writing, editing, or reviewing C# code (.cs files), including choosing language features and coding patterns.
 ---
 
-# C#
+# C #
 
 ## Projects
 
@@ -16,7 +16,6 @@ description: Use whenever writing, editing, or reviewing C# code (.cs files), in
 Prefer raw string literals (`"""..."""`, C# 11+) over `StringBuilder`, `@"..."` or `"...\n..."`
 
 Prefer string interpolation (`$"..."`) over `StringBuilder` for simple concatenations.
-
 
 ## Let analyzers enforce the rules
 

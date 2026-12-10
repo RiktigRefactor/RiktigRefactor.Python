@@ -3,6 +3,7 @@
 import textwrap
 
 from inline_approval import verify_inline
+
 from riktigrefactor.introduce_guard_clause import introduce_guard_clause
 from riktigrefactor.protocol import IntroduceGuardClauseRequest, Position, Success
 from riktigrefactor.workspace import Workspace

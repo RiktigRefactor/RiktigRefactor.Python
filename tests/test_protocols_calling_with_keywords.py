@@ -23,10 +23,10 @@ from riktigrefactor.outside_callers import (
 def test_the_functions_creating_a_class_with_keywords_pass_them_to_init_subclass() -> (
     None
 ):
-    assert FUNCTIONS_CREATING_A_CLASS_WITH_KEYWORDS == {
+    assert {
         "types.new_class",
         "types.prepare_class",
-    }
+    } == FUNCTIONS_CREATING_A_CLASS_WITH_KEYWORDS
     got = []
 
     class Base:

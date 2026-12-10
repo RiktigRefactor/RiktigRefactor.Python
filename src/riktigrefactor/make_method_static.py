@@ -23,6 +23,7 @@ from riktigrefactor.convert_to_instance_method import (
     check_dynamic_access,
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.instance_attributes import class_whose_instance_attribute_is_at
 from riktigrefactor.protocol import (
     Location,
     MakeMethodStaticRequest,
@@ -46,7 +47,6 @@ from riktigrefactor.semantics import (
 from riktigrefactor.source_statements import newline_of
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.instance_attributes import class_whose_instance_attribute_is_at
 
 PASS_OPTION = "pass"
 RECEIVER_NAME_OPTION = "receiverName"
@@ -212,10 +212,8 @@ def _check_method_can_be_static(
             "has a decorator, which might make it something other than a plain method"
         )
     if (
-        method.name.startswith("__")
-        and method.name.endswith("__")
-        or method.name in METHODS_RECEIVING_THE_CLASS
-    ):
+        method.name.startswith("__") and method.name.endswith("__")
+    ) or method.name in METHODS_RECEIVING_THE_CLASS:
         raise not_an_instance_method(
             "is a special method, which Python looks up by its spelling"
         )
@@ -327,9 +325,9 @@ def _new_receiver_name(
             used = [node.name]
         elif isinstance(node, ast.alias):
             used = [(node.asname or node.name).split(".")[0]]
-        elif isinstance(node, ast.ExceptHandler) and node.name:
-            used = [node.name]
-        elif isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name:
+        elif (isinstance(node, ast.ExceptHandler) and node.name) or (
+            isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name
+        ):
             used = [node.name]
         elif isinstance(node, ast.MatchMapping) and node.rest:
             used = [node.rest]

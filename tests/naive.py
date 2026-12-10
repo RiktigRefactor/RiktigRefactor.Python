@@ -14,7 +14,6 @@ from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.protocol import (
     ConvertToInstanceMethodRequest,
-    MakeMethodStaticRequest,
     ExtractConstantRequest,
     ExtractGeneratorRequest,
     ExtractIifeRequest,
@@ -22,6 +21,8 @@ from riktigrefactor.protocol import (
     ExtractVariableRequest,
     InlineFunctionRequest,
     InlineVariableRequest,
+    IntroduceGuardClauseRequest,
+    MakeMethodStaticRequest,
     MoveStaticMemberRequest,
     MoveToModuleLevelRequest,
     MoveToModuleRequest,
@@ -29,7 +30,6 @@ from riktigrefactor.protocol import (
     RefusalError,
     RemoveDeadAssignmentRequest,
     RemoveUnusedImportRequest,
-    IntroduceGuardClauseRequest,
     RenameRequest,
     ReplaceDuplicateFunctionRequest,
     ReplaceParameterWithValueRequest,

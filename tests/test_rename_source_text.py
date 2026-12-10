@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from riktigrefactor.protocol import Position, RefusalError, RenameRequest
+from riktigrefactor.protocol import Position, RenameRequest
 from riktigrefactor.rename import rename
 from riktigrefactor.workspace import Workspace
 

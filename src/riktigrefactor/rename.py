@@ -27,15 +27,15 @@ from riktigrefactor.dynamic_access import (
     find_dynamic_access,
     suggestion_to_allow,
 )
-from riktigrefactor.module_import_effects import (
-    imports_that_may_reach_by_another_module_name,
-    names_of_submodules,
-)
 from riktigrefactor.imports_of_another_file import ambiguous_imports, files_led_through
 from riktigrefactor.instance_attributes import (
     check_dynamic_attribute_access,
     class_whose_instance_attribute_is_at,
     uses_of_instance_attribute,
+)
+from riktigrefactor.module_import_effects import (
+    imports_that_may_reach_by_another_module_name,
+    names_of_submodules,
 )
 from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
 from riktigrefactor.names_in_strings import (
@@ -55,6 +55,7 @@ from riktigrefactor.names_set_from_outside import (
 )
 from riktigrefactor.outside_callers import why_outside_code_may_call
 from riktigrefactor.protocol import (
+    ALL_DYNAMIC_ACCESSES,
     DynamicAccess,
     Location,
     RefactoringWarning,
@@ -64,11 +65,11 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
-    returning_refusals,
-    ALL_DYNAMIC_ACCESSES,
     allow_open_class_from_options,
     allowed_dynamic_accesses_from_options,
+    returning_refusals,
 )
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.rename_allow_list import (
     is_renameable,
     occurrence_that_is_not_allowed,
@@ -93,8 +94,6 @@ from riktigrefactor.semantics import (
 from riktigrefactor.source_files import without_suffix
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
-
 
 _BINDING_CHANGED_MARKERS = (
     " binds to ",
@@ -211,7 +210,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     if allowed:
         warnings.extend(_dynamic_access_warnings(context, symbols, new_name))
         warnings.extend(parameter_warnings)
-    renamed_symbols = {symbol: new_name for symbol in symbols}
+    renamed_symbols = dict.fromkeys(symbols, new_name)
     return RenamePlan(
         tuple(sorted(edits, key=_edit_order)), renamed_symbols, tuple(warnings)
     )
@@ -683,7 +682,8 @@ def _is_proven_not_a_fixture(
 ) -> bool:
     """A decorator that is a builtin or comes from the standard library, which has no pytest fixtures, or the
     `.setter`, `.getter`, or `.deleter` of a property made by such decorators. A decorator of the workspace or of any
-    other library may be a fixture (a wrapper of `pytest.fixture`, `pytest_cases.fixture`, say)."""
+    other library may be a fixture (a wrapper of `pytest.fixture`, `pytest_cases.fixture`, say).
+    """
     target = decorator.func if isinstance(decorator, ast.Call) else decorator
     accessor = (
         isinstance(target, ast.Attribute)
@@ -720,7 +720,8 @@ def _is_a_property_of_proven_decorators(
     context: AnalyzedWorkspace, symbol: Symbol, seen: frozenset[int]
 ) -> bool:
     """Every binding of the name is a `def` whose decorators are proven not to be fixtures, one of them `property` or
-    an accessor of one."""
+    an accessor of one.
+    """
     bindings = context.bindings.binding_occurrences_of(symbol)
     if not bindings:
         return False
@@ -794,11 +795,10 @@ def workspace_imports_main(context: AnalyzedWorkspace) -> bool:
             for c in node.comparators
         }
         for node in ast.walk(file.tree):
-            if isinstance(node, ast.Import) and any(
-                a.name.split(".")[0] == "__main__" for a in node.names
-            ):
-                found = True
-            elif (
+            if (
+                isinstance(node, ast.Import)
+                and any(a.name.split(".")[0] == "__main__" for a in node.names)
+            ) or (
                 isinstance(node, ast.ImportFrom)
                 and node.level == 0
                 and (node.module or "").split(".")[0] == "__main__"
@@ -1151,7 +1151,8 @@ def _callee_is_proven_another_function(
 
 def _is_only_called_by_its_own_name(context: AnalyzedWorkspace, name: str) -> bool:
     """No spelling of the name other than as the callee of a call, no import under another name, no string of it, and no
-    `getattr` with a computed name, anywhere in the workspace."""
+    `getattr` with a computed name, anywhere in the workspace.
+    """
     for other in context.workspace.files.values():
         for node in ast.walk(other.tree):
             if isinstance(node, (ast.Name, ast.Attribute)) and name in (
@@ -1165,9 +1166,7 @@ def _is_only_called_by_its_own_name(context: AnalyzedWorkspace, name: str) -> bo
                 isinstance(node, ast.alias)
                 and node.name.rpartition(".")[2] == name
                 and node.asname is not None
-            ):
-                return False
-            elif isinstance(node, ast.Constant) and node.value == name:
+            ) or (isinstance(node, ast.Constant) and node.value == name):
                 return False
             elif (
                 isinstance(node, ast.Call)
@@ -1421,7 +1420,8 @@ def _edits_for_observable_source_text(
 
 def _end_of_closing_parentheses_and_comments(text: str, position: int) -> int:
     """Where the next token of the field starts: past whitespace, closing parentheses, comments and line continuations,
-    all of which may come between a field's expression and its `=`."""
+    all of which may come between a field's expression and its `=`.
+    """
     while position < len(text):
         if text[position].isspace() or text[position] == ")":
             position += 1
@@ -1542,7 +1542,8 @@ def _refuse_strings_that_may_be_types(
     """A string that reads as an expression naming the old or the new name of a global, and that reaches a place where
     it is a type: `Box["Order"]` of a generic of the workspace, `Alias = "Order"` with `Alias` used in an annotation, or
     `f.__annotations__ = {"x": kind}` given the string as `kind`. Code that gets the string and evaluates it as a type
-    outside the workspace, or by a name built at run time, is not seen (a documented limitation)."""
+    outside the workspace, or by a name built at run time, is not seen (a documented limitation).
+    """
     global_names = {symbol.name for symbol in symbols if symbol.is_module_global}
     if not global_names:
         return
@@ -1578,7 +1579,8 @@ def _reaches_a_type_position(
     context: AnalyzedWorkspace, file: SourceFile, node: ast.expr, followed: set[Symbol]
 ) -> bool:
     """The value is in a type position, or is bound to a name, or passed to a parameter of a function of the workspace,
-    that reaches one."""
+    that reaches one.
+    """
     if _is_in_a_type_position(context, file, node):
         return True
     carrier = node
@@ -1624,7 +1626,8 @@ def _symbols_given_the_value(
     parent: ast.AST | None,
 ) -> list[Symbol]:
     """The names that an assignment binds to the value, or the parameters that a call of a function of the workspace,
-    spelled as a name, passes it to."""
+    spelled as a name, passes it to.
+    """
     module = context.bindings.module_of_file(file.path)
     targets: list[ast.expr] = []
     if isinstance(parent, ast.Assign) and parent.value is value:
@@ -1694,7 +1697,8 @@ def _is_in_a_type_position(
     context: AnalyzedWorkspace, file: SourceFile, node: ast.expr
 ) -> bool:
     """An annotation, a type alias, a bound of a type parameter, the slice of a subscript that is read, an argument of
-    something from `typing` and its relatives, or a write to `__annotations__`."""
+    something from `typing` and its relatives, or a write to `__annotations__`.
+    """
     child: ast.AST = node
     parent = context.parents.of(file, child)
     while parent is not None:
@@ -1863,17 +1867,17 @@ def _dunder_all_strings(
             ):
                 continue
         elif (
-            isinstance(parent, ast.Assign)
-            and len(parent.targets) == 1
-            and parent.targets[0] is node
-        ):
-            found = _literal_strings(parent.value)
-        elif isinstance(parent, ast.AnnAssign) and parent.target is node:
-            found = _literal_strings(parent.value)
-        elif (
-            isinstance(parent, ast.AugAssign)
-            and parent.target is node
-            and isinstance(parent.op, ast.Add)
+            (
+                isinstance(parent, ast.Assign)
+                and len(parent.targets) == 1
+                and parent.targets[0] is node
+            )
+            or (isinstance(parent, ast.AnnAssign) and parent.target is node)
+            or (
+                isinstance(parent, ast.AugAssign)
+                and parent.target is node
+                and isinstance(parent.op, ast.Add)
+            )
         ):
             found = _literal_strings(parent.value)
         elif (

@@ -1,6 +1,6 @@
 import pytest
 
-from riktigrefactor.protocol import Position, RefusalError, TextEdit
+from riktigrefactor.protocol import RefusalError, TextEdit
 from riktigrefactor.semantics import OccurrenceRole, analyze_workspace
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import Workspace

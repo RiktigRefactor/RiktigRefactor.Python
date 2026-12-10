@@ -18,11 +18,11 @@ from riktigrefactor.dynamic_access import (
     access_of_builtin,
     suggestion_to_allow,
 )
+from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.names_in_strings import (
     find_code_in_strings_naming,
     spells_an_attribute,
 )
-from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.names_looked_up import NAMES_THE_LANGUAGE_LOOKS_UP
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
 from riktigrefactor.protocol import (

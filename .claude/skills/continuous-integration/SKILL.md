@@ -22,13 +22,13 @@ Put any real logic in the script, not in the CI configuration, so it can be run 
 - On every pull request.
 - On user trigger (workflow_dispatch)
 - On a schedule (e.g., nightly) to catch external/environmental issues.
-    - Avoid peak times
+  - Avoid peak times
 
 ## Where it runs
 
 - Use the CI system built into the repo's host (e.g. GitHub Actions for a GitHub repo).
 - CI starts from a clean machine, so it checks the developer-experience goal that a fresh clone builds and tests with no extra setup.
-    - Where appropriate, use `ubuntu-slim` and let our configuration handle installing any additional dependencies.
+  - Where appropriate, use `ubuntu-slim` and let our configuration handle installing any additional dependencies.
 - If CI needs a setup step that a developer wouldn't, ask whether build-and-test should handle it instead.
 - If the project is meant to work on more than one OS, run CI on each of them.
 
@@ -38,6 +38,7 @@ Put any real logic in the script, not in the CI configuration, so it can be run 
 - Release
 - Check markdown links:
     When setting it up, run it 10 times to make sure it is stable.
+
     ```yaml
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:

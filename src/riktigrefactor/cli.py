@@ -19,8 +19,8 @@ from riktigrefactor.batch import (
 from riktigrefactor.diff import unified_diff
 from riktigrefactor.protocol import (
     Location,
-    Refused,
     RefusalError,
+    Refused,
     Result,
     Success,
     to_json,
@@ -166,9 +166,7 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     workspace = original
     if isinstance(refactoring.location_kind, OverRange):
         explicit_range = parse_range(arguments.range) if arguments.range else None
-        selection_start, selection_end = (
-            explicit_range if explicit_range else (None, None)
-        )
+        selection_start, selection_end = explicit_range or (None, None)
     else:
         explicit = parse_position(arguments.at) if arguments.at else None
         selection_start = selection_end = explicit

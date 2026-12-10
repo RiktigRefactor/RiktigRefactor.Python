@@ -3,6 +3,7 @@
 import ast
 
 import pytest
+from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
 
 from riktigrefactor.markers import strip_markers
 from riktigrefactor.protocol import Refused, RenameRequest
@@ -16,7 +17,6 @@ from riktigrefactor.rename_allow_list import (
 )
 from riktigrefactor.semantics import OccurrenceRole, ScopeKind
 from riktigrefactor.workspace import Workspace
-from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
 
 OF_LATER_VERSIONS = {"TemplateStr", "Interpolation"}
 

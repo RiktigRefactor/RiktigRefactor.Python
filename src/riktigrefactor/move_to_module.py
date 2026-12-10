@@ -37,6 +37,11 @@ from riktigrefactor.protocol import (
     returning_refusals,
     true_or_false_option,
 )
+from riktigrefactor.refactoring_descriptor import (
+    AtCursor,
+    RefactoringDescriptor,
+    required_name,
+)
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     OccurrenceRole,
@@ -56,11 +61,6 @@ from riktigrefactor.source_statements import (
     statement_start,
 )
 from riktigrefactor.workspace import SourceFile, Workspace, module_name_for_path
-from riktigrefactor.refactoring_descriptor import (
-    AtCursor,
-    RefactoringDescriptor,
-    required_name,
-)
 
 
 class MoveToModuleCodes:
@@ -328,10 +328,8 @@ class _Move:
             ):
                 continue
             symbol = occurrence.symbol
-            if (
-                symbol.kind is SymbolKind.ATTRIBUTE
-                or symbol.scope[: len(own_scope)] == own_scope
-                and symbol.scope
+            if symbol.kind is SymbolKind.ATTRIBUTE or (
+                symbol.scope[: len(own_scope)] == own_scope and symbol.scope
             ):
                 continue
             if (
@@ -983,10 +981,8 @@ def path_of_new_module(workspace: Workspace, source: SourceFile, name: str) -> s
     if package:
         initializer = workspace.modules.get(package)
         if initializer is not None and any(
-            isinstance(node, ast.Name)
-            and node.id == last
-            or isinstance(node, ast.alias)
-            and (node.asname or node.name) == last
+            (isinstance(node, ast.Name) and node.id == last)
+            or (isinstance(node, ast.alias) and (node.asname or node.name) == last)
             for node in ast.walk(initializer.tree)
         ):
             raise unusable(

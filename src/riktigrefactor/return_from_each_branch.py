@@ -20,11 +20,11 @@ from riktigrefactor.protocol import (
     TextEdit,
     returning_refusals,
 )
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.source_statements import is_fully_parenthesized, lines_of_statement
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import Workspace
-from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 class ReturnFromEachBranchCodes:

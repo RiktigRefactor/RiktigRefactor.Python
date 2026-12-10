@@ -31,7 +31,7 @@ class BuildFile:
 
     def mentions(self, name: str, module: str) -> bool:
         """Both the name and the start of the module's dotted path, which every way of naming it spells."""
-        return name in self.words and module.split(".")[0] in self.words
+        return name in self.words and module.split(".", maxsplit=1)[0] in self.words
 
     def location_of(self, name: str) -> Location:
         pattern = re.compile(rf"(?<!\w){re.escape(name)}(?!\w)")
@@ -73,7 +73,8 @@ def _words_that_may_name_objects(path: str, text: str) -> frozenset[str]:
     `logging.config.fileConfig` can read: it does not parse as one, or has none of its sections. A `.json`, `.yaml`,
     `.yml`, or `.toml` file counts unless it is proven not to be one for `logging.config.dictConfig`, which needs
     `version` and names objects only under its sections. Other data files of the application are not read: an
-    application that takes names from them looks them up at run time."""
+    application that takes names from them looks them up at run time.
+    """
     name = path.rpartition("/")[2]
     if name == "pyproject.toml":
         return _words_of_entry_point_tables(text)

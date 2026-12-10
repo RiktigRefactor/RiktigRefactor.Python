@@ -6,12 +6,12 @@ The specification's refactorings/extract-object-from-arguments.md, narrowed; see
 import argparse
 import ast
 import builtins
-from collections.abc import Iterator
 import copy
 import inspect
 import keyword
 import re
 import unicodedata
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor.closed_classes import (
@@ -37,9 +37,10 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
-    returning_refusals,
     parameter_object_options_from,
+    returning_refusals,
 )
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     Occurrence,
@@ -52,7 +53,6 @@ from riktigrefactor.source_files import parts_of
 from riktigrefactor.source_statements import newline_of, statement_fills_its_lines
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 class ExtractObjectFromArgumentsCodes:
@@ -197,7 +197,8 @@ class _Grouping:
 
     def _check_initializer(self) -> None:
         """`__init__` runs only when the class is called, which is then all its calls: refuses `__new__`, which gets
-        the same arguments, and code that may reach the class or its `__init__` without naming the class."""
+        the same arguments, and code that may reach the class or its `__init__` without naming the class.
+        """
         module = self.bindings.module_of_file(self.file.path)
         if "__new__" in module.scope_of(self.class_node).bound_names:
             raise self.refuse(
@@ -541,7 +542,8 @@ class _Grouping:
         self,
     ) -> Iterator[tuple[SourceFile, Occurrence, ast.Call, str | None]]:
         """Each call of the function (or, for `__init__`, of its class) by a name it is bound to, or as `m.name(...)`;
-        plans the imports to extend."""
+        plans the imports to extend.
+        """
         for occurrence in self.bindings.occurrences:
             candidates = (occurrence.symbol, *occurrence.alternatives)
             if not any(
@@ -573,7 +575,8 @@ class _Grouping:
 
     def _calls_on_self(self) -> Iterator[tuple[SourceFile, Occurrence, ast.Call, None]]:
         """Each `self.method(...)` in a method of the class; every other use of an attribute with the method's name
-        is refused, since its object might be an instance of the class."""
+        is refused, since its object might be an instance of the class.
+        """
         name = self.function.name
         for occurrence in self.bindings.occurrences:
             if (
@@ -607,7 +610,8 @@ class _Grouping:
 
     def _extend_import(self, file: SourceFile, occurrence: Occurrence) -> None:
         """Plans adding the new type to a `from ... import function`: the statement binds both at once, so wherever
-        the function is bound by it, the type is too."""
+        the function is bound by it, the type is too.
+        """
         statement = self.context.parents.of(file, occurrence.node)
         module = self.bindings.module_of_file(file.path)
         bound = [

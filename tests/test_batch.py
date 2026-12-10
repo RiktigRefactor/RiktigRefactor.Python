@@ -3,9 +3,9 @@ import json
 from dataclasses import replace
 
 import pytest
-
-import riktigrefactor.batch as batch
 from inline_approval import verify_inline
+
+from riktigrefactor import batch
 from riktigrefactor.batch import (
     BatchRequestError,
     BatchStatus,

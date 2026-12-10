@@ -666,7 +666,8 @@ def use_of_frame_locals_reached_from(
     context: AnalyzedWorkspace, file: SourceFile, start: int, end: int
 ) -> Occurrence | None:
     """A read of `f_locals` in the text, or in a function or class of the workspace that it names, directly or through
-    others. Functions reached as attributes of objects are not followed: frames are a limitation."""
+    others. Functions reached as attributes of objects are not followed: frames are a limitation.
+    """
     pending = [(file.path, start, end)]
     seen = set(pending)
     while pending:
@@ -773,7 +774,8 @@ def _locals_of_scope_include(
     context: AnalyzedWorkspace, call_site: Occurrence, symbol: Symbol
 ) -> bool:
     """`locals()` lists the variables of the function that it runs in: its own, those of comprehensions inlined in it,
-    and the free variables that it (or a function nested in it) reads from the enclosing function."""
+    and the free variables that it (or a function nested in it) reads from the enclosing function.
+    """
     call_path = call_site.scope.path
     scope = call_site.scope
     while scope.kind is ScopeKind.COMPREHENSION and scope.parent is not None:

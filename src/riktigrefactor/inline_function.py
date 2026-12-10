@@ -23,8 +23,13 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
-    returning_refusals,
     inline_function_options_from,
+    returning_refusals,
+)
+from riktigrefactor.refactoring_descriptor import (
+    AtCursor,
+    RefactoringDescriptor,
+    UsageError,
 )
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
@@ -47,11 +52,6 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import OffsetShifter, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import (
-    AtCursor,
-    RefactoringDescriptor,
-    UsageError,
-)
 
 
 class InlineFunctionCodes:
@@ -999,7 +999,7 @@ def _is_inert(context: AnalyzedWorkspace, statement: ast.stmt) -> bool:
 
 
 def _is_workspace_module(context: AnalyzedWorkspace, name: str) -> bool:
-    top = name.split(".")[0]
+    top = name.split(".", maxsplit=1)[0]
     return any(
         module == top or module.startswith(top + ".")
         for module in context.workspace.modules
@@ -1346,7 +1346,8 @@ def _range_with_renames(
 
 def _copied_statements_range(function: _Function) -> tuple[int, int] | None:
     """The offsets of the lines that inlining copies before the call: the statements before the return, with the
-    comment lines above them and between them; None when there are none."""
+    comment lines above them and between them; None when there are none.
+    """
     if not function.statements_before_return:
         return None
     file = function.file
@@ -1484,7 +1485,8 @@ def _edit_removing_definition(
 
 def _check_no_comment_is_deleted_with_the_def(function: _Function) -> None:
     """Deleting the def must not delete a comment or docstring that inlining did not copy, nor leave a comment that
-    was above the def above the next statement, which it would seem to describe."""
+    was above the def above the next statement, which it would seem to describe.
+    """
     file, node = function.file, function.node
     location = file.location_of_node(node)
     suggestion = (

@@ -8,11 +8,9 @@ It calls those functions with frames, tracebacks, functions and the like, so tes
 import asyncio
 import contextlib
 import gc
-import inspect
 import itertools
 import json
 import sys
-import threading
 import types
 import warnings
 from collections.abc import Callable, Iterator, Mapping

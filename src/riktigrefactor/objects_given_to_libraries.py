@@ -73,7 +73,8 @@ def where_given_to_a_library(
     names: set[str],
 ) -> tuple[str, Location] | None:
     """What gets the class or an object of it and may look up one of the names on it, and where; None when the program does
-    not visibly do that."""
+    not visibly do that.
+    """
     return _Search(context, names).run(file, class_node)
 
 
@@ -644,7 +645,8 @@ class _Search:
         self, file: SourceFile, node: ast.expr, seen: frozenset[int] = frozenset()
     ) -> bool:
         """Whether the expression is visibly an object, function, or class of a library: `csv`, `logging.getLogger(x)`,
-        or a variable or attribute that is assigned one."""
+        or a variable or attribute that is assigned one.
+        """
         if id(node) in seen or len(seen) > 40:
             return False
         seen |= {id(node)}

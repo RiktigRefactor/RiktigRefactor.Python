@@ -20,7 +20,6 @@ import inspect
 import types
 
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
-from riktigrefactor.closed_classes import symbol_of_class
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_looked_up import METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER
 from riktigrefactor.objects_given_to_libraries import (
@@ -142,7 +141,8 @@ def _creates_a_class_with_keywords(
     context: AnalyzedWorkspace, file: SourceFile, call: ast.Call
 ) -> bool:
     """`type(name, bases, namespace, **keywords)`, a function that takes such keywords as a dict, or a call of a class of
-    the workspace that may be a metaclass; a callee that is not resolved has its keywords checked as any call's are."""
+    the workspace that may be a metaclass; a callee that is not resolved has its keywords checked as any call's are.
+    """
     origin = origin_of_expression(context, file, call.func)
     if origin is None:
         return False
@@ -206,7 +206,7 @@ def _classes_it_stands_for(found: object) -> list[type] | None:
         return None
     try:
         entries = mro_entries((found,))
-    except Exception:  # noqa: BLE001 - whatever it raises, the classes are unknown
+    except Exception:
         return None
     return list(entries) if all(isinstance(e, type) for e in entries) else None
 

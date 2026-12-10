@@ -1,14 +1,15 @@
 import json
 
 from inline_approval import verify_inline
+
 from riktigrefactor.diff import unified_diff
 from riktigrefactor.protocol import (
     Location,
     Position,
     Reason,
+    RefactoringWarning,
     RefusalError,
     Refused,
-    RefactoringWarning,
     RenameRequest,
     Success,
     TextEdit,

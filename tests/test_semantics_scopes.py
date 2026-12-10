@@ -3,9 +3,6 @@
 import sys
 
 import pytest
-
-from riktigrefactor.semantics import OccurrenceRole as Role
-from riktigrefactor.semantics import SemanticModelError, SymbolKind
 from semantics_helpers import (
     analyze_source,
     is_module_global,
@@ -14,6 +11,9 @@ from semantics_helpers import (
     scope_kinds,
     symbol_of,
 )
+
+from riktigrefactor.semantics import OccurrenceRole as Role
+from riktigrefactor.semantics import SemanticModelError, SymbolKind
 
 
 def test_module_global_read_in_function_binds_module_symbol():

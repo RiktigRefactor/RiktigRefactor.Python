@@ -41,6 +41,7 @@ from riktigrefactor.protocol import (
     excluded_paths_from_options,
     returning_refusals,
 )
+from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     OccurrenceRole,
@@ -55,7 +56,6 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 
 
 class RemoveUnusedImportCodes:
@@ -445,11 +445,40 @@ def _identifiers_of(node: ast.AST) -> list[str]:
 
 
 _SPELLINGS_THAT_REACH_NAMES_BY_TEXT = frozenset(
-    """
-    eval exec compile breakpoint __import__ import_module globals locals vars dir getattr setattr delattr hasattr
-    __getattribute__ __getattr__ __setattr__ __delattr__ attrgetter methodcaller modules __dict__ __globals__
-    __builtins__ builtins f_globals f_locals f_back _getframe currentframe getmembers __subclasses__
-    """.split()
+    [
+        "eval",
+        "exec",
+        "compile",
+        "breakpoint",
+        "__import__",
+        "import_module",
+        "globals",
+        "locals",
+        "vars",
+        "dir",
+        "getattr",
+        "setattr",
+        "delattr",
+        "hasattr",
+        "__getattribute__",
+        "__getattr__",
+        "__setattr__",
+        "__delattr__",
+        "attrgetter",
+        "methodcaller",
+        "modules",
+        "__dict__",
+        "__globals__",
+        "__builtins__",
+        "builtins",
+        "f_globals",
+        "f_locals",
+        "f_back",
+        "_getframe",
+        "currentframe",
+        "getmembers",
+        "__subclasses__",
+    ]
 )
 
 

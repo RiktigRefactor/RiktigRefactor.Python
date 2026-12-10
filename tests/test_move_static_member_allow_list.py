@@ -4,8 +4,9 @@ import ast
 import sys
 
 import pytest
-
 from inline_approval import verify_inline
+from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
+
 from riktigrefactor import move_static_member as module
 from riktigrefactor.markers import strip_markers
 from riktigrefactor.move_static_member import move_static_member
@@ -19,7 +20,6 @@ from riktigrefactor.move_static_member_allow_list import (
 )
 from riktigrefactor.protocol import MoveStaticMemberRequest, Success
 from riktigrefactor.workspace import Workspace
-from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
 
 OF_LATER_VERSIONS = {"TemplateStr", "Interpolation"}
 

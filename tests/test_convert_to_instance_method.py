@@ -1,6 +1,7 @@
 """Convert to instance method composed with Move to module level, and its command."""
 
 from program_runner import run_program
+
 from riktigrefactor import cli
 from riktigrefactor.convert_to_instance_method import convert_to_instance_method
 from riktigrefactor.move_to_module_level import move_to_module_level

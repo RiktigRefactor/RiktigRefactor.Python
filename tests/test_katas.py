@@ -9,11 +9,6 @@ import json
 from pathlib import Path
 
 import pytest
-
-from riktigrefactor import markers
-from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
-from riktigrefactor.protocol import Position, Success
-from riktigrefactor.workspace import Workspace
 from test_cases import (
     REFACTORINGS,
     WRITE_EXPECTED,
@@ -22,6 +17,11 @@ from test_cases import (
     run_input_program,
     write_tree,
 )
+
+from riktigrefactor import markers
+from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
+from riktigrefactor.protocol import Position, Success
+from riktigrefactor.workspace import Workspace
 
 KATAS_ROOT = Path(__file__).parent / "katas"
 

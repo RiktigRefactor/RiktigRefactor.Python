@@ -11,7 +11,7 @@ Its output preserves behavior (unless you pass an `--allow-...` option or `--exp
 ## Refactorings
 
 | Command | Location | What it does |
-|---|---|---|
+| --- | --- | --- |
 | `rename --new-name NAME` | cursor | Renames a local, parameter, function, class, module-level name, or `self.name` attribute, with its references. |
 | `extract-iife` | range | Wraps an expression or whole statements in an immediately-invoked function that captures nothing. |
 | `move-static-member --target CLASS [--create-target] [--allow-import-changes] [--allow-open-class]` | cursor on the member name, or on a `Source.name` use | Moves a `@staticmethod` or literal class attribute to another closed class (`CLASS` or `module.CLASS`), rewrites `Source.name` to `Target.name`, and adds `from module import CLASS` to each user file; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |
@@ -22,7 +22,7 @@ These might change behavior in cases that nobody has found yet, so they are refu
 Review the diff and run the tests after using one.
 
 | Command | Location | What it does |
-|---|---|---|
+| --- | --- | --- |
 | `move-to-module-level` | cursor on the function | Moves a nested function that captures nothing to module level. |
 | `remove-dead-assignment` | cursor on the target | Deletes an assignment to a local that is never read. |
 | `inline-variable` | cursor on the variable | Replaces the uses of a variable that is assigned once with its value. |
