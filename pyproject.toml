@@ -23,6 +23,9 @@ Homepage = "https://github.com/RiktigRefactor/RiktigRefactor.Python"
 [tool.hatch.build.targets.wheel]
 packages = ["src/riktigrefactor"]
 
+[tool.ruff]
+extend-exclude = ["tests/cases", "tests/katas", "tests/enumeration"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]

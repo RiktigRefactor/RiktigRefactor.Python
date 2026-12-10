@@ -1,6 +1,7 @@
 [tools]
 python = "latest"
 dotnet = "11.0.100"
+ruff = "0.17.6"
 
 [env]
 _.python.venv = { path = ".venv", create = true }
@@ -13,8 +14,8 @@ run = [
 ]
 
 [tasks.tidy-code]
-description = "Update markdown snippets"
-run = [{ task = "mdsnippets" }]
+description = "Format the code and update markdown snippets"
+run = ["ruff format src tests", { task = "mdsnippets" }]
 
 [tasks.mdsnippets]
 description = "Update snippets and the table of contents in markdown files"
