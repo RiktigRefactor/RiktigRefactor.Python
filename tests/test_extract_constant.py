@@ -18,7 +18,9 @@ def running_score(points):
 
 def extract(text, start, end, name, also=()):
     workspace = Workspace.from_texts("root", {"main.py": text})
-    request = ExtractConstantRequest("main.py", start, end, name, tuple(Location("main.py", *span) for span in also))
+    request = ExtractConstantRequest(
+        "main.py", start, end, name, tuple(Location("main.py", *span) for span in also)
+    )
     result = extract_constant(request, workspace)
     if result.status != "success":
         return result.reasons[0].code
@@ -67,21 +69,32 @@ def test_an_import_that_shares_its_line_is_refused():
 
 def test_a_name_that_getattr_looks_up_is_refused():
     text = 'import sys\n\n\ndef f():\n    return 7\n\n\nassert not hasattr(sys.modules[__name__], "SEVEN")\n'
-    assert extract(text, Position(5, 12), Position(5, 13), "SEVEN") == "dynamic-access-possible"
+    assert (
+        extract(text, Position(5, 12), Position(5, 13), "SEVEN")
+        == "dynamic-access-possible"
+    )
 
 
 def test_the_command_applies_with_additional_occurrences(tmp_path, capsys):
-    (tmp_path / "main.py").write_text("def f():\n    return 7\n\n\ndef g():\n    return 7\n", encoding="utf-8")
+    (tmp_path / "main.py").write_text(
+        "def f():\n    return 7\n\n\ndef g():\n    return 7\n", encoding="utf-8"
+    )
     exit_code = cli.main(
         [
             "extract-constant",
             "--experimental",
-            "--workspace", str(tmp_path),
-            "--file", "main.py",
-            "--range", "2:12-2:13",
-            "--selection-pattern", "7",
-            "--name", "SEVEN",
-            "--also", "6:12-6:13",
+            "--workspace",
+            str(tmp_path),
+            "--file",
+            "main.py",
+            "--range",
+            "2:12-2:13",
+            "--selection-pattern",
+            "7",
+            "--name",
+            "SEVEN",
+            "--also",
+            "6:12-6:13",
             "--apply",
         ]
     )

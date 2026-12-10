@@ -9,10 +9,28 @@ from importlib import resources
 from pathlib import Path
 
 from riktigrefactor import markers
-from riktigrefactor.batch import BatchRequestError, BatchResult, BatchStatus, parse_actions, run_batch
+from riktigrefactor.batch import (
+    BatchRequestError,
+    BatchResult,
+    BatchStatus,
+    parse_actions,
+    run_batch,
+)
 from riktigrefactor.diff import unified_diff
-from riktigrefactor.protocol import Location, Refused, RefusalError, Result, Success, to_json
-from riktigrefactor.refactoring_descriptor import OverRange, UsageError, parse_position, parse_range
+from riktigrefactor.protocol import (
+    Location,
+    Refused,
+    RefusalError,
+    Result,
+    Success,
+    to_json,
+)
+from riktigrefactor.refactoring_descriptor import (
+    OverRange,
+    UsageError,
+    parse_position,
+    parse_range,
+)
 from riktigrefactor.refactorings import REFACTORINGS, REFACTORINGS_BY_NAME
 from riktigrefactor.workspace import Workspace
 
@@ -33,13 +51,32 @@ def build_argument_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     def add_experimental_argument(command: argparse.ArgumentParser) -> None:
-        command.add_argument("--experimental", action="store_true", help="allow refactorings marked [experimental] in --help")
+        command.add_argument(
+            "--experimental",
+            action="store_true",
+            help="allow refactorings marked [experimental] in --help",
+        )
 
     def add_common_arguments(command: argparse.ArgumentParser) -> None:
-        command.add_argument("--workspace", default=".", help="the project root directory (default: the current directory)")
-        command.add_argument("--file", help="the file to refactor; optional when exactly one file has selection markers")
-        command.add_argument("--apply", action="store_true", help="write the changes to disk instead of printing a diff")
-        command.add_argument("--json", action="store_true", help="print the protocol result as JSON instead of a diff")
+        command.add_argument(
+            "--workspace",
+            default=".",
+            help="the project root directory (default: the current directory)",
+        )
+        command.add_argument(
+            "--file",
+            help="the file to refactor; optional when exactly one file has selection markers",
+        )
+        command.add_argument(
+            "--apply",
+            action="store_true",
+            help="write the changes to disk instead of printing a diff",
+        )
+        command.add_argument(
+            "--json",
+            action="store_true",
+            help="print the protocol result as JSON instead of a diff",
+        )
         command.add_argument(
             "--selection-pattern",
             help="a regular expression for the code you mean to change; refuse if the location holds something else",
@@ -56,23 +93,53 @@ def build_argument_parser() -> argparse.ArgumentParser:
                 help=f"{refactoring.location_kind.what_the_range_holds}, LINE:COLUMN-LINE:COLUMN; omit it to use markers in the file",
             )
         else:
-            command.add_argument("--at", help="the cursor, LINE:COLUMN; omit it to use a marker in the file")
+            command.add_argument(
+                "--at",
+                help="the cursor, LINE:COLUMN; omit it to use a marker in the file",
+            )
         refactoring.add_command_line_options(command)
 
-    batch_command = commands.add_parser("batch", help="run several refactorings together, from a JSON Lines file")
-    batch_command.add_argument("--workspace", default=".", help="the project root directory (default: the current directory)")
-    batch_command.add_argument("actions", help="the JSON Lines file of requests, with locations in the original files")
+    batch_command = commands.add_parser(
+        "batch", help="run several refactorings together, from a JSON Lines file"
+    )
+    batch_command.add_argument(
+        "--workspace",
+        default=".",
+        help="the project root directory (default: the current directory)",
+    )
+    batch_command.add_argument(
+        "actions",
+        help="the JSON Lines file of requests, with locations in the original files",
+    )
     mode = batch_command.add_mutually_exclusive_group()
-    mode.add_argument("--atomic", action="store_true", help="apply nothing if any action is refused (the default)")
-    mode.add_argument("--best-effort", action="store_true", help="apply the actions that succeed without conflict")
-    batch_command.add_argument("--apply", action="store_true", help="write the changes to disk instead of printing a diff")
-    batch_command.add_argument("--json", action="store_true", help="print the batch result as JSON instead of a diff")
+    mode.add_argument(
+        "--atomic",
+        action="store_true",
+        help="apply nothing if any action is refused (the default)",
+    )
+    mode.add_argument(
+        "--best-effort",
+        action="store_true",
+        help="apply the actions that succeed without conflict",
+    )
+    batch_command.add_argument(
+        "--apply",
+        action="store_true",
+        help="write the changes to disk instead of printing a diff",
+    )
+    batch_command.add_argument(
+        "--json",
+        action="store_true",
+        help="print the batch result as JSON instead of a diff",
+    )
     add_experimental_argument(batch_command)
     commands.add_parser("skill", help="print the instructions for AI agents (SKILL.md)")
     return parser
 
 
-def _marked_selection(workspace: Workspace, file: str | None) -> tuple[Workspace, str, markers.Selection]:
+def _marked_selection(
+    workspace: Workspace, file: str | None
+) -> tuple[Workspace, str, markers.Selection]:
     candidates = [workspace.file(file).path] if file else list(workspace.files)
     found = []
     for path in candidates:
@@ -80,7 +147,9 @@ def _marked_selection(workspace: Workspace, file: str | None) -> tuple[Workspace
         if selection is not None:
             found.append((path, stripped, selection))
     if len(found) != 1:
-        raise UsageError("Give --at or --range, or mark the selection in exactly one file.")
+        raise UsageError(
+            "Give --at or --range, or mark the selection in exactly one file."
+        )
     path, stripped, selection = found[0]
     return workspace.with_texts({path: stripped}), path, selection
 
@@ -89,11 +158,17 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     refactoring = REFACTORINGS_BY_NAME[arguments.command]
     original = Workspace.load(arguments.workspace)
     if refactoring.is_experimental and not arguments.experimental:
-        return original, original, Refused(original.root_text, (refactoring.experimental_refusal_reason(),))
+        return (
+            original,
+            original,
+            Refused(original.root_text, (refactoring.experimental_refusal_reason(),)),
+        )
     workspace = original
     if isinstance(refactoring.location_kind, OverRange):
         explicit_range = parse_range(arguments.range) if arguments.range else None
-        selection_start, selection_end = explicit_range if explicit_range else (None, None)
+        selection_start, selection_end = (
+            explicit_range if explicit_range else (None, None)
+        )
     else:
         explicit = parse_position(arguments.at) if arguments.at else None
         selection_start = selection_end = explicit
@@ -104,8 +179,12 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
         if not arguments.file:
             raise UsageError("--file is required with --at or --range.")
         file = original.file(arguments.file).path
-    location = Location(file, selection_start, selection_end, arguments.selection_pattern)
-    result = refactoring.run(refactoring.request_from_arguments(location, arguments), workspace)
+    location = Location(
+        file, selection_start, selection_end, arguments.selection_pattern
+    )
+    result = refactoring.run(
+        refactoring.request_from_arguments(location, arguments), workspace
+    )
     return original, workspace, result
 
 
@@ -140,7 +219,10 @@ def _main_batch(arguments: argparse.Namespace) -> int:
         actions_text = Path(arguments.actions).read_text(encoding="utf-8")
         actions = parse_actions(actions_text, workspace)
         result = run_batch(
-            actions, workspace, best_effort=arguments.best_effort, allow_experimental=arguments.experimental
+            actions,
+            workspace,
+            best_effort=arguments.best_effort,
+            allow_experimental=arguments.experimental,
         )
     except (OSError, BatchRequestError, RefusalError) as error:
         print(f"error: {error}", file=sys.stderr)
@@ -158,7 +240,11 @@ def _main_batch(arguments: argparse.Namespace) -> int:
         if not arguments.json and new_texts:
             print(f"applied changes to {len(new_texts)} file(s)")
     elif not arguments.json:
-        original_texts = {path: workspace.files[path].text for path in new_texts if path in workspace.files}
+        original_texts = {
+            path: workspace.files[path].text
+            for path in new_texts
+            if path in workspace.files
+        }
         sys.stdout.write(unified_diff(original_texts, new_texts))
         for warning in result.warnings:
             print(f"warning [{warning.code}]: {warning.message}", file=sys.stderr)
@@ -204,10 +290,16 @@ def _main_reporting_failures(arguments: argparse.Namespace) -> int:
     try:
         return _main(arguments)
     except RecursionError:
-        print("error: the code is nested too deeply for riktig-py to analyze.", file=sys.stderr)
+        print(
+            "error: the code is nested too deeply for riktig-py to analyze.",
+            file=sys.stderr,
+        )
         return EXIT_ERROR
     except Exception as error:
-        print(f"error: riktig-py failed unexpectedly: {type(error).__name__}: {error}", file=sys.stderr)
+        print(
+            f"error: riktig-py failed unexpectedly: {type(error).__name__}: {error}",
+            file=sys.stderr,
+        )
         return EXIT_ERROR
 
 
@@ -215,7 +307,11 @@ def _main(arguments: argparse.Namespace) -> int:
     if arguments.command == "batch":
         return _main_batch(arguments)
     if arguments.command == "skill":
-        sys.stdout.write(resources.files("riktigrefactor").joinpath("SKILL.md").read_text(encoding="utf-8"))
+        sys.stdout.write(
+            resources.files("riktigrefactor")
+            .joinpath("SKILL.md")
+            .read_text(encoding="utf-8")
+        )
         return EXIT_SUCCESS
     try:
         original, workspace, result = _run(arguments)
@@ -231,9 +327,15 @@ def _main(arguments: argparse.Namespace) -> int:
         if not arguments.json:
             print(_describe_refusal(result), file=sys.stderr)
         return EXIT_REFUSED
-    new_texts = {path: file.text for path, file in workspace.files.items() if file.text != original.files[path].text}
+    new_texts = {
+        path: file.text
+        for path, file in workspace.files.items()
+        if file.text != original.files[path].text
+    }
     new_texts.update(workspace.apply_edits(result.edits))
-    original_texts = {path: original.files[path].text for path in new_texts if path in original.files}
+    original_texts = {
+        path: original.files[path].text for path in new_texts if path in original.files
+    }
     if arguments.apply:
         if not _write(workspace, new_texts):
             return EXIT_ERROR

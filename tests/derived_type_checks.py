@@ -14,7 +14,15 @@ import warnings
 from collections.abc import Iterator
 from types import ModuleType
 
-_MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED = {"__main__", "antigravity", "idlelib", "test", "tests", "this", "turtledemo"}
+_MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED = {
+    "__main__",
+    "antigravity",
+    "idlelib",
+    "test",
+    "tests",
+    "this",
+    "turtledemo",
+}
 
 
 class RecordingNamespace(dict):
@@ -50,12 +58,18 @@ class RecordingClass:
 
 
 def modules() -> Iterator[ModuleType]:
-    for name in sorted(sys.stdlib_module_names - _MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED):
+    for name in sorted(
+        sys.stdlib_module_names - _MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED
+    ):
         with contextlib.suppress(Exception):
             module = importlib.import_module(name)
             yield module
-            for found in pkgutil.walk_packages(getattr(module, "__path__", []), f"{name}.", onerror=lambda _: None):
-                if _MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED.isdisjoint(found.name.split(".")):
+            for found in pkgutil.walk_packages(
+                getattr(module, "__path__", []), f"{name}.", onerror=lambda _: None
+            ):
+                if _MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED.isdisjoint(
+                    found.name.split(".")
+                ):
                     with contextlib.suppress(Exception):
                         yield importlib.import_module(found.name)
 
@@ -72,17 +86,35 @@ def names_checked_by(kind: type) -> set[str]:
 
 def main() -> None:
     warnings.simplefilter("ignore")
-    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-        classes = {(name, value) for module in modules() for name, value in list(vars(module).items()) if isinstance(value, type)}
+    with (
+        contextlib.redirect_stdout(io.StringIO()),
+        contextlib.redirect_stderr(io.StringIO()),
+    ):
+        classes = {
+            (name, value)
+            for module in modules()
+            for name, value in list(vars(module).items())
+            if isinstance(value, type)
+        }
     derived: dict[str, set[str]] = {}
     checking_in_their_own_way = set()
     for name, kind in classes:
-        names = {n for n in names_checked_by(kind) if not (n.startswith("__") and n.endswith("__"))}
+        names = {
+            n
+            for n in names_checked_by(kind)
+            if not (n.startswith("__") and n.endswith("__"))
+        }
         if names:
             derived.setdefault(name, set()).update(names)
         if {"__instancecheck__", "__subclasscheck__"} & vars(kind).keys():
             checking_in_their_own_way.add(f"{kind.__module__}.{kind.__qualname__}")
-    json.dump({"names": {k: sorted(v) for k, v in derived.items()}, "metaclasses": sorted(checking_in_their_own_way)}, sys.stdout)
+    json.dump(
+        {
+            "names": {k: sorted(v) for k, v in derived.items()},
+            "metaclasses": sorted(checking_in_their_own_way),
+        },
+        sys.stdout,
+    )
 
 
 if __name__ == "__main__":

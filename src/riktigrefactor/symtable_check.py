@@ -59,7 +59,9 @@ def check_against_symtable(path: str, text: str, summaries: list[ScopeSummary]) 
     try:
         root = symtable.symtable(text, path, "exec")
     except SyntaxError as error:
-        raise SemanticModelError(f"{path}: the symbol table cannot be built: {error}") from error
+        raise SemanticModelError(
+            f"{path}: the symbol table cannot be built: {error}"
+        ) from error
     tables_by_key: dict[tuple[str, str, int], list[symtable.SymbolTable]] = {}
     for table in _flatten(root):
         table_type = table.get_type()
@@ -70,10 +72,14 @@ def check_against_symtable(path: str, text: str, summaries: list[ScopeSummary]) 
             continue
         if name == "lambda":
             name = "<lambda>"
-        tables_by_key.setdefault((table_type, name, table.get_lineno()), []).append(table)
+        tables_by_key.setdefault((table_type, name, table.get_lineno()), []).append(
+            table
+        )
     summaries_by_key: dict[tuple[str, str, int], list[ScopeSummary]] = {}
     for summary in summaries:
-        summaries_by_key.setdefault((summary.symtable_type, summary.name, summary.line), []).append(summary)
+        summaries_by_key.setdefault(
+            (summary.symtable_type, summary.name, summary.line), []
+        ).append(summary)
     for key, group in summaries_by_key.items():
         tables = tables_by_key.get(key, [])
         if len(tables) != len(group):

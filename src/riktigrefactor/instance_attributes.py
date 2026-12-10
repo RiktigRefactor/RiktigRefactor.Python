@@ -13,8 +13,15 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor.closed_classes import uses_of_class_other_than_calls
-from riktigrefactor.dynamic_access import AnalyzedWorkspace, access_of_builtin, suggestion_to_allow
-from riktigrefactor.names_in_strings import find_code_in_strings_naming, spells_an_attribute
+from riktigrefactor.dynamic_access import (
+    AnalyzedWorkspace,
+    access_of_builtin,
+    suggestion_to_allow,
+)
+from riktigrefactor.names_in_strings import (
+    find_code_in_strings_naming,
+    spells_an_attribute,
+)
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.names_looked_up import NAMES_THE_LANGUAGE_LOOKS_UP
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
@@ -25,41 +32,77 @@ from riktigrefactor.protocol import (
     RefactoringWarning,
     RefusalError,
 )
-from riktigrefactor.rename_codes import DYNAMIC_ACCESS_WARNING, OPEN_CLASS_WARNING, RenameRefusalCodes
+from riktigrefactor.rename_codes import (
+    DYNAMIC_ACCESS_WARNING,
+    OPEN_CLASS_WARNING,
+    RenameRefusalCodes,
+)
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
 
-_ATTRIBUTE_HOOKS = {"__slots__", "__getattr__", "__getattribute__", "__setattr__", "__delattr__", "__init_subclass__"}
-_ATTRIBUTES_REACHING_ATTRIBUTE_NAMES = {"__dict__", "__class__", "__getattribute__", "__setattr__", "__delattr__"}
+_ATTRIBUTE_HOOKS = {
+    "__slots__",
+    "__getattr__",
+    "__getattribute__",
+    "__setattr__",
+    "__delattr__",
+    "__init_subclass__",
+}
+_ATTRIBUTES_REACHING_ATTRIBUTE_NAMES = {
+    "__dict__",
+    "__class__",
+    "__getattribute__",
+    "__setattr__",
+    "__delattr__",
+}
 _ATTRIBUTES_REACHING_METHODS = {"__func__", "__self__"}
 _BUILTINS_TAKING_AN_ATTRIBUTE_NAME = {"getattr", "setattr", "hasattr", "delattr"}
 _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES = {"eval", "exec", "compile", "vars"}
-_ATTRIBUTE_ROLES = {OccurrenceRole.ATTRIBUTE_READ, OccurrenceRole.ATTRIBUTE_WRITE, OccurrenceRole.ATTRIBUTE_DELETE}
+_ATTRIBUTE_ROLES = {
+    OccurrenceRole.ATTRIBUTE_READ,
+    OccurrenceRole.ATTRIBUTE_WRITE,
+    OccurrenceRole.ATTRIBUTE_DELETE,
+}
 
 
 def _unsupported(message: str, location: Location | None = None) -> RefusalError:
     return RefusalError(RenameRefusalCodes.ATTRIBUTE_NOT_SUPPORTED, message, location)
 
 
-def class_whose_instance_attribute_is_at(context: AnalyzedWorkspace, occurrence: Occurrence) -> ast.ClassDef | None:
+def class_whose_instance_attribute_is_at(
+    context: AnalyzedWorkspace, occurrence: Occurrence
+) -> ast.ClassDef | None:
     """The class C when the occurrence is `self.name` in a method of C, else None."""
-    if occurrence.role not in _ATTRIBUTE_ROLES or occurrence.symbol.kind is not SymbolKind.ATTRIBUTE:
+    if (
+        occurrence.role not in _ATTRIBUTE_ROLES
+        or occurrence.symbol.kind is not SymbolKind.ATTRIBUTE
+    ):
         return None
     return _class_of_self(context, context.file(occurrence.file), occurrence)
 
 
-def _class_of_self(context: AnalyzedWorkspace, file: SourceFile, occurrence: Occurrence) -> ast.ClassDef | None:
+def _class_of_self(
+    context: AnalyzedWorkspace, file: SourceFile, occurrence: Occurrence
+) -> ast.ClassDef | None:
     """`self` here means: the first positional parameter, never rebound, of an undecorated method."""
     base = occurrence.node.value
     if not isinstance(base, ast.Name):
         return None
     module = context.bindings.module_of_file(file.path)
     for base_occurrence in module.occurrences_of_node(base):
-        bindings_of_base = context.bindings.binding_occurrences_of(base_occurrence.symbol)
-        if len(bindings_of_base) != 1 or bindings_of_base[0].role is not OccurrenceRole.PARAMETER:
+        bindings_of_base = context.bindings.binding_occurrences_of(
+            base_occurrence.symbol
+        )
+        if (
+            len(bindings_of_base) != 1
+            or bindings_of_base[0].role is not OccurrenceRole.PARAMETER
+        ):
             return None
         method = bindings_of_base[0].scope.node
-        if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) or method.decorator_list:
+        if (
+            not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef))
+            or method.decorator_list
+        ):
             return None
         positional = [*method.args.posonlyargs, *method.args.args]
         if not positional or positional[0] is not bindings_of_base[0].node:
@@ -78,7 +121,11 @@ class InstanceAttributeUses:
 
 
 def uses_of_instance_attribute(
-    context: AnalyzedWorkspace, class_node: ast.ClassDef, cursor: Occurrence, new_name: str, allow_open_class: bool
+    context: AnalyzedWorkspace,
+    class_node: ast.ClassDef,
+    cursor: Occurrence,
+    new_name: str,
+    allow_open_class: bool,
 ) -> InstanceAttributeUses:
     """Raises `RefusalError` unless the occurrences to rename are provably all the uses of the attribute.
 
@@ -86,8 +133,12 @@ def uses_of_instance_attribute(
     """
     old_name = cursor.symbol.name
     class_file = context.file(cursor.file)
-    _check_class_definition_is_closed(context, class_file, class_node, {old_name, new_name})
-    uses_other_than_calls = uses_of_class_other_than_calls(context, _symbol_of_class(context, class_file, class_node))
+    _check_class_definition_is_closed(
+        context, class_file, class_node, {old_name, new_name}
+    )
+    uses_other_than_calls = uses_of_class_other_than_calls(
+        context, _symbol_of_class(context, class_file, class_node)
+    )
     open_class_warnings = []
     for location in uses_other_than_calls:
         message = (
@@ -102,9 +153,15 @@ def uses_of_instance_attribute(
                 f"To rename anyway, which can change behavior, set the option {ALLOW_OPEN_CLASS_OPTION}.",
             )
         open_class_warnings.append(
-            RefactoringWarning(OPEN_CLASS_WARNING, f"{message}; the rename can change what the program does.", location)
+            RefactoringWarning(
+                OPEN_CLASS_WARNING,
+                f"{message}; the rename can change what the program does.",
+                location,
+            )
         )
-    given = where_given_to_a_library(context, class_file, class_node, {old_name, new_name})
+    given = where_given_to_a_library(
+        context, class_file, class_node, {old_name, new_name}
+    )
     if given is not None:
         message = f"{given[0]} gets an object of {class_node.name}, and may look for {old_name} or {new_name} on it by name"
         if not allow_open_class:
@@ -115,23 +172,38 @@ def uses_of_instance_attribute(
                 f"To rename anyway, which can change behavior, set the option {ALLOW_OPEN_CLASS_OPTION}.",
             )
         open_class_warnings.append(
-            RefactoringWarning(OPEN_CLASS_WARNING, f"{message}; the rename can change what the program does.", given[1])
+            RefactoringWarning(
+                OPEN_CLASS_WARNING,
+                f"{message}; the rename can change what the program does.",
+                given[1],
+            )
         )
     occurrences: list[Occurrence] = []
     other_classes_occurrences: list[Occurrence] = []
     for occurrence in context.bindings.occurrences:
-        if occurrence.role not in _ATTRIBUTE_ROLES or occurrence.symbol.kind is not SymbolKind.ATTRIBUTE:
+        if (
+            occurrence.role not in _ATTRIBUTE_ROLES
+            or occurrence.symbol.kind is not SymbolKind.ATTRIBUTE
+        ):
             continue
         file = context.file(occurrence.file)
-        location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+        location = file.location_of_offsets(
+            occurrence.start_offset, occurrence.end_offset
+        )
         if occurrence.symbol.name == new_name:
             raise RefusalError(
-                RenameRefusalCodes.BINDING_WOULD_CHANGE, f"An attribute named {new_name} is already used.", location
+                RenameRefusalCodes.BINDING_WOULD_CHANGE,
+                f"An attribute named {new_name} is already used.",
+                location,
             )
         if occurrence.symbol.name != old_name:
             continue
         class_of_self = _class_of_self(context, file, occurrence)
-        if allow_open_class and class_of_self not in (None, class_node) and not _has_base(class_of_self):
+        if (
+            allow_open_class
+            and class_of_self not in (None, class_node)
+            and not _has_base(class_of_self)
+        ):
             other_classes_occurrences.append(occurrence)
             continue
         if class_of_self is not class_node:
@@ -142,30 +214,45 @@ def uses_of_instance_attribute(
             )
         occurrences.append(occurrence)
     if not any(o.role is OccurrenceRole.ATTRIBUTE_WRITE for o in occurrences):
-        raise _unsupported(f"{class_node.name} never assigns self.{old_name}, so it comes from somewhere else.")
+        raise _unsupported(
+            f"{class_node.name} never assigns self.{old_name}, so it comes from somewhere else."
+        )
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            if isinstance(node, ast.MatchClass) and {old_name, new_name} & set(node.kwd_attrs):
-                raise _unsupported("A class pattern matches the attribute by name.", file.location_of_node(node))
+            if isinstance(node, ast.MatchClass) and {old_name, new_name} & set(
+                node.kwd_attrs
+            ):
+                raise _unsupported(
+                    "A class pattern matches the attribute by name.",
+                    file.location_of_node(node),
+                )
     found = type_or_pattern_looking_for(context, {old_name, new_name})
     if found is not None:
         raise _unsupported(f"The attribute may be looked for by {found[0]}.", found[1])
-    return InstanceAttributeUses(occurrences, other_classes_occurrences, open_class_warnings)
+    return InstanceAttributeUses(
+        occurrences, other_classes_occurrences, open_class_warnings
+    )
 
 
 def _has_base(class_node: ast.ClassDef) -> bool:
     has_base_other_than_object = any(
-        not (isinstance(base, ast.Name) and base.id == "object") for base in class_node.bases
+        not (isinstance(base, ast.Name) and base.id == "object")
+        for base in class_node.bases
     )
     return has_base_other_than_object or bool(class_node.keywords)
 
 
 def _check_class_definition_is_closed(
-    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef, names: set[str]
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    class_node: ast.ClassDef,
+    names: set[str],
 ) -> None:
     location = file.location_of_node(class_node)
     if _has_base(class_node) or class_node.decorator_list:
-        raise _unsupported(f"{class_node.name} has a base class, class keyword or decorator.", location)
+        raise _unsupported(
+            f"{class_node.name} has a base class, class keyword or decorator.", location
+        )
     module = context.bindings.module_of_file(file.path)
     class_scope = module.scope_of(class_node)
     conventional = names & NAMES_THE_LANGUAGE_LOOKS_UP
@@ -176,15 +263,26 @@ def _check_class_definition_is_closed(
         )
     bound_in_class = class_scope.bound_names & (names | _ATTRIBUTE_HOOKS)
     if bound_in_class:
-        raise _unsupported(f"{class_node.name} defines {sorted(bound_in_class)[0]} in its body.", location)
+        raise _unsupported(
+            f"{class_node.name} defines {sorted(bound_in_class)[0]} in its body.",
+            location,
+        )
     class_symbol = _symbol_of_class(context, file, class_node)
     if len(context.bindings.binding_occurrences_of(class_symbol)) != 1:
-        raise _unsupported(f"The name {class_node.name} is bound more than once.", location)
+        raise _unsupported(
+            f"The name {class_node.name} is bound more than once.", location
+        )
 
 
-def _symbol_of_class(context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef) -> Symbol:
+def _symbol_of_class(
+    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
+) -> Symbol:
     module = context.bindings.module_of_file(file.path)
-    definitions = [o for o in module.occurrences_of_node(class_node) if o.role is OccurrenceRole.DEFINITION]
+    definitions = [
+        o
+        for o in module.occurrences_of_node(class_node)
+        if o.role is OccurrenceRole.DEFINITION
+    ]
     return definitions[0].symbol
 
 
@@ -210,14 +308,24 @@ def find_dynamic_attribute_access(
                         access = DynamicAccess.GETATTR
                     else:
                         access = DynamicAccess.MATCHING_STRINGS
-                    yield access, f"the string {node.value!r}", file.location_of_node(node)
-            elif isinstance(node, ast.Attribute) and node.attr in _ATTRIBUTES_REACHING_ATTRIBUTE_NAMES:
+                    yield (
+                        access,
+                        f"the string {node.value!r}",
+                        file.location_of_node(node),
+                    )
+            elif (
+                isinstance(node, ast.Attribute)
+                and node.attr in _ATTRIBUTES_REACHING_ATTRIBUTE_NAMES
+            ):
                 if node.attr in ("__dict__", "__class__"):
                     access = DynamicAccess.NAMESPACE_DICT
                 else:
                     access = DynamicAccess.GETATTR
                 yield access, f"the use of .{node.attr}", file.location_of_node(node)
-            elif isinstance(node, ast.Attribute) and node.attr in _ATTRIBUTES_REACHING_METHODS:
+            elif (
+                isinstance(node, ast.Attribute)
+                and node.attr in _ATTRIBUTES_REACHING_METHODS
+            ):
                 yield (
                     DynamicAccess.GETATTR,
                     f"the method object used through .{node.attr}, which may get an object of another type as self,",
@@ -225,14 +333,18 @@ def find_dynamic_attribute_access(
                 )
             elif isinstance(node, ast.Name):
                 builtin_occurrences = [
-                    o for o in module.occurrences_of_node(node) if o.symbol.kind is SymbolKind.BUILTIN
+                    o
+                    for o in module.occurrences_of_node(node)
+                    if o.symbol.kind is SymbolKind.BUILTIN
                 ]
                 if not builtin_occurrences:
                     continue
                 if node.id in _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES:
                     access = access_of_builtin(context, node.id, builtin_occurrences[0])
                     yield access, f"a use of {node.id}", file.location_of_node(node)
-                elif node.id == "type" and _may_call_a_method_of_the_type(context, file, node):
+                elif node.id == "type" and _may_call_a_method_of_the_type(
+                    context, file, node
+                ):
                     yield (
                         DynamicAccess.GETATTR,
                         "a use of type, whose methods may get an object of another type as self,",
@@ -247,11 +359,19 @@ def find_dynamic_attribute_access(
                         and isinstance(call.args[1], ast.Constant)
                     )
                     if not is_called_with_literal_name:
-                        description = f"a use of {node.id} with a name that is not a literal"
-                        yield DynamicAccess.GETATTR, description, file.location_of_node(node)
+                        description = (
+                            f"a use of {node.id} with a name that is not a literal"
+                        )
+                        yield (
+                            DynamicAccess.GETATTR,
+                            description,
+                            file.location_of_node(node),
+                        )
 
 
-def _may_call_a_method_of_the_type(context: AnalyzedWorkspace, file: SourceFile, name: ast.Name) -> bool:
+def _may_call_a_method_of_the_type(
+    context: AnalyzedWorkspace, file: SourceFile, name: ast.Name
+) -> bool:
     """False for `type(x).__name__`, `type(x) is Line`, and `type` as a class; `type(x).method(other)` is the danger."""
     call = context.parents.of(file, name)
     if not (isinstance(call, ast.Call) and call.func is name):
@@ -263,11 +383,18 @@ def _may_call_a_method_of_the_type(context: AnalyzedWorkspace, file: SourceFile,
 
 
 def check_dynamic_attribute_access(
-    context: AnalyzedWorkspace, old_name: str, new_name: str, allowed: frozenset[DynamicAccess]
+    context: AnalyzedWorkspace,
+    old_name: str,
+    new_name: str,
+    allowed: frozenset[DynamicAccess],
 ) -> list[RefactoringWarning]:
     warnings = []
-    for access, description, location in find_dynamic_attribute_access(context, {old_name, new_name}):
-        message = f"{description} in {location.file} may use the attribute by its spelling"
+    for access, description, location in find_dynamic_attribute_access(
+        context, {old_name, new_name}
+    ):
+        message = (
+            f"{description} in {location.file} may use the attribute by its spelling"
+        )
         if access not in allowed:
             raise RefusalError(
                 RenameRefusalCodes.DYNAMIC_ACCESS_POSSIBLE,
@@ -277,7 +404,9 @@ def check_dynamic_attribute_access(
             )
         warnings.append(
             RefactoringWarning(
-                DYNAMIC_ACCESS_WARNING, f"{message}; the rename can change what the program does.", location
+                DYNAMIC_ACCESS_WARNING,
+                f"{message}; the rename can change what the program does.",
+                location,
             )
         )
     return warnings

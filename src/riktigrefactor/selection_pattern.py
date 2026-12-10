@@ -22,14 +22,21 @@ Span = tuple[int, int]
 
 
 def check_selection_pattern(
-    request: RenameRequest | ExtractIifeRequest | ExtractVariableRequest | CursorRequest, workspace: Workspace
+    request: RenameRequest
+    | ExtractIifeRequest
+    | ExtractVariableRequest
+    | CursorRequest,
+    workspace: Workspace,
 ) -> None:
     """Raises `RefusalError` unless the request has no pattern or the pattern describes the code at its location."""
     if isinstance(request, (ExtractIifeRequest, ExtractVariableRequest)):
         start_position, end_position = request.start, request.end
     else:
         start_position = end_position = request.position
-    check_location_pattern(Location(request.file, start_position, end_position, request.selection_pattern), workspace)
+    check_location_pattern(
+        Location(request.file, start_position, end_position, request.selection_pattern),
+        workspace,
+    )
 
 
 def check_location_pattern(location: Location, workspace: Workspace) -> None:
@@ -63,7 +70,8 @@ def _compile(selection_pattern: str) -> re.Pattern[str]:
         pattern = re.compile(selection_pattern, re.DOTALL)
     except re.error as error:
         raise RefusalError(
-            RefusalCodes.INVALID_SELECTION_PATTERN, f"The selectionPattern is not a regular expression: {error}."
+            RefusalCodes.INVALID_SELECTION_PATTERN,
+            f"The selectionPattern is not a regular expression: {error}.",
         ) from error
     if pattern.groups > 1:
         raise RefusalError(
@@ -99,10 +107,14 @@ def _pattern_describes(pattern: re.Pattern[str], text: str, target: Span) -> boo
     start, end = target
     if pattern.groups == 0:
         return pattern.fullmatch(text[start:end]) is not None
-    return any(span == target for span in _group_spans(pattern, text, last_match_start=start))
+    return any(
+        span == target for span in _group_spans(pattern, text, last_match_start=start)
+    )
 
 
-def _group_spans(pattern: re.Pattern[str], text: str, last_match_start: int) -> Iterator[Span]:
+def _group_spans(
+    pattern: re.Pattern[str], text: str, last_match_start: int
+) -> Iterator[Span]:
     """The group of the match at each start, including matches that overlap."""
     for match_start in range(last_match_start + 1):
         match = pattern.match(text, match_start)
@@ -110,7 +122,9 @@ def _group_spans(pattern: re.Pattern[str], text: str, last_match_start: int) -> 
             yield match.span(1)
 
 
-def _places_described(pattern: re.Pattern[str], text: str, is_cursor: bool) -> list[Span]:
+def _places_described(
+    pattern: re.Pattern[str], text: str, is_cursor: bool
+) -> list[Span]:
     if pattern.groups == 1:
         spans = _group_spans(pattern, text, last_match_start=len(text))
     else:
@@ -128,10 +142,18 @@ def _places_described(pattern: re.Pattern[str], text: str, is_cursor: bool) -> l
 
 
 def _mismatch_message(
-    pattern: re.Pattern[str], file: SourceFile, text: str, selected: str, is_cursor: bool
+    pattern: re.Pattern[str],
+    file: SourceFile,
+    text: str,
+    selected: str,
+    is_cursor: bool,
 ) -> str:
     if not selected:
-        found = "There is no identifier at the cursor." if is_cursor else "The selection is empty."
+        found = (
+            "There is no identifier at the cursor."
+            if is_cursor
+            else "The selection is empty."
+        )
     else:
         if len(selected) > _LONGEST_SELECTION_QUOTED:
             selected = selected[:_LONGEST_SELECTION_QUOTED] + "..."

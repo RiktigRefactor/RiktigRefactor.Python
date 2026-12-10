@@ -9,7 +9,10 @@ from riktigrefactor.workspace import Workspace
 def first_import_has_effects(**modules: str) -> bool:
     texts = {f"{name}.py": textwrap.dedent(text) for name, text in modules.items()}
     workspace = Workspace.from_texts("/project", {"main.py": "import lib\n", **texts})
-    return why_first_import_may_have_effects(workspace, "lib", workspace.file("main.py")) is not None
+    return (
+        why_first_import_may_have_effects(workspace, "lib", workspace.file("main.py"))
+        is not None
+    )
 
 
 @pytest.mark.parametrize(
@@ -52,16 +55,32 @@ def test_a_module_that_may_do_something_has_import_effects(lib: str) -> None:
 
 
 def test_a_module_that_imports_itself_through_another_has_import_effects() -> None:
-    assert first_import_has_effects(lib="import other\n", other="from lib import VALUE\n")
+    assert first_import_has_effects(
+        lib="import other\n", other="from lib import VALUE\n"
+    )
 
 
 def test_type_checking_set_anywhere_gives_import_effects() -> None:
-    lib = "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    print('loading')\n"
-    assert first_import_has_effects(lib=lib, other="import typing\n\ntyping.TYPE_CHECKING = True\n")
+    lib = (
+        "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    print('loading')\n"
+    )
+    assert first_import_has_effects(
+        lib=lib, other="import typing\n\ntyping.TYPE_CHECKING = True\n"
+    )
 
 
 def test_a_package_that_may_do_something_gives_its_modules_import_effects() -> None:
     workspace = Workspace.from_texts(
-        "/project", {"main.py": "import pkg.lib\n", "pkg/__init__.py": "print('loading')\n", "pkg/lib.py": "LIMIT = 1\n"}
+        "/project",
+        {
+            "main.py": "import pkg.lib\n",
+            "pkg/__init__.py": "print('loading')\n",
+            "pkg/lib.py": "LIMIT = 1\n",
+        },
     )
-    assert why_first_import_may_have_effects(workspace, "pkg.lib", workspace.file("main.py")) is not None
+    assert (
+        why_first_import_may_have_effects(
+            workspace, "pkg.lib", workspace.file("main.py")
+        )
+        is not None
+    )

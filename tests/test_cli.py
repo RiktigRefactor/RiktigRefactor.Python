@@ -13,12 +13,18 @@ from riktigrefactor.protocol import Position, Refused, Success, TextEdit
 
 @pytest.fixture
 def project(tmp_path):
-    (tmp_path / "app.py").write_text("count = 1\nprint(count)\n", encoding="utf-8", newline="")
+    (tmp_path / "app.py").write_text(
+        "count = 1\nprint(count)\n", encoding="utf-8", newline=""
+    )
     return tmp_path
 
 
 def replace_rename_with(monkeypatch, run):
-    monkeypatch.setitem(cli.REFACTORINGS_BY_NAME, "rename", replace(cli.REFACTORINGS_BY_NAME["rename"], run=run))
+    monkeypatch.setitem(
+        cli.REFACTORINGS_BY_NAME,
+        "rename",
+        replace(cli.REFACTORINGS_BY_NAME["rename"], run=run),
+    )
 
 
 def fake_rename(edits):
@@ -30,14 +36,35 @@ def fake_rename(edits):
 
 
 def test_a_refusal_has_exit_code_1(project, capsys):
-    code = cli.main(["rename", "--workspace", str(project), "--file", "app.py", "--at", "1:9", "--new-name", "n"])
+    code = cli.main(
+        [
+            "rename",
+            "--workspace",
+            str(project),
+            "--file",
+            "app.py",
+            "--at",
+            "1:9",
+            "--new-name",
+            "n",
+        ]
+    )
     assert code == cli.EXIT_REFUSED
     assert "no-symbol" in capsys.readouterr().err
 
 
 def test_json_prints_the_protocol_result(project, capsys):
     code = cli.main(
-        ["extract-iife", "--workspace", str(project), "--file", "app.py", "--range", "1:1-1:6", "--json"]
+        [
+            "extract-iife",
+            "--workspace",
+            str(project),
+            "--file",
+            "app.py",
+            "--range",
+            "1:1-1:6",
+            "--json",
+        ]
     )
     assert code == cli.EXIT_REFUSED
     printed = json.loads(capsys.readouterr().out)
@@ -58,22 +85,58 @@ def test_extract_iife_previews_and_applies(tmp_path, capsys):
     def f(a, b):
         return (lambda a, b: a + b)(a, b)
     """
-    (tmp_path / "app.py").write_text("def f(a, b):\n    return a + b\n", encoding="utf-8", newline="")
-    arguments = ["extract-iife", "--workspace", str(tmp_path), "--file", "app.py", "--range", "2:12-2:17"]
+    (tmp_path / "app.py").write_text(
+        "def f(a, b):\n    return a + b\n", encoding="utf-8", newline=""
+    )
+    arguments = [
+        "extract-iife",
+        "--workspace",
+        str(tmp_path),
+        "--file",
+        "app.py",
+        "--range",
+        "2:12-2:17",
+    ]
     assert cli.main(arguments) == cli.EXIT_SUCCESS
     preview = capsys.readouterr().out
     assert cli.main([*arguments, "--apply"]) == cli.EXIT_SUCCESS
-    verify_inline(f"{preview}=== app.py after --apply\n{(tmp_path / 'app.py').read_text()}")
+    verify_inline(
+        f"{preview}=== app.py after --apply\n{(tmp_path / 'app.py').read_text()}"
+    )
 
 
 def test_unknown_file_is_an_error_with_exit_code_2(project, capsys):
-    code = cli.main(["rename", "--workspace", str(project), "--file", "nope.py", "--at", "1:1", "--new-name", "n"])
+    code = cli.main(
+        [
+            "rename",
+            "--workspace",
+            str(project),
+            "--file",
+            "nope.py",
+            "--at",
+            "1:1",
+            "--new-name",
+            "n",
+        ]
+    )
     assert code == cli.EXIT_ERROR
     assert "nope.py" in capsys.readouterr().err
 
 
 def test_bad_position_is_an_error_with_exit_code_2(project, capsys):
-    code = cli.main(["rename", "--workspace", str(project), "--file", "app.py", "--at", "one", "--new-name", "n"])
+    code = cli.main(
+        [
+            "rename",
+            "--workspace",
+            str(project),
+            "--file",
+            "app.py",
+            "--at",
+            "one",
+            "--new-name",
+            "n",
+        ]
+    )
     assert code == cli.EXIT_ERROR
 
 
@@ -95,18 +158,35 @@ def test_preview_prints_a_diff_and_apply_writes(project, capsys, monkeypatch):
         TextEdit("app.py", Position(2, 7), Position(2, 12), "total"),
     ]
     replace_rename_with(monkeypatch, fake_rename(edits))
-    arguments = ["rename", "--workspace", str(project), "--file", "app.py", "--at", "1:1", "--new-name", "total"]
+    arguments = [
+        "rename",
+        "--workspace",
+        str(project),
+        "--file",
+        "app.py",
+        "--at",
+        "1:1",
+        "--new-name",
+        "total",
+    ]
     assert cli.main(arguments) == cli.EXIT_SUCCESS
     preview = capsys.readouterr().out
     assert (project / "app.py").read_text() == "count = 1\nprint(count)\n"
     assert cli.main([*arguments, "--apply"]) == cli.EXIT_SUCCESS
-    verify_inline(f"{preview}=== app.py after --apply\n{(project / 'app.py').read_text()}")
+    verify_inline(
+        f"{preview}=== app.py after --apply\n{(project / 'app.py').read_text()}"
+    )
 
 
 def test_markers_in_the_file_select_instead_of_at(project, capsys, monkeypatch):
-    (project / "app.py").write_text("count = 1\nprint(count)  # |count\n", encoding="utf-8", newline="")
+    (project / "app.py").write_text(
+        "count = 1\nprint(count)  # |count\n", encoding="utf-8", newline=""
+    )
     replace_rename_with(monkeypatch, fake_rename([]))
-    assert cli.main(["rename", "--workspace", str(project), "--new-name", "total"]) == cli.EXIT_SUCCESS
+    assert (
+        cli.main(["rename", "--workspace", str(project), "--new-name", "total"])
+        == cli.EXIT_SUCCESS
+    )
     assert fake_rename.request.file == "app.py"
     assert fake_rename.request.position == Position(2, 7)
     cli.main(["rename", "--workspace", str(project), "--new-name", "total", "--apply"])
@@ -114,7 +194,10 @@ def test_markers_in_the_file_select_instead_of_at(project, capsys, monkeypatch):
 
 
 def test_without_selection_or_markers_is_an_error(project):
-    assert cli.main(["rename", "--workspace", str(project), "--new-name", "x"]) == cli.EXIT_ERROR
+    assert (
+        cli.main(["rename", "--workspace", str(project), "--new-name", "x"])
+        == cli.EXIT_ERROR
+    )
 
 
 BATCH_PROGRAM = "def f(a, b):\n    return a - b\n"
@@ -127,7 +210,15 @@ def write_batch(tmp_path, *requests):
     for column, new_name in requests:
         position = {"line": 1, "column": column}
         location = {"file": "app.py", "start": position, "end": position}
-        lines.append(json.dumps({"refactoring": "rename", "location": location, "options": {"newName": new_name}}))
+        lines.append(
+            json.dumps(
+                {
+                    "refactoring": "rename",
+                    "location": location,
+                    "options": {"newName": new_name},
+                }
+            )
+        )
     actions.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return ["batch", "--workspace", str(tmp_path), str(actions)]
 
@@ -150,7 +241,9 @@ def test_batch_previews_and_applies_a_swap(tmp_path, capsys):
     preview = capsys.readouterr().out
     assert (tmp_path / "app.py").read_text() == BATCH_PROGRAM
     assert cli.main([*arguments, "--apply"]) == cli.EXIT_SUCCESS
-    verify_inline(f"{preview}=== app.py after --apply\n{(tmp_path / 'app.py').read_text()}")
+    verify_inline(
+        f"{preview}=== app.py after --apply\n{(tmp_path / 'app.py').read_text()}"
+    )
 
 
 def test_atomic_batch_with_a_conflict_applies_nothing(tmp_path, capsys):
@@ -274,16 +367,30 @@ def test_batch_with_a_bad_line_or_missing_file_is_an_error(tmp_path, capsys):
     (tmp_path / "actions.jsonl").write_text("{oops\n", encoding="utf-8")
     assert cli.main(arguments) == cli.EXIT_ERROR
     assert "line 1" in capsys.readouterr().err
-    assert cli.main([*arguments[:-1], str(tmp_path / "missing.jsonl")]) == cli.EXIT_ERROR
+    assert (
+        cli.main([*arguments[:-1], str(tmp_path / "missing.jsonl")]) == cli.EXIT_ERROR
+    )
 
 
 def test_extract_variable_checks_the_pattern_and_applies(tmp_path):
-    (tmp_path / "app.py").write_text("def f(a, b):\n    return a * b + 1\n", encoding="utf-8", newline="")
-    arguments = ["extract-variable", "--workspace", str(tmp_path), "--file", "app.py", "--range", "2:12-2:17"]
+    (tmp_path / "app.py").write_text(
+        "def f(a, b):\n    return a * b + 1\n", encoding="utf-8", newline=""
+    )
+    arguments = [
+        "extract-variable",
+        "--workspace",
+        str(tmp_path),
+        "--file",
+        "app.py",
+        "--range",
+        "2:12-2:17",
+    ]
     arguments += ["--new-name", "product", "--apply", "--experimental"]
     assert cli.main([*arguments, "--selection-pattern", "a \\+ b"]) == cli.EXIT_REFUSED
     assert cli.main([*arguments, "--selection-pattern", "a \\* b"]) == cli.EXIT_SUCCESS
-    assert (tmp_path / "app.py").read_text() == "def f(a, b):\n    product = a * b\n    return product + 1\n"
+    assert (
+        tmp_path / "app.py"
+    ).read_text() == "def f(a, b):\n    product = a * b\n    return product + 1\n"
 
 
 def make_read_only(path):
@@ -307,38 +414,88 @@ def link_directory(link, target):
 
 def test_apply_writes_nothing_when_a_file_cannot_be_written(tmp_path, capsys):
     (tmp_path / "a.py").write_text("def helper():\n    return 1\n", encoding="utf-8")
-    (tmp_path / "b.py").write_text("from a import helper\n\nprint(helper())\n", encoding="utf-8")
+    (tmp_path / "b.py").write_text(
+        "from a import helper\n\nprint(helper())\n", encoding="utf-8"
+    )
     make_read_only(tmp_path / "b.py")
-    arguments = ["rename", "--workspace", str(tmp_path), "--file", "a.py", "--at", "1:5", "--new-name", "h2", "--apply"]
+    arguments = [
+        "rename",
+        "--workspace",
+        str(tmp_path),
+        "--file",
+        "a.py",
+        "--at",
+        "1:5",
+        "--new-name",
+        "h2",
+        "--apply",
+    ]
     assert cli.main(arguments) == cli.EXIT_ERROR
     assert "b.py" in capsys.readouterr().err
-    assert (tmp_path / "a.py").read_text(encoding="utf-8") == "def helper():\n    return 1\n"
+    assert (tmp_path / "a.py").read_text(
+        encoding="utf-8"
+    ) == "def helper():\n    return 1\n"
 
 
 def test_apply_creates_no_target_when_a_file_cannot_be_written(tmp_path, capsys):
     order = 'class Order:\n    @staticmethod\n    def discount(amount):\n        return amount - 1\n\n    def label(self):\n        return "order"\n'
     (tmp_path / "order.py").write_text(order, encoding="utf-8")
-    (tmp_path / "report.py").write_text("from order import Order\n\nprint(Order.discount(3))\n", encoding="utf-8")
+    (tmp_path / "report.py").write_text(
+        "from order import Order\n\nprint(Order.discount(3))\n", encoding="utf-8"
+    )
     make_read_only(tmp_path / "report.py")
-    arguments = ["move-static-member", "--workspace", str(tmp_path), "--file", "order.py", "--at", "3:9"]
-    arguments += ["--target", "pricing.Pricing", "--create-target", "--allow-import-changes", "--apply"]
+    arguments = [
+        "move-static-member",
+        "--workspace",
+        str(tmp_path),
+        "--file",
+        "order.py",
+        "--at",
+        "3:9",
+    ]
+    arguments += [
+        "--target",
+        "pricing.Pricing",
+        "--create-target",
+        "--allow-import-changes",
+        "--apply",
+    ]
     assert cli.main(arguments) == cli.EXIT_ERROR
     assert "report.py" in capsys.readouterr().err
     assert (tmp_path / "order.py").read_text(encoding="utf-8") == order
     assert not (tmp_path / "pricing.py").exists()
 
 
-def test_an_unexpected_exception_is_an_error_with_exit_code_2(project, capsys, monkeypatch):
+def test_an_unexpected_exception_is_an_error_with_exit_code_2(
+    project, capsys, monkeypatch
+):
     def rename(request, workspace):
         raise KeyError("surprise")
 
     replace_rename_with(monkeypatch, rename)
-    code = cli.main(["rename", "--workspace", str(project), "--file", "app.py", "--at", "1:1", "--new-name", "n"])
+    code = cli.main(
+        [
+            "rename",
+            "--workspace",
+            str(project),
+            "--file",
+            "app.py",
+            "--at",
+            "1:1",
+            "--new-name",
+            "n",
+        ]
+    )
     assert code == cli.EXIT_ERROR
-    assert capsys.readouterr().err == "error: riktig-py failed unexpectedly: KeyError: 'surprise'\n"
+    assert (
+        capsys.readouterr().err
+        == "error: riktig-py failed unexpectedly: KeyError: 'surprise'\n"
+    )
 
 
-def test_an_unexpected_exception_in_a_batch_is_an_error_with_exit_code_2(tmp_path, capsys, monkeypatch):
+def test_an_unexpected_exception_in_a_batch_is_an_error_with_exit_code_2(
+    tmp_path, capsys, monkeypatch
+):
     def plan_rename(request, workspace):
         raise KeyError("surprise")
 
@@ -349,29 +506,75 @@ def test_an_unexpected_exception_in_a_batch_is_an_error_with_exit_code_2(tmp_pat
 
 
 def test_a_long_expression_can_be_renamed(tmp_path):
-    (tmp_path / "main.py").write_text(f"x = 1\nr = {' + '.join(['x'] * 3000)}\nprint(r)\n", encoding="utf-8")
-    arguments = ["rename", "--workspace", str(tmp_path), "--file", "main.py", "--at", "1:1", "--new-name", "y"]
+    (tmp_path / "main.py").write_text(
+        f"x = 1\nr = {' + '.join(['x'] * 3000)}\nprint(r)\n", encoding="utf-8"
+    )
+    arguments = [
+        "rename",
+        "--workspace",
+        str(tmp_path),
+        "--file",
+        "main.py",
+        "--at",
+        "1:1",
+        "--new-name",
+        "y",
+    ]
     assert cli.main([*arguments, "--apply"]) == cli.EXIT_SUCCESS
-    assert (tmp_path / "main.py").read_text(encoding="utf-8").startswith("y = 1\nr = y + y + ")
+    assert (
+        (tmp_path / "main.py")
+        .read_text(encoding="utf-8")
+        .startswith("y = 1\nr = y + y + ")
+    )
 
 
 def test_a_package_reached_through_a_directory_link_has_another_name(tmp_path, capsys):
     (tmp_path / "pkg").mkdir()
     (tmp_path / "pkg" / "__init__.py").write_text("", encoding="utf-8")
-    (tmp_path / "pkg" / "mod.py").write_text("def f():\n    return 1\n", encoding="utf-8")
-    (tmp_path / "main.py").write_text("import pkg_link.mod as m\n\nprint(m.f())\n", encoding="utf-8")
+    (tmp_path / "pkg" / "mod.py").write_text(
+        "def f():\n    return 1\n", encoding="utf-8"
+    )
+    (tmp_path / "main.py").write_text(
+        "import pkg_link.mod as m\n\nprint(m.f())\n", encoding="utf-8"
+    )
     link_directory(tmp_path / "pkg_link", tmp_path / "pkg")
-    code = cli.main(["rename", "--workspace", str(tmp_path), "--file", "pkg/mod.py", "--at", "1:5", "--new-name", "g"])
+    code = cli.main(
+        [
+            "rename",
+            "--workspace",
+            str(tmp_path),
+            "--file",
+            "pkg/mod.py",
+            "--at",
+            "1:5",
+            "--new-name",
+            "g",
+        ]
+    )
     assert code == cli.EXIT_REFUSED
     assert "module-may-have-another-name" in capsys.readouterr().err
 
 
 def test_a_link_to_the_workspace_gives_every_module_another_name(tmp_path, capsys):
     (tmp_path / "util.py").write_text("def f():\n    return 1\n", encoding="utf-8")
-    (tmp_path / "main.py").write_text("from here.util import f\n\nprint(f())\n", encoding="utf-8")
+    (tmp_path / "main.py").write_text(
+        "from here.util import f\n\nprint(f())\n", encoding="utf-8"
+    )
     (tmp_path / "here").mkdir()
     link_directory(tmp_path / "here" / "here", tmp_path)
     (tmp_path / "here" / "__init__.py").write_text("", encoding="utf-8")
-    code = cli.main(["rename", "--workspace", str(tmp_path), "--file", "util.py", "--at", "1:5", "--new-name", "g"])
+    code = cli.main(
+        [
+            "rename",
+            "--workspace",
+            str(tmp_path),
+            "--file",
+            "util.py",
+            "--at",
+            "1:5",
+            "--new-name",
+            "g",
+        ]
+    )
     assert code == cli.EXIT_REFUSED
     assert "module-may-have-another-name" in capsys.readouterr().err

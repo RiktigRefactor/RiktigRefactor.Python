@@ -11,7 +11,13 @@ from riktigrefactor.local_variables import (
     edit_removing_statement,
     local_variable_at,
 )
-from riktigrefactor.protocol import RefusalError, RemoveDeadAssignmentRequest, Result, Success, returning_refusals
+from riktigrefactor.protocol import (
+    RefusalError,
+    RemoveDeadAssignmentRequest,
+    Result,
+    Success,
+    returning_refusals,
+)
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import OccurrenceRole
 from riktigrefactor.verification import verify_edits
@@ -28,14 +34,22 @@ class RemoveDeadAssignmentCodes:
 
 
 @returning_refusals
-def remove_dead_assignment(request: RemoveDeadAssignmentRequest, workspace: Workspace) -> Result:
+def remove_dead_assignment(
+    request: RemoveDeadAssignmentRequest, workspace: Workspace
+) -> Result:
     check_selection_pattern(request, workspace)
     code = RemoveDeadAssignmentCodes.NOT_A_SIMPLE_ASSIGNMENT
     variable = local_variable_at(workspace, request.file, request.position, code)
     statement = assignment_to_only_this_name(variable, variable.occurrence)
     if statement is None:
-        raise RefusalError(code, "The cursor is not on the target of an assignment of the form `name = value`.")
-    if any(occurrence.role is not OccurrenceRole.WRITE for occurrence in variable.all_occurrences()):
+        raise RefusalError(
+            code,
+            "The cursor is not on the target of an assignment of the form `name = value`.",
+        )
+    if any(
+        occurrence.role is not OccurrenceRole.WRITE
+        for occurrence in variable.all_occurrences()
+    ):
         raise RefusalError(
             RemoveDeadAssignmentCodes.VARIABLE_IS_USED,
             "The variable is read, deleted, or declared somewhere, so the assignment may matter.",
@@ -53,7 +67,9 @@ def remove_dead_assignment(request: RemoveDeadAssignmentRequest, workspace: Work
 
 def _evaluating_does_nothing(variable: LocalVariableAtCursor, value: ast.expr) -> bool:
     if isinstance(value, (ast.List, ast.Tuple)):
-        return all(_evaluating_does_nothing(variable, element) for element in value.elts)
+        return all(
+            _evaluating_does_nothing(variable, element) for element in value.elts
+        )
     if isinstance(value, ast.Set):
         return all(isinstance(element, ast.Constant) for element in value.elts)
     if isinstance(value, ast.Dict):
@@ -65,7 +81,9 @@ def _evaluating_does_nothing(variable: LocalVariableAtCursor, value: ast.expr) -
     return isinstance(value, ast.Constant)
 
 
-def _is_parameter_that_stays_bound(variable: LocalVariableAtCursor, name: ast.Name) -> bool:
+def _is_parameter_that_stays_bound(
+    variable: LocalVariableAtCursor, name: ast.Name
+) -> bool:
     bindings = variable.context.bindings
     module = bindings.module_of_file(variable.file.path)
     symbol = module.occurrences_of_node(name)[0].symbol

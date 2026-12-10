@@ -51,4 +51,6 @@ REFACTORINGS: tuple[RefactoringDescriptor, ...] = (
     move_static_member.DESCRIPTOR,
 )
 
-REFACTORINGS_BY_NAME: dict[str, RefactoringDescriptor] = {refactoring.name: refactoring for refactoring in REFACTORINGS}
+REFACTORINGS_BY_NAME: dict[str, RefactoringDescriptor] = {
+    refactoring.name: refactoring for refactoring in REFACTORINGS
+}

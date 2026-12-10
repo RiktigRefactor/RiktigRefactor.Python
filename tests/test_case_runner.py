@@ -38,21 +38,33 @@ def textual_rename(workspace, request):
 def cases_root(tmp_path, monkeypatch):
     root = tmp_path / "cases"
     refactoring = test_cases.REFACTORINGS["rename"]
-    fake = test_cases.RefactoringUnderTest(refactoring.make_request, fake_rename, textual_rename)
+    fake = test_cases.RefactoringUnderTest(
+        refactoring.make_request, fake_rename, textual_rename
+    )
     monkeypatch.setattr(test_cases, "CASES_ROOT", root)
-    monkeypatch.setattr(test_cases, "REFACTORINGS", {**test_cases.REFACTORINGS, "rename": fake})
+    monkeypatch.setattr(
+        test_cases, "REFACTORINGS", {**test_cases.REFACTORINGS, "rename": fake}
+    )
     return root
 
 
-def make_case(root: Path, name: str, program: str, metadata: dict, expected: str | None = None) -> Path:
+def make_case(
+    root: Path, name: str, program: str, metadata: dict, expected: str | None = None
+) -> Path:
     case = root / "rename" / "group" / name
     (case / "input").mkdir(parents=True)
     (case / "input" / "main.py").write_text(program, encoding="utf-8", newline="")
-    metadata = {"options": {"newName": "amount"}, "spec": ["Python §4.2.2 Resolution of names"], **metadata}
+    metadata = {
+        "options": {"newName": "amount"},
+        "spec": ["Python §4.2.2 Resolution of names"],
+        **metadata,
+    }
     (case / "case.json").write_text(json.dumps(metadata), encoding="utf-8")
     if expected is not None:
         (case / "expected").mkdir()
-        (case / "expected" / "main.py").write_text(expected, encoding="utf-8", newline="")
+        (case / "expected" / "main.py").write_text(
+            expected, encoding="utf-8", newline=""
+        )
     return case
 
 
@@ -64,9 +76,9 @@ SHADOWED_PROGRAM = (
     "assert f(1) == 2\n"
     "assert globals()['co' + 'unt'] == 10\n"
 )
-SHADOWED_RENAMED = SHADOWED_PROGRAM.replace("def f(count):  # |count", "def f(amount):").replace(
-    "return count + 1", "return amount + 1"
-)
+SHADOWED_RENAMED = SHADOWED_PROGRAM.replace(
+    "def f(count):  # |count", "def f(amount):"
+).replace("return count + 1", "return amount + 1")
 
 
 def test_success_case_passes_when_output_equals_expected(cases_root, tmp_path):
@@ -75,15 +87,20 @@ def test_success_case_passes_when_output_equals_expected(cases_root, tmp_path):
 
 
 def test_success_case_fails_when_output_differs_from_expected(cases_root, tmp_path):
-    case = make_case(cases_root, "differs", PROGRAM, {}, RENAMED.replace("amount", "total"))
+    case = make_case(
+        cases_root, "differs", PROGRAM, {}, RENAMED.replace("amount", "total")
+    )
     with pytest.raises(AssertionError, match="differs from expected"):
         test_cases.test_case(case, tmp_path / "run")
 
 
 def test_success_case_does_not_compare_what_the_programs_print(cases_root, tmp_path):
     prints_names = "print(f.__code__.co_varnames)\n"
-    case = make_case(cases_root, "prints", PROGRAM + prints_names, {}, RENAMED + prints_names)
+    case = make_case(
+        cases_root, "prints", PROGRAM + prints_names, {}, RENAMED + prints_names
+    )
     test_cases.test_case(case, tmp_path / "run")
+
 
 def test_expected_directory_is_written_on_request(cases_root, tmp_path, monkeypatch):
     case = make_case(cases_root, "write", PROGRAM, {})
@@ -99,7 +116,13 @@ def test_input_program_that_fails_is_a_bad_test(cases_root, tmp_path):
 
 
 def test_naive_implementation_must_fail_the_edge_case(cases_root, tmp_path):
-    case = make_case(cases_root, "edge", SHADOWED_PROGRAM, {"naiveShouldFail": True}, SHADOWED_RENAMED)
+    case = make_case(
+        cases_root,
+        "edge",
+        SHADOWED_PROGRAM,
+        {"naiveShouldFail": True},
+        SHADOWED_RENAMED,
+    )
     test_cases.test_case(case, tmp_path / "run")
 
 
@@ -120,7 +143,9 @@ def test_refusal_case_checks_the_code(cases_root, tmp_path, monkeypatch):
 
     refusing = test_cases.RefactoringUnderTest(
         test_cases.REFACTORINGS["rename"].make_request,
-        lambda request, workspace: Refused(workspace.root_text, (Reason("binding-would-change", "no"),)),
+        lambda request, workspace: Refused(
+            workspace.root_text, (Reason("binding-would-change", "no"),)
+        ),
         textual_rename,
     )
     monkeypatch.setitem(test_cases.REFACTORINGS, "rename", refusing)

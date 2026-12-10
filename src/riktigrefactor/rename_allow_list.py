@@ -7,16 +7,25 @@ since some classes do not exist in every supported version. rename.py narrows th
 import ast
 from collections.abc import Iterable
 
-from riktigrefactor.semantics import Occurrence, OccurrenceRole, ScopeKind, Symbol, SymbolKind
+from riktigrefactor.semantics import (
+    Occurrence,
+    OccurrenceRole,
+    ScopeKind,
+    Symbol,
+    SymbolKind,
+)
 
 _FOUND_BY_SCOPE_RULES = "The compiler resolves the name by its scope, so every place that spells it is known."
 
 SCOPES_WITH_RENAMEABLE_NAMES: dict[ScopeKind, str] = {
     ScopeKind.MODULE: "Also reached as an attribute of the module and by spelling; both are followed or refused.",
-    ScopeKind.FUNCTION: _FOUND_BY_SCOPE_RULES + " Parameters are also passed by keyword, which is traced or refused.",
-    ScopeKind.LAMBDA: _FOUND_BY_SCOPE_RULES + " Parameters are also passed by keyword, which is traced or refused.",
+    ScopeKind.FUNCTION: _FOUND_BY_SCOPE_RULES
+    + " Parameters are also passed by keyword, which is traced or refused.",
+    ScopeKind.LAMBDA: _FOUND_BY_SCOPE_RULES
+    + " Parameters are also passed by keyword, which is traced or refused.",
     ScopeKind.COMPREHENSION: _FOUND_BY_SCOPE_RULES,
-    ScopeKind.TYPE_PARAMETERS: _FOUND_BY_SCOPE_RULES + " Its `__name__` is a limitation.",
+    ScopeKind.TYPE_PARAMETERS: _FOUND_BY_SCOPE_RULES
+    + " Its `__name__` is a limitation.",
 }
 """A name bound in a class body is an attribute, found by spelling on any object. The other scopes bind no names."""
 
@@ -86,7 +95,9 @@ def is_renameable(symbol: Symbol) -> bool:
     return symbol.kind is SymbolKind.BINDING and scope in SCOPES_WITH_RENAMEABLE_NAMES
 
 
-def occurrence_that_is_not_allowed(occurrences: Iterable[Occurrence]) -> Occurrence | None:
+def occurrence_that_is_not_allowed(
+    occurrences: Iterable[Occurrence],
+) -> Occurrence | None:
     return next((o for o in occurrences if o.role not in ROLES_OF_A_RENAMED_NAME), None)
 
 
@@ -94,6 +105,9 @@ def syntax_not_understood_in(tree: ast.AST) -> ast.AST | None:
     """The first node that could spell a name, or open a scope, in a way the binding model does not know."""
     for node in ast.walk(tree):
         name = type(node).__name__
-        if name not in SYNTAX_THAT_SPELLS_NAMES and name not in SYNTAX_WITHOUT_NAMES_OF_ITS_OWN:
+        if (
+            name not in SYNTAX_THAT_SPELLS_NAMES
+            and name not in SYNTAX_WITHOUT_NAMES_OF_ITS_OWN
+        ):
             return node
     return None

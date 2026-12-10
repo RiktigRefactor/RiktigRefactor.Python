@@ -31,10 +31,15 @@ _NAMES = {"_probe_local": "locals", "_probe_cell": "locals", "_PROBE_GLOBAL": "g
 
 
 def _reached(value: object, depth: int = 0, seen: set[int] | None = None) -> str | None:
-    """"locals" when the value is or holds a frame, a traceback, a cell, or a mapping with the name of a local;
+    """ "locals" when the value is or holds a frame, a traceback, a cell, or a mapping with the name of a local;
     "globals" when it holds one with the name of a global only."""
     seen = set() if seen is None else seen
-    if id(value) in seen or depth > 3 or len(seen) > 5000 or isinstance(value, (str, bytes, int, float, type, types.ModuleType)):
+    if (
+        id(value) in seen
+        or depth > 3
+        or len(seen) > 5000
+        or isinstance(value, (str, bytes, int, float, type, types.ModuleType))
+    ):
         return None
     seen.add(id(value))
     if isinstance(value, (types.FrameType, types.TracebackType)):
@@ -56,7 +61,12 @@ def _reached(value: object, depth: int = 0, seen: set[int] | None = None) -> str
             parts = list(itertools.islice(value, 20))
     if type(value).__module__.lstrip("_") in _MODULES and not callable(value):
         parts += list(itertools.islice(getattr(value, "__dict__", {}).values(), 200))
-        slots = [slot for kind in type(value).__mro__ for slot in getattr(kind, "__slots__", ()) if isinstance(slot, str)]
+        slots = [
+            slot
+            for kind in type(value).__mro__
+            for slot in getattr(kind, "__slots__", ())
+            if isinstance(slot, str)
+        ]
         parts += [getattr(value, slot, None) for slot in slots]
     found = {_reached(part, depth + 1, seen) for part in parts} - {None}
     return "locals" if "locals" in found else next(iter(found), None)
@@ -77,6 +87,7 @@ def _probe(function: Callable[..., object]) -> str | None:
         raise ValueError(_probe_local)
     except ValueError as caught:
         error = caught
+
     async def coroutine() -> int:
         return _probe_local
 
@@ -87,13 +98,31 @@ def _probe(function: Callable[..., object]) -> str | None:
     next(started)
     waiting = coroutine()
     found = set()
-    for arguments in [(), (error,), (inner,), (started,), (waiting,), (asynchronous_generator(),), (0,), (1,), (None,)]:
+    for arguments in [
+        (),
+        (error,),
+        (inner,),
+        (started,),
+        (waiting,),
+        (asynchronous_generator(),),
+        (0,),
+        (1,),
+        (None,),
+    ]:
         for keywords in ({}, {"capture_locals": True}):
             for is_handling in (False, True):
                 try:
-                    with warnings.catch_warnings(), contextlib.redirect_stderr(None), contextlib.redirect_stdout(None):
+                    with (
+                        warnings.catch_warnings(),
+                        contextlib.redirect_stderr(None),
+                        contextlib.redirect_stdout(None),
+                    ):
                         warnings.simplefilter("ignore")
-                        result = _call_while_handling(error, function, arguments, keywords) if is_handling else function(*arguments, **keywords)
+                        result = (
+                            _call_while_handling(error, function, arguments, keywords)
+                            if is_handling
+                            else function(*arguments, **keywords)
+                        )
                 except BaseException:
                     continue
                 found.add(_reached(result))
@@ -102,7 +131,12 @@ def _probe(function: Callable[..., object]) -> str | None:
     return "locals" if "locals" in found else next(iter(found), None)
 
 
-def _call_while_handling(error: BaseException, function: Callable[..., object], arguments: tuple, keywords: dict) -> object:
+def _call_while_handling(
+    error: BaseException,
+    function: Callable[..., object],
+    arguments: tuple,
+    keywords: dict,
+) -> object:
     """Called in an except clause, where `sys.exc_info()` and the like give the exception that is handled."""
     try:
         raise error
@@ -138,7 +172,10 @@ def _members(module_name: str) -> Iterator[tuple[str, object]]:
         if isinstance(member, type):
             for attribute, value in list(vars(member).items()):
                 if isinstance(value, (classmethod, staticmethod)):
-                    yield f"{module_name}.{name}.{attribute}", getattr(member, attribute)
+                    yield (
+                        f"{module_name}.{name}.{attribute}",
+                        getattr(member, attribute),
+                    )
 
 
 def functions() -> dict[str, str]:
@@ -146,7 +183,10 @@ def functions() -> dict[str, str]:
     for module_name in _MODULES:
         for path, member in _members(module_name):
             name = path.rpartition(".")[2]
-            if name.lstrip("_").startswith(("settrace", "setprofile")) or name in ("settrace", "setprofile"):
+            if name.lstrip("_").startswith(("settrace", "setprofile")) or name in (
+                "settrace",
+                "setprofile",
+            ):
                 reached = _probe_setter(member)
             elif name.lstrip("_").startswith(_PREFIXES_OF_FUNCTIONS_NOT_CALLED):
                 continue
@@ -181,7 +221,16 @@ def attributes() -> dict[str, str]:
         fail()
     except ValueError as caught:
         error = caught
-    objects = [sys._getframe(), error.__traceback__, error, inner, generator(), coroutine(), asynchronous_generator(), inner.__code__]
+    objects = [
+        sys._getframe(),
+        error.__traceback__,
+        error,
+        inner,
+        generator(),
+        coroutine(),
+        asynchronous_generator(),
+        inner.__code__,
+    ]
     found = {}
     for value in objects:
         for name in dir(value):
@@ -198,7 +247,11 @@ def attributes() -> dict[str, str]:
 def _reached_directly(value: object) -> str | None:
     if isinstance(value, (types.FrameType, types.TracebackType)):
         return "locals"
-    if isinstance(value, tuple) and value and all(isinstance(item, types.CellType) for item in value):
+    if (
+        isinstance(value, tuple)
+        and value
+        and all(isinstance(item, types.CellType) for item in value)
+    ):
         return "locals"
     if isinstance(value, Mapping):
         names = {_NAMES[key] for key in value if isinstance(key, str) and key in _NAMES}
@@ -208,4 +261,10 @@ def _reached_directly(value: object) -> str | None:
 
 if __name__ == "__main__":
     gc.disable()
-    print(json.dumps({"attributes": attributes(), "functions": functions()}, indent=1, sort_keys=True))
+    print(
+        json.dumps(
+            {"attributes": attributes(), "functions": functions()},
+            indent=1,
+            sort_keys=True,
+        )
+    )

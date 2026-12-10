@@ -64,11 +64,18 @@ def python_files(root: Path) -> tuple[list[Path], dict[Path, Path]]:
     def visit(directory: Path, holder: Path | None) -> None:
         for entry in directory.iterdir():
             entry_holder = holder
-            if holder is None and (entry.name.startswith(".") or entry.name in _DIRECTORIES_READ_WHEN_CONNECTED):
+            if holder is None and (
+                entry.name.startswith(".")
+                or entry.name in _DIRECTORIES_READ_WHEN_CONNECTED
+            ):
                 entry_holder = entry
             if entry.is_dir():
                 is_environment = (entry / "pyvenv.cfg").exists()
-                if entry.name not in _DIRECTORIES_NEVER_READ and not is_environment and not is_link(entry):
+                if (
+                    entry.name not in _DIRECTORIES_NEVER_READ
+                    and not is_environment
+                    and not is_link(entry)
+                ):
                     visit(entry, entry_holder)
             elif entry.suffix in PYTHON_SUFFIXES:
                 if holder is None and not entry.name.startswith("."):
@@ -93,7 +100,11 @@ def directory_links(root: Path) -> list[tuple[str, str]]:
     pending = [root]
     while pending:
         for entry in pending.pop().iterdir():
-            if not entry.is_dir() or entry.name in _DIRECTORIES_NEVER_READ or (entry / "pyvenv.cfg").exists():
+            if (
+                not entry.is_dir()
+                or entry.name in _DIRECTORIES_NEVER_READ
+                or (entry / "pyvenv.cfg").exists()
+            ):
                 continue
             if not is_link(entry):
                 pending.append(entry)
@@ -115,7 +126,7 @@ def paths_through_links(path: str, links: list[tuple[str, str]]) -> tuple[str, .
         if target == "":
             paths.append(f"{link}/{path}")
         elif path.startswith(f"{target}/"):
-            paths.append(f"{link}{path[len(target):]}")
+            paths.append(f"{link}{path[len(target) :]}")
     return tuple(paths)
 
 
@@ -125,7 +136,11 @@ def files_without_suffix(root: Path) -> list[Path]:
     pending = [root]
     while pending:
         for entry in pending.pop().iterdir():
-            if entry.name.startswith(".") or entry.name in _DIRECTORIES_NEVER_READ | _DIRECTORIES_READ_WHEN_CONNECTED:
+            if (
+                entry.name.startswith(".")
+                or entry.name
+                in _DIRECTORIES_NEVER_READ | _DIRECTORIES_READ_WHEN_CONNECTED
+            ):
                 continue
             if entry.is_dir():
                 if not (entry / "pyvenv.cfg").exists() and not is_link(entry):
@@ -142,25 +157,63 @@ def files_that_change_the_import_path(root: Path) -> list[str]:
     """The paths of `.pth` files, which `site` reads, and of files that name PYTHONPATH, such as an environment file: either
     may put other directories on `sys.path`. Developer scripts are not read."""
     return sorted(
-        entry.relative_to(root).as_posix() for entry in files_under(root) if entry.suffix == ".pth" or (not _is_developer_script(entry) and _names_pythonpath(entry))
+        entry.relative_to(root).as_posix()
+        for entry in files_under(root)
+        if entry.suffix == ".pth"
+        or (not _is_developer_script(entry) and _names_pythonpath(entry))
     )
 
 
 def build_files(root: Path) -> list[str]:
     """The paths of the files that may name objects (see names_in_build_files.py)."""
-    return sorted(entry.relative_to(root).as_posix() for entry in files_under(root) if is_read_for_names(entry.name))
+    return sorted(
+        entry.relative_to(root).as_posix()
+        for entry in files_under(root)
+        if is_read_for_names(entry.name)
+    )
 
 
-_SUFFIXES_OF_FILES_READ_FOR_NAMES = {".ini", ".cfg", ".conf", ".json", ".yaml", ".yml", ".toml"}
-_NAMES_OF_DEVELOPER_SCRIPTS = {"Makefile", "makefile", "GNUmakefile", "Dockerfile", "Containerfile", "justfile", "Justfile", ".justfile"}
-_SUFFIXES_OF_DEVELOPER_SCRIPTS = {".mk", ".make", ".sh", ".bash", ".zsh", ".bat", ".cmd", ".ps1", ".just", ".dockerfile"}
+_SUFFIXES_OF_FILES_READ_FOR_NAMES = {
+    ".ini",
+    ".cfg",
+    ".conf",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".toml",
+}
+_NAMES_OF_DEVELOPER_SCRIPTS = {
+    "Makefile",
+    "makefile",
+    "GNUmakefile",
+    "Dockerfile",
+    "Containerfile",
+    "justfile",
+    "Justfile",
+    ".justfile",
+}
+_SUFFIXES_OF_DEVELOPER_SCRIPTS = {
+    ".mk",
+    ".make",
+    ".sh",
+    ".bash",
+    ".zsh",
+    ".bat",
+    ".cmd",
+    ".ps1",
+    ".just",
+    ".dockerfile",
+}
 
 
 def is_read_for_names(name: str) -> bool:
     """`entry_points.txt`, `pyproject.toml`, and files that may configure logging."""
     if name == "entry_points.txt":
         return True
-    return "." in name and name[name.rindex("."):].lower() in _SUFFIXES_OF_FILES_READ_FOR_NAMES
+    return (
+        "." in name
+        and name[name.rindex(".") :].lower() in _SUFFIXES_OF_FILES_READ_FOR_NAMES
+    )
 
 
 def _is_developer_script(path: Path) -> bool:
@@ -175,7 +228,12 @@ def files_under(root: Path) -> Iterator[Path]:
     while pending:
         for entry in pending.pop().iterdir():
             if entry.is_dir():
-                if not entry.name.startswith(".") and entry.name not in _DIRECTORIES_NEVER_READ and not (entry / "pyvenv.cfg").exists() and not is_link(entry):
+                if (
+                    not entry.name.startswith(".")
+                    and entry.name not in _DIRECTORIES_NEVER_READ
+                    and not (entry / "pyvenv.cfg").exists()
+                    and not is_link(entry)
+                ):
                     pending.append(entry)
             else:
                 yield entry
@@ -183,7 +241,10 @@ def files_under(root: Path) -> Iterator[Path]:
 
 def _names_pythonpath(path: Path) -> bool:
     try:
-        return path.stat().st_size <= _LARGEST_SCRIPT and b"PYTHONPATH" in path.read_bytes()
+        return (
+            path.stat().st_size <= _LARGEST_SCRIPT
+            and b"PYTHONPATH" in path.read_bytes()
+        )
     except OSError:
         return False
 
@@ -225,19 +286,37 @@ def imports_of(path: str, tree: ast.Module) -> ImportsOfFile:
     directory = tuple(path.split("/"))[:-1]
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            found.absolute |= {name for alias in node.names for name in _with_parents(alias.name)}
+            found.absolute |= {
+                name for alias in node.names for name in _with_parents(alias.name)
+            }
         elif isinstance(node, ast.ImportFrom) and node.level == 0:
-            found.absolute |= {*_with_parents(node.module), *(f"{node.module}.{alias.name}" for alias in node.names)}
+            found.absolute |= {
+                *_with_parents(node.module),
+                *(f"{node.module}.{alias.name}" for alias in node.names),
+            }
         elif isinstance(node, ast.ImportFrom) and node.level <= len(directory) + 1:
             base = directory[: len(directory) - (node.level - 1)]
             found.bases_of_relative.add(base)
             module = (*base, *(node.module.split(".") if node.module else ()))
-            found.relative |= {*(module[:length] for length in range(len(base), len(module) + 1)), *((*module, alias.name) for alias in node.names)}
-        elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+            found.relative |= {
+                *(module[:length] for length in range(len(base), len(module) + 1)),
+                *((*module, alias.name) for alias in node.names),
+            }
+        elif (
+            isinstance(node, ast.Call)
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+        ):
             function = getattr(node.func, "id", getattr(node.func, "attr", None))
-            if function in _FUNCTIONS_IMPORTING_BY_NAME and isinstance(node.args[0].value, str):
+            if function in _FUNCTIONS_IMPORTING_BY_NAME and isinstance(
+                node.args[0].value, str
+            ):
                 found.absolute |= _with_parents(node.args[0].value)
-        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and "." in node.value[1:-1]:
+        elif (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and "." in node.value[1:-1]
+        ):
             if all(part.isidentifier() for part in node.value.split(".")):
                 found.in_strings.add(node.value)
     return found
@@ -248,17 +327,23 @@ def _with_parents(name: str) -> set[str]:
     return {".".join(parts[:length]) for length in range(1, len(parts) + 1)}
 
 
-def connected_files(source: Mapping[str, ast.Module], held_back: Mapping[str, tuple[str, ast.Module]]) -> set[str]:
+def connected_files(
+    source: Mapping[str, ast.Module], held_back: Mapping[str, tuple[str, ast.Module]]
+) -> set[str]:
     """The files held back that source imports, or that import source, directly or through one another.
 
     A file that imports something which its own directory also holds, such as `build/lib/pkg/a.py` importing `pkg`,
     means that one: it is a copy of the program.
     """
     own_places = _places(held_back)
-    own_places |= {(*place[:-2], "*", place[-1]) for place in own_places if len(place) >= 2}
+    own_places |= {
+        (*place[:-2], "*", place[-1]) for place in own_places if len(place) >= 2
+    }
     candidates = {path: imports_of(path, tree) for path, (_, tree) in held_back.items()}
     connected: set[str] = set()
-    names = {name for path in source for name in names_the_path_may_be_imported_as(path)}
+    names = {
+        name for path in source for name in names_the_path_may_be_imported_as(path)
+    }
     places = {parts_of(path) for path in source}
     pending = [imports_of(path, tree) for path, tree in source.items()]
 
@@ -266,7 +351,8 @@ def connected_files(source: Mapping[str, ast.Module], held_back: Mapping[str, tu
         holder = tuple(held_back[path][0].split("/"))
         directory = tuple(path.split("/"))[:-1]
         return any(
-            (*directory[:length], top) in own_places or (*directory[:length], "*", top) in own_places
+            (*directory[:length], top) in own_places
+            or (*directory[:length], "*", top) in own_places
             for length in range(len(holder), len(directory) + 1)
         )
 
@@ -282,8 +368,17 @@ def connected_files(source: Mapping[str, ast.Module], held_back: Mapping[str, tu
         )
 
     while True:
-        wanted_names = {name for imports in pending for name in imports.absolute | imports.in_strings if name not in names}
-        wanted_names = {name for name in wanted_names if name.partition(".")[0] not in sys.stdlib_module_names}
+        wanted_names = {
+            name
+            for imports in pending
+            for name in imports.absolute | imports.in_strings
+            if name not in names
+        }
+        wanted_names = {
+            name
+            for name in wanted_names
+            if name.partition(".")[0] not in sys.stdlib_module_names
+        }
         wanted_places = {place for imports in pending for place in imports.relative}
         added = [
             path
@@ -307,7 +402,10 @@ def connected_files(source: Mapping[str, ast.Module], held_back: Mapping[str, tu
 def _places(paths: Iterable[str]) -> set[Parts]:
     """The files and the directories that hold them, without suffixes."""
     return {
-        parts[:length] for path in paths for parts in [tuple(without_suffix(path).split("/"))] for length in range(1, len(parts) + 1)
+        parts[:length]
+        for path in paths
+        for parts in [tuple(without_suffix(path).split("/"))]
+        for length in range(1, len(parts) + 1)
     }
 
 
@@ -325,14 +423,19 @@ def evidence_about_src(source: Mapping[str, ast.Module]) -> EvidenceAboutSrc:
     for path, tree in source.items():
         imports = imports_of(path, tree)
         if ("src",) in imports.bases_of_relative or any(
-            _names_a_place_in_src(name, places) for name in imports.absolute | imports.in_strings
+            _names_a_place_in_src(name, places)
+            for name in imports.absolute | imports.in_strings
         ):
             of_package = of_package or path
         directory = tuple(path.split("/"))[:-1]
         for name in imports.absolute:
             top = name.partition(".")[0]
             is_next_to_the_file = directory != ("src",) and (*directory, top) in places
-            if ("src", top) in places and (top,) not in places and not is_next_to_the_file:
+            if (
+                ("src", top) in places
+                and (top,) not in places
+                and not is_next_to_the_file
+            ):
                 if top not in sys.stdlib_module_names:
                     of_import_root = of_import_root or path
     return EvidenceAboutSrc(of_package, of_import_root)

@@ -35,7 +35,9 @@ def statement_fills_its_lines(file: SourceFile, statement: ast.stmt) -> bool:
     line_start = file.line_start_offset(file.position_of_offset(start).line)
     end = file.end_offset(statement)
     line_end = file.line_text_end_offset(file.position_of_offset(end).line)
-    return file.text[line_start:start].strip() == "" and is_trivia(file.text[end:line_end])
+    return file.text[line_start:start].strip() == "" and is_trivia(
+        file.text[end:line_end]
+    )
 
 
 def lines_with_endings(text: str) -> list[str]:
@@ -65,7 +67,8 @@ def is_fully_parenthesized(text: str) -> bool:
         tokens = [
             token
             for token in tokenize.generate_tokens(io.StringIO(text).readline)
-            if token.type not in (tokenize.NEWLINE, tokenize.NL, tokenize.ENDMARKER, tokenize.COMMENT)
+            if token.type
+            not in (tokenize.NEWLINE, tokenize.NL, tokenize.ENDMARKER, tokenize.COMMENT)
         ]
     except (tokenize.TokenError, SyntaxError):
         return False
@@ -86,7 +89,9 @@ def string_continuation_lines(text: str) -> set[int]:
     That includes the fields of an f-string or t-string, whose source text can become part of the string.
     """
     lines: set[int] = set()
-    starts = {getattr(tokenize, name, None) for name in ("FSTRING_START", "TSTRING_START")}
+    starts = {
+        getattr(tokenize, name, None) for name in ("FSTRING_START", "TSTRING_START")
+    }
     ends = {getattr(tokenize, name, None) for name in ("FSTRING_END", "TSTRING_END")}
     open_strings: list[int] = []
     try:
@@ -98,5 +103,7 @@ def string_continuation_lines(text: str) -> set[int]:
             elif token.type in ends:
                 lines.update(range(open_strings.pop() + 1, token.end[0] + 1))
     except (tokenize.TokenError, SyntaxError):
-        raise RefusalError(RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized.") from None
+        raise RefusalError(
+            RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized."
+        ) from None
     return lines

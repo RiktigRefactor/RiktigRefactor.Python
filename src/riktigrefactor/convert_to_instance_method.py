@@ -36,7 +36,14 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.rename_codes import OPEN_CLASS_WARNING
 from riktigrefactor.selection_pattern import check_selection_pattern
-from riktigrefactor.semantics import Occurrence, OccurrenceRole, ScopeKind, Symbol, SymbolKind, analyze_workspace
+from riktigrefactor.semantics import (
+    Occurrence,
+    OccurrenceRole,
+    ScopeKind,
+    Symbol,
+    SymbolKind,
+    analyze_workspace,
+)
 from riktigrefactor.source_statements import (
     lines_of_statement,
     newline_of,
@@ -46,7 +53,11 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor, required_name
+from riktigrefactor.refactoring_descriptor import (
+    AtCursor,
+    RefactoringDescriptor,
+    required_name,
+)
 
 
 class ConvertToInstanceMethodCodes:
@@ -73,7 +84,12 @@ _OPTIONAL_COMMA_BEFORE_CLOSING = re.compile(r"\s*(?:,\s*)?")
 _ENCODING_DECLARATION = re.compile(r"^[ \t\f]*#.*?coding[:=]")
 
 
-def _refuse(code: str, message: str, location: Location | None = None, suggestion: str | None = None) -> RefusalError:
+def _refuse(
+    code: str,
+    message: str,
+    location: Location | None = None,
+    suggestion: str | None = None,
+) -> RefusalError:
     return RefusalError(code, message, location, suggestion)
 
 
@@ -87,17 +103,23 @@ class _ReceiverCall:
 
 
 @returning_refusals
-def convert_to_instance_method(request: ConvertToInstanceMethodRequest, workspace: Workspace) -> Result:
+def convert_to_instance_method(
+    request: ConvertToInstanceMethodRequest, workspace: Workspace
+) -> Result:
     check_selection_pattern(request, workspace)
     file = workspace.file(request.file)
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
-    function, symbol = _module_function_at(context, file, file.offset_of_position(request.position))
+    function, symbol = _module_function_at(
+        context, file, file.offset_of_position(request.position)
+    )
     location = file.location_of_node(function)
     _check_receiver_is_first_parameter(function, request.receiver, location)
     _check_definition_behaves_the_same_in_a_class(file, function, location)
     calls = _calls_passing_self(context, file, function, symbol, location)
     class_node = calls[0].class_node
-    warnings = _check_class_is_closed(context, file, class_node, request.allow_open_class)
+    warnings = _check_class_is_closed(
+        context, file, class_node, request.allow_open_class
+    )
     if file.tree.body.index(function) > file.tree.body.index(class_node):
         raise _refuse(
             ConvertToInstanceMethodCodes.FUNCTION_DEFINED_AFTER_CLASS,
@@ -118,7 +140,9 @@ def convert_to_instance_method(request: ConvertToInstanceMethodRequest, workspac
     return Success(workspace.root_text, tuple(edits), tuple(warnings))
 
 
-def _module_function_at(context: AnalyzedWorkspace, file: SourceFile, offset: int) -> tuple[ast.FunctionDef, Symbol]:
+def _module_function_at(
+    context: AnalyzedWorkspace, file: SourceFile, offset: int
+) -> tuple[ast.FunctionDef, Symbol]:
     at_cursor = context.bindings.occurrences_at_cursor(file.path, offset)
     if not at_cursor:
         raise _refuse(RefusalCodes.NO_SYMBOL, "There is no name at the cursor.")
@@ -142,9 +166,13 @@ def _module_function_at(context: AnalyzedWorkspace, file: SourceFile, offset: in
     )
 
 
-def _check_receiver_is_first_parameter(function: ast.FunctionDef, receiver: str, location: Location) -> None:
+def _check_receiver_is_first_parameter(
+    function: ast.FunctionDef, receiver: str, location: Location
+) -> None:
     positional = [*function.args.posonlyargs, *function.args.args]
-    is_first = bool(positional) and positional[0].arg == unicodedata.normalize("NFKC", receiver)
+    is_first = bool(positional) and positional[0].arg == unicodedata.normalize(
+        "NFKC", receiver
+    )
     if not is_first or len(function.args.defaults) == len(positional):
         raise _refuse(
             ConvertToInstanceMethodCodes.RECEIVER_NOT_FIRST_PARAMETER,
@@ -154,10 +182,21 @@ def _check_receiver_is_first_parameter(function: ast.FunctionDef, receiver: str,
         )
 
 
-def _check_definition_behaves_the_same_in_a_class(file: SourceFile, function: ast.FunctionDef, location: Location) -> None:
+def _check_definition_behaves_the_same_in_a_class(
+    file: SourceFile, function: ast.FunctionDef, location: Location
+) -> None:
     arguments = function.args
-    all_arguments = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, arguments.vararg, arguments.kwarg]
-    defaults = [*arguments.defaults, *(d for d in arguments.kw_defaults if d is not None)]
+    all_arguments = [
+        *arguments.posonlyargs,
+        *arguments.args,
+        *arguments.kwonlyargs,
+        arguments.vararg,
+        arguments.kwarg,
+    ]
+    defaults = [
+        *arguments.defaults,
+        *(d for d in arguments.kw_defaults if d is not None),
+    ]
     if (
         function.decorator_list
         or getattr(function, "type_params", None)
@@ -172,7 +211,11 @@ def _check_definition_behaves_the_same_in_a_class(file: SourceFile, function: as
             location,
         )
     if not statement_fills_its_lines(file, function):
-        raise _refuse(RefusalCodes.INVALID_SELECTION, "The function does not fill its own lines.", location)
+        raise _refuse(
+            RefusalCodes.INVALID_SELECTION,
+            "The function does not fill its own lines.",
+            location,
+        )
     start, end = statement_start(file, function), file.end_offset(function)
     first_line = file.position_of_offset(start).line
     for token in tokenize.generate_tokens(io.StringIO(file.text[start:end]).readline):
@@ -182,10 +225,14 @@ def _check_definition_behaves_the_same_in_a_class(file: SourceFile, function: as
         is_private = name.startswith("__") and not name.endswith("__")
         if is_private or name in ("super", "__class__"):
             token_line, token_column = token.start
-            token_start = file.line_start_offset(first_line + token_line - 1) + token_column
+            token_start = (
+                file.line_start_offset(first_line + token_line - 1) + token_column
+            )
             why = "a private name, which the class would mangle"
             if not is_private:
-                why = "zero-argument super() and __class__ refer to the class in a method"
+                why = (
+                    "zero-argument super() and __class__ refer to the class in a method"
+                )
             raise _refuse(
                 ConvertToInstanceMethodCodes.DEFINITION_CHANGES_IN_CLASS,
                 f"The function uses {token.string}: {why}.",
@@ -194,11 +241,23 @@ def _check_definition_behaves_the_same_in_a_class(file: SourceFile, function: as
 
 
 def _calls_passing_self(
-    context: AnalyzedWorkspace, file: SourceFile, function: ast.FunctionDef, symbol: Symbol, location: Location
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    function: ast.FunctionDef,
+    symbol: Symbol,
+    location: Location,
 ) -> list[_ReceiverCall]:
-    references = {id(o): o for o in [*context.bindings.occurrences_of(symbol), *context.bindings.occurrences_with_origin(symbol)]}
+    references = {
+        id(o): o
+        for o in [
+            *context.bindings.occurrences_of(symbol),
+            *context.bindings.occurrences_with_origin(symbol),
+        ]
+    }
     calls = []
-    for occurrence in sorted(references.values(), key=lambda o: (o.file, o.start_offset)):
+    for occurrence in sorted(
+        references.values(), key=lambda o: (o.file, o.start_offset)
+    ):
         if occurrence.role is OccurrenceRole.DEFINITION and occurrence.node is function:
             continue
         calls.append(_receiver_call(context, file, function, occurrence))
@@ -220,20 +279,35 @@ def _calls_passing_self(
 
 
 def _receiver_call(
-    context: AnalyzedWorkspace, file: SourceFile, function: ast.FunctionDef, occurrence: Occurrence
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    function: ast.FunctionDef,
+    occurrence: Occurrence,
 ) -> _ReceiverCall:
     use_file = context.file(occurrence.file)
     where = use_file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
 
     def not_convertible(why: str) -> RefusalError:
-        return _refuse(ConvertToInstanceMethodCodes.CALL_NOT_CONVERTIBLE, f"This use of {function.name} {why}.", where)
+        return _refuse(
+            ConvertToInstanceMethodCodes.CALL_NOT_CONVERTIBLE,
+            f"This use of {function.name} {why}.",
+            where,
+        )
 
     call = context.parents.of(use_file, occurrence.node)
     is_call = isinstance(call, ast.Call) and call.func is occurrence.node
-    if occurrence.file != file.path or occurrence.role is not OccurrenceRole.READ or not is_call:
+    if (
+        occurrence.file != file.path
+        or occurrence.role is not OccurrenceRole.READ
+        or not is_call
+    ):
         raise not_convertible("is not a call in the file that defines it")
-    if any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):
-        raise not_convertible("unpacks arguments with * or **, so the receiver argument is not known")
+    if any(isinstance(a, ast.Starred) for a in call.args) or any(
+        k.arg is None for k in call.keywords
+    ):
+        raise not_convertible(
+            "unpacks arguments with * or **, so the receiver argument is not known"
+        )
     if not call.args or not isinstance(call.args[0], ast.Name):
         raise not_convertible("does not pass a name as its first positional argument")
     class_node = class_whose_self_is(context, file, call.args[0])
@@ -244,15 +318,25 @@ def _receiver_call(
             "argument might not be an instance of the class"
         )
     if not call_binds_without_error(function.args, call):
-        raise not_convertible("would raise TypeError, whose message names the function, which would now be a method")
+        raise not_convertible(
+            "would raise TypeError, whose message names the function, which would now be a method"
+        )
     node = context.parents.of(file, call)
     while node is not None:
         if isinstance(node, _STRING_WITH_SOURCE_TEXT_NODES):
-            raise not_convertible("is inside an f-string or template string, which can show its source text")
+            raise not_convertible(
+                "is inside an f-string or template string, which can show its source text"
+            )
         node = context.parents.of(file, node)
-    text_before_receiver = file.text[file.end_offset(call.func) : file.start_offset(call.args[0])]
-    if not _OPENING_PARENTHESIS.fullmatch(text_before_receiver) or not _receiver_is_followed_by_comma_or_closing(file, call):
-        raise not_convertible("has a comment or parentheses around its receiver argument")
+    text_before_receiver = file.text[
+        file.end_offset(call.func) : file.start_offset(call.args[0])
+    ]
+    if not _OPENING_PARENTHESIS.fullmatch(
+        text_before_receiver
+    ) or not _receiver_is_followed_by_comma_or_closing(file, call):
+        raise not_convertible(
+            "has a comment or parentheses around its receiver argument"
+        )
     return _ReceiverCall(call, class_node)
 
 
@@ -265,7 +349,9 @@ def _end_of_receiver_argument(file: SourceFile, call: ast.Call) -> int:
 
 
 def _receiver_is_followed_by_comma_or_closing(file: SourceFile, call: ast.Call) -> bool:
-    between = file.text[file.end_offset(call.args[0]) : _end_of_receiver_argument(file, call)]
+    between = file.text[
+        file.end_offset(call.args[0]) : _end_of_receiver_argument(file, call)
+    ]
     if len(call.args) > 1 or call.keywords:
         return _COMMA_BETWEEN_ARGUMENTS.fullmatch(between) is not None
     return _OPTIONAL_COMMA_BEFORE_CLOSING.fullmatch(between) is not None
@@ -278,25 +364,42 @@ def call_binds_without_error(arguments: ast.arguments, call: ast.Call) -> bool:
     if len(call.args) > len(positional) and arguments.vararg is None:
         return False
     filled = {a.arg for a in positional[: len(call.args)]}
-    other_names = {a.arg for a in positional[len(call.args) :]} | {a.arg for a in arguments.kwonlyargs}
+    other_names = {a.arg for a in positional[len(call.args) :]} | {
+        a.arg for a in arguments.kwonlyargs
+    }
     for keyword in call.keywords:
         if keyword.arg in positional_only_names and arguments.kwarg is not None:
             continue
-        if keyword.arg in other_names and keyword.arg not in positional_only_names and keyword.arg not in filled:
+        if (
+            keyword.arg in other_names
+            and keyword.arg not in positional_only_names
+            and keyword.arg not in filled
+        ):
             filled.add(keyword.arg)
-        elif arguments.kwarg is None or keyword.arg in filled or keyword.arg in positional_only_names:
+        elif (
+            arguments.kwarg is None
+            or keyword.arg in filled
+            or keyword.arg in positional_only_names
+        ):
             return False
     required_positional = positional[: len(positional) - len(arguments.defaults)]
-    required_keyword_only = [a for a, d in zip(arguments.kwonlyargs, arguments.kw_defaults) if d is None]
+    required_keyword_only = [
+        a for a, d in zip(arguments.kwonlyargs, arguments.kw_defaults) if d is None
+    ]
     return all(a.arg in filled for a in [*required_positional, *required_keyword_only])
 
 
 def _check_class_is_closed(
-    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef, allow_open_class: bool
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    class_node: ast.ClassDef,
+    allow_open_class: bool,
 ) -> list[RefactoringWarning]:
     location = file.location_of_node(class_node)
 
-    def not_closed(why: str, where: Location = location, suggestion: str | None = None) -> RefusalError:
+    def not_closed(
+        why: str, where: Location = location, suggestion: str | None = None
+    ) -> RefusalError:
         return _refuse(
             ConvertToInstanceMethodCodes.CLASS_NOT_CLOSED,
             f"{class_node.name} {why}, so self in its methods might not be an instance of it alone.",
@@ -308,7 +411,9 @@ def _check_class_is_closed(
     if why is not None:
         raise not_closed(why)
     warnings = []
-    for where in uses_of_class_other_than_calls(context, symbol_of_class(context, file, class_node)):
+    for where in uses_of_class_other_than_calls(
+        context, symbol_of_class(context, file, class_node)
+    ):
         message = "is used other than by calling it (such as a base class or a value)"
         if not allow_open_class:
             raise not_closed(
@@ -327,25 +432,44 @@ def _check_class_is_closed(
     return warnings
 
 
-def _check_method_name_is_free(context: AnalyzedWorkspace, name: str, location: Location) -> None:
+def _check_method_name_is_free(
+    context: AnalyzedWorkspace, name: str, location: Location
+) -> None:
     def taken(why: str, where: Location = location) -> RefusalError:
-        return _refuse(ConvertToInstanceMethodCodes.METHOD_NAME_TAKEN, f"{name} cannot be a new method: {why}.", where)
+        return _refuse(
+            ConvertToInstanceMethodCodes.METHOD_NAME_TAKEN,
+            f"{name} cannot be a new method: {why}.",
+            where,
+        )
 
     if name.startswith("__") and name.endswith("__"):
         raise taken("Python looks up dunder names by spelling")
     for module in context.bindings.modules.values():
         for scope in module.scopes:
             if scope.kind is ScopeKind.CLASS and name in scope.bound_names:
-                raise taken("a class body binds it", module.file.location_of_node(scope.node))
+                raise taken(
+                    "a class body binds it", module.file.location_of_node(scope.node)
+                )
     for occurrence in context.bindings.occurrences:
-        if occurrence.symbol.kind is SymbolKind.ATTRIBUTE and occurrence.symbol.name == name:
+        if (
+            occurrence.symbol.kind is SymbolKind.ATTRIBUTE
+            and occurrence.symbol.name == name
+        ):
             use_file = context.file(occurrence.file)
-            where = use_file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
-            raise taken("an attribute with the name is used, which a method would hide or be hidden by", where)
+            where = use_file.location_of_offsets(
+                occurrence.start_offset, occurrence.end_offset
+            )
+            raise taken(
+                "an attribute with the name is used, which a method would hide or be hidden by",
+                where,
+            )
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
             if isinstance(node, ast.MatchClass) and name in node.kwd_attrs:
-                raise taken("a class pattern matches an attribute with the name", file.location_of_node(node))
+                raise taken(
+                    "a class pattern matches an attribute with the name",
+                    file.location_of_node(node),
+                )
 
 
 def check_dynamic_access(context: AnalyzedWorkspace, symbol: Symbol, name: str) -> None:
@@ -358,14 +482,18 @@ def check_dynamic_access(context: AnalyzedWorkspace, symbol: Symbol, name: str) 
 
     for _, description, where in find_dynamic_access(context, [symbol]):
         raise possible(description, where)
-    for _, description, where in find_dynamic_attribute_access(context, {name, *_ATTRIBUTES_REACHING_CLASS_OR_FUNCTION}):
+    for _, description, where in find_dynamic_attribute_access(
+        context, {name, *_ATTRIBUTES_REACHING_CLASS_OR_FUNCTION}
+    ):
         raise possible(description, where)
     for occurrence in context.bindings.occurrences:
         origin = context.bindings.origin_of(occurrence.symbol)
         is_builtin = origin.kind is SymbolKind.BUILTIN or (
             origin.kind is SymbolKind.EXTERNAL and origin.module == "builtins"
         )
-        is_reaching_builtin = is_builtin and origin.name in _BUILTINS_REACHING_CLASS_OR_ATTRIBUTES
+        is_reaching_builtin = (
+            is_builtin and origin.name in _BUILTINS_REACHING_CLASS_OR_ATTRIBUTES
+        )
         is_reaching_attribute = (
             occurrence.role is OccurrenceRole.ATTRIBUTE_READ
             and occurrence.symbol.kind is SymbolKind.ATTRIBUTE
@@ -373,16 +501,24 @@ def check_dynamic_access(context: AnalyzedWorkspace, symbol: Symbol, name: str) 
         )
         if is_reaching_builtin or is_reaching_attribute:
             use_file = context.file(occurrence.file)
-            where = use_file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
-            raise possible(f"the use of {occurrence.source_name} in {occurrence.file}", where)
+            where = use_file.location_of_offsets(
+                occurrence.start_offset, occurrence.end_offset
+            )
+            raise possible(
+                f"the use of {occurrence.source_name} in {occurrence.file}", where
+            )
 
 
 def _start_including_comments_above(file: SourceFile, statement: ast.stmt) -> int:
     """The start of the statement's line, or of the comment lines right above it (not a shebang or coding line)."""
     line = file.position_of_offset(statement_start(file, statement)).line
     while line > 1:
-        previous = file.text[file.line_start_offset(line - 1) : file.line_start_offset(line)]
-        is_shebang_or_coding = line - 1 <= 2 and (previous.startswith("#!") or _ENCODING_DECLARATION.match(previous))
+        previous = file.text[
+            file.line_start_offset(line - 1) : file.line_start_offset(line)
+        ]
+        is_shebang_or_coding = line - 1 <= 2 and (
+            previous.startswith("#!") or _ENCODING_DECLARATION.match(previous)
+        )
         if not previous.startswith("#") or is_shebang_or_coding:
             break
         line -= 1
@@ -390,16 +526,23 @@ def _start_including_comments_above(file: SourceFile, statement: ast.stmt) -> in
 
 
 def _edits_moving_the_function(
-    workspace: Workspace, file: SourceFile, function: ast.FunctionDef, class_node: ast.ClassDef
+    workspace: Workspace,
+    file: SourceFile,
+    function: ast.FunctionDef,
+    class_node: ast.ClassDef,
 ) -> list[TextEdit]:
     newline = newline_of(file.text)
     start = _start_including_comments_above(file, function)
     end = lines_of_statement(file, function)[1]
     first_body_statement = class_node.body[0]
     body_start = statement_start(file, first_body_statement)
-    indentation = file.text[file.line_start_offset(file.position_of_offset(body_start).line) : body_start]
+    indentation = file.text[
+        file.line_start_offset(file.position_of_offset(body_start).line) : body_start
+    ]
     last_body_statement = class_node.body[-1]
-    if indentation.strip(" \t") or not statement_fills_its_lines(file, last_body_statement):
+    if indentation.strip(" \t") or not statement_fills_its_lines(
+        file, last_body_statement
+    ):
         raise _refuse(
             RefusalCodes.INVALID_SELECTION,
             f"The body of {class_node.name} does not start on its own line.",
@@ -408,7 +551,9 @@ def _edits_moving_the_function(
     untouchable = string_continuation_lines(file.text)
     first_line = file.position_of_offset(start).line
     lines = []
-    for number, line in enumerate(io.StringIO(file.text[start:end], newline=""), first_line):
+    for number, line in enumerate(
+        io.StringIO(file.text[start:end], newline=""), first_line
+    ):
         if number not in untouchable and line.strip(" \t\r\n\f"):
             line = indentation + line
         lines.append(line)
@@ -428,15 +573,27 @@ def _edits_moving_the_function(
     ]
 
 
-def _edit_of_call(workspace: Workspace, file: SourceFile, receiver_call: _ReceiverCall) -> TextEdit:
+def _edit_of_call(
+    workspace: Workspace, file: SourceFile, receiver_call: _ReceiverCall
+) -> TextEdit:
     call = receiver_call.call
-    receiver_text = file.text[file.start_offset(receiver_call.receiver) : file.end_offset(receiver_call.receiver)]
+    receiver_text = file.text[
+        file.start_offset(receiver_call.receiver) : file.end_offset(
+            receiver_call.receiver
+        )
+    ]
     function_text = file.text[file.start_offset(call.func) : file.end_offset(call.func)]
-    function_end, receiver_start = file.end_offset(call.func), file.start_offset(receiver_call.receiver)
+    function_end, receiver_start = (
+        file.end_offset(call.func),
+        file.start_offset(receiver_call.receiver),
+    )
     opening = file.text[function_end:receiver_start]
     start = file.start_offset(call.func)
     return workspace.edit(
-        file.path, start, _end_of_receiver_argument(file, call), f"{receiver_text}.{function_text}{opening}"
+        file.path,
+        start,
+        _end_of_receiver_argument(file, call),
+        f"{receiver_text}.{function_text}{opening}",
     )
 
 
@@ -449,20 +606,30 @@ def _verify_new_tree(
 ) -> None:
     """The new tree is the old one with the def moved to the end of the class and each call made a method call."""
     expected = copy.deepcopy(file.tree)
-    copy_of = {id(original): copied for original, copied in zip(ast.walk(file.tree), ast.walk(expected))}
+    copy_of = {
+        id(original): copied
+        for original, copied in zip(ast.walk(file.tree), ast.walk(expected))
+    }
     moved = copy_of[id(function)]
     expected.body.remove(moved)
     copy_of[id(class_node)].body.append(moved)
     for receiver_call in calls:
         copied_call = copy_of[id(receiver_call.call)]
-        copied_call.func = ast.Attribute(value=copied_call.args[0], attr=function.name, ctx=ast.Load())
+        copied_call.func = ast.Attribute(
+            value=copied_call.args[0], attr=function.name, ctx=ast.Load()
+        )
         copied_call.args = copied_call.args[1:]
     if ast.dump(expected) != ast.dump(new_file.tree):
-        raise _refuse(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The converted program is not the expected one.")
+        raise _refuse(
+            RefusalCodes.INTERNAL_VERIFICATION_FAILED,
+            "The converted program is not the expected one.",
+        )
 
 
 def _add_convert_options(command: argparse.ArgumentParser) -> None:
-    command.add_argument("--receiver", required=True, help="the parameter that becomes the receiver")
+    command.add_argument(
+        "--receiver", required=True, help="the parameter that becomes the receiver"
+    )
     command.add_argument(
         "--allow-open-class",
         action="store_true",
@@ -484,7 +651,13 @@ DESCRIPTOR = RefactoringDescriptor(
         location.selection_pattern,
     ),
     add_command_line_options=_add_convert_options,
-    request_from_command_line=lambda location, arguments: ConvertToInstanceMethodRequest(
-        location.file, location.start, arguments.receiver, arguments.allow_open_class, location.selection_pattern
+    request_from_command_line=lambda location, arguments: (
+        ConvertToInstanceMethodRequest(
+            location.file,
+            location.start,
+            arguments.receiver,
+            arguments.allow_open_class,
+            location.selection_pattern,
+        )
     ),
 )

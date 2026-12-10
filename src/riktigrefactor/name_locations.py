@@ -12,7 +12,9 @@ from riktigrefactor.workspace import SourceFile
 IDENTIFIER = r"[^\W\d]\w*"
 _WHITESPACE_OR_CONTINUATION = r"(?:[ \t\f]|\\\r\n|\\\r|\\\n)+"
 _DEFINITION = {
-    "def": re.compile(rf"(?:async{_WHITESPACE_OR_CONTINUATION})?def{_WHITESPACE_OR_CONTINUATION}({IDENTIFIER})"),
+    "def": re.compile(
+        rf"(?:async{_WHITESPACE_OR_CONTINUATION})?def{_WHITESPACE_OR_CONTINUATION}({IDENTIFIER})"
+    ),
     "class": re.compile(rf"class{_WHITESPACE_OR_CONTINUATION}({IDENTIFIER})"),
 }
 _IDENTIFIER_OR_COMMENT = re.compile(rf"#[^\r\n]*|({IDENTIFIER})")
@@ -39,7 +41,9 @@ def normalized(spelling: str) -> str:
 def _checked(file: SourceFile, start: int, end: int, expected_name: str) -> Span:
     spelling = file.text[start:end]
     if normalized(spelling) != expected_name:
-        raise NameNotFoundInSource(f"{file.path}: expected {expected_name} at offset {start}, found {spelling}")
+        raise NameNotFoundInSource(
+            f"{file.path}: expected {expected_name} at offset {start}, found {spelling}"
+        )
     return start, end, spelling
 
 
@@ -54,14 +58,20 @@ def identifier_before(file: SourceFile, end_offset: int, expected_name: str) -> 
     window_start = max(0, end_offset - _MAXIMUM_IDENTIFIER_LENGTH_TO_SCAN_BACK)
     match = _IDENTIFIER_AT_END.search(file.text[window_start:end_offset])
     if match is None:
-        raise NameNotFoundInSource(f"{file.path}: no identifier ends at offset {end_offset}")
+        raise NameNotFoundInSource(
+            f"{file.path}: no identifier ends at offset {end_offset}"
+        )
     return _checked(file, window_start + match.start(), end_offset, expected_name)
 
 
-def definition_name(file: SourceFile, node_start_offset: int, keyword: str, expected_name: str) -> Span:
+def definition_name(
+    file: SourceFile, node_start_offset: int, keyword: str, expected_name: str
+) -> Span:
     match = _DEFINITION[keyword].match(file.text, node_start_offset)
     if match is None:
-        raise NameNotFoundInSource(f"{file.path}: no {keyword} statement at offset {node_start_offset}")
+        raise NameNotFoundInSource(
+            f"{file.path}: no {keyword} statement at offset {node_start_offset}"
+        )
     return _checked(file, match.start(1), match.end(1), expected_name)
 
 
@@ -74,24 +84,37 @@ def identifiers_in(file: SourceFile, start_offset: int, end_offset: int) -> list
     return spans
 
 
-def declared_names(file: SourceFile, statement_start: int, statement_end: int, names: list[str]) -> list[Span]:
+def declared_names(
+    file: SourceFile, statement_start: int, statement_end: int, names: list[str]
+) -> list[Span]:
     """The names of a `global` or `nonlocal` statement, in order."""
     words = identifiers_in(file, statement_start, statement_end)[1:]
     if len(words) != len(names):
-        raise NameNotFoundInSource(f"{file.path}: cannot match the names of the statement at offset {statement_start}")
-    return [_checked(file, start, end, name) for (start, end, _), name in zip(words, names, strict=True)]
+        raise NameNotFoundInSource(
+            f"{file.path}: cannot match the names of the statement at offset {statement_start}"
+        )
+    return [
+        _checked(file, start, end, name)
+        for (start, end, _), name in zip(words, names, strict=True)
+    ]
 
 
-def import_alias_names(file: SourceFile, alias_start: int, alias_end: int, name: str, as_name: str | None):
+def import_alias_names(
+    file: SourceFile, alias_start: int, alias_end: int, name: str, as_name: str | None
+):
     """Returns (span of the first part of the imported name, span of the name after `as` or None)."""
     words = identifiers_in(file, alias_start, alias_end)
     if not words:
-        raise NameNotFoundInSource(f"{file.path}: empty import alias at offset {alias_start}")
+        raise NameNotFoundInSource(
+            f"{file.path}: empty import alias at offset {alias_start}"
+        )
     first = words[0]
     if as_name is None:
         return first, None
     if len(words) < 3 or words[-2][2] != "as":
-        raise NameNotFoundInSource(f"{file.path}: cannot find the name after as at offset {alias_start}")
+        raise NameNotFoundInSource(
+            f"{file.path}: cannot find the name after as at offset {alias_start}"
+        )
     last = words[-1]
     return first, _checked(file, last[0], last[1], as_name)
 
@@ -99,21 +122,29 @@ def import_alias_names(file: SourceFile, alias_start: int, alias_end: int, name:
 def except_handler_name(file: SourceFile, type_end_offset: int, name: str) -> Span:
     match = _EXCEPT_AS_NAME.match(file.text, type_end_offset)
     if match is None:
-        raise NameNotFoundInSource(f"{file.path}: cannot find the name after as at offset {type_end_offset}")
+        raise NameNotFoundInSource(
+            f"{file.path}: cannot find the name after as at offset {type_end_offset}"
+        )
     return _checked(file, match.start(1), match.end(1), name)
 
 
 def type_parameter_name(file: SourceFile, node_start_offset: int, name: str) -> Span:
     match = _IDENTIFIER_AFTER_STARS.match(file.text, node_start_offset)
     if match is None:
-        raise NameNotFoundInSource(f"{file.path}: no type parameter at offset {node_start_offset}")
+        raise NameNotFoundInSource(
+            f"{file.path}: no type parameter at offset {node_start_offset}"
+        )
     return _checked(file, match.start(1), match.end(1), name)
 
 
-def mapping_pattern_rest(file: SourceFile, pattern_start: int, pattern_end: int, name: str) -> Span:
+def mapping_pattern_rest(
+    file: SourceFile, pattern_start: int, pattern_end: int, name: str
+) -> Span:
     last = None
     for last in _MAPPING_REST.finditer(file.text, pattern_start, pattern_end):
         pass
     if last is None:
-        raise NameNotFoundInSource(f"{file.path}: no ** rest in the pattern at offset {pattern_start}")
+        raise NameNotFoundInSource(
+            f"{file.path}: no ** rest in the pattern at offset {pattern_start}"
+        )
     return _checked(file, last.start(1), last.end(1), name)

@@ -12,7 +12,13 @@ from riktigrefactor.local_variables import (
     edit_removing_statement,
     local_variable_at,
 )
-from riktigrefactor.protocol import InlineVariableRequest, RefusalError, Result, Success, returning_refusals
+from riktigrefactor.protocol import (
+    InlineVariableRequest,
+    RefusalError,
+    Result,
+    Success,
+    returning_refusals,
+)
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import Occurrence, OccurrenceRole
 from riktigrefactor.source_statements import is_fully_parenthesized
@@ -40,20 +46,28 @@ def inline_variable(request: InlineVariableRequest, workspace: Workspace) -> Res
     code = InlineVariableCodes.NOT_ASSIGNED_ONCE
     variable = local_variable_at(workspace, request.file, request.position, code)
     statement, assigned, uses = _only_assignment_and_uses(variable)
-    replaces_a_whole_value = _is_only_use_evaluated_first_in_next_statement(variable, statement, uses)
+    replaces_a_whole_value = _is_only_use_evaluated_first_in_next_statement(
+        variable, statement, uses
+    )
     if not replaces_a_whole_value:
         _check_value(variable, statement.value, assigned, uses)
     _check_uses_follow_the_assignment(variable, statement, uses)
     edits = [edit_removing_statement(variable, statement, code)]
     for use in uses:
-        replacement = _value_text_for(variable, statement.value, use, replaces_a_whole_value)
-        edits.append(workspace.edit(use.file, use.start_offset, use.end_offset, replacement))
+        replacement = _value_text_for(
+            variable, statement.value, use, replaces_a_whole_value
+        )
+        edits.append(
+            workspace.edit(use.file, use.start_offset, use.end_offset, replacement)
+        )
     edits.sort(key=lambda edit: (edit.start.line, edit.start.column))
     verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     return Success(workspace.root_text, tuple(edits))
 
 
-def _only_assignment_and_uses(variable: LocalVariableAtCursor) -> tuple[ast.Assign, Occurrence, list[Occurrence]]:
+def _only_assignment_and_uses(
+    variable: LocalVariableAtCursor,
+) -> tuple[ast.Assign, Occurrence, list[Occurrence]]:
     writes: list[Occurrence] = []
     uses: list[Occurrence] = []
     for occurrence in variable.all_occurrences():
@@ -83,7 +97,9 @@ def _is_only_use_evaluated_first_in_next_statement(
         if isinstance(next_statement, ast.Return):
             return next_statement.value is uses[0].node
         if isinstance(next_statement, ast.Assign):
-            targets_are_plain_names = all(isinstance(target, ast.Name) for target in next_statement.targets)
+            targets_are_plain_names = all(
+                isinstance(target, ast.Name) for target in next_statement.targets
+            )
             return targets_are_plain_names and next_statement.value is uses[0].node
     return False
 
@@ -92,21 +108,34 @@ def _is_constant(value: ast.expr) -> bool:
     if isinstance(value, ast.Tuple):
         return all(_is_constant(element) for element in value.elts)
     if isinstance(value, ast.UnaryOp) and isinstance(value.op, (ast.UAdd, ast.USub)):
-        return isinstance(value.operand, ast.Constant) and type(value.operand.value) in (int, float, complex)
+        return isinstance(value.operand, ast.Constant) and type(
+            value.operand.value
+        ) in (int, float, complex)
     return isinstance(value, ast.Constant)
 
 
 def _check_value(
-    variable: LocalVariableAtCursor, value: ast.expr, assigned: Occurrence, uses: list[Occurrence]
+    variable: LocalVariableAtCursor,
+    value: ast.expr,
+    assigned: Occurrence,
+    uses: list[Occurrence],
 ) -> None:
     """A constant is the same wherever it is written; so is a parameter that is never rebound, in the same scope."""
     if _is_constant(value):
         return
     if isinstance(value, ast.Name):
         bindings = variable.context.bindings
-        symbol = bindings.module_of_file(variable.file.path).occurrences_of_node(value)[0].symbol
-        roles = [occurrence.role for occurrence in bindings.binding_occurrences_of(symbol)]
-        is_deleted = any(o.role is OccurrenceRole.DELETE for o in bindings.occurrences_of(symbol))
+        symbol = (
+            bindings.module_of_file(variable.file.path)
+            .occurrences_of_node(value)[0]
+            .symbol
+        )
+        roles = [
+            occurrence.role for occurrence in bindings.binding_occurrences_of(symbol)
+        ]
+        is_deleted = any(
+            o.role is OccurrenceRole.DELETE for o in bindings.occurrences_of(symbol)
+        )
         if roles == [OccurrenceRole.PARAMETER] and not is_deleted:
             if all(use.scope is assigned.scope for use in uses):
                 return
@@ -138,24 +167,43 @@ def _check_uses_follow_the_assignment(
         while node is not None:
             if isinstance(node, _STRING_WITH_SOURCE_TEXT_NODES):
                 raise RefusalError(
-                    InlineVariableCodes.USE_NOT_INLINABLE, "The use is inside an f-string or template string.", location
+                    InlineVariableCodes.USE_NOT_INLINABLE,
+                    "The use is inside an f-string or template string.",
+                    location,
                 )
             node = variable.context.parents.of(file, node)
 
 
 def _value_text_for(
-    variable: LocalVariableAtCursor, value: ast.expr, use: Occurrence, replaces_a_whole_value: bool
+    variable: LocalVariableAtCursor,
+    value: ast.expr,
+    use: Occurrence,
+    replaces_a_whole_value: bool,
 ) -> str:
     file = variable.file
     text = file.text[file.start_offset(value) : file.end_offset(value)]
     is_atom = isinstance(value, (ast.Name, ast.Constant))
-    is_number = isinstance(value, ast.Constant) and type(value.value) in (int, float, complex)
-    is_attribute_base = isinstance(variable.context.parents.of(file, use.node), ast.Attribute)
+    is_number = isinstance(value, ast.Constant) and type(value.value) in (
+        int,
+        float,
+        complex,
+    )
+    is_attribute_base = isinstance(
+        variable.context.parents.of(file, use.node), ast.Attribute
+    )
     spans_lines = "\n" in text or "\r" in text
-    needs_parentheses_even_as_a_whole_value = isinstance(value, (ast.NamedExpr, ast.Yield, ast.YieldFrom))
-    if replaces_a_whole_value and not spans_lines and not needs_parentheses_even_as_a_whole_value:
+    needs_parentheses_even_as_a_whole_value = isinstance(
+        value, (ast.NamedExpr, ast.Yield, ast.YieldFrom)
+    )
+    if (
+        replaces_a_whole_value
+        and not spans_lines
+        and not needs_parentheses_even_as_a_whole_value
+    ):
         return text
-    if (is_atom and not spans_lines and not (is_number and is_attribute_base)) or is_fully_parenthesized(text):
+    if (
+        is_atom and not spans_lines and not (is_number and is_attribute_base)
+    ) or is_fully_parenthesized(text):
         return text
     return f"({text})"
 

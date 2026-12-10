@@ -28,7 +28,10 @@ def analyze_source(text: str) -> WorkspaceBindings:
 
 
 def occurrences_named(
-    bindings: WorkspaceBindings, name: str, role: OccurrenceRole | None = None, path: str = "main.py"
+    bindings: WorkspaceBindings,
+    name: str,
+    role: OccurrenceRole | None = None,
+    path: str = "main.py",
 ) -> list[Occurrence]:
     return [
         o
@@ -38,12 +41,22 @@ def occurrences_named(
 
 
 def occurrence(
-    bindings: WorkspaceBindings, name: str, nth: int = 0, role: OccurrenceRole | None = None, path: str = "main.py"
+    bindings: WorkspaceBindings,
+    name: str,
+    nth: int = 0,
+    role: OccurrenceRole | None = None,
+    path: str = "main.py",
 ) -> Occurrence:
     return occurrences_named(bindings, name, role, path)[nth]
 
 
-def symbol_of(bindings: WorkspaceBindings, name: str, nth: int = 0, role=None, path: str = "main.py") -> Symbol:
+def symbol_of(
+    bindings: WorkspaceBindings,
+    name: str,
+    nth: int = 0,
+    role=None,
+    path: str = "main.py",
+) -> Symbol:
     return occurrence(bindings, name, nth, role, path).symbol
 
 
@@ -52,4 +65,9 @@ def scope_kinds(symbol: Symbol) -> tuple[str, ...]:
 
 
 def is_module_global(symbol: Symbol, name: str, module: str = "main") -> bool:
-    return symbol.kind is SymbolKind.BINDING and symbol.scope == () and symbol.name == name and symbol.module == module
+    return (
+        symbol.kind is SymbolKind.BINDING
+        and symbol.scope == ()
+        and symbol.name == name
+        and symbol.module == module
+    )

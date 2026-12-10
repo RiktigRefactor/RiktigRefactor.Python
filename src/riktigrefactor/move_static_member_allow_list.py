@@ -11,9 +11,11 @@ _A_VALUE = "The value does not depend on where or when it is evaluated, and eval
 ATTRIBUTE_VALUE_NODES: dict[str, str] = {
     "Constant": _A_VALUE,
     "Tuple": _A_VALUE,
-    "List": _A_VALUE + " It is one object, as before; where the module may run twice, it is refused.",
+    "List": _A_VALUE
+    + " It is one object, as before; where the module may run twice, it is refused.",
     "Set": _A_VALUE + " Only of constants and tuples, which can be hashed.",
-    "Dict": _A_VALUE + " Only with keys that are constants and tuples, which can be hashed.",
+    "Dict": _A_VALUE
+    + " Only with keys that are constants and tuples, which can be hashed.",
     "UnaryOp": "Only the sign of a number.",
     "UAdd": "Only the sign of a number.",
     "USub": "Only the sign of a number.",
@@ -53,7 +55,8 @@ STATIC_METHOD_NODES: dict[str, str] = {
         ),
         (
             "Import ImportFrom alias",
-            _SAME_STEPS + " A relative import is refused where the target is in another module.",
+            _SAME_STEPS
+            + " A relative import is refused where the target is in another module.",
         ),
     )
     for name in names.split()
@@ -84,29 +87,56 @@ def unsupported_value(value: ast.expr) -> ast.AST | None:
     if isinstance(value, ast.UnaryOp):
         return None if _is_signed_number(value) else value
     if isinstance(value, (ast.Tuple, ast.List)):
-        return next((bad for element in value.elts if (bad := unsupported_value(element)) is not None), None)
+        return next(
+            (
+                bad
+                for element in value.elts
+                if (bad := unsupported_value(element)) is not None
+            ),
+            None,
+        )
     if isinstance(value, ast.Set):
-        return next((element for element in value.elts if not _is_hashable(element)), None)
+        return next(
+            (element for element in value.elts if not _is_hashable(element)), None
+        )
     if isinstance(value, ast.Dict):
         if any(key is None or not _is_hashable(key) for key in value.keys):
             return value
-        return next((bad for element in value.values if (bad := unsupported_value(element)) is not None), None)
+        return next(
+            (
+                bad
+                for element in value.values
+                if (bad := unsupported_value(element)) is not None
+            ),
+            None,
+        )
     return value
 
 
 def _is_signed_number(value: ast.UnaryOp) -> bool:
-    is_number = isinstance(value.operand, ast.Constant) and type(value.operand.value) in (int, float, complex)
+    is_number = isinstance(value.operand, ast.Constant) and type(
+        value.operand.value
+    ) in (int, float, complex)
     return is_number and isinstance(value.op, (ast.USub, ast.UAdd))
 
 
 def _is_hashable(value: ast.expr) -> bool:
     if isinstance(value, ast.Tuple):
         return all(_is_hashable(element) for element in value.elts)
-    return isinstance(value, ast.Constant) or (isinstance(value, ast.UnaryOp) and _is_signed_number(value))
+    return isinstance(value, ast.Constant) or (
+        isinstance(value, ast.UnaryOp) and _is_signed_number(value)
+    )
 
 
 def unsupported_syntax_in_method(method: ast.AST) -> ast.AST | None:
-    return next((node for node in ast.walk(method) if type(node).__name__ not in STATIC_METHOD_NODES), None)
+    return next(
+        (
+            node
+            for node in ast.walk(method)
+            if type(node).__name__ not in STATIC_METHOD_NODES
+        ),
+        None,
+    )
 
 
 def unsupported_class_body_statement(class_node: ast.ClassDef) -> ast.stmt | None:

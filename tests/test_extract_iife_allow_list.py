@@ -23,12 +23,16 @@ from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_cl
 def refusal_code(source):
     text, selection = strip_markers(source)
     workspace = Workspace.from_texts("/project", {"main.py": text})
-    result = extract_iife(ExtractIifeRequest("main.py", selection.start, selection.end), workspace)
+    result = extract_iife(
+        ExtractIifeRequest("main.py", selection.start, selection.end), workspace
+    )
     assert isinstance(result, Refused), result
     return result.reasons[0].code
 
 
-@pytest.mark.skipif(sys.version_info < (3, 14), reason="lists the nodes of Python 3.14 and later")
+@pytest.mark.skipif(
+    sys.version_info < (3, 14), reason="lists the nodes of Python 3.14 and later"
+)
 def test_the_nodes_that_no_selection_may_contain():
     """
     Expression
@@ -71,7 +75,9 @@ def test_a_position_that_a_later_python_adds_is_refused():
 
     name = ast.Name("a", ast.Load())
     tree = ast.Module([NewStatement(condition=name)], [])
-    assert unsupported_position_around(parent_map(tree), name) == "NewStatement.condition"
+    assert (
+        unsupported_position_around(parent_map(tree), name) == "NewStatement.condition"
+    )
 
 
 def test_every_node_class_is_refused_unless_it_is_on_the_list():
@@ -80,6 +86,11 @@ def test_every_node_class_is_refused_unless_it_is_on_the_list():
         assert is_allowed == (node_class.__name__ in SELECTED_NODES), node_class
 
 
-@pytest.mark.skipif(sys.version_info < (3, 15), reason="lazy imports are new in Python 3.15")
+@pytest.mark.skipif(
+    sys.version_info < (3, 15), reason="lazy imports are new in Python 3.15"
+)
 def test_a_lazy_import_is_refused():
-    assert refusal_code("lazy import json  # [lazy import json]\n") == "declaration-escapes"
+    assert (
+        refusal_code("lazy import json  # [lazy import json]\n")
+        == "declaration-escapes"
+    )

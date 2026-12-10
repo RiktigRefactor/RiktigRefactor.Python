@@ -42,11 +42,21 @@ from riktigrefactor.protocol import (
     returning_refusals,
 )
 from riktigrefactor.selection_pattern import check_selection_pattern
-from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind, analyze_workspace
-from riktigrefactor.source_statements import lines_of_statement, parent_map, statement_fills_its_lines
+from riktigrefactor.semantics import (
+    OccurrenceRole,
+    Symbol,
+    SymbolKind,
+    analyze_workspace,
+)
+from riktigrefactor.source_statements import (
+    lines_of_statement,
+    parent_map,
+    statement_fills_its_lines,
+)
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
+
 
 class RemoveUnusedImportCodes:
     """The refusal codes of Remove unused import (see refusal-codes.md)."""
@@ -63,9 +73,13 @@ ImportStatement = ast.Import | ast.ImportFrom
 
 
 @returning_refusals
-def remove_unused_import(request: RemoveUnusedImportRequest, workspace: Workspace) -> Result:
+def remove_unused_import(
+    request: RemoveUnusedImportRequest, workspace: Workspace
+) -> Result:
     check_selection_pattern(request, workspace)
-    workspace = _without_excluded_files(workspace, workspace.file(request.file).path, request.excluded_paths)
+    workspace = _without_excluded_files(
+        workspace, workspace.file(request.file).path, request.excluded_paths
+    )
     file = workspace.file(request.file)
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
     found = _import_at(context, file, file.offset_of_position(request.position))
@@ -75,7 +89,9 @@ def remove_unused_import(request: RemoveUnusedImportRequest, workspace: Workspac
         _check_not_importing_is_unobservable(context, file, found)
     edit, removes_the_block = _edit_removing_alias(workspace, file, found)
     new_workspace = verify_edits(workspace, (edit,), edited_regions_are_rewritten=True)
-    _verify_only_the_alias_is_gone(file, new_workspace.file(file.path), found, removes_the_block)
+    _verify_only_the_alias_is_gone(
+        file, new_workspace.file(file.path), found, removes_the_block
+    )
     return Success(workspace.root_text, (edit,))
 
 
@@ -100,28 +116,46 @@ class _FoundImport:
     """The statement directly in the module that holds the import statement, or is it."""
 
 
-def _without_excluded_files(workspace: Workspace, target_path: str, excluded_paths: tuple[str, ...]) -> Workspace:
+def _without_excluded_files(
+    workspace: Workspace, target_path: str, excluded_paths: tuple[str, ...]
+) -> Workspace:
     """The caller asserts that the excluded files are separate programs, which this import cannot affect.
 
     An excluded file that imports a workspace module would be part of the same program, so it is refused.
     """
     if not excluded_paths:
         return workspace
-    prefixes = [workspace.relative_path(path.replace("\\", "/")).rstrip("/") for path in excluded_paths]
+    prefixes = [
+        workspace.relative_path(path.replace("\\", "/")).rstrip("/")
+        for path in excluded_paths
+    ]
 
     def is_excluded(path: str) -> bool:
-        return any(prefix in ("", ".") or path == prefix or path.startswith(f"{prefix}/") for prefix in prefixes)
+        return any(
+            prefix in ("", ".") or path == prefix or path.startswith(f"{prefix}/")
+            for prefix in prefixes
+        )
 
     if is_excluded(target_path):
-        raise RefusalError(RefusalCodes.INVALID_SELECTION, f"{target_path} is one of the excluded files.")
-    kept = Workspace(workspace.root, [file for path, file in workspace.files.items() if not is_excluded(path)], workspace.src_is_package, workspace.scripts)
+        raise RefusalError(
+            RefusalCodes.INVALID_SELECTION,
+            f"{target_path} is one of the excluded files.",
+        )
+    kept = Workspace(
+        workspace.root,
+        [file for path, file in workspace.files.items() if not is_excluded(path)],
+        workspace.src_is_package,
+        workspace.scripts,
+    )
     for path, file in workspace.files.items():
         if is_excluded(path):
             _check_imports_no_workspace_module(kept, file)
     return kept
 
 
-def _check_imports_no_workspace_module(workspace: Workspace, excluded_file: SourceFile) -> None:
+def _check_imports_no_workspace_module(
+    workspace: Workspace, excluded_file: SourceFile
+) -> None:
     for node in ast.walk(excluded_file.tree):
         imported: list[str] = []
         if isinstance(node, ast.Import):
@@ -141,11 +175,16 @@ def _check_imports_no_workspace_module(workspace: Workspace, excluded_file: Sour
 def _names_workspace_module(workspace: Workspace, name: str) -> bool:
     """True for a workspace module, a package that holds one, or a module inside a workspace package."""
     parts = name.split(".")
-    prefixes = {".".join(parts[: count]) for count in range(1, len(parts) + 1)}
-    return any(module in prefixes or module.startswith(f"{name}.") for module in workspace.modules)
+    prefixes = {".".join(parts[:count]) for count in range(1, len(parts) + 1)}
+    return any(
+        module in prefixes or module.startswith(f"{name}.")
+        for module in workspace.modules
+    )
 
 
-def _import_at(context: AnalyzedWorkspace, file: SourceFile, offset: int) -> _FoundImport:
+def _import_at(
+    context: AnalyzedWorkspace, file: SourceFile, offset: int
+) -> _FoundImport:
     def not_supported(why: str) -> RefusalError:
         return RefusalError(
             RemoveUnusedImportCodes.NOT_A_MODULE_LEVEL_IMPORT,
@@ -155,16 +194,23 @@ def _import_at(context: AnalyzedWorkspace, file: SourceFile, offset: int) -> _Fo
 
     parents = parent_map(file.tree)
     for occurrence in context.bindings.occurrences_at_cursor(file.path, offset):
-        if not isinstance(occurrence.node, ast.alias) or occurrence.role is not OccurrenceRole.IMPORT_BINDING:
+        if (
+            not isinstance(occurrence.node, ast.alias)
+            or occurrence.role is not OccurrenceRole.IMPORT_BINDING
+        ):
             continue
         statement = parents[id(occurrence.node)]
         if not isinstance(statement, (ast.Import, ast.ImportFrom)):
             continue
         if isinstance(statement, ast.ImportFrom) and statement.module == "__future__":
-            raise not_supported("A `from __future__` import changes how the module compiles")
+            raise not_supported(
+                "A `from __future__` import changes how the module compiles"
+            )
         block_owner = parents[id(statement)]
         block = next(
-            value for _, value in ast.iter_fields(block_owner) if isinstance(value, list) and statement in value
+            value
+            for _, value in ast.iter_fields(block_owner)
+            if isinstance(value, list) and statement in value
         )
         module_statement = statement
         while parents[id(module_statement)] is not file.tree:
@@ -182,7 +228,9 @@ def _import_at(context: AnalyzedWorkspace, file: SourceFile, offset: int) -> _Fo
         elif isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
             placement = _Placement.FUNCTION
         else:
-            raise not_supported("The import is in a block that may not run, or in a class body")
+            raise not_supported(
+                "The import is in a block that may not run, or in a class body"
+            )
         return _FoundImport(
             statement,
             occurrence.node,
@@ -200,41 +248,68 @@ def _innermost_scope(parents: dict[int, ast.AST], node: ast.AST) -> ast.AST:
     """The function, class, or module whose body holds the node."""
     while True:
         node = parents[id(node)]
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module)):
+        if isinstance(
+            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module)
+        ):
             return node
 
 
-def _is_type_checking(context: AnalyzedWorkspace, file: SourceFile, test: ast.expr) -> bool:
+def _is_type_checking(
+    context: AnalyzedWorkspace, file: SourceFile, test: ast.expr
+) -> bool:
     """`TYPE_CHECKING` or `typing.TYPE_CHECKING`, from the `typing` module, when nothing can set it to true."""
     if type_checking_may_be_set(context.workspace):
         return False
     module = context.bindings.module_of_file(file.path)
     if isinstance(test, ast.Name):
-        origins = [context.bindings.origin_of(occurrence.symbol) for occurrence in module.occurrences_of_node(test)]
+        origins = [
+            context.bindings.origin_of(occurrence.symbol)
+            for occurrence in module.occurrences_of_node(test)
+        ]
         return bool(origins) and all(
-            origin.kind is SymbolKind.EXTERNAL and origin.module == "typing" and origin.name == "TYPE_CHECKING"
+            origin.kind is SymbolKind.EXTERNAL
+            and origin.module == "typing"
+            and origin.name == "TYPE_CHECKING"
             for origin in origins
         )
-    if isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING" and isinstance(test.value, ast.Name):
-        origins = [context.bindings.origin_of(occurrence.symbol) for occurrence in module.occurrences_of_node(test.value)]
+    if (
+        isinstance(test, ast.Attribute)
+        and test.attr == "TYPE_CHECKING"
+        and isinstance(test.value, ast.Name)
+    ):
+        origins = [
+            context.bindings.origin_of(occurrence.symbol)
+            for occurrence in module.occurrences_of_node(test.value)
+        ]
         return bool(origins) and all(
-            origin.kind is SymbolKind.EXTERNAL and origin.module == "typing" and origin.name == "" for origin in origins
+            origin.kind is SymbolKind.EXTERNAL
+            and origin.module == "typing"
+            and origin.name == ""
+            for origin in origins
         )
     return False
 
 
-def _check_nothing_uses_the_name(context: AnalyzedWorkspace, file: SourceFile, found: _FoundImport) -> None:
+def _check_nothing_uses_the_name(
+    context: AnalyzedWorkspace, file: SourceFile, found: _FoundImport
+) -> None:
     symbol = found.symbol
 
     def used(why: str) -> RefusalError:
-        return RefusalError(RemoveUnusedImportCodes.IMPORT_IS_USED, f"{symbol.name} may be used: {why}.")
+        return RefusalError(
+            RemoveUnusedImportCodes.IMPORT_IS_USED, f"{symbol.name} may be used: {why}."
+        )
 
     if file.is_package_initializer and symbol.is_module_global:
-        raise used("a package's __init__.py makes its imports available to the package's users")
+        raise used(
+            "a package's __init__.py makes its imports available to the package's users"
+        )
     if len(context.bindings.occurrences_of(symbol)) != 1:
         raise used("the module uses or binds the name elsewhere")
     for occurrence in context.bindings.occurrences:
-        if occurrence.file != file.path and symbol in context.bindings.alias_chain(occurrence.symbol):
+        if occurrence.file != file.path and symbol in context.bindings.alias_chain(
+            occurrence.symbol
+        ):
             raise used(f"{occurrence.file} uses it through this module")
     code_that_may_spell_it: ast.AST = file.tree
     if not symbol.is_module_global and found.function is not None:
@@ -250,29 +325,47 @@ def _check_nothing_uses_the_name(context: AnalyzedWorkspace, file: SourceFile, f
     if not symbol.is_module_global:
         return
     for other, node in _imports_that_may_be_of(context.workspace, file):
-        if isinstance(node, ast.ImportFrom) and any(alias.name in (symbol.name, "*") for alias in node.names):
+        if isinstance(node, ast.ImportFrom) and any(
+            alias.name in (symbol.name, "*") for alias in node.names
+        ):
             raise used(f"{other.path} may import it from this module")
     if _may_be_imported_by_another_file(context.workspace, file):
         for other in context.workspace.files.values():
-            if any(isinstance(node, ast.Attribute) and node.attr == symbol.name for node in ast.walk(other.tree)):
-                raise used(f"{other.path} reads an attribute with that name, perhaps from this module")
+            if any(
+                isinstance(node, ast.Attribute) and node.attr == symbol.name
+                for node in ast.walk(other.tree)
+            ):
+                raise used(
+                    f"{other.path} reads an attribute with that name, perhaps from this module"
+                )
 
 
-def _check_no_dynamic_access_can_reach(context: AnalyzedWorkspace, file: SourceFile, symbol: Symbol) -> None:
+def _check_no_dynamic_access_can_reach(
+    context: AnalyzedWorkspace, file: SourceFile, symbol: Symbol
+) -> None:
     for access, description, where in find_dynamic_access(context, [symbol]):
         call = _call_of_function_at(context, where)
-        if access is DynamicAccess.EVAL and call is not None and _runs_only_code_that_cannot_reach(call, symbol.name):
-            continue
-        if access in (DynamicAccess.IMPORT_MODULE, DynamicAccess.SYS_MODULES) and not _module_object_by_name_can_reach(
-            context, access, call, file, symbol
+        if (
+            access is DynamicAccess.EVAL
+            and call is not None
+            and _runs_only_code_that_cannot_reach(call, symbol.name)
         ):
             continue
+        if access in (
+            DynamicAccess.IMPORT_MODULE,
+            DynamicAccess.SYS_MODULES,
+        ) and not _module_object_by_name_can_reach(context, access, call, file, symbol):
+            continue
         raise RefusalError(
-            RemoveUnusedImportCodes.DYNAMIC_ACCESS_POSSIBLE, f"{description} may use {symbol.name} by its spelling.", where
+            RemoveUnusedImportCodes.DYNAMIC_ACCESS_POSSIBLE,
+            f"{description} may use {symbol.name} by its spelling.",
+            where,
         )
 
 
-def _call_of_function_at(context: AnalyzedWorkspace, where: Location | None) -> ast.Call | None:
+def _call_of_function_at(
+    context: AnalyzedWorkspace, where: Location | None
+) -> ast.Call | None:
     """The call whose function is the expression at `where`, such as the `exec` of `exec(code)`."""
     if where is None:
         return None
@@ -286,7 +379,10 @@ def _call_of_function_at(context: AnalyzedWorkspace, where: Location | None) -> 
 def _first_argument(call: ast.Call, keyword_name: str) -> ast.expr | None:
     if call.args and not isinstance(call.args[0], ast.Starred):
         return call.args[0]
-    return next((keyword.value for keyword in call.keywords if keyword.arg == keyword_name), None)
+    return next(
+        (keyword.value for keyword in call.keywords if keyword.arg == keyword_name),
+        None,
+    )
 
 
 def _is_call_of_import_module(call: ast.Call) -> bool:
@@ -305,7 +401,11 @@ def _runs_only_code_that_cannot_reach(call: ast.Call, name: str) -> bool:
     Names computed at run time and given to `getattr` are not seen (see docs/limitations.md).
     """
     code = _first_argument(call, "source")
-    if code is None or not isinstance(code, ast.Constant) or not isinstance(code.value, (str, bytes)):
+    if (
+        code is None
+        or not isinstance(code, ast.Constant)
+        or not isinstance(code.value, (str, bytes))
+    ):
         return False
     try:
         tree = ast.parse(code.value)
@@ -316,11 +416,16 @@ def _runs_only_code_that_cannot_reach(call: ast.Call, name: str) -> bool:
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             return False
         if any(
-            identifier == name or identifier in _SPELLINGS_THAT_REACH_NAMES_BY_TEXT for identifier in _identifiers_of(node)
+            identifier == name or identifier in _SPELLINGS_THAT_REACH_NAMES_BY_TEXT
+            for identifier in _identifiers_of(node)
         ):
             return False
         if isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)):
-            text = node.value if isinstance(node.value, str) else node.value.decode("latin-1")
+            text = (
+                node.value
+                if isinstance(node.value, str)
+                else node.value.decode("latin-1")
+            )
             if spelling.search(text):
                 return False
     return True
@@ -349,7 +454,11 @@ _SPELLINGS_THAT_REACH_NAMES_BY_TEXT = frozenset(
 
 
 def _module_object_by_name_can_reach(
-    context: AnalyzedWorkspace, access: DynamicAccess, call: ast.Call | None, file: SourceFile, symbol: Symbol
+    context: AnalyzedWorkspace,
+    access: DynamicAccess,
+    call: ast.Call | None,
+    file: SourceFile,
+    symbol: Symbol,
 ) -> bool:
     """`importlib.import_module`, `__import__`, and `sys.modules` give a module object from a string.
 
@@ -358,7 +467,11 @@ def _module_object_by_name_can_reach(
     """
     if not symbol.is_module_global:
         return False
-    if access is DynamicAccess.IMPORT_MODULE and call is not None and _is_call_of_import_module(call):
+    if (
+        access is DynamicAccess.IMPORT_MODULE
+        and call is not None
+        and _is_call_of_import_module(call)
+    ):
         module_name = _first_argument(call, "name")
         is_absolute_literal = (
             isinstance(module_name, ast.Constant)
@@ -370,7 +483,9 @@ def _module_object_by_name_can_reach(
         if is_absolute_literal:
             reached = module_name.value
             for candidate in (file.module_name, "__main__"):
-                if candidate is not None and (candidate == reached or candidate.startswith(f"{reached}.")):
+                if candidate is not None and (
+                    candidate == reached or candidate.startswith(f"{reached}.")
+                ):
                     break
             else:
                 return False
@@ -380,7 +495,9 @@ def _module_object_by_name_can_reach(
 def _has_string_mentioning(annotation: ast.AST, name: str) -> bool:
     word = re.compile(rf"\b{re.escape(name)}\b")
     return any(
-        isinstance(node, ast.Constant) and isinstance(node.value, str) and word.search(node.value)
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and word.search(node.value)
         for node in ast.walk(annotation)
     )
 
@@ -389,7 +506,9 @@ def _may_be_imported_by_another_file(workspace: Workspace, file: SourceFile) -> 
     return next(_imports_that_may_be_of(workspace, file), None) is not None
 
 
-def _imports_that_may_be_of(workspace: Workspace, file: SourceFile) -> Iterator[tuple[SourceFile, ImportStatement]]:
+def _imports_that_may_be_of(
+    workspace: Workspace, file: SourceFile
+) -> Iterator[tuple[SourceFile, ImportStatement]]:
     """Every import statement that may import the file's module, including `import __main__`."""
     names_of_file = names_the_file_may_be_imported_as(file) | {"__main__"}
     for other in workspace.files.values():
@@ -404,7 +523,9 @@ def _imports_that_may_be_of(workspace: Workspace, file: SourceFile) -> Iterator[
                 yield other, node
 
 
-def _check_not_importing_is_unobservable(context: AnalyzedWorkspace, file: SourceFile, found: _FoundImport) -> None:
+def _check_not_importing_is_unobservable(
+    context: AnalyzedWorkspace, file: SourceFile, found: _FoundImport
+) -> None:
     """Removing the alias must not skip running a module, binding a submodule, or raising ImportError.
 
     In a function, the statements directly in the module before the one that defines it have run, and so have the
@@ -419,7 +540,9 @@ def _check_not_importing_is_unobservable(context: AnalyzedWorkspace, file: Sourc
         if _is_loaded_earlier(file, earlier, alias.name):
             _check_sys_modules_cannot_unload(context, alias.name)
             return
-        if "." not in alias.name and is_standard_module_without_effects(workspace, alias.name):
+        if "." not in alias.name and is_standard_module_without_effects(
+            workspace, alias.name
+        ):
             return
         _check_first_import_has_no_effects(context, file, alias.name)
         return
@@ -427,30 +550,44 @@ def _check_not_importing_is_unobservable(context: AnalyzedWorkspace, file: Sourc
     if _is_imported_member_earlier(file, earlier, module, alias.name):
         _check_sys_modules_cannot_unload(context, module)
         return
-    module_stays_loaded = len(statement.names) > 1 or _is_loaded_earlier(file, earlier, module)
+    module_stays_loaded = len(statement.names) > 1 or _is_loaded_earlier(
+        file, earlier, module
+    )
     if len(statement.names) == 1 and module_stays_loaded:
         _check_sys_modules_cannot_unload(context, module)
     if module in workspace.modules:
         if not module_stays_loaded:
             _check_first_import_has_no_effects(context, file, module)
         if f"{module}.{alias.name}" in workspace.modules:
-            raise _effects(f"{alias.name} is a submodule, which may run only because of this import")
+            raise _effects(
+                f"{alias.name} is a submodule, which may run only because of this import"
+            )
         if not is_always_defined_by(workspace.modules[module], alias.name):
-            raise _effects(f"{module} may not define {alias.name}, so the import may raise ImportError")
+            raise _effects(
+                f"{module} may not define {alias.name}, so the import may raise ImportError"
+            )
         return
     if not is_standard_module_without_effects(workspace, module):
-        raise _effects(f"{module} is not a module that is known to be importable without effects")
+        raise _effects(
+            f"{module} is not a module that is known to be importable without effects"
+        )
     if module in PLATFORM_DEPENDENT_MODULES:
         raise _effects(f"whether {module} has {alias.name} can depend on the platform")
     imported = importlib.import_module(module)
     if not hasattr(imported, alias.name):
-        raise _effects(f"{module} may not define {alias.name}, so the import may raise ImportError")
+        raise _effects(
+            f"{module} may not define {alias.name}, so the import may raise ImportError"
+        )
     if isinstance(getattr(imported, alias.name), ModuleType):
         if f"{module}.{alias.name}" not in STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS:
-            raise _effects(f"{alias.name} is a module that may run only because of this import")
+            raise _effects(
+                f"{alias.name} is a module that may run only because of this import"
+            )
         _check_no_attribute_relies_on_the_submodule(workspace, alias.name)
     if "." in module and not module_stays_loaded:
-        _check_no_attribute_relies_on_the_submodule(workspace, module.rpartition(".")[2])
+        _check_no_attribute_relies_on_the_submodule(
+            workspace, module.rpartition(".")[2]
+        )
 
 
 def _check_sys_modules_cannot_unload(context: AnalyzedWorkspace, module: str) -> None:
@@ -458,10 +595,14 @@ def _check_sys_modules_cannot_unload(context: AnalyzedWorkspace, module: str) ->
     if is_standard_module_without_effects(context.workspace, module):
         return
     for occurrence in sys_modules_reads(context):
-        raise _effects(f"{occurrence.file} uses sys.modules, which can unload {module} so that this import runs it again")
+        raise _effects(
+            f"{occurrence.file} uses sys.modules, which can unload {module} so that this import runs it again"
+        )
 
 
-def _check_first_import_has_no_effects(context: AnalyzedWorkspace, file: SourceFile, module: str) -> None:
+def _check_first_import_has_no_effects(
+    context: AnalyzedWorkspace, file: SourceFile, module: str
+) -> None:
     first_time = f"importing {module} may be the first time it runs"
     if module not in context.workspace.modules:
         raise _effects(f"{first_time}, which may do something")
@@ -469,23 +610,37 @@ def _check_first_import_has_no_effects(context: AnalyzedWorkspace, file: SourceF
     if reason is not None:
         raise _effects(f"{first_time}, and {reason}")
     for occurrence in sys_modules_reads(context):
-        raise _effects(f"{first_time}, and {occurrence.file} reads sys.modules, which lists the modules that have run")
+        raise _effects(
+            f"{first_time}, and {occurrence.file} reads sys.modules, which lists the modules that have run"
+        )
     for submodule_name in module.split(".")[1:]:
         _check_no_attribute_relies_on_the_submodule(context.workspace, submodule_name)
 
 
 def _effects(why: str) -> RefusalError:
-    return RefusalError(RemoveUnusedImportCodes.IMPORT_MAY_HAVE_EFFECTS, f"Removing the import is not safe: {why}.")
+    return RefusalError(
+        RemoveUnusedImportCodes.IMPORT_MAY_HAVE_EFFECTS,
+        f"Removing the import is not safe: {why}.",
+    )
 
 
-def _check_no_attribute_relies_on_the_submodule(workspace: Workspace, submodule_name: str) -> None:
+def _check_no_attribute_relies_on_the_submodule(
+    workspace: Workspace, submodule_name: str
+) -> None:
     """`import a` followed by `a.b` works only if something imported `a.b`."""
     for file in workspace.files.values():
-        if any(isinstance(node, ast.Attribute) and node.attr == submodule_name for node in ast.walk(file.tree)):
-            raise _effects(f"{file.path} reads .{submodule_name}, which may need this import to have run")
+        if any(
+            isinstance(node, ast.Attribute) and node.attr == submodule_name
+            for node in ast.walk(file.tree)
+        ):
+            raise _effects(
+                f"{file.path} reads .{submodule_name}, which may need this import to have run"
+            )
 
 
-def _is_loaded_earlier(file: SourceFile, earlier_statements: list[ast.stmt], module: str) -> bool:
+def _is_loaded_earlier(
+    file: SourceFile, earlier_statements: list[ast.stmt], module: str
+) -> bool:
     for statement in earlier_statements:
         loaded: list[str] = []
         if isinstance(statement, ast.Import):
@@ -508,32 +663,53 @@ def _is_imported_member_earlier(
     )
 
 
-def _edit_removing_alias(workspace: Workspace, file: SourceFile, found: _FoundImport) -> tuple[TextEdit, bool]:
+def _edit_removing_alias(
+    workspace: Workspace, file: SourceFile, found: _FoundImport
+) -> tuple[TextEdit, bool]:
     """The edit, and whether it removes the whole `if TYPE_CHECKING:` that held only the import."""
     statement, alias = found.statement, found.alias
 
     def layout(why: str) -> RefusalError:
-        return RefusalError(RemoveUnusedImportCodes.IMPORT_LAYOUT_NOT_SUPPORTED, why, file.location_of_node(statement))
+        return RefusalError(
+            RemoveUnusedImportCodes.IMPORT_LAYOUT_NOT_SUPPORTED,
+            why,
+            file.location_of_node(statement),
+        )
 
     if len(statement.names) == 1:
         removed: ast.stmt = statement
         block = found.block
         removes_the_block = len(block) == 1
         if removes_the_block:
-            if found.placement is not _Placement.TYPE_CHECKING_BLOCK or found.module_statement.orelse:
+            if (
+                found.placement is not _Placement.TYPE_CHECKING_BLOCK
+                or found.module_statement.orelse
+            ):
                 raise layout("Without the import, its block would be empty.")
             removed, block = found.module_statement, file.tree.body
         start, end = lines_of_statement(file, removed)
         if not statement_fills_its_lines(file, removed) or "#" in file.text[start:end]:
             raise layout("The import shares its lines with other code or a comment.")
-        block_may_have_a_docstring = block is file.tree.body or (found.function is not None and block is found.function.body)
+        block_may_have_a_docstring = block is file.tree.body or (
+            found.function is not None and block is found.function.body
+        )
         following = block[1:2]
-        if block_may_have_a_docstring and block[0] is removed and following and _is_string_statement(following[0]):
-            raise layout("Without the import, the string after it would be a docstring.")
+        if (
+            block_may_have_a_docstring
+            and block[0] is removed
+            and following
+            and _is_string_statement(following[0])
+        ):
+            raise layout(
+                "Without the import, the string after it would be a docstring."
+            )
         return workspace.edit(file.path, start, end, ""), removes_the_block
     index = statement.names.index(alias)
     if index + 1 < len(statement.names):
-        start, end = file.start_offset(alias), file.start_offset(statement.names[index + 1])
+        start, end = (
+            file.start_offset(alias),
+            file.start_offset(statement.names[index + 1]),
+        )
     else:
         start, end = file.end_offset(statement.names[index - 1]), file.end_offset(alias)
     if "#" in file.text[start:end] or "\\" in file.text[start:end]:
@@ -549,9 +725,14 @@ def _is_string_statement(statement: ast.stmt) -> bool:
     )
 
 
-def _verify_only_the_alias_is_gone(old: SourceFile, new: SourceFile, found: _FoundImport, removes_the_block: bool) -> None:
+def _verify_only_the_alias_is_gone(
+    old: SourceFile, new: SourceFile, found: _FoundImport, removes_the_block: bool
+) -> None:
     expected = copy.deepcopy(old.tree)
-    copy_of = {id(original): duplicate for original, duplicate in zip(ast.walk(old.tree), ast.walk(expected))}
+    copy_of = {
+        id(original): duplicate
+        for original, duplicate in zip(ast.walk(old.tree), ast.walk(expected))
+    }
     if removes_the_block:
         expected.body.remove(copy_of[id(found.module_statement)])
     elif len(found.statement.names) == 1:
@@ -565,7 +746,9 @@ def _verify_only_the_alias_is_gone(old: SourceFile, new: SourceFile, found: _Fou
     else:
         copy_of[id(found.statement)].names.remove(copy_of[id(found.alias)])
     if ast.dump(expected) != ast.dump(new.tree):
-        raise RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "More than the import changed.")
+        raise RefusalError(
+            RefusalCodes.INTERNAL_VERIFICATION_FAILED, "More than the import changed."
+        )
 
 
 def _add_remove_unused_import_options(command: argparse.ArgumentParser) -> None:
@@ -586,10 +769,16 @@ DESCRIPTOR = RefactoringDescriptor(
     request_class=RemoveUnusedImportRequest,
     run=remove_unused_import,
     request_from_options=lambda location, options: RemoveUnusedImportRequest(
-        location.file, location.start, location.selection_pattern, excluded_paths_from_options(options)
+        location.file,
+        location.start,
+        location.selection_pattern,
+        excluded_paths_from_options(options),
     ),
     add_command_line_options=_add_remove_unused_import_options,
     request_from_command_line=lambda location, arguments: RemoveUnusedImportRequest(
-        location.file, location.start, location.selection_pattern, tuple(arguments.exclude)
+        location.file,
+        location.start,
+        location.selection_pattern,
+        tuple(arguments.exclude),
     ),
 )

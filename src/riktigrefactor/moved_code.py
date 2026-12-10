@@ -10,18 +10,28 @@ import ast
 from collections.abc import Callable, Iterator, Sequence
 
 from riktigrefactor.protocol import RefusalCodes, RefusalError
-from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, WorkspaceBindings
+from riktigrefactor.semantics import (
+    Occurrence,
+    OccurrenceRole,
+    Symbol,
+    WorkspaceBindings,
+)
 
 SymbolCheck = Callable[[Symbol, Symbol], bool]
 """Whether the symbol of the original, then of the moved code, are the same one after the intended mapping."""
 
 
 def moved_code_changed(message: str) -> RefusalError:
-    return RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, f"The moved code is not the original code: {message}")
+    return RefusalError(
+        RefusalCodes.INTERNAL_VERIFICATION_FAILED,
+        f"The moved code is not the original code: {message}",
+    )
 
 
 def _same_constant(old: object, new: object) -> bool:
-    return type(old) is type(new) and repr(old) == repr(new)  # repr tells -0.0 from 0.0, and nan equals itself
+    return type(old) is type(new) and repr(old) == repr(
+        new
+    )  # repr tells -0.0 from 0.0, and nan equals itself
 
 
 def nodes_in_order(old: ast.AST, new: ast.AST) -> Iterator[tuple[ast.AST, ast.AST]]:
@@ -38,13 +48,22 @@ def nodes_in_order(old: ast.AST, new: ast.AST) -> Iterator[tuple[ast.AST, ast.AS
         for old_item, new_item in zip(old_items, new_items, strict=True):
             if isinstance(old_item, ast.AST) and isinstance(new_item, ast.AST):
                 yield from nodes_in_order(old_item, new_item)
-            elif isinstance(old_item, ast.AST) or isinstance(new_item, ast.AST) or not _same_constant(old_item, new_item):
+            elif (
+                isinstance(old_item, ast.AST)
+                or isinstance(new_item, ast.AST)
+                or not _same_constant(old_item, new_item)
+            ):
                 raise moved_code_changed(f"{type(old).__name__}.{name} differs.")
 
 
 class MovedCodeCheck:
     def __init__(
-        self, before: WorkspaceBindings, after: WorkspaceBindings, old_path: str, new_path: str, is_same_symbol: SymbolCheck
+        self,
+        before: WorkspaceBindings,
+        after: WorkspaceBindings,
+        old_path: str,
+        new_path: str,
+        is_same_symbol: SymbolCheck,
     ) -> None:
         self.old_module = before.module_of_file(old_path)
         self.new_module = after.module_of_file(new_path)
@@ -62,14 +81,18 @@ class MovedCodeCheck:
         old_occurrences = self.old_module.occurrences_of_node(old_node)
         new_occurrences = self.new_module.occurrences_of_node(new_node)
         if len(old_occurrences) != len(new_occurrences):
-            raise moved_code_changed(f"a {type(old_node).__name__} names something else.")
+            raise moved_code_changed(
+                f"a {type(old_node).__name__} names something else."
+            )
         for old, new in zip(old_occurrences, new_occurrences, strict=True):
             self._compare_occurrence(old, new)
             self.accounted_for.add(id(new))
 
     def _compare_occurrence(self, old: Occurrence, new: Occurrence) -> None:
         if old.role is not new.role or old.source_name != new.source_name:
-            raise moved_code_changed(f"{old.source_name} ({old.role.value}) became {new.source_name} ({new.role.value}).")
+            raise moved_code_changed(
+                f"{old.source_name} ({old.role.value}) became {new.source_name} ({new.role.value})."
+            )
         old_symbols = [old.symbol, *old.alternatives]
         new_symbols = [new.symbol, *new.alternatives]
         if new.symbol.scope and not new.alternatives:
@@ -85,18 +108,30 @@ class MovedCodeCheck:
             if not one_to_one or not self.is_same_symbol(old_symbol, new_symbol):
                 raise moved_code_changed(f"{old.source_name} refers to something else.")
 
-    def accept_generated(self, node: ast.AST, role: OccurrenceRole, symbol: Symbol) -> None:
+    def accept_generated(
+        self, node: ast.AST, role: OccurrenceRole, symbol: Symbol
+    ) -> None:
         """The refactoring wrote this name itself, and means it to be the symbol."""
         occurrences = self.new_module.occurrences_of_node(node)
         if len(occurrences) != 1:
-            raise moved_code_changed(f"a generated {type(node).__name__} is not one name.")
+            raise moved_code_changed(
+                f"a generated {type(node).__name__} is not one name."
+            )
         [occurrence] = occurrences
         if occurrence.role is not role or occurrence.symbol != symbol:
-            raise moved_code_changed(f"the generated name {occurrence.source_name} refers to something else.")
+            raise moved_code_changed(
+                f"the generated name {occurrence.source_name} refers to something else."
+            )
         self.accounted_for.add(id(occurrence))
 
-    def check_every_name_is_accounted_for(self, regions: Sequence[tuple[int, int]]) -> None:
+    def check_every_name_is_accounted_for(
+        self, regions: Sequence[tuple[int, int]]
+    ) -> None:
         for occurrence in self.new_module.occurrences:
-            in_region = any(start <= occurrence.start_offset < end for start, end in regions)
+            in_region = any(
+                start <= occurrence.start_offset < end for start, end in regions
+            )
             if in_region and id(occurrence) not in self.accounted_for:
-                raise moved_code_changed(f"nothing accounts for the name {occurrence.source_name}.")
+                raise moved_code_changed(
+                    f"nothing accounts for the name {occurrence.source_name}."
+                )

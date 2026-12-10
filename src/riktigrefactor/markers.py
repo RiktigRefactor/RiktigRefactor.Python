@@ -51,7 +51,9 @@ def _comment_tokens_by_line(text: str) -> dict[int, tuple[int, str]]:
             if token.type == tokenize.COMMENT:
                 comments[token.start[0]] = (token.start[1], token.string)
     except (tokenize.TokenError, SyntaxError) as error:
-        raise MarkerError(f"cannot tokenize the text to find markers: {error}") from error
+        raise MarkerError(
+            f"cannot tokenize the text to find markers: {error}"
+        ) from error
     return comments
 
 
@@ -65,14 +67,18 @@ def _find_at_word_boundaries(code: str, quoted: str, search_from: int) -> int:
     `# |e` therefore finds the name `e` and not the `e` inside `except`; if the line has no such name, the first
     substring match is used, as before.
     """
-    if not (quoted[0].isidentifier() or quoted[0].isdigit()) or not (quoted[-1].isidentifier() or quoted[-1].isdigit()):
+    if not (quoted[0].isidentifier() or quoted[0].isdigit()) or not (
+        quoted[-1].isidentifier() or quoted[-1].isdigit()
+    ):
         return code.find(quoted, search_from)
     first_substring = code.find(quoted, search_from)
     index = first_substring
     while index >= 0:
         before = code[index - 1] if index > 0 else ""
         after = code[index + len(quoted)] if index + len(quoted) < len(code) else ""
-        if not (before.isalnum() or before == "_") and not (after.isalnum() or after == "_"):
+        if not (before.isalnum() or before == "_") and not (
+            after.isalnum() or after == "_"
+        ):
             return index
         index = code.find(quoted, index + 1)
     return first_substring
@@ -83,9 +89,15 @@ def _nth_occurrence(code: str, quoted: str, occurrence: int, line_number: int) -
     search_from = 0
     for _ in range(occurrence):
         # An explicit `#n` counts plain substring matches, as it always did.
-        index = _find_at_word_boundaries(code, quoted, search_from) if occurrence == 1 else code.find(quoted, search_from)
+        index = (
+            _find_at_word_boundaries(code, quoted, search_from)
+            if occurrence == 1
+            else code.find(quoted, search_from)
+        )
         if index < 0:
-            raise MarkerError(f"line {line_number}: {quoted!r} does not occur {occurrence} time(s) before the marker")
+            raise MarkerError(
+                f"line {line_number}: {quoted!r} does not occur {occurrence} time(s) before the marker"
+            )
         search_from = index + len(quoted)
     return index
 
@@ -115,11 +127,16 @@ def strip_markers(text: str) -> tuple[str, Selection | None]:
             continue
         if is_comment_only and _RANGE_END_LINE.match(comment_text):
             if range_start_line is None or len(output_lines) < range_start_line:
-                raise MarkerError(f"line {line_number}: a range end marker without selected lines")
+                raise MarkerError(
+                    f"line {line_number}: a range end marker without selected lines"
+                )
             if selection is not None:
                 raise MarkerError(f"line {line_number}: more than one selection")
             last_line = _text_without_line_break(output_lines[-1])
-            selection = Selection(Position(range_start_line, 1), Position(len(output_lines), len(last_line) + 1))
+            selection = Selection(
+                Position(range_start_line, 1),
+                Position(len(output_lines), len(last_line) + 1),
+            )
             range_start_line = None
             continue
         quoted = _QUOTED_SELECTION.match(comment_text)

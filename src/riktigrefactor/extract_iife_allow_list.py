@@ -139,10 +139,15 @@ type aliases are not here, since a call there is an error, is recorded as text, 
 
 def unsupported_syntax_in(root: ast.AST) -> ast.AST | None:
     """The first node that the allow-list does not have."""
-    return next((node for node in ast.walk(root) if type(node).__name__ not in SELECTED_NODES), None)
+    return next(
+        (node for node in ast.walk(root) if type(node).__name__ not in SELECTED_NODES),
+        None,
+    )
 
 
-def unsupported_position_around(parents: dict[int, ast.AST], node: ast.AST) -> str | None:
+def unsupported_position_around(
+    parents: dict[int, ast.AST], node: ast.AST
+) -> str | None:
     """The innermost `Class.field` around the node that the allow-list does not have."""
     parent = parents.get(id(node))
     while parent is not None:
@@ -155,6 +160,8 @@ def unsupported_position_around(parents: dict[int, ast.AST], node: ast.AST) -> s
 
 def _field_holding(parent: ast.AST, child: ast.AST) -> str:
     for name, value in ast.iter_fields(parent):
-        if value is child or (isinstance(value, list) and any(item is child for item in value)):
+        if value is child or (
+            isinstance(value, list) and any(item is child for item in value)
+        ):
             return name
     raise AssertionError("a parent holds its child")

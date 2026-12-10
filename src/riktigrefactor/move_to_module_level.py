@@ -19,7 +19,14 @@ from riktigrefactor.protocol import (
     returning_refusals,
 )
 from riktigrefactor.selection_pattern import check_selection_pattern
-from riktigrefactor.semantics import Occurrence, OccurrenceRole, ScopeKind, Symbol, SymbolKind, analyze_workspace
+from riktigrefactor.semantics import (
+    Occurrence,
+    OccurrenceRole,
+    ScopeKind,
+    Symbol,
+    SymbolKind,
+    analyze_workspace,
+)
 from riktigrefactor.source_statements import (
     lines_of_statement,
     newline_of,
@@ -51,11 +58,15 @@ def _refuse(code: str, message: str, location: Location | None = None) -> Refusa
 
 
 @returning_refusals
-def move_to_module_level(request: MoveToModuleLevelRequest, workspace: Workspace) -> Result:
+def move_to_module_level(
+    request: MoveToModuleLevelRequest, workspace: Workspace
+) -> Result:
     check_selection_pattern(request, workspace)
     file = workspace.file(request.file)
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
-    function, symbol = _nested_function_at(context, file, file.offset_of_position(request.position))
+    function, symbol = _nested_function_at(
+        context, file, file.offset_of_position(request.position)
+    )
     location = file.location_of_node(function)
     _check_definition(context, file, function, location)
     _check_captures_nothing(context, file, function, location)
@@ -89,7 +100,10 @@ def move_to_module_level(request: MoveToModuleLevelRequest, workspace: Workspace
         workspace.edit(file.path, start, end, replacement),
     )
     new_workspace = verify_edits(
-        workspace, edits, edited_regions_are_rewritten=True, moved_symbols={symbol: module_symbol}
+        workspace,
+        edits,
+        edited_regions_are_rewritten=True,
+        moved_symbols={symbol: module_symbol},
     )
     _verify_moved_function(new_workspace, file.path, function)
     return Success(workspace.root_text, edits)
@@ -119,10 +133,21 @@ def _nested_function_at(
     )
 
 
-def _check_definition(context: AnalyzedWorkspace, file: SourceFile, function, location: Location) -> None:
+def _check_definition(
+    context: AnalyzedWorkspace, file: SourceFile, function, location: Location
+) -> None:
     arguments = function.args
-    all_arguments = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, arguments.vararg, arguments.kwarg]
-    defaults = [*arguments.defaults, *(d for d in arguments.kw_defaults if d is not None)]
+    all_arguments = [
+        *arguments.posonlyargs,
+        *arguments.args,
+        *arguments.kwonlyargs,
+        arguments.vararg,
+        arguments.kwarg,
+    ]
+    defaults = [
+        *arguments.defaults,
+        *(d for d in arguments.kw_defaults if d is not None),
+    ]
     if (
         function.decorator_list
         or getattr(function, "type_params", None)
@@ -137,10 +162,16 @@ def _check_definition(context: AnalyzedWorkspace, file: SourceFile, function, lo
             location,
         )
     if not statement_fills_its_lines(file, function):
-        raise _refuse(RefusalCodes.INVALID_SELECTION, "The function does not fill its own lines.", location)
+        raise _refuse(
+            RefusalCodes.INVALID_SELECTION,
+            "The function does not fill its own lines.",
+            location,
+        )
 
 
-def _check_captures_nothing(context: AnalyzedWorkspace, file: SourceFile, function, location: Location) -> None:
+def _check_captures_nothing(
+    context: AnalyzedWorkspace, file: SourceFile, function, location: Location
+) -> None:
     module = context.bindings.module_of_file(file.path)
     function_path = module.scope_of(function).path
     start, end = file.start_offset(function), file.end_offset(function)
@@ -162,14 +193,23 @@ def _check_captures_nothing(context: AnalyzedWorkspace, file: SourceFile, functi
             )
         if name in ("super", "__class__"):
             raise _refuse(
-                MoveToModuleLevelCodes.FUNCTION_CAPTURES_VARIABLE, f"The function uses {name}.", where
+                MoveToModuleLevelCodes.FUNCTION_CAPTURES_VARIABLE,
+                f"The function uses {name}.",
+                where,
             )
         if occurrence.start_offset == start:
             continue
         for symbol in (occurrence.symbol, *occurrence.alternatives):
             is_defined_inside = symbol.scope[: len(function_path)] == function_path
-            if symbol.kind is SymbolKind.BINDING and symbol.scope and not is_defined_inside:
-                if occurrence.role is OccurrenceRole.DEFINITION and occurrence.node is function:
+            if (
+                symbol.kind is SymbolKind.BINDING
+                and symbol.scope
+                and not is_defined_inside
+            ):
+                if (
+                    occurrence.role is OccurrenceRole.DEFINITION
+                    and occurrence.node is function
+                ):
                     continue
                 raise _refuse(
                     MoveToModuleLevelCodes.FUNCTION_CAPTURES_VARIABLE,
@@ -182,41 +222,68 @@ def _check_every_use_is_a_call_after_the_definition(
     context: AnalyzedWorkspace, file: SourceFile, function, symbol: Symbol
 ) -> None:
     parent = context.parents.of(file, function)
-    block = next(value for _, value in ast.iter_fields(parent) if isinstance(value, list) and function in value)
+    block = next(
+        value
+        for _, value in ast.iter_fields(parent)
+        if isinstance(value, list) and function in value
+    )
     block_end = file.end_offset(block[-1])
     for occurrence in context.bindings.occurrences_of(symbol):
         if occurrence.role is OccurrenceRole.DEFINITION:
             continue
         use_parent = context.parents.of(file, occurrence.node)
-        is_call = isinstance(use_parent, ast.Call) and use_parent.func is occurrence.node
-        is_after_definition = file.end_offset(function) <= occurrence.start_offset <= block_end
-        if occurrence.role is not OccurrenceRole.READ or not is_call or not is_after_definition:
+        is_call = (
+            isinstance(use_parent, ast.Call) and use_parent.func is occurrence.node
+        )
+        is_after_definition = (
+            file.end_offset(function) <= occurrence.start_offset <= block_end
+        )
+        if (
+            occurrence.role is not OccurrenceRole.READ
+            or not is_call
+            or not is_after_definition
+        ):
             raise _refuse(
                 MoveToModuleLevelCodes.FUNCTION_USED_AS_VALUE,
                 f"{function.name} is used other than by calling it after its definition, in the same block. A nested "
                 "function is a new object each time and does not exist before its def runs.",
-                file.location_of_offsets(occurrence.start_offset, occurrence.end_offset),
+                file.location_of_offsets(
+                    occurrence.start_offset, occurrence.end_offset
+                ),
             )
 
 
 def _check_module_name_is_free(
-    context: AnalyzedWorkspace, file: SourceFile, name: str, module_symbol: Symbol, location: Location
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    name: str,
+    module_symbol: Symbol,
+    location: Location,
 ) -> None:
     def taken(why: str) -> RefusalError:
-        return _refuse(MoveToModuleLevelCodes.MODULE_NAME_TAKEN, f"{name} cannot be a name of the module: {why}.", location)
+        return _refuse(
+            MoveToModuleLevelCodes.MODULE_NAME_TAKEN,
+            f"{name} cannot be a name of the module: {why}.",
+            location,
+        )
 
     if hasattr(builtins, name) or (name.startswith("__") and name.endswith("__")):
         raise taken("it is a builtin or dunder name")
     if context.bindings.occurrences_of(module_symbol):
         raise taken("the module name is already used")
     for occurrence in context.bindings.occurrences_in_file(file.path):
-        if occurrence.source_name == name and occurrence.symbol.kind is not SymbolKind.BINDING:
+        if (
+            occurrence.source_name == name
+            and occurrence.symbol.kind is not SymbolKind.BINDING
+        ):
             if occurrence.symbol.kind is not SymbolKind.ATTRIBUTE:
                 raise taken("the file already uses the name for something else")
     if f"{file.module_key}.{name}" in context.workspace.modules:
         raise taken("it is the name of a submodule")
     for use in context.bindings.dynamic_name_uses():
-        if use.kind == "star-import" and (use.file == file.path or use.detail == file.module_key):
+        if use.kind == "star-import" and (
+            use.file == file.path or use.detail == file.module_key
+        ):
             raise taken("a star import involves this module")
 
 
@@ -226,7 +293,9 @@ def _start_including_comments_above(file: SourceFile, statement: ast.stmt) -> in
     line = file.position_of_offset(start).line
     indented_comment = file.text[file.line_start_offset(line) : start] + "#"
     while line > 1:
-        previous = file.text[file.line_start_offset(line - 1) : file.line_start_offset(line)]
+        previous = file.text[
+            file.line_start_offset(line - 1) : file.line_start_offset(line)
+        ]
         if not previous.startswith(indented_comment):
             break
         line -= 1
@@ -236,14 +305,19 @@ def _start_including_comments_above(file: SourceFile, statement: ast.stmt) -> in
 def _end_including_blank_lines_after(file: SourceFile, start: int, end: int) -> int:
     """So that removing the function does not leave a blank line where the block starts, or two in a row."""
     text_before = file.text[:start].rstrip(" \t")
-    if not (text_before.rstrip("\r\n").endswith(":") or re.search(r"\n[ \t]*\r?\n$", text_before)):
+    if not (
+        text_before.rstrip("\r\n").endswith(":")
+        or re.search(r"\n[ \t]*\r?\n$", text_before)
+    ):
         return end
     return end + re.match(r"(?:[ \t]*\r?\n)*", file.text[end:]).end()
 
 
 def _indentation_of(file: SourceFile, statement: ast.stmt) -> str:
     start = statement_start(file, statement)
-    return file.text[file.line_start_offset(file.position_of_offset(start).line) : start]
+    return file.text[
+        file.line_start_offset(file.position_of_offset(start).line) : start
+    ]
 
 
 def _dedented_source(file: SourceFile, function: ast.stmt, start: int, end: int) -> str:
@@ -265,7 +339,9 @@ def _dedented_source(file: SourceFile, function: ast.stmt, start: int, end: int)
     return text
 
 
-def _verify_moved_function(new_workspace: Workspace, path: str, function: ast.stmt) -> None:
+def _verify_moved_function(
+    new_workspace: Workspace, path: str, function: ast.stmt
+) -> None:
     """The module-level function is the same syntax tree as the nested one, so it behaves the same."""
     moved = [
         node
@@ -273,7 +349,9 @@ def _verify_moved_function(new_workspace: Workspace, path: str, function: ast.st
         if isinstance(node, _FUNCTION_NODES) and node.name == function.name
     ]
     if len(moved) != 1 or ast.dump(moved[0]) != ast.dump(function):
-        raise _refuse(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The moved function changed.")
+        raise _refuse(
+            RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The moved function changed."
+        )
 
 
 DESCRIPTOR = RefactoringDescriptor(

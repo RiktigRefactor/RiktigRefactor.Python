@@ -173,7 +173,9 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
 }
 """For functions, classes, and whole modules, beside the names that the language looks up; the longest path counts."""
 
-BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES = frozenset({"unittest.TestCase", "unittest.IsolatedAsyncioTestCase"})
+BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES = frozenset(
+    {"unittest.TestCase", "unittest.IsolatedAsyncioTestCase"}
+)
 """They use what a test keeps in `self.order`, if at all, only as the language does."""
 
 NAMES_LOOKED_UP_BY_METHODS: dict[str, str] = {
@@ -191,9 +193,15 @@ NAMES_LOOKED_UP_BY_METHODS: dict[str, str] = {
 METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER = frozenset(
     "add append appendleft count discard extend extendleft fill index insert put put_nowait remove setdefault update".split()
 )
-METHODS_READING_A_CONTAINER = frozenset("copy get get_nowait items keys pop popitem popleft setdefault values".split())
-METHODS_OF_CONTAINERS = METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER | METHODS_READING_A_CONTAINER
-METHODS_LOGGING_AN_ARGUMENT = frozenset("critical debug error exception info log warning".split())
+METHODS_READING_A_CONTAINER = frozenset(
+    "copy get get_nowait items keys pop popitem popleft setdefault values".split()
+)
+METHODS_OF_CONTAINERS = (
+    METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER | METHODS_READING_A_CONTAINER
+)
+METHODS_LOGGING_AN_ARGUMENT = frozenset(
+    "critical debug error exception info log warning".split()
+)
 
 
 def names_of(table: dict[str, str], path: str) -> set[str] | None:
@@ -213,4 +221,6 @@ def call_may_look_up(path: str, names: Iterable[str]) -> bool:
 
 
 def method_may_look_up(method: str, names: Iterable[str]) -> bool:
-    return not NAMES_THE_LANGUAGE_LOOKS_UP.isdisjoint(names) or not set(NAMES_LOOKED_UP_BY_METHODS.get(method, "").split()).isdisjoint(names)
+    return not NAMES_THE_LANGUAGE_LOOKS_UP.isdisjoint(names) or not set(
+        NAMES_LOOKED_UP_BY_METHODS.get(method, "").split()
+    ).isdisjoint(names)

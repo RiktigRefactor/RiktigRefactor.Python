@@ -12,11 +12,15 @@ def make_workspace(tmp_path, files: dict[str, str | bytes]) -> Workspace:
     for relative, content in files.items():
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
+        target.write_bytes(
+            content if isinstance(content, bytes) else content.encode("utf-8")
+        )
     return Workspace.load(tmp_path)
 
 
-def test_load_finds_python_files_and_skips_environments_and_hidden_directories(tmp_path):
+def test_load_finds_python_files_and_skips_environments_and_hidden_directories(
+    tmp_path,
+):
     """
     app.py
     pkg/__init__.py
@@ -39,7 +43,9 @@ def test_load_finds_python_files_and_skips_environments_and_hidden_directories(t
     verify_inline("\n".join(sorted(workspace.files)))
 
 
-def test_load_reads_a_file_in_build_or_hidden_directories_only_when_it_belongs_to_the_program(tmp_path):
+def test_load_reads_a_file_in_build_or_hidden_directories_only_when_it_belongs_to_the_program(
+    tmp_path,
+):
     """
     .github/check.py
     app.py
@@ -73,19 +79,32 @@ def test_load_reads_a_file_in_build_or_hidden_directories_only_when_it_belongs_t
     [
         ({"src/pkg/a.py": ""}, "pkg.a"),
         ({"src/pkg/a.py": "", "tests/test_a.py": "import pkg.a\n"}, "pkg.a"),
-        ({"src/pkg/a.py": "", "src/__init__.py": "", "tests/test_a.py": "import pkg.a\n"}, "pkg.a"),
+        (
+            {
+                "src/pkg/a.py": "",
+                "src/__init__.py": "",
+                "tests/test_a.py": "import pkg.a\n",
+            },
+            "pkg.a",
+        ),
         ({"src/pkg/a.py": "", "src/__init__.py": ""}, "src.pkg.a"),
         ({"src/pkg/a.py": "", "main.py": "from src.pkg import a\n"}, "src.pkg.a"),
         ({"src/pkg/a.py": "from .. import b\n", "src/b.py": ""}, "src.pkg.a"),
     ],
 )
 def test_src_is_a_package_when_it_is_used_as_one(files, module_name):
-    assert Workspace.from_texts("/w", files).file("src/pkg/a.py").module_name == module_name
+    assert (
+        Workspace.from_texts("/w", files).file("src/pkg/a.py").module_name
+        == module_name
+    )
 
 
 def test_src_used_as_a_package_and_as_an_import_root_is_refused():
     with pytest.raises(RefusalError) as refusal:
-        Workspace.from_texts("/w", {"src/a.py": "", "main.py": "import src.a\n", "other.py": "import a\n"})
+        Workspace.from_texts(
+            "/w",
+            {"src/a.py": "", "main.py": "import src.a\n", "other.py": "import a\n"},
+        )
     assert refusal.value.code == "ambiguous-module-name"
 
 
@@ -108,7 +127,9 @@ def test_module_names_support_packages_and_src_layout():
         "my-dir/mod.py",
         "__init__.py",
     ]
-    verify_inline("\n".join(f"{path} -> {module_name_for_path(path)}" for path in paths))
+    verify_inline(
+        "\n".join(f"{path} -> {module_name_for_path(path)}" for path in paths)
+    )
 
 
 def test_file_that_does_not_parse_is_refused_with_its_location(tmp_path):
@@ -120,7 +141,9 @@ def test_file_that_does_not_parse_is_refused_with_its_location(tmp_path):
 
 def test_unsupported_encoding_is_refused(tmp_path):
     with pytest.raises(RefusalError) as refusal:
-        make_workspace(tmp_path, {"latin.py": b"# -*- coding: latin-1 -*-\nx = '\xe9'\n"})
+        make_workspace(
+            tmp_path, {"latin.py": b"# -*- coding: latin-1 -*-\nx = '\xe9'\n"}
+        )
     assert refusal.value.code == "unsupported-encoding"
 
 
@@ -180,7 +203,9 @@ def test_position_past_the_end_of_a_line_or_file_is_an_invalid_selection():
 
 
 def test_apply_edits_replaces_text_and_keeps_everything_else_exactly():
-    workspace = Workspace.from_texts("/w", {"a.py": "x = 1  # keep\r\ny = x\r\n", "b.py": "z = 0\n"})
+    workspace = Workspace.from_texts(
+        "/w", {"a.py": "x = 1  # keep\r\ny = x\r\n", "b.py": "z = 0\n"}
+    )
     edits = [
         TextEdit("a.py", Position(2, 1), Position(2, 2), "why"),
         TextEdit("a.py", Position(1, 1), Position(1, 2), "ex"),
@@ -190,7 +215,10 @@ def test_apply_edits_replaces_text_and_keeps_everything_else_exactly():
 
 def test_overlapping_edits_are_rejected():
     workspace = Workspace.from_texts("/w", {"a.py": "abcdef\n"})
-    edits = [TextEdit("a.py", Position(1, 1), Position(1, 4), "X"), TextEdit("a.py", Position(1, 3), Position(1, 5), "Y")]
+    edits = [
+        TextEdit("a.py", Position(1, 1), Position(1, 4), "X"),
+        TextEdit("a.py", Position(1, 3), Position(1, 5), "Y"),
+    ]
     with pytest.raises(RefusalError) as refusal:
         workspace.apply_edits(edits)
     assert refusal.value.code == "internal-verification-failed"
@@ -215,7 +243,9 @@ def test_an_edit_at_the_start_of_a_file_that_does_not_exist_creates_it():
 def test_an_edit_elsewhere_in_a_file_that_does_not_exist_is_refused():
     workspace = Workspace.from_texts("/w", {"a.py": "x = 1\n"})
     with pytest.raises(RefusalError) as refusal:
-        workspace.apply_edits([TextEdit("b.py", Position(2, 1), Position(2, 1), "y = 2\n")])
+        workspace.apply_edits(
+            [TextEdit("b.py", Position(2, 1), Position(2, 1), "y = 2\n")]
+        )
     assert refusal.value.code == "file-not-found"
 
 
@@ -251,20 +281,26 @@ def test_write_texts_restores_what_it_wrote_when_a_write_fails(tmp_path, monkeyp
 
     monkeypatch.setattr(Path, "write_bytes", fail_on_b)
     with pytest.raises(OSError, match="b.py is locked"):
-        workspace.write_texts({"a.py": "x = 10\n", "new/c.py": "z = 3\n", "b.py": "y = 20\n"})
+        workspace.write_texts(
+            {"a.py": "x = 10\n", "new/c.py": "z = 3\n", "b.py": "y = 20\n"}
+        )
     assert (tmp_path / "a.py").read_bytes() == b"x = 1\n"
     assert not (tmp_path / "new").exists()
 
 
 def test_load_reads_a_directory_reached_through_a_link_once(tmp_path):
-    workspace = make_workspace(tmp_path, {"pkg/__init__.py": "", "pkg/mod.py": "def f():\n    return 1\n"})
+    workspace = make_workspace(
+        tmp_path, {"pkg/__init__.py": "", "pkg/mod.py": "def f():\n    return 1\n"}
+    )
     try:
         if sys.platform == "win32":
             import _winapi
 
             _winapi.CreateJunction(str(tmp_path / "pkg"), str(tmp_path / "pkg_link"))
         else:
-            (tmp_path / "pkg_link").symlink_to(tmp_path / "pkg", target_is_directory=True)
+            (tmp_path / "pkg_link").symlink_to(
+                tmp_path / "pkg", target_is_directory=True
+            )
     except OSError as error:
         pytest.skip(f"cannot link a directory here: {error}")
     workspace = Workspace.load(tmp_path)

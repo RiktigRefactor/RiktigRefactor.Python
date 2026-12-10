@@ -8,7 +8,9 @@ from riktigrefactor.protocol import ExtractIifeRequest, Success
 from riktigrefactor.workspace import Workspace
 
 EXPRESSION = "def f(a, b):\n    return a - b  # [a - b]\n"
-STATEMENTS = "def f(a, b):\n    # [\n    c = a - b\n    d = b - a\n    # ]\n    return c, d\n"
+STATEMENTS = (
+    "def f(a, b):\n    # [\n    c = a - b\n    d = b - a\n    # ]\n    return c, d\n"
+)
 
 
 def extract_with_a_bug(monkeypatch, source, right, wrong):
@@ -23,12 +25,18 @@ def extract_with_a_bug(monkeypatch, source, right, wrong):
     monkeypatch.setattr(Extraction, "generate", generate_with_a_bug)
     text, selection = strip_markers(source)
     workspace = Workspace.from_texts("/project", {"main.py": text})
-    return extract_iife(ExtractIifeRequest("main.py", selection.start, selection.end), workspace)
+    return extract_iife(
+        ExtractIifeRequest("main.py", selection.start, selection.end), workspace
+    )
 
 
 def test_without_a_bug_the_result_is_accepted(monkeypatch):
-    assert isinstance(extract_with_a_bug(monkeypatch, EXPRESSION, "a - b", "a - b"), Success)
-    assert isinstance(extract_with_a_bug(monkeypatch, STATEMENTS, "a - b", "a - b"), Success)
+    assert isinstance(
+        extract_with_a_bug(monkeypatch, EXPRESSION, "a - b", "a - b"), Success
+    )
+    assert isinstance(
+        extract_with_a_bug(monkeypatch, STATEMENTS, "a - b", "a - b"), Success
+    )
 
 
 @pytest.mark.parametrize(

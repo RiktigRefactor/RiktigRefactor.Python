@@ -70,7 +70,9 @@ def unroll_loop(request: UnrollLoopRequest, workspace: Workspace) -> Result:
     file = workspace.file(request.file)
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
     loop = _loop_at(file, file.offset_of_position(request.position))
-    location = file.location_of_offsets(file.start_offset(loop), file.start_offset(loop.body[0]))
+    location = file.location_of_offsets(
+        file.start_offset(loop), file.start_offset(loop.body[0])
+    )
     if not isinstance(loop.target, ast.Name):
         raise RefusalError(
             UnrollLoopCodes.TARGET_NOT_A_NAME,
@@ -81,7 +83,9 @@ def unroll_loop(request: UnrollLoopRequest, workspace: Workspace) -> Result:
     _check_body(context, file, loop)
     loop_text = _loop_text(file, loop, location)
     newline = newline_of(file.text)
-    target_text = file.text[file.start_offset(loop.target) : file.end_offset(loop.target)]
+    target_text = file.text[
+        file.start_offset(loop.target) : file.end_offset(loop.target)
+    ]
     pieces = []
     for value_text in value_texts:
         pieces.append(f"{loop_text.indentation}{target_text} = {value_text}{newline}")
@@ -93,7 +97,9 @@ def unroll_loop(request: UnrollLoopRequest, workspace: Workspace) -> Result:
     start, end = lines_of_statement(file, loop)
     edits = (workspace.edit(file.path, start, end, replacement),)
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
-    _verify_unrolled_statements(file, new_workspace.file(file.path), loop, target_text, value_texts)
+    _verify_unrolled_statements(
+        file, new_workspace.file(file.path), loop, target_text, value_texts
+    )
     return Success(workspace.root_text, edits)
 
 
@@ -101,19 +107,30 @@ def _loop_at(file: SourceFile, offset: int) -> ast.For:
     """The innermost `for` statement whose header (from `for` to the start of its body) holds the offset."""
     found = None
     for node in ast.walk(file.tree):
-        if isinstance(node, ast.For) and file.start_offset(node) <= offset < file.start_offset(node.body[0]):
+        if isinstance(node, ast.For) and file.start_offset(
+            node
+        ) <= offset < file.start_offset(node.body[0]):
             if found is None or file.start_offset(node) > file.start_offset(found):
                 found = node
     if found is None:
-        raise RefusalError(UnrollLoopCodes.NOT_A_FOR_LOOP, "The cursor is not on the header of a for statement.")
+        raise RefusalError(
+            UnrollLoopCodes.NOT_A_FOR_LOOP,
+            "The cursor is not on the header of a for statement.",
+        )
     return found
 
 
-def _value_texts(context: AnalyzedWorkspace, file: SourceFile, loop: ast.For) -> list[str]:
+def _value_texts(
+    context: AnalyzedWorkspace, file: SourceFile, loop: ast.For
+) -> list[str]:
     """The source text of each value the loop variable takes, in order."""
     iterable = loop.iter
-    if isinstance(iterable, (ast.Tuple, ast.List)) and all(_is_immutable_constant(e) for e in iterable.elts):
-        texts = [file.text[file.start_offset(e) : file.end_offset(e)] for e in iterable.elts]
+    if isinstance(iterable, (ast.Tuple, ast.List)) and all(
+        _is_immutable_constant(e) for e in iterable.elts
+    ):
+        texts = [
+            file.text[file.start_offset(e) : file.end_offset(e)] for e in iterable.elts
+        ]
     elif _is_range_of_int_literals(iterable):
         arguments = [ast.literal_eval(argument) for argument in iterable.args]
         if len(arguments) == 3 and arguments[2] == 0:
@@ -125,7 +142,9 @@ def _value_texts(context: AnalyzedWorkspace, file: SourceFile, loop: ast.For) ->
         values = range(*arguments)
         if len(values) > MOST_ITERATIONS:
             raise _iteration_count_refusal(file, iterable, len(values))
-        if any(not SMALLEST_SHARED_INT <= value <= LARGEST_SHARED_INT for value in values):
+        if any(
+            not SMALLEST_SHARED_INT <= value <= LARGEST_SHARED_INT for value in values
+        ):
             raise RefusalError(
                 UnrollLoopCodes.ITERABLE_NOT_LITERAL,
                 f"A value of range is outside {SMALLEST_SHARED_INT} to {LARGEST_SHARED_INT}, so as a literal it could "
@@ -145,7 +164,9 @@ def _value_texts(context: AnalyzedWorkspace, file: SourceFile, loop: ast.For) ->
     return texts
 
 
-def _iteration_count_refusal(file: SourceFile, iterable: ast.expr, count: int) -> RefusalError:
+def _iteration_count_refusal(
+    file: SourceFile, iterable: ast.expr, count: int
+) -> RefusalError:
     return RefusalError(
         UnrollLoopCodes.ITERATION_COUNT,
         f"The loop runs {count} times; Unroll loop accepts 1 to {MOST_ITERATIONS}.",
@@ -163,7 +184,11 @@ def _is_immutable_constant(node: ast.expr) -> bool:
     if isinstance(node, ast.Tuple):
         return all(_is_immutable_constant(element) for element in node.elts)
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-        return isinstance(node.operand, ast.Constant) and type(node.operand.value) in (int, float, complex)
+        return isinstance(node.operand, ast.Constant) and type(node.operand.value) in (
+            int,
+            float,
+            complex,
+        )
     return isinstance(node, ast.Constant)
 
 
@@ -178,7 +203,9 @@ def _is_range_of_int_literals(node: ast.expr) -> bool:
     )
 
 
-def _check_range_is_the_builtin(context: AnalyzedWorkspace, file: SourceFile, name: ast.Name) -> None:
+def _check_range_is_the_builtin(
+    context: AnalyzedWorkspace, file: SourceFile, name: ast.Name
+) -> None:
     """Without the call, nothing looks up `range`; that is safe only if it would have found the builtin."""
     bindings = context.bindings
     location = file.location_of_node(name)
@@ -196,15 +223,23 @@ def _check_range_is_the_builtin(context: AnalyzedWorkspace, file: SourceFile, na
             location,
         )
     module_global = Symbol(SymbolKind.BINDING, file.module_key, (), "range")
-    star_imports = [use for use in bindings.module_of_file(file.path).dynamic_name_uses if use.kind == "star-import"]
+    star_imports = [
+        use
+        for use in bindings.module_of_file(file.path).dynamic_name_uses
+        if use.kind == "star-import"
+    ]
     if star_imports:
         raise RefusalError(
             UnrollLoopCodes.DYNAMIC_ACCESS_POSSIBLE,
             "The module has a star import, which could bind range.",
-            file.location_of_offsets(star_imports[0].start_offset, star_imports[0].end_offset),
+            file.location_of_offsets(
+                star_imports[0].start_offset, star_imports[0].end_offset
+            ),
         )
     submodule = f"{file.module_name}.range"
-    if file.is_package_initializer and any(f.module_name == submodule for f in context.workspace.files.values()):
+    if file.is_package_initializer and any(
+        f.module_name == submodule for f in context.workspace.files.values()
+    ):
         raise RefusalError(
             UnrollLoopCodes.DYNAMIC_ACCESS_POSSIBLE,
             f"Importing the submodule {submodule} sets the package's global range.",
@@ -219,13 +254,17 @@ def _check_range_is_the_builtin(context: AnalyzedWorkspace, file: SourceFile, na
     for occurrence in bindings.occurrences:
         origin = bindings.origin_of(occurrence.symbol)
         is_builtins_module_or_its_range = (
-            origin.kind is SymbolKind.EXTERNAL and origin.module == "builtins" and origin.name in ("", "range")
+            origin.kind is SymbolKind.EXTERNAL
+            and origin.module == "builtins"
+            and origin.name in ("", "range")
         )
         if is_builtins_module_or_its_range or occurrence.source_name == "__builtins__":
             raise RefusalError(
                 UnrollLoopCodes.DYNAMIC_ACCESS_POSSIBLE,
                 f"{occurrence.file} uses the builtins module, which could replace range.",
-                context.file(occurrence.file).location_of_offsets(occurrence.start_offset, occurrence.end_offset),
+                context.file(occurrence.file).location_of_offsets(
+                    occurrence.start_offset, occurrence.end_offset
+                ),
             )
 
 
@@ -245,7 +284,11 @@ def _statements_run_by_this_loop(statements: list[ast.stmt]) -> list[ast.stmt]:
                 if value and isinstance(value[0], (ast.ExceptHandler, ast.match_case)):
                     blocks = [handler.body for handler in value]
                 for block in blocks:
-                    found.extend(_statements_run_by_this_loop([s for s in block if isinstance(s, ast.stmt)]))
+                    found.extend(
+                        _statements_run_by_this_loop(
+                            [s for s in block if isinstance(s, ast.stmt)]
+                        )
+                    )
     return found
 
 
@@ -288,7 +331,9 @@ def _check_body(context: AnalyzedWorkspace, file: SourceFile, loop: ast.For) -> 
             )
 
 
-def _is_in_function(context: AnalyzedWorkspace, file: SourceFile, node: ast.AST) -> bool:
+def _is_in_function(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
+) -> bool:
     parent = context.parents.of(file, node)
     while parent is not None:
         if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -321,9 +366,15 @@ def _loop_text(file: SourceFile, loop: ast.For, location: Location) -> _LoopText
     if not statement_fills_its_lines(file, loop):
         raise refuse("The loop does not fill its own lines.")
     header_line = _line_of(file, file.start_offset(loop))
-    header_rest = file.text[file.end_offset(loop.iter) : _end_of_line_with_break(file, header_line)]
-    if _line_of(file, file.end_offset(loop.iter)) != header_line or not _HEADER_END.fullmatch(header_rest):
-        raise refuse("The loop's header is not alone on one line ending in a colon, without a comment.")
+    header_rest = file.text[
+        file.end_offset(loop.iter) : _end_of_line_with_break(file, header_line)
+    ]
+    if _line_of(
+        file, file.end_offset(loop.iter)
+    ) != header_line or not _HEADER_END.fullmatch(header_rest):
+        raise refuse(
+            "The loop's header is not alone on one line ending in a colon, without a comment."
+        )
     if _line_of(file, file.start_offset(loop.body[0])) == header_line:
         raise refuse("The body starts on the header's line.")
     indentation = _indentation_of(file, loop)
@@ -335,12 +386,26 @@ def _loop_text(file: SourceFile, loop: ast.For, location: Location) -> _LoopText
         if else_line is None:
             raise refuse("The else clause is not alone on its line, without a comment.")
         body_last_line = else_line - 1
-        else_body = _dedented_lines(file, else_line + 1, last_line, _indentation_of(file, loop.orelse[0]), indentation)
-    body = _dedented_lines(file, header_line + 1, body_last_line, _indentation_of(file, loop.body[0]), indentation)
+        else_body = _dedented_lines(
+            file,
+            else_line + 1,
+            last_line,
+            _indentation_of(file, loop.orelse[0]),
+            indentation,
+        )
+    body = _dedented_lines(
+        file,
+        header_line + 1,
+        body_last_line,
+        _indentation_of(file, loop.body[0]),
+        indentation,
+    )
     if not body.endswith(("\n", "\r")):
         body += newline_of(file.text)
     _, end = lines_of_statement(file, loop)
-    return _LoopText(indentation, body, else_body, file.text[:end].endswith(("\n", "\r")))
+    return _LoopText(
+        indentation, body, else_body, file.text[:end].endswith(("\n", "\r"))
+    )
 
 
 def _else_line(file: SourceFile, loop: ast.For) -> int | None:
@@ -357,23 +422,33 @@ def _else_line(file: SourceFile, loop: ast.For) -> int | None:
     return None
 
 
-def _dedented_lines(file: SourceFile, first_line: int, last_line: int, inner: str, outer: str) -> str:
+def _dedented_lines(
+    file: SourceFile, first_line: int, last_line: int, inner: str, outer: str
+) -> str:
     """Lines whose indentation starts with `inner` get `outer` instead; lines inside a string are kept."""
     if not (inner.startswith(outer) and len(inner) > len(outer)):
-        raise RefusalError(UnrollLoopCodes.LAYOUT_NOT_SUPPORTED, "The body's indentation does not extend the loop's.")
+        raise RefusalError(
+            UnrollLoopCodes.LAYOUT_NOT_SUPPORTED,
+            "The body's indentation does not extend the loop's.",
+        )
     start = file.line_start_offset(first_line)
     end = _end_of_line_with_break(file, last_line)
     untouchable = string_continuation_lines(file.text)
     lines = []
-    for number, line in enumerate(io.StringIO(file.text[start:end], newline=""), first_line):
+    for number, line in enumerate(
+        io.StringIO(file.text[start:end], newline=""), first_line
+    ):
         if number not in untouchable and line.startswith(inner):
             line = outer + line[len(inner) :]
         lines.append(line)
     return "".join(lines)
 
 
-def _block_path(tree: ast.Module, statement: ast.stmt) -> list[tuple[ast.AST, str]] | None:
+def _block_path(
+    tree: ast.Module, statement: ast.stmt
+) -> list[tuple[ast.AST, str]] | None:
     """The (node, field) steps from the module down to the block that holds the statement."""
+
     def search(node: ast.AST) -> list[tuple[ast.AST, str]] | None:
         for name, value in ast.iter_fields(node):
             if isinstance(value, list):
@@ -394,11 +469,19 @@ def _block_path(tree: ast.Module, statement: ast.stmt) -> list[tuple[ast.AST, st
 
 
 def _verify_unrolled_statements(
-    old_file: SourceFile, new_file: SourceFile, loop: ast.For, target_text: str, value_texts: list[str]
+    old_file: SourceFile,
+    new_file: SourceFile,
+    loop: ast.For,
+    target_text: str,
+    value_texts: list[str],
 ) -> None:
     """The block now holds, in place of the loop, an assignment and the same body syntax tree per value, then the else."""
+
     def failed(message: str) -> RefusalError:
-        return RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, f"The unrolled loop is wrong: {message}")
+        return RefusalError(
+            RefusalCodes.INTERNAL_VERIFICATION_FAILED,
+            f"The unrolled loop is wrong: {message}",
+        )
 
     path = _block_path(old_file.tree, loop)
     if path is None:

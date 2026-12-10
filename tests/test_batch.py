@@ -6,27 +6,33 @@ import pytest
 
 import riktigrefactor.batch as batch
 from inline_approval import verify_inline
-from riktigrefactor.batch import BatchRequestError, BatchStatus, parse_actions, run_batch
+from riktigrefactor.batch import (
+    BatchRequestError,
+    BatchStatus,
+    parse_actions,
+    run_batch,
+)
 from riktigrefactor.protocol import Reason, Refused, Success
 from riktigrefactor.workspace import Workspace
 
-PROGRAM = (
-    "def f(a, b):\n"
-    "    return a - b\n"
-    "\n"
-    "\n"
-    "def g(x, y):\n"
-    "    return x * y\n"
-)
+PROGRAM = "def f(a, b):\n    return a - b\n\n\ndef g(x, y):\n    return x * y\n"
 
 
 def rename(line, column, new_name, file="main.py"):
     position = {"line": line, "column": column}
-    return {"refactoring": "rename", "location": {"file": file, "start": position, "end": position}, "options": {"newName": new_name}}
+    return {
+        "refactoring": "rename",
+        "location": {"file": file, "start": position, "end": position},
+        "options": {"newName": new_name},
+    }
 
 
 def extract(start, end, file="main.py"):
-    location = {"file": file, "start": {"line": start[0], "column": start[1]}, "end": {"line": end[0], "column": end[1]}}
+    location = {
+        "file": file,
+        "start": {"line": start[0], "column": start[1]},
+        "end": {"line": end[0], "column": end[1]},
+    }
     return {"refactoring": "extract-iife", "location": location, "options": {}}
 
 
@@ -37,12 +43,17 @@ def run(requests, text=PROGRAM, best_effort=False):
 
 
 def new_text(workspace, result):
-    return workspace.apply_edits(result.edits).get("main.py", workspace.files["main.py"].text)
+    return workspace.apply_edits(result.edits).get(
+        "main.py", workspace.files["main.py"].text
+    )
 
 
 def codes(result):
     return [
-        action.result.reasons[0].code if isinstance(action.result, Refused) else "success" for action in result.actions
+        action.result.reasons[0].code
+        if isinstance(action.result, Refused)
+        else "success"
+        for action in result.actions
     ]
 
 
@@ -98,13 +109,17 @@ def test_a_swap_with_an_unrelated_collision_still_succeeds():
     def g(x, y):
         return x * y
     """
-    workspace, result = run([rename(1, 7, "b"), rename(1, 10, "a"), rename(5, 7, "y")], best_effort=True)
+    workspace, result = run(
+        [rename(1, 7, "b"), rename(1, 10, "a"), rename(5, 7, "y")], best_effort=True
+    )
     assert codes(result) == ["success", "success", "binding-would-change"]
     verify_inline(new_text(workspace, result))
 
 
 def test_an_action_refused_alone_keeps_its_own_code():
-    workspace, result = run([rename(3, 1, "z"), extract((2, 12), (2, 17))], best_effort=True)
+    workspace, result = run(
+        [rename(3, 1, "z"), extract((2, 12), (2, 17))], best_effort=True
+    )
     assert codes(result) == ["no-symbol", "success"]
 
 
@@ -140,13 +155,20 @@ def test_an_extraction_after_renames_listed_out_of_file_order_uses_the_new_names
     def g(second, y):
         return second * y
     """
-    workspace, result = run([rename(5, 7, "second"), rename(1, 7, "first"), extract((2, 12), (2, 17))])
+    workspace, result = run(
+        [rename(5, 7, "second"), rename(1, 7, "first"), extract((2, 12), (2, 17))]
+    )
     assert result.status == BatchStatus.SUCCESS
     verify_inline(new_text(workspace, result))
 
 
 def test_actions_without_interactions_give_the_same_result_in_any_order():
-    requests = [rename(1, 7, "first"), extract((2, 12), (2, 17)), extract((6, 12), (6, 17)), rename(5, 10, "z")]
+    requests = [
+        rename(1, 7, "first"),
+        extract((2, 12), (2, 17)),
+        extract((6, 12), (6, 17)),
+        rename(5, 10, "z"),
+    ]
     results = set()
     for permutation in itertools.permutations(requests):
         workspace, result = run(list(permutation))
@@ -155,16 +177,26 @@ def test_actions_without_interactions_give_the_same_result_in_any_order():
     assert len(results) == 1
 
 
-def test_an_extraction_that_refuses_after_the_other_edits_conflicts_with_them(monkeypatch):
+def test_an_extraction_that_refuses_after_the_other_edits_conflicts_with_them(
+    monkeypatch,
+):
     original = batch.REFACTORINGS_BY_NAME["extract-iife"]
 
     def refuses_after_edits(request, workspace):
         if "first" in workspace.files["main.py"].text:
-            return Refused(workspace.root_text, (Reason("possibly-unbound-variable", "no"),))
+            return Refused(
+                workspace.root_text, (Reason("possibly-unbound-variable", "no"),)
+            )
         return original.run(request, workspace)
 
-    monkeypatch.setitem(batch.REFACTORINGS_BY_NAME, "extract-iife", replace(original, run=refuses_after_edits))
-    workspace, result = run([rename(1, 7, "first"), extract((2, 12), (2, 17))], best_effort=True)
+    monkeypatch.setitem(
+        batch.REFACTORINGS_BY_NAME,
+        "extract-iife",
+        replace(original, run=refuses_after_edits),
+    )
+    workspace, result = run(
+        [rename(1, 7, "first"), extract((2, 12), (2, 17))], best_effort=True
+    )
     assert codes(result) == ["success", "batch-semantic-conflict"]
     assert result.actions[1].conflicts_with == (1,)
     assert "possibly-unbound-variable" in result.actions[1].result.reasons[0].message
@@ -243,7 +275,9 @@ def test_json_has_one_result_per_line_with_its_line_number():
     }
     """
     workspace = Workspace.from_texts("/project", {"main.py": PROGRAM})
-    text = json.dumps(rename(1, 7, "c")) + "\n\n" + json.dumps(rename(1, 10, "c")) + "\n"
+    text = (
+        json.dumps(rename(1, 7, "c")) + "\n\n" + json.dumps(rename(1, 10, "c")) + "\n"
+    )
     printed = run_batch(parse_actions(text), workspace).to_json()
     del printed["workspaceRoot"]  # platform-specific
     verify_inline(json.dumps(printed, indent=2))

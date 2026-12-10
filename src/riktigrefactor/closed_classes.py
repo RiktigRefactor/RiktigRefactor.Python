@@ -15,7 +15,9 @@ from riktigrefactor.workspace import SourceFile
 METHODS_RECEIVING_THE_CLASS = {"__new__", "__init_subclass__", "__class_getitem__"}
 
 
-def class_whose_self_is(context: AnalyzedWorkspace, file: SourceFile, name: ast.Name) -> ast.ClassDef | None:
+def class_whose_self_is(
+    context: AnalyzedWorkspace, file: SourceFile, name: ast.Name
+) -> ast.ClassDef | None:
     """The class C when `name` is the first parameter of an undecorated method of C, only ever read."""
     module = context.bindings.module_of_file(file.path)
     occurrences = module.occurrences_of_node(name)
@@ -24,64 +26,110 @@ def class_whose_self_is(context: AnalyzedWorkspace, file: SourceFile, name: ast.
     parameter_symbol = occurrences[0].symbol
     uses = context.bindings.occurrences_of(parameter_symbol)
     parameters = [o for o in uses if o.role is OccurrenceRole.PARAMETER]
-    if len(parameters) != 1 or any(o.role not in (OccurrenceRole.PARAMETER, OccurrenceRole.READ) for o in uses):
+    if len(parameters) != 1 or any(
+        o.role not in (OccurrenceRole.PARAMETER, OccurrenceRole.READ) for o in uses
+    ):
         return None
     method = parameters[0].scope.node
-    if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) or method.decorator_list:
+    if (
+        not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef))
+        or method.decorator_list
+    ):
         return None
     positional = [*method.args.posonlyargs, *method.args.args]
-    if not positional or positional[0] is not parameters[0].node or method.name in METHODS_RECEIVING_THE_CLASS:
+    if (
+        not positional
+        or positional[0] is not parameters[0].node
+        or method.name in METHODS_RECEIVING_THE_CLASS
+    ):
         return None
     class_node = context.parents.of(file, method)
     if not isinstance(class_node, ast.ClassDef):
         return None
-    method_definitions = [o for o in module.occurrences_of_node(method) if o.role is OccurrenceRole.DEFINITION]
-    if len(method_definitions) != 1 or len(context.bindings.occurrences_of(method_definitions[0].symbol)) != 1:
+    method_definitions = [
+        o
+        for o in module.occurrences_of_node(method)
+        if o.role is OccurrenceRole.DEFINITION
+    ]
+    if (
+        len(method_definitions) != 1
+        or len(context.bindings.occurrences_of(method_definitions[0].symbol)) != 1
+    ):
         return None
     return class_node
 
 
-def symbol_of_class(context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef) -> Symbol:
+def symbol_of_class(
+    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
+) -> Symbol:
     module = context.bindings.module_of_file(file.path)
-    definitions = [o for o in module.occurrences_of_node(class_node) if o.role is OccurrenceRole.DEFINITION]
+    definitions = [
+        o
+        for o in module.occurrences_of_node(class_node)
+        if o.role is OccurrenceRole.DEFINITION
+    ]
     return definitions[0].symbol
 
 
-def why_class_definition_is_not_closed(context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef) -> str | None:
+def why_class_definition_is_not_closed(
+    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
+) -> str | None:
     """What in the definition of the class, or in the bindings of its name, keeps it from being closed."""
     module = context.bindings.module_of_file(file.path)
     has_only_builtin_object_bases = all(
         isinstance(base, ast.Name)
         and base.id == "object"
-        and context.bindings.meanings.of_expression(file, base).certain == Symbol(SymbolKind.BUILTIN, "", (), "object")
+        and context.bindings.meanings.of_expression(file, base).certain
+        == Symbol(SymbolKind.BUILTIN, "", (), "object")
         for base in class_node.bases
     )
     if class_node not in file.tree.body:
         return "is not defined at the top level of the module"
-    if not has_only_builtin_object_bases or class_node.keywords or class_node.decorator_list:
+    if (
+        not has_only_builtin_object_bases
+        or class_node.keywords
+        or class_node.decorator_list
+    ):
         return "has a base class, class keyword or decorator"
     if "__getattribute__" in module.scope_of(class_node).bound_names:
         return "defines __getattribute__"
     class_symbol = symbol_of_class(context, file, class_node)
-    if len(context.bindings.binding_occurrences_of(class_symbol)) != 1 or context.bindings.global_may_be_rebound_elsewhere(
-        class_symbol
-    ):
+    if len(
+        context.bindings.binding_occurrences_of(class_symbol)
+    ) != 1 or context.bindings.global_may_be_rebound_elsewhere(class_symbol):
         return "is bound more than once"
     return None
 
 
-_ROLES_THAT_ONLY_NAME_IT = {OccurrenceRole.DEFINITION, OccurrenceRole.IMPORT_BINDING, OccurrenceRole.IMPORT_SOURCE_NAME}
+_ROLES_THAT_ONLY_NAME_IT = {
+    OccurrenceRole.DEFINITION,
+    OccurrenceRole.IMPORT_BINDING,
+    OccurrenceRole.IMPORT_SOURCE_NAME,
+}
 
 
-def uses_of_class_other_than_calls(context: AnalyzedWorkspace, class_symbol: Symbol) -> Iterator[Location]:
+def uses_of_class_other_than_calls(
+    context: AnalyzedWorkspace, class_symbol: Symbol
+) -> Iterator[Location]:
     """Where the class is used other than by calling it, such as a base class or a value."""
     for occurrence in context.bindings.occurrences_with_origin(class_symbol):
-        is_attribute_of_class = occurrence.role is OccurrenceRole.IMPORT_BINDING and occurrence.scope.kind is ScopeKind.CLASS
+        is_attribute_of_class = (
+            occurrence.role is OccurrenceRole.IMPORT_BINDING
+            and occurrence.scope.kind is ScopeKind.CLASS
+        )
         if occurrence.role in _ROLES_THAT_ONLY_NAME_IT and not is_attribute_of_class:
             continue
         use_file = context.file(occurrence.file)
         parent = context.parents.of(use_file, occurrence.node)
         is_call = isinstance(parent, ast.Call) and parent.func is occurrence.node
-        if is_call and context.bindings.meanings.of_expression(use_file, occurrence.node).certain == class_symbol:
+        if (
+            is_call
+            and context.bindings.meanings.of_expression(
+                use_file, occurrence.node
+            ).certain
+            == class_symbol
+        ):
             continue
-        yield use_file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+        yield use_file.location_of_offsets(
+            occurrence.start_offset, occurrence.end_offset
+        )

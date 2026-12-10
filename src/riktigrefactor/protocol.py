@@ -46,7 +46,11 @@ class Location:
     selection_pattern: str | None = None
 
     def to_json(self) -> dict[str, Any]:
-        result = {"file": self.file, "start": self.start.to_json(), "end": self.end.to_json()}
+        result = {
+            "file": self.file,
+            "start": self.start.to_json(),
+            "end": self.end.to_json(),
+        }
         if self.selection_pattern is not None:
             result["selectionPattern"] = self.selection_pattern
         return result
@@ -155,11 +159,13 @@ ALL_DYNAMIC_ACCESSES = frozenset(DynamicAccess)
 ALL_DYNAMIC_ACCESSES_OPTION = "allowDynamicAccess"
 
 
-def allowed_dynamic_accesses_from_options(options: dict[str, Any]) -> frozenset[DynamicAccess]:
+def allowed_dynamic_accesses_from_options(
+    options: dict[str, Any],
+) -> frozenset[DynamicAccess]:
     """Raises `ValueError` for an option that is not true or false."""
     for name in (ALL_DYNAMIC_ACCESSES_OPTION, *DynamicAccess):
         if not isinstance(options.get(name, False), bool):
-            raise ValueError(f"the option \"{name}\" is true or false.")
+            raise ValueError(f'the option "{name}" is true or false.')
     if options.get(ALL_DYNAMIC_ACCESSES_OPTION):
         return ALL_DYNAMIC_ACCESSES
     return frozenset(access for access in DynamicAccess if options.get(access))
@@ -172,7 +178,9 @@ def allow_fewer_evaluations_from_options(options: dict[str, Any]) -> bool:
     """Raises `ValueError` for an option that is not true or false."""
     allow_fewer_evaluations = options.get(ALLOW_FEWER_EVALUATIONS_OPTION, False)
     if not isinstance(allow_fewer_evaluations, bool):
-        raise ValueError(f"the option \"{ALLOW_FEWER_EVALUATIONS_OPTION}\" is true or false.")
+        raise ValueError(
+            f'the option "{ALLOW_FEWER_EVALUATIONS_OPTION}" is true or false.'
+        )
     return allow_fewer_evaluations
 
 
@@ -183,7 +191,7 @@ def allow_open_class_from_options(options: dict[str, Any]) -> bool:
     """Raises `ValueError` for an option that is not true or false."""
     allow_open_class = options.get(ALLOW_OPEN_CLASS_OPTION, False)
     if not isinstance(allow_open_class, bool):
-        raise ValueError(f"the option \"{ALLOW_OPEN_CLASS_OPTION}\" is true or false.")
+        raise ValueError(f'the option "{ALLOW_OPEN_CLASS_OPTION}" is true or false.')
     return allow_open_class
 
 
@@ -197,12 +205,16 @@ class RenameRequest:
     selection_pattern: str | None = None
 
     def to_json(self, workspace: str) -> dict[str, Any]:
-        location = Location(self.file, self.position, self.position, self.selection_pattern)
+        location = Location(
+            self.file, self.position, self.position, self.selection_pattern
+        )
         options: dict[str, Any] = {"newName": self.new_name}
         if self.allowed_dynamic_accesses == ALL_DYNAMIC_ACCESSES:
             options[ALL_DYNAMIC_ACCESSES_OPTION] = True
         else:
-            options.update({access.value: True for access in sorted(self.allowed_dynamic_accesses)})
+            options.update(
+                {access.value: True for access in sorted(self.allowed_dynamic_accesses)}
+            )
         if self.allow_open_class:
             options[ALLOW_OPEN_CLASS_OPTION] = True
         return {
@@ -224,7 +236,9 @@ class ExtractIifeRequest:
         return {
             "refactoring": "extract-iife",
             "workspace": workspace,
-            "location": Location(self.file, self.start, self.end, self.selection_pattern).to_json(),
+            "location": Location(
+                self.file, self.start, self.end, self.selection_pattern
+            ).to_json(),
             "options": {},
         }
 
@@ -242,7 +256,9 @@ class CursorRequest:
         return {
             "refactoring": self.refactoring,
             "workspace": workspace,
-            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
             "options": {},
         }
 
@@ -294,8 +310,10 @@ class RemoveUnusedImportRequest(CursorRequest):
 def excluded_paths_from_options(options: dict[str, Any]) -> tuple[str, ...]:
     """Raises `ValueError` for an option that is not a list of strings."""
     excluded = options.get(EXCLUDE_OPTION, [])
-    if not isinstance(excluded, list) or not all(isinstance(path, str) for path in excluded):
-        raise ValueError(f"the option \"{EXCLUDE_OPTION}\" is a list of paths.")
+    if not isinstance(excluded, list) or not all(
+        isinstance(path, str) for path in excluded
+    ):
+        raise ValueError(f'the option "{EXCLUDE_OPTION}" is a list of paths.')
     return tuple(excluded)
 
 
@@ -314,7 +332,9 @@ class ConvertToInstanceMethodRequest:
         return {
             "refactoring": "convert-to-instance-method",
             "workspace": workspace,
-            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
             "options": options,
         }
 
@@ -333,7 +353,9 @@ class MakeMethodStaticRequest:
         return {
             "refactoring": "make-method-static",
             "workspace": workspace,
-            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
             "options": options,
         }
 
@@ -359,7 +381,9 @@ class MoveStaticMemberRequest:
         return {
             "refactoring": "move-static-member",
             "workspace": workspace,
-            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
             "options": options,
         }
 
@@ -374,26 +398,37 @@ class ExtractObjectFromArgumentsRequest:
     selection_pattern: str | None = None
 
     def to_json(self, workspace: str) -> dict[str, Any]:
-        options: dict[str, Any] = {"parameters": list(self.parameters), "typeName": self.type_name}
+        options: dict[str, Any] = {
+            "parameters": list(self.parameters),
+            "typeName": self.type_name,
+        }
         if self.parameter_name is not None:
             options["parameterName"] = self.parameter_name
         return {
             "refactoring": "extract-object-from-arguments",
             "workspace": workspace,
-            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
             "options": options,
         }
 
 
-def parameter_object_options_from(options: dict[str, Any]) -> tuple[tuple[str, ...], str, str | None]:
+def parameter_object_options_from(
+    options: dict[str, Any],
+) -> tuple[tuple[str, ...], str, str | None]:
     """Raises `ValueError` for a missing or malformed option."""
     parameters = options.get("parameters")
     type_name = options.get("typeName")
     parameter_name = options.get("parameterName")
-    if not isinstance(parameters, list) or not all(isinstance(name, str) for name in parameters):
-        raise ValueError("the option \"parameters\" is a list of names.")
-    if not isinstance(type_name, str) or not (parameter_name is None or isinstance(parameter_name, str)):
-        raise ValueError("the options \"typeName\" and \"parameterName\" are names.")
+    if not isinstance(parameters, list) or not all(
+        isinstance(name, str) for name in parameters
+    ):
+        raise ValueError('the option "parameters" is a list of names.')
+    if not isinstance(type_name, str) or not (
+        parameter_name is None or isinstance(parameter_name, str)
+    ):
+        raise ValueError('the options "typeName" and "parameterName" are names.')
     return tuple(parameters), type_name, parameter_name
 
 
@@ -405,7 +440,7 @@ def true_or_false_option(options: dict[str, Any], name: str) -> bool:
     """False when the option is missing; raises `ValueError` for an option that is not true or false."""
     value = options.get(name, False)
     if not isinstance(value, bool):
-        raise ValueError(f"the option \"{name}\" is true or false.")
+        raise ValueError(f'the option "{name}" is true or false.')
     return value
 
 
@@ -427,7 +462,9 @@ class MoveToModuleRequest:
         return {
             "refactoring": "move-to-module",
             "workspace": workspace,
-            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
             "options": options,
         }
 
@@ -446,7 +483,9 @@ class ReplaceDuplicateFunctionRequest:
         return {
             "refactoring": "replace-duplicate-function",
             "workspace": workspace,
-            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
             "options": {KEEP_NAME_OPTION: self.keep_name},
         }
 
@@ -469,11 +508,15 @@ class ExtractConstantRequest:
     def to_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {"name": self.name}
         if self.additional_occurrences:
-            options["additionalOccurrences"] = [location.to_json() for location in self.additional_occurrences]
+            options["additionalOccurrences"] = [
+                location.to_json() for location in self.additional_occurrences
+            ]
         return {
             "refactoring": "extract-constant",
             "workspace": workspace,
-            "location": Location(self.file, self.start, self.end, self.selection_pattern).to_json(),
+            "location": Location(
+                self.file, self.start, self.end, self.selection_pattern
+            ).to_json(),
             "options": options,
         }
 
@@ -494,7 +537,9 @@ def locations_from_json(values: Any) -> tuple[Location, ...]:
                 raise TypeError
             locations.append(Location(value["file"], start, end, pattern))
         except (AttributeError, KeyError, TypeError, ValueError) as error:
-            raise ValueError(f"{value!r} is not a location with file, start, and end.") from error
+            raise ValueError(
+                f"{value!r} is not a location with file, start, and end."
+            ) from error
     return tuple(locations)
 
 
@@ -511,13 +556,17 @@ class ExtractVariableRequest:
     def to_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {"newName": self.new_name}
         if self.additional_occurrences:
-            options["additionalOccurrences"] = [location.to_json() for location in self.additional_occurrences]
+            options["additionalOccurrences"] = [
+                location.to_json() for location in self.additional_occurrences
+            ]
         if self.allow_fewer_evaluations:
             options[ALLOW_FEWER_EVALUATIONS_OPTION] = True
         return {
             "refactoring": "extract-variable",
             "workspace": workspace,
-            "location": Location(self.file, self.start, self.end, self.selection_pattern).to_json(),
+            "location": Location(
+                self.file, self.start, self.end, self.selection_pattern
+            ).to_json(),
             "options": options,
         }
 
@@ -544,21 +593,26 @@ class InlineFunctionRequest:
         return {
             "refactoring": "inline-function",
             "workspace": workspace,
-            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
             "options": options,
         }
 
 
-def inline_function_options_from(options: dict[str, Any]) -> tuple[bool, dict[str, str]]:
+def inline_function_options_from(
+    options: dict[str, Any],
+) -> tuple[bool, dict[str, str]]:
     """Raises `ValueError` for an option of the wrong type."""
     inline_all = options.get(INLINE_ALL_OPTION, False)
     if not isinstance(inline_all, bool):
-        raise ValueError(f"the option \"{INLINE_ALL_OPTION}\" is true or false.")
+        raise ValueError(f'the option "{INLINE_ALL_OPTION}" is true or false.')
     new_local_names = options.get(NEW_LOCAL_NAMES_OPTION, {})
     if not isinstance(new_local_names, dict) or not all(
-        isinstance(key, str) and isinstance(value, str) for key, value in new_local_names.items()
+        isinstance(key, str) and isinstance(value, str)
+        for key, value in new_local_names.items()
     ):
-        raise ValueError(f"the option \"{NEW_LOCAL_NAMES_OPTION}\" maps names to names.")
+        raise ValueError(f'the option "{NEW_LOCAL_NAMES_OPTION}" maps names to names.')
     return inline_all, dict(new_local_names)
 
 
@@ -589,7 +643,9 @@ class SemanticModelError(RefusalError):
         super().__init__(RefusalCodes.UNSUPPORTED_SCOPING, message, location)
 
 
-def returning_refusals(refactoring: Callable[[Any, Any], Result]) -> Callable[[Any, Any], Result]:
+def returning_refusals(
+    refactoring: Callable[[Any, Any], Result],
+) -> Callable[[Any, Any], Result]:
     """Decorates `refactoring(request, workspace)` so that a raised `RefusalError` becomes a `Refused` result."""
 
     @wraps(refactoring)

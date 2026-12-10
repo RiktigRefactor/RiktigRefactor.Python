@@ -10,7 +10,9 @@ from riktigrefactor.workspace import Workspace
 
 def restructured(text: str) -> str:
     workspace = Workspace.from_texts(".", {"main.py": text})
-    result = introduce_guard_clause(IntroduceGuardClauseRequest("main.py", Position(2, 5)), workspace)
+    result = introduce_guard_clause(
+        IntroduceGuardClauseRequest("main.py", Position(2, 5)), workspace
+    )
     assert isinstance(result, Success), result
     return workspace.apply_edits(result.edits)["main.py"]
 

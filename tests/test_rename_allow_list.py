@@ -42,7 +42,9 @@ def test_the_nodes_that_hold_identifiers_are_those_listed():
 def test_every_role_and_every_scope_that_binds_names_has_a_decision():
     assert set(OccurrenceRole) == set(ROLES_OF_A_RENAMED_NAME)
     binds_no_names = {ScopeKind.TYPE_ALIAS_VALUE, ScopeKind.ANNOTATION}
-    assert set(ScopeKind) - set(SCOPES_WITH_RENAMEABLE_NAMES) - binds_no_names == {ScopeKind.CLASS}
+    assert set(ScopeKind) - set(SCOPES_WITH_RENAMEABLE_NAMES) - binds_no_names == {
+        ScopeKind.CLASS
+    }
 
 
 def test_syntax_that_a_later_python_adds_is_refused(monkeypatch):
@@ -50,18 +52,27 @@ def test_syntax_that_a_later_python_adds_is_refused(monkeypatch):
         _fields = ("name",)
 
     text, selection = strip_markers("def f(a):  # |a\n    return a\n")
-    workspace = Workspace.from_texts("/project", {"main.py": text, "other.py": "x = 1\n"})
+    workspace = Workspace.from_texts(
+        "/project", {"main.py": text, "other.py": "x = 1\n"}
+    )
     workspace.files["other.py"].tree.body.append(NewStatement(name="a"))
-    assert type(syntax_not_understood_in(workspace.files["other.py"].tree)) is NewStatement
-    monkeypatch.setattr("riktigrefactor.rename.analyze_workspace", lambda workspace: None)
+    assert (
+        type(syntax_not_understood_in(workspace.files["other.py"].tree)) is NewStatement
+    )
+    monkeypatch.setattr(
+        "riktigrefactor.rename.analyze_workspace", lambda workspace: None
+    )
     result = rename(RenameRequest("main.py", selection.start, "b"), workspace)
     assert isinstance(result, Refused)
     assert result.reasons[0].code == "syntax-not-supported"
 
 
-@pytest.mark.parametrize("missing", sorted(SYNTAX_WITHOUT_NAMES_OF_ITS_OWN & {"Call", "Lambda"}))
+@pytest.mark.parametrize(
+    "missing", sorted(SYNTAX_WITHOUT_NAMES_OF_ITS_OWN & {"Call", "Lambda"})
+)
 def test_syntax_that_is_not_listed_is_refused(monkeypatch, missing):
     monkeypatch.setattr(
-        "riktigrefactor.rename_allow_list.SYNTAX_WITHOUT_NAMES_OF_ITS_OWN", SYNTAX_WITHOUT_NAMES_OF_ITS_OWN - {missing}
+        "riktigrefactor.rename_allow_list.SYNTAX_WITHOUT_NAMES_OF_ITS_OWN",
+        SYNTAX_WITHOUT_NAMES_OF_ITS_OWN - {missing},
     )
     assert type(syntax_not_understood_in(ast.parse("f(lambda: 1)"))).__name__ == missing

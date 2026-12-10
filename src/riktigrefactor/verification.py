@@ -13,7 +13,12 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
-from riktigrefactor.protocol import RefusalCodes, RefusalError, SemanticModelError, TextEdit
+from riktigrefactor.protocol import (
+    RefusalCodes,
+    RefusalError,
+    SemanticModelError,
+    TextEdit,
+)
 from riktigrefactor.semantics import (
     Occurrence,
     OccurrenceRole,
@@ -33,7 +38,9 @@ class OffsetShifter:
     """Maps offsets in the text before edits to the text after them."""
 
     def __init__(self, spans: Sequence[EditSpan]) -> None:
-        self.spans = sorted(spans, key=lambda span: (span.start_offset, span.end_offset))
+        self.spans = sorted(
+            spans, key=lambda span: (span.start_offset, span.end_offset)
+        )
 
     def shift(self, offset: int) -> int | None:
         """The offset after the edits, or None when the offset is inside or at the start of replaced text."""
@@ -50,13 +57,19 @@ class OffsetShifter:
     def touching_span_index(self, start_offset: int, end_offset: int) -> int | None:
         for index, span in enumerate(self.spans):
             replaced = span.start_offset < end_offset and start_offset < span.end_offset
-            inserted_inside = span.start_offset == span.end_offset and start_offset < span.start_offset < end_offset
+            inserted_inside = (
+                span.start_offset == span.end_offset
+                and start_offset < span.start_offset < end_offset
+            )
             if replaced or inserted_inside:
                 return index
         return None
 
     def new_span_bounds(self, index: int) -> tuple[int, int]:
-        delta = sum(len(s.new_text) - (s.end_offset - s.start_offset) for s in self.spans[:index])
+        delta = sum(
+            len(s.new_text) - (s.end_offset - s.start_offset)
+            for s in self.spans[:index]
+        )
         span = self.spans[index]
         new_start = span.start_offset + delta
         return new_start, new_start + len(span.new_text)
@@ -110,7 +123,9 @@ class _Mapper:
             module = self.before.modules[symbol.module]
             shifter = self.shifters.get(module.file.path)
             for key in symbol.scope:
-                shifted = shifter.shift(key.start_offset) if shifter else key.start_offset
+                shifted = (
+                    shifter.shift(key.start_offset) if shifter else key.start_offset
+                )
                 if shifted is None:
                     return None
                 scope.append(type(key)(key.kind, shifted))
@@ -126,29 +141,57 @@ class _Mapper:
         return chain[-1]
 
     def fingerprint(self, occurrence: Occurrence) -> _Fingerprint | None:
-        if (occurrence.file, occurrence.start_offset) in self.occurrences_keeping_their_name:
-            return _Fingerprint(occurrence.role, occurrence.symbol, occurrence.alternatives, occurrence.symbol)
+        if (
+            occurrence.file,
+            occurrence.start_offset,
+        ) in self.occurrences_keeping_their_name:
+            return _Fingerprint(
+                occurrence.role,
+                occurrence.symbol,
+                occurrence.alternatives,
+                occurrence.symbol,
+            )
         symbol = self.map_symbol(occurrence.symbol)
         origin = self.map_symbol(self._origin_before(occurrence.symbol))
-        alternatives = [self.map_symbol(alternative) for alternative in _alternatives_to_compare(occurrence)]
-        if symbol is None or origin is None or any(alternative is None for alternative in alternatives):
+        alternatives = [
+            self.map_symbol(alternative)
+            for alternative in _alternatives_to_compare(occurrence)
+        ]
+        if (
+            symbol is None
+            or origin is None
+            or any(alternative is None for alternative in alternatives)
+        ):
             return None
-        return _Fingerprint(occurrence.role, symbol, tuple(a for a in alternatives if a is not None), origin)
+        return _Fingerprint(
+            occurrence.role,
+            symbol,
+            tuple(a for a in alternatives if a is not None),
+            origin,
+        )
 
 
 def _alternatives_to_compare(occurrence: Occurrence) -> tuple[Symbol, ...]:
     """The members that an unknown attribute can be do not change which name it looks up."""
-    return () if occurrence.symbol.kind is SymbolKind.ATTRIBUTE else occurrence.alternatives
+    return (
+        ()
+        if occurrence.symbol.kind is SymbolKind.ATTRIBUTE
+        else occurrence.alternatives
+    )
 
 
 def symbols_after_edits(
-    before: WorkspaceBindings, shifters: Mapping[str, OffsetShifter], moved_symbols: Mapping[Symbol, Symbol] | None = None
+    before: WorkspaceBindings,
+    shifters: Mapping[str, OffsetShifter],
+    moved_symbols: Mapping[Symbol, Symbol] | None = None,
 ) -> Callable[[Symbol], Symbol | None]:
     """Maps each symbol to what it is after the edits; None when its scopes were rewritten by the edits."""
     return _Mapper(before, shifters, {}, moved_symbols=moved_symbols).map_symbol
 
 
-def _fingerprint_of_new(after: WorkspaceBindings, occurrence: Occurrence) -> _Fingerprint:
+def _fingerprint_of_new(
+    after: WorkspaceBindings, occurrence: Occurrence
+) -> _Fingerprint:
     return _Fingerprint(
         occurrence.role,
         occurrence.symbol,
@@ -189,26 +232,51 @@ def verify_edits(
         before = analyze_workspace(workspace)
         after = analyze_workspace(new_workspace)
     except SemanticModelError as error:
-        raise _verification_failed(f"The edited workspace cannot be analyzed: {error.message}") from error
-    shifters = {path: OffsetShifter(spans) for path, spans in workspace.edit_spans(edits).items()}
-    mapper = _Mapper(before, shifters, renamed_symbols, returned_imports, moved_symbols, occurrences_keeping_their_name)
+        raise _verification_failed(
+            f"The edited workspace cannot be analyzed: {error.message}"
+        ) from error
+    shifters = {
+        path: OffsetShifter(spans)
+        for path, spans in workspace.edit_spans(edits).items()
+    }
+    mapper = _Mapper(
+        before,
+        shifters,
+        renamed_symbols,
+        returned_imports,
+        moved_symbols,
+        occurrences_keeping_their_name,
+    )
     for path in workspace.files:
-        _compare_file(path, before, after, shifters.get(path, OffsetShifter([])), mapper, edited_regions_are_rewritten)
+        _compare_file(
+            path,
+            before,
+            after,
+            shifters.get(path, OffsetShifter([])),
+            mapper,
+            edited_regions_are_rewritten,
+        )
     return new_workspace
 
 
-def _reparse_and_compile(workspace: Workspace, new_texts: Mapping[str, str]) -> Workspace:
+def _reparse_and_compile(
+    workspace: Workspace, new_texts: Mapping[str, str]
+) -> Workspace:
     try:
         new_workspace = workspace.with_texts(new_texts)
     except RefusalError as error:
-        raise _verification_failed(f"The edited workspace does not parse: {error.message}") from error
+        raise _verification_failed(
+            f"The edited workspace does not parse: {error.message}"
+        ) from error
     for path, text in new_texts.items():
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 compile(text, path, "exec", dont_inherit=True)
         except (SyntaxError, ValueError, RecursionError) as error:
-            raise _verification_failed(f"{path} does not compile after the edits: {error}") from error
+            raise _verification_failed(
+                f"{path} does not compile after the edits: {error}"
+            ) from error
     return new_workspace
 
 
@@ -222,7 +290,9 @@ def _compare_file(
 ) -> None:
     new_by_position: dict[tuple[int, OccurrenceRole], list[Occurrence]] = {}
     for occurrence in after.occurrences_in_file(path):
-        new_by_position.setdefault((occurrence.start_offset, occurrence.role), []).append(occurrence)
+        new_by_position.setdefault(
+            (occurrence.start_offset, occurrence.role), []
+        ).append(occurrence)
     consumed: set[int] = set()
     old_in_region: dict[int, list[Occurrence]] = {}
     old_file = before.workspace.files[path]
@@ -238,7 +308,9 @@ def _compare_file(
         candidates = new_by_position.get((new_start, old.role), [])
         if expected is None:
             if not edited_regions_are_rewritten:
-                raise _verification_failed(f"{path}: a scope of {old.source_name} was rewritten by the edits.")
+                raise _verification_failed(
+                    f"{path}: a scope of {old.source_name} was rewritten by the edits."
+                )
             consumed.update(id(c) for c in candidates)
             continue
         if len(candidates) != 1:
@@ -255,13 +327,17 @@ def _compare_file(
     if edited_regions_are_rewritten:
         return
     for region_index, old_occurrences in old_in_region.items():
-        _compare_region(path, after, shifter, mapper, region_index, old_occurrences, consumed)
+        _compare_region(
+            path, after, shifter, mapper, region_index, old_occurrences, consumed
+        )
     for index, span in enumerate(shifter.spans):
         if index not in old_in_region:
             _compare_region(path, after, shifter, mapper, index, [], consumed)
     for new in after.occurrences_in_file(path):
         if id(new) not in consumed:
-            raise _verification_failed(f"{path}: {new.source_name} ({new.role.value}) appeared outside the edited regions.")
+            raise _verification_failed(
+                f"{path}: {new.source_name} ({new.role.value}) appeared outside the edited regions."
+            )
 
 
 def _compare_region(
@@ -275,7 +351,9 @@ def _compare_region(
 ) -> None:
     new_start, new_end = shifter.new_span_bounds(region_index)
     new_occurrences = [
-        o for o in after.occurrences_in_file(path) if new_start <= o.start_offset and o.end_offset <= new_end
+        o
+        for o in after.occurrences_in_file(path)
+        if new_start <= o.start_offset and o.end_offset <= new_end
     ]
     consumed.update(id(o) for o in new_occurrences)
     expected = Counter(mapper.fingerprint(o) for o in old_occurrences)

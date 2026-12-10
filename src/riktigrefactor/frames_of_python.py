@@ -17,7 +17,17 @@ if TYPE_CHECKING:
     from riktigrefactor.dynamic_access import AnalyzedWorkspace
 
 ATTRIBUTES_GIVING_FRAMES = frozenset(
-    {"__closure__", "__traceback__", "ag_frame", "cr_frame", "f_back", "f_locals", "gi_frame", "tb_frame", "tb_next"}
+    {
+        "__closure__",
+        "__traceback__",
+        "ag_frame",
+        "cr_frame",
+        "f_back",
+        "f_locals",
+        "gi_frame",
+        "tb_frame",
+        "tb_next",
+    }
 )
 """Of exceptions, functions, generators, coroutines, frames, and tracebacks; `f_globals` and `__globals__` give only
 globals, and are checked as globals."""
@@ -39,21 +49,32 @@ _LAST_PARTS = {path.rpartition(".")[2] for path in FUNCTIONS_GIVING_FRAMES}
 
 def gives_frames(path: str) -> bool:
     """Whether the dotted path names one of the functions or classes, or a method of one of the classes."""
-    return any(path == known or path.startswith(f"{known}.") for known in FUNCTIONS_GIVING_FRAMES)
+    return any(
+        path == known or path.startswith(f"{known}.")
+        for known in FUNCTIONS_GIVING_FRAMES
+    )
 
 
-def uses_of_frames(context: "AnalyzedWorkspace") -> Iterator[tuple[SourceFile, ast.AST, str]]:
+def uses_of_frames(
+    context: "AnalyzedWorkspace",
+) -> Iterator[tuple[SourceFile, ast.AST, str]]:
     """Each attribute, name, or import in the workspace that can give a frame, a traceback, or the cells of a closure,
     with how it is written."""
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            if isinstance(node, ast.Attribute) and node.attr in ATTRIBUTES_GIVING_FRAMES:
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr in ATTRIBUTES_GIVING_FRAMES
+            ):
                 yield file, node, f".{node.attr}"
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 for alias in node.names:
                     if gives_frames(f"{node.module}.{alias.name}"):
                         yield file, node, f"{node.module}.{alias.name}"
-            elif isinstance(node, (ast.Name, ast.Attribute)) and _spelled(node) in _LAST_PARTS:
+            elif (
+                isinstance(node, (ast.Name, ast.Attribute))
+                and _spelled(node) in _LAST_PARTS
+            ):
                 path = dotted_path_of(context, file, node)
                 if path is not None and gives_frames(path):
                     yield file, node, path
@@ -63,13 +84,19 @@ def _spelled(node: ast.Name | ast.Attribute) -> str:
     return node.id if isinstance(node, ast.Name) else node.attr
 
 
-def dotted_path_of(context: "AnalyzedWorkspace", file: SourceFile, node: ast.expr) -> str | None:
+def dotted_path_of(
+    context: "AnalyzedWorkspace", file: SourceFile, node: ast.expr
+) -> str | None:
     """The dotted path of what the name or attribute certainly is, in a module outside the workspace."""
     if not isinstance(node, (ast.Name, ast.Attribute)):
         return None
     certain = context.bindings.meanings.of_expression(file, node).certain
     if certain is not None:
-        return f"{certain.module}.{certain.name}".rstrip(".") if certain.kind is SymbolKind.EXTERNAL else None
+        return (
+            f"{certain.module}.{certain.name}".rstrip(".")
+            if certain.kind is SymbolKind.EXTERNAL
+            else None
+        )
     if isinstance(node, ast.Name):
         return None
     owner = dotted_path_of(context, file, node.value)

@@ -11,7 +11,13 @@ import functools
 import types
 
 _PROBE_GLOBAL = "probe_global_name"
-_ATTRIBUTES_A_MODULE_MAY_HAVE = ("__file__", "__path__", "__cached__", "__builtins__", "__all__")
+_ATTRIBUTES_A_MODULE_MAY_HAVE = (
+    "__file__",
+    "__path__",
+    "__cached__",
+    "__builtins__",
+    "__all__",
+)
 
 
 def _fresh_module() -> types.ModuleType:
@@ -34,8 +40,15 @@ def _reaches_the_namespace(name: str) -> bool:
             result = getattr(module, name)(*arguments)
         except Exception:  # noqa: BLE001 - an attribute that refuses these arguments shows nothing
             continue
-        lists_it = isinstance(result, (list, tuple, set, frozenset, dict)) and _PROBE_GLOBAL in str(result)
-        if dict(module.__dict__) != before or result is module.__dict__ or result == 1 or lists_it:
+        lists_it = isinstance(
+            result, (list, tuple, set, frozenset, dict)
+        ) and _PROBE_GLOBAL in str(result)
+        if (
+            dict(module.__dict__) != before
+            or result is module.__dict__
+            or result == 1
+            or lists_it
+        ):
             return True
     return False
 
@@ -53,7 +66,13 @@ def _functions_python_calls_on_a_module() -> set[str]:
 
         return record
 
-    for name in ("__getattr__", "__dir__", "__getattribute__", "__setattr__", "__delattr__"):
+    for name in (
+        "__getattr__",
+        "__dir__",
+        "__getattribute__",
+        "__setattr__",
+        "__delattr__",
+    ):
         setattr(module, name, recorder(name))
     getattr(module, "missing_name", None)
     dir(module)
@@ -62,13 +81,25 @@ def _functions_python_calls_on_a_module() -> set[str]:
 
 @functools.cache
 def attributes_reaching_the_namespace() -> frozenset[str]:
-    names = set(dir(_fresh_module())) | set(dir(types.ModuleType)) | set(_ATTRIBUTES_A_MODULE_MAY_HAVE)
-    return frozenset({name for name in names if _reaches_the_namespace(name)} | _functions_python_calls_on_a_module())
+    names = (
+        set(dir(_fresh_module()))
+        | set(dir(types.ModuleType))
+        | set(_ATTRIBUTES_A_MODULE_MAY_HAVE)
+    )
+    return frozenset(
+        {name for name in names if _reaches_the_namespace(name)}
+        | _functions_python_calls_on_a_module()
+    )
 
 
 @functools.cache
 def plain_attributes() -> frozenset[str]:
-    names = set(dir(_fresh_module())) | set(dir(types.ModuleType)) | set(dir(object)) | set(_ATTRIBUTES_A_MODULE_MAY_HAVE)
+    names = (
+        set(dir(_fresh_module()))
+        | set(dir(types.ModuleType))
+        | set(dir(object))
+        | set(_ATTRIBUTES_A_MODULE_MAY_HAVE)
+    )
     return frozenset(names - attributes_reaching_the_namespace() - {_PROBE_GLOBAL})
 
 

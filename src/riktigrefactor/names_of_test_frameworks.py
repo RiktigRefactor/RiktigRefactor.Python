@@ -20,8 +20,12 @@ _MODULE_NAMES = frozenset("load_tests setUpModule tearDownModule".split())
 _PYTEST_MODULE_NAMES = frozenset(
     "setup_module teardown_module setup_function teardown_function collect_ignore collect_ignore_glob".split()
 )
-_PYTEST_METHOD_NAMES = frozenset("setup_class teardown_class setup_method teardown_method".split())
-_PYTEST_CONFIGURATION_FILES = frozenset("pytest.ini .pytest.ini pytest.toml .pytest.toml".split())
+_PYTEST_METHOD_NAMES = frozenset(
+    "setup_class teardown_class setup_method teardown_method".split()
+)
+_PYTEST_CONFIGURATION_FILES = frozenset(
+    "pytest.ini .pytest.ini pytest.toml .pytest.toml".split()
+)
 _FILES_THAT_MAY_CONFIGURE_PYTEST = frozenset("pyproject.toml setup.cfg tox.ini".split())
 _SPELLS_PYTEST = re.compile(r"(?<!\w)_?pytest")
 _OPTIONS_THAT_CHANGE_COLLECTED_NAMES = re.compile(r"python_functions|python_classes")
@@ -56,7 +60,9 @@ def uses_pytest(workspace: "Workspace") -> PytestUse:
 
 
 def _pytest_use(workspace: "Workspace") -> PytestUse:
-    texts = [file.text for file in workspace.files.values()] + list(workspace.scripts.values())
+    texts = [file.text for file in workspace.files.values()] + list(
+        workspace.scripts.values()
+    )
     configured = False
     may_run = any(_is_named_like_a_test_file(path) for path in workspace.files) or any(
         _SPELLS_PYTEST.search(text) for text in texts
@@ -65,15 +71,23 @@ def _pytest_use(workspace: "Workspace") -> PytestUse:
         text = path.read_text(encoding="utf-8", errors="replace")
         if path.name in _PYTEST_CONFIGURATION_FILES or "pytest" in text:
             may_run = True
-            configured = configured or bool(_OPTIONS_THAT_CHANGE_COLLECTED_NAMES.search(text))
+            configured = configured or bool(
+                _OPTIONS_THAT_CHANGE_COLLECTED_NAMES.search(text)
+            )
     if not configured:
-        configured = any(_OPTIONS_THAT_CHANGE_COLLECTED_NAMES.search(text) for text in texts)  # `-o python_functions=...`
+        configured = any(
+            _OPTIONS_THAT_CHANGE_COLLECTED_NAMES.search(text) for text in texts
+        )  # `-o python_functions=...`
     return PytestUse(may_run, may_run and configured)
 
 
 def _is_named_like_a_test_file(path: str) -> bool:
     name = path.rpartition("/")[2]
-    return name == "conftest.py" or (name.startswith("test_") and name.endswith(".py")) or name.endswith("_test.py")
+    return (
+        name == "conftest.py"
+        or (name.startswith("test_") and name.endswith(".py"))
+        or name.endswith("_test.py")
+    )
 
 
 def _files_that_may_configure_pytest(root: Path) -> list[Path]:
@@ -86,7 +100,11 @@ def _files_that_may_configure_pytest(root: Path) -> list[Path]:
 def pytest_name_role(name: str, collected_names_are_configured: bool) -> str | None:
     """What a module-level or class-level name does for pytest because of its spelling alone: pytest collects
     `test*` functions and `Test*` classes, and calls hooks (`pytest_*`) and xunit-style setup by name."""
-    if name in _PYTEST_MODULE_NAMES or name in _PYTEST_METHOD_NAMES or name.startswith("pytest"):
+    if (
+        name in _PYTEST_MODULE_NAMES
+        or name in _PYTEST_METHOD_NAMES
+        or name.startswith("pytest")
+    ):
         return f"as {name}"
     if collected_names_are_configured:
         return f"as {name}, which pytest's configuration may collect"
@@ -95,21 +113,31 @@ def pytest_name_role(name: str, collected_names_are_configured: bool) -> str | N
     return "as a test class" if name.startswith("Test") else None
 
 
-def may_be_fixture(function: ast.AST, is_proven_not_a_fixture: Callable[[ast.expr], bool]) -> bool:
+def may_be_fixture(
+    function: ast.AST, is_proven_not_a_fixture: Callable[[ast.expr], bool]
+) -> bool:
     """`@pytest.fixture`, however it is spelled (`fx = pytest.fixture`, a wrapper, a plugin's own `fixture`):
     tests and other fixtures ask for it with a parameter of the same name, and `usefixtures` and `getfixturevalue`
     with a string. Any decorator counts, unless it is proven not to be one."""
-    return any(not is_proven_not_a_fixture(decorator) for decorator in getattr(function, "decorator_list", []))
+    return any(
+        not is_proven_not_a_fixture(decorator)
+        for decorator in getattr(function, "decorator_list", [])
+    )
 
 
 def gets_arguments_by_name(
-    function: ast.AST, class_name: str | None, is_proven_not_a_fixture: Callable[[ast.expr], bool], collected_names_are_configured: bool
+    function: ast.AST,
+    class_name: str | None,
+    is_proven_not_a_fixture: Callable[[ast.expr], bool],
+    collected_names_are_configured: bool,
 ) -> bool:
     """A test, a method of a test class, a possible fixture, or a hook, which pytest calls with the fixtures and
     `parametrize` arguments that its parameters name."""
     if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
         return False
-    if collected_names_are_configured or may_be_fixture(function, is_proven_not_a_fixture):
+    if collected_names_are_configured or may_be_fixture(
+        function, is_proven_not_a_fixture
+    ):
         return True
     if class_name is not None and class_name.startswith("Test"):
         return True

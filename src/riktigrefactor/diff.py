@@ -20,7 +20,9 @@ def unified_diff(old_texts: Mapping[str, str], new_texts: Mapping[str, str]) -> 
         new = new_texts.get(path, "")
         if old == new:
             continue
-        for line in difflib.unified_diff(_lines(old), _lines(new), f"a/{path}", f"b/{path}"):
+        for line in difflib.unified_diff(
+            _lines(old), _lines(new), f"a/{path}", f"b/{path}"
+        ):
             if line.endswith("\n"):
                 pieces.append(line)
             else:

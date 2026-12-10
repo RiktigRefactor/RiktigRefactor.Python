@@ -33,7 +33,9 @@ def _calls_of_a_function(decorate: Callable) -> tuple[list[Call], list[Call]]:
     decorated = decorate(_recorder(calls))
     try:
         decorated(1, size=2)
-    except NotImplementedError:  # typing.overload gives back a function that never calls it
+    except (
+        NotImplementedError
+    ):  # typing.overload gives back a function that never calls it
         pass
     return calls, [((1,), {"size": 2})]
 
@@ -50,7 +52,9 @@ def _calls_of_a_context_manager(decorate: Callable) -> tuple[list[Call], list[Ca
     return calls, [((1,), {"size": 2})]
 
 
-def _calls_of_an_async_context_manager(decorate: Callable) -> tuple[list[Call], list[Call]]:
+def _calls_of_an_async_context_manager(
+    decorate: Callable,
+) -> tuple[list[Call], list[Call]]:
     calls: list[Call] = []
 
     async def generator(*args: object, **kwargs: object):
@@ -108,7 +112,11 @@ def _calls_of_a_class(decorate: Callable) -> tuple[list[Call], list[Call]]:
 
     made = decorate(Ordered)
     first, second = made(1, size=2), made(1, size=2)
-    allowed = [((1,), {"size": 2}), ((id(first), id(second)), {}), ((id(second), id(first)), {})]
+    allowed = [
+        ((1,), {"size": 2}),
+        ((id(first), id(second)), {}),
+        ((id(second), id(first)), {}),
+    ]
     _ = first == second, first < second
     if hasattr(made, "__le__") and made.__le__ is not object.__le__:
         _ = first <= second, first > second, first >= second

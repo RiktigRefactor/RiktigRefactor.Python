@@ -35,14 +35,23 @@ class BuildFile:
 
     def location_of(self, name: str) -> Location:
         pattern = re.compile(rf"(?<!\w){re.escape(name)}(?!\w)")
-        line = next((number for number, text in enumerate(self.text.splitlines(), 1) if pattern.search(text)), 1)
+        line = next(
+            (
+                number
+                for number, text in enumerate(self.text.splitlines(), 1)
+                if pattern.search(text)
+            ),
+            1,
+        )
         return Location(self.path, Position(line, 1), Position(line, 1))
 
 
 def build_files_in(root: Path) -> list[BuildFile]:
     found = []
     for path in build_files(root):
-        text = (root / path).read_text(encoding="utf-8", errors="replace")  # one that cannot be read stops the tool
+        text = (root / path).read_text(
+            encoding="utf-8", errors="replace"
+        )  # one that cannot be read stops the tool
         words = _words_that_may_name_objects(path, text)
         if words:
             found.append(BuildFile(path, text, words))
@@ -50,7 +59,13 @@ def build_files_in(root: Path) -> list[BuildFile]:
 
 
 _SECTIONS_OF_A_LOGGING_FILE_CONFIG = {"loggers", "handlers", "formatters"}
-_KEYS_OF_A_LOGGING_DICT_CONFIG = {"handlers", "formatters", "filters", "loggers", "root"}
+_KEYS_OF_A_LOGGING_DICT_CONFIG = {
+    "handlers",
+    "formatters",
+    "filters",
+    "loggers",
+    "root",
+}
 
 
 def _words_that_may_name_objects(path: str, text: str) -> frozenset[str]:
@@ -70,9 +85,18 @@ def _words_that_may_name_objects(path: str, text: str) -> frozenset[str]:
             parser.read_string(text)
         except configparser.Error:
             return frozenset()  # fileConfig cannot read it either
-        return words if _SECTIONS_OF_A_LOGGING_FILE_CONFIG & {section.lower() for section in parser.sections()} else frozenset()
+        return (
+            words
+            if _SECTIONS_OF_A_LOGGING_FILE_CONFIG
+            & {section.lower() for section in parser.sections()}
+            else frozenset()
+        )
     if suffix in (".json", ".yaml", ".yml", ".toml"):
-        return words if "version" in words and _KEYS_OF_A_LOGGING_DICT_CONFIG & words else frozenset()
+        return (
+            words
+            if "version" in words and _KEYS_OF_A_LOGGING_DICT_CONFIG & words
+            else frozenset()
+        )
     return words
 
 
@@ -81,7 +105,9 @@ def _words_of_entry_point_tables(text: str) -> frozenset[str]:
         project = tomllib.loads(text).get("project", {})
     except tomllib.TOMLDecodeError:
         return frozenset()  # an installer cannot read it either
-    return frozenset(_WORD.findall(str([project.get(table) for table in _ENTRY_POINT_TABLES])))
+    return frozenset(
+        _WORD.findall(str([project.get(table) for table in _ENTRY_POINT_TABLES]))
+    )
 
 
 def module_spelling(file: "SourceFile") -> str:
@@ -89,7 +115,9 @@ def module_spelling(file: "SourceFile") -> str:
     return file.module_name or without_suffix(file.path).replace("/", ".")
 
 
-def build_file_mentioning(files: list[BuildFile], name: str, module: str | None) -> BuildFile | None:
+def build_file_mentioning(
+    files: list[BuildFile], name: str, module: str | None
+) -> BuildFile | None:
     if module is None:
         return None
     return next((file for file in files if file.mentions(name, module)), None)

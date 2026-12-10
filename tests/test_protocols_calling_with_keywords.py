@@ -20,8 +20,13 @@ from riktigrefactor.outside_callers import (
 )
 
 
-def test_the_functions_creating_a_class_with_keywords_pass_them_to_init_subclass() -> None:
-    assert FUNCTIONS_CREATING_A_CLASS_WITH_KEYWORDS == {"types.new_class", "types.prepare_class"}
+def test_the_functions_creating_a_class_with_keywords_pass_them_to_init_subclass() -> (
+    None
+):
+    assert FUNCTIONS_CREATING_A_CLASS_WITH_KEYWORDS == {
+        "types.new_class",
+        "types.prepare_class",
+    }
     got = []
 
     class Base:
@@ -48,7 +53,10 @@ def _class_giving_keywords_by(protocol: str) -> type:
     elif protocol == "__reduce__":
         Made.__reduce__ = lambda self: (copyreg.__newobj_ex__, (Made, (), {"x": 1}))
     else:
-        Made.__reduce_ex__ = lambda self, version: (copyreg.__newobj_ex__, (Made, (), {"x": 1}))
+        Made.__reduce_ex__ = lambda self, version: (
+            copyreg.__newobj_ex__,
+            (Made, (), {"x": 1}),
+        )
     return Made
 
 

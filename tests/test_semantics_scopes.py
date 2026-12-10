@@ -125,7 +125,10 @@ def test_global_statement_binds_module_symbol_even_if_module_never_assigns_it():
             return created
         """
     )
-    assert all(is_module_global(o.symbol, "created") for o in occurrences_named(bindings, "created"))
+    assert all(
+        is_module_global(o.symbol, "created")
+        for o in occurrences_named(bindings, "created")
+    )
 
 
 def test_global_declared_name_that_module_also_assigns_is_one_symbol():
@@ -220,7 +223,9 @@ def test_class_body_reads_enclosing_function_local_when_it_does_not_assign_the_n
                 y = x
         """
     )
-    assert scope_kinds(occurrences_named(bindings, "x", Role.READ)[0].symbol) == ("function",)
+    assert scope_kinds(occurrences_named(bindings, "x", Role.READ)[0].symbol) == (
+        "function",
+    )
 
 
 def test_dunder_class_in_method_binds_the_class_scope():
@@ -324,7 +329,9 @@ def test_lambda_parameters_are_local_and_body_reads_enclosing_locals():
         """
     )
     assert scope_kinds(symbol_of(bindings, "b", 1)) == ("function", "lambda")
-    assert scope_kinds(occurrences_named(bindings, "a", Role.READ)[0].symbol) == ("function",)
+    assert scope_kinds(occurrences_named(bindings, "a", Role.READ)[0].symbol) == (
+        "function",
+    )
 
 
 def test_lambda_default_is_evaluated_in_the_enclosing_scope():
@@ -361,7 +368,10 @@ def test_generic_class_type_parameters_are_visible_in_bases_and_methods():
         """
     )
     parameter = occurrences_named(bindings, "T", Role.TYPE_PARAMETER)[0]
-    assert all(use.symbol == parameter.symbol for use in occurrences_named(bindings, "T", Role.READ))
+    assert all(
+        use.symbol == parameter.symbol
+        for use in occurrences_named(bindings, "T", Role.READ)
+    )
 
 
 def test_type_alias_value_sees_its_type_parameters_and_module_names():
@@ -373,8 +383,12 @@ def test_type_alias_value_sees_its_type_parameters_and_module_names():
     )
     parameter = occurrences_named(bindings, "A", Role.TYPE_PARAMETER)[0]
     assert occurrences_named(bindings, "A", Role.READ)[0].symbol == parameter.symbol
-    assert is_module_global(occurrences_named(bindings, "Number", Role.READ)[0].symbol, "Number")
-    assert is_module_global(occurrences_named(bindings, "Pair", Role.DEFINITION)[0].symbol, "Pair")
+    assert is_module_global(
+        occurrences_named(bindings, "Number", Role.READ)[0].symbol, "Number"
+    )
+    assert is_module_global(
+        occurrences_named(bindings, "Pair", Role.DEFINITION)[0].symbol, "Pair"
+    )
 
 
 def test_type_parameter_does_not_leak_into_the_enclosing_scope():
@@ -443,7 +457,9 @@ def test_del_makes_the_name_local():
             del x
         """
     )
-    assert scope_kinds(occurrences_named(bindings, "x", Role.DELETE)[0].symbol) == ("function",)
+    assert scope_kinds(occurrences_named(bindings, "x", Role.DELETE)[0].symbol) == (
+        "function",
+    )
 
 
 def test_annotation_without_value_makes_the_name_local():
@@ -455,8 +471,12 @@ def test_annotation_without_value_makes_the_name_local():
             return x
         """
     )
-    assert scope_kinds(occurrences_named(bindings, "x", Role.ANNOTATION_ONLY)[0].symbol) == ("function",)
-    assert scope_kinds(occurrences_named(bindings, "x", Role.READ)[0].symbol) == ("function",)
+    assert scope_kinds(
+        occurrences_named(bindings, "x", Role.ANNOTATION_ONLY)[0].symbol
+    ) == ("function",)
+    assert scope_kinds(occurrences_named(bindings, "x", Role.READ)[0].symbol) == (
+        "function",
+    )
 
 
 def test_augmented_assignment_target_is_both_a_local_binding_and_marked():
@@ -542,7 +562,10 @@ def test_global_and_nonlocal_declarations_are_occurrences_with_exact_spans():
                 nonlocal x
         """
     )
-    texts = {o.source_name: (o.start_offset, o.end_offset) for o in occurrences_named(bindings, "alpha")}
+    texts = {
+        o.source_name: (o.start_offset, o.end_offset)
+        for o in occurrences_named(bindings, "alpha")
+    }
     source = bindings.workspace.files["main.py"].text
     for role in (Role.GLOBAL_DECLARATION, Role.NONLOCAL_DECLARATION):
         for found in [o for o in bindings.occurrences if o.role is role]:
@@ -574,7 +597,10 @@ def test_every_occurrence_span_holds_its_source_name():
         assert source[found.start_offset : found.end_offset] == found.source_name
 
 
-@pytest.mark.skipif(sys.version_info < (3, 15), reason="unpacking in comprehensions is new in Python 3.15")
+@pytest.mark.skipif(
+    sys.version_info < (3, 15),
+    reason="unpacking in comprehensions is new in Python 3.15",
+)
 def test_unpacking_in_a_dict_comprehension():
     bindings = analyze_source("parts = [{1: 2}]\nwhole = {**part for part in parts}\n")
     [unpacked] = occurrences_named(bindings, "part", Role.READ)

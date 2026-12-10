@@ -35,15 +35,23 @@ def workspace_of(text=PROGRAM):
 
 
 def refusal_code_and_message(pattern, start, end, text=PROGRAM):
-    result = rename(RenameRequest("main.py", start, "total", selection_pattern=pattern), workspace_of(text))
+    result = rename(
+        RenameRequest("main.py", start, "total", selection_pattern=pattern),
+        workspace_of(text),
+    )
     if start != end:
-        result = extract_iife(ExtractIifeRequest("main.py", start, end, selection_pattern=pattern), workspace_of(text))
+        result = extract_iife(
+            ExtractIifeRequest("main.py", start, end, selection_pattern=pattern),
+            workspace_of(text),
+        )
     if result.status == "success":
         return None, ""
     return result.reasons[0].code, result.reasons[0].message
 
 
-@pytest.mark.parametrize("pattern", ["count", "c.*t", "(?:co)unt", "(count) = 0", r"def f.*?(count) = 0"])
+@pytest.mark.parametrize(
+    "pattern", ["count", "c.*t", "(?:co)unt", "(count) = 0", r"def f.*?(count) = 0"]
+)
 def test_a_cursor_accepts_a_pattern_for_the_identifier_at_it(pattern):
     assert refusal_code_and_message(pattern, *CURSOR_ON_COUNT)[0] is None
 
@@ -52,9 +60,14 @@ def test_a_cursor_may_be_anywhere_in_the_identifier():
     assert refusal_code_and_message("count", Position(2, 9), Position(2, 9))[0] is None
 
 
-@pytest.mark.parametrize("pattern", ["coun", "other", "count = 0", "(other) = 0", "(coun)t"])
+@pytest.mark.parametrize(
+    "pattern", ["coun", "other", "count = 0", "(other) = 0", "(coun)t"]
+)
 def test_a_cursor_refuses_a_pattern_for_something_else(pattern):
-    assert refusal_code_and_message(pattern, *CURSOR_ON_COUNT)[0] == "selection-pattern-mismatch"
+    assert (
+        refusal_code_and_message(pattern, *CURSOR_ON_COUNT)[0]
+        == "selection-pattern-mismatch"
+    )
 
 
 def test_a_group_tells_occurrences_apart():
@@ -62,8 +75,13 @@ def test_a_group_tells_occurrences_apart():
     The selectionPattern '(count) = 0' does not describe the location. The text at the location is 'count'. It matches at 2:5-2:10.
     """
     text = "def f():\n    count = 0\n    return count\n"
-    assert refusal_code_and_message("(count) = 0", Position(2, 5), Position(2, 5), text)[0] is None
-    code, message = refusal_code_and_message("(count) = 0", Position(3, 12), Position(3, 12), text)
+    assert (
+        refusal_code_and_message("(count) = 0", Position(2, 5), Position(2, 5), text)[0]
+        is None
+    )
+    code, message = refusal_code_and_message(
+        "(count) = 0", Position(3, 12), Position(3, 12), text
+    )
     assert code == "selection-pattern-mismatch"
     verify_inline(message)
 
@@ -71,7 +89,9 @@ def test_a_group_tells_occurrences_apart():
 @pytest.mark.parametrize("line_break", ["\n", "\r\n", "\r"])
 def test_dot_matches_line_breaks_which_are_matched_as_newline(line_break):
     workspace = workspace_of(PROGRAM.replace("\n", line_break))
-    request = ExtractIifeRequest("main.py", *RANGE_OF_SUM, selection_pattern="a \\+\n +b.*other")
+    request = ExtractIifeRequest(
+        "main.py", *RANGE_OF_SUM, selection_pattern="a \\+\n +b.*other"
+    )
     check_selection_pattern(request, workspace)
 
 
@@ -94,7 +114,10 @@ def test_a_mismatch_lists_where_the_pattern_matches():
 
 @pytest.mark.parametrize("pattern", ["(count", "(co)(unt)"])
 def test_a_bad_pattern_is_refused(pattern):
-    assert refusal_code_and_message(pattern, *CURSOR_ON_COUNT)[0] == "invalid-selection-pattern"
+    assert (
+        refusal_code_and_message(pattern, *CURSOR_ON_COUNT)[0]
+        == "invalid-selection-pattern"
+    )
 
 
 @pytest.mark.parametrize(
@@ -109,11 +132,16 @@ def test_a_bad_pattern_is_refused(pattern):
 )
 def test_every_cursor_refactoring_checks_the_pattern_first(refactoring, request_class):
     request = request_class("main.py", Position(1, 1), selection_pattern="nothing")
-    assert refactoring(request, workspace_of()).reasons[0].code == "selection-pattern-mismatch"
+    assert (
+        refactoring(request, workspace_of()).reasons[0].code
+        == "selection-pattern-mismatch"
+    )
 
 
 def test_the_pattern_is_part_of_the_request_json():
-    request = RenameRequest("main.py", Position(2, 5), "total", selection_pattern="count")
+    request = RenameRequest(
+        "main.py", Position(2, 5), "total", selection_pattern="count"
+    )
     assert request.to_json("root")["location"]["selectionPattern"] == "count"
     without_pattern = RenameRequest("main.py", Position(2, 5), "total")
     assert "selectionPattern" not in without_pattern.to_json("root")["location"]
@@ -145,8 +173,20 @@ def test_a_batch_pattern_that_is_not_a_string_is_an_error():
 
 
 def test_the_command_line_checks_the_pattern(tmp_path, capsys):
-    (tmp_path / "app.py").write_text("count = 1\nprint(count)\n", encoding="utf-8", newline="")
-    arguments = ["rename", "--workspace", str(tmp_path), "--file", "app.py", "--at", "1:1", "--new-name", "n"]
+    (tmp_path / "app.py").write_text(
+        "count = 1\nprint(count)\n", encoding="utf-8", newline=""
+    )
+    arguments = [
+        "rename",
+        "--workspace",
+        str(tmp_path),
+        "--file",
+        "app.py",
+        "--at",
+        "1:1",
+        "--new-name",
+        "n",
+    ]
     assert cli.main([*arguments, "--selection-pattern", "print"]) == cli.EXIT_REFUSED
     assert "selection-pattern-mismatch" in capsys.readouterr().err
     assert cli.main([*arguments, "--selection-pattern", "count"]) == cli.EXIT_SUCCESS

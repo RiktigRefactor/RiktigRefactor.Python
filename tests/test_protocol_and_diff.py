@@ -61,7 +61,9 @@ def test_success_serializes_to_the_protocol_shape():
     }
     """
     edit = TextEdit("src/a.py", Position(1, 5), Position(1, 8), "count")
-    warning = RefactoringWarning("trivia-moved", "moved", Location("src/a.py", Position(1, 1), Position(1, 2)))
+    warning = RefactoringWarning(
+        "trivia-moved", "moved", Location("src/a.py", Position(1, 1), Position(1, 2))
+    )
     result = Success("/work", (edit,), (warning,))
     verify_inline(as_json_text(to_json(result)))
 
@@ -104,7 +106,14 @@ def test_refusal_serializes_with_optional_fields_only_when_present():
     ]
     """
     minimal = Refused("/work", (Reason("no-symbol", "Nothing here."),))
-    full = Refused("/w", (Reason("x", "m", Location("a.py", Position(1, 1), Position(1, 1)), "do this"),))
+    full = Refused(
+        "/w",
+        (
+            Reason(
+                "x", "m", Location("a.py", Position(1, 1), Position(1, 1)), "do this"
+            ),
+        ),
+    )
     verify_inline(as_json_text([to_json(minimal), to_json(full)]))
 
 
@@ -154,7 +163,12 @@ def test_unified_diff_shows_changed_files_only():
     -y = 2
     +y = 3
     """
-    verify_inline(unified_diff({"a.py": "x = 1\ny = 2\n", "b.py": "same\n"}, {"a.py": "x = 1\ny = 3\n", "b.py": "same\n"}))
+    verify_inline(
+        unified_diff(
+            {"a.py": "x = 1\ny = 2\n", "b.py": "same\n"},
+            {"a.py": "x = 1\ny = 3\n", "b.py": "same\n"},
+        )
+    )
 
 
 def test_unified_diff_marks_a_missing_final_newline():

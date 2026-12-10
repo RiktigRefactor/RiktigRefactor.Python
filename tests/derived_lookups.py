@@ -32,7 +32,18 @@ _BUILTINS_WITH_ANOTHER_RESULT = set(
 )
 _METHODS_OF_BUILTIN_TYPES = {
     name
-    for kind in (list, dict, set, frozenset, str, bytes, bytearray, tuple, types.GeneratorType, types.MethodType)
+    for kind in (
+        list,
+        dict,
+        set,
+        frozenset,
+        str,
+        bytes,
+        bytearray,
+        tuple,
+        types.GeneratorType,
+        types.MethodType,
+    )
     for name in dir(kind)
     if not name.startswith("__")
 } | {"appendleft", "extendleft", "popleft", "rotate"}
@@ -65,7 +76,9 @@ class _Module:
         self.globals_of: dict[ast.AST, set[str]] = {}
         self._read(tree, None, None)
 
-    def _read(self, node: ast.AST, owner: ast.AST | None, holder: ast.ClassDef | None) -> None:
+    def _read(
+        self, node: ast.AST, owner: ast.AST | None, holder: ast.ClassDef | None
+    ) -> None:
         for child in ast.iter_child_nodes(node):
             inner_owner, inner_holder = owner, holder
             if isinstance(child, _FUNCTIONS):
@@ -77,7 +90,13 @@ class _Module:
                 inner_owner, inner_holder = child, None
                 a = child.args
                 self.bound[child] = {
-                    p.arg for p in [*a.posonlyargs, *a.args, *a.kwonlyargs, *filter(None, (a.vararg, a.kwarg))]
+                    p.arg
+                    for p in [
+                        *a.posonlyargs,
+                        *a.args,
+                        *a.kwonlyargs,
+                        *filter(None, (a.vararg, a.kwarg)),
+                    ]
                 }
             elif isinstance(child, ast.ClassDef):
                 self.classes.setdefault(child.name, []).append(child)
@@ -92,7 +111,11 @@ class _Module:
                         self.assigned.setdefault(target.id, []).append(child.value)
                     elif isinstance(target, ast.Attribute):
                         self.assigned.setdefault(target.attr, []).append(child.value)
-            elif isinstance(child, ast.Name) and isinstance(child.ctx, ast.Store) and owner is not None:
+            elif (
+                isinstance(child, ast.Name)
+                and isinstance(child.ctx, ast.Store)
+                and owner is not None
+            ):
                 self.bound[owner].add(child.id)
             self._read(child, inner_owner, inner_holder)
 
@@ -101,13 +124,23 @@ class _Module:
         """Functions that the module stores, such as `dispatch[int] = _copy_immutable`, or puts in a display."""
         stored: list[ast.expr] = []
         for node in ast.walk(self.tree):
-            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Subscript) for t in node.targets):
+            if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Subscript) for t in node.targets
+            ):
                 stored.append(node.value)
             elif isinstance(node, ast.Dict):
                 stored += node.values
-            elif isinstance(node, (ast.List, ast.Tuple)) and isinstance(node.ctx, ast.Load):
+            elif isinstance(node, (ast.List, ast.Tuple)) and isinstance(
+                node.ctx, ast.Load
+            ):
                 stored += node.elts
-        return [n for n in stored if isinstance(n, ast.Name) and n.id in self.functions and n.id not in self.imports]
+        return [
+            n
+            for n in stored
+            if isinstance(n, ast.Name)
+            and n.id in self.functions
+            and n.id not in self.imports
+        ]
 
     def _read_import(self, node: ast.Import | ast.ImportFrom) -> None:
         if isinstance(node, ast.Import):
@@ -119,7 +152,9 @@ class _Module:
             return
         base = node.module or ""
         if node.level:
-            package = self.name if _is_package(self.name) else self.name.rpartition(".")[0]
+            package = (
+                self.name if _is_package(self.name) else self.name.rpartition(".")[0]
+            )
             for _ in range(node.level - 1):
                 package = package.rpartition(".")[0]
             base = f"{package}.{base}" if base else package
@@ -145,7 +180,9 @@ def module_named(name: str) -> _Module | None:
     except (ImportError, ValueError):
         return None
     if spec is None or not spec.origin or not spec.origin.endswith(".py"):
-        source = Path(ast.__file__).parent / (name.replace(".", "/") + ".py")  # a frozen module, such as os
+        source = Path(ast.__file__).parent / (
+            name.replace(".", "/") + ".py"
+        )  # a frozen module, such as os
         if not source.exists():
             return None
     else:
@@ -181,7 +218,9 @@ class Flow:
 
     def look_up(self, name: str, why: str) -> None:
         if name not in self.names and not is_special(name):
-            if name == ANY_NAME and any(why.startswith(place) for place in _COMPUTED_NAMES_THAT_ARE_KNOWN):
+            if name == ANY_NAME and any(
+                why.startswith(place) for place in _COMPUTED_NAMES_THAT_ARE_KNOWN
+            ):
                 return
             if name == ANY_NAME:
                 self.why.append(str(why))
@@ -192,12 +231,16 @@ class Flow:
             self.running[function] = module
             self.changed = True
 
-    def give(self, module: _Module, function: ast.AST, parameters: list[ast.arg]) -> None:
+    def give(
+        self, module: _Module, function: ast.AST, parameters: list[ast.arg]
+    ) -> None:
         self.start(module, function)
         for parameter in parameters:
             self.add(self.variables, (function, parameter.arg))
 
-    def construct(self, module: _Module, node: ast.ClassDef) -> list[tuple[_Module, ast.AST]]:
+    def construct(
+        self, module: _Module, node: ast.ClassDef
+    ) -> list[tuple[_Module, ast.AST]]:
         """The constructors of a class, whose other methods can all run later."""
         constructors = []
         pending, seen = [(module, node)], set()
@@ -222,7 +265,9 @@ class Flow:
             self.modules[name] = module
         return module
 
-    def member(self, module_name: str, name: str, depth: int = 0) -> tuple[list[tuple[_Module, ast.AST]], list[str]]:
+    def member(
+        self, module_name: str, name: str, depth: int = 0
+    ) -> tuple[list[tuple[_Module, ast.AST]], list[str]]:
         """What a name of a module is: functions and classes with source, and paths of those in C."""
         module = self.load(module_name)
         if module is None:
@@ -256,22 +301,40 @@ class Flow:
         if isinstance(node, ast.Lambda):
             return [(module, node)], []
         if isinstance(node, (ast.IfExp, ast.BoolOp)):
-            parts = [node.body, node.orelse] if isinstance(node, ast.IfExp) else node.values
+            parts = (
+                [node.body, node.orelse] if isinstance(node, ast.IfExp) else node.values
+            )
             results = [self.find(module, part, function, depth) for part in parts]
-            return [x for r in results for x in r[0]], [x for r in results for x in r[1]]
+            return [x for r in results for x in r[0]], [
+                x for r in results for x in r[1]
+            ]
         if isinstance(node, ast.Name):
             scope = function
             while isinstance(scope, _FUNCTIONS):
-                inside = [(module, f) for f in module.functions.get(node.id, []) if module.owner.get(f) is scope]
+                inside = [
+                    (module, f)
+                    for f in module.functions.get(node.id, [])
+                    if module.owner.get(f) is scope
+                ]
                 if inside:
                     return inside, []
                 scope = module.owner.get(scope)
             if hasattr(builtins, node.id) and not any(
-                node.id in names for names in (module.functions, module.classes, module.imports, module.assigned)
+                node.id in names
+                for names in (
+                    module.functions,
+                    module.classes,
+                    module.imports,
+                    module.assigned,
+                )
             ):
                 return [], [f"builtins.{node.id}"]
             return self.member(module.name, node.id, depth)
-        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in module.imports:
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in module.imports
+        ):
             base, member = module.imports[node.value.id]
             path = f"{base}.{member}" if member else base
             if _exists(path):
@@ -364,11 +427,15 @@ class _Body:
             return
         if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
             if node.value is not None and self.value(node.value):
-                for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                for target in (
+                    node.targets if isinstance(node, ast.Assign) else [node.target]
+                ):
                     self.store(target)
             elif isinstance(node, ast.AugAssign) and self.value(node.target):
                 pass
-            for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+            for target in (
+                node.targets if isinstance(node, ast.Assign) else [node.target]
+            ):
                 for inner in ast.walk(target):
                     if isinstance(inner, ast.Attribute) and self.value(inner.value):
                         self.flow.look_up(inner.attr, self.at(node))
@@ -386,7 +453,9 @@ class _Body:
             return
         elif isinstance(node, ast.Raise):
             if node.exc is not None:
-                self.value(node.exc)  # what an exception holds is printed, or reaches the workspace again
+                self.value(
+                    node.exc
+                )  # what an exception holds is printed, or reaches the workspace again
             return
         elif isinstance(node, ast.Match):
             if self.value(node.subject):
@@ -395,13 +464,17 @@ class _Body:
                         if isinstance(pattern, ast.MatchClass):
                             for name in pattern.kwd_attrs:
                                 self.flow.look_up(name, self.at(node))
-                        name = getattr(pattern, "name", None) or getattr(pattern, "rest", None)
+                        name = getattr(pattern, "name", None) or getattr(
+                            pattern, "rest", None
+                        )
                         if isinstance(name, str):
                             self.flow.add(self.flow.variables, (self.function, name))
         for child in ast.iter_child_nodes(node):
             if isinstance(child, (ast.stmt, ast.ExceptHandler, ast.match_case)):
                 self.statement(child)
-            elif isinstance(child, ast.expr) and not isinstance(node, (ast.For, ast.AsyncFor)):
+            elif isinstance(child, ast.expr) and not isinstance(
+                node, (ast.For, ast.AsyncFor)
+            ):
                 self.value(child)
 
     def only_for_another_type(self, test: ast.expr) -> bool:
@@ -410,9 +483,17 @@ class _Body:
             return any(self.only_for_another_type(value) for value in test.values)
         if isinstance(test, ast.BoolOp):
             return all(self.only_for_another_type(value) for value in test.values)
-        if not isinstance(test, ast.Call) or not isinstance(test.func, ast.Name) or len(test.args) != 2:
+        if (
+            not isinstance(test, ast.Call)
+            or not isinstance(test.func, ast.Name)
+            or len(test.args) != 2
+        ):
             return False
-        if test.func.id not in ("isinstance", "_isinstance", "issubclass") or not isinstance(test.args[0], ast.Name):
+        if test.func.id not in (
+            "isinstance",
+            "_isinstance",
+            "issubclass",
+        ) or not isinstance(test.args[0], ast.Name):
             return False
         return self.value(test.args[0]) and self.is_type_without_a_hook(test.args[1])
 
@@ -420,12 +501,15 @@ class _Body:
         if isinstance(node, ast.Tuple):
             return all(self.is_type_without_a_hook(element) for element in node.elts)
         try:
-            kind = eval(ast.unparse(node), vars(importlib.import_module(self.module.name)))
+            kind = eval(
+                ast.unparse(node), vars(importlib.import_module(self.module.name))
+            )
         except Exception:
             return False
         kinds = kind if isinstance(kind, tuple) else (kind,)
         return all(
-            isinstance(k, type) and not hasattr(type(k), "__instancecheck__")
+            isinstance(k, type)
+            and not hasattr(type(k), "__instancecheck__")
             or isinstance(k, type)
             and "__subclasshook__" not in vars(k)
             and not isinstance(object(), k)
@@ -442,7 +526,10 @@ class _Body:
         elif isinstance(target, ast.Name):
             flow.add(flow.variables, (self.scope_of(target.id), target.id))
         elif isinstance(target, ast.Attribute):
-            if isinstance(target.value, ast.Name) and target.value.id in self.module.imports:
+            if (
+                isinstance(target.value, ast.Name)
+                and target.value.id in self.module.imports
+            ):
                 base, member = self.module.imports[target.value.id]
                 if member is None:
                     flow.look_up(ANY_NAME, self.at(target))
@@ -453,7 +540,10 @@ class _Body:
     def store_in_root(self, node: ast.expr) -> None:
         while isinstance(node, (ast.Subscript, ast.Call)):
             node = node.value if isinstance(node, ast.Subscript) else node.func
-            if isinstance(node, ast.Attribute) and node.attr in _METHODS_OF_BUILTIN_TYPES:
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr in _METHODS_OF_BUILTIN_TYPES
+            ):
                 node = node.value
         if isinstance(node, (ast.Name, ast.Attribute)):
             self.store(node)
@@ -482,7 +572,9 @@ class _Body:
             return False
         if isinstance(node, ast.Name):
             scope = self.scope_of(node.id)
-            if scope == self.module.name and (node.id in self.module.functions or node.id in self.module.classes):
+            if scope == self.module.name and (
+                node.id in self.module.functions or node.id in self.module.classes
+            ):
                 for module, found in flow.find(self.module, node, self.function)[0]:
                     if not isinstance(found, ast.ClassDef):
                         flow.start(module, found)
@@ -490,7 +582,13 @@ class _Body:
         if isinstance(node, ast.Attribute):
             if self.value(node.value):
                 flow.look_up(node.attr, self.at(node))
-                return not is_special(node.attr) or node.attr in ("__class__", "__dict__", "__iter__", "__next__", "__self__")
+                return not is_special(node.attr) or node.attr in (
+                    "__class__",
+                    "__dict__",
+                    "__iter__",
+                    "__next__",
+                    "__self__",
+                )
             return (self.module.name.partition(".")[0], node.attr) in flow.fields
         if isinstance(node, ast.Lambda):
             flow.start(self.module, node)
@@ -502,7 +600,9 @@ class _Body:
                 for condition in generator.ifs:
                     self.value(condition)
             if isinstance(node, ast.DictComp):
-                return any([self.value(n) for n in (node.key, node.value) if n is not None])
+                return any(
+                    [self.value(n) for n in (node.key, node.value) if n is not None]
+                )
             return self.value(node.elt)
         if isinstance(node, ast.Call):
             return self.call(node)
@@ -528,7 +628,9 @@ class _Body:
             return any(results)
         if isinstance(node, ast.BinOp):
             results = [self.value(node.left), self.value(node.right)]
-            return any(results) and isinstance(node.op, (ast.Add, ast.BitOr, ast.Mult, ast.BitAnd, ast.Sub))
+            return any(results) and isinstance(
+                node.op, (ast.Add, ast.BitOr, ast.Mult, ast.BitAnd, ast.Sub)
+            )
         if isinstance(node, ast.NamedExpr):
             result = self.value(node.value)
             if result:
@@ -538,7 +640,9 @@ class _Body:
             for key, value in zip(node.keys, node.values):
                 if key is None and self.value(value):
                     flow.look_up("keys", self.at(node))
-            return any([self.value(n) for n in [*node.keys, *node.values] if n is not None])
+            return any(
+                [self.value(n) for n in [*node.keys, *node.values] if n is not None]
+            )
         if isinstance(node, (ast.Yield, ast.YieldFrom)):
             result = node.value is not None and self.value(node.value)
             if result:
@@ -547,7 +651,13 @@ class _Body:
                     for name in ("send", "throw", "close"):
                         flow.look_up(name, self.at(node))
             return result
-        return any([self.value(child) for child in ast.iter_child_nodes(node) if isinstance(child, ast.expr)])
+        return any(
+            [
+                self.value(child)
+                for child in ast.iter_child_nodes(node)
+                if isinstance(child, ast.expr)
+            ]
+        )
 
     def call(self, call: ast.Call) -> bool:
         flow, function = self.flow, call.func
@@ -556,12 +666,26 @@ class _Body:
         for keyword in call.keywords:
             if keyword.arg is None and keyword.value in given:
                 flow.look_up("keys", self.at(call))
-        functions_given = [f for a in arguments if isinstance(a, (ast.Name, ast.Attribute, ast.Lambda)) for f in self.functions(a)]
+        functions_given = [
+            f
+            for a in arguments
+            if isinstance(a, (ast.Name, ast.Attribute, ast.Lambda))
+            for f in self.functions(a)
+        ]
         if given:
             for module, found in functions_given:
                 if not isinstance(found, ast.ClassDef):
                     a = found.args
-                    flow.give(module, found, [*a.posonlyargs, *a.args, *a.kwonlyargs, *filter(None, (a.vararg, a.kwarg))])
+                    flow.give(
+                        module,
+                        found,
+                        [
+                            *a.posonlyargs,
+                            *a.args,
+                            *a.kwonlyargs,
+                            *filter(None, (a.vararg, a.kwarg)),
+                        ],
+                    )
         if isinstance(function, ast.Name):
             if self.value(function):
                 return True  # it calls the object, which is a special method
@@ -584,9 +708,20 @@ class _Body:
             if methods:
                 result |= self.call_of(call, methods, [], given)
             if given and name in _METHODS_OF_BUILTIN_TYPES:
-                for looked_up in looked_up_by_methods_of(BUILTIN_TYPES + _TYPES_LIKE_BUILTIN_ONES).get(name, ()):
+                for looked_up in looked_up_by_methods_of(
+                    BUILTIN_TYPES + _TYPES_LIKE_BUILTIN_ONES
+                ).get(name, ()):
                     flow.look_up(looked_up, self.at(call))
-                if name not in ("join", "format", "startswith", "endswith", "encode", "decode", "index", "count"):
+                if name not in (
+                    "join",
+                    "format",
+                    "startswith",
+                    "endswith",
+                    "encode",
+                    "decode",
+                    "index",
+                    "count",
+                ):
                     self.store_in_root(function.value)
             elif given and not methods:
                 self.call_of_unknown(call, name)
@@ -604,7 +739,9 @@ class _Body:
 
     def call_of_unknown(self, call: ast.Call, name: str) -> None:
         """A callable in a variable: a function of the caller, or one that the module itself uses as a value."""
-        given = [a for a in [*call.args, *(k.value for k in call.keywords)] if self.value(a)]
+        given = [
+            a for a in [*call.args, *(k.value for k in call.keywords)] if self.value(a)
+        ]
         callee = call.func
         is_own_class = (
             isinstance(callee, ast.Attribute)
@@ -619,32 +756,58 @@ class _Body:
             while function is not None and function not in self.module.class_of:
                 function = self.module.owner.get(function)
             if function is not None:
-                self.call_of(call, [(self.module, self.module.class_of[function])], [], given)
+                self.call_of(
+                    call, [(self.module, self.module.class_of[function])], [], given
+                )
                 return
         found, in_c = [], []
-        for value in [*self.module.assigned.get(name, []), *self.module.used_as_values()]:
+        for value in [
+            *self.module.assigned.get(name, []),
+            *self.module.used_as_values(),
+        ]:
             more = self.flow.find(self.module, value, self.function)
-            if not any(more) and isinstance(value, ast.Attribute) and value.attr in _METHODS_OF_BUILTIN_TYPES:
-                for looked_up in looked_up_by_methods_of(BUILTIN_TYPES + _TYPES_LIKE_BUILTIN_ONES).get(value.attr, ()):
+            if (
+                not any(more)
+                and isinstance(value, ast.Attribute)
+                and value.attr in _METHODS_OF_BUILTIN_TYPES
+            ):
+                for looked_up in looked_up_by_methods_of(
+                    BUILTIN_TYPES + _TYPES_LIKE_BUILTIN_ONES
+                ).get(value.attr, ()):
                     self.flow.look_up(looked_up, self.at(call))
                 self.store_in_root(value.value)
-            found, in_c = found + more[0], in_c + [path for path in more[1] if path != "builtins.print"]
+            found, in_c = (
+                found + more[0],
+                in_c + [path for path in more[1] if path != "builtins.print"],
+            )
         self.call_of(call, list(dict.fromkeys(found)), list(dict.fromkeys(in_c)), given)
 
     def call_of(
-        self, call: ast.Call, found: list[tuple[_Module, ast.AST]], in_c: list[str], given: list[ast.expr]
+        self,
+        call: ast.Call,
+        found: list[tuple[_Module, ast.AST]],
+        in_c: list[str],
+        given: list[ast.expr],
     ) -> bool:
         flow = self.flow
         result = False
         for module, node in found:
-            functions = flow.construct(module, node) if isinstance(node, ast.ClassDef) else [(module, node)]
+            functions = (
+                flow.construct(module, node)
+                if isinstance(node, ast.ClassDef)
+                else [(module, node)]
+            )
             is_class = isinstance(node, ast.ClassDef)
             if is_class and given and not functions:
                 for path in self.bases_in_c(module, node):
                     in_c = [*in_c, path]
             for function_module, function in functions:
                 flow.start(function_module, function)
-                flow.give(function_module, function, self.parameters(function_module, function, call, given))
+                flow.give(
+                    function_module,
+                    function,
+                    self.parameters(function_module, function, call, given),
+                )
                 result |= function in flow.returns
             result |= is_class and bool(given)
         for path in in_c:
@@ -652,7 +815,11 @@ class _Body:
         return result
 
     def bases_in_c(self, module: _Module, node: ast.ClassDef) -> list[str]:
-        return [path for base in node.bases for path in self.flow.find(module, base, None)[1]]
+        return [
+            path
+            for base in node.bases
+            for path in self.flow.find(module, base, None)[1]
+        ]
 
     def call_in_c(self, call: ast.Call, path: str, given: list[ast.expr]) -> bool:
         flow = self.flow
@@ -660,23 +827,38 @@ class _Body:
             return False
         name = path.removeprefix("builtins.")
         if path.startswith("builtins."):
-            if name in ("getattr", "hasattr", "setattr", "delattr") and len(call.args) > 1:
+            if (
+                name in ("getattr", "hasattr", "setattr", "delattr")
+                and len(call.args) > 1
+            ):
                 if call.args[0] in given:
                     flow.look_up(self.text_of_constant(call.args[1]), self.at(call))
                 if name == "setattr" and call.args[-1] in given:
                     name_set = self.text_of_constant(call.args[1])
                     if name_set != ANY_NAME:
-                        flow.add(flow.fields, (self.module.name.partition(".")[0], name_set))
+                        flow.add(
+                            flow.fields, (self.module.name.partition(".")[0], name_set)
+                        )
                     else:
                         flow.look_up(ANY_NAME, self.at(call))
                 return name == "getattr"
             if name in ("exec", "eval", "compile", "vars", "__import__"):
                 flow.look_up(ANY_NAME, self.at(call))
-            if name in ("isinstance", "issubclass", "type", "super", "property", "staticmethod", "classmethod"):
+            if name in (
+                "isinstance",
+                "issubclass",
+                "type",
+                "super",
+                "property",
+                "staticmethod",
+                "classmethod",
+            ):
                 return name not in ("isinstance", "issubclass")
         for looked_up in looked_up_when_run(path):
-            if looked_up in ("write", "flush") and name == "print" and not any(
-                k.value in given for k in call.keywords if k.arg == "file"
+            if (
+                looked_up in ("write", "flush")
+                and name == "print"
+                and not any(k.value in given for k in call.keywords if k.arg == "file")
             ):
                 continue
             flow.look_up(looked_up, self.at(call))
@@ -684,15 +866,23 @@ class _Body:
 
     def text_of_constant(self, node: ast.expr) -> str:
         """The string that the expression is, also as a constant of the module, or ANY_NAME."""
-        if isinstance(node, ast.Name) and len(self.module.assigned.get(node.id, [])) == 1:
+        if (
+            isinstance(node, ast.Name)
+            and len(self.module.assigned.get(node.id, [])) == 1
+        ):
             node = self.module.assigned[node.id][0]
         return node.value if isinstance(node, ast.Constant) else ANY_NAME
 
-    def parameters(self, module: _Module, function: ast.AST, call: ast.Call, given: list[ast.expr]) -> list[ast.arg]:
+    def parameters(
+        self, module: _Module, function: ast.AST, call: ast.Call, given: list[ast.expr]
+    ) -> list[ast.arg]:
         a = function.args
         positional = [*a.posonlyargs, *a.args]
         every = [*positional, *a.kwonlyargs, *filter(None, (a.vararg, a.kwarg))]
-        is_static = any(getattr(d, "id", "") == "staticmethod" for d in getattr(function, "decorator_list", ()))
+        is_static = any(
+            getattr(d, "id", "") == "staticmethod"
+            for d in getattr(function, "decorator_list", ())
+        )
         if function in module.class_of and not is_static:
             positional = positional[1:]
         found = []
@@ -700,7 +890,7 @@ class _Body:
             if argument in call.args:
                 index = call.args.index(argument)
                 if any(isinstance(x, ast.Starred) for x in call.args[: index + 1]):
-                    found += [p for p in every if p not in positional[: 0]]
+                    found += [p for p in every if p not in positional[:0]]
                 elif index < len(positional):
                     found.append(positional[index])
                 elif a.vararg:
@@ -710,7 +900,9 @@ class _Body:
                 if name is None:
                     found += every
                 else:
-                    found += [p for p in every if p.arg == name] or ([a.kwarg] if a.kwarg else [])
+                    found += [p for p in every if p.arg == name] or (
+                        [a.kwarg] if a.kwarg else []
+                    )
         return found
 
 
@@ -718,7 +910,9 @@ class _Body:
 
 
 class Recorder:
-    def __init__(self, names: set[str], depth: int = 0, denied: frozenset[str] = frozenset()) -> None:
+    def __init__(
+        self, names: set[str], depth: int = 0, denied: frozenset[str] = frozenset()
+    ) -> None:
         object.__setattr__(self, "_denied", denied)
         object.__setattr__(self, "_names", names)
         object.__setattr__(self, "_depth", depth)
@@ -729,16 +923,26 @@ class Recorder:
         if is_special(name):
             return object.__getattribute__(self, name)
         names.add(name)
-        if object.__getattribute__(self, "_depth") > 3 or name in object.__getattribute__(self, "_denied"):
+        if object.__getattribute__(
+            self, "_depth"
+        ) > 3 or name in object.__getattribute__(self, "_denied"):
             raise AttributeError(name)
-        return Recorder(names, object.__getattribute__(self, "_depth") + 1, object.__getattribute__(self, "_denied"))
+        return Recorder(
+            names,
+            object.__getattribute__(self, "_depth") + 1,
+            object.__getattribute__(self, "_denied"),
+        )
 
     def __setattr__(self, name: str, value: object) -> None:
         object.__getattribute__(self, "_names").add(name)
 
     def __call__(self, *arguments: object, **keywords: object) -> object:
         depth = object.__getattribute__(self, "_depth")
-        return Recorder(object.__getattribute__(self, "_names"), depth + 1, object.__getattribute__(self, "_denied"))
+        return Recorder(
+            object.__getattribute__(self, "_names"),
+            depth + 1,
+            object.__getattribute__(self, "_denied"),
+        )
 
     def __iter__(self) -> "Recorder":
         return self
@@ -748,7 +952,11 @@ class Recorder:
         if left == 0:
             raise StopIteration
         object.__setattr__(self, "_left", left - 1)
-        return Recorder(object.__getattribute__(self, "_names"), object.__getattribute__(self, "_depth") + 1, object.__getattribute__(self, "_denied"))
+        return Recorder(
+            object.__getattribute__(self, "_names"),
+            object.__getattribute__(self, "_depth") + 1,
+            object.__getattribute__(self, "_denied"),
+        )
 
     def __len__(self) -> int:
         return 2
@@ -756,7 +964,11 @@ class Recorder:
     def __getitem__(self, index: object) -> object:
         if isinstance(index, int) and index > 2:
             raise IndexError
-        return Recorder(object.__getattribute__(self, "_names"), object.__getattribute__(self, "_depth") + 1, object.__getattribute__(self, "_denied"))
+        return Recorder(
+            object.__getattribute__(self, "_names"),
+            object.__getattribute__(self, "_depth") + 1,
+            object.__getattribute__(self, "_denied"),
+        )
 
     def __setitem__(self, index: object, value: object) -> None: ...
 
@@ -794,18 +1006,32 @@ collections.abc.MutableMapping.register(RecorderOfMapping)
 collections.abc.MutableSequence.register(RecorderOfSequence)
 
 
-def _argument_lists(names: set[str], denied: frozenset[str], kind: type[Recorder]) -> list[list[object]]:
+def _argument_lists(
+    names: set[str], denied: frozenset[str], kind: type[Recorder]
+) -> list[list[object]]:
     def new() -> Recorder:
         return kind(names, 0, denied)
 
     def pool() -> list[object]:
-        return [new(), [new()], {"a": new()}, 1, _A_STRING, abs, b"ab", None, iter([new(), new()])]
+        return [
+            new(),
+            [new()],
+            {"a": new()},
+            1,
+            _A_STRING,
+            abs,
+            b"ab",
+            None,
+            iter([new(), new()]),
+        ]
 
     size = len(pool())
     lists = []
     for count in (1, 2, 3):
         for indexes in itertools.product(range(size), repeat=count):
-            if any(i in (0, 1, 2, 8) for i in indexes) and (count < 3 or set(indexes) <= {0, 3, 4, 5}):
+            if any(i in (0, 1, 2, 8) for i in indexes) and (
+                count < 3 or set(indexes) <= {0, 3, 4, 5}
+            ):
                 fresh = [pool() for _ in indexes]
                 lists.append([fresh[p][i] for p, i in enumerate(indexes)])
     return lists
@@ -813,7 +1039,10 @@ def _argument_lists(names: set[str], denied: frozenset[str], kind: type[Recorder
 
 @contextlib.contextmanager
 def _no_output() -> Iterator[None]:
-    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+    with (
+        contextlib.redirect_stdout(io.StringIO()),
+        contextlib.redirect_stderr(io.StringIO()),
+    ):
         yield
 
 
@@ -829,7 +1058,11 @@ def record(function: Callable) -> set[str]:
 def _record(function: Callable, denied: frozenset[str]) -> set[str]:
     names: set[str] = set()
     kinds = [Recorder] if denied else [Recorder, RecorderOfMapping, RecorderOfSequence]
-    for arguments in [arguments for kind in kinds for arguments in _argument_lists(names, denied, kind)]:
+    for arguments in [
+        arguments
+        for kind in kinds
+        for arguments in _argument_lists(names, denied, kind)
+    ]:
         try:
             with _no_output():
                 result = function(*arguments)
@@ -839,7 +1072,11 @@ def _record(function: Callable, denied: frozenset[str]) -> set[str]:
         except Exception:
             pass
     try:
-        parameters = [p.name for p in inspect.signature(function).parameters.values() if p.kind is p.KEYWORD_ONLY]
+        parameters = [
+            p.name
+            for p in inspect.signature(function).parameters.values()
+            if p.kind is p.KEYWORD_ONLY
+        ]
     except (ValueError, TypeError):
         parameters = []
     for parameter in parameters:
@@ -849,7 +1086,11 @@ def _record(function: Callable, denied: frozenset[str]) -> set[str]:
                     function(*arguments, **{parameter: Recorder(names, 0, denied)})
             except Exception:
                 pass
-    return {name for name in names if not is_special(name) and name != _A_STRING and name not in _A_STRING}
+    return {
+        name
+        for name in names
+        if not is_special(name) and name != _A_STRING and name not in _A_STRING
+    }
 
 
 _NEVER_RUN = {
@@ -884,19 +1125,25 @@ _TYPES_LIKE_BUILTIN_ONES = (
 
 
 @functools.cache
-def looked_up_by_methods_of(types_made: tuple[Callable[[], object], ...]) -> dict[str, set[str]]:
+def looked_up_by_methods_of(
+    types_made: tuple[Callable[[], object], ...],
+) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
     for make in types_made:
         for name in dir(make()):
             if not name.startswith("__"):
-                found.setdefault(name, set()).update(record(_method_of_new_object(make, name)))
+                found.setdefault(name, set()).update(
+                    record(_method_of_new_object(make, name))
+                )
     return {name: names for name, names in found.items() if names}
 
 
 # ---- one callable ----
 
 
-def record_result(function_returning: Callable[[Callable[[], object]], object]) -> set[str]:
+def record_result(
+    function_returning: Callable[[Callable[[], object]], object],
+) -> set[str]:
     """What is looked up on the objects that a function returns, which the argument uses."""
     names: set[str] = set()
     with _no_output():
@@ -913,12 +1160,22 @@ def looked_up_by_source(module_name: str, name: str) -> tuple[set[str], list[str
     found, in_c = flow.member(module_name, name)
     names = {looked_up for path in in_c for looked_up in looked_up_when_run(path)}
     for holder, node in found:
-        functions = flow.construct(holder, node) if isinstance(node, ast.ClassDef) else [(holder, node)]
+        functions = (
+            flow.construct(holder, node)
+            if isinstance(node, ast.ClassDef)
+            else [(holder, node)]
+        )
         for function_module, function in functions:
             a = function.args
             positional = [*a.posonlyargs, *a.args]
-            is_static = any(getattr(d, "id", "") == "staticmethod" for d in function.decorator_list)
+            is_static = any(
+                getattr(d, "id", "") == "staticmethod" for d in function.decorator_list
+            )
             if function in function_module.class_of and not is_static:
                 positional = positional[1:]
-            flow.give(function_module, function, [*positional, *a.kwonlyargs, *filter(None, (a.vararg, a.kwarg))])
+            flow.give(
+                function_module,
+                function,
+                [*positional, *a.kwonlyargs, *filter(None, (a.vararg, a.kwarg))],
+            )
     return names | flow.run(), flow.why

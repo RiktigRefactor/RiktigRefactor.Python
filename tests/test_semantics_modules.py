@@ -48,7 +48,9 @@ def test_from_import_with_as_binds_the_alias_name():
     alias = occurrences_named(bindings, "v", Role.IMPORT_BINDING)[0]
     source_name = occurrences_named(bindings, "value", Role.IMPORT_SOURCE_NAME)[0]
     assert alias.span != source_name.span
-    assert bindings.origin_of(alias.symbol) == symbol_of(bindings, "value", 0, path="lib.py")
+    assert bindings.origin_of(alias.symbol) == symbol_of(
+        bindings, "value", 0, path="lib.py"
+    )
 
 
 def test_import_module_attribute_access_resolves_to_the_module_symbol():
@@ -65,7 +67,9 @@ def test_import_module_attribute_access_resolves_to_the_module_symbol():
     attribute = occurrences_named(bindings, "x", Role.ATTRIBUTE_READ)[0]
     assert attribute.symbol == symbol_of(bindings, "x", 0, path="lib.py")
     keyword = occurrences_named(bindings, "a", Role.KEYWORD_ARGUMENT)[0]
-    assert keyword.symbol == occurrence(bindings, "a", 0, Role.PARAMETER, "lib.py").symbol
+    assert (
+        keyword.symbol == occurrence(bindings, "a", 0, Role.PARAMETER, "lib.py").symbol
+    )
 
 
 def test_import_module_as_alias_and_nested_attribute_chain():
@@ -129,9 +133,20 @@ def test_relative_imports_in_packages():
         }
     )
     definition = symbol_of(bindings, "value", 0, path="pkg/a.py")
-    assert occurrence(bindings, "value", 0, Role.IMPORT_SOURCE_NAME, "pkg/b.py").symbol == definition
-    assert occurrences_named(bindings, "value", Role.ATTRIBUTE_READ, "pkg/b.py")[0].symbol == definition
-    assert occurrences_named(bindings, "value", Role.IMPORT_SOURCE_NAME, "pkg/sub/__init__.py")[0].symbol == definition
+    assert (
+        occurrence(bindings, "value", 0, Role.IMPORT_SOURCE_NAME, "pkg/b.py").symbol
+        == definition
+    )
+    assert (
+        occurrences_named(bindings, "value", Role.ATTRIBUTE_READ, "pkg/b.py")[0].symbol
+        == definition
+    )
+    assert (
+        occurrences_named(
+            bindings, "value", Role.IMPORT_SOURCE_NAME, "pkg/sub/__init__.py"
+        )[0].symbol
+        == definition
+    )
 
 
 def test_from_package_import_submodule_gives_module_symbol():
@@ -145,7 +160,9 @@ def test_from_package_import_submodule_gives_module_symbol():
             """,
         }
     )
-    assert symbol_of(bindings, "sub", 0, Role.IMPORT_SOURCE_NAME).kind is SymbolKind.MODULE
+    assert (
+        symbol_of(bindings, "sub", 0, Role.IMPORT_SOURCE_NAME).kind is SymbolKind.MODULE
+    )
     assert occurrences_named(bindings, "f", Role.ATTRIBUTE_READ)[0].symbol == symbol_of(
         bindings, "f", 0, path="pkg/sub.py"
     )
@@ -169,7 +186,10 @@ def test_import_from_outside_the_workspace_is_external():
         dumps({})
         """
     )
-    assert symbol_of(bindings, "dumps", 0, Role.IMPORT_SOURCE_NAME).kind is SymbolKind.EXTERNAL
+    assert (
+        symbol_of(bindings, "dumps", 0, Role.IMPORT_SOURCE_NAME).kind
+        is SymbolKind.EXTERNAL
+    )
     assert bindings.origin_of(symbol_of(bindings, "os", 0)).kind is SymbolKind.EXTERNAL
     assert symbol_of(bindings, "getcwd").kind is SymbolKind.ATTRIBUTE
 
@@ -206,7 +226,10 @@ def test_keyword_of_builtin_and_of_unknown_callee():
     )
     assert symbol_of(bindings, "end").kind is SymbolKind.KEYWORD_OF_BUILTIN
     assert symbol_of(bindings, "a", 0, Role.KEYWORD_ARGUMENT).kind is SymbolKind.BINDING
-    assert symbol_of(bindings, "a", 1, Role.KEYWORD_ARGUMENT).kind is SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE
+    assert (
+        symbol_of(bindings, "a", 1, Role.KEYWORD_ARGUMENT).kind
+        is SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE
+    )
     assert symbol_of(bindings, "b").kind is SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE
 
 
@@ -222,7 +245,9 @@ def test_keyword_of_decorated_or_reassigned_function_is_unknown():
         reassigned(a=1)
         """
     )
-    kinds = [o.symbol.kind for o in occurrences_named(bindings, "a", Role.KEYWORD_ARGUMENT)]
+    kinds = [
+        o.symbol.kind for o in occurrences_named(bindings, "a", Role.KEYWORD_ARGUMENT)
+    ]
     assert kinds == [SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE] * 2
 
 
@@ -288,8 +313,12 @@ def test_occurrences_with_origin_collects_references_through_aliases():
 def test_cursor_lookup_prefers_the_occurrence_containing_the_offset():
     bindings = analyze_source("alpha = 1\nprint(alpha)\n")
     offset = bindings.workspace.files["main.py"].text.index("alpha", 5)
-    assert [o.role for o in bindings.occurrences_at_cursor("main.py", offset + 2)] == [Role.READ]
-    assert [o.role for o in bindings.occurrences_at_cursor("main.py", offset + 5)] == [Role.READ]
+    assert [o.role for o in bindings.occurrences_at_cursor("main.py", offset + 2)] == [
+        Role.READ
+    ]
+    assert [o.role for o in bindings.occurrences_at_cursor("main.py", offset + 5)] == [
+        Role.READ
+    ]
     assert bindings.occurrences_at_cursor("main.py", offset + 6) == []
 
 

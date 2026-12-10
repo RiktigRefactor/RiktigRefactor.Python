@@ -18,7 +18,10 @@ from riktigrefactor.closed_classes import (
     uses_of_class_other_than_calls,
     why_class_definition_is_not_closed,
 )
-from riktigrefactor.convert_to_instance_method import call_binds_without_error, check_dynamic_access
+from riktigrefactor.convert_to_instance_method import (
+    call_binds_without_error,
+    check_dynamic_access,
+)
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.protocol import (
     Location,
@@ -47,7 +50,9 @@ from riktigrefactor.instance_attributes import class_whose_instance_attribute_is
 
 PASS_OPTION = "pass"
 RECEIVER_NAME_OPTION = "receiverName"
-_STRING_WITH_SOURCE_TEXT_NODES = tuple(getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name))
+_STRING_WITH_SOURCE_TEXT_NODES = tuple(
+    getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name)
+)
 _OPENING_PARENTHESIS_AND_SPACE = re.compile(r"\(([ \t\r\n\f]*)")
 _EMPTY_ARGUMENT_LIST = re.compile(r"\([ \t\r\n\f]*\)")
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -64,37 +69,62 @@ class MakeMethodStaticCodes:
     STATICMETHOD_NOT_BUILTIN = "staticmethod-not-builtin"
 
 
-def _refuse(code: str, message: str, location: Location | None = None, suggestion: str | None = None) -> RefusalError:
+def _refuse(
+    code: str,
+    message: str,
+    location: Location | None = None,
+    suggestion: str | None = None,
+) -> RefusalError:
     return RefusalError(code, message, location, suggestion)
 
 
 def _snake_case(class_name: str) -> str:
-    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", class_name).lower()
+    return re.sub(
+        r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", class_name
+    ).lower()
 
 
 @returning_refusals
-def make_method_static(request: MakeMethodStaticRequest, workspace: Workspace) -> Result:
+def make_method_static(
+    request: MakeMethodStaticRequest, workspace: Workspace
+) -> Result:
     check_selection_pattern(request, workspace)
     file = workspace.file(request.file)
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
-    method, class_node = _method_at(context, file, file.offset_of_position(request.position))
+    method, class_node = _method_at(
+        context, file, file.offset_of_position(request.position)
+    )
     location = file.location_of_node(method)
     method_symbol = _symbol_of_method(context, file, method)
-    _check_method_can_be_static(context, file, method, class_node, method_symbol, location)
+    _check_method_can_be_static(
+        context, file, method, class_node, method_symbol, location
+    )
     _check_class_is_closed(context, file, class_node)
     check_staticmethod_is_the_builtin(context, file, class_node, location)
-    receiver_name = _new_receiver_name(request.receiver_name, class_node, method, location)
+    receiver_name = _new_receiver_name(
+        request.receiver_name, class_node, method, location
+    )
     calls = _calls_of_method(context, file, method, class_node)
     check_dynamic_access(context, method_symbol, method.name)
 
     receiver_parameter = [*method.args.posonlyargs, *method.args.args][0]
-    receiver_symbol = context.bindings.module_of_file(file.path).occurrences_of_node(receiver_parameter)[0].symbol
+    receiver_symbol = (
+        context.bindings.module_of_file(file.path)
+        .occurrences_of_node(receiver_parameter)[0]
+        .symbol
+    )
     receiver_occurrences = context.bindings.occurrences_of(receiver_symbol)
     renames = receiver_name != receiver_parameter.arg
     edits = [_edit_adding_decorator(workspace, file, method)]
     if renames:
-        edits.extend(_edits_renaming_receiver(workspace, context, file, receiver_occurrences, receiver_name, location))
-    edits.extend(_edit_of_call(workspace, file, call, class_node.name) for call in calls)
+        edits.extend(
+            _edits_renaming_receiver(
+                workspace, context, file, receiver_occurrences, receiver_name, location
+            )
+        )
+    edits.extend(
+        _edit_of_call(workspace, file, call, class_node.name) for call in calls
+    )
     edits.sort(key=lambda edit: (edit.start.line, edit.start.column))
     new_workspace = verify_edits(
         workspace,
@@ -103,12 +133,20 @@ def make_method_static(request: MakeMethodStaticRequest, workspace: Workspace) -
         renamed_symbols={receiver_symbol: receiver_name} if renames else None,
     )
     _verify_new_tree(
-        new_workspace.file(file.path), file, method, class_node, calls, receiver_occurrences, receiver_name
+        new_workspace.file(file.path),
+        file,
+        method,
+        class_node,
+        calls,
+        receiver_occurrences,
+        receiver_name,
     )
     return Success(workspace.root_text, tuple(edits), ())
 
 
-def _method_at(context: AnalyzedWorkspace, file: SourceFile, offset: int) -> tuple[ast.FunctionDef, ast.ClassDef]:
+def _method_at(
+    context: AnalyzedWorkspace, file: SourceFile, offset: int
+) -> tuple[ast.FunctionDef, ast.ClassDef]:
     at_cursor = context.bindings.occurrences_at_cursor(file.path, offset)
     if not at_cursor:
         raise _refuse(RefusalCodes.NO_SYMBOL, "There is no name at the cursor.")
@@ -118,27 +156,41 @@ def _method_at(context: AnalyzedWorkspace, file: SourceFile, offset: int) -> tup
         "The cursor is not on the def of a method, or on a self.method call of it, in a class at the top level of "
         "this file.",
     )
-    if cursor.role is OccurrenceRole.DEFINITION and isinstance(cursor.node, _FUNCTION_NODES) and cursor.file == file.path:
+    if (
+        cursor.role is OccurrenceRole.DEFINITION
+        and isinstance(cursor.node, _FUNCTION_NODES)
+        and cursor.file == file.path
+    ):
         parent = context.parents.of(file, cursor.node)
         if isinstance(parent, ast.ClassDef):
             return cursor.node, parent
         raise not_a_method
-    if cursor.symbol.kind is SymbolKind.ATTRIBUTE and cursor.role is OccurrenceRole.ATTRIBUTE_READ:
+    if (
+        cursor.symbol.kind is SymbolKind.ATTRIBUTE
+        and cursor.role is OccurrenceRole.ATTRIBUTE_READ
+    ):
         class_node = class_whose_instance_attribute_is_at(context, cursor)
         if class_node is not None:
             definitions = [
                 statement
                 for statement in class_node.body
-                if isinstance(statement, _FUNCTION_NODES) and statement.name == cursor.node.attr
+                if isinstance(statement, _FUNCTION_NODES)
+                and statement.name == cursor.node.attr
             ]
             if len(definitions) == 1:
                 return definitions[0], class_node
     raise not_a_method
 
 
-def _symbol_of_method(context: AnalyzedWorkspace, file: SourceFile, method: ast.FunctionDef) -> Symbol:
+def _symbol_of_method(
+    context: AnalyzedWorkspace, file: SourceFile, method: ast.FunctionDef
+) -> Symbol:
     module = context.bindings.module_of_file(file.path)
-    return [o for o in module.occurrences_of_node(method) if o.role is OccurrenceRole.DEFINITION][0].symbol
+    return [
+        o
+        for o in module.occurrences_of_node(method)
+        if o.role is OccurrenceRole.DEFINITION
+    ][0].symbol
 
 
 def _check_method_can_be_static(
@@ -150,24 +202,48 @@ def _check_method_can_be_static(
     location: Location,
 ) -> None:
     def not_an_instance_method(why: str, where: Location = location) -> RefusalError:
-        return _refuse(MakeMethodStaticCodes.NOT_AN_INSTANCE_METHOD, f"{method.name} {why}.", where)
+        return _refuse(
+            MakeMethodStaticCodes.NOT_AN_INSTANCE_METHOD, f"{method.name} {why}.", where
+        )
 
     positional = [*method.args.posonlyargs, *method.args.args]
     if method.decorator_list:
-        raise not_an_instance_method("has a decorator, which might make it something other than a plain method")
-    if method.name.startswith("__") and method.name.endswith("__") or method.name in METHODS_RECEIVING_THE_CLASS:
-        raise not_an_instance_method("is a special method, which Python looks up by its spelling")
+        raise not_an_instance_method(
+            "has a decorator, which might make it something other than a plain method"
+        )
+    if (
+        method.name.startswith("__")
+        and method.name.endswith("__")
+        or method.name in METHODS_RECEIVING_THE_CLASS
+    ):
+        raise not_an_instance_method(
+            "is a special method, which Python looks up by its spelling"
+        )
     if not positional or len(method.args.defaults) == len(positional):
-        raise not_an_instance_method("has no first positional parameter without a default to be its receiver")
-    if sum(1 for statement in class_node.body if isinstance(statement, _FUNCTION_NODES) and statement.name == method.name) != 1:
+        raise not_an_instance_method(
+            "has no first positional parameter without a default to be its receiver"
+        )
+    if (
+        sum(
+            1
+            for statement in class_node.body
+            if isinstance(statement, _FUNCTION_NODES) and statement.name == method.name
+        )
+        != 1
+    ):
         raise not_an_instance_method("is not defined exactly once in the class")
     uses = context.bindings.occurrences_of(method_symbol)
     if len(context.bindings.binding_occurrences_of(method_symbol)) != 1 or any(
         o.role is not OccurrenceRole.DEFINITION for o in uses
     ):
-        raise not_an_instance_method("is bound or used by its name in the class body, so it might be used as a value")
+        raise not_an_instance_method(
+            "is bound or used by its name in the class body, so it might be used as a value"
+        )
     for node in ast.walk(method):
-        if isinstance(node, ast.Name) and unicodedata.normalize("NFKC", node.id) in ("super", "__class__"):
+        if isinstance(node, ast.Name) and unicodedata.normalize("NFKC", node.id) in (
+            "super",
+            "__class__",
+        ):
             raise _refuse(
                 MakeMethodStaticCodes.METHOD_USES_CLASS_CONTEXT,
                 f"{method.name} uses {node.id}, which refers to the class or the instance of a method.",
@@ -175,12 +251,16 @@ def _check_method_can_be_static(
             )
 
 
-def _check_class_is_closed(context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef) -> None:
+def _check_class_is_closed(
+    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
+) -> None:
     location = file.location_of_node(class_node)
     why = why_class_definition_is_not_closed(context, file, class_node)
     where = location
     if why is None:
-        for where in uses_of_class_other_than_calls(context, symbol_of_class(context, file, class_node)):
+        for where in uses_of_class_other_than_calls(
+            context, symbol_of_class(context, file, class_node)
+        ):
             why = "is used other than by calling it (such as a base class or a value)"
             break
     if why is not None:
@@ -192,13 +272,20 @@ def _check_class_is_closed(context: AnalyzedWorkspace, file: SourceFile, class_n
 
 
 def check_staticmethod_is_the_builtin(
-    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef, location: Location
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    class_node: ast.ClassDef,
+    location: Location,
 ) -> None:
     module = context.bindings.module_of_file(file.path)
     scopes = [module.scope_of(class_node), module.scope_of(file.tree)]
-    shadowed = any(scope is not None and "staticmethod" in scope.bound_names for scope in scopes)
+    shadowed = any(
+        scope is not None and "staticmethod" in scope.bound_names for scope in scopes
+    )
     star_imports = any(
-        isinstance(node, ast.ImportFrom) and any(alias.name == "*" for alias in node.names) for node in ast.walk(file.tree)
+        isinstance(node, ast.ImportFrom)
+        and any(alias.name == "*" for alias in node.names)
+        for node in ast.walk(file.tree)
     )
     if shadowed or star_imports:
         raise _refuse(
@@ -208,14 +295,23 @@ def check_staticmethod_is_the_builtin(
         )
 
 
-def _new_receiver_name(requested: str | None, class_node: ast.ClassDef, method: ast.FunctionDef, location: Location) -> str:
+def _new_receiver_name(
+    requested: str | None,
+    class_node: ast.ClassDef,
+    method: ast.FunctionDef,
+    location: Location,
+) -> str:
     name = unicodedata.normalize("NFKC", requested or _snake_case(class_node.name))
     receiver = [*method.args.posonlyargs, *method.args.args][0].arg
     if name == receiver:
         return name
 
     def taken(why: str) -> RefusalError:
-        return _refuse(MakeMethodStaticCodes.RECEIVER_NAME_TAKEN, f"{name} cannot be the receiver: {why}.", location)
+        return _refuse(
+            MakeMethodStaticCodes.RECEIVER_NAME_TAKEN,
+            f"{name} cannot be the receiver: {why}.",
+            location,
+        )
 
     if not name.isidentifier() or keyword.iskeyword(name) or name.startswith("__"):
         raise taken("it is not a plain identifier")
@@ -243,34 +339,62 @@ def _new_receiver_name(requested: str | None, class_node: ast.ClassDef, method: 
 
 
 def _calls_of_method(
-    context: AnalyzedWorkspace, file: SourceFile, method: ast.FunctionDef, class_node: ast.ClassDef
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    method: ast.FunctionDef,
+    class_node: ast.ClassDef,
 ) -> list[ast.Call]:
     names = {method.name, mangled_name(method.name, class_node.name)}
     calls = []
-    occurrences = [o for o in context.bindings.occurrences if o.symbol.kind is SymbolKind.ATTRIBUTE and o.symbol.name in names]
+    occurrences = [
+        o
+        for o in context.bindings.occurrences
+        if o.symbol.kind is SymbolKind.ATTRIBUTE and o.symbol.name in names
+    ]
     for occurrence in sorted(occurrences, key=lambda o: (o.file, o.start_offset)):
         use_file = context.file(occurrence.file)
-        where = use_file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+        where = use_file.location_of_offsets(
+            occurrence.start_offset, occurrence.end_offset
+        )
 
         def not_convertible(why: str) -> RefusalError:
-            return _refuse(MakeMethodStaticCodes.CALL_NOT_CONVERTIBLE, f"This use of {method.name} {why}.", where)
+            return _refuse(
+                MakeMethodStaticCodes.CALL_NOT_CONVERTIBLE,
+                f"This use of {method.name} {why}.",
+                where,
+            )
 
         call = context.parents.of(use_file, occurrence.node)
         is_call = isinstance(call, ast.Call) and call.func is occurrence.node
-        if occurrence.file != file.path or occurrence.role is not OccurrenceRole.ATTRIBUTE_READ or not is_call:
-            raise not_convertible("is not a call, in the file of the class, of the attribute of a plain name")
+        if (
+            occurrence.file != file.path
+            or occurrence.role is not OccurrenceRole.ATTRIBUTE_READ
+            or not is_call
+        ):
+            raise not_convertible(
+                "is not a call, in the file of the class, of the attribute of a plain name"
+            )
         receiver = occurrence.node.value
-        if not isinstance(receiver, ast.Name) or class_whose_self_is(context, file, receiver) is not class_node:
+        if (
+            not isinstance(receiver, ast.Name)
+            or class_whose_self_is(context, file, receiver) is not class_node
+        ):
             raise not_convertible(
                 "is not on self: the first parameter, never rebound, of an undecorated method of this class, so the "
                 "receiver might be None or another object"
             )
-        if any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):
+        if any(isinstance(a, ast.Starred) for a in call.args) or any(
+            k.arg is None for k in call.keywords
+        ):
             raise not_convertible("unpacks arguments with * or **")
-        with_receiver = ast.Call(func=call.func, args=[receiver, *call.args], keywords=call.keywords)
+        with_receiver = ast.Call(
+            func=call.func, args=[receiver, *call.args], keywords=call.keywords
+        )
         if not call_binds_without_error(method.args, with_receiver):
             raise not_convertible("would raise TypeError, whose message might change")
-        receiver_names = {a.arg for a in [*method.args.posonlyargs, *method.args.args][:1]} | {_snake_case(class_node.name)}
+        receiver_names = {
+            a.arg for a in [*method.args.posonlyargs, *method.args.args][:1]
+        } | {_snake_case(class_node.name)}
         if any(k.arg in receiver_names for k in call.keywords):
             raise not_convertible("passes a keyword named like the receiver")
         _check_call_can_name_the_class(context, file, call, class_node, not_convertible)
@@ -278,15 +402,25 @@ def _calls_of_method(
     return calls
 
 
-def _check_call_can_name_the_class(context, file: SourceFile, call: ast.Call, class_node: ast.ClassDef, not_convertible) -> None:
+def _check_call_can_name_the_class(
+    context, file: SourceFile, call: ast.Call, class_node: ast.ClassDef, not_convertible
+) -> None:
     module = context.bindings.module_of_file(file.path)
     node = context.parents.of(file, call)
     while node is not None:
         if isinstance(node, _STRING_WITH_SOURCE_TEXT_NODES):
-            raise not_convertible("is inside an f-string or template string, which can show its source text")
+            raise not_convertible(
+                "is inside an f-string or template string, which can show its source text"
+            )
         scope = module.scope_of(node)
-        if scope is not None and node is not file.tree and class_node.name in scope.bound_names:
-            raise not_convertible(f"is in a scope that binds {class_node.name}, which would hide the class")
+        if (
+            scope is not None
+            and node is not file.tree
+            and class_node.name in scope.bound_names
+        ):
+            raise not_convertible(
+                f"is in a scope that binds {class_node.name}, which would hide the class"
+            )
         node = context.parents.of(file, node)
     after_function = file.text[file.end_offset(call.func) : file.end_offset(call)]
     following = [*call.args, *call.keywords]
@@ -294,22 +428,39 @@ def _check_call_can_name_the_class(context, file: SourceFile, call: ast.Call, cl
         first = min(file.start_offset(argument) for argument in following)
         opening = file.text[file.end_offset(call.func) : first]
         if not _OPENING_PARENTHESIS_AND_SPACE.fullmatch(opening):
-            raise not_convertible("has a comment or parentheses before its first argument")
+            raise not_convertible(
+                "has a comment or parentheses before its first argument"
+            )
     elif not _EMPTY_ARGUMENT_LIST.fullmatch(after_function):
         raise not_convertible("has a comment in its empty argument list")
     if file.text[file.start_offset(call.func.value) : file.end_offset(call.func)] != (
-        file.text[file.start_offset(call.func.value) : file.end_offset(call.func.value)] + "." + call.func.attr
+        file.text[file.start_offset(call.func.value) : file.end_offset(call.func.value)]
+        + "."
+        + call.func.attr
     ):
-        raise not_convertible("has a comment or line break between self and the method name")
+        raise not_convertible(
+            "has a comment or line break between self and the method name"
+        )
 
 
-def _edit_adding_decorator(workspace: Workspace, file: SourceFile, method: ast.FunctionDef) -> TextEdit:
+def _edit_adding_decorator(
+    workspace: Workspace, file: SourceFile, method: ast.FunctionDef
+) -> TextEdit:
     start = file.start_offset(method)
     line_start = file.line_start_offset(file.position_of_offset(start).line)
     indentation = file.text[line_start:start]
     if indentation.strip(" \t"):
-        raise _refuse(RefusalCodes.INVALID_SELECTION, "The def does not start its own line.", file.location_of_node(method))
-    return workspace.edit(file.path, line_start, line_start, f"{indentation}@staticmethod{newline_of(file.text)}")
+        raise _refuse(
+            RefusalCodes.INVALID_SELECTION,
+            "The def does not start its own line.",
+            file.location_of_node(method),
+        )
+    return workspace.edit(
+        file.path,
+        line_start,
+        line_start,
+        f"{indentation}@staticmethod{newline_of(file.text)}",
+    )
 
 
 def _edits_renaming_receiver(
@@ -322,9 +473,14 @@ def _edits_renaming_receiver(
 ) -> list[TextEdit]:
     edits = []
     for occurrence in occurrences:
-        if not isinstance(occurrence.node, (ast.Name, ast.arg)) or occurrence.file != file.path:
+        if (
+            not isinstance(occurrence.node, (ast.Name, ast.arg))
+            or occurrence.file != file.path
+        ):
             raise _refuse(
-                MakeMethodStaticCodes.RECEIVER_NAME_TAKEN, "The receiver is declared global or nonlocal somewhere.", location
+                MakeMethodStaticCodes.RECEIVER_NAME_TAKEN,
+                "The receiver is declared global or nonlocal somewhere.",
+                location,
             )
         node = context.parents.of(file, occurrence.node)
         while node is not None:
@@ -335,23 +491,37 @@ def _edits_renaming_receiver(
                     location,
                 )
             node = context.parents.of(file, node)
-        edits.append(workspace.edit(file.path, occurrence.start_offset, occurrence.end_offset, new_name))
+        edits.append(
+            workspace.edit(
+                file.path, occurrence.start_offset, occurrence.end_offset, new_name
+            )
+        )
     return edits
 
 
-def _edit_of_call(workspace: Workspace, file: SourceFile, call: ast.Call, class_name: str) -> TextEdit:
+def _edit_of_call(
+    workspace: Workspace, file: SourceFile, call: ast.Call, class_name: str
+) -> TextEdit:
     receiver = call.func.value
     receiver_text = file.text[file.start_offset(receiver) : file.end_offset(receiver)]
     start = file.start_offset(call.func)
     following = [*call.args, *call.keywords]
     if not following:
         return workspace.edit(
-            file.path, start, file.end_offset(call), f"{class_name}.{call.func.attr}({receiver_text})"
+            file.path,
+            start,
+            file.end_offset(call),
+            f"{class_name}.{call.func.attr}({receiver_text})",
         )
     first = min(file.start_offset(argument) for argument in following)
-    space = _OPENING_PARENTHESIS_AND_SPACE.fullmatch(file.text[file.end_offset(call.func) : first]).group(1)
+    space = _OPENING_PARENTHESIS_AND_SPACE.fullmatch(
+        file.text[file.end_offset(call.func) : first]
+    ).group(1)
     return workspace.edit(
-        file.path, start, first, f"{class_name}.{call.func.attr}({receiver_text},{space or ' '}"
+        file.path,
+        start,
+        first,
+        f"{class_name}.{call.func.attr}({receiver_text},{space or ' '}",
     )
 
 
@@ -366,7 +536,10 @@ def _verify_new_tree(
 ) -> None:
     """The new tree is the old one with @staticmethod on the def, the receiver renamed, and each call made static."""
     expected = copy.deepcopy(file.tree)
-    copy_of = {id(original): copied for original, copied in zip(ast.walk(file.tree), ast.walk(expected))}
+    copy_of = {
+        id(original): copied
+        for original, copied in zip(ast.walk(file.tree), ast.walk(expected))
+    }
     copy_of[id(method)].decorator_list = [ast.Name(id="staticmethod", ctx=ast.Load())]
     for occurrence in receiver_occurrences:
         copied = copy_of[id(occurrence.node)]
@@ -378,16 +551,23 @@ def _verify_new_tree(
         copied_call = copy_of[id(call)]
         receiver = copied_call.func.value
         copied_call.func = ast.Attribute(
-            value=ast.Name(id=class_node.name, ctx=ast.Load()), attr=copied_call.func.attr, ctx=ast.Load()
+            value=ast.Name(id=class_node.name, ctx=ast.Load()),
+            attr=copied_call.func.attr,
+            ctx=ast.Load(),
         )
         copied_call.args = [receiver, *copied_call.args]
     if ast.dump(expected) != ast.dump(new_file.tree):
-        raise _refuse(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The changed program is not the expected one.")
+        raise _refuse(
+            RefusalCodes.INTERNAL_VERIFICATION_FAILED,
+            "The changed program is not the expected one.",
+        )
 
 
 def _receiver_name_from_options(options: dict) -> str | None:
     if options.get(PASS_OPTION, "receiver") != "receiver":
-        raise ValueError(f'the option "{PASS_OPTION}" can only be "receiver": Python has no members that cannot change.')
+        raise ValueError(
+            f'the option "{PASS_OPTION}" can only be "receiver": Python has no members that cannot change.'
+        )
     name = options.get(RECEIVER_NAME_OPTION)
     if name is not None and not isinstance(name, str):
         raise ValueError(f'the option "{RECEIVER_NAME_OPTION}" is a name.')
@@ -396,7 +576,8 @@ def _receiver_name_from_options(options: dict) -> str | None:
 
 def _add_options(command: argparse.ArgumentParser) -> None:
     command.add_argument(
-        "--receiver-name", help="the name of the new receiver parameter (default: the class name in snake_case)"
+        "--receiver-name",
+        help="the name of the new receiver parameter (default: the class name in snake_case)",
     )
 
 
@@ -407,10 +588,16 @@ DESCRIPTOR = RefactoringDescriptor(
     request_class=MakeMethodStaticRequest,
     run=make_method_static,
     request_from_options=lambda location, options: MakeMethodStaticRequest(
-        location.file, location.start, _receiver_name_from_options(options), location.selection_pattern
+        location.file,
+        location.start,
+        _receiver_name_from_options(options),
+        location.selection_pattern,
     ),
     add_command_line_options=_add_options,
     request_from_command_line=lambda location, arguments: MakeMethodStaticRequest(
-        location.file, location.start, arguments.receiver_name, location.selection_pattern
+        location.file,
+        location.start,
+        arguments.receiver_name,
+        location.selection_pattern,
     ),
 )

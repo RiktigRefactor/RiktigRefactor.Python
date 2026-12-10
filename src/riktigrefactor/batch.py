@@ -35,7 +35,12 @@ from riktigrefactor.protocol import (
     TextEdit,
 )
 from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
-from riktigrefactor.rename import RenamePlan, RenameRefusalCodes, plan_rename, verify_rename_plan
+from riktigrefactor.rename import (
+    RenamePlan,
+    RenameRefusalCodes,
+    plan_rename,
+    verify_rename_plan,
+)
 from riktigrefactor.semantics import Symbol
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import EditSpan, Workspace, apply_spans
@@ -76,7 +81,11 @@ class ActionResult:
     """The lines of the actions that this refused action conflicts with."""
 
     def to_json(self) -> dict[str, Any]:
-        result = {"line": self.line, "refactoring": self.refactoring, **self.result.to_json()}
+        result = {
+            "line": self.line,
+            "refactoring": self.refactoring,
+            **self.result.to_json(),
+        }
         del result["workspaceRoot"]
         if self.conflicts_with:
             result["conflictsWith"] = list(self.conflicts_with)
@@ -122,7 +131,9 @@ def parse_actions(text: str, workspace: Workspace | None = None) -> list[BatchAc
     return actions
 
 
-def _action_from_json(line: int, request_json: Any, workspace: Workspace | None) -> BatchAction:
+def _action_from_json(
+    line: int, request_json: Any, workspace: Workspace | None
+) -> BatchAction:
     def fail(message: str) -> BatchRequestError:
         return BatchRequestError(f"line {line}: {message}")
 
@@ -130,29 +141,36 @@ def _action_from_json(line: int, request_json: Any, workspace: Workspace | None)
         raise fail("a request is a JSON object.")
     refactoring = request_json.get("refactoring")
     if not isinstance(refactoring, str):
-        raise fail("the request has no \"refactoring\".")
+        raise fail('the request has no "refactoring".')
     named_workspace = request_json.get("workspace")
     if named_workspace is not None and workspace is not None:
-        if not isinstance(named_workspace, str) or Path(named_workspace).resolve() != workspace.root.resolve():
-            raise fail(f"the request's workspace {named_workspace!r} is not the batch's workspace {workspace.root_text}.")
+        if (
+            not isinstance(named_workspace, str)
+            or Path(named_workspace).resolve() != workspace.root.resolve()
+        ):
+            raise fail(
+                f"the request's workspace {named_workspace!r} is not the batch's workspace {workspace.root_text}."
+            )
     if refactoring not in REFACTORINGS_BY_NAME:
         return BatchAction(line, refactoring, None)
     location = request_json.get("location")
     if not isinstance(location, dict) or not isinstance(location.get("file"), str):
-        raise fail("the request has no \"location\" with a \"file\".")
+        raise fail('the request has no "location" with a "file".')
     start = _position_from_json(location.get("start"), fail)
     end = start
     if location.get("end") is not None:
         end = _position_from_json(location.get("end"), fail)
     selection_pattern = location.get("selectionPattern")
     if selection_pattern is not None and not isinstance(selection_pattern, str):
-        raise fail("\"selectionPattern\" is not a string.")
+        raise fail('"selectionPattern" is not a string.')
     options = request_json.get("options") or {}
     if not isinstance(options, dict):
-        raise fail("\"options\" is not an object.")
+        raise fail('"options" is not an object.')
     whole_location = Location(location["file"], start, end, selection_pattern)
     try:
-        request = REFACTORINGS_BY_NAME[refactoring].request_from_protocol(whole_location, options)
+        request = REFACTORINGS_BY_NAME[refactoring].request_from_protocol(
+            whole_location, options
+        )
     except ValueError as error:
         raise fail(str(error)) from error
     return BatchAction(line, refactoring, request)
@@ -160,10 +178,10 @@ def _action_from_json(line: int, request_json: Any, workspace: Workspace | None)
 
 def _position_from_json(position_json: Any, fail) -> Position:
     if not isinstance(position_json, dict):
-        raise fail("a position is an object with \"line\" and \"column\".")
+        raise fail('a position is an object with "line" and "column".')
     line, column = position_json.get("line"), position_json.get("column")
     if type(line) is not int or type(column) is not int:
-        raise fail("a position's \"line\" and \"column\" are integers.")
+        raise fail('a position\'s "line" and "column" are integers.')
     return Position(line, column)
 
 
@@ -179,10 +197,18 @@ class _Span:
     end: int
 
     def intersects(self, other: "_Span") -> bool:
-        return self.file == other.file and self.start < other.end and other.start < self.end
+        return (
+            self.file == other.file
+            and self.start < other.end
+            and other.start < self.end
+        )
 
     def contains(self, other: "_Span") -> bool:
-        return self.file == other.file and self.start <= other.start and other.end <= self.end
+        return (
+            self.file == other.file
+            and self.start <= other.start
+            and other.end <= self.end
+        )
 
     def strictly_contains_offset(self, file: str, offset: int) -> bool:
         return self.file == file and self.start < offset < self.end
@@ -222,7 +248,11 @@ def _length_change(span: EditSpan) -> int:
 
 
 def run_batch(
-    actions: Sequence[BatchAction], workspace: Workspace, *, best_effort: bool = False, allow_experimental: bool = False
+    actions: Sequence[BatchAction],
+    workspace: Workspace,
+    *,
+    best_effort: bool = False,
+    allow_experimental: bool = False,
 ) -> BatchResult:
     """Runs the actions together on the workspace, which is not modified.
 
@@ -233,7 +263,12 @@ def run_batch(
 
 
 class _Batch:
-    def __init__(self, actions: Sequence[BatchAction], workspace: Workspace, allow_experimental: bool) -> None:
+    def __init__(
+        self,
+        actions: Sequence[BatchAction],
+        workspace: Workspace,
+        allow_experimental: bool,
+    ) -> None:
         self.allow_experimental = allow_experimental
         self.actions = list(actions)
         self.snapshot = workspace
@@ -257,7 +292,9 @@ class _Batch:
         start, end = _start_and_end(request)
         return Location(request.file, start, end)
 
-    def refuse(self, index: int, code: str, message: str, conflicts_with: Iterable[int] = ()) -> None:
+    def refuse(
+        self, index: int, code: str, message: str, conflicts_with: Iterable[int] = ()
+    ) -> None:
         reason = Reason(code, message, self.location(index))
         self.refusals[index] = _Refusal((reason,), self.lines(conflicts_with))
 
@@ -277,11 +314,17 @@ class _Batch:
     def check_alone(self, index: int, action: BatchAction) -> None:
         request = action.request
         if request is None:
-            self.refuse(index, RefusalCodes.NOT_IMPLEMENTED, f"The refactoring {action.refactoring!r} is not implemented.")
+            self.refuse(
+                index,
+                RefusalCodes.NOT_IMPLEMENTED,
+                f"The refactoring {action.refactoring!r} is not implemented.",
+            )
             return
         refactoring = REFACTORINGS_BY_NAME[action.refactoring]
         if refactoring.is_experimental and not self.allow_experimental:
-            self.refusals[index] = _Refusal((refactoring.experimental_refusal_reason(self.location(index)),))
+            self.refusals[index] = _Refusal(
+                (refactoring.experimental_refusal_reason(self.location(index)),)
+            )
             return
         if isinstance(request, RenameRequest):
             try:
@@ -302,27 +345,47 @@ class _Batch:
         if isinstance(result, Refused):
             self.refusals[index] = _Refusal(result.reasons)
             return
-        if any(self.snapshot.relative_path(edit.file) not in self.snapshot.files for edit in result.edits):
-            reason = Reason(RefusalCodes.NOT_IMPLEMENTED, "Batch mode cannot run an action that creates a file yet.")
+        if any(
+            self.snapshot.relative_path(edit.file) not in self.snapshot.files
+            for edit in result.edits
+        ):
+            reason = Reason(
+                RefusalCodes.NOT_IMPLEMENTED,
+                "Batch mode cannot run an action that creates a file yet.",
+            )
             self.refusals[index] = _Refusal((reason,))
             return
         start, end = _start_and_end(request)
-        locations = [Location(request.file, start, end), *getattr(request, "additional_occurrences", ())]
+        locations = [
+            Location(request.file, start, end),
+            *getattr(request, "additional_occurrences", ()),
+        ]
         self.replayed[index] = _Replayed(
-            tuple(self.span_between(location.file, location.start, location.end) for location in locations),
-            tuple(self.span_between(edit.file, edit.start, edit.end) for edit in result.edits),
+            tuple(
+                self.span_between(location.file, location.start, location.end)
+                for location in locations
+            ),
+            tuple(
+                self.span_between(edit.file, edit.start, edit.end)
+                for edit in result.edits
+            ),
             result.warnings,
         )
 
     def span_between(self, path: str, start: Position, end: Position) -> _Span:
         file = self.snapshot.file(path)
-        return _Span(file.path, file.offset_of_position(start), file.offset_of_position(end))
+        return _Span(
+            file.path, file.offset_of_position(start), file.offset_of_position(end)
+        )
 
     def rename_spans(self, index: int) -> list[_Span]:
         cached = self.rename_spans_cache.get(index)
         if cached is not None:
             return cached
-        spans = [self.span_between(edit.file, edit.start, edit.end) for edit in self.rename_plans[index].edits]
+        spans = [
+            self.span_between(edit.file, edit.start, edit.end)
+            for edit in self.rename_plans[index].edits
+        ]
         self.rename_spans_cache[index] = spans
         return spans
 
@@ -346,19 +409,35 @@ class _Batch:
 
     def overlap(self, first: int, second: int) -> bool:
         if first in self.rename_plans and second in self.rename_plans:
-            return any(a.intersects(b) for a in self.rename_spans(first) for b in self.rename_spans(second))
+            return any(
+                a.intersects(b)
+                for a in self.rename_spans(first)
+                for b in self.rename_spans(second)
+            )
         if first in self.replayed and second in self.replayed:
-            return any(a.intersects(b) for a in self.replayed[first].regions for b in self.replayed[second].regions)
-        rename, other = (first, second) if first in self.rename_plans else (second, first)
+            return any(
+                a.intersects(b)
+                for a in self.replayed[first].regions
+                for b in self.replayed[second].regions
+            )
+        rename, other = (
+            (first, second) if first in self.rename_plans else (second, first)
+        )
         return self.rename_overlaps(self.rename_spans(rename), self.replayed[other])
 
     @staticmethod
     def rename_overlaps(spans: list[_Span], replayed: _Replayed) -> bool:
         for span in spans:
-            if any(span.intersects(region) and not region.contains(span) for region in replayed.regions):
+            if any(
+                span.intersects(region) and not region.contains(span)
+                for region in replayed.regions
+            ):
                 return True
             for boundary in (*replayed.locations, *replayed.regions):
-                if any(span.strictly_contains_offset(boundary.file, offset) for offset in (boundary.start, boundary.end)):
+                if any(
+                    span.strictly_contains_offset(boundary.file, offset)
+                    for offset in (boundary.start, boundary.end)
+                ):
                     return True
         return False
 
@@ -372,30 +451,43 @@ class _Batch:
         for index in indexes:
             edits.extend(self.rename_plans[index].edits)
             renamed_symbols.update(self.rename_plans[index].renamed_symbols)
-            kept_by_some_rename.update(self.rename_plans[index].occurrences_keeping_their_name)
+            kept_by_some_rename.update(
+                self.rename_plans[index].occurrences_keeping_their_name
+            )
         if not edits:
             return None
         renamed_by_some_rename = {
-            (edit.file, self.snapshot.file(edit.file).offset_of_position(edit.start)) for edit in edits
+            (edit.file, self.snapshot.file(edit.file).offset_of_position(edit.start))
+            for edit in edits
         }
         try:
             verify_edits(
                 self.snapshot,
                 edits,
                 renamed_symbols=renamed_symbols,
-                occurrences_keeping_their_name=frozenset(kept_by_some_rename - renamed_by_some_rename),
+                occurrences_keeping_their_name=frozenset(
+                    kept_by_some_rename - renamed_by_some_rename
+                ),
             )
         except RefusalError as failure:
             return failure
         return None
 
     def candidate_renames(self) -> list[int]:
-        return sorted(index for index in self.rename_plans if index not in self.refusals)
+        return sorted(
+            index for index in self.rename_plans if index not in self.refusals
+        )
 
     def combine_renames(self) -> None:
         candidates = self.candidate_renames()
-        fine_alone = [index for index in candidates if index not in self.refused_alone_for_collision]
-        colliding_alone = [index for index in candidates if index in self.refused_alone_for_collision]
+        fine_alone = [
+            index
+            for index in candidates
+            if index not in self.refused_alone_for_collision
+        ]
+        colliding_alone = [
+            index for index in candidates if index in self.refused_alone_for_collision
+        ]
         accepted: list[int] = []
         if self.combination_failure(fine_alone) is None:
             accepted = list(fine_alone)
@@ -405,7 +497,11 @@ class _Batch:
                 if failure is None:
                     accepted.append(index)
                     continue
-                partners = [other for other in accepted if self.combination_failure([other, index]) is not None]
+                partners = [
+                    other
+                    for other in accepted
+                    if self.combination_failure([other, index]) is not None
+                ]
                 self.refuse(
                     index,
                     BatchRefusalCodes.SEMANTIC_CONFLICT,
@@ -423,10 +519,16 @@ class _Batch:
         for index in accepted:
             for edit in self.rename_plans[index].edits:
                 file = self.snapshot.file(edit.file)
-                span = EditSpan(file.offset_of_position(edit.start), file.offset_of_position(edit.end), edit.new_text)
+                span = EditSpan(
+                    file.offset_of_position(edit.start),
+                    file.offset_of_position(edit.end),
+                    edit.new_text,
+                )
                 self.applied.setdefault(file.path, []).append(_AppliedSpan(span, index))
         for spans in self.applied.values():
-            spans.sort(key=lambda applied: (applied.span.start_offset, applied.span.end_offset))
+            spans.sort(
+                key=lambda applied: (applied.span.start_offset, applied.span.end_offset)
+            )
 
     def groups_linked_by_name(self, indexes: list[int]) -> list[list[int]]:
         """Groups the renames where one's new name is another's old name, or two have the same new name (as in a swap)."""
@@ -449,13 +551,18 @@ class _Batch:
 
     def names_of(self, index: int) -> set[str]:
         plan = self.rename_plans[index]
-        return {symbol.name for symbol in plan.renamed_symbols} | set(plan.renamed_symbols.values())
+        return {symbol.name for symbol in plan.renamed_symbols} | set(
+            plan.renamed_symbols.values()
+        )
 
     # ---- 4. the other actions, each on the result of the edits before it ----
 
     def current_texts(self, paths: Iterable[str]) -> dict[str, str]:
         return {
-            path: apply_spans(self.snapshot.files[path].text, [applied.span for applied in self.applied.get(path, [])])
+            path: apply_spans(
+                self.snapshot.files[path].text,
+                [applied.span for applied in self.applied.get(path, [])],
+            )
             for path in paths
         }
 
@@ -475,11 +582,19 @@ class _Batch:
         spans = [applied.span for applied in self.applied.get(location.file, [])]
         for applied in self.applied.get(location.file, []):
             span = applied.span
-            if any(span.start_offset < offset < span.end_offset for offset in (location.start, location.end)):
+            if any(
+                span.start_offset < offset < span.end_offset
+                for offset in (location.start, location.end)
+            ):
                 return None
-            if applied.owner not in self.rename_plans and span.start_offset <= location.start < span.end_offset:
+            if (
+                applied.owner not in self.rename_plans
+                and span.start_offset <= location.start < span.end_offset
+            ):
                 return None
-        start = location.start + sum(_length_change(span) for span in spans if span.end_offset <= location.start)
+        start = location.start + sum(
+            _length_change(span) for span in spans if span.end_offset <= location.start
+        )
         if location.end == location.start:
             return _Span(location.file, start, start)
         end = location.end + sum(
@@ -497,7 +612,10 @@ class _Batch:
 
         def first_edit(index: int) -> tuple[str, int]:
             replayed = self.replayed[index]
-            first = min(replayed.regions or replayed.locations, key=lambda span: (span.file, span.start))
+            first = min(
+                replayed.regions or replayed.locations,
+                key=lambda span: (span.file, span.start),
+            )
             return first.file, first.start
 
         for index in sorted(pending, key=first_edit):
@@ -506,9 +624,13 @@ class _Batch:
     def refuse_after_earlier_edits(self, index: int, what_happens: str) -> None:
         replayed = self.replayed[index]
         files = {span.file for span in (*replayed.locations, *replayed.regions)}
-        others = {applied.owner for path in files for applied in self.applied.get(path, [])}
+        others = {
+            applied.owner for path in files for applied in self.applied.get(path, [])
+        }
         if not others:
-            others = {applied.owner for spans in self.applied.values() for applied in spans}
+            others = {
+                applied.owner for spans in self.applied.values() for applied in spans
+            }
         self.refuse(
             index,
             BatchRefusalCodes.SEMANTIC_CONFLICT,
@@ -526,7 +648,11 @@ class _Batch:
                 return None
             file = current.file(mapped.file)
             locations.append(
-                Location(mapped.file, file.position_of_offset(mapped.start), file.position_of_offset(mapped.end))
+                Location(
+                    mapped.file,
+                    file.position_of_offset(mapped.start),
+                    file.position_of_offset(mapped.end),
+                )
             )
         first, *additional = locations
         # The selection pattern described the snapshot, where it has already been checked.
@@ -543,25 +669,32 @@ class _Batch:
         action = self.actions[index]
         request = self.request_in_current_text(index, current)
         if request is None:
-            self.refuse_after_earlier_edits(index, "the text at the location has been replaced.")
+            self.refuse_after_earlier_edits(
+                index, "the text at the location has been replaced."
+            )
             return current
         result = REFACTORINGS_BY_NAME[action.refactoring].run(request, current)
         if isinstance(result, Refused):
             reason = result.reasons[0]
-            self.refuse_after_earlier_edits(index, f"{action.refactoring} refuses: [{reason.code}] {reason.message}")
+            self.refuse_after_earlier_edits(
+                index, f"{action.refactoring} refuses: [{reason.code}] {reason.message}"
+            )
             return current
         edits_alone = Counter(region.file for region in self.replayed[index].regions)
         applied = None
         if Counter(edit.file for edit in result.edits) == edits_alone:
             applied = self.merged_with_applied(index, current.edit_spans(result.edits))
         if applied is None:
-            self.refuse_after_earlier_edits(index, f"{action.refactoring} replaces different text.")
+            self.refuse_after_earlier_edits(
+                index, f"{action.refactoring} replaces different text."
+            )
             return current
         self.applied.update(applied)
         new_texts = self.current_texts(applied)
         if new_texts != current.apply_edits(result.edits):
             raise RefusalError(
-                RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The batch's edits do not reproduce the replayed action."
+                RefusalCodes.INTERNAL_VERIFICATION_FAILED,
+                "The batch's edits do not reproduce the replayed action.",
             )
         self.replayed[index].warnings = result.warnings
         return current.with_texts(new_texts)
@@ -587,15 +720,29 @@ class _Batch:
                         change_before += _length_change(applied.span)
                     elif now.start >= end:
                         continue
-                    elif start <= now.start and now.end <= end and applied.owner in self.rename_plans:
+                    elif (
+                        start <= now.start
+                        and now.end <= end
+                        and applied.owner in self.rename_plans
+                    ):
                         change_inside += _length_change(applied.span)
                         absorbed.add(position)
                     else:
                         return None
-                span = EditSpan(start - change_before, end - change_before - change_inside, edit.new_text)
+                span = EditSpan(
+                    start - change_before,
+                    end - change_before - change_inside,
+                    edit.new_text,
+                )
                 added.append((_Span(path, start, end), _AppliedSpan(span, index)))
-            kept = [pair for position, pair in enumerate(earlier) if position not in absorbed]
-            in_order = sorted([*added, *kept], key=lambda pair: (pair[0].start, pair[0].end))
+            kept = [
+                pair
+                for position, pair in enumerate(earlier)
+                if position not in absorbed
+            ]
+            in_order = sorted(
+                [*added, *kept], key=lambda pair: (pair[0].start, pair[0].end)
+            )
             merged[path] = [applied for _, applied in in_order]
         return merged
 
@@ -607,7 +754,11 @@ class _Batch:
             for applied in spans:
                 if applied.owner == index:
                     span = applied.span
-                    edits.append(self.snapshot.edit(path, span.start_offset, span.end_offset, span.new_text))
+                    edits.append(
+                        self.snapshot.edit(
+                            path, span.start_offset, span.end_offset, span.new_text
+                        )
+                    )
         return tuple(edits)
 
     def warnings_of(self, index: int) -> tuple[RefactoringWarning, ...]:
@@ -621,7 +772,14 @@ class _Batch:
         for index, action in enumerate(self.actions):
             refusal = self.refusals.get(index)
             if refusal is not None:
-                results.append(ActionResult(action.line, action.refactoring, Refused(root, refusal.reasons), refusal.conflicts_with))
+                results.append(
+                    ActionResult(
+                        action.line,
+                        action.refactoring,
+                        Refused(root, refusal.reasons),
+                        refusal.conflicts_with,
+                    )
+                )
             else:
                 success = Success(root, self.edits_of(index), self.warnings_of(index))
                 results.append(ActionResult(action.line, action.refactoring, success))
@@ -637,9 +795,16 @@ class _Batch:
         if status != BatchStatus.REFUSED:
             # In the order of the applied edits, which matters where two actions insert at the same place.
             edits = tuple(
-                self.snapshot.edit(path, applied.span.start_offset, applied.span.end_offset, applied.span.new_text)
+                self.snapshot.edit(
+                    path,
+                    applied.span.start_offset,
+                    applied.span.end_offset,
+                    applied.span.new_text,
+                )
                 for path, spans in sorted(self.applied.items())
                 for applied in spans
             )
-            warnings = tuple(warning for action in succeeded for warning in action.result.warnings)  # type: ignore[union-attr]
+            warnings = tuple(
+                warning for action in succeeded for warning in action.result.warnings
+            )  # type: ignore[union-attr]
         return BatchResult(root, status, edits, warnings, tuple(results))

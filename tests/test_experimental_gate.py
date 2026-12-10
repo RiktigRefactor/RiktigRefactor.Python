@@ -21,17 +21,31 @@ def project(tmp_path):
 
 
 def extract_variable(project, *extra_arguments):
-    arguments = ["extract-variable", "--workspace", str(project), "--file", "app.py", "--range", "2:12-2:17"]
+    arguments = [
+        "extract-variable",
+        "--workspace",
+        str(project),
+        "--file",
+        "app.py",
+        "--range",
+        "2:12-2:17",
+    ]
     return cli.main([*arguments, "--new-name", "product", "--apply", *extra_arguments])
 
 
 def test_a_new_refactoring_is_experimental_unless_it_says_otherwise():
-    new = RefactoringDescriptor("new", "do something", AtCursor(), object, lambda request, workspace: None)
+    new = RefactoringDescriptor(
+        "new", "do something", AtCursor(), object, lambda request, workspace: None
+    )
     assert new.is_experimental
 
 
 def test_only_the_three_core_refactorings_are_not_experimental():
-    stable = {refactoring.name for refactoring in REFACTORINGS if not refactoring.is_experimental}
+    stable = {
+        refactoring.name
+        for refactoring in REFACTORINGS
+        if not refactoring.is_experimental
+    }
     assert stable == {"rename", "extract-iife", "move-static-member"}
 
 
@@ -48,7 +62,9 @@ def test_the_refusal_has_a_json_form(project, capsys):
     printed = json.loads(capsys.readouterr().out)
     assert printed["status"] == "refused"
     assert printed["workspaceRoot"] == str(project.resolve())
-    assert [reason["code"] for reason in printed["reasons"]] == ["experimental-refactoring"]
+    assert [reason["code"] for reason in printed["reasons"]] == [
+        "experimental-refactoring"
+    ]
     assert "--experimental" in printed["reasons"][0]["suggestion"]
 
 
@@ -58,15 +74,31 @@ def test_the_experimental_flag_runs_it(project):
 
 
 def batch_actions():
-    location = {"file": "app.py", "start": {"line": 2, "column": 12}, "end": {"line": 2, "column": 17}}
-    extract = {"refactoring": "extract-variable", "location": location, "options": {"newName": "product"}}
+    location = {
+        "file": "app.py",
+        "start": {"line": 2, "column": 12},
+        "end": {"line": 2, "column": 17},
+    }
+    extract = {
+        "refactoring": "extract-variable",
+        "location": location,
+        "options": {"newName": "product"},
+    }
     position = {"line": 1, "column": 5}
-    rename = {"refactoring": "rename", "location": {"file": "app.py", "start": position}, "options": {"newName": "g"}}
+    rename = {
+        "refactoring": "rename",
+        "location": {"file": "app.py", "start": position},
+        "options": {"newName": "g"},
+    }
     return json.dumps(extract) + "\n" + json.dumps(rename)
 
 
 def test_a_batch_refuses_only_its_experimental_actions():
-    result = run_batch(parse_actions(batch_actions()), Workspace.from_texts("/project", {"app.py": PROGRAM}), best_effort=True)
+    result = run_batch(
+        parse_actions(batch_actions()),
+        Workspace.from_texts("/project", {"app.py": PROGRAM}),
+        best_effort=True,
+    )
     extraction, rename = (action.result for action in result.actions)
     assert extraction.reasons[0].code == "experimental-refactoring"
     assert extraction.reasons[0].location.start.line == 2
@@ -87,4 +119,6 @@ def test_help_marks_the_experimental_refactorings(capsys):
     with pytest.raises(SystemExit):
         cli.main(["--help"])
     printed = capsys.readouterr().out
-    assert printed.count("[experimental]") == sum(refactoring.is_experimental for refactoring in REFACTORINGS)
+    assert printed.count("[experimental]") == sum(
+        refactoring.is_experimental for refactoring in REFACTORINGS
+    )

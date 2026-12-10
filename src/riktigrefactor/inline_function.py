@@ -47,7 +47,11 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.verification import OffsetShifter, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor, UsageError
+from riktigrefactor.refactoring_descriptor import (
+    AtCursor,
+    RefactoringDescriptor,
+    UsageError,
+)
 
 
 class InlineFunctionCodes:
@@ -77,16 +81,46 @@ _NESTED_SCOPE_NODES = (
     *(getattr(ast, name) for name in ("TypeAlias",) if hasattr(ast, name)),
 )
 _SUSPENDING_NODES = (ast.Yield, ast.YieldFrom, ast.Await, ast.AsyncFor, ast.AsyncWith)
-_STRING_WITH_SOURCE_TEXT_NODES = tuple(getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name))
-_NAMES_THAT_SEE_THE_RUNNING_FRAME = {"locals", "vars", "dir", "eval", "exec", "globals", "super", "__class__"}
-_FRAME_ATTRIBUTES = {"_getframe", "currentframe", "_current_frames", "f_locals", "f_back", "f_globals", "f_code", "stack"}
+_STRING_WITH_SOURCE_TEXT_NODES = tuple(
+    getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name)
+)
+_NAMES_THAT_SEE_THE_RUNNING_FRAME = {
+    "locals",
+    "vars",
+    "dir",
+    "eval",
+    "exec",
+    "globals",
+    "super",
+    "__class__",
+}
+_FRAME_ATTRIBUTES = {
+    "_getframe",
+    "currentframe",
+    "_current_frames",
+    "f_locals",
+    "f_back",
+    "f_globals",
+    "f_code",
+    "stack",
+}
 _FUNCTION_ATTRIBUTES_THAT_CHANGE_CALLS = {"__code__", "__defaults__", "__kwdefaults__"}
-_NAME_ROLES = {OccurrenceRole.READ, OccurrenceRole.WRITE, OccurrenceRole.AUGMENTED_WRITE, OccurrenceRole.DELETE}
+_NAME_ROLES = {
+    OccurrenceRole.READ,
+    OccurrenceRole.WRITE,
+    OccurrenceRole.AUGMENTED_WRITE,
+    OccurrenceRole.DELETE,
+}
 _SMALLEST_CACHED_INT = -5
 _LARGEST_CACHED_INT = 256
 
 
-def _refuse(code: str, message: str, location: Location | None = None, suggestion: str | None = None) -> RefusalError:
+def _refuse(
+    code: str,
+    message: str,
+    location: Location | None = None,
+    suggestion: str | None = None,
+) -> RefusalError:
     return RefusalError(code, message, location, suggestion)
 
 
@@ -146,7 +180,9 @@ def inline_function(request: InlineFunctionRequest, workspace: Workspace) -> Res
     check_selection_pattern(request, workspace)
     file = workspace.file(request.file)
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
-    at_cursor = context.bindings.occurrences_at_cursor(file.path, file.offset_of_position(request.position))
+    at_cursor = context.bindings.occurrences_at_cursor(
+        file.path, file.offset_of_position(request.position)
+    )
     if not at_cursor:
         raise _refuse(RefusalCodes.NO_SYMBOL, "There is no name at the cursor.")
     function = _function_named_at(context, at_cursor[0])
@@ -156,14 +192,25 @@ def inline_function(request: InlineFunctionRequest, workspace: Workspace) -> Res
     else:
         calls = [_call_at(context, at_cursor[0])]
     _check_function(context, function)
-    plans = [_plan_call(context, function, call, request.new_local_names) for call in calls]
+    plans = [
+        _plan_call(context, function, call, request.new_local_names) for call in calls
+    ]
     edits = []
     for plan in plans:
-        line_start = plan.file.line_start_offset(plan.file.position_of_offset(plan.file.start_offset(plan.statement)).line)
+        line_start = plan.file.line_start_offset(
+            plan.file.position_of_offset(plan.file.start_offset(plan.statement)).line
+        )
         if plan.insertion:
-            edits.append(workspace.edit(plan.file.path, line_start, line_start, plan.insertion))
-        call_start, call_end = plan.file.start_offset(plan.call), plan.file.end_offset(plan.call)
-        edits.append(workspace.edit(plan.file.path, call_start, call_end, plan.replacement))
+            edits.append(
+                workspace.edit(plan.file.path, line_start, line_start, plan.insertion)
+            )
+        call_start, call_end = (
+            plan.file.start_offset(plan.call),
+            plan.file.end_offset(plan.call),
+        )
+        edits.append(
+            workspace.edit(plan.file.path, call_start, call_end, plan.replacement)
+        )
     if request.inline_all:
         edits.append(_edit_removing_definition(context, function))
     edits.sort(key=lambda edit: (edit.file, edit.start, edit.end))
@@ -177,16 +224,28 @@ def _function_named_at(context: AnalyzedWorkspace, occurrence: Occurrence) -> _F
     bindings = context.bindings
     origin = bindings.origin_of(occurrence.symbol)
     definitions = bindings.binding_occurrences_of(origin)
-    is_definition = len(definitions) == 1 and definitions[0].role is OccurrenceRole.DEFINITION
+    is_definition = (
+        len(definitions) == 1 and definitions[0].role is OccurrenceRole.DEFINITION
+    )
     if is_definition and isinstance(definitions[0].node, ast.AsyncFunctionDef):
-        raise _refuse(InlineFunctionCodes.FUNCTION_NOT_INLINABLE, "The function is async.")
-    if len(definitions) > 1 and any(isinstance(d.node, ast.FunctionDef) for d in definitions):
+        raise _refuse(
+            InlineFunctionCodes.FUNCTION_NOT_INLINABLE, "The function is async."
+        )
+    if len(definitions) > 1 and any(
+        isinstance(d.node, ast.FunctionDef) for d in definitions
+    ):
         raise _refuse(
             InlineFunctionCodes.FUNCTION_NOT_INLINABLE,
             f"{origin.name} is bound more than once, so a call might not run this def.",
-            context.file(definitions[1].file).location_of_offsets(definitions[1].start_offset, definitions[1].end_offset),
+            context.file(definitions[1].file).location_of_offsets(
+                definitions[1].start_offset, definitions[1].end_offset
+            ),
         )
-    if not (origin.is_module_global and is_definition and isinstance(definitions[0].node, ast.FunctionDef)):
+    if not (
+        origin.is_module_global
+        and is_definition
+        and isinstance(definitions[0].node, ast.FunctionDef)
+    ):
         raise _refuse(
             InlineFunctionCodes.NOT_A_FUNCTION_CALL,
             "The cursor is not on the name of a function that is defined once, by a def at module level.",
@@ -197,7 +256,11 @@ def _function_named_at(context: AnalyzedWorkspace, occurrence: Occurrence) -> _F
     module = bindings.module_of_file(file.path)
     location = file.location_of_node(node)
     if not isinstance(context.parents.of(file, node), ast.Module):
-        raise _refuse(InlineFunctionCodes.FUNCTION_NOT_INLINABLE, "The def is not directly at module level.", location)
+        raise _refuse(
+            InlineFunctionCodes.FUNCTION_NOT_INLINABLE,
+            "The def is not directly at module level.",
+            location,
+        )
     path = module.scope_of(node).path
     body = list(node.body)
     if len(body) > 1 and _is_string_statement(body[0]):
@@ -211,13 +274,21 @@ def _function_named_at(context: AnalyzedWorkspace, occurrence: Occurrence) -> _F
             "Only bodies that are statements followed by one return statement can be inlined.",
         )
     statements_before_return = body[:-1]
-    in_function = [o for o in bindings.occurrences_in_file(file.path) if _is_inside(file, node, o)]
+    in_function = [
+        o for o in bindings.occurrences_in_file(file.path) if _is_inside(file, node, o)
+    ]
     local_symbols = {}
     for o in in_function:
-        if o.role is not OccurrenceRole.KEYWORD_ARGUMENT and o.symbol.kind is SymbolKind.BINDING and o.symbol.scope == path:
+        if (
+            o.role is not OccurrenceRole.KEYWORD_ARGUMENT
+            and o.symbol.kind is SymbolKind.BINDING
+            and o.symbol.scope == path
+        ):
             local_symbols[o.symbol.name] = o.symbol
     arguments = node.args
-    parameter_names = [a.arg for a in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs)]
+    parameter_names = [
+        a.arg for a in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs)
+    ]
     body_start = file.start_offset(body[0])
     return_value_start = file.start_offset(last.value)
     return_value_end = file.end_offset(last.value)
@@ -230,13 +301,23 @@ def _function_named_at(context: AnalyzedWorkspace, occurrence: Occurrence) -> _F
         last.value,
         parameter_names,
         local_symbols,
-        [o for o in in_function if body_start <= o.start_offset and o.end_offset <= file.start_offset(last)],
-        [o for o in in_function if return_value_start <= o.start_offset and o.end_offset <= return_value_end],
+        [
+            o
+            for o in in_function
+            if body_start <= o.start_offset and o.end_offset <= file.start_offset(last)
+        ],
+        [
+            o
+            for o in in_function
+            if return_value_start <= o.start_offset and o.end_offset <= return_value_end
+        ],
     )
 
 
 def _is_inside(file: SourceFile, node: ast.AST, occurrence: Occurrence) -> bool:
-    return file.start_offset(node) <= occurrence.start_offset and occurrence.end_offset <= file.end_offset(node)
+    return file.start_offset(
+        node
+    ) <= occurrence.start_offset and occurrence.end_offset <= file.end_offset(node)
 
 
 def _is_string_statement(statement: ast.stmt) -> bool:
@@ -247,22 +328,36 @@ def _is_string_statement(statement: ast.stmt) -> bool:
     )
 
 
-def _check_new_local_names(function: _Function, new_local_names: Mapping[str, str]) -> None:
+def _check_new_local_names(
+    function: _Function, new_local_names: Mapping[str, str]
+) -> None:
     for old, new in new_local_names.items():
         if old not in function.local_symbols:
             raise _refuse(
                 InlineFunctionCodes.INVALID_LOCAL_NAME,
                 f"{old} is not a parameter or local variable of {function.node.name}.",
             )
-        if not new.isidentifier() or keyword.iskeyword(new) or unicodedata.normalize("NFKC", new) != new:
+        if (
+            not new.isidentifier()
+            or keyword.iskeyword(new)
+            or unicodedata.normalize("NFKC", new) != new
+        ):
             raise _refuse(
                 InlineFunctionCodes.INVALID_LOCAL_NAME,
                 f"{new!r} is not an identifier, is a keyword, or is not NFKC-normalized.",
             )
         if new.startswith("__"):
-            raise _refuse(InlineFunctionCodes.INVALID_LOCAL_NAME, f"{new} starts with two underscores.")
-    if len(set(_name_in_caller(name, new_local_names) for name in function.local_symbols)) != len(function.local_symbols):
-        raise _refuse(InlineFunctionCodes.INVALID_LOCAL_NAME, "Two locals of the function would have the same name.")
+            raise _refuse(
+                InlineFunctionCodes.INVALID_LOCAL_NAME,
+                f"{new} starts with two underscores.",
+            )
+    if len(
+        set(_name_in_caller(name, new_local_names) for name in function.local_symbols)
+    ) != len(function.local_symbols):
+        raise _refuse(
+            InlineFunctionCodes.INVALID_LOCAL_NAME,
+            "Two locals of the function would have the same name.",
+        )
 
 
 def _name_in_caller(name: str, new_local_names: Mapping[str, str]) -> str:
@@ -272,7 +367,11 @@ def _name_in_caller(name: str, new_local_names: Mapping[str, str]) -> str:
 def _call_at(context: AnalyzedWorkspace, occurrence: Occurrence) -> Occurrence:
     file = context.file(occurrence.file)
     parent = context.parents.of(file, occurrence.node)
-    if occurrence.role is OccurrenceRole.READ and isinstance(parent, ast.Call) and parent.func is occurrence.node:
+    if (
+        occurrence.role is OccurrenceRole.READ
+        and isinstance(parent, ast.Call)
+        and parent.func is occurrence.node
+    ):
         return occurrence
     if occurrence.role is OccurrenceRole.DEFINITION:
         raise _refuse(
@@ -299,12 +398,19 @@ def _every_call(context: AnalyzedWorkspace, function: _Function) -> list[Occurre
             )
     calls = []
     for occurrence in context.bindings.occurrences_with_origin(function.symbol):
-        if occurrence.role is OccurrenceRole.DEFINITION and occurrence.node is function.node:
+        if (
+            occurrence.role is OccurrenceRole.DEFINITION
+            and occurrence.node is function.node
+        ):
             continue
         file = context.file(occurrence.file)
         where = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
         parent = context.parents.of(file, occurrence.node)
-        is_call = occurrence.role is OccurrenceRole.READ and isinstance(parent, ast.Call) and parent.func is occurrence.node
+        is_call = (
+            occurrence.role is OccurrenceRole.READ
+            and isinstance(parent, ast.Call)
+            and parent.func is occurrence.node
+        )
         if not is_call or occurrence.symbol != function.symbol:
             raise _refuse(
                 InlineFunctionCodes.FUNCTION_USED_OTHERWISE,
@@ -331,13 +437,28 @@ def _check_function(context: AnalyzedWorkspace, function: _Function) -> None:
     _check_body(context, function)
     _check_locals_are_assigned_before_use(context, function)
     if node.decorator_list or getattr(node, "type_params", None):
-        raise _refuse(InlineFunctionCodes.FUNCTION_NOT_INLINABLE, "The function has a decorator or type parameters.", location)
+        raise _refuse(
+            InlineFunctionCodes.FUNCTION_NOT_INLINABLE,
+            "The function has a decorator or type parameters.",
+            location,
+        )
     if arguments.vararg is not None or arguments.kwarg is not None:
-        raise _refuse(InlineFunctionCodes.FUNCTION_NOT_INLINABLE, "The function takes *args or **kwargs.", location)
+        raise _refuse(
+            InlineFunctionCodes.FUNCTION_NOT_INLINABLE,
+            "The function takes *args or **kwargs.",
+            location,
+        )
     if node.name.startswith("__") and node.name.endswith("__"):
-        raise _refuse(InlineFunctionCodes.FUNCTION_NOT_INLINABLE, "The function has a dunder name.", location)
+        raise _refuse(
+            InlineFunctionCodes.FUNCTION_NOT_INLINABLE,
+            "The function has a dunder name.",
+            location,
+        )
     bindings = context.bindings
-    is_deleted = any(o.role is OccurrenceRole.DELETE for o in bindings.occurrences_of(function.symbol))
+    is_deleted = any(
+        o.role is OccurrenceRole.DELETE
+        for o in bindings.occurrences_of(function.symbol)
+    )
     if is_deleted or bindings.global_may_be_rebound_elsewhere(function.symbol):
         raise _refuse(
             InlineFunctionCodes.FUNCTION_NOT_INLINABLE,
@@ -345,10 +466,16 @@ def _check_function(context: AnalyzedWorkspace, function: _Function) -> None:
             location,
         )
     if not statement_fills_its_lines(file, node):
-        raise _refuse(InlineFunctionCodes.FUNCTION_NOT_INLINABLE, "The def shares its lines with other code.", location)
+        raise _refuse(
+            InlineFunctionCodes.FUNCTION_NOT_INLINABLE,
+            "The def shares its lines with other code.",
+            location,
+        )
     for _, description, where in find_dynamic_access(context, [function.symbol]):
         raise _refuse(
-            InlineFunctionCodes.DYNAMIC_ACCESS_POSSIBLE, f"{description} may use {node.name} by its spelling.", where
+            InlineFunctionCodes.DYNAMIC_ACCESS_POSSIBLE,
+            f"{description} may use {node.name} by its spelling.",
+            where,
         )
     for other in context.workspace.files.values():
         for candidate in ast.walk(other.tree):
@@ -356,7 +483,10 @@ def _check_function(context: AnalyzedWorkspace, function: _Function) -> None:
                 isinstance(candidate, ast.Attribute)
                 and candidate.attr in _FUNCTION_ATTRIBUTES_THAT_CHANGE_CALLS
                 and not isinstance(candidate.ctx, ast.Load)
-            ) or (isinstance(candidate, ast.Constant) and candidate.value in _FUNCTION_ATTRIBUTES_THAT_CHANGE_CALLS)
+            ) or (
+                isinstance(candidate, ast.Constant)
+                and candidate.value in _FUNCTION_ATTRIBUTES_THAT_CHANGE_CALLS
+            )
             if changes_calls:
                 raise _refuse(
                     InlineFunctionCodes.FUNCTION_NOT_INLINABLE,
@@ -393,12 +523,20 @@ def _check_body(context: AnalyzedWorkspace, function: _Function) -> None:
                     "caller's variables instead of its own.",
                     where,
                 )
-            if isinstance(node, _SUSPENDING_NODES) or (isinstance(node, ast.comprehension) and node.is_async):
+            if isinstance(node, _SUSPENDING_NODES) or (
+                isinstance(node, ast.comprehension) and node.is_async
+            ):
                 raise _refuse(
-                    InlineFunctionCodes.BODY_NOT_INLINABLE, "The body uses yield, await, or async.", where
+                    InlineFunctionCodes.BODY_NOT_INLINABLE,
+                    "The body uses yield, await, or async.",
+                    where,
                 )
             if isinstance(node, (ast.Global, ast.Nonlocal)):
-                raise _refuse(InlineFunctionCodes.BODY_NOT_INLINABLE, "The body declares a global.", where)
+                raise _refuse(
+                    InlineFunctionCodes.BODY_NOT_INLINABLE,
+                    "The body declares a global.",
+                    where,
+                )
             if isinstance(node, ast.Attribute) and node.attr in _FRAME_ATTRIBUTES:
                 raise _refuse(
                     InlineFunctionCodes.BODY_NOT_INLINABLE,
@@ -406,17 +544,27 @@ def _check_body(context: AnalyzedWorkspace, function: _Function) -> None:
                     where,
                 )
     for occurrence in function.body_occurrences:
-        names = {occurrence.source_name, context.bindings.origin_of(occurrence.symbol).name}
-        if occurrence.role is OccurrenceRole.READ and names & _NAMES_THAT_SEE_THE_RUNNING_FRAME:
+        names = {
+            occurrence.source_name,
+            context.bindings.origin_of(occurrence.symbol).name,
+        }
+        if (
+            occurrence.role is OccurrenceRole.READ
+            and names & _NAMES_THAT_SEE_THE_RUNNING_FRAME
+        ):
             if not function.is_internal(occurrence):
                 raise _refuse(
                     InlineFunctionCodes.BODY_NOT_INLINABLE,
                     f"The body uses {occurrence.source_name}, which sees the function it runs in.",
-                    file.location_of_offsets(occurrence.start_offset, occurrence.end_offset),
+                    file.location_of_offsets(
+                        occurrence.start_offset, occurrence.end_offset
+                    ),
                 )
 
 
-def _check_locals_are_assigned_before_use(context: AnalyzedWorkspace, function: _Function) -> None:
+def _check_locals_are_assigned_before_use(
+    context: AnalyzedWorkspace, function: _Function
+) -> None:
     """Every local that is not a parameter is assigned before each use, or it could see an earlier call's value.
 
     The first binding must be a statement directly in the body (an assignment or import), a for loop's target, a
@@ -426,7 +574,10 @@ def _check_locals_are_assigned_before_use(context: AnalyzedWorkspace, function: 
     file = function.file
     occurrences_by_symbol: dict[Symbol, list[Occurrence]] = {}
     for occurrence in function.body_occurrences:
-        if function.is_internal(occurrence) and occurrence.symbol.scope == function.scope_path:
+        if (
+            function.is_internal(occurrence)
+            and occurrence.symbol.scope == function.scope_path
+        ):
             occurrences_by_symbol.setdefault(occurrence.symbol, []).append(occurrence)
     for symbol, occurrences in occurrences_by_symbol.items():
         if symbol.name in function.parameter_names:
@@ -434,10 +585,18 @@ def _check_locals_are_assigned_before_use(context: AnalyzedWorkspace, function: 
         occurrences.sort(key=lambda o: o.start_offset)
         first = occurrences[0]
         region = _region_bound_by(context, function, first)
-        later_except_names = [o for o in occurrences[1:] if o.role is OccurrenceRole.EXCEPT_NAME]
+        later_except_names = [
+            o for o in occurrences[1:] if o.role is OccurrenceRole.EXCEPT_NAME
+        ]
         deletes = [o for o in occurrences if o.role is OccurrenceRole.DELETE]
-        if region is None or later_except_names or deletes or not all(
-            region[0] <= o.start_offset and o.end_offset <= region[1] for o in occurrences[1:]
+        if (
+            region is None
+            or later_except_names
+            or deletes
+            or not all(
+                region[0] <= o.start_offset and o.end_offset <= region[1]
+                for o in occurrences[1:]
+            )
         ):
             raise _refuse(
                 InlineFunctionCodes.LOCAL_MAY_BE_UNASSIGNED,
@@ -447,10 +606,16 @@ def _check_locals_are_assigned_before_use(context: AnalyzedWorkspace, function: 
             )
 
 
-def _region_bound_by(context: AnalyzedWorkspace, function: _Function, first: Occurrence) -> tuple[int, int] | None:
+def _region_bound_by(
+    context: AnalyzedWorkspace, function: _Function, first: Occurrence
+) -> tuple[int, int] | None:
     """The offsets of the code that runs only after the occurrence binds its variable, or None."""
     file = function.file
-    if first.role not in (OccurrenceRole.WRITE, OccurrenceRole.IMPORT_BINDING, OccurrenceRole.EXCEPT_NAME):
+    if first.role not in (
+        OccurrenceRole.WRITE,
+        OccurrenceRole.IMPORT_BINDING,
+        OccurrenceRole.EXCEPT_NAME,
+    ):
         return None
     if first.role is OccurrenceRole.EXCEPT_NAME:
         handler = first.node
@@ -461,7 +626,9 @@ def _region_bound_by(context: AnalyzedWorkspace, function: _Function, first: Occ
     while isinstance(parent, (ast.Tuple, ast.List, ast.Starred)):
         node, parent = parent, context.parents.of(file, parent)
     is_assignment = (isinstance(parent, ast.Assign) and node in parent.targets) or (
-        isinstance(parent, ast.AnnAssign) and parent.target is node and parent.value is not None
+        isinstance(parent, ast.AnnAssign)
+        and parent.target is node
+        and parent.value is not None
     )
     if is_assignment or isinstance(parent, (ast.Import, ast.ImportFrom)):
         if parent in function.statements_before_return:
@@ -472,23 +639,36 @@ def _region_bound_by(context: AnalyzedWorkspace, function: _Function, first: Occ
         return file.start_offset(parent.body[0]), file.end_offset(parent.body[-1])
     if isinstance(parent, ast.withitem) and parent.optional_vars is node:
         with_statement = context.parents.of(file, parent)
-        return file.start_offset(with_statement.body[0]), file.end_offset(with_statement.body[-1])
+        return file.start_offset(with_statement.body[0]), file.end_offset(
+            with_statement.body[-1]
+        )
     return None
 
 
-def _block_containing(context: AnalyzedWorkspace, file: SourceFile, statement: ast.stmt) -> list[ast.stmt]:
+def _block_containing(
+    context: AnalyzedWorkspace, file: SourceFile, statement: ast.stmt
+) -> list[ast.stmt]:
     parent = context.parents.of(file, statement)
-    return next(value for _, value in ast.iter_fields(parent) if isinstance(value, list) and statement in value)
+    return next(
+        value
+        for _, value in ast.iter_fields(parent)
+        if isinstance(value, list) and statement in value
+    )
 
 
 def _plan_call(
-    context: AnalyzedWorkspace, function: _Function, occurrence: Occurrence, new_local_names: Mapping[str, str]
+    context: AnalyzedWorkspace,
+    function: _Function,
+    occurrence: Occurrence,
+    new_local_names: Mapping[str, str],
 ) -> _CallPlan:
     file = context.file(occurrence.file)
     call = context.parents.of(file, occurrence.node)
     location = file.location_of_node(call)
     caller = occurrence.scope
-    if caller.kind is not ScopeKind.FUNCTION or not isinstance(caller.node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+    if caller.kind is not ScopeKind.FUNCTION or not isinstance(
+        caller.node, (ast.FunctionDef, ast.AsyncFunctionDef)
+    ):
         raise _refuse(
             InlineFunctionCodes.CALL_NOT_INLINABLE,
             "The call is not directly in the body of a def; at module level or in a class body, the function's "
@@ -499,13 +679,19 @@ def _plan_call(
     statement = _statement_that_evaluates_the_call_first(context, file, call)
     if not statement_fills_its_lines(file, statement):
         raise _refuse(
-            InlineFunctionCodes.CALL_NOT_INLINABLE, "The call's statement shares its line with other code.", location
+            InlineFunctionCodes.CALL_NOT_INLINABLE,
+            "The call's statement shares its line with other code.",
+            location,
         )
     _check_call_is_after_binding(context, function, occurrence)
-    line_start = file.line_start_offset(file.position_of_offset(file.start_offset(statement)).line)
+    line_start = file.line_start_offset(
+        file.position_of_offset(file.start_offset(statement)).line
+    )
     indentation = file.text[line_start : file.start_offset(statement)]
     body_indentation = _body_indentation(function)
-    if ("\t" in indentation + body_indentation) and indentation.strip("\t") + body_indentation.strip("\t") != "":
+    if ("\t" in indentation + body_indentation) and indentation.strip(
+        "\t"
+    ) + body_indentation.strip("\t") != "":
         raise _refuse(
             InlineFunctionCodes.CALL_NOT_INLINABLE,
             "The call or the function is indented with a mix of tabs and spaces.",
@@ -515,15 +701,22 @@ def _plan_call(
     if is_in_class:
         _check_no_private_names(function)
     values = _values_by_parameter(context, function, call, location)
-    reused = _reused_parameters(context, function, file, caller, call, values, new_local_names)
+    reused = _reused_parameters(
+        context, function, file, caller, call, values, new_local_names
+    )
     new_names = {
         name: _name_in_caller(name, new_local_names)
         for name, symbol in function.local_symbols.items()
         if symbol not in reused
     }
-    _check_names_are_free_in_caller(context, function, file, caller, new_names, location)
+    _check_names_are_free_in_caller(
+        context, function, file, caller, new_names, location
+    )
     _check_globals_resolve_the_same(context, function, file, caller, location)
-    introduced = [Symbol(SymbolKind.BINDING, file.module_key, caller.path, name) for name in new_names.values()]
+    introduced = [
+        Symbol(SymbolKind.BINDING, file.module_key, caller.path, name)
+        for name in new_names.values()
+    ]
     for _, description, where in find_dynamic_access(context, introduced):
         raise _refuse(
             InlineFunctionCodes.DYNAMIC_ACCESS_POSSIBLE,
@@ -535,15 +728,26 @@ def _plan_call(
         symbol = function.local_symbols.get(name)
         if symbol in reused:
             continue
-        value_occurrences = [o for o in context.bindings.occurrences_in_file(value_file.path) if _is_inside(value_file, value, o)]
+        value_occurrences = [
+            o
+            for o in context.bindings.occurrences_in_file(value_file.path)
+            if _is_inside(value_file, value, o)
+        ]
         if value_file is not file:
             value_occurrences = []
-        assignments.append(_Assignment(new_names[name], value, value_file, value_occurrences))
+        assignments.append(
+            _Assignment(new_names[name], value, value_file, value_occurrences)
+        )
     newline = newline_of(file.text)
-    lines = [f"{indentation}{a.name} = {_assignment_value_text(a.value_file, a.value)}{newline}" for a in assignments]
+    lines = [
+        f"{indentation}{a.name} = {_assignment_value_text(a.value_file, a.value)}{newline}"
+        for a in assignments
+    ]
     renames = _renamed_spans(function, new_names)
     body_text = _reindented_body(function, renames, indentation, newline)
-    if statement is _first_statement_of(caller.node) and _would_become_docstring(assignments, function, statement, call):
+    if statement is _first_statement_of(caller.node) and _would_become_docstring(
+        assignments, function, statement, call
+    ):
         raise _refuse(
             InlineFunctionCodes.CALL_NOT_INLINABLE,
             "The first inlined statement would be a string at the start of the caller, which makes it a docstring.",
@@ -552,7 +756,16 @@ def _plan_call(
     returned_text = _text_with_renames(function.file, function.returned, renames)
     replacement = _replacement_text(function.returned, returned_text, statement, call)
     return _CallPlan(
-        file, call, statement, caller, indentation, assignments, new_names, reused, "".join(lines) + body_text, replacement
+        file,
+        call,
+        statement,
+        caller,
+        indentation,
+        assignments,
+        new_names,
+        reused,
+        "".join(lines) + body_text,
+        replacement,
     )
 
 
@@ -560,7 +773,9 @@ def _first_statement_of(function_node: ast.AST) -> ast.stmt:
     return function_node.body[0]
 
 
-def _would_become_docstring(assignments, function: _Function, statement: ast.stmt, call: ast.Call) -> bool:
+def _would_become_docstring(
+    assignments, function: _Function, statement: ast.stmt, call: ast.Call
+) -> bool:
     if assignments:
         return False
     if function.statements_before_return:
@@ -574,7 +789,9 @@ def _would_become_docstring(assignments, function: _Function, statement: ast.stm
     )
 
 
-def _statement_that_evaluates_the_call_first(context: AnalyzedWorkspace, file: SourceFile, call: ast.Call) -> ast.stmt:
+def _statement_that_evaluates_the_call_first(
+    context: AnalyzedWorkspace, file: SourceFile, call: ast.Call
+) -> ast.stmt:
     location = file.location_of_node(call)
     node = call
     parent = context.parents.of(file, node)
@@ -590,8 +807,15 @@ def _statement_that_evaluates_the_call_first(context: AnalyzedWorkspace, file: S
         node, parent = parent, context.parents.of(file, parent)
     statement = parent
     head = (
-        (isinstance(statement, (ast.Return, ast.Expr, ast.Assign)) and statement.value is node)
-        or (isinstance(statement, ast.If) and statement.test is node and not _is_elif(context, file, statement))
+        (
+            isinstance(statement, (ast.Return, ast.Expr, ast.Assign))
+            and statement.value is node
+        )
+        or (
+            isinstance(statement, ast.If)
+            and statement.test is node
+            and not _is_elif(context, file, statement)
+        )
         or (isinstance(statement, ast.For) and statement.iter is node)
     )
     if not head:
@@ -621,7 +845,11 @@ def _is_evaluated_first_in(parent: ast.AST, child: ast.AST) -> bool:
     if isinstance(parent, ast.IfExp):
         return parent.test is child
     if isinstance(parent, (ast.Tuple, ast.List)):
-        return bool(parent.elts) and parent.elts[0] is child and isinstance(parent.ctx, ast.Load)
+        return (
+            bool(parent.elts)
+            and parent.elts[0] is child
+            and isinstance(parent.ctx, ast.Load)
+        )
     return False
 
 
@@ -631,7 +859,9 @@ def _is_elif(context: AnalyzedWorkspace, file: SourceFile, statement: ast.If) ->
     return is_only_else and file.text.startswith("elif", file.start_offset(statement))
 
 
-def _is_inside_a_class(context: AnalyzedWorkspace, file: SourceFile, node: ast.AST) -> bool:
+def _is_inside_a_class(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
+) -> bool:
     ancestor = context.parents.of(file, node)
     while ancestor is not None:
         if isinstance(ancestor, ast.ClassDef):
@@ -643,8 +873,16 @@ def _is_inside_a_class(context: AnalyzedWorkspace, file: SourceFile, node: ast.A
 def _check_no_private_names(function: _Function) -> None:
     for statement in [*function.statements_before_return, function.returned]:
         for node in ast.walk(statement):
-            for name in (getattr(node, "id", None), getattr(node, "attr", None), getattr(node, "arg", None)):
-                if isinstance(name, str) and name.startswith("__") and not name.endswith("__"):
+            for name in (
+                getattr(node, "id", None),
+                getattr(node, "attr", None),
+                getattr(node, "arg", None),
+            ):
+                if (
+                    isinstance(name, str)
+                    and name.startswith("__")
+                    and not name.endswith("__")
+                ):
                     raise _refuse(
                         InlineFunctionCodes.CALL_NOT_INLINABLE,
                         f"The body uses the private name {name}, which a class around the call would mangle.",
@@ -652,7 +890,9 @@ def _check_no_private_names(function: _Function) -> None:
                     )
 
 
-def _check_call_is_after_binding(context: AnalyzedWorkspace, function: _Function, occurrence: Occurrence) -> None:
+def _check_call_is_after_binding(
+    context: AnalyzedWorkspace, function: _Function, occurrence: Occurrence
+) -> None:
     """The call's name must be bound whenever the call runs, or the original raises NameError where the inlined code
     would not.
 
@@ -669,9 +909,15 @@ def _check_call_is_after_binding(context: AnalyzedWorkspace, function: _Function
         alias_bindings = bindings.binding_occurrences_of(occurrence.symbol)
         chain = bindings.alias_chain(occurrence.symbol)
         statement = None
-        if len(alias_bindings) == 1 and alias_bindings[0].role is OccurrenceRole.IMPORT_BINDING:
+        if (
+            len(alias_bindings) == 1
+            and alias_bindings[0].role is OccurrenceRole.IMPORT_BINDING
+        ):
             statement = context.parents.of(file, alias_bindings[0].node)
-        is_deleted = any(o.role is OccurrenceRole.DELETE for o in bindings.occurrences_of(occurrence.symbol))
+        is_deleted = any(
+            o.role is OccurrenceRole.DELETE
+            for o in bindings.occurrences_of(occurrence.symbol)
+        )
         if (
             not occurrence.symbol.is_module_global
             or len(chain) != 2
@@ -685,7 +931,9 @@ def _check_call_is_after_binding(context: AnalyzedWorkspace, function: _Function
                 "The call's name is not bound once, by a from-import of the function's own module at module level.",
                 where,
             )
-        for _, description, dynamic_where in find_dynamic_access(context, [occurrence.symbol]):
+        for _, description, dynamic_where in find_dynamic_access(
+            context, [occurrence.symbol]
+        ):
             raise _refuse(
                 InlineFunctionCodes.DYNAMIC_ACCESS_POSSIBLE,
                 f"{description} may use {occurrence.source_name} by its spelling.",
@@ -696,7 +944,9 @@ def _check_call_is_after_binding(context: AnalyzedWorkspace, function: _Function
     seen_definition = False
     for statement in module_body[: module_body.index(binding_statement)]:
         seen_definition = seen_definition or any(
-            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda))
+            isinstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+            )
             for node in ast.walk(statement)
         )
         if seen_definition and not _is_inert(context, statement):
@@ -714,18 +964,34 @@ def _is_inert(context: AnalyzedWorkspace, statement: ast.stmt) -> bool:
         return True
     if isinstance(statement, ast.ImportFrom):
         return statement.module == "__future__" or (
-            statement.level == 0 and not _is_workspace_module(context, statement.module or "")
+            statement.level == 0
+            and not _is_workspace_module(context, statement.module or "")
         )
     if isinstance(statement, ast.Import):
-        return not any(_is_workspace_module(context, alias.name) for alias in statement.names)
+        return not any(
+            _is_workspace_module(context, alias.name) for alias in statement.names
+        )
     if isinstance(statement, (ast.Assign, ast.AnnAssign)):
         return _only_names_and_constants(statement)
     if isinstance(statement, ast.FunctionDef) and not statement.decorator_list:
         arguments = statement.args
-        evaluated = [*arguments.defaults, *(d for d in arguments.kw_defaults if d is not None)]
+        evaluated = [
+            *arguments.defaults,
+            *(d for d in arguments.kw_defaults if d is not None),
+        ]
         if not LAZY_ANNOTATIONS_AVAILABLE:
-            every = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, arguments.vararg, arguments.kwarg]
-            evaluated += [a.annotation for a in every if a is not None and a.annotation is not None]
+            every = [
+                *arguments.posonlyargs,
+                *arguments.args,
+                *arguments.kwonlyargs,
+                arguments.vararg,
+                arguments.kwarg,
+            ]
+            evaluated += [
+                a.annotation
+                for a in every
+                if a is not None and a.annotation is not None
+            ]
             if statement.returns is not None:
                 evaluated.append(statement.returns)
         return all(_only_names_and_constants(node) for node in evaluated)
@@ -734,11 +1000,21 @@ def _is_inert(context: AnalyzedWorkspace, statement: ast.stmt) -> bool:
 
 def _is_workspace_module(context: AnalyzedWorkspace, name: str) -> bool:
     top = name.split(".")[0]
-    return any(module == top or module.startswith(top + ".") for module in context.workspace.modules)
+    return any(
+        module == top or module.startswith(top + ".")
+        for module in context.workspace.modules
+    )
 
 
 def _only_names_and_constants(node: ast.AST) -> bool:
-    allowed = (ast.Name, ast.Constant, ast.Tuple, ast.expr_context, ast.Assign, ast.AnnAssign)
+    allowed = (
+        ast.Name,
+        ast.Constant,
+        ast.Tuple,
+        ast.expr_context,
+        ast.Assign,
+        ast.AnnAssign,
+    )
     return all(isinstance(child, allowed) for child in ast.walk(node))
 
 
@@ -748,7 +1024,9 @@ def _body_indentation(function: _Function) -> str:
     file = function.file
     first = function.statements_before_return[0]
     start = file.start_offset(first)
-    return file.text[file.line_start_offset(file.position_of_offset(start).line) : start]
+    return file.text[
+        file.line_start_offset(file.position_of_offset(start).line) : start
+    ]
 
 
 def _values_by_parameter(
@@ -759,25 +1037,49 @@ def _values_by_parameter(
     arguments = function.node.args
     positional = [*arguments.posonlyargs, *arguments.args]
     positional_only = {a.arg for a in arguments.posonlyargs}
-    defaults = dict(zip([a.arg for a in positional][len(positional) - len(arguments.defaults) :], arguments.defaults))
-    defaults.update({a.arg: d for a, d in zip(arguments.kwonlyargs, arguments.kw_defaults) if d is not None})
+    defaults = dict(
+        zip(
+            [a.arg for a in positional][len(positional) - len(arguments.defaults) :],
+            arguments.defaults,
+        )
+    )
+    defaults.update(
+        {
+            a.arg: d
+            for a, d in zip(arguments.kwonlyargs, arguments.kw_defaults)
+            if d is not None
+        }
+    )
 
     def refuse(message: str) -> RefusalError:
         return _refuse(InlineFunctionCodes.CALL_NOT_INLINABLE, message, location)
 
-    if any(isinstance(argument, ast.Starred) for argument in call.args) or any(k.arg is None for k in call.keywords):
+    if any(isinstance(argument, ast.Starred) for argument in call.args) or any(
+        k.arg is None for k in call.keywords
+    ):
         raise refuse("The call unpacks arguments with * or **.")
     if len(call.args) > len(positional):
-        raise refuse("The call passes more positional arguments than the function takes.")
+        raise refuse(
+            "The call passes more positional arguments than the function takes."
+        )
     supplied: dict[str, ast.expr] = {}
     for parameter, argument in zip(positional, call.args):
         supplied[parameter.arg] = argument
     for keyword_argument in call.keywords:
         name = keyword_argument.arg
-        if name not in function.parameter_names or name in positional_only or name in supplied:
-            raise refuse(f"The call's keyword argument {name} does not match one parameter.")
+        if (
+            name not in function.parameter_names
+            or name in positional_only
+            or name in supplied
+        ):
+            raise refuse(
+                f"The call's keyword argument {name} does not match one parameter."
+            )
         supplied[name] = keyword_argument.value
-    values = sorted(((name, value, file) for name, value in supplied.items()), key=lambda v: file.start_offset(v[1]))
+    values = sorted(
+        ((name, value, file) for name, value in supplied.items()),
+        key=lambda v: file.start_offset(v[1]),
+    )
     for name in function.parameter_names:
         if name in supplied:
             continue
@@ -798,7 +1100,11 @@ def _values_by_parameter(
 
 def _is_default_that_can_be_copied(default: ast.expr) -> bool:
     """None, True, False, ..., and the small ints that CPython caches, which are the same object wherever written."""
-    if isinstance(default, ast.UnaryOp) and isinstance(default.op, ast.USub) and isinstance(default.operand, ast.Constant):
+    if (
+        isinstance(default, ast.UnaryOp)
+        and isinstance(default.op, ast.USub)
+        and isinstance(default.operand, ast.Constant)
+    ):
         value = default.operand.value
         return type(value) is int and -value >= _SMALLEST_CACHED_INT
     if not isinstance(default, ast.Constant):
@@ -828,7 +1134,12 @@ def _reused_parameters(
     call_start, call_end = file.start_offset(call), file.end_offset(call)
     reused = {}
     for name, value, value_file in values:
-        if value_file is not file or not isinstance(value, ast.Name) or value.id != name or name in new_local_names:
+        if (
+            value_file is not file
+            or not isinstance(value, ast.Name)
+            or value.id != name
+            or name in new_local_names
+        ):
             continue
         occurrences = module.occurrences_of_node(value)
         if len(occurrences) != 1 or occurrences[0].symbol.scope != caller.path:
@@ -836,9 +1147,16 @@ def _reused_parameters(
         caller_symbol = occurrences[0].symbol
         caller_bindings = bindings.binding_occurrences_of(caller_symbol)
         roles = {o.role for o in caller_bindings}
-        is_deleted = any(o.role is OccurrenceRole.DELETE for o in bindings.occurrences_of(caller_symbol))
-        is_assigned_by_another_scope = any(o.scope is not caller for o in caller_bindings)
-        is_assigned_during_call = any(call_start <= o.start_offset < call_end for o in caller_bindings)
+        is_deleted = any(
+            o.role is OccurrenceRole.DELETE
+            for o in bindings.occurrences_of(caller_symbol)
+        )
+        is_assigned_by_another_scope = any(
+            o.scope is not caller for o in caller_bindings
+        )
+        is_assigned_during_call = any(
+            call_start <= o.start_offset < call_end for o in caller_bindings
+        )
         parameter = function.local_symbols[name]
         body_assigns_parameter = any(
             o.symbol == parameter and o.role in BINDING_ROLES | {OccurrenceRole.DELETE}
@@ -846,7 +1164,12 @@ def _reused_parameters(
         )
         if (
             OccurrenceRole.PARAMETER in roles
-            and roles <= {OccurrenceRole.PARAMETER, OccurrenceRole.WRITE, OccurrenceRole.AUGMENTED_WRITE}
+            and roles
+            <= {
+                OccurrenceRole.PARAMETER,
+                OccurrenceRole.WRITE,
+                OccurrenceRole.AUGMENTED_WRITE,
+            }
             and not is_deleted
             and not is_assigned_by_another_scope
             and not is_assigned_during_call
@@ -865,7 +1188,12 @@ def _check_names_are_free_in_caller(
     location: Location,
 ) -> None:
     caller_node = caller.node
-    start = min([file.start_offset(caller_node), *(file.start_offset(d) for d in caller_node.decorator_list)])
+    start = min(
+        [
+            file.start_offset(caller_node),
+            *(file.start_offset(d) for d in caller_node.decorator_list),
+        ]
+    )
     end = file.end_offset(caller_node)
     used = set()
     for occurrence in context.bindings.occurrences_in_file(file.path):
@@ -903,31 +1231,48 @@ def _check_names_are_free_in_caller(
 
 
 def _check_globals_resolve_the_same(
-    context: AnalyzedWorkspace, function: _Function, file: SourceFile, caller: Scope, location: Location
+    context: AnalyzedWorkspace,
+    function: _Function,
+    file: SourceFile,
+    caller: Scope,
+    location: Location,
 ) -> None:
     """Each name that the body looks up as a global or builtin must find the same thing at the call."""
     caller_module = context.bindings.module_of_file(file.path)
     is_other_module = file.path != function.file.path
     caller_has_star_import = any(
-        use.kind == "star-import" and use.file == file.path for use in context.bindings.dynamic_name_uses()
+        use.kind == "star-import" and use.file == file.path
+        for use in context.bindings.dynamic_name_uses()
     )
     for occurrence in function.body_occurrences:
         if function.is_internal(occurrence) or occurrence.role not in _NAME_ROLES:
             continue
         name = occurrence.symbol.name
-        where = function.file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+        where = function.file.location_of_offsets(
+            occurrence.start_offset, occurrence.end_offset
+        )
         for scope in (caller, *caller.enclosing_scopes()):
-            is_variable_of_scope = name in scope.bound_names and name not in scope.explicitly_global
-            if scope.kind not in (ScopeKind.MODULE, ScopeKind.CLASS) and is_variable_of_scope:
+            is_variable_of_scope = (
+                name in scope.bound_names and name not in scope.explicitly_global
+            )
+            if (
+                scope.kind not in (ScopeKind.MODULE, ScopeKind.CLASS)
+                and is_variable_of_scope
+            ):
                 raise _refuse(
                     InlineFunctionCodes.GLOBAL_RESOLVES_DIFFERENTLY,
                     f"The body uses the global {name}, but at the call {name} is a variable of {scope.display_name}.",
                     where,
                 )
         if is_other_module:
-            looks_up_builtins = occurrence.symbol.kind in (SymbolKind.BUILTIN, SymbolKind.UNRESOLVED_NAME)
+            looks_up_builtins = occurrence.symbol.kind in (
+                SymbolKind.BUILTIN,
+                SymbolKind.UNRESOLVED_NAME,
+            )
             is_dunder = name.startswith("__") and name.endswith("__")
-            is_shadowed = name in caller_module.module_level_names or caller_has_star_import
+            is_shadowed = (
+                name in caller_module.module_level_names or caller_has_star_import
+            )
             if not looks_up_builtins or is_dunder or is_shadowed:
                 raise _refuse(
                     InlineFunctionCodes.GLOBAL_RESOLVES_DIFFERENTLY,
@@ -937,11 +1282,16 @@ def _check_globals_resolve_the_same(
                 )
 
 
-def _renamed_spans(function: _Function, new_names: dict[str, str]) -> dict[int, tuple[int, str]]:
+def _renamed_spans(
+    function: _Function, new_names: dict[str, str]
+) -> dict[int, tuple[int, str]]:
     """The end offset and new spelling, by start offset in the function's file, of each occurrence of a renamed local."""
     renames = {}
     for occurrence in function.body_occurrences:
-        if not function.is_internal(occurrence) or occurrence.symbol.scope != function.scope_path:
+        if (
+            not function.is_internal(occurrence)
+            or occurrence.symbol.scope != function.scope_path
+        ):
             continue
         new = new_names.get(occurrence.symbol.name)
         if new is None or new == occurrence.symbol.name:
@@ -951,13 +1301,18 @@ def _renamed_spans(function: _Function, new_names: dict[str, str]) -> dict[int, 
                 InlineFunctionCodes.INVALID_LOCAL_NAME,
                 f"{occurrence.symbol.name} is bound by an import, an except clause, or a pattern, which inlining "
                 "does not rename.",
-                function.file.location_of_offsets(occurrence.start_offset, occurrence.end_offset),
+                function.file.location_of_offsets(
+                    occurrence.start_offset, occurrence.end_offset
+                ),
             )
         renames[occurrence.start_offset] = (occurrence.end_offset, new)
     for statement in [*function.statements_before_return, function.returned]:
         for node in ast.walk(statement):
             if isinstance(node, _STRING_WITH_SOURCE_TEXT_NODES):
-                start, end = function.file.start_offset(node), function.file.end_offset(node)
+                start, end = (
+                    function.file.start_offset(node),
+                    function.file.end_offset(node),
+                )
                 if any(start <= offset < end for offset in renames):
                     raise _refuse(
                         InlineFunctionCodes.INVALID_LOCAL_NAME,
@@ -967,11 +1322,17 @@ def _renamed_spans(function: _Function, new_names: dict[str, str]) -> dict[int, 
     return renames
 
 
-def _text_with_renames(file: SourceFile, node: ast.AST, renames: dict[int, tuple[int, str]]) -> str:
-    return _range_with_renames(file, file.start_offset(node), file.end_offset(node), renames)
+def _text_with_renames(
+    file: SourceFile, node: ast.AST, renames: dict[int, tuple[int, str]]
+) -> str:
+    return _range_with_renames(
+        file, file.start_offset(node), file.end_offset(node), renames
+    )
 
 
-def _range_with_renames(file: SourceFile, start: int, end: int, renames: dict[int, tuple[int, str]]) -> str:
+def _range_with_renames(
+    file: SourceFile, start: int, end: int, renames: dict[int, tuple[int, str]]
+) -> str:
     pieces = []
     cursor = start
     for offset in sorted(o for o in renames if start <= o < end):
@@ -989,14 +1350,23 @@ def _copied_statements_range(function: _Function) -> tuple[int, int] | None:
     if not function.statements_before_return:
         return None
     file = function.file
-    first_line = file.position_of_offset(file.start_offset(function.statements_before_return[0])).line
+    first_line = file.position_of_offset(
+        file.start_offset(function.statements_before_return[0])
+    ).line
     while first_line > 1 and _is_comment_line(file, first_line - 1):
         first_line -= 1
-    return_line = file.position_of_offset(file.start_offset(function.node.body[-1])).line
+    return_line = file.position_of_offset(
+        file.start_offset(function.node.body[-1])
+    ).line
     return file.line_start_offset(first_line), file.line_start_offset(return_line)
 
 
-def _reindented_body(function: _Function, renames: dict[int, tuple[int, str]], indentation: str, newline: str) -> str:
+def _reindented_body(
+    function: _Function,
+    renames: dict[int, tuple[int, str]],
+    indentation: str,
+    newline: str,
+) -> str:
     copied = _copied_statements_range(function)
     if copied is None:
         return ""
@@ -1028,7 +1398,9 @@ def _is_comment_line(file: SourceFile, line: int) -> bool:
 
 def _assignment_value_text(file: SourceFile, value: ast.expr) -> str:
     text = file.text[file.start_offset(value) : file.end_offset(value)]
-    needs_parentheses = isinstance(value, (ast.NamedExpr, ast.Yield, ast.YieldFrom, ast.GeneratorExp)) or _spans_lines(text)
+    needs_parentheses = isinstance(
+        value, (ast.NamedExpr, ast.Yield, ast.YieldFrom, ast.GeneratorExp)
+    ) or _spans_lines(text)
     if needs_parentheses and not is_fully_parenthesized(text):
         return f"({text})"
     return text
@@ -1038,37 +1410,57 @@ def _spans_lines(text: str) -> bool:
     return "\n" in text or "\r" in text
 
 
-def _replacement_text(returned: ast.expr, text: str, statement: ast.stmt, call: ast.Call) -> str:
+def _replacement_text(
+    returned: ast.expr, text: str, statement: ast.stmt, call: ast.Call
+) -> str:
     is_whole_value = (
-        (isinstance(statement, (ast.Return, ast.Expr, ast.Assign)) and statement.value is call)
+        (
+            isinstance(statement, (ast.Return, ast.Expr, ast.Assign))
+            and statement.value is call
+        )
         or (isinstance(statement, ast.If) and statement.test is call)
         or (isinstance(statement, ast.For) and statement.iter is call)
     )
     if is_fully_parenthesized(text):
         return text
     if is_whole_value:
-        is_tuple_in_if = isinstance(returned, ast.Tuple) and isinstance(statement, ast.If)
+        is_tuple_in_if = isinstance(returned, ast.Tuple) and isinstance(
+            statement, ast.If
+        )
         if isinstance(returned, ast.NamedExpr) or is_tuple_in_if or _spans_lines(text):
             return f"({text})"
         return text
-    is_atom = isinstance(returned, (ast.Name, ast.Call, ast.Attribute, ast.Subscript)) and not _spans_lines(text)
+    is_atom = isinstance(
+        returned, (ast.Name, ast.Call, ast.Attribute, ast.Subscript)
+    ) and not _spans_lines(text)
     if is_atom:
         return text
     return f"({text})"
 
 
-def _edit_removing_definition(context: AnalyzedWorkspace, function: _Function) -> TextEdit:
+def _edit_removing_definition(
+    context: AnalyzedWorkspace, function: _Function
+) -> TextEdit:
     """Deletes the def's lines and the blank lines after them, after checking that the def does nothing else."""
     node, file = function.node, function.file
     arguments = node.args
-    defaults = [*arguments.defaults, *(d for d in arguments.kw_defaults if d is not None)]
+    defaults = [
+        *arguments.defaults,
+        *(d for d in arguments.kw_defaults if d is not None),
+    ]
     every = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs]
-    has_annotations = node.returns is not None or any(a.annotation is not None for a in every)
+    has_annotations = node.returns is not None or any(
+        a.annotation is not None for a in every
+    )
     annotations_are_lazy = LAZY_ANNOTATIONS_AVAILABLE or any(
-        isinstance(s, ast.ImportFrom) and s.module == "__future__" and any(a.name == "annotations" for a in s.names)
+        isinstance(s, ast.ImportFrom)
+        and s.module == "__future__"
+        and any(a.name == "annotations" for a in s.names)
         for s in file.tree.body
     )
-    if not all(_is_literal(default) for default in defaults) or (has_annotations and not annotations_are_lazy):
+    if not all(_is_literal(default) for default in defaults) or (
+        has_annotations and not annotations_are_lazy
+    ):
         raise _refuse(
             InlineFunctionCodes.FUNCTION_NOT_INLINABLE,
             "The def evaluates a default or an annotation that is not a literal, so deleting it could change behavior.",
@@ -1079,7 +1471,11 @@ def _edit_removing_definition(context: AnalyzedWorkspace, function: _Function) -
     start, end = lines_of_statement(file, node)
     while end < len(file.text):
         line = file.position_of_offset(end).line
-        next_start = file.line_start_offset(line + 1) if line < file.line_count else len(file.text)
+        next_start = (
+            file.line_start_offset(line + 1)
+            if line < file.line_count
+            else len(file.text)
+        )
         if file.text[end:next_start].strip():
             break
         end = next_start
@@ -1091,10 +1487,15 @@ def _check_no_comment_is_deleted_with_the_def(function: _Function) -> None:
     was above the def above the next statement, which it would seem to describe."""
     file, node = function.file, function.node
     location = file.location_of_node(node)
-    suggestion = "Move or delete it first, or inline the calls one at a time, without inlineAll."
+    suggestion = (
+        "Move or delete it first, or inline the calls one at a time, without inlineAll."
+    )
     if len(node.body) > 1 and _is_string_statement(node.body[0]):
         raise _refuse(
-            InlineFunctionCodes.COMMENT_WOULD_BE_LOST, "Deleting the def would delete its docstring.", location, suggestion
+            InlineFunctionCodes.COMMENT_WOULD_BE_LOST,
+            "Deleting the def would delete its docstring.",
+            location,
+            suggestion,
         )
     first_line = file.position_of_offset(file.start_offset(node)).line
     if first_line > 1 and _is_comment_line(file, first_line - 1):
@@ -1105,7 +1506,9 @@ def _check_no_comment_is_deleted_with_the_def(function: _Function) -> None:
             suggestion,
         )
     start, end = lines_of_statement(file, node)
-    copied = [(file.start_offset(function.returned), file.end_offset(function.returned))]
+    copied = [
+        (file.start_offset(function.returned), file.end_offset(function.returned))
+    ]
     copied_statements = _copied_statements_range(function)
     if copied_statements is not None:
         copied.append(copied_statements)
@@ -1113,7 +1516,9 @@ def _check_no_comment_is_deleted_with_the_def(function: _Function) -> None:
         if token.type != tokenize.COMMENT:
             continue
         offset = file.line_start_offset(token.start[0]) + token.start[1]
-        if start <= offset < end and not any(copy_start <= offset < copy_end for copy_start, copy_end in copied):
+        if start <= offset < end and not any(
+            copy_start <= offset < copy_end for copy_start, copy_end in copied
+        ):
             raise _refuse(
                 InlineFunctionCodes.COMMENT_WOULD_BE_LOST,
                 "Deleting the def would delete a comment that inlining does not copy.",
@@ -1156,7 +1561,11 @@ class _ExpectedSymbol:
 
 
 def _verify_plan(
-    workspace: Workspace, new_workspace: Workspace, edits: list[TextEdit], function: _Function, plan: _CallPlan
+    workspace: Workspace,
+    new_workspace: Workspace,
+    edits: list[TextEdit],
+    function: _Function,
+    plan: _CallPlan,
 ) -> None:
     before = analyze_workspace(workspace)
     after = analyze_workspace(new_workspace)
@@ -1171,40 +1580,71 @@ def _verify_plan(
         symbol_shifter = shifters.get(module.file.path) if module is not None else None
         keys = []
         for key in symbol.scope:
-            offset = symbol_shifter.shift(key.start_offset) if symbol_shifter is not None else key.start_offset
+            offset = (
+                symbol_shifter.shift(key.start_offset)
+                if symbol_shifter is not None
+                else key.start_offset
+            )
             keys.append((key.kind, offset))
         return tuple(keys)
 
-    caller_scope = shifted(Symbol(SymbolKind.BINDING, file.module_key, plan.caller.path, ""))
+    caller_scope = shifted(
+        Symbol(SymbolKind.BINDING, file.module_key, plan.caller.path, "")
+    )
 
     def expected(occurrence: Occurrence) -> _ExpectedSymbol:
         symbol = occurrence.symbol
         if function.is_internal(occurrence):
             if symbol in plan.reused:
                 caller_symbol = plan.reused[symbol].symbol
-                return _ExpectedSymbol(caller_symbol.kind, caller_symbol.module, caller_symbol.name, shifted(caller_symbol))
-            tail = tuple((key.kind, None) for key in symbol.scope[len(function.scope_path) :])
+                return _ExpectedSymbol(
+                    caller_symbol.kind,
+                    caller_symbol.module,
+                    caller_symbol.name,
+                    shifted(caller_symbol),
+                )
+            tail = tuple(
+                (key.kind, None) for key in symbol.scope[len(function.scope_path) :]
+            )
             name = symbol.name if tail else plan.new_names[symbol.name]
-            return _ExpectedSymbol(SymbolKind.BINDING, file.module_key, name, caller_scope + tail)
+            return _ExpectedSymbol(
+                SymbolKind.BINDING, file.module_key, name, caller_scope + tail
+            )
         return _ExpectedSymbol(symbol.kind, symbol.module, symbol.name, shifted(symbol))
 
     def caller_local(name: str) -> _ExpectedSymbol:
         return _ExpectedSymbol(SymbolKind.BINDING, file.module_key, name, caller_scope)
 
-    line_start = file.line_start_offset(file.position_of_offset(file.start_offset(plan.statement)).line)
+    line_start = file.line_start_offset(
+        file.position_of_offset(file.start_offset(plan.statement)).line
+    )
     insertion_expected: list[tuple[OccurrenceRole, _ExpectedSymbol]] = []
     for assignment in plan.assignments:
         insertion_expected.append((OccurrenceRole.WRITE, caller_local(assignment.name)))
         insertion_expected += _in_order(assignment.value_occurrences, expected)
     insertion_expected += _in_order(function.occurrences_before_return, expected)
-    regions = [(plan.file.start_offset(plan.call), plan.file.end_offset(plan.call), _in_order(function.returned_occurrences, expected))]
+    regions = [
+        (
+            plan.file.start_offset(plan.call),
+            plan.file.end_offset(plan.call),
+            _in_order(function.returned_occurrences, expected),
+        )
+    ]
     if plan.insertion:
         regions.append((line_start, line_start, insertion_expected))
     for start, end, region_expected in regions:
-        index = next(i for i, span in enumerate(shifter.spans) if span.start_offset == start and span.end_offset == end)
+        index = next(
+            i
+            for i, span in enumerate(shifter.spans)
+            if span.start_offset == start and span.end_offset == end
+        )
         new_start, new_end = shifter.new_span_bounds(index)
         actual = sorted(
-            (o for o in after.occurrences_in_file(file.path) if new_start <= o.start_offset and o.end_offset <= new_end),
+            (
+                o
+                for o in after.occurrences_in_file(file.path)
+                if new_start <= o.start_offset and o.end_offset <= new_end
+            ),
             key=lambda o: (o.start_offset, o.role.value),
         )
         matches = len(actual) == len(region_expected) and all(
@@ -1219,15 +1659,21 @@ def _verify_plan(
 
     expected_statements = _expected_statements(function, plan)
     new_statement_start = shifter.shift(line_start) + len(plan.indentation)
-    actual_statements = _statements_ending_with(new_file, new_statement_start, len(expected_statements))
-    if [_head_dump(s) for s in actual_statements] != [_head_dump(s) for s in expected_statements]:
+    actual_statements = _statements_ending_with(
+        new_file, new_statement_start, len(expected_statements)
+    )
+    if [_head_dump(s) for s in actual_statements] != [
+        _head_dump(s) for s in expected_statements
+    ]:
         raise _refuse(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             f"{file.path}: the inlined statements do not have the syntax of the function's statements.",
         )
 
 
-def _in_order(occurrences: list[Occurrence], expected) -> list[tuple[OccurrenceRole, _ExpectedSymbol]]:
+def _in_order(
+    occurrences: list[Occurrence], expected
+) -> list[tuple[OccurrenceRole, _ExpectedSymbol]]:
     ordered = sorted(occurrences, key=lambda o: (o.start_offset, o.role.value))
     return [(o.role, expected(o)) for o in ordered]
 
@@ -1235,15 +1681,22 @@ def _in_order(occurrences: list[Occurrence], expected) -> list[tuple[OccurrenceR
 def _expected_statements(function: _Function, plan: _CallPlan) -> list[ast.stmt]:
     names_by_node = {}
     for occurrence in function.body_occurrences:
-        if function.is_internal(occurrence) and occurrence.symbol.scope == function.scope_path:
+        if (
+            function.is_internal(occurrence)
+            and occurrence.symbol.scope == function.scope_path
+        ):
             new = plan.new_names.get(occurrence.symbol.name)
             if new is not None and isinstance(occurrence.node, ast.Name):
                 names_by_node[id(occurrence.node)] = new
     statements: list[ast.stmt] = [
-        ast.Assign(targets=[ast.Name(id=a.name, ctx=ast.Store())], value=copy.deepcopy(a.value))
+        ast.Assign(
+            targets=[ast.Name(id=a.name, ctx=ast.Store())], value=copy.deepcopy(a.value)
+        )
         for a in plan.assignments
     ]
-    statements += [_copy_with_names(s, names_by_node) for s in function.statements_before_return]
+    statements += [
+        _copy_with_names(s, names_by_node) for s in function.statements_before_return
+    ]
     statement = copy.deepcopy(plan.statement)
     copies = dict(zip(map(id, ast.walk(plan.statement)), ast.walk(statement)))
     call_copy = copies[id(plan.call)]
@@ -1253,7 +1706,11 @@ def _expected_statements(function: _Function, plan: _CallPlan) -> list[ast.stmt]
             if value is call_copy:
                 setattr(node, field_name, returned)
             elif isinstance(value, list) and any(item is call_copy for item in value):
-                setattr(node, field_name, [returned if item is call_copy else item for item in value])
+                setattr(
+                    node,
+                    field_name,
+                    [returned if item is call_copy else item for item in value],
+                )
     statements.append(statement)
     return statements
 
@@ -1266,13 +1723,18 @@ def _copy_with_names(node: ast.AST, names_by_node: dict[int, str]):
     return duplicate
 
 
-def _statements_ending_with(file: SourceFile, last_start: int, count: int) -> list[ast.stmt]:
+def _statements_ending_with(
+    file: SourceFile, last_start: int, count: int
+) -> list[ast.stmt]:
     """The statement that starts at the offset, and the statements before it in its block: count in all."""
     for node in ast.walk(file.tree):
         for _, value in ast.iter_fields(node):
             if isinstance(value, list):
                 for index, child in enumerate(value):
-                    if isinstance(child, ast.stmt) and file.start_offset(child) == last_start:
+                    if (
+                        isinstance(child, ast.stmt)
+                        and file.start_offset(child) == last_start
+                    ):
                         return value[max(0, index + 1 - count) : index + 1]
     return []
 
@@ -1287,7 +1749,11 @@ def _head_dump(statement: ast.stmt) -> str:
 
 
 def _add_inline_function_options(command: argparse.ArgumentParser) -> None:
-    command.add_argument("--inline-all", action="store_true", help="inline every call of the function and delete its def")
+    command.add_argument(
+        "--inline-all",
+        action="store_true",
+        help="inline every call of the function and delete its def",
+    )
     command.add_argument(
         "--new-local-name",
         action="append",
@@ -1297,7 +1763,9 @@ def _add_inline_function_options(command: argparse.ArgumentParser) -> None:
     )
 
 
-def _inline_function_request_from_command_line(location: Location, arguments: argparse.Namespace) -> InlineFunctionRequest:
+def _inline_function_request_from_command_line(
+    location: Location, arguments: argparse.Namespace
+) -> InlineFunctionRequest:
     new_local_names = {}
     for pair in arguments.new_local_name:
         old, separator, new = pair.partition("=")
@@ -1305,7 +1773,11 @@ def _inline_function_request_from_command_line(location: Location, arguments: ar
             raise UsageError(f"{pair!r} is not OLD=NEW.")
         new_local_names[old] = new
     return InlineFunctionRequest(
-        location.file, location.start, arguments.inline_all, new_local_names, location.selection_pattern
+        location.file,
+        location.start,
+        arguments.inline_all,
+        new_local_names,
+        location.selection_pattern,
     )
 
 
@@ -1316,7 +1788,10 @@ DESCRIPTOR = RefactoringDescriptor(
     request_class=InlineFunctionRequest,
     run=inline_function,
     request_from_options=lambda location, options: InlineFunctionRequest(
-        location.file, location.start, *inline_function_options_from(options), location.selection_pattern
+        location.file,
+        location.start,
+        *inline_function_options_from(options),
+        location.selection_pattern,
     ),
     add_command_line_options=_add_inline_function_options,
     request_from_command_line=_inline_function_request_from_command_line,

@@ -25,14 +25,18 @@ class UsageError(Exception):
 def parse_position(text: str) -> Position:
     match = _POSITION.match(text)
     if match is None:
-        raise UsageError(f"{text!r} is not a position; write LINE:COLUMN, such as 12:5.")
+        raise UsageError(
+            f"{text!r} is not a position; write LINE:COLUMN, such as 12:5."
+        )
     return Position(int(match.group(1)), int(match.group(2)))
 
 
 def parse_range(text: str) -> tuple[Position, Position]:
     match = _RANGE.match(text)
     if match is None:
-        raise UsageError(f"{text!r} is not a range; write LINE:COLUMN-LINE:COLUMN, such as 12:5-14:20.")
+        raise UsageError(
+            f"{text!r} is not a range; write LINE:COLUMN-LINE:COLUMN, such as 12:5-14:20."
+        )
     line1, column1, line2, column2 = (int(group) for group in match.groups())
     return Position(line1, column1), Position(line2, column2)
 
@@ -65,8 +69,12 @@ class RefactoringDescriptor:
     request_from_options: Callable[[Location, dict[str, Any]], Any] | None = None
     """Builds the request from a protocol location and options, raising `ValueError` for a missing or malformed option;
     None when the request holds only the location."""
-    add_command_line_options: Callable[[argparse.ArgumentParser], None] = _no_command_line_options
-    request_from_command_line: Callable[[Location, argparse.Namespace], Any] | None = None
+    add_command_line_options: Callable[[argparse.ArgumentParser], None] = (
+        _no_command_line_options
+    )
+    request_from_command_line: Callable[[Location, argparse.Namespace], Any] | None = (
+        None
+    )
     """Builds the request from the command line's location and arguments, raising `UsageError` for a malformed one;
     None when the request holds only the location."""
     is_experimental: bool = True
@@ -84,20 +92,26 @@ class RefactoringDescriptor:
             return self._request_at(location)
         return self.request_from_options(location, options)
 
-    def request_from_arguments(self, location: Location, arguments: argparse.Namespace) -> Any:
+    def request_from_arguments(
+        self, location: Location, arguments: argparse.Namespace
+    ) -> Any:
         if self.request_from_command_line is None:
             return self._request_at(location)
         return self.request_from_command_line(location, arguments)
 
     def _request_at(self, location: Location) -> Any:
         if isinstance(self.location_kind, OverRange):
-            return self.request_class(location.file, location.start, location.end, location.selection_pattern)
-        return self.request_class(location.file, location.start, location.selection_pattern)
+            return self.request_class(
+                location.file, location.start, location.end, location.selection_pattern
+            )
+        return self.request_class(
+            location.file, location.start, location.selection_pattern
+        )
 
 
 def required_name(options: dict[str, Any], option: str) -> str:
     """Raises `ValueError` when the option is missing or not a string."""
     value = options.get(option)
     if not isinstance(value, str):
-        raise ValueError(f"the option \"{option}\" is needed.")
+        raise ValueError(f'the option "{option}" is needed.')
     return value
