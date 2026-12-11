@@ -1,6 +1,6 @@
 {
   "name": "riktig-py",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Behavior-preserving refactorings for Python, built for AI agents. Refuses when it cannot prove a change is safe. Needs Python 3.13 or later.",
   "license": "MIT",
   "repository": {
