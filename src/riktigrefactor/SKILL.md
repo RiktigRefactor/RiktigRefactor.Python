@@ -70,6 +70,7 @@ The regex is Python `re`; `.` also matches line breaks, which are matched as `\n
 ## Results
 
 By default the command prints a diff and writes nothing; `--apply` writes the files, and `--json` prints the result as JSON.
+`--commit-message` also gives the generated commit message (`commit` in the JSON).
 The exit code is 0 on success, 1 on a refusal, and 2 on an error.
 
 A refusal has a code, a message, usually a location, and sometimes a suggestion.

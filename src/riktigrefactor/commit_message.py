@@ -1,0 +1,222 @@
+"""The suggested commit message of a refactoring (the specification's commits.md), in Arlo's Commit Notation."""
+
+import ast
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from importlib import metadata
+from typing import Any
+
+from riktigrefactor.protocol import Success
+from riktigrefactor.semantics import (
+    BINDING_ROLES,
+    Occurrence,
+    OccurrenceRole,
+    SymbolKind,
+    analyze_workspace,
+)
+from riktigrefactor.workspace import Workspace
+
+TOOL_NAME = "riktig-py"
+PREFIX = ". r "
+
+
+@dataclass(frozen=True)
+class CommitMessage:
+    subject: str
+    body: str
+    trailer: str
+
+    @property
+    def text(self) -> str:
+        return f"{self.subject}\n\n{self.body}\n\n{self.trailer}\n"
+
+    def to_json(self) -> dict[str, str]:
+        return {"subject": self.subject, "body": self.body, "trailer": self.trailer}
+
+
+def commit_message(
+    refactoring: str, request: Any, workspace: Workspace, result: Success
+) -> CommitMessage:
+    start, end = _location_of(request)
+    trailer_lines = _trailer_lines(refactoring, request, start, end)
+    files = {edit.file for edit in result.edits}
+    edits = len(result.edits)
+    body = (
+        f"Behavior-preserving {refactoring.replace('-', ' ')} "
+        f"across {len(files)} file(s) ({edits} edit(s))."
+    )
+    subject = PREFIX + _SUBJECTS[refactoring](_Names(workspace, request))
+    return CommitMessage(
+        subject,
+        body,
+        "\n".join([*trailer_lines, f"Refactor-Tool: {TOOL_NAME} {_tool_version()}"]),
+    )
+
+
+def _tool_version() -> str:
+    return metadata.version("riktigrefactor")
+
+
+def _location_of(request: Any) -> tuple[Any, Any]:
+    if hasattr(request, "position"):
+        return request.position, request.position
+    return request.start, request.end
+
+
+def _trailer_lines(refactoring: str, request: Any, start: Any, end: Any) -> list[str]:
+    where = f"{request.file}:{start.line}:{start.column}"
+    if end != start:
+        where += f"-{end.line}:{end.column}"
+    options = request.to_json("")["options"]
+    details = ""
+    if options:
+        details = " " + json.dumps(options, sort_keys=True, separators=(",", ":"))
+    return [f"Refactor: {refactoring} python {where}{details}"]
+
+
+class _Names:
+    """The qualified names that a subject mentions, in Python's own syntax, found where the request points."""
+
+    def __init__(self, workspace: Workspace, request: Any) -> None:
+        self.workspace = workspace
+        self.request = request
+        self.offset = workspace.file(request.file).offset_of_position(
+            _location_of(request)[0]
+        )
+
+    def symbol(self) -> str:
+        """The qualified name of the symbol at the cursor, as it is where it is defined."""
+        occurrence = self._definition_of_symbol_at_cursor()
+        return self._qualified(occurrence.symbol.name, occurrence)
+
+    def symbol_spelling(self) -> str:
+        return self._definition_of_symbol_at_cursor().source_name
+
+    def qualifier_of_symbol(self) -> str:
+        return self._qualifier(self._definition_of_symbol_at_cursor())
+
+    def enclosing(self) -> str:
+        """The qualified name of the function or class that holds the selection; empty at module level."""
+        return ".".join(
+            definition.name
+            for definition in self._enclosing_definitions(
+                self.request.file, self.offset
+            )
+        )
+
+    def in_enclosing(self) -> str:
+        enclosing = self.enclosing()
+        return f" in `{enclosing}`" if enclosing else ""
+
+    def _definition_of_symbol_at_cursor(self) -> Occurrence:
+        bindings = analyze_workspace(self.workspace)
+        path = self.workspace.file(self.request.file).path
+        at_cursor = bindings.occurrences_at_cursor(path, self.offset)
+        occurrence = at_cursor[0]
+        definitions = [
+            other
+            for other in bindings.occurrences_of(occurrence.symbol)
+            if other.role in BINDING_ROLES
+        ]
+        return min(
+            definitions,
+            key=lambda other: (other.file, other.start_offset),
+            default=occurrence,
+        )
+
+    def _qualifier(self, occurrence: Occurrence) -> str:
+        definitions = self._enclosing_definitions(
+            occurrence.file, occurrence.start_offset
+        )
+        if occurrence.role is OccurrenceRole.DEFINITION:
+            definitions = [
+                definition
+                for definition in definitions
+                if definition is not occurrence.node
+            ]
+        if occurrence.symbol.kind is SymbolKind.ATTRIBUTE:
+            classes = [d for d in definitions if isinstance(d, ast.ClassDef)]
+            definitions = (
+                definitions[: definitions.index(classes[-1]) + 1] if classes else []
+            )
+        return ".".join(definition.name for definition in definitions)
+
+    def _qualified(self, name: str, occurrence: Occurrence) -> str:
+        qualifier = self._qualifier(occurrence)
+        return f"{qualifier}.{name}" if qualifier else name
+
+    def qualified_in(self, qualifier: str, name: str) -> str:
+        return f"{qualifier}.{name}" if qualifier else name
+
+    def _enclosing_definitions(
+        self, path: str, offset: int
+    ) -> list[ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef]:
+        source = self.workspace.file(path)
+        definitions: list[Any] = []
+        node: ast.AST = source.tree
+        while True:
+            for child in ast.iter_child_nodes(node):
+                if _contains(source, child, offset):
+                    node = child
+                    if isinstance(
+                        child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
+                    ):
+                        definitions.append(child)
+                    break
+            else:
+                return definitions
+
+
+def _contains(source: Any, node: ast.AST, offset: int) -> bool:
+    if not hasattr(node, "end_lineno") or node.end_lineno is None:
+        return False
+    start = source.offset_of_ast_position(node.lineno, node.col_offset)
+    end = source.offset_of_ast_position(node.end_lineno, node.end_col_offset)
+    return start <= offset < end
+
+
+def _qualified_rename(names: _Names) -> str:
+    qualifier = names.qualifier_of_symbol()
+    old = names.qualified_in(qualifier, names.symbol_spelling())
+    new = names.qualified_in(qualifier, names.request.new_name)
+    return f"rename `{old}` -> `{new}`"
+
+
+_SUBJECTS: dict[str, Callable[[_Names], str]] = {
+    "rename": _qualified_rename,
+    "move-to-module-level": lambda n: f"move `{n.symbol()}` to module level",
+    "inline-variable": lambda n: f"inline variable `{n.symbol()}`",
+    "convert-to-instance-method": lambda n: (
+        f"make instance `{n.symbol()}` on `{n.request.receiver}`"
+    ),
+    "remove-dead-assignment": lambda n: f"remove dead assignment `{n.symbol()}`",
+    "return-from-each-branch": lambda n: f"return from each branch{n.in_enclosing()}",
+    "replace-parameter-with-value": lambda n: (
+        f"replace parameter `{n.symbol_spelling()}` of "
+        f"`{n.qualifier_of_symbol()}` with value"
+    ),
+    "unroll-loop": lambda n: f"unroll loop{n.in_enclosing()}",
+    "remove-unused-import": lambda n: f"remove unused import `{n.symbol_spelling()}`",
+    "introduce-guard-clause": lambda n: f"introduce guard clause{n.in_enclosing()}",
+    "replace-duplicate-function": lambda n: (
+        f"replace `{n.symbol()}` with "
+        f"`{n.qualified_in(n.qualifier_of_symbol(), n.request.keep_name)}`"
+    ),
+    "move-to-module": lambda n: f"move `{n.symbol()}` to module `{n.request.target}`",
+    "extract-object-from-arguments": lambda n: (
+        f"extract object `{n.request.type_name}` from arguments of `{n.symbol()}`"
+    ),
+    "inline-function": lambda n: f"inline function `{n.symbol()}`",
+    "extract-iife": lambda n: f"extract iife{n.in_enclosing()}",
+    "extract-generator": lambda n: f"extract generator{n.in_enclosing()}",
+    "extract-constant": lambda n: f"extract constant `{n.request.name}`",
+    "extract-variable": lambda n: (
+        f"extract variable `{n.request.new_name}`{n.in_enclosing()}"
+    ),
+    "make-method-static": lambda n: f"make static `{n.symbol()}`",
+    "move-static-member": lambda n: (
+        f"move `{n.symbol()}` -> "
+        f"`{n.qualified_in(n.request.target, n.symbol_spelling())}`"
+    ),
+}

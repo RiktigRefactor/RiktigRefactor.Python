@@ -5,6 +5,7 @@ import json
 import sys
 import threading
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from importlib import resources
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from riktigrefactor.batch import (
     parse_actions,
     run_batch,
 )
+from riktigrefactor.commit_message import commit_message
 from riktigrefactor.diff import unified_diff
 from riktigrefactor.protocol import (
     Location,
@@ -80,6 +82,11 @@ def build_argument_parser() -> argparse.ArgumentParser:
         command.add_argument(
             "--selection-pattern",
             help="a regular expression for the code you mean to change; refuse if the location holds something else",
+        )
+        command.add_argument(
+            "--commit-message",
+            action="store_true",
+            help="print the generated commit message (it is in the JSON result as `commit`)",
         )
         add_experimental_argument(command)
 
@@ -180,9 +187,11 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     location = Location(
         file, selection_start, selection_end, arguments.selection_pattern
     )
-    result = refactoring.run(
-        refactoring.request_from_arguments(location, arguments), workspace
-    )
+    request = refactoring.request_from_arguments(location, arguments)
+    result = refactoring.run(request, workspace)
+    if isinstance(result, Success) and arguments.commit_message:
+        message = commit_message(refactoring.name, request, workspace, result)
+        result = replace(result, commit=message)
     return original, workspace, result
 
 
@@ -319,11 +328,8 @@ def _main(arguments: argparse.Namespace) -> int:
     except markers.MarkerError as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_ERROR
-    if arguments.json:
-        print(json.dumps(to_json(result), indent=2, ensure_ascii=False))
     if not isinstance(result, Success):
-        if not arguments.json:
-            print(_describe_refusal(result), file=sys.stderr)
+        _report_refusal(result, arguments.json)
         return EXIT_REFUSED
     new_texts = {
         path: file.text
@@ -341,9 +347,21 @@ def _main(arguments: argparse.Namespace) -> int:
             print(f"applied changes to {len(new_texts)} file(s)")
     elif not arguments.json:
         sys.stdout.write(unified_diff(original_texts, new_texts))
+    if arguments.json:
+        print(json.dumps(to_json(result), indent=2, ensure_ascii=False))
+    else:
+        if arguments.commit_message:
+            print(result.commit.text, end="")
         for warning in result.warnings:
             print(f"warning [{warning.code}]: {warning.message}", file=sys.stderr)
     return EXIT_SUCCESS
+
+
+def _report_refusal(result: Refused, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(to_json(result), indent=2, ensure_ascii=False))
+    else:
+        print(_describe_refusal(result), file=sys.stderr)
 
 
 if __name__ == "__main__":

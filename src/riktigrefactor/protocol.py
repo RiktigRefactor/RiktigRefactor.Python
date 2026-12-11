@@ -8,7 +8,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import wraps
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
+
+if TYPE_CHECKING:
+    from riktigrefactor.commit_message import CommitMessage
 
 
 class RefusalCodes:
@@ -106,15 +109,19 @@ class Success:
     workspace_root: str
     edits: tuple[TextEdit, ...]
     warnings: tuple[RefactoringWarning, ...] = ()
+    commit: "CommitMessage | None" = None
     status: str = field(default="success", init=False)
 
     def to_json(self) -> dict[str, Any]:
-        return {
+        result: dict[str, Any] = {
             "status": "success",
             "workspaceRoot": self.workspace_root,
             "edits": [edit.to_json() for edit in self.edits],
             "warnings": [warning.to_json() for warning in self.warnings],
         }
+        if self.commit is not None:
+            result["commit"] = self.commit.to_json()
+        return result
 
 
 @dataclass(frozen=True)
