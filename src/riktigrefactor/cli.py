@@ -9,7 +9,7 @@ from dataclasses import replace
 from importlib import resources
 from pathlib import Path
 
-from riktigrefactor import git_commit, markers
+from riktigrefactor import git_commit, markers, report_issue
 from riktigrefactor.batch import (
     BatchRequestError,
     BatchResult,
@@ -38,6 +38,7 @@ from riktigrefactor.refactoring_descriptor import (
     parse_range,
 )
 from riktigrefactor.refactorings import REFACTORINGS, REFACTORINGS_BY_NAME
+from riktigrefactor.version import VERSION
 from riktigrefactor.workspace import Workspace
 
 EXIT_SUCCESS = 0
@@ -158,6 +159,10 @@ def build_argument_parser() -> argparse.ArgumentParser:
     commands.add_parser(
         "install",
         help="print instructions for an AI agent to install a riktig-py skill; installs nothing itself",
+    )
+    commands.add_parser(
+        "report-issue",
+        help="print a draft issue for a problem with riktig-py; it sends nothing",
     )
     return parser
 
@@ -341,12 +346,16 @@ def _main_reporting_failures(arguments: argparse.Namespace) -> int:
             f"error: riktig-py failed unexpectedly: {type(error).__name__}: {error}",
             file=sys.stderr,
         )
+        print(report_issue.crash_line(VERSION), file=sys.stderr)
         return EXIT_ERROR
 
 
 def _main(arguments: argparse.Namespace) -> int:
     if arguments.command == "batch":
         return _main_batch(arguments)
+    if arguments.command == "report-issue":
+        sys.stdout.write(report_issue.current_draft_issue())
+        return EXIT_SUCCESS
     if arguments.command == "skill":
         sys.stdout.write(
             resources.files("riktigrefactor")

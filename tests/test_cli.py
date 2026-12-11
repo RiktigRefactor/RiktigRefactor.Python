@@ -9,6 +9,7 @@ from inline_approval import verify_inline
 
 from riktigrefactor import batch, cli
 from riktigrefactor.protocol import Position, Success, TextEdit
+from riktigrefactor.version import VERSION
 
 
 @pytest.fixture
@@ -490,6 +491,7 @@ def test_an_unexpected_exception_is_an_error_with_exit_code_2(
     assert (
         capsys.readouterr().err
         == "error: riktig-py failed unexpectedly: KeyError: 'surprise'\n"
+        f"This is a bug in riktig-py {VERSION}. To report it, run: riktig-py report-issue\n"
     )
 
 
