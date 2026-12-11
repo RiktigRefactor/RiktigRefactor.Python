@@ -124,8 +124,9 @@ This formatting applies every time you present a decision, even a quick one — 
 
 ## To-do list
 
-[TODO.md](TODO.md) holds the open decisions and remaining work.
-Keep it current: add what you find, and delete what is done.
+The [cross-repo to-do list](https://github.com/RiktigRefactor/RiktigRefactor.Spec/blob/main/TODO.md) in the Spec repo holds open decisions and remaining work across all repos.
+Update it as items are decided or done, and delete what is done.
+[TODO.md](TODO.md) holds this repo's remaining work.
 Don't use the claude.ai project's to-do doc.
 
 - Think before coding. State assumptions, surface tradeoffs, push back when warranted.
