@@ -141,6 +141,7 @@ def test_commit_is_refused_with_batch(repository, capsys):
 
 def test_a_failing_hook_leaves_the_edits_applied_and_warns(repository, capsys):
     hook = repository / ".git" / "hooks" / "pre-commit"
+    hook.parent.mkdir(exist_ok=True)
     hook.write_text("#!/bin/sh\necho hook says no >&2\nexit 1\n", encoding="utf-8")
     hook.chmod(0o755)
 
