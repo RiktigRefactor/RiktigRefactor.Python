@@ -232,6 +232,11 @@ riktig-py batch --workspace . actions.jsonl --apply
 
 See [the command line](docs/command-line.md) for the options and exit codes, [the library](docs/library.md) for using it from code, and [refusals and limitations](docs/limitations.md).
 
+## Reporting issues
+
+Report a problem with riktig-py at <https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/new/choose>.
+`riktig-py report-issue` prints a draft issue with your version and environment filled in; it sends nothing, so you decide what to share.
+
 ## Building and testing
 
 ```shell

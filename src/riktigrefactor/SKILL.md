@@ -91,6 +91,15 @@ Every location refers to the files before the batch.
 Nothing is applied if any action is refused, unless you pass `--best-effort`.
 Pass `--experimental` if the batch has an experimental refactoring.
 
+## Reporting an issue
+
+Report an issue when the output changed behavior or did not compile, when riktig-py crashed, or when a refusal looks wrong or its suggested next step did not help.
+
+1. Cut the case down to a minimal standalone repro, without the user's own code.
+2. Run `riktig-py report-issue` and fill in the draft.
+3. Show the person the complete text.
+4. Only after they approve, file it with `gh issue create --repo RiktigRefactor/RiktigRefactor.Python --title ... --body-file ...`; otherwise give them <https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/new/choose>.
+
 ## Commits
 
 Commit refactorings separately from behavior changes.
