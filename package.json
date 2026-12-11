@@ -1,0 +1,22 @@
+{
+  "name": "riktig-py",
+  "version": "0.1.0",
+  "description": "Behavior-preserving refactorings for Python, built for AI agents. Refuses when it cannot prove a change is safe. Needs Python 3.13 or later.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RiktigRefactor/RiktigRefactor.Python.git"
+  },
+  "homepage": "https://github.com/RiktigRefactor/RiktigRefactor.Python#readme",
+  "bin": {
+    "riktig-py": "npm/riktig-py.js"
+  },
+  "files": [
+    "npm/riktig-py.js",
+    "src/riktigrefactor/*.py",
+    "src/riktigrefactor/SKILL.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  }
+}

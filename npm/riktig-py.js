@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+// Runs riktig-py with a Python 3.13 or later found on this machine.
+"use strict";
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const sourceDirectory = path.join(__dirname, "..", "src");
+const minimumPythonVersion = [3, 13];
+const exitError = 2;
+
+function pythonCommandsToTry() {
+    if (process.env.RIKTIG_PYTHON) return [[process.env.RIKTIG_PYTHON]];
+    const commands = [];
+    if (process.env.VIRTUAL_ENV) {
+        const pythonInVirtualEnvironment =
+            process.platform === "win32"
+                ? path.join(process.env.VIRTUAL_ENV, "Scripts", "python.exe")
+                : path.join(process.env.VIRTUAL_ENV, "bin", "python");
+        commands.push([pythonInVirtualEnvironment]);
+    }
+    if (process.platform === "win32") commands.push(["py", "-3"]);
+    commands.push(["python3"], ["python"]);
+    return commands;
+}
+
+function versionOf([program, ...programArguments]) {
+    const result = spawnSync(
+        program,
+        [...programArguments, "-c", "import sys; print(*sys.version_info[:2])"],
+        { encoding: "utf8" },
+    );
+    if (result.status !== 0) return undefined;
+    const match = /^(\d+) (\d+)\s*$/.exec(result.stdout);
+    if (!match) return undefined;
+    return [Number(match[1]), Number(match[2])];
+}
+
+function isNewEnough([major, minor]) {
+    const [minimumMajor, minimumMinor] = minimumPythonVersion;
+    return major > minimumMajor || (major === minimumMajor && minor >= minimumMinor);
+}
+
+function findPython() {
+    const tried = [];
+    for (const command of pythonCommandsToTry()) {
+        const version = versionOf(command);
+        if (version && isNewEnough(version)) return { command };
+        let found = "not found";
+        if (version) found = `Python ${version.join(".")}`;
+        tried.push(`  ${command.join(" ")}: ${found}`);
+    }
+    return { tried };
+}
+
+function main(argumentsForTool) {
+    if (argumentsForTool[0] === "skill") {
+        process.stdout.write(fs.readFileSync(path.join(sourceDirectory, "riktigrefactor", "SKILL.md"), "utf8"));
+        return 0;
+    }
+    const python = findPython();
+    if (!python.command) {
+        process.stderr.write(
+            `riktig-py needs Python ${minimumPythonVersion.join(".")} or later, and found none:\n` +
+                `${python.tried.join("\n")}\n` +
+                "Install it from https://www.python.org/downloads/, or set RIKTIG_PYTHON to its path.\n",
+        );
+        return exitError;
+    }
+    const [program, ...programArguments] = python.command;
+    const startTool =
+        "import sys; sys.path.insert(0, sys.argv[1]); from riktigrefactor.cli import main; sys.exit(main(sys.argv[2:]))";
+    const result = spawnSync(
+        program,
+        [...programArguments, "-I", "-c", startTool, sourceDirectory, ...argumentsForTool],
+        { stdio: "inherit" },
+    );
+    if (result.error) {
+        process.stderr.write(`riktig-py could not run ${program}: ${result.error.message}\n`);
+        return exitError;
+    }
+    if (result.status === null) return exitError;
+    return result.status;
+}
+
+process.exitCode = main(process.argv.slice(2));

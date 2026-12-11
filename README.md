@@ -4,6 +4,7 @@
 
 [![Build and test](https://github.com/RiktigRefactor/RiktigRefactor.Python/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/RiktigRefactor/RiktigRefactor.Python/actions/workflows/build-and-test.yml)
 ![Status: early development](https://img.shields.io/badge/status-early%20development-orange)
+[![npm](https://img.shields.io/npm/v/riktig-py)](https://www.npmjs.com/package/riktig-py)
 
 *Riktig* means "correct" in Swedish/Norwegian.
 
@@ -14,6 +15,22 @@ When a tool cannot prove a transformation is safe, it refuses with a clear reaso
 
 This is the Python implementation of the [RiktigRefactor specification](https://github.com/RiktigRefactor/riktigrefactor.spec).
 It uses only the Python standard library: `ast` for syntax and `symtable` for scopes.
+
+## Install
+
+It needs Node.js 22 or later, to install it, and Python 3.13 or later, to run it.
+
+```shell
+npm install -g riktig-py
+riktig-py skill
+```
+
+`riktig-py skill` prints the instructions for AI agents (`SKILL.md`); have your agent run it before it uses the tool.
+
+Every change to `main` is published as a prerelease; to try the latest, run `npm install -g riktig-py@next`.
+
+`riktig-py` runs with the first Python 3.13 or later it finds: `RIKTIG_PYTHON` if it is set, then the active virtual environment, then `py -3` on Windows, then `python3` and `python`.
+It parses your code with that Python, so use the version your project runs on.
 
 ## What it can do
 
@@ -205,11 +222,11 @@ See more details in [the command line](docs/command-line.md#batch).
 
 ## Using it
 
-The package is not published yet; from a clone, run `./build-and-test` once, then:
+After [installing it](#install), for example:
 
 ```shell
-.venv/bin/riktig-py rename --workspace . --file src/order.py --at 12:5 --new-name count
-.venv/bin/riktig-py batch --workspace . actions.jsonl --apply
+riktig-py rename --workspace . --file src/order.py --at 12:5 --new-name count
+riktig-py batch --workspace . actions.jsonl --apply
 ```
 
 See [the command line](docs/command-line.md) for the options and exit codes, [the library](docs/library.md) for using it from code, and [refusals and limitations](docs/limitations.md).

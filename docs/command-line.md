@@ -1,6 +1,7 @@
 # Command line
 
-The package is not published yet; from a clone, run `./build-and-test` once, then use `.venv/bin/riktig-py` (`.venv/Scripts/riktig-py` on Windows) or `python -m riktigrefactor` in place of `riktig-py`.
+Install it with `npm install -g riktig-py`; see [Install](../README.md#install) for how it finds a Python.
+To run it from a clone instead, run `./build-and-test` once, then use `.venv/bin/riktig-py` (`.venv/Scripts/riktig-py` on Windows) or `python -m riktigrefactor` in place of `riktig-py`.
 
 There is a command for each refactoring, plus `batch` and `skill`; `riktig-py --help` lists them, and each refactoring's page shows an example.
 
