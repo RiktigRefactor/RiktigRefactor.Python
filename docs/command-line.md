@@ -23,7 +23,7 @@ The markers are removed from the file when the changes are previewed or applied.
 - By default the command previews the changes as a unified diff.
 - `--apply` writes the changes to disk.
 - `--json` prints the result using the shared protocol, without the diff.
-- `--commit-message` also prints the generated commit message, in [Arlo's Commit Notation](https://github.com/RefactoringCombos/ArlosCommitNotation) with the prefix `. r `, a `Refactor:` trailer, and a `Refactor-Tool:` trailer (see the specification's [commits](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/commits.md)).
+- `--commit-message` also prints the generated commit message, in [Arlo's Commit Notation](https://github.com/RefactoringCombos/ArlosCommitNotation) with the prefix `. r`, a `Refactor:` trailer, and a `Refactor-Tool:` trailer (see the specification's [commits](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/commits.md)).
   With `--json`, the result has it as `commit`: `subject`, `body`, and `trailer`.
   Names in the subject are qualified by the classes and functions that hold them, such as `Order.total.count`, not by the module.
   The prefix cannot be turned off yet, and batch results have no message yet.
