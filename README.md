@@ -22,10 +22,11 @@ It needs Node.js 22 or later, to install it, and Python 3.13 or later, to run it
 
 ```shell
 npm install -g riktig-py
-riktig-py skill
+riktig-py install
 ```
 
-`riktig-py skill` prints the instructions for AI agents (`SKILL.md`); have your agent run it before it uses the tool.
+`riktig-py install` prints instructions for your AI agent to install a `riktig-py` skill, so it knows to use the tool; give them to your agent.
+The skill runs `riktig-py skill`, which prints the instructions for AI agents (`SKILL.md`) that match the installed version.
 
 Every change to `main` is published as a prerelease; to try the latest, run `npm install -g riktig-py@next`.
 

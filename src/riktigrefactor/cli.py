@@ -19,6 +19,7 @@ from riktigrefactor.batch import (
 )
 from riktigrefactor.commit_message import commit_message
 from riktigrefactor.diff import unified_diff
+from riktigrefactor.install_instructions import install_instructions_from
 from riktigrefactor.protocol import (
     Location,
     Reason,
@@ -154,6 +155,10 @@ def build_argument_parser() -> argparse.ArgumentParser:
     )
     add_experimental_argument(batch_command)
     commands.add_parser("skill", help="print the instructions for AI agents (SKILL.md)")
+    commands.add_parser(
+        "install",
+        help="print instructions for an AI agent to install a riktig-py skill; installs nothing itself",
+    )
     return parser
 
 
@@ -348,6 +353,14 @@ def _main(arguments: argparse.Namespace) -> int:
             .joinpath("SKILL.md")
             .read_text(encoding="utf-8")
         )
+        return EXIT_SUCCESS
+    if arguments.command == "install":
+        skill = (
+            resources.files("riktigrefactor")
+            .joinpath("SKILL.md")
+            .read_text(encoding="utf-8")
+        )
+        sys.stdout.write(install_instructions_from(skill))
         return EXIT_SUCCESS
     try:
         original, workspace, result = _run(arguments)

@@ -3,7 +3,7 @@
 Install it with `npm install -g riktig-py`; see [Install](../README.md#install) for how it finds a Python.
 To run it from a clone instead, run `./build-and-test` once, then use `.venv/bin/riktig-py` (`.venv/Scripts/riktig-py` on Windows) or `python -m riktigrefactor` in place of `riktig-py`.
 
-There is a command for each refactoring, plus `batch` and `skill`; `riktig-py --help` lists them, and each refactoring's page shows an example.
+There is a command for each refactoring, plus `batch`, `skill`, and `install`; `riktig-py --help` lists them, and each refactoring's page shows an example.
 
 ```shell
 riktig-py rename --workspace . --file src/order.py --at 12:5 --new-name count
@@ -60,6 +60,7 @@ With a capturing group, one match is tried from each starting point, so a group 
 ## AI agents
 
 `riktig-py skill` prints instructions for AI agents ([SKILL.md](../src/riktigrefactor/SKILL.md)).
+`riktig-py install` prints instructions for an AI agent to install a `riktig-py` skill that runs `riktig-py skill`.
 
 ## Batch
 

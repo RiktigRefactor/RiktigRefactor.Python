@@ -199,6 +199,33 @@ def test_skill_prints_the_packaged_skill(capsys):
     assert "--selection-pattern" in printed
 
 
+def test_install_prints_instructions_to_install_a_stub_skill_that_runs_the_skill_command(
+    capsys,
+):
+    assert cli.main(["install"]) == cli.EXIT_SUCCESS
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert (
+        captured.out
+        == """\
+# Install the riktig-py skill
+
+1. Ask the user: install it for this directory only, or globally?
+1. Install a skill named `riktig-py`, the way you (the AI agent) do it.
+   Use everything below the line as its contents.
+
+---
+
+---
+name: riktig-py
+description: Use when renaming, extracting, inlining, or moving Python code. riktig-py makes behavior-preserving refactorings, or refuses.
+---
+
+Run `riktig-py skill` and follow what it prints.
+"""
+    )
+
+
 def test_help_tells_ai_agents_to_run_skill(capsys):
     with pytest.raises(SystemExit):
         cli.main(["--help"])

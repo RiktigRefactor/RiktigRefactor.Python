@@ -19,6 +19,7 @@ def test_the_command_line_has_a_subcommand_for_every_refactoring_and_no_other():
         *(refactoring.name for refactoring in REFACTORINGS),
         "batch",
         "skill",
+        "install",
     ]
 
 
