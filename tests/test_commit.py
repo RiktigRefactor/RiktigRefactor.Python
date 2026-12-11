@@ -88,6 +88,73 @@ def test_the_json_result_has_the_commit_object(repository, capsys):
     assert commit["subject"] == ". r rename `Order.total.count` -> `Order.total.n`"
 
 
+def test_commit_commits_only_the_edited_file_with_the_message(repository):
+    (repository / "other.py").write_text("other = 2\n", encoding="utf-8", newline="")
+    git(repository, "add", "other.py")
+    (repository / "unrelated.txt").write_text("x", encoding="utf-8")
+
+    code = rename_count_to_n(repository, "--commit")
+
+    assert code == cli.EXIT_SUCCESS
+    assert committed_files(repository) == "order.py"
+    assert last_commit_message(repository).splitlines()[0] == (
+        ". r rename `Order.total.count` -> `Order.total.n`"
+    )
+    assert "Refactor-Tool: riktig-py" in last_commit_message(repository)
+    assert git(repository, "status", "--porcelain") == "M  other.py\n?? unrelated.txt\n"
+
+
+def test_commit_is_refused_when_an_edited_file_has_uncommitted_changes(
+    repository, capsys
+):
+    dirty = ORDER + "# dirty\n"
+    (repository / "order.py").write_text(dirty, encoding="utf-8", newline="")
+
+    code = rename_count_to_n(repository, "--commit")
+
+    assert code == cli.EXIT_REFUSED
+    assert "refused [uncommitted-changes]" in capsys.readouterr().err
+    assert (repository / "order.py").read_text(encoding="utf-8") == dirty
+    assert git(repository, "log", "--format=%s") == "first\n"
+
+
+def test_commit_is_refused_outside_a_git_repository(tmp_path, capsys):
+    (tmp_path / "order.py").write_text(ORDER, encoding="utf-8", newline="")
+
+    code = rename_count_to_n(tmp_path, "--commit")
+
+    assert code == cli.EXIT_REFUSED
+    assert "refused [not-a-git-repository]" in capsys.readouterr().err
+    assert (tmp_path / "order.py").read_text(encoding="utf-8") == ORDER
+
+
+def test_commit_is_refused_with_batch(repository, capsys):
+    (repository / "actions.jsonl").write_text("", encoding="utf-8")
+
+    code = cli.main(
+        ["batch", "--workspace", str(repository), "actions.jsonl", "--commit"]
+    )
+
+    assert code == cli.EXIT_REFUSED
+    assert "refused [commit-unsupported-for-batch]" in capsys.readouterr().err
+
+
+def test_a_failing_hook_leaves_the_edits_applied_and_warns(repository, capsys):
+    hook = repository / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\necho hook says no >&2\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+
+    code = rename_count_to_n(repository, "--commit", "--json")
+
+    result = json.loads(capsys.readouterr().out)
+    assert code == cli.EXIT_ERROR
+    assert result["status"] == "success"
+    assert [warning["code"] for warning in result["warnings"]] == ["commit-failed"]
+    assert "hook says no" in result["warnings"][0]["message"]
+    assert "count" not in (repository / "order.py").read_text(encoding="utf-8")
+    assert git(repository, "log", "--format=%s") == "first\n"
+
+
 def first_successful_case(refactoring_name: str) -> Path:
     directory = test_cases.CASES_ROOT / refactoring_name
     return next(

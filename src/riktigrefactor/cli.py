@@ -9,7 +9,7 @@ from dataclasses import replace
 from importlib import resources
 from pathlib import Path
 
-from riktigrefactor import markers
+from riktigrefactor import git_commit, markers
 from riktigrefactor.batch import (
     BatchRequestError,
     BatchResult,
@@ -21,6 +21,9 @@ from riktigrefactor.commit_message import commit_message
 from riktigrefactor.diff import unified_diff
 from riktigrefactor.protocol import (
     Location,
+    Reason,
+    RefactoringWarning,
+    RefusalCodes,
     RefusalError,
     Refused,
     Result,
@@ -88,6 +91,11 @@ def build_argument_parser() -> argparse.ArgumentParser:
             action="store_true",
             help="print the generated commit message (it is in the JSON result as `commit`)",
         )
+        command.add_argument(
+            "--commit",
+            action="store_true",
+            help="apply the changes, then commit only the edited files with the generated commit message",
+        )
         add_experimental_argument(command)
 
     for refactoring in REFACTORINGS:
@@ -139,6 +147,11 @@ def build_argument_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="print the batch result as JSON instead of a diff",
     )
+    batch_command.add_argument(
+        "--commit",
+        action="store_true",
+        help="not supported: batch results cannot be committed yet",
+    )
     add_experimental_argument(batch_command)
     commands.add_parser("skill", help="print the instructions for AI agents (SKILL.md)")
     return parser
@@ -189,7 +202,7 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     )
     request = refactoring.request_from_arguments(location, arguments)
     result = refactoring.run(request, workspace)
-    if isinstance(result, Success) and arguments.commit_message:
+    if isinstance(result, Success) and (arguments.commit_message or arguments.commit):
         message = commit_message(refactoring.name, request, workspace, result)
         result = replace(result, commit=message)
     return original, workspace, result
@@ -221,6 +234,22 @@ def _describe_batch_refusals(result: BatchResult) -> str:
 
 
 def _main_batch(arguments: argparse.Namespace) -> int:
+    if arguments.commit:
+        refusal = Refused(
+            str(Path(arguments.workspace).resolve()),
+            (
+                Reason(
+                    RefusalCodes.COMMIT_UNSUPPORTED_FOR_BATCH,
+                    "--commit is not supported with batch.",
+                    suggestion="Apply the batch, then commit the changes yourself.",
+                ),
+            ),
+        )
+        if arguments.json:
+            print(json.dumps(to_json(refusal), indent=2, ensure_ascii=False))
+        else:
+            print(_describe_refusal(refusal), file=sys.stderr)
+        return EXIT_REFUSED
     try:
         workspace = Workspace.load(arguments.workspace)
         actions_text = Path(arguments.actions).read_text(encoding="utf-8")
@@ -340,9 +369,24 @@ def _main(arguments: argparse.Namespace) -> int:
     original_texts = {
         path: original.files[path].text for path in new_texts if path in original.files
     }
-    if arguments.apply:
+    if arguments.commit:
+        reason = git_commit.refusal_before_applying(workspace.root, sorted(new_texts))
+        if reason is not None:
+            _report_refusal(Refused(result.workspace_root, (reason,)), arguments.json)
+            return EXIT_REFUSED
+    exit_code = EXIT_SUCCESS
+    if arguments.apply or arguments.commit:
         if not _write(workspace, new_texts):
             return EXIT_ERROR
+        if arguments.commit:
+            try:
+                git_commit.commit_files(
+                    workspace.root, sorted(new_texts), result.commit.text
+                )
+            except git_commit.CommitFailedError as error:
+                warning = RefactoringWarning("commit-failed", str(error))
+                result = replace(result, warnings=(*result.warnings, warning))
+                exit_code = EXIT_ERROR
         if not arguments.json:
             print(f"applied changes to {len(new_texts)} file(s)")
     elif not arguments.json:
@@ -354,7 +398,7 @@ def _main(arguments: argparse.Namespace) -> int:
             print(result.commit.text, end="")
         for warning in result.warnings:
             print(f"warning [{warning.code}]: {warning.message}", file=sys.stderr)
-    return EXIT_SUCCESS
+    return exit_code
 
 
 def _report_refusal(result: Refused, as_json: bool) -> None:

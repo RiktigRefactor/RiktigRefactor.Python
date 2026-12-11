@@ -30,6 +30,9 @@ class RefusalCodes:
     SELECTION_PATTERN_MISMATCH = "selection-pattern-mismatch"
     INVALID_SELECTION_PATTERN = "invalid-selection-pattern"
     MODULE_MAY_HAVE_ANOTHER_NAME = "module-may-have-another-name"
+    NOT_A_GIT_REPOSITORY = "not-a-git-repository"
+    UNCOMMITTED_CHANGES = "uncommitted-changes"
+    COMMIT_UNSUPPORTED_FOR_BATCH = "commit-unsupported-for-batch"
 
 
 @dataclass(frozen=True, order=True)

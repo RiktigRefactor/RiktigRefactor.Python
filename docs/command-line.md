@@ -27,8 +27,13 @@ The markers are removed from the file when the changes are previewed or applied.
   With `--json`, the result has it as `commit`: `subject`, `body`, and `trailer`.
   Names in the subject are qualified by the classes and functions that hold them, such as `Order.total.count`, not by the module.
   The prefix cannot be turned off yet, and batch results have no message yet.
+- `--commit` implies `--apply`, then commits with that message, staging and committing only the files the refactoring edited.
+  Before it changes anything, it refuses with `not-a-git-repository`, or `uncommitted-changes` when a file it would edit has staged or unstaged changes (other files may have any state).
+  It never amends, pushes, or skips hooks.
+  When the commit fails, for example because a hook rejects it, the changes stay applied: the result is a success with the warning `commit-failed`, which holds git's output, and the exit code is 2.
+  `batch` refuses `--commit` with `commit-unsupported-for-batch`.
 
-The exit code is 0 on success, 1 when the refactoring is refused, and 2 on an error such as an unknown file, a file that does not parse, a file that cannot be written, or a failure of the tool itself.
+The exit code is 0 on success, 1 when the refactoring is refused, and 2 on an error such as an unknown file, a file that does not parse, a file that cannot be written, a commit that failed after `--commit` applied the changes, or a failure of the tool itself.
 `--apply` writes all the files or none: it opens every file it changes for writing before it writes any, and if a write fails, it puts back what it wrote and removes what it created.
 Each refusal has a code, listed in [refusal codes](../refusal-codes.md); see also [refusals and limitations](limitations.md).
 
