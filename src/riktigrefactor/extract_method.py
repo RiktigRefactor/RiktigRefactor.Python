@@ -321,9 +321,9 @@ class _MethodExtraction(Extraction):
                 f"{found.description}, which the tool does not analyze,",
                 found.location,
             )
-        for other, node in _reads_of_code_objects(self.workspace):
+        for other, node, spelling in _reads_of_code_objects(self.workspace):
             raise self.dynamic_access(
-                f"a read of __code__ in {other.path}, which can run a function with globals that lack the name,",
+                f"a read of {spelling} in {other.path}, which can run a function with globals that lack the name,",
                 other.location_of_node(node),
             )
         set_from_outside = why_global_may_be_set_from_outside(context, file, name)
@@ -655,14 +655,37 @@ class _MethodExtraction(Extraction):
             )
 
 
+_NAMES_GIVING_A_CODE_OBJECT = frozenset(
+    {
+        "__code__",
+        "gi_code",
+        "cr_code",
+        "ag_code",
+        "f_code",
+        "codeobj",
+        "_get_code_object",
+        "register_callback",
+    }
+)
+"""Of functions, generators, coroutines, async generators, frames, `dis.Bytecode`, and `dis`; `sys.monitoring` gives
+its callbacks code objects."""
+
+
 def _reads_of_code_objects(workspace: Workspace):
     """`types.FunctionType(f.__code__, other_globals)` runs the code of a function with globals that lack the new name."""
     for other in workspace.files.values():
         for node in ast.walk(other.tree):
-            if (isinstance(node, ast.Attribute) and node.attr == "__code__") or (
-                isinstance(node, ast.Constant) and node.value == "__code__"
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr in _NAMES_GIVING_A_CODE_OBJECT
             ):
-                yield other, node
+                yield other, node, node.attr
+            elif (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and node.value in _NAMES_GIVING_A_CODE_OBJECT
+            ):
+                yield other, node, node.value
 
 
 def _gets_a_module_outside_the_workspace(
