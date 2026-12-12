@@ -162,27 +162,34 @@ def find_dynamic_access(
             yield DynamicAccess.IMPORT_MODULE, description, location
         if not any(module_object_by_name_may_reach(context, name) for name in names):
             return
-        for function_name, occurrence in _module_importing_function_reads(context):
+        for description, occurrence, _ in module_objects_from_strings(context):
             file = context.file(occurrence.file)
             location = file.location_of_offsets(
                 occurrence.start_offset, occurrence.end_offset
             )
-            yield (
-                DynamicAccess.IMPORT_MODULE,
-                f"a use of {function_name} in {file.path}",
-                location,
-            )
-        for occurrence in context.bindings.occurrences:
-            if (
-                occurrence.role in _ROLES_THAT_GET_A_FUNCTION
-                and occurrence.source_name in _FUNCTIONS_MAKING_A_MODULE
-            ):
-                file = context.file(occurrence.file)
-                location = file.location_of_offsets(
-                    occurrence.start_offset, occurrence.end_offset
-                )
-                description = f"a use of {occurrence.source_name} in {file.path}, which can make a module from a file,"
-                yield DynamicAccess.IMPORT_MODULE, description, location
+            yield DynamicAccess.IMPORT_MODULE, description, location
+
+
+def module_objects_from_strings(
+    context: AnalyzedWorkspace,
+) -> Iterator[tuple[str, Occurrence, bool]]:
+    """Each use of a function that gives a module, or the globals of one, from a string or a file, with whether the
+    string is the name of the module (`importlib.import_module`, `__import__`) rather than a path.
+
+    The tool does not follow what such a function returns, so the code that gets it may list every name of the module
+    (`getattr(module, "__dict__")`, `module.__dir__()`, `help(module)`, the dict that `runpy.run_path` returns).
+    """
+    for function_name, occurrence in _module_importing_function_reads(context):
+        file = context.file(occurrence.file)
+        yield f"a use of {function_name} in {file.path}", occurrence, True
+    for occurrence in context.bindings.occurrences:
+        if (
+            occurrence.role in _ROLES_THAT_GET_A_FUNCTION
+            and occurrence.source_name in _FUNCTIONS_MAKING_A_MODULE
+        ):
+            file = context.file(occurrence.file)
+            description = f"a use of {occurrence.source_name} in {file.path}, which can make a module from a file,"
+            yield description, occurrence, False
 
 
 _ROLES_THAT_GET_A_FUNCTION = {

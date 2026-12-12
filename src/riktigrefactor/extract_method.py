@@ -11,11 +11,16 @@ import keyword
 import re
 import unicodedata
 
-from riktigrefactor.dynamic_access import find_dynamic_access
+from riktigrefactor.dynamic_access import (
+    AnalyzedWorkspace,
+    find_dynamic_access,
+    module_objects_from_strings,
+)
 from riktigrefactor.extract_iife import Extraction, Plan
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
     names_of_submodules,
+    names_the_file_may_be_imported_as,
 )
 from riktigrefactor.moved_code import moved_code_changed
 from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
@@ -49,6 +54,7 @@ from riktigrefactor.refactoring_descriptor import (
 from riktigrefactor.rename import names_in_expression, workspace_imports_main
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
+    Occurrence,
     OccurrenceRole,
     Scope,
     ScopeKind,
@@ -292,6 +298,19 @@ class _MethodExtraction(Extraction):
         ):
             if access is not DynamicAccess.STAR_IMPORT:
                 raise self.dynamic_access(description, location)
+        for description, occurrence, takes_a_module_name in module_objects_from_strings(
+            context
+        ):
+            if takes_a_module_name and _gets_a_module_outside_the_workspace(
+                context, occurrence
+            ):
+                continue
+            raise self.dynamic_access(
+                f"{description} gives a module whose names the tool does not follow, and so",
+                context.file(occurrence.file).location_of_offsets(
+                    occurrence.start_offset, occurrence.end_offset
+                ),
+            )
         for found in find_strings_naming_globals(context, [self.function_symbol]):
             raise self.dynamic_access(found.description, found.location)
         for other, node in _reads_of_code_objects(self.workspace):
@@ -636,6 +655,27 @@ def _reads_of_code_objects(workspace: Workspace):
                 isinstance(node, ast.Constant) and node.value == "__code__"
             ):
                 yield other, node
+
+
+def _gets_a_module_outside_the_workspace(
+    context: AnalyzedWorkspace, occurrence: Occurrence
+) -> bool:
+    """`__import__("os")`: an absolute module name whose top package is no module of the workspace gives no module of it."""
+    call = context.parents.of(context.file(occurrence.file), occurrence.node)
+    if not (
+        isinstance(call, ast.Call) and call.func is occurrence.node and call.args
+    ):
+        return False
+    argument = call.args[0]
+    if not (isinstance(argument, ast.Constant) and isinstance(argument.value, str)):
+        return False
+    top_package = argument.value.partition(".")[0]
+    names_of_the_workspace = {"__main__"} | {
+        name.partition(".")[0]
+        for file in context.workspace.files.values()
+        for name in (file.module_key, *names_the_file_may_be_imported_as(file))
+    }
+    return top_package.isidentifier() and top_package not in names_of_the_workspace
 
 
 def _position(node: ast.AST) -> tuple[int, int, int, int]:
