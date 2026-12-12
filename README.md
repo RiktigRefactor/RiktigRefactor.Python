@@ -239,6 +239,7 @@ See [the command line](docs/command-line.md) for the options and exit codes, [th
 
 Report a problem with riktig-py at <https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/new/choose>.
 `riktig-py report-issue` prints a draft issue with your version and environment filled in; it sends nothing, so you decide what to share.
+`riktig-py doctor --workspace .` checks that riktig-py can refactor in a project, and that an AI agent can find its skill; see [command line](docs/command-line.md#doctor).
 
 ## Building and testing
 
