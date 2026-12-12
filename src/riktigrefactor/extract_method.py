@@ -316,6 +316,11 @@ class _MethodExtraction(Extraction):
             )
         for found in find_strings_naming_globals(context, [self.function_symbol]):
             raise self.dynamic_access(found.description, found.location)
+        for other, node in _strings_importing_the_module(self.workspace, file):
+            raise self.dynamic_access(
+                f"the string in {other.path} that imports the module, which may be code that another Python runs,",
+                other.location_of_node(node),
+            )
         for found in code_that_is_not_analyzed(context):
             raise self.dynamic_access(
                 f"{found.description}, which the tool does not analyze,",
@@ -653,6 +658,25 @@ class _MethodExtraction(Extraction):
             raise moved_code_changed(
                 "the module is not the same as before once the call is read as the selection."
             )
+
+
+_IMPORT_WORDS = frozenset({"import", "__import__", "import_module"})
+_WORD = re.compile(r"\w+")
+
+
+def _strings_importing_the_module(workspace: Workspace, file: SourceFile):
+    """`python -c "import prices; print(dir(prices))"`, or the same code given to another Python on its input."""
+    names = {
+        part
+        for name in (file.module_key, *names_the_file_may_be_imported_as(file))
+        for part in name.split(".")
+    }
+    for other in workspace.files.values():
+        for node in ast.walk(other.tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                words = set(_WORD.findall(node.value))
+                if not words.isdisjoint(_IMPORT_WORDS) and not words.isdisjoint(names):
+                    yield other, node
 
 
 _NAMES_GIVING_A_CODE_OBJECT = frozenset(
