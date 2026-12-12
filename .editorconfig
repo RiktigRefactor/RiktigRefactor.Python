@@ -10,7 +10,7 @@ insert_final_newline = true
 [*.{cmd,bat}]
 end_of_line = crlf
 
-[{build-and-test,tidy-code}]
+[{build-and-test,run,tidy-code}]
 end_of_line = lf
 
 [*.{json,yml,yaml,toml}]
