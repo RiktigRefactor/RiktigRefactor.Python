@@ -1,0 +1,10 @@
+{
+  "refuse": "function-name-taken",
+  "options": {
+    "newName": "doubled"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.12 The global statement"
+  ]
+}
