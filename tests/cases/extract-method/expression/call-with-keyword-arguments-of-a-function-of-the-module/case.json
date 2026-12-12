@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "greeting"
+  },
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §8.7 Function definitions"
+  ],
+  "notes": "The keyword names a parameter of greet; it is not a variable of the enclosing function, so the new function captures nothing."
+}

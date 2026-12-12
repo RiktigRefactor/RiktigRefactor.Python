@@ -2697,8 +2697,11 @@ class Extraction:
         for occurrence in new_index.within(
             new_file.start_offset(generated), new_file.end_offset(generated)
         ):
-            if occurrence.node is generated:
-                continue
+            if (
+                occurrence.node is generated
+                or occurrence.role is OccurrenceRole.KEYWORD_ARGUMENT
+            ):
+                continue  # the keyword of a call names a parameter of the callee, and looks up no variable
             for symbol in [occurrence.symbol, *occurrence.alternatives]:
                 is_global_lookup = not symbol.scope and (
                     symbol.kind is not SymbolKind.BINDING
