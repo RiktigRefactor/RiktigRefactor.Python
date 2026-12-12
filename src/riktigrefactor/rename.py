@@ -1554,7 +1554,7 @@ def _refuse_strings_that_may_be_types(
                 continue
             if (file.path, file.start_offset(node)) in updated_spans:
                 continue
-            named = names & _names_in_expression(node.value)
+            named = names & names_in_expression(node.value)
             if named and _reaches_a_type_position(context, file, node, set()):
                 raise _refuse(
                     RenameRefusalCodes.STRING_NAMES_SYMBOL,
@@ -1564,7 +1564,7 @@ def _refuse_strings_that_may_be_types(
                 )
 
 
-def _names_in_expression(text: str) -> set[str]:
+def names_in_expression(text: str) -> set[str]:
     """The names that the text reads when it is evaluated as a Python expression; none when it is not one."""
     if not re.search(r"[^\W\d]", text) or len(text) > 2000:
         return set()
