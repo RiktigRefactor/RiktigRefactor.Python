@@ -130,7 +130,8 @@ The codes are in [refusal-codes.md](../refusal-codes.md). The selection is refus
 - the statements are directly in a class body, include a docstring, or contain `from m import *`;
 - an expression is in a class body whose namespace could hold names the analysis cannot see: the class has a keyword (such as `metaclass=`) or a base that is not a builtin class or a plain class of the same file, the class body uses `locals`, `vars`, `eval`, `exec`, or `dir`, or the expression reads a name that Python itself puts there, such as `__qualname__`, `__module__`, `__doc__`, or `__firstlineno__`;
 - statements in an `except*` clause have a bare `raise`: Python puts a re-raised exception back in its group only when its traceback is the same, and the generated function adds an entry;
-- the position cannot hold a lambda: inside an f-string, a match pattern, an annotation, a definition with type parameters, or as the callee of a call with keyword arguments.
+- the position cannot hold a lambda: inside an f-string, a match pattern, an annotation, a definition with type parameters, or as the callee of a call with keyword arguments;
+- the expression is part of a larger expression made only of literals, such as the `1000` of `(1000, 2)` or of `-1000`, which CPython computes once and shares, where a call would make a new object each time.
 
 ## Command
 

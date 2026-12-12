@@ -25,6 +25,7 @@ from riktigrefactor.dynamic_access import (
     use_of_frame_locals_reached_from,
     uses_of_callers_scope,
 )
+from riktigrefactor.extract_constant import python_may_fold
 from riktigrefactor.extract_iife_allow_list import (
     unsupported_position_around,
     unsupported_syntax_in,
@@ -979,6 +980,7 @@ class Extraction:
         self.check_not_a_target()
         self.check_callee_with_keywords()
         self.check_tuple_is_a_value()
+        self.check_not_part_of_folded_literals()
         self.scan_structure()
         self.check_nothing_sees_the_locals_of_its_caller()
         self.collect_ancestors()
@@ -1042,6 +1044,18 @@ class Extraction:
             raise self.refuse(
                 Codes.UNSUPPORTED_POSITION,
                 "The selection is the slices of a subscript, not a value.",
+            )
+
+    def check_not_part_of_folded_literals(self) -> None:
+        """CPython computes `(1000, 2)` or `-1000` once and shares the object; with a call in it, each run makes a new one."""
+        if self.is_statements:
+            return
+        parent = self.parents.get(id(self.selection.expression))
+        if parent is not None and python_may_fold(parent):
+            raise self.refuse(
+                Codes.UNSUPPORTED_POSITION,
+                "The selection is part of an expression made only of literals, which Python may compute once when it "
+                "compiles, so that every run gives the same object.",
             )
 
     def check_not_a_target(self) -> None:

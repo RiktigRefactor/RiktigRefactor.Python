@@ -1,0 +1,12 @@
+{
+  "refuse": "unsupported-position",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.5.3 Tuple displays",
+    "Python §6.2.3.1 Literals and object identity"
+  ],
+  "notes": "CPython computes a tuple of literals once, when it compiles the module, so both functions return the same tuple; with a call in it, each call would build a new one."
+}
