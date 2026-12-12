@@ -16,7 +16,7 @@ def refusal_before_applying(
     workspace_root: Path, files_to_edit: Sequence[str]
 ) -> Reason | None:
     """Why the refactoring must not be applied and committed, or None. `files_to_edit` are relative to the workspace."""
-    repository_root = _repository_root(workspace_root)
+    repository_root = git_repository_root(workspace_root)
     if repository_root is None:
         return Reason(
             RefusalCodes.NOT_A_GIT_REPOSITORY,
@@ -43,7 +43,7 @@ def commit_files(
     workspace_root: Path, edited_files: Sequence[str], message: str
 ) -> None:
     """Raises `CommitFailedError`. Never amends, pushes, or skips hooks."""
-    repository_root = _repository_root(workspace_root)
+    repository_root = git_repository_root(workspace_root)
     assert repository_root is not None
     paths = _paths_in(repository_root, workspace_root, edited_files)
     for command in (
@@ -55,7 +55,7 @@ def commit_files(
             raise CommitFailedError(f"{done.stdout}{done.stderr}".strip())
 
 
-def _repository_root(workspace_root: Path) -> Path | None:
+def git_repository_root(workspace_root: Path) -> Path | None:
     try:
         done = _git(workspace_root, "rev-parse", "--show-toplevel")
     except (FileNotFoundError, NotADirectoryError):
