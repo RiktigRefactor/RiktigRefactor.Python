@@ -307,7 +307,7 @@ def _check_position(
     parent = parents.get(id(node))
     if isinstance(parent, ast.Expr):
         raise refuse("a whole expression statement, such as a docstring")
-    if isinstance(parent, _NODES_PYTHON_MAY_FOLD) and _is_made_only_of_literals(parent):
+    if parent is not None and python_may_fold(parent):
         raise refuse(
             "part of a larger expression made only of literals, which Python may compute once when it compiles"
         )
@@ -335,6 +335,13 @@ def _check_position(
                     "evaluated in a class body, where a name is looked up in the class namespace first"
                 )
         child, parent = parent, parents.get(id(parent))
+
+
+def python_may_fold(expression: ast.AST) -> bool:
+    """Whether CPython may compute the expression once, when it compiles, and share the value between functions."""
+    return isinstance(expression, _NODES_PYTHON_MAY_FOLD) and _is_made_only_of_literals(
+        expression
+    )
 
 
 def _is_made_only_of_literals(expression: ast.AST) -> bool:
