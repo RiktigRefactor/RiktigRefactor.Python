@@ -6,6 +6,10 @@
 
 ## Remaining work
 
+- Performance benchmark (`perf/`): add the 10k and 100k projects.
+  Rename refuses every module-level name that more than one file uses, in every project tried: `from m import *` and `.f_locals` (ApprovalTests.Python), a class body that looks the name up when the metaclass is not known (pygments, pytest), `runtime-protocol-name` where the workspace uses pytest (ApprovalTests.Python, pytest), and the builtin check (toolz, pytest).
+  Only locals and per-module `setup` functions succeed, and they touch one file.
+  Candidates for 10k and 100k are boltons (14,855 lines in `boltons/`) and sphinx (74,609 lines in `sphinx/`, about 33 s per rename); each needs a symbol that Rename accepts.
 - Refusals that are not needed, found by an adversarial pass:
   - Extract Non-capturing Lambda / IIFE reports `internal-verification-failed` for a keyword argument of a local function, for two lambdas with equal parameters on one line, and for a package passed as a parameter, where `pkg.name` no longer resolves.
   - Extract Non-capturing Lambda / IIFE refuses statements at module level that assign `__version__` or `__author__`, as it does for every dunder name, and names that a class body with a third-party base class reads.

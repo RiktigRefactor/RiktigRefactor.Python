@@ -1,0 +1,16 @@
+{
+  "language": "python",
+  "toolName": "riktig-py",
+  "repository": "RiktigRefactor/RiktigRefactor.Python",
+  "extensions": [".py"],
+  "runs": 5,
+  "projects": [
+    {
+      "id": "1-line",
+      "name": "One line of Python",
+      "files": { "a.py": "counter = 1\n" },
+      "workspace": ".",
+      "rename": { "description": "counter", "file": "a.py", "line": 1, "column": 1, "newName": "total" }
+    }
+  ]
+}

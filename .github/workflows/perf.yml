@@ -1,0 +1,44 @@
+name: Performance
+
+# Times Rename on projects of three sizes and commits perf/results.json; see perf/README.md in the Spec repo.
+# The Spec repo's Performance table workflow collects the results.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '11 2 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  perf:
+    # ubuntu-latest, not ubuntu-slim: the largest project takes longer than the 15 minutes that ubuntu-slim allows.
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: RiktigRefactor/RiktigRefactor.Spec
+          path: spec
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - run: ./perf/run
+        env:
+          RIKTIG_SPEC: ${{ github.workspace }}/spec
+      - uses: actions/upload-artifact@v7
+        with:
+          name: perf-results
+          path: perf/results.json
+      - name: Commit the results
+        run: |
+          if git diff --quiet -- perf/results.json; then
+            echo "The results did not change."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add perf/results.json
+          git commit -m ". a Update the performance results"
+          git push

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Builds the tool and times Rename on the projects in perf/config.json; see perf/README.md in the Spec repo.
+# RIKTIG_SPEC is the path of a RiktigRefactor.Spec checkout.
+# Extra arguments go to benchmark.py, such as --only 10k or --runs 1.
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+if [ -z "${RIKTIG_SPEC:-}" ]; then
+    echo "[error] Set RIKTIG_SPEC to the path of a RiktigRefactor.Spec checkout."
+    exit 2
+fi
+
+python3 -m venv .ignore/perf-venv
+.ignore/perf-venv/bin/python -m pip install --quiet .
+tool="$PWD/.ignore/perf-venv/bin/riktig-py"
+
+python3 "$RIKTIG_SPEC/perf/benchmark.py" --config perf/config.json --tool "$tool" --out perf/results.json "$@"
