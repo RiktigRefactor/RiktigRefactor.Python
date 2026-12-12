@@ -10,12 +10,12 @@ def test_the_app_can_start_and_prints_help():
     exit code 0
 
     usage: riktig-py [-h]
-                     {rename,move-to-module-level,inline-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue} ...
+                     {rename,move-to-module-level,inline-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue,doctor} ...
 
     Seriously safe refactorings for Python.
 
     positional arguments:
-      {rename,move-to-module-level,inline-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue}
+      {rename,move-to-module-level,inline-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue,doctor}
         rename              rename a symbol and its references
         move-to-module-level
                             move a nested function that captures nothing to module
@@ -71,6 +71,8 @@ def test_the_app_can_start_and_prints_help():
                             riktig-py skill; installs nothing itself
         report-issue        print a draft issue for a problem with riktig-py; it
                             sends nothing
+        doctor              report whether riktig-py can refactor in a workspace;
+                            it changes nothing
 
     options:
       -h, --help            show this help message and exit

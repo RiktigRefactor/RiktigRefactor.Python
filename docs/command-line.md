@@ -3,7 +3,7 @@
 Install it with `npm install -g riktig-py`; see [Install](../README.md#install) for how it finds a Python.
 To run it from a clone instead, run `./build-and-test` once, then use `.venv/bin/riktig-py` (`.venv/Scripts/riktig-py` on Windows) or `python -m riktigrefactor` in place of `riktig-py`.
 
-There is a command for each refactoring, plus `batch`, `skill`, `install`, and `report-issue`; `riktig-py --help` lists them, and each refactoring's page shows an example.
+There is a command for each refactoring, plus `batch`, `skill`, `install`, `report-issue`, and `doctor`; `riktig-py --help` lists them, and each refactoring's page shows an example.
 
 ```shell
 riktig-py rename --workspace . --file src/order.py --at 12:5 --new-name count
@@ -67,6 +67,14 @@ With a capturing group, one match is tried from each starting point, so a group 
 `riktig-py report-issue` prints a draft issue to stdout, with the version, operating system, and Python filled in.
 It sends nothing; file it with `gh issue create --repo RiktigRefactor/RiktigRefactor.Python --title ... --body-file ...` or at <https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/new/choose>.
 When riktig-py crashes, it ends its error output with how to run this command.
+
+## Doctor
+
+`riktig-py doctor [--workspace DIR] [--json]` reports whether riktig-py can refactor in a workspace, and changes nothing.
+It reports the tool, operating system, and Python; whether npm has a newer version (it waits for the registry, and reports an error instead of staying silent; it is skipped when `CI`, `NO_UPDATE_NOTIFIER`, or `RIKTIG_NO_UPDATE_CHECK` is set, or for a build from source); whether the workspace loads, and with which Python, or the refusal code a refactoring would get; each refactoring, with `[experimental]` marked; whether `git` is on the path and the workspace is in a repository, which `--commit` needs; and, under Claude Code (`CLAUDECODE=1`), whether `.claude/skills/riktig-py/SKILL.md` is in the current directory or a parent up to the git root, or in `CLAUDE_CONFIG_DIR` or `~/.claude`.
+Without `--workspace` it skips the workspace and git checks.
+It exits with 1 when the workspace does not load, and with 0 otherwise.
+See the specification's [Doctor](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/interfaces.md#doctor).
 
 ## Batch
 
