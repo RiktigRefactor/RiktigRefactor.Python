@@ -1,0 +1,9 @@
+{
+  "refuse": "function-name-taken",
+  "options": {
+    "newName": "doubled"
+  },
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ]
+}

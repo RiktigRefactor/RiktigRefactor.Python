@@ -1,0 +1,10 @@
+{
+  "refuse": "function-name-has-a-role",
+  "options": {
+    "newName": "__getattr__"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.2.1 Customizing module attribute access"
+  ]
+}

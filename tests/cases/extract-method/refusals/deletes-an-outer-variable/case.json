@@ -1,0 +1,10 @@
+{
+  "refuse": "deletes-outer-variable",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.5 The del statement"
+  ]
+}

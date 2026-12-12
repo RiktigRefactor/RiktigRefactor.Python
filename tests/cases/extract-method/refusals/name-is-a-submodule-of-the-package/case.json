@@ -1,0 +1,10 @@
+{
+  "refuse": "function-name-taken",
+  "options": {
+    "newName": "rates"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §5.4.2 Submodules"
+  ]
+}

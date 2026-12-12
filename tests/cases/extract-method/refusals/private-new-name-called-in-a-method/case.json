@@ -1,0 +1,10 @@
+{
+  "refuse": "private-name-in-class",
+  "options": {
+    "newName": "__total"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.1 Identifiers (Names)"
+  ]
+}

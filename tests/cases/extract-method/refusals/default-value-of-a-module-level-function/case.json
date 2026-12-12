@@ -1,0 +1,10 @@
+{
+  "refuse": "no-enclosing-function",
+  "options": {
+    "newName": "default_rate"
+  },
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §4.2.2 Resolution of names"
+  ]
+}

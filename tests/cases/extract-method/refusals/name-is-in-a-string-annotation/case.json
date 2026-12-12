@@ -1,0 +1,11 @@
+{
+  "refuse": "function-name-taken",
+  "options": {
+    "newName": "Amount"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python feature: typing.get_type_hints"
+  ]
+}

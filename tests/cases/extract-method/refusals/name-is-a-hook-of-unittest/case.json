@@ -1,0 +1,9 @@
+{
+  "refuse": "function-name-has-a-role",
+  "options": {
+    "newName": "load_tests"
+  },
+  "spec": [
+    "Python feature: unittest load_tests protocol"
+  ]
+}

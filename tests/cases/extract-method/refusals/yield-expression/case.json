@@ -1,0 +1,10 @@
+{
+  "refuse": "yield-in-selection",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.8 Yield expressions"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "refuse": "enclosing-variable-could-change",
+  "options": {
+    "newName": "extracted"
+  },
+  "spec": [
+    "Python §6.2.9 Yield expressions"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "refuse": "unsupported-position",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.3 Literals"
+  ]
+}
