@@ -209,6 +209,9 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     ),
     "inline-function": lambda n: f"inline function `{n.symbol()}`",
     "extract-iife": lambda n: f"extract iife{n.in_enclosing()}",
+    "extract-method": lambda n: (
+        f"extract method `{n.request.new_name}` from `{n.enclosing()}`"
+    ),
     "extract-generator": lambda n: f"extract generator{n.in_enclosing()}",
     "extract-constant": lambda n: f"extract constant `{n.request.name}`",
     "extract-variable": lambda n: (

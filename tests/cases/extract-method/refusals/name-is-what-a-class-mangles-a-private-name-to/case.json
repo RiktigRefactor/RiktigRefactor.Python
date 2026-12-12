@@ -1,0 +1,10 @@
+{
+  "refuse": "function-name-taken",
+  "options": {
+    "newName": "_Shop__doubled"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.1 Identifiers (Names)"
+  ]
+}

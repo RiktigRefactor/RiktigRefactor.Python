@@ -22,6 +22,7 @@ from naive import (
     naive_extract_constant,
     naive_extract_generator,
     naive_extract_iife,
+    naive_extract_method,
     naive_extract_object_from_arguments,
     naive_extract_variable,
     naive_inline_function,
@@ -62,6 +63,7 @@ class RefactoringUnderTest:
 NAIVE_IMPLEMENTATIONS: dict[str, Callable[[Workspace, Any], dict[str, str]]] = {
     "rename": naive_rename,
     "extract-iife": naive_extract_iife,
+    "extract-method": naive_extract_method,
     "extract-generator": naive_extract_generator,
     "extract-object-from-arguments": naive_extract_object_from_arguments,
     "extract-variable": naive_extract_variable,

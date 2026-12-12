@@ -1,0 +1,10 @@
+{
+  "refuse": "walrus-crosses-boundary",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.12 Assignment expressions"
+  ]
+}

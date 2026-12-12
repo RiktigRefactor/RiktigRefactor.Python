@@ -30,6 +30,7 @@ from riktigrefactor.semantics import (
 from riktigrefactor.source_statements import (
     lines_of_statement,
     newline_of,
+    start_including_comments_above,
     statement_fills_its_lines,
     statement_start,
     string_continuation_lines,
@@ -83,10 +84,10 @@ def move_to_module_level(
     outermost = function
     while not isinstance(context.parents.of(file, outermost), ast.Module):
         outermost = context.parents.of(file, outermost)
-    insert_at = _start_including_comments_above(file, outermost)
+    insert_at = start_including_comments_above(file, outermost)
     newline = newline_of(file.text)
     start, end = lines_of_statement(file, function)
-    start = _start_including_comments_above(file, function)
+    start = start_including_comments_above(file, function)
     moved_text = _dedented_source(file, function, start, end)
     replacement = ""
     parent = context.parents.of(file, function)
@@ -284,21 +285,6 @@ def _check_module_name_is_free(
             use.file == file.path or use.detail == file.module_key
         ):
             raise taken("a star import involves this module")
-
-
-def _start_including_comments_above(file: SourceFile, statement: ast.stmt) -> int:
-    """The start of the statement's first line, or of the comment lines above it that are indented as it is."""
-    start = statement_start(file, statement)
-    line = file.position_of_offset(start).line
-    indented_comment = file.text[file.line_start_offset(line) : start] + "#"
-    while line > 1:
-        previous = file.text[
-            file.line_start_offset(line - 1) : file.line_start_offset(line)
-        ]
-        if not previous.startswith(indented_comment):
-            break
-        line -= 1
-    return file.line_start_offset(line)
 
 
 def _end_including_blank_lines_after(file: SourceFile, start: int, end: int) -> int:

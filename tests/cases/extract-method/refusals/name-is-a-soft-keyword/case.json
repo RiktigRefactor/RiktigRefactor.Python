@@ -1,0 +1,9 @@
+{
+  "refuse": "invalid-function-name",
+  "options": {
+    "newName": "match"
+  },
+  "spec": [
+    "Python §2.3.2 Soft Keywords"
+  ]
+}

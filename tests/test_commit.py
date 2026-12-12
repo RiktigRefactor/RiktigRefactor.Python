@@ -199,6 +199,7 @@ def test_every_refactoring_has_a_subject(tmp_path):
     . r extract object `QuoteLine` from arguments of `quote`
     . r inline function `pair`
     . r extract iife in `fetch_total`
+    . r extract method `extracted` from `fetch_total`
     . r extract generator in `numbers`
     . r extract constant `TIE_NAMES`
     . r extract variable `count` in `describe`

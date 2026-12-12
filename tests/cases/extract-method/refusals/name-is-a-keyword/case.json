@@ -1,0 +1,9 @@
+{
+  "refuse": "invalid-function-name",
+  "options": {
+    "newName": "class"
+  },
+  "spec": [
+    "Python §2.3.1 Keywords"
+  ]
+}
