@@ -97,6 +97,34 @@ def find_code_in_strings_naming(
             )
 
 
+def code_that_is_not_analyzed(context: AnalyzedWorkspace) -> Iterator[NameInText]:
+    """Code that can do anything, such as list the names of a module, out of sight of the analysis.
+
+    It is code in strings that a library runs, every doctest (`python -m doctest` and `pytest --doctest-modules` run
+    them where no file imports doctest), and scripts without a suffix.
+    """
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and ">>>" in node.value
+            ):
+                yield NameInText(
+                    f"the doctest in a string in {file.path}",
+                    file.location_of_node(node),
+                )
+        for node in _strings_run_as_code(context, file):
+            yield NameInText(
+                f"the code in a string in {file.path}", file.location_of_node(node)
+            )
+    for path in context.workspace.scripts:
+        yield NameInText(
+            f"the script {path}, which is not a .py file,",
+            Location(path, Position(1, 1), Position(1, 1)),
+        )
+
+
 def texts_reaching_function(
     context: AnalyzedWorkspace,
     file: SourceFile,

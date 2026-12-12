@@ -1,9 +1,7 @@
 def price(amount):
     total = amount * 2
     # [
-    """>>> price(1)
-    3
-    """
+    """Adds the fee: the new function would have this docstring."""
     total += 1
     # ]
     return total

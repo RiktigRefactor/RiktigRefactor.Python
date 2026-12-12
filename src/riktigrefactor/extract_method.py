@@ -24,7 +24,10 @@ from riktigrefactor.module_import_effects import (
 )
 from riktigrefactor.moved_code import moved_code_changed
 from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
-from riktigrefactor.names_in_strings import find_strings_naming_globals
+from riktigrefactor.names_in_strings import (
+    code_that_is_not_analyzed,
+    find_strings_naming_globals,
+)
 from riktigrefactor.names_of_test_frameworks import (
     module_name_role,
     pytest_name_role,
@@ -313,6 +316,11 @@ class _MethodExtraction(Extraction):
             )
         for found in find_strings_naming_globals(context, [self.function_symbol]):
             raise self.dynamic_access(found.description, found.location)
+        for found in code_that_is_not_analyzed(context):
+            raise self.dynamic_access(
+                f"{found.description}, which the tool does not analyze,",
+                found.location,
+            )
         for other, node in _reads_of_code_objects(self.workspace):
             raise self.dynamic_access(
                 f"a read of __code__ in {other.path}, which can run a function with globals that lack the name,",
