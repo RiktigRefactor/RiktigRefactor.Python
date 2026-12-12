@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 import threading
 from collections.abc import Callable, Mapping, Sequence
@@ -9,7 +10,7 @@ from dataclasses import replace
 from importlib import resources
 from pathlib import Path
 
-from riktigrefactor import git_commit, markers, report_issue
+from riktigrefactor import doctor, git_commit, markers, newer_version, report_issue
 from riktigrefactor.batch import (
     BatchRequestError,
     BatchResult,
@@ -163,6 +164,19 @@ def build_argument_parser() -> argparse.ArgumentParser:
     commands.add_parser(
         "report-issue",
         help="print a draft issue for a problem with riktig-py; it sends nothing",
+    )
+    doctor_command = commands.add_parser(
+        "doctor",
+        help="report whether riktig-py can refactor in a workspace; it changes nothing",
+    )
+    doctor_command.add_argument(
+        "--workspace",
+        help="the project root directory to check; without it, the workspace and git checks are skipped",
+    )
+    doctor_command.add_argument(
+        "--json",
+        action="store_true",
+        help="print the report as JSON",
     )
     return parser
 
@@ -356,6 +370,17 @@ def _main(arguments: argparse.Namespace) -> int:
     if arguments.command == "report-issue":
         sys.stdout.write(report_issue.current_draft_issue())
         return EXIT_SUCCESS
+    if arguments.command == "doctor":
+        report = doctor.build_report(
+            arguments.workspace,
+            os.environ,
+            Path.cwd(),
+            Path.home(),
+            newer_version.fetch_dist_tags,
+            doctor.python_interpreter(),
+        )
+        sys.stdout.write(doctor.render(report, arguments.json))
+        return doctor.exit_code_for(report)
     if arguments.command == "skill":
         sys.stdout.write(
             resources.files("riktigrefactor")
