@@ -862,7 +862,7 @@ class _Flow:
 
 
 @dataclass
-class _Plan:
+class Plan:
     parameters: list[Symbol] = field(default_factory=list)
     returned: list[Symbol] = field(default_factory=list)
 
@@ -974,13 +974,7 @@ class Extraction:
                     "Type parameter and annotation scopes are not supported.",
                 )
             enclosing = enclosing.parent
-        if self.is_statements and scope.kind is ScopeKind.CLASS:
-            raise self.refuse(
-                Codes.STATEMENTS_IN_CLASS_BODY,
-                "A function defined in a class body would become a method; select an expression instead.",
-            )
-        if scope.kind is ScopeKind.CLASS:
-            self.check_class_namespace()
+        self.check_kind_of_scope()
         self.check_docstring()
         self.check_not_a_target()
         self.check_callee_with_keywords()
@@ -990,11 +984,22 @@ class Extraction:
         self.collect_ancestors()
         self.collect_variables_to_keep()
         self.classify_occurrences()
-        plan = self.plan()
+        return self.rewrite(self.plan())
+
+    def rewrite(self, plan: Plan) -> Result:
         new_text, generated_offset, kind, name = self.generate(plan)
         return self.finish(new_text, generated_offset, kind, name, plan)
 
     # ---- structural preconditions ----
+
+    def check_kind_of_scope(self) -> None:
+        if self.is_statements and self.scope.kind is ScopeKind.CLASS:
+            raise self.refuse(
+                Codes.STATEMENTS_IN_CLASS_BODY,
+                "A function defined in a class body would become a method; select an expression instead.",
+            )
+        if self.scope.kind is ScopeKind.CLASS:
+            self.check_class_namespace()
 
     def check_docstring(self) -> None:
         if self.is_statements:
@@ -1848,7 +1853,7 @@ class Extraction:
                     return False
         return True
 
-    def plan(self) -> _Plan:
+    def plan(self) -> Plan:
         module_level = self.is_statements and self.scope.kind is ScopeKind.MODULE
         if module_level:
             self.check_module_variables(set(self.writes))
@@ -1879,7 +1884,7 @@ class Extraction:
                         f"A function created in the selection uses {occurrence.source_name}, which changes, so a copy could go stale.",
                     )
         self.check_closures_share_the_variables_of_all_iterations()
-        plan = _Plan()
+        plan = Plan()
         exposed: set[Symbol] = set()
         must_assign: frozenset[Symbol] = frozenset()
         if self.is_statements:
@@ -2518,7 +2523,7 @@ class Extraction:
             number += 1
         return f"_extracted{number}"
 
-    def generate(self, plan: _Plan) -> tuple[str, int, str, str]:
+    def generate(self, plan: Plan) -> tuple[str, int, str, str]:
         """Returns the new text, the offset of the generated function in it, its kind, and its name."""
         names = [self.spelling(symbol) for symbol in plan.parameters]
         arguments = ", ".join(names)
@@ -2542,38 +2547,9 @@ class Extraction:
                 call = f"({call})"
                 offset = 2
             return call, offset, "lambda", "lambda"
-        if self.text.startswith("elif", self.start) and isinstance(
-            self.selection.statements[0], ast.If
-        ):
-            raise self.refuse(
-                RefusalCodes.INVALID_SELECTION,
-                "An elif clause is part of the if statement before it.",
-            )
+        prefix = self.indentation_of_whole_statements()
         name = self.unused_name()
-        last = self.selection.statements[-1]
         first_line = self.file.position_of_offset(self.start).line
-        prefix = self.text[self.file.line_start_offset(first_line) : self.start]
-        if prefix.strip() != "":
-            raise self.refuse(
-                RefusalCodes.INVALID_SELECTION,
-                "The first selected statement does not start its line.",
-            )
-        last_end = self.file.end_offset(last)
-        last_line_end = self.file.line_text_end_offset(
-            self.file.position_of_offset(last_end).line
-        )
-        rest = self.text[last_end:last_line_end]
-        if rest.strip() == "":
-            self.region_end = last_end
-        elif rest.lstrip().startswith("#"):
-            self.region_end = last_line_end
-            while self.text[self.region_end - 1] in " \t":
-                self.region_end -= 1
-        else:
-            raise self.refuse(
-                RefusalCodes.INVALID_SELECTION,
-                "Another statement follows the selection on its last line.",
-            )
         region = self.text[self.start : self.region_end]
         newline = "\r\n" if "\r\n" in self.text else "\n"
         continuation_lines = string_continuation_lines(self.text)
@@ -2601,27 +2577,59 @@ class Extraction:
         tail += f"{newline}{prefix}{call}"
         return header + "".join(pieces) + tail, 0, "def", name
 
+    def indentation_of_whole_statements(self) -> str:
+        """The indentation of the selected statements, which must fill their lines; sets where the replaced text ends,
+        which is after a comment on the last line.
+        """
+        if self.text.startswith("elif", self.start) and isinstance(
+            self.selection.statements[0], ast.If
+        ):
+            raise self.refuse(
+                RefusalCodes.INVALID_SELECTION,
+                "An elif clause is part of the if statement before it.",
+            )
+        last = self.selection.statements[-1]
+        first_line = self.file.position_of_offset(self.start).line
+        prefix = self.text[self.file.line_start_offset(first_line) : self.start]
+        if prefix.strip() != "":
+            raise self.refuse(
+                RefusalCodes.INVALID_SELECTION,
+                "The first selected statement does not start its line.",
+            )
+        last_end = self.file.end_offset(last)
+        last_line_end = self.file.line_text_end_offset(
+            self.file.position_of_offset(last_end).line
+        )
+        rest = self.text[last_end:last_line_end]
+        if rest.strip() == "":
+            self.region_end = last_end
+        elif rest.lstrip().startswith("#"):
+            self.region_end = last_line_end
+            while self.text[self.region_end - 1] in " \t":
+                self.region_end -= 1
+        else:
+            raise self.refuse(
+                RefusalCodes.INVALID_SELECTION,
+                "Another statement follows the selection on its last line.",
+            )
+        return prefix
+
     def call_of_generated_function(self, name: str, arguments: str) -> str:
         return f"{name}({arguments})"
 
     # ---- verification and result ----
 
     def finish(
-        self, new_text: str, generated_offset: int, kind: str, name: str, plan: _Plan
+        self, new_text: str, generated_offset: int, kind: str, name: str, plan: Plan
     ) -> Result:
         edit = self.workspace.edit(
             self.file.path, self.start, self.region_end, new_text
-        )
-        returned_imports = frozenset(
-            o.symbol
-            for o in self.index.within(self.start, self.end)
-            if o.role is OccurrenceRole.IMPORT_BINDING and o.symbol in plan.returned
         )
         new_workspace = verify_edits(
             self.workspace,
             [edit],
             edited_regions_are_rewritten=True,
-            returned_imports=returned_imports,
+            returned_imports=self.imports_returned_by(plan),
         )
         generated = self.verify_no_captures(
             new_workspace, self.start + generated_offset, kind, name, plan
@@ -2629,12 +2637,20 @@ class Extraction:
         self.verify_same_code(new_workspace, edit, generated, plan)
         return Success(self.workspace.root_text, (edit,))
 
+    def imports_returned_by(self, plan: Plan) -> frozenset[Symbol]:
+        """The names that an import in the selection binds and the generated function returns like a variable."""
+        return frozenset(
+            o.symbol
+            for o in self.index.within(self.start, self.end)
+            if o.role is OccurrenceRole.IMPORT_BINDING and o.symbol in plan.returned
+        )
+
     @staticmethod
     def _verification_failed(message: str) -> RefusalError:
         return RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, message)
 
     def verify_no_captures(
-        self, new_workspace: Workspace, offset: int, kind: str, name: str, plan: _Plan
+        self, new_workspace: Workspace, offset: int, kind: str, name: str, plan: Plan
     ) -> ast.Lambda | ast.FunctionDef:
         failed = self._verification_failed
         new_file = new_workspace.file(self.file.path)
@@ -2732,61 +2748,25 @@ class Extraction:
         new_workspace: Workspace,
         edit: TextEdit,
         generated: ast.Lambda | ast.FunctionDef,
-        plan: _Plan,
+        plan: Plan,
     ) -> None:
         """The generated function holds the selection's code, in order, and every other name is one that we wrote."""
         new_file = new_workspace.file(self.file.path)
         after = analyze_workspace(new_workspace)
         new_scope = after.modules[new_file.module_key].scope_of(generated)
         assert new_scope is not None
-        shifter = OffsetShifter(self.workspace.edit_spans([edit])[self.file.path])
-        mapped_outside = symbols_after_edits(self.bindings, {self.file.path: shifter})
-        became_local = {*plan.parameters, *self.writes}
 
         def inner(symbol: Symbol) -> Symbol:
-            return Symbol(
-                SymbolKind.BINDING, symbol.module, new_scope.path, symbol.name
-            )
+            return self.symbol_in_generated_function(new_scope, symbol)
 
-        def is_same(old: Symbol, new: Symbol) -> bool:
-            is_local_here = (
-                old.kind is SymbolKind.BINDING and old.module == self.file.module_key
-            )
-            if is_local_here and any(
-                self.inside(key.start_offset) for key in old.scope
-            ):
-                kinds_inside = [
-                    key.kind for key in old.scope if self.inside(key.start_offset)
-                ]
-                return (
-                    new.name == old.name
-                    and new.scope[: len(new_scope.path)] == new_scope.path
-                    and [key.kind for key in new.scope[len(new_scope.path) :]]
-                    == kinds_inside
-                )
-            is_scratch = (
-                is_local_here and bool(old.scope) and old.scope == self.scope.path
-            )
-            if (
-                old in became_local
-                or is_scratch
-                or (is_local_here and self.is_ephemeral_here(old))
-            ):
-                return new == inner(old)
-            return new == mapped_outside(old)
-
-        check = MovedCodeCheck(
-            self.bindings, after, self.file.path, self.file.path, is_same
-        )
+        check = self.moved_code_check(after, [edit], new_scope, plan)
         parents = parent_map(new_file.tree)
         generated_body = (
             generated.body
             if isinstance(generated, ast.FunctionDef)
             else [generated.body]
         )
-        old_roots: list[ast.AST] = list(self.selection.statements) or [
-            self.selection.expression
-        ]  # type: ignore[list-item]
+        old_roots = self.selected_roots()
         for old_root, new_root in zip(old_roots, generated_body, strict=False):
             check.compare(old_root, new_root)
         added = generated_body[len(old_roots) :]
@@ -2822,6 +2802,72 @@ class Extraction:
             check.accept_generated(
                 call.func, OccurrenceRole.READ, self.symbol_here(generated.name)
             )
+        self.verify_arguments_are_the_parameters(check, generated, call, plan, inner)
+        check.check_every_name_is_accounted_for(
+            [(self.start, self.start + len(edit.new_text))]
+        )
+
+    def selected_roots(self) -> list[ast.AST]:
+        return list(self.selection.statements) or [self.selection.expression]  # type: ignore[list-item]
+
+    @staticmethod
+    def symbol_in_generated_function(new_scope: Scope, symbol: Symbol) -> Symbol:
+        return Symbol(SymbolKind.BINDING, symbol.module, new_scope.path, symbol.name)
+
+    def moved_code_check(
+        self,
+        after: WorkspaceBindings,
+        edits: list[TextEdit],
+        new_scope: Scope,
+        plan: Plan,
+    ) -> MovedCodeCheck:
+        """Compares names of the selection with names of the generated function, whose scope is new_scope."""
+        shifter = OffsetShifter(self.workspace.edit_spans(edits)[self.file.path])
+        mapped_outside = symbols_after_edits(self.bindings, {self.file.path: shifter})
+        became_local = {*plan.parameters, *self.writes}
+
+        def inner(symbol: Symbol) -> Symbol:
+            return self.symbol_in_generated_function(new_scope, symbol)
+
+        def is_same(old: Symbol, new: Symbol) -> bool:
+            is_local_here = (
+                old.kind is SymbolKind.BINDING and old.module == self.file.module_key
+            )
+            if is_local_here and any(
+                self.inside(key.start_offset) for key in old.scope
+            ):
+                kinds_inside = [
+                    key.kind for key in old.scope if self.inside(key.start_offset)
+                ]
+                return (
+                    new.name == old.name
+                    and new.scope[: len(new_scope.path)] == new_scope.path
+                    and [key.kind for key in new.scope[len(new_scope.path) :]]
+                    == kinds_inside
+                )
+            is_scratch = (
+                is_local_here and bool(old.scope) and old.scope == self.scope.path
+            )
+            if (
+                old in became_local
+                or is_scratch
+                or (is_local_here and self.is_ephemeral_here(old))
+            ):
+                return new == inner(old)
+            return new == mapped_outside(old)
+
+        return MovedCodeCheck(
+            self.bindings, after, self.file.path, self.file.path, is_same
+        )
+
+    @staticmethod
+    def verify_arguments_are_the_parameters(
+        check: MovedCodeCheck,
+        generated: ast.Lambda | ast.FunctionDef,
+        call: ast.AST,
+        plan: Plan,
+        inner: Callable[[Symbol], Symbol],
+    ) -> None:
         generated_arguments = list(ast.iter_child_nodes(generated.args))
         if not isinstance(call, ast.Call) or call.keywords:
             raise moved_code_changed(
@@ -2838,9 +2884,6 @@ class Extraction:
         ):
             check.accept_generated(parameter, OccurrenceRole.PARAMETER, inner(symbol))
             check.accept_generated(argument, OccurrenceRole.READ, symbol)
-        check.check_every_name_is_accounted_for(
-            [(self.start, self.start + len(edit.new_text))]
-        )
 
     def is_ephemeral_here(self, symbol: Symbol) -> bool:
         return (
@@ -2858,7 +2901,7 @@ class Extraction:
         check: MovedCodeCheck,
         calling_statement: ast.stmt,
         added: list[ast.stmt],
-        plan: _Plan,
+        plan: Plan,
         inner: Callable[[Symbol], Symbol],
     ) -> ast.Call:
         """`a, b = _extracted1(...)` takes `return a, b`: the same names in the same order. Returns the call."""
