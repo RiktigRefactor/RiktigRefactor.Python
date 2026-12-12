@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "total_of"
+  },
+  "spec": [
+    "Python §2.4.1 String and Bytes literals",
+    "Python §8.7 Function definitions"
+  ],
+  "notes": "The last line of the string starts with #, but it is not a comment above the function, so the new function goes after the string."
+}
