@@ -6,10 +6,11 @@
 
 ## Remaining work
 
-- Performance benchmark (`perf/`): add the 10k and 100k projects.
-  Rename refuses every module-level name that more than one file uses, in every project tried: `from m import *` and `.f_locals` (ApprovalTests.Python), a class body that looks the name up when the metaclass is not known (pygments, pytest), `runtime-protocol-name` where the workspace uses pytest (ApprovalTests.Python, pytest), and the builtin check (toolz, pytest).
-  Only locals and per-module `setup` functions succeed, and they touch one file.
-  Candidates for 10k and 100k are boltons (14,855 lines in `boltons/`) and sphinx (74,609 lines in `sphinx/`, about 33 s per rename); each needs a symbol that Rename accepts.
+- Performance benchmark (`perf/`): add the 100k project.
+  Rename refuses a module-level name that many files use in every project of 15,000 lines or more that was tried, with up to 40 candidate names each (prompt_toolkit, pip, sqlfluff, LibCST, rich, black, jedi, scrapy, werkzeug, urllib3, click, starlette, isort and others).
+  The reasons: `dynamic-access-possible` for `from m import *`, `inspect.getmembers`, `exec` and `getattr` anywhere in the workspace, even when only a test uses it; `binding-would-change` for a class body that looks the name up when the metaclass is not known, and for the builtin check; `runtime-protocol-name` for pytest.
+  A workspace of one source directory avoids the tests, but then the absolute imports of the package no longer resolve, so only the file with the name is edited.
+  Pendulum (12,333 lines in `src/`) is the only project of 10,000 lines or more where a class used in several files passes; it is the 10k project.
 - Refusals that are not needed, found by an adversarial pass:
   - Extract Non-capturing Lambda / IIFE reports `internal-verification-failed` for a keyword argument of a local function, for two lambdas with equal parameters on one line, and for a package passed as a parameter, where `pkg.name` no longer resolves.
   - Extract Non-capturing Lambda / IIFE refuses statements at module level that assign `__version__` or `__author__`, as it does for every dunder name, and names that a class body with a third-party base class reads.
