@@ -62,6 +62,7 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Introduce guard clause](docs/introduce-guard-clause.md) | 🟡 |
 | [Extract generator](docs/extract-generator.md) | 🟡 |
 | [Move to module](docs/move-to-module.md) | 🟡 |
+| [Extract Method](docs/extract-method.md) | 🟡 |
 
 ✅ available · 🚧 in development · 🟡 experimental: may change behavior of your program · ❌ not yet
 
@@ -212,6 +213,11 @@ See [docs/replace-duplicate-function.md](docs/replace-duplicate-function.md).
 
 Moves a module-level function to another module that is already imported, and updates the imports of it.
 See [docs/move-to-module.md](docs/move-to-module.md).
+
+### Extract Method
+
+Moves a selected expression, or whole statements, into a new function of the module that captures nothing, and calls it in their place.
+See [docs/extract-method.md](docs/extract-method.md).
 
 ### Extract object from arguments
 

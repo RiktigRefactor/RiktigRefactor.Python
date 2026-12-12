@@ -234,6 +234,15 @@ This applies to every refactoring that checks for code using a module-level name
 
 - Only one `if` is restructured at a time, and an `if` without `else` only where it is the last statement of a function or loop body (possibly inside `with` blocks that are last there), or where `return`, `raise`, `break`, or `continue` follows it.
 
+## Extract Method
+
+- The limits of [Extract Non-capturing Lambda / IIFE](#extract-non-capturing-lambda--iife) hold, and so does what a program can observe about itself: the new frame, and so `warnings.warn(..., stacklevel=2)` and `logging` in the selection name another line or function.
+- The new function is always a function of the module, also for a selection in a method; the tool does not make methods, static methods, or nested functions, and does not extract from module level or a class body.
+- The name must be unused in the whole file, also as an attribute or a keyword of a call, which refuses names that would have been fine.
+- The module has a new name: code that lists the names of the module (`dir`, `inspect.getmembers`, `doctest`, `pydoc`) or reads a name computed at run time, as in `getattr(module, prefix + "tax")`, where the tool cannot see the module or the name, can see it, and so can code outside the workspace.
+- Code that reads the source or the code object of the enclosing function (`inspect.getsource`, `__code__`) sees the call.
+- The tool does not add the blank lines of a style guide around the new function.
+
 ## Extract generator
 
 - Statements inside a `try` or `with`, and async generators, are refused.
