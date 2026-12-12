@@ -27,9 +27,11 @@ def report_for(
     tmp_path,
     workspace=None,
     environment=None,
-    fetch_dist_tags=registry_with(latest=VERSION),
+    fetch_dist_tags=None,
     working_directory=None,
 ):
+    if fetch_dist_tags is None:
+        fetch_dist_tags = registry_with(latest=VERSION)
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
     return doctor.build_report(
@@ -52,7 +54,7 @@ def text_of(report, tmp_path):
 
 
 def make_git_repository(directory):
-    subprocess.run(["git", "init", "-q", str(directory)], check=True)
+    subprocess.run(["git", "init", "-q", str(directory)], check=True)  # noqa: S607
 
 
 @pytest.fixture
@@ -255,7 +257,10 @@ def test_a_skill_is_found_in_the_users_directory_or_the_configured_one(tmp_path)
     configured = install_skill(tmp_path / "configured")
     report = report_for(
         tmp_path,
-        environment={"CLAUDECODE": "1", "CLAUDE_CONFIG_DIR": str(tmp_path / "configured")},
+        environment={
+            "CLAUDECODE": "1",
+            "CLAUDE_CONFIG_DIR": str(tmp_path / "configured"),
+        },
     )
     assert [Path(path) for path in report["skill"]["found"]] == [configured]
 
