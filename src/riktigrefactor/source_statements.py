@@ -22,6 +22,21 @@ def statement_start(file: SourceFile, statement: ast.stmt) -> int:
     return start
 
 
+def start_including_comments_above(file: SourceFile, statement: ast.stmt) -> int:
+    """The start of the statement's first line, or of the comment lines above it that are indented as it is."""
+    start = statement_start(file, statement)
+    line = file.position_of_offset(start).line
+    indented_comment = file.text[file.line_start_offset(line) : start] + "#"
+    while line > 1:
+        previous = file.text[
+            file.line_start_offset(line - 1) : file.line_start_offset(line)
+        ]
+        if not previous.startswith(indented_comment):
+            break
+        line -= 1
+    return file.line_start_offset(line)
+
+
 def parent_map(tree: ast.AST) -> dict[int, ast.AST]:
     parents: dict[int, ast.AST] = {}
     for node in ast.walk(tree):
