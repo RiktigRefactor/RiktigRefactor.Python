@@ -41,4 +41,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add perf/results.json
           git commit -m ". a Update the performance results"
+          git pull --rebase
           git push
