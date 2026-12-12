@@ -1,0 +1,89 @@
+import os
+import subprocess
+import sys
+
+from inline_approval import verify_inline
+
+
+def test_the_app_can_start_and_prints_help():
+    """
+    exit code 0
+
+    usage: riktig-py [-h]
+                     {rename,move-to-module-level,inline-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue} ...
+
+    Seriously safe refactorings for Python.
+
+    positional arguments:
+      {rename,move-to-module-level,inline-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue}
+        rename              rename a symbol and its references
+        move-to-module-level
+                            move a nested function that captures nothing to module
+                            level [experimental]
+        inline-variable     replace a variable that is assigned once with its
+                            value [experimental]
+        convert-to-instance-method
+                            make a module-level function a method of the class
+                            whose self its calls pass [experimental]
+        remove-dead-assignment
+                            delete an assignment to a variable that is never read
+                            [experimental]
+        return-from-each-branch
+                            return the value from each branch instead of assigning
+                            a variable [experimental]
+        replace-parameter-with-value
+                            drop a parameter that every call passes the same
+                            literal, assigning it in the body [experimental]
+        unroll-loop         replace a small for loop over literal values with a
+                            copy of its body per value [experimental]
+        remove-unused-import
+                            delete an import of a name that nothing uses
+                            [experimental]
+        introduce-guard-clause
+                            un-nest an if by leaving early [experimental]
+        replace-duplicate-function
+                            call an identical function instead of the one at the
+                            cursor, and delete it [experimental]
+        move-to-module      move a module-level function to another module
+                            [experimental]
+        extract-object-from-arguments
+                            group parameters of a function into a new frozen
+                            dataclass [experimental]
+        inline-function     replace a call of a function with its body
+                            [experimental]
+        extract-iife        Extract Non-capturing Lambda / IIFE: wrap a selection
+                            in an immediately-invoked function
+        extract-generator   move statements that yield into a nested generator
+                            [experimental]
+        extract-constant    move a literal to a new module-level constant, and use
+                            its name in its place [experimental]
+        extract-variable    assign an expression to a new variable just before its
+                            statement [experimental]
+        make-method-static  make a method of a closed class a @staticmethod that
+                            takes its receiver as the first parameter
+                            [experimental]
+        move-static-member  move a @staticmethod or literal class attribute to
+                            another closed class
+        batch               run several refactorings together, from a JSON Lines
+                            file
+        skill               print the instructions for AI agents (SKILL.md)
+        install             print instructions for an AI agent to install a
+                            riktig-py skill; installs nothing itself
+        report-issue        print a draft issue for a problem with riktig-py; it
+                            sends nothing
+
+    options:
+      -h, --help            show this help message and exit
+
+    AI agents: run `riktig-py skill` before using this tool.
+    """
+    help_run = subprocess.run(
+        [sys.executable, "-m", "riktigrefactor", "--help"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env={**os.environ, "COLUMNS": "80"},
+    )
+    verify_inline(
+        f"exit code {help_run.returncode}\n\n{help_run.stdout}{help_run.stderr}"
+    )
