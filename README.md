@@ -30,6 +30,9 @@ The skill runs `riktig-py skill`, which prints the instructions for AI agents (`
 
 Every change to `main` is published as a prerelease; to try the latest, run `npm install -g riktig-py@next`.
 
+When npm has a newer version, `riktig-py` says so on stderr after it runs; it checks at most once a day.
+Set `RIKTIG_NO_UPDATE_CHECK=1` to turn that off.
+
 `riktig-py` runs with the first Python 3.13 or later it finds: `RIKTIG_PYTHON` if it is set, then the active virtual environment, then `py -3` on Windows, then `python3` and `python`.
 It parses your code with that Python, so use the version your project runs on.
 

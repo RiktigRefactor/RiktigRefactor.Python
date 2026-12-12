@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Runs riktig-py with a Python 3.13 or later found on this machine.
 "use strict";
-const { spawnSync } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const { startCheckingForNewerVersion } = require("./newer-version.js");
+const { version } = require("../package.json");
 
 const sourceDirectory = path.join(__dirname, "..", "src");
 const minimumPythonVersion = [3, 13];
@@ -53,7 +55,15 @@ function findPython() {
     return { tried };
 }
 
-function main(argumentsForTool) {
+function runTool(program, toolArguments) {
+    return new Promise((resolve) => {
+        const child = spawn(program, toolArguments, { stdio: "inherit" });
+        child.on("error", (error) => resolve({ error }));
+        child.on("close", (status) => resolve({ status }));
+    });
+}
+
+async function main(argumentsForTool) {
     if (argumentsForTool[0] === "skill") {
         process.stdout.write(fs.readFileSync(path.join(sourceDirectory, "riktigrefactor", "SKILL.md"), "utf8"));
         return 0;
@@ -70,11 +80,16 @@ function main(argumentsForTool) {
     const [program, ...programArguments] = python.command;
     const startTool =
         "import sys; sys.path.insert(0, sys.argv[1]); from riktigrefactor.cli import main; sys.exit(main(sys.argv[2:]))";
-    const result = spawnSync(
-        program,
-        [...programArguments, "-I", "-c", startTool, sourceDirectory, ...argumentsForTool],
-        { stdio: "inherit" },
-    );
+    const tellAboutNewerVersion = startCheckingForNewerVersion("riktig-py", version);
+    const result = await runTool(program, [
+        ...programArguments,
+        "-I",
+        "-c",
+        startTool,
+        sourceDirectory,
+        ...argumentsForTool,
+    ]);
+    tellAboutNewerVersion();
     if (result.error) {
         process.stderr.write(`riktig-py could not run ${program}: ${result.error.message}\n`);
         return exitError;
@@ -83,4 +98,6 @@ function main(argumentsForTool) {
     return result.status;
 }
 
-process.exitCode = main(process.argv.slice(2));
+main(process.argv.slice(2)).then((exitCode) => {
+    process.exitCode = exitCode;
+});

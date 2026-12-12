@@ -15,7 +15,7 @@ LAUNCHER = REPOSITORY / "npm" / "riktig-py.js"
 def run_launcher(arguments, python, cwd=REPOSITORY):
     node = shutil.which("node")
     assert node, "the npm launcher tests need Node.js on PATH"
-    environment = {**os.environ, "RIKTIG_PYTHON": python}
+    environment = {**os.environ, "RIKTIG_PYTHON": python, "RIKTIG_NO_UPDATE_CHECK": "1"}
     environment.pop("VIRTUAL_ENV", None)
     return subprocess.run(
         [node, str(LAUNCHER), *arguments],

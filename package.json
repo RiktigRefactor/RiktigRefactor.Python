@@ -13,6 +13,7 @@
   },
   "files": [
     "npm/riktig-py.js",
+    "npm/newer-version.js",
     "src/riktigrefactor/*.py",
     "src/riktigrefactor/SKILL.md"
   ],
