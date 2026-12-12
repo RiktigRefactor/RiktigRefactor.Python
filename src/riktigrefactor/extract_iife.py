@@ -2824,6 +2824,7 @@ class Extraction:
         """Compares names of the selection with names of the generated function, whose scope is new_scope."""
         shifter = OffsetShifter(self.workspace.edit_spans(edits)[self.file.path])
         mapped_outside = symbols_after_edits(self.bindings, {self.file.path: shifter})
+        self.symbol_after_edits = mapped_outside
         became_local = {*plan.parameters, *self.writes}
 
         def inner(symbol: Symbol) -> Symbol:
@@ -2860,8 +2861,8 @@ class Extraction:
             self.bindings, after, self.file.path, self.file.path, is_same
         )
 
-    @staticmethod
     def verify_arguments_are_the_parameters(
+        self,
         check: MovedCodeCheck,
         generated: ast.Lambda | ast.FunctionDef,
         call: ast.AST,
@@ -2883,7 +2884,9 @@ class Extraction:
             generated_arguments, call.args, plan.parameters, strict=True
         ):
             check.accept_generated(parameter, OccurrenceRole.PARAMETER, inner(symbol))
-            check.accept_generated(argument, OccurrenceRole.READ, symbol)
+            check.accept_generated(
+                argument, OccurrenceRole.READ, self.symbol_after_edits(symbol)
+            )
 
     def is_ephemeral_here(self, symbol: Symbol) -> bool:
         return (
@@ -2934,7 +2937,9 @@ class Extraction:
                 returned_names, names_in(target), plan.returned, strict=True
             ):
                 check.accept_generated(name, OccurrenceRole.READ, inner(symbol))
-                check.accept_generated(target_name, OccurrenceRole.WRITE, symbol)
+                check.accept_generated(
+                    target_name, OccurrenceRole.WRITE, self.symbol_after_edits(symbol)
+                )
         elif added or not isinstance(calling_statement, ast.Expr):
             raise moved_code_changed(
                 "the generated function has more statements than the selection."
