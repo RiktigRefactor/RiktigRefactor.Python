@@ -240,7 +240,7 @@ This applies to every refactoring that checks for code using a module-level name
 - The new function is always a function of the module, also for a selection in a method; the tool does not make methods, static methods, or nested functions, and does not extract from module level or a class body.
 - The name must be unused in the whole file, also as an attribute or a keyword of a call, which refuses names that would have been fine.
 - The module has a new name: code that lists the names of the module (`dir`, `inspect.getmembers`, `doctest`, `pydoc`) or reads a name computed at run time, as in `getattr(module, prefix + "tax")`, where the tool cannot see the module or the name, can see it, and so can code outside the workspace.
-- Code that reads the source or the code object of the enclosing function (`inspect.getsource`, `__code__`) sees the call.
+- Code that reads the source or the code object of the enclosing function (`inspect.getsource`, `dis`) sees the call; reading `__code__` in the workspace is refused, since the code could run with other globals.
 - The tool does not add the blank lines of a style guide around the new function.
 
 ## Extract generator

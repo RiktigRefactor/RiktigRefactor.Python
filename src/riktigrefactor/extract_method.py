@@ -294,6 +294,11 @@ class _MethodExtraction(Extraction):
                 raise self.dynamic_access(description, location)
         for found in find_strings_naming_globals(context, [self.function_symbol]):
             raise self.dynamic_access(found.description, found.location)
+        for other, node in _reads_of_code_objects(self.workspace):
+            raise self.dynamic_access(
+                f"a read of __code__ in {other.path}, which can run a function with globals that lack the name,",
+                other.location_of_node(node),
+            )
         set_from_outside = why_global_may_be_set_from_outside(context, file, name)
         if set_from_outside is not None:
             raise taken(*set_from_outside)
@@ -621,6 +626,16 @@ class _MethodExtraction(Extraction):
             raise moved_code_changed(
                 "the module is not the same as before once the call is read as the selection."
             )
+
+
+def _reads_of_code_objects(workspace: Workspace):
+    """`types.FunctionType(f.__code__, other_globals)` runs the code of a function with globals that lack the new name."""
+    for other in workspace.files.values():
+        for node in ast.walk(other.tree):
+            if (isinstance(node, ast.Attribute) and node.attr == "__code__") or (
+                isinstance(node, ast.Constant) and node.value == "__code__"
+            ):
+                yield other, node
 
 
 def _position(node: ast.AST) -> tuple[int, int, int, int]:
