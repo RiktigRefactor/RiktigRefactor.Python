@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "language": "python",
+  "refactoring": "rename",
+  "generatedAt": "2026-12-12T08:31:22Z",
+  "tool": {
+    "name": "riktig-py",
+    "repository": "RiktigRefactor/RiktigRefactor.Python",
+    "commit": "fe0fa85399dba00202de2652821e35322af4bb87",
+    "version": null
+  },
+  "environment": {
+    "os": "Linux 6.18.44-fc-v1607",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cores": 2,
+    "runner": "local",
+    "runUrl": null
+  },
+  "projects": [
+    {
+      "id": "1-line",
+      "name": "One line of Python",
+      "repository": null,
+      "commit": null,
+      "lines": 1,
+      "symbol": "counter",
+      "filesEdited": 1,
+      "status": "ok",
+      "runs": 5,
+      "seconds": [
+        0.107,
+        0.1,
+        0.098,
+        0.098,
+        0.103
+      ],
+      "medianSeconds": 0.1
+    }
+  ]
+}
