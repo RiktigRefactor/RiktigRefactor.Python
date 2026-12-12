@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from riktigrefactor.protocol import (
     CursorRequest,
     ExtractIifeRequest,
+    ExtractMethodRequest,
     ExtractVariableRequest,
     Location,
     RefusalCodes,
@@ -24,12 +25,15 @@ Span = tuple[int, int]
 def check_selection_pattern(
     request: RenameRequest
     | ExtractIifeRequest
+    | ExtractMethodRequest
     | ExtractVariableRequest
     | CursorRequest,
     workspace: Workspace,
 ) -> None:
     """Raises `RefusalError` unless the request has no pattern or the pattern describes the code at its location."""
-    if isinstance(request, (ExtractIifeRequest, ExtractVariableRequest)):
+    if isinstance(
+        request, (ExtractIifeRequest, ExtractMethodRequest, ExtractVariableRequest)
+    ):
         start_position, end_position = request.start, request.end
     else:
         start_position = end_position = request.position

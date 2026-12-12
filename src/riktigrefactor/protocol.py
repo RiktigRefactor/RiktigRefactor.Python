@@ -507,6 +507,25 @@ class ExtractGeneratorRequest(ExtractIifeRequest):
 
 
 @dataclass(frozen=True)
+class ExtractMethodRequest:
+    file: str
+    start: Position
+    end: Position
+    new_name: str
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        return {
+            "refactoring": "extract-method",
+            "workspace": workspace,
+            "location": Location(
+                self.file, self.start, self.end, self.selection_pattern
+            ).to_json(),
+            "options": {"newName": self.new_name},
+        }
+
+
+@dataclass(frozen=True)
 class ExtractConstantRequest:
     file: str
     start: Position

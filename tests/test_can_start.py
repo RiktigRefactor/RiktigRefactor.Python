@@ -10,12 +10,12 @@ def test_the_app_can_start_and_prints_help():
     exit code 0
 
     usage: riktig-py [-h]
-                     {rename,move-to-module-level,inline-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue} ...
+                     {rename,move-to-module-level,inline-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue} ...
 
     Seriously safe refactorings for Python.
 
     positional arguments:
-      {rename,move-to-module-level,inline-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue}
+      {rename,move-to-module-level,inline-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue}
         rename              rename a symbol and its references
         move-to-module-level
                             move a nested function that captures nothing to module
@@ -53,6 +53,8 @@ def test_the_app_can_start_and_prints_help():
                             [experimental]
         extract-iife        Extract Non-capturing Lambda / IIFE: wrap a selection
                             in an immediately-invoked function
+        extract-method      move a selection into a new function of the module,
+                            and call it in its place [experimental]
         extract-generator   move statements that yield into a nested generator
                             [experimental]
         extract-constant    move a literal to a new module-level constant, and use

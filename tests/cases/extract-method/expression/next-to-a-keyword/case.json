@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "greeting"
+  },
+  "spec": [
+    "Python §2.1.9 Whitespace between tokens",
+    "Python §8.7 Function definitions"
+  ]
+}

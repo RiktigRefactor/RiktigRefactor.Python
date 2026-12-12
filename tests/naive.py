@@ -12,11 +12,13 @@ import tokenize
 
 from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
+from riktigrefactor.extract_method import extract_method
 from riktigrefactor.protocol import (
     ConvertToInstanceMethodRequest,
     ExtractConstantRequest,
     ExtractGeneratorRequest,
     ExtractIifeRequest,
+    ExtractMethodRequest,
     ExtractObjectFromArgumentsRequest,
     ExtractVariableRequest,
     InlineFunctionRequest,
@@ -132,6 +134,67 @@ def naive_extract_iife(
     )
     replacement = f"def _extracted1({arguments}):\n{prefix}    {body}\n{prefix}_extracted1({arguments})"
     return {path: text[: selection.start] + replacement + text[selection.end :]}
+
+
+def naive_extract_method(
+    workspace: Workspace, request: ExtractMethodRequest
+) -> dict[str, str]:
+    """Moves the selection into a function after the module-level statement that holds it, checking nothing.
+
+    The function is passed every local of the enclosing function that the selection names. An expression is returned,
+    but the writes of statements are lost, and the function does not exist while that module-level statement runs.
+    """
+    selection = locate_selection(request, workspace)
+    file = selection.file
+    text = file.text
+    parents = selection.parents
+    enclosing: ast.AST | None = parents.get(id(selection.anchor))
+    while enclosing is not None and not isinstance(
+        enclosing, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.Module)
+    ):
+        enclosing = parents.get(id(enclosing))
+    assert enclosing is not None
+    local_names = {
+        n.id
+        for n in ast.walk(enclosing)
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+    }
+    local_names |= {n.arg for n in ast.walk(enclosing) if isinstance(n, ast.arg)}
+    roots = (
+        list(selection.statements) if selection.statements else [selection.expression]
+    )
+    parameters: list[str] = []
+    for root in roots:
+        for node in ast.walk(root):
+            if (
+                isinstance(node, ast.Name)
+                and node.id in local_names
+                and node.id not in parameters
+            ):
+                parameters.append(node.id)
+    arguments = ", ".join(parameters)
+    top: ast.AST = selection.anchor
+    while not isinstance(parents.get(id(top)), ast.Module):
+        top = parents[id(top)]
+    insert_at = file.end_offset(top)
+    selected = text[selection.start : selection.end]
+    if selection.expression is not None:
+        body = f"    return ({selected})"
+    else:
+        prefix = text[text.rfind("\n", 0, selection.start) + 1 : selection.start]
+        body = "\n".join(
+            "    " + line.removeprefix(prefix)
+            for line in (prefix + selected).split("\n")
+        )
+    definition = f"\n\ndef {request.new_name}({arguments}):\n{body}\n"
+    call = f"{request.new_name}({arguments})"
+    return {
+        file.path: text[: selection.start]
+        + call
+        + text[selection.end : insert_at]
+        + definition
+        + text[insert_at:]
+    }
 
 
 def naive_extract_variable(
@@ -657,6 +720,11 @@ def naive_batch(workspace: Workspace, actions: list[BatchAction]) -> dict[str, s
                 continue
         elif isinstance(request, ExtractIifeRequest):
             result = extract_iife(request, workspace)
+            if not isinstance(result, Success):
+                continue
+            edits = result.edits
+        elif isinstance(request, ExtractMethodRequest):
+            result = extract_method(request, workspace)
             if not isinstance(result, Success):
                 continue
             edits = result.edits

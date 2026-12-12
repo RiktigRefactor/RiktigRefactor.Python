@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "doubled"
+  },
+  "naiveShouldFail": false,
+  "spec": [
+    "Python §2.1.4 Encoding declarations",
+    "Python §8.7 Function definitions"
+  ]
+}
