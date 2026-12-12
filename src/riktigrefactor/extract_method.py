@@ -662,9 +662,7 @@ def _gets_a_module_outside_the_workspace(
 ) -> bool:
     """`__import__("os")`: an absolute module name whose top package is no module of the workspace gives no module of it."""
     call = context.parents.of(context.file(occurrence.file), occurrence.node)
-    if not (
-        isinstance(call, ast.Call) and call.func is occurrence.node and call.args
-    ):
+    if not (isinstance(call, ast.Call) and call.func is occurrence.node and call.args):
         return False
     argument = call.args[0]
     if not (isinstance(argument, ast.Constant) and isinstance(argument.value, str)):
