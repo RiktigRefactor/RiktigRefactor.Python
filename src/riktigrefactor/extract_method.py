@@ -371,6 +371,12 @@ class _MethodExtraction(Extraction):
                 "module object,",
                 other.location_of_node(node),
             )
+        for other, node in _strings_naming_the_module(self.workspace, file):
+            raise self.dynamic_access(
+                f"the string {node.value!r} in {other.path}, with which a library such as pydoc can import the module "
+                "and list its names,",
+                other.location_of_node(node),
+            )
         for other, node in _namespaces_of_scopes(self.workspace):
             raise self.dynamic_access(
                 f"{ast.unparse(node)} in {other.path}, whose values can be a module object that the tool does not "
@@ -1078,3 +1084,24 @@ def _names_used_as_values(text: str) -> set[str]:
         for node in ast.walk(tree)
         if isinstance(node, ast.Name) and id(node) not in attribute_bases
     }
+
+
+def _strings_naming_the_module(workspace: Workspace, file: SourceFile):
+    """`help("prices")`, `pydoc.resolve("prices")`, and `mock.patch.dict("prices.__dict__")` import the module, or a package
+    that holds it, by the name in the string, and can list its names. A string such as `"prices.price"`, which names
+    something that the module holds, does not count.
+    """
+    dotted_names = _names_with_their_packages(
+        {file.module_key, *names_the_file_may_be_imported_as(file)}
+    )
+    reaching_the_namespace = attributes_reaching_the_namespace()
+    for other in workspace.files.values():
+        for node in ast.walk(other.tree):
+            if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+                continue
+            text = node.value.strip().rstrip(":")
+            module, _, member = text.rpartition(".")
+            if text in dotted_names or (
+                module in dotted_names and member in reaching_the_namespace
+            ):
+                yield other, node
