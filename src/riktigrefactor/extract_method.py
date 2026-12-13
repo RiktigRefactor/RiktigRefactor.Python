@@ -351,6 +351,11 @@ class _MethodExtraction(Extraction):
                 "follow from there,",
                 other.location_of_node(node),
             )
+        for other, node in _reads_of_attributes_named_modules(self.workspace):
+            raise self.dynamic_access(
+                f"{ast.unparse(node)} in {other.path}, which can be sys.modules reached through another object,",
+                other.location_of_node(node),
+            )
 
     def dynamic_access(
         self, description: str, location: Location | None
@@ -830,4 +835,14 @@ def _namespaces_of_scopes(workspace: Workspace):
             if spelling in ("globals", "locals") or (
                 spelling == "vars" and id(node) not in calls_of_vars_with_an_object
             ):
+                yield other, node
+
+
+def _reads_of_attributes_named_modules(workspace: Workspace):
+    """`os.sys.modules`: the tool knows `sys.modules` by the import of sys, and another module, or any object, can hold
+    the sys module too.
+    """
+    for other in workspace.files.values():
+        for node in ast.walk(other.tree):
+            if isinstance(node, ast.Attribute) and node.attr == "modules":
                 yield other, node
