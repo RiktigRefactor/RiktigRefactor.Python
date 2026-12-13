@@ -242,6 +242,8 @@ This applies to every refactoring that checks for code using a module-level name
 - The module has a new name: code that lists the names of the module (`dir`, `inspect.getmembers`, `doctest`, `pydoc`) or reads a name computed at run time, as in `getattr(module, prefix + "tax")`, where the tool cannot see the module or the name, can see it, and so can code outside the workspace.
 - Code that reads the source or the code object of the enclosing function (`inspect.getsource`, `dis`) sees the call.
   Code objects are not refused: a function made from the code object of the enclosing function with other globals, as `types.FunctionType(f.__code__, {})` makes, fails where it calls the new function, and so does the code that `gi_code`, `cr_code`, `ag_code`, `f_code`, `dis.Bytecode(...).codeobj`, or a callback of `sys.monitoring` gives.
+- Code that the tool does not analyze is refused only where it spells the new name: a doctest, code in a string that a library runs, or a script without a suffix.
+  Another Python that the program starts (`sys.executable`, `python -c`, `uv run`), whose code may be built at run time, and files that are not Python source, such as a Makefile, `tox.ini`, or a workflow, are not searched, so code there that lists the names of the module sees the new function.
 - The tool does not add the blank lines of a style guide around the new function.
 
 ## Extract generator

@@ -7,5 +7,5 @@
   "spec": [
     "Python §4.2.2 Resolution of names"
   ],
-  "notes": "The program builds code that the tool cannot read as a string, and another Python runs it: vars(prices) there shows every name of the module."
+  "notes": "The script report is Python without a suffix, which the tool does not analyze, and it spells the new name."
 }

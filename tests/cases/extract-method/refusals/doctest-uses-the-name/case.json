@@ -7,5 +7,5 @@
   "spec": [
     "Python §4.2.2 Resolution of names"
   ],
-  "notes": "The script report is Python without a suffix; vars(prices) there shows every name of the module."
+  "notes": "python -m doctest runs the doctest of prices with the globals of the module, where doubled would be the new function; no file of the workspace imports doctest."
 }

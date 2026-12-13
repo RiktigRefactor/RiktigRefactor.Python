@@ -10,7 +10,6 @@ import ast
 import keyword
 import re
 import unicodedata
-from pathlib import Path
 
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -27,7 +26,7 @@ from riktigrefactor.module_import_effects import (
 from riktigrefactor.moved_code import moved_code_changed
 from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
 from riktigrefactor.names_in_strings import (
-    code_that_is_not_analyzed,
+    doctests_naming,
     find_strings_naming_globals,
 )
 from riktigrefactor.names_of_test_frameworks import (
@@ -68,7 +67,6 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
-from riktigrefactor.source_files import _DIRECTORIES_NEVER_READ, is_link
 from riktigrefactor.source_statements import (
     is_fully_parenthesized,
     lines_with_endings,
@@ -320,19 +318,7 @@ class _MethodExtraction(Extraction):
             )
         for found in find_strings_naming_globals(context, [self.function_symbol]):
             raise self.dynamic_access(found.description, found.location)
-        for other, node in _strings_importing_the_module(self.workspace, file):
-            raise self.dynamic_access(
-                f"the string in {other.path} that imports the module, which may be code that another Python runs,",
-                other.location_of_node(node),
-            )
-        for path in _files_that_are_not_source_importing_the_module(
-            self.workspace, file
-        ):
-            raise self.dynamic_access(
-                f"the text of {path} that imports the module, which may be code that another Python runs,",
-                Location(path, Position(1, 1), Position(1, 1)),
-            )
-        for found in code_that_is_not_analyzed(context):
+        for found in doctests_naming(context, {name}):
             raise self.dynamic_access(
                 f"{found.description}, which the tool does not analyze,",
                 found.location,
@@ -390,12 +376,6 @@ class _MethodExtraction(Extraction):
                 f"the string {node.value!r} in {other.path}, which getattr and its relatives can read as an attribute,",
                 other.location_of_node(node),
             )
-        for other, node in _starts_of_another_python(self.workspace):
-            raise self.dynamic_access(
-                f"another Python that {other.path} may start, with code that the tool does not see,",
-                other.location_of_node(node),
-            )
-
     def dynamic_access(
         self, description: str, location: Location | None
     ) -> RefusalError:
@@ -710,69 +690,12 @@ class _MethodExtraction(Extraction):
             )
 
 
-_IMPORT_WORDS = frozenset({"import", "__import__", "import_module"})
-_WORD = re.compile(r"\w+")
-
-
 def _names_of_the_module(file: SourceFile) -> set[str]:
     return {
         part
         for name in (file.module_key, *names_the_file_may_be_imported_as(file))
         for part in name.split(".")
     }
-
-
-def _may_import(text: str, names: set[str]) -> bool:
-    words = set(_WORD.findall(text))
-    return not words.isdisjoint(_IMPORT_WORDS) and not words.isdisjoint(names)
-
-
-def _strings_importing_the_module(workspace: Workspace, file: SourceFile):
-    """`python -c "import prices; print(dir(prices))"`, or the same code given to another Python on its input."""
-    names = _names_of_the_module(file)
-    for other in workspace.files.values():
-        for node in ast.walk(other.tree):
-            if (
-                isinstance(node, ast.Constant)
-                and isinstance(node.value, str)
-                and _may_import(node.value, names)
-            ):
-                yield other, node
-
-
-_LARGEST_TEXT_READ = 1_000_000
-_WORDS_OF_TOOLS_LISTING_A_MODULE = frozenset({"pydoc", "help", "inspect"})
-"""`python -m pydoc prices`, `help('prices')`, and `python -m inspect prices` import the module by its name."""
-
-
-def _files_that_are_not_source_importing_the_module(
-    workspace: Workspace, file: SourceFile
-):
-    """`python -c "import prices; ..."` in a Makefile, `tox.ini`, or a workflow, and `>>> import prices` in a text file
-    that `python -m doctest` runs: code there, which the tool does not analyze, can list the names of the module.
-    Hidden directories such as `.github` are read too.
-    """
-    names = _names_of_the_module(file)
-    analyzed = set(workspace.files) | set(workspace.scripts)
-    root = Path(workspace.root)
-    pending = [root] if root.is_dir() else []
-    while pending:
-        for entry in sorted(pending.pop().iterdir()):
-            if is_link(entry) or entry.name in _DIRECTORIES_NEVER_READ:
-                continue
-            if entry.is_dir():
-                if not (entry / "pyvenv.cfg").exists():
-                    pending.append(entry)
-                continue
-            path = entry.relative_to(root).as_posix()
-            if path in analyzed or entry.stat().st_size > _LARGEST_TEXT_READ:
-                continue
-            text = entry.read_bytes().decode("utf-8", errors="replace")
-            words = set(_WORD.findall(text))
-            if not words.isdisjoint(names) and not words.isdisjoint(
-                _IMPORT_WORDS | _WORDS_OF_TOOLS_LISTING_A_MODULE
-            ):
-                yield path
 
 
 def _gets_a_module_outside_the_workspace(
@@ -913,45 +836,6 @@ def _strings_naming_attributes_that_reach_a_module(workspace: Workspace):
                 and node.value in _ATTRIBUTES_REACHING_A_MODULE
             ):
                 yield other, node
-
-
-_ATTRIBUTES_NAMING_THE_PYTHON_PROGRAM = frozenset(
-    {"executable", "_base_executable", "orig_argv"}
-)
-_NAME_OF_A_PYTHON_PROGRAM = re.compile(
-    r"(?:(?:i?python|pythonw|pypy|pydoc)[\d.]*|py|uvx?|pipx|pdm|poetry|hatch|conda|pixi|rye)(?:\.exe)?",
-    re.IGNORECASE,
-)
-
-
-def _programs_that_the_command_runs(command: str) -> list[str]:
-    """The name of the program that a command starts, without its directory, and the next word after `env`."""
-    words = command.split()
-    names = [re.split(r"[/\\]", word)[-1] for word in words[:2]]
-    if names and names[0].lower() == "env":
-        return names[:2]
-    return names[:1]
-
-
-def _starts_of_another_python(workspace: Workspace):
-    """`subprocess.run([sys.executable], input=code)`: the code can be built at run time, or read from a file, so the tool
-    cannot tell whether it imports the module and lists its names. The program is `sys.executable`, or a string that starts
-    with the name or the path of a Python, or of a tool that runs one, such as `"python3"`, `"py -3"`, `"/usr/bin/env python3"`,
-    or `"uv"`.
-    """
-    for other in workspace.files.values():
-        for node in ast.walk(other.tree):
-            if (
-                isinstance(node, ast.Attribute)
-                and node.attr in _ATTRIBUTES_NAMING_THE_PYTHON_PROGRAM
-            ):
-                yield other, node
-            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if any(
-                    _NAME_OF_A_PYTHON_PROGRAM.fullmatch(program)
-                    for program in _programs_that_the_command_runs(node.value)
-                ):
-                    yield other, node
 
 
 def _names_with_their_packages(dotted_names: set[str]) -> set[str]:

@@ -1,4 +1,0 @@
-#!/usr/bin/env python3
-import prices
-
-print(*[name for name in vars(prices) if not name.startswith("__")])

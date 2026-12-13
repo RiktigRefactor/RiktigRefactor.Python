@@ -10,4 +10,5 @@ output = subprocess.run(
     check=True,
 ).stdout
 
-assert output.split() == ["price"]
+# A limitation: after the extraction, the list has the new function too.
+assert "price" in output.split()
