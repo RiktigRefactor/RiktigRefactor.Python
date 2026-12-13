@@ -740,6 +740,8 @@ def _strings_importing_the_module(workspace: Workspace, file: SourceFile):
 
 
 _LARGEST_TEXT_READ = 1_000_000
+_WORDS_OF_TOOLS_LISTING_A_MODULE = frozenset({"pydoc", "help", "inspect"})
+"""`python -m pydoc prices`, `help('prices')`, and `python -m inspect prices` import the module by its name."""
 
 
 def _files_that_are_not_source_importing_the_module(
@@ -765,7 +767,10 @@ def _files_that_are_not_source_importing_the_module(
             if path in analyzed or entry.stat().st_size > _LARGEST_TEXT_READ:
                 continue
             text = entry.read_bytes().decode("utf-8", errors="replace")
-            if _may_import(text, names):
+            words = set(_WORD.findall(text))
+            if not words.isdisjoint(names) and not words.isdisjoint(
+                _IMPORT_WORDS | _WORDS_OF_TOOLS_LISTING_A_MODULE
+            ):
                 yield path
 
 
@@ -950,7 +955,7 @@ _ATTRIBUTES_NAMING_THE_PYTHON_PROGRAM = frozenset(
     {"executable", "_base_executable", "orig_argv"}
 )
 _NAME_OF_A_PYTHON_PROGRAM = re.compile(
-    r"(?:(?:i?python|pythonw|pypy)[\d.]*|py|uvx?|pipx|pdm|poetry|hatch|conda|pixi|rye)(?:\.exe)?",
+    r"(?:(?:i?python|pythonw|pypy|pydoc)[\d.]*|py|uvx?|pipx|pdm|poetry|hatch|conda|pixi|rye)(?:\.exe)?",
     re.IGNORECASE,
 )
 
