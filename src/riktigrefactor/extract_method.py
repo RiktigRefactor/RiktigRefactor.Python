@@ -37,7 +37,6 @@ from riktigrefactor.protocol import (
     DynamicAccess,
     ExtractMethodRequest,
     Location,
-    Position,
     RefusalCodes,
     RefusalError,
     Result,
@@ -317,6 +316,7 @@ class _MethodExtraction(Extraction):
                     "an annotation or a type by name later",
                     file.location_of_node(node),
                 )
+
     def dynamic_access(
         self, description: str, location: Location | None
     ) -> RefusalError:
