@@ -363,6 +363,14 @@ class _MethodExtraction(Extraction):
                 f"the module object that {ast.unparse(node)} in {other.path} gives, which the tool does not follow,",
                 other.location_of_node(node),
             )
+        for other, node in _strings_that_may_evaluate_to_the_module(
+            self.workspace, file
+        ):
+            raise self.dynamic_access(
+                f"the string {node.value!r} in {other.path}, which typing.get_type_hints and the like evaluate to the "
+                "module object,",
+                other.location_of_node(node),
+            )
         for other, node in _namespaces_of_scopes(self.workspace):
             raise self.dynamic_access(
                 f"{ast.unparse(node)} in {other.path}, whose values can be a module object that the tool does not "
@@ -1005,3 +1013,53 @@ def _module_objects_used_as_values_through_packages(
                 )
             ):
                 yield other, node
+
+
+def _strings_that_may_evaluate_to_the_module(workspace: Workspace, file: SourceFile):
+    """`def describe(module: "prices")`: `typing.get_type_hints` evaluates the string in the globals of its file, where an
+    import binds the name to the module object. `"prices.Item"` gives only what the module holds.
+    """
+    names = _names_of_the_module(file)
+    for other in workspace.files.values():
+        bound = set()
+        for node in ast.walk(other.tree):
+            if isinstance(node, ast.Import):
+                bound |= {
+                    alias.asname or alias.name.partition(".")[0]
+                    for alias in node.names
+                    if not names.isdisjoint(alias.name.split("."))
+                }
+            elif isinstance(node, ast.ImportFrom):
+                bound |= {
+                    alias.asname or alias.name
+                    for alias in node.names
+                    if alias.name in names
+                    or not names.isdisjoint((node.module or "").split("."))
+                }
+        if not bound:
+            continue
+        for node in ast.walk(other.tree):
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and not bound.isdisjoint(_names_used_as_values(node.value))
+            ):
+                yield other, node
+
+
+def _names_used_as_values(text: str) -> set[str]:
+    """The names that the text reads as a Python expression, other than those it reads an attribute of."""
+    if not re.search(r"[^\W\d]", text) or len(text) > 2000:
+        return set()
+    try:
+        tree = ast.parse(text.strip(), mode="eval")
+    except (SyntaxError, ValueError):
+        return set()
+    attribute_bases = {
+        id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)
+    }
+    return {
+        node.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and id(node) not in attribute_bases
+    }

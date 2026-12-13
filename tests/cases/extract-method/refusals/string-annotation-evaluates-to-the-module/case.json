@@ -1,0 +1,11 @@
+{
+  "refuse": "dynamic-access-possible",
+  "options": {
+    "newName": "doubled"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.2 Annotation scopes"
+  ],
+  "notes": "typing.get_type_hints evaluates the string annotation \"prices\", which gives the module object, and vars() of it shows every name of the module."
+}
