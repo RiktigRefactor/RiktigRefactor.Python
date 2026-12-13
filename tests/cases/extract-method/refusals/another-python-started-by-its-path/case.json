@@ -1,0 +1,10 @@
+{
+  "refuse": "dynamic-access-possible",
+  "options": {
+    "newName": "doubled"
+  },
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "A command whose program is a path to a Python, or env with the name of one, starts another Python with code that the program can build at run time. The function is not called here, since the path differs between systems."
+}

@@ -950,14 +950,25 @@ _ATTRIBUTES_NAMING_THE_PYTHON_PROGRAM = frozenset(
     {"executable", "_base_executable", "orig_argv"}
 )
 _NAME_OF_A_PYTHON_PROGRAM = re.compile(
-    r"(?:python|pythonw|pypy)[\d.]*|py", re.IGNORECASE
+    r"(?:(?:i?python|pythonw|pypy)[\d.]*|py|uvx?|pipx|pdm|poetry|hatch|conda|pixi|rye)(?:\.exe)?",
+    re.IGNORECASE,
 )
+
+
+def _programs_that_the_command_runs(command: str) -> list[str]:
+    """The name of the program that a command starts, without its directory, and the next word after `env`."""
+    words = command.split()
+    names = [re.split(r"[/\\]", word)[-1] for word in words[:2]]
+    if names and names[0].lower() == "env":
+        return names[:2]
+    return names[:1]
 
 
 def _starts_of_another_python(workspace: Workspace):
     """`subprocess.run([sys.executable], input=code)`: the code can be built at run time, or read from a file, so the tool
-    cannot tell whether it imports the module and lists its names. The program is `sys.executable` or a string such as
-    `"python3"` or `"py -3"`.
+    cannot tell whether it imports the module and lists its names. The program is `sys.executable`, or a string that starts
+    with the name or the path of a Python, or of a tool that runs one, such as `"python3"`, `"py -3"`, `"/usr/bin/env python3"`,
+    or `"uv"`.
     """
     for other in workspace.files.values():
         for node in ast.walk(other.tree):
@@ -967,10 +978,9 @@ def _starts_of_another_python(workspace: Workspace):
             ):
                 yield other, node
             elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-                words = re.split(r"[\s/\\]+", node.value.strip())
                 if any(
-                    _NAME_OF_A_PYTHON_PROGRAM.fullmatch(word.removesuffix(".exe"))
-                    for word in words[:1]
+                    _NAME_OF_A_PYTHON_PROGRAM.fullmatch(program)
+                    for program in _programs_that_the_command_runs(node.value)
                 ):
                     yield other, node
 
