@@ -10,6 +10,7 @@ import ast
 import keyword
 import re
 import unicodedata
+from pathlib import Path
 
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -42,6 +43,7 @@ from riktigrefactor.protocol import (
     DynamicAccess,
     ExtractMethodRequest,
     Location,
+    Position,
     RefusalCodes,
     RefusalError,
     Result,
@@ -65,6 +67,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
+from riktigrefactor.source_files import _DIRECTORIES_NEVER_READ, is_link
 from riktigrefactor.source_statements import (
     is_fully_parenthesized,
     lines_with_endings,
@@ -320,6 +323,13 @@ class _MethodExtraction(Extraction):
             raise self.dynamic_access(
                 f"the string in {other.path} that imports the module, which may be code that another Python runs,",
                 other.location_of_node(node),
+            )
+        for path in _files_that_are_not_source_importing_the_module(
+            self.workspace, file
+        ):
+            raise self.dynamic_access(
+                f"the text of {path} that imports the module, which may be code that another Python runs,",
+                Location(path, Position(1, 1), Position(1, 1)),
             )
         for found in code_that_is_not_analyzed(context):
             raise self.dynamic_access(
@@ -687,19 +697,60 @@ _IMPORT_WORDS = frozenset({"import", "__import__", "import_module"})
 _WORD = re.compile(r"\w+")
 
 
-def _strings_importing_the_module(workspace: Workspace, file: SourceFile):
-    """`python -c "import prices; print(dir(prices))"`, or the same code given to another Python on its input."""
-    names = {
+def _names_of_the_module(file: SourceFile) -> set[str]:
+    return {
         part
         for name in (file.module_key, *names_the_file_may_be_imported_as(file))
         for part in name.split(".")
     }
+
+
+def _may_import(text: str, names: set[str]) -> bool:
+    words = set(_WORD.findall(text))
+    return not words.isdisjoint(_IMPORT_WORDS) and not words.isdisjoint(names)
+
+
+def _strings_importing_the_module(workspace: Workspace, file: SourceFile):
+    """`python -c "import prices; print(dir(prices))"`, or the same code given to another Python on its input."""
+    names = _names_of_the_module(file)
     for other in workspace.files.values():
         for node in ast.walk(other.tree):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                words = set(_WORD.findall(node.value))
-                if not words.isdisjoint(_IMPORT_WORDS) and not words.isdisjoint(names):
-                    yield other, node
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and _may_import(node.value, names)
+            ):
+                yield other, node
+
+
+_LARGEST_TEXT_READ = 1_000_000
+
+
+def _files_that_are_not_source_importing_the_module(
+    workspace: Workspace, file: SourceFile
+):
+    """`python -c "import prices; ..."` in a Makefile, `tox.ini`, or a workflow, and `>>> import prices` in a text file
+    that `python -m doctest` runs: code there, which the tool does not analyze, can list the names of the module.
+    Hidden directories such as `.github` are read too.
+    """
+    names = _names_of_the_module(file)
+    analyzed = set(workspace.files) | set(workspace.scripts)
+    root = Path(workspace.root)
+    pending = [root] if root.is_dir() else []
+    while pending:
+        for entry in sorted(pending.pop().iterdir()):
+            if is_link(entry) or entry.name in _DIRECTORIES_NEVER_READ:
+                continue
+            if entry.is_dir():
+                if not (entry / "pyvenv.cfg").exists():
+                    pending.append(entry)
+                continue
+            path = entry.relative_to(root).as_posix()
+            if path in analyzed or entry.stat().st_size > _LARGEST_TEXT_READ:
+                continue
+            text = entry.read_bytes().decode("utf-8", errors="replace")
+            if _may_import(text, names):
+                yield path
 
 
 _NAMES_GIVING_A_CODE_OBJECT = frozenset(

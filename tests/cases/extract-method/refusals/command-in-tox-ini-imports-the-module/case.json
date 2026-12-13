@@ -1,0 +1,10 @@
+{
+  "refuse": "dynamic-access-possible",
+  "options": {
+    "newName": "doubled"
+  },
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "The command that tox runs imports prices in another Python, where vars(prices) shows every name of the module; so may a Makefile, a workflow, or a doctest in a text file."
+}
