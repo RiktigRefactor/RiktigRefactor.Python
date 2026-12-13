@@ -363,6 +363,11 @@ class _MethodExtraction(Extraction):
                 f"the string {node.value!r} in {other.path}, which getattr and its relatives can read as an attribute,",
                 other.location_of_node(node),
             )
+        for other, node in _starts_of_another_python(self.workspace):
+            raise self.dynamic_access(
+                f"another Python that {other.path} may start, with code that the tool does not see,",
+                other.location_of_node(node),
+            )
 
     def dynamic_access(
         self, description: str, location: Location | None
@@ -872,3 +877,32 @@ def _strings_naming_attributes_that_reach_a_module(workspace: Workspace):
                 and node.value in _ATTRIBUTES_REACHING_A_MODULE
             ):
                 yield other, node
+
+
+_ATTRIBUTES_NAMING_THE_PYTHON_PROGRAM = frozenset(
+    {"executable", "_base_executable", "orig_argv"}
+)
+_NAME_OF_A_PYTHON_PROGRAM = re.compile(
+    r"(?:python|pythonw|pypy)[\d.]*|py", re.IGNORECASE
+)
+
+
+def _starts_of_another_python(workspace: Workspace):
+    """`subprocess.run([sys.executable], input=code)`: the code can be built at run time, or read from a file, so the tool
+    cannot tell whether it imports the module and lists its names. The program is `sys.executable` or a string such as
+    `"python3"` or `"py -3"`.
+    """
+    for other in workspace.files.values():
+        for node in ast.walk(other.tree):
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr in _ATTRIBUTES_NAMING_THE_PYTHON_PROGRAM
+            ):
+                yield other, node
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                words = re.split(r"[\s/\\]+", node.value.strip())
+                if any(
+                    _NAME_OF_A_PYTHON_PROGRAM.fullmatch(word.removesuffix(".exe"))
+                    for word in words[:1]
+                ):
+                    yield other, node
