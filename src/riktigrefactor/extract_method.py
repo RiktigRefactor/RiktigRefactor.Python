@@ -18,6 +18,7 @@ from riktigrefactor.dynamic_access import (
     module_objects_from_strings,
 )
 from riktigrefactor.extract_iife import Extraction, Plan
+from riktigrefactor.module_attributes import attributes_reaching_the_namespace
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
     names_of_submodules,
@@ -355,6 +356,13 @@ class _MethodExtraction(Extraction):
                     "an annotation or a type by name later",
                     file.location_of_node(node),
                 )
+        for other, node in _module_objects_used_as_values_through_packages(
+            context, file
+        ):
+            raise self.dynamic_access(
+                f"the module object that {ast.unparse(node)} in {other.path} gives, which the tool does not follow,",
+                other.location_of_node(node),
+            )
         for other, node in _namespaces_of_scopes(self.workspace):
             raise self.dynamic_access(
                 f"{ast.unparse(node)} in {other.path}, whose values can be a module object that the tool does not "
@@ -957,3 +965,43 @@ def _starts_of_another_python(workspace: Workspace):
                     for word in words[:1]
                 ):
                     yield other, node
+
+
+def _names_with_their_packages(dotted_names: set[str]) -> set[str]:
+    """`shop.catalog.prices` with `shop.catalog` and `shop`."""
+    return {
+        ".".join(parts[:length])
+        for name in dotted_names
+        for parts in [name.split(".")]
+        for length in range(1, len(parts) + 1)
+    }
+
+
+def _module_objects_used_as_values_through_packages(
+    context: AnalyzedWorkspace, file: SourceFile
+):
+    """`m = shop.prices` uses the module object as a value, as `m = prices` does, and so does `getattr(shop, name)`, since
+    the package holds its submodules as attributes: code that gets the module object can list its names.
+    """
+    bindings = context.bindings
+    modules = _names_with_their_packages({file.module_key})
+    reaching_the_namespace = attributes_reaching_the_namespace()
+    for other in context.workspace.files.values():
+        attribute_bases = {
+            id(node.value)
+            for node in ast.walk(other.tree)
+            if isinstance(node, ast.Attribute)
+            and isinstance(node.ctx, ast.Load)
+            and node.attr not in reaching_the_namespace
+        }
+        for node in ast.walk(other.tree):
+            if (
+                isinstance(node, ast.Name | ast.Attribute)
+                and isinstance(node.ctx, ast.Load)
+                and id(node) not in attribute_bases
+                and any(
+                    symbol.kind is SymbolKind.MODULE and symbol.module in modules
+                    for symbol in bindings.meanings.of_expression(other, node).possible
+                )
+            ):
+                yield other, node

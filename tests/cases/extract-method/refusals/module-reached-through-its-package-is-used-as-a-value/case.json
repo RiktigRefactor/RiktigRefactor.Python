@@ -1,0 +1,11 @@
+{
+  "refuse": "dynamic-access-possible",
+  "options": {
+    "newName": "doubled"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §5.4.2 Submodules"
+  ],
+  "notes": "shop.prices is the module object of the submodule, which the tool did not follow from an attribute of the package, and vars() of it shows every name of the module."
+}
