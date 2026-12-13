@@ -345,6 +345,12 @@ class _MethodExtraction(Extraction):
                     "an annotation or a type by name later",
                     file.location_of_node(node),
                 )
+        for other, node in _namespaces_of_scopes(self.workspace):
+            raise self.dynamic_access(
+                f"{ast.unparse(node)} in {other.path}, whose values can be a module object that the tool does not "
+                "follow from there,",
+                other.location_of_node(node),
+            )
 
     def dynamic_access(
         self, description: str, location: Location | None
@@ -799,3 +805,29 @@ DESCRIPTOR = RefactoringDescriptor(
         location.selection_pattern,
     ),
 )
+
+
+def _spelling(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None
+
+
+def _namespaces_of_scopes(workspace: Workspace):
+    """`globals()`, `locals()`, and `vars()`, anywhere: a value in the namespace of a scope can be a module object, such as
+    one that an import bound there, and the tool does not follow it from there to a listing of its names.
+    """
+    for other in workspace.files.values():
+        calls_of_vars_with_an_object = {
+            id(node.func)
+            for node in ast.walk(other.tree)
+            if isinstance(node, ast.Call) and len(node.args) == 1 and not node.keywords
+        }
+        for node in ast.walk(other.tree):
+            spelling = _spelling(node)
+            if spelling in ("globals", "locals") or (
+                spelling == "vars" and id(node) not in calls_of_vars_with_an_object
+            ):
+                yield other, node
