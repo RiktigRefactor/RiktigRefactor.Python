@@ -337,11 +337,6 @@ class _MethodExtraction(Extraction):
                 f"{found.description}, which the tool does not analyze,",
                 found.location,
             )
-        for other, node, spelling in _reads_of_code_objects(self.workspace):
-            raise self.dynamic_access(
-                f"a read of {spelling} in {other.path}, which can run a function with globals that lack the name,",
-                other.location_of_node(node),
-            )
         set_from_outside = why_global_may_be_set_from_outside(context, file, name)
         if set_from_outside is not None:
             raise taken(*set_from_outside)
@@ -780,39 +775,6 @@ def _files_that_are_not_source_importing_the_module(
                 yield path
 
 
-_NAMES_GIVING_A_CODE_OBJECT = frozenset(
-    {
-        "__code__",
-        "gi_code",
-        "cr_code",
-        "ag_code",
-        "f_code",
-        "codeobj",
-        "_get_code_object",
-        "register_callback",
-    }
-)
-"""Of functions, generators, coroutines, async generators, frames, `dis.Bytecode`, and `dis`; `sys.monitoring` gives
-its callbacks code objects."""
-
-
-def _reads_of_code_objects(workspace: Workspace):
-    """`types.FunctionType(f.__code__, other_globals)` runs the code of a function with globals that lack the new name."""
-    for other in workspace.files.values():
-        for node in ast.walk(other.tree):
-            if (
-                isinstance(node, ast.Attribute)
-                and node.attr in _NAMES_GIVING_A_CODE_OBJECT
-            ):
-                yield other, node, node.attr
-            elif (
-                isinstance(node, ast.Constant)
-                and isinstance(node.value, str)
-                and node.value in _NAMES_GIVING_A_CODE_OBJECT
-            ):
-                yield other, node, node.value
-
-
 def _gets_a_module_outside_the_workspace(
     context: AnalyzedWorkspace, occurrence: Occurrence
 ) -> bool:
@@ -938,15 +900,11 @@ def _reads_of_attributes_named_modules(workspace: Workspace):
                 yield other, node
 
 
-_ATTRIBUTES_REACHING_A_MODULE = _NAMES_GIVING_A_CODE_OBJECT | {
-    "__globals__",
-    "f_globals",
-    "modules",
-}
+_ATTRIBUTES_REACHING_A_MODULE = frozenset({"__globals__", "f_globals", "modules"})
 
 
 def _strings_naming_attributes_that_reach_a_module(workspace: Workspace):
-    """`getattr(f, "__globals__")` and `operator.attrgetter("__code__")` read what `f.__globals__` and `f.__code__` do."""
+    """`getattr(f, "__globals__")` and `operator.attrgetter("f_globals")` read what `f.__globals__` and `frame.f_globals` do."""
     for other in workspace.files.values():
         for node in ast.walk(other.tree):
             if (
