@@ -11,17 +11,11 @@ import keyword
 import re
 import unicodedata
 
-from riktigrefactor.dynamic_access import (
-    AnalyzedWorkspace,
-    find_dynamic_access,
-    module_objects_from_strings,
-)
+from riktigrefactor.dynamic_access import find_dynamic_access
 from riktigrefactor.extract_iife import Extraction, Plan
-from riktigrefactor.module_attributes import attributes_reaching_the_namespace
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
     names_of_submodules,
-    names_the_file_may_be_imported_as,
 )
 from riktigrefactor.moved_code import moved_code_changed
 from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
@@ -59,7 +53,6 @@ from riktigrefactor.refactoring_descriptor import (
 from riktigrefactor.rename import names_in_expression, workspace_imports_main
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
-    Occurrence,
     OccurrenceRole,
     Scope,
     ScopeKind,
@@ -303,19 +296,6 @@ class _MethodExtraction(Extraction):
         ):
             if access is not DynamicAccess.STAR_IMPORT:
                 raise self.dynamic_access(description, location)
-        for description, occurrence, takes_a_module_name in module_objects_from_strings(
-            context
-        ):
-            if takes_a_module_name and _gets_a_module_outside_the_workspace(
-                context, occurrence
-            ):
-                continue
-            raise self.dynamic_access(
-                f"{description} gives a module whose names the tool does not follow, and so",
-                context.file(occurrence.file).location_of_offsets(
-                    occurrence.start_offset, occurrence.end_offset
-                ),
-            )
         for found in find_strings_naming_globals(context, [self.function_symbol]):
             raise self.dynamic_access(found.description, found.location)
         for found in doctests_naming(context, {name}):
@@ -337,45 +317,6 @@ class _MethodExtraction(Extraction):
                     "an annotation or a type by name later",
                     file.location_of_node(node),
                 )
-        for other, node in _module_objects_used_as_values_through_packages(
-            context, file
-        ):
-            raise self.dynamic_access(
-                f"the module object that {ast.unparse(node)} in {other.path} gives, which the tool does not follow,",
-                other.location_of_node(node),
-            )
-        for other, node in _strings_that_may_evaluate_to_the_module(
-            self.workspace, file
-        ):
-            raise self.dynamic_access(
-                f"the string {node.value!r} in {other.path}, which typing.get_type_hints and the like evaluate to the "
-                "module object,",
-                other.location_of_node(node),
-            )
-        for other, node in _strings_naming_the_module(self.workspace, file):
-            raise self.dynamic_access(
-                f"the string {node.value!r} in {other.path}, with which a library such as pydoc can import the module "
-                "and list its names,",
-                other.location_of_node(node),
-            )
-        for other, node in _namespaces_of_scopes(self.workspace):
-            raise self.dynamic_access(
-                f"{ast.unparse(node)} in {other.path}, whose values can be a module object that the tool does not "
-                "follow from there,",
-                other.location_of_node(node),
-            )
-        for other, node in _reads_of_attributes_named_modules(self.workspace):
-            raise self.dynamic_access(
-                f"{ast.unparse(node)} in {other.path}, which can be sys.modules reached through another object,",
-                other.location_of_node(node),
-            )
-        for other, node in _strings_naming_attributes_that_reach_a_module(
-            self.workspace
-        ):
-            raise self.dynamic_access(
-                f"the string {node.value!r} in {other.path}, which getattr and its relatives can read as an attribute,",
-                other.location_of_node(node),
-            )
     def dynamic_access(
         self, description: str, location: Location | None
     ) -> RefusalError:
@@ -690,33 +631,6 @@ class _MethodExtraction(Extraction):
             )
 
 
-def _names_of_the_module(file: SourceFile) -> set[str]:
-    return {
-        part
-        for name in (file.module_key, *names_the_file_may_be_imported_as(file))
-        for part in name.split(".")
-    }
-
-
-def _gets_a_module_outside_the_workspace(
-    context: AnalyzedWorkspace, occurrence: Occurrence
-) -> bool:
-    """`__import__("os")`: an absolute module name whose top package is no module of the workspace gives no module of it."""
-    call = context.parents.of(context.file(occurrence.file), occurrence.node)
-    if not (isinstance(call, ast.Call) and call.func is occurrence.node and call.args):
-        return False
-    argument = call.args[0]
-    if not (isinstance(argument, ast.Constant) and isinstance(argument.value, str)):
-        return False
-    top_package = argument.value.partition(".")[0]
-    names_of_the_workspace = {"__main__"} | {
-        name.partition(".")[0]
-        for file in context.workspace.files.values()
-        for name in (file.module_key, *names_the_file_may_be_imported_as(file))
-    }
-    return top_package.isidentifier() and top_package not in names_of_the_workspace
-
-
 def _position(node: ast.AST) -> tuple[int, int, int, int]:
     return (
         getattr(node, "lineno", -1),
@@ -785,165 +699,3 @@ DESCRIPTOR = RefactoringDescriptor(
         location.selection_pattern,
     ),
 )
-
-
-def _spelling(node: ast.AST) -> str | None:
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    return None
-
-
-def _namespaces_of_scopes(workspace: Workspace):
-    """`globals()`, `locals()`, and `vars()`, anywhere: a value in the namespace of a scope can be a module object, such as
-    one that an import bound there, and the tool does not follow it from there to a listing of its names.
-    """
-    for other in workspace.files.values():
-        calls_of_vars_with_an_object = {
-            id(node.func)
-            for node in ast.walk(other.tree)
-            if isinstance(node, ast.Call) and len(node.args) == 1 and not node.keywords
-        }
-        for node in ast.walk(other.tree):
-            spelling = _spelling(node)
-            if spelling in ("globals", "locals") or (
-                spelling == "vars" and id(node) not in calls_of_vars_with_an_object
-            ):
-                yield other, node
-
-
-def _reads_of_attributes_named_modules(workspace: Workspace):
-    """`os.sys.modules`: the tool knows `sys.modules` by the import of sys, and another module, or any object, can hold
-    the sys module too.
-    """
-    for other in workspace.files.values():
-        for node in ast.walk(other.tree):
-            if isinstance(node, ast.Attribute) and node.attr == "modules":
-                yield other, node
-
-
-_ATTRIBUTES_REACHING_A_MODULE = frozenset({"__globals__", "f_globals", "modules"})
-
-
-def _strings_naming_attributes_that_reach_a_module(workspace: Workspace):
-    """`getattr(f, "__globals__")` and `operator.attrgetter("f_globals")` read what `f.__globals__` and `frame.f_globals` do."""
-    for other in workspace.files.values():
-        for node in ast.walk(other.tree):
-            if (
-                isinstance(node, ast.Constant)
-                and isinstance(node.value, str)
-                and node.value in _ATTRIBUTES_REACHING_A_MODULE
-            ):
-                yield other, node
-
-
-def _names_with_their_packages(dotted_names: set[str]) -> set[str]:
-    """`shop.catalog.prices` with `shop.catalog` and `shop`."""
-    return {
-        ".".join(parts[:length])
-        for name in dotted_names
-        for parts in [name.split(".")]
-        for length in range(1, len(parts) + 1)
-    }
-
-
-def _module_objects_used_as_values_through_packages(
-    context: AnalyzedWorkspace, file: SourceFile
-):
-    """`m = shop.prices` uses the module object as a value, as `m = prices` does, and so does `getattr(shop, name)`, since
-    the package holds its submodules as attributes: code that gets the module object can list its names.
-    """
-    bindings = context.bindings
-    modules = _names_with_their_packages({file.module_key})
-    reaching_the_namespace = attributes_reaching_the_namespace()
-    for other in context.workspace.files.values():
-        attribute_bases = {
-            id(node.value)
-            for node in ast.walk(other.tree)
-            if isinstance(node, ast.Attribute)
-            and isinstance(node.ctx, ast.Load)
-            and node.attr not in reaching_the_namespace
-        }
-        for node in ast.walk(other.tree):
-            if (
-                isinstance(node, ast.Name | ast.Attribute)
-                and isinstance(node.ctx, ast.Load)
-                and id(node) not in attribute_bases
-                and any(
-                    symbol.kind is SymbolKind.MODULE and symbol.module in modules
-                    for symbol in bindings.meanings.of_expression(other, node).possible
-                )
-            ):
-                yield other, node
-
-
-def _strings_that_may_evaluate_to_the_module(workspace: Workspace, file: SourceFile):
-    """`def describe(module: "prices")`: `typing.get_type_hints` evaluates the string in the globals of its file, where an
-    import binds the name to the module object. `"prices.Item"` gives only what the module holds.
-    """
-    names = _names_of_the_module(file)
-    for other in workspace.files.values():
-        bound = set()
-        for node in ast.walk(other.tree):
-            if isinstance(node, ast.Import):
-                bound |= {
-                    alias.asname or alias.name.partition(".")[0]
-                    for alias in node.names
-                    if not names.isdisjoint(alias.name.split("."))
-                }
-            elif isinstance(node, ast.ImportFrom):
-                bound |= {
-                    alias.asname or alias.name
-                    for alias in node.names
-                    if alias.name in names
-                    or not names.isdisjoint((node.module or "").split("."))
-                }
-        if not bound:
-            continue
-        for node in ast.walk(other.tree):
-            if (
-                isinstance(node, ast.Constant)
-                and isinstance(node.value, str)
-                and not bound.isdisjoint(_names_used_as_values(node.value))
-            ):
-                yield other, node
-
-
-def _names_used_as_values(text: str) -> set[str]:
-    """The names that the text reads as a Python expression, other than those it reads an attribute of."""
-    if not re.search(r"[^\W\d]", text) or len(text) > 2000:
-        return set()
-    try:
-        tree = ast.parse(text.strip(), mode="eval")
-    except (SyntaxError, ValueError):
-        return set()
-    attribute_bases = {
-        id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)
-    }
-    return {
-        node.id
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Name) and id(node) not in attribute_bases
-    }
-
-
-def _strings_naming_the_module(workspace: Workspace, file: SourceFile):
-    """`help("prices")`, `pydoc.resolve("prices")`, and `mock.patch.dict("prices.__dict__")` import the module, or a package
-    that holds it, by the name in the string, and can list its names. A string such as `"prices.price"`, which names
-    something that the module holds, does not count.
-    """
-    dotted_names = _names_with_their_packages(
-        {file.module_key, *names_the_file_may_be_imported_as(file)}
-    )
-    reaching_the_namespace = attributes_reaching_the_namespace()
-    for other in workspace.files.values():
-        for node in ast.walk(other.tree):
-            if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
-                continue
-            text = node.value.strip().rstrip(":")
-            module, _, member = text.rpartition(".")
-            if text in dotted_names or (
-                module in dotted_names and member in reaching_the_namespace
-            ):
-                yield other, node
