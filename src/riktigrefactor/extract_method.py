@@ -356,6 +356,13 @@ class _MethodExtraction(Extraction):
                 f"{ast.unparse(node)} in {other.path}, which can be sys.modules reached through another object,",
                 other.location_of_node(node),
             )
+        for other, node in _strings_naming_attributes_that_reach_a_module(
+            self.workspace
+        ):
+            raise self.dynamic_access(
+                f"the string {node.value!r} in {other.path}, which getattr and its relatives can read as an attribute,",
+                other.location_of_node(node),
+            )
 
     def dynamic_access(
         self, description: str, location: Location | None
@@ -845,4 +852,23 @@ def _reads_of_attributes_named_modules(workspace: Workspace):
     for other in workspace.files.values():
         for node in ast.walk(other.tree):
             if isinstance(node, ast.Attribute) and node.attr == "modules":
+                yield other, node
+
+
+_ATTRIBUTES_REACHING_A_MODULE = _NAMES_GIVING_A_CODE_OBJECT | {
+    "__globals__",
+    "f_globals",
+    "modules",
+}
+
+
+def _strings_naming_attributes_that_reach_a_module(workspace: Workspace):
+    """`getattr(f, "__globals__")` and `operator.attrgetter("__code__")` read what `f.__globals__` and `f.__code__` do."""
+    for other in workspace.files.values():
+        for node in ast.walk(other.tree):
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and node.value in _ATTRIBUTES_REACHING_A_MODULE
+            ):
                 yield other, node
