@@ -49,7 +49,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `function-name-taken` | Extract Method: the module cannot have a new function with the name: a builtin has it, the file uses it anywhere (also as an attribute or keyword, or in a string that reads as code and spells it in any way, such as a string annotation), another file reads it from the module, a submodule has it, or code may set it on the module. |
 | `function-name-has-a-role` | Extract Method: the new name is a dunder name, a name that unittest or pytest looks up in a module, or a name that a build file mentions with the module. |
 | `private-name-in-class` | Extract Method: the selection is in a class and uses a private name such as `__total`, or the new name is one; a class body mangles it, and module level does not. |
-| `star-import-may-bind-function-name` | Extract Method: a star import in the module may bind the new name too, or a star import of the module would bind it in another module. |
+| `star-import-may-bind-function-name` | Extract Method: a star import in the module may bind the new name too (also where its module has the name of a module of the standard library, or may mean another file of the workspace), or a star import of the module would bind it in another module. |
 | `string-would-become-docstring` | Extract Method: the statements start with a string, which would become the docstring of the new function. |
 | `not-a-nested-function` | Move to module level: the cursor is not on a function that is defined once inside another function. |
 | `function-captures-variable` | Move to module level: the function uses a variable of an enclosing function, `super`, or `__class__`. |

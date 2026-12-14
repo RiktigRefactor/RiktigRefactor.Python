@@ -7,9 +7,11 @@ code adds it to builtins.
 
 import ast
 import builtins
+import sys
 from collections.abc import Iterator
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
+from riktigrefactor.imports_of_another_file import file_that_a_new_import_may_mean
 from riktigrefactor.module_import_effects import names_the_file_may_be_imported_as
 from riktigrefactor.module_window import code_that_may_use_before
 from riktigrefactor.move_to_module import files_imported_by
@@ -237,20 +239,35 @@ def star_import_that_may_bind(
     """A `from m import *` in the file, where `m` is not proven to lack the name."""
     for use in context.bindings.module_of_file(file.path).dynamic_name_uses:
         if use.kind == "star-import" and _may_have_global(
-            context, use.detail, name, set()
+            context, file, use.detail, name, set()
         ):
             return file.location_of_offsets(use.start_offset, use.end_offset)
     return None
 
 
 def _may_have_global(
-    context: AnalyzedWorkspace, module_name: str, name: str, seen: set[str]
+    context: AnalyzedWorkspace,
+    importer: SourceFile,
+    module_name: str,
+    name: str,
+    seen: set[str],
 ) -> bool:
+    """Whether the module that `importer` gets by the name may have the global.
+
+    The import means the file of the workspace only when Python finds that file first: not the standard library's own
+    module of that name, which comes before the files of an installed package or of `src`, and not another file
+    of the workspace with the name, which the directory of a script or a change to the import path puts first.
+    """
     if module_name in seen:
         return False
     seen.add(module_name)
     file = context.workspace.modules.get(module_name)
-    if file is None or f"{module_name}.{name}" in context.workspace.modules:
+    if (
+        file is None
+        or f"{module_name}.{name}" in context.workspace.modules
+        or module_name.partition(".")[0] in sys.stdlib_module_names
+        or file_that_a_new_import_may_mean(context, importer, file) is not None
+    ):
         return True
     module = context.bindings.module_of_file(file.path)
     if (
@@ -259,6 +276,7 @@ def _may_have_global(
     ):
         return True
     return any(
-        use.kind != "star-import" or _may_have_global(context, use.detail, name, seen)
+        use.kind != "star-import"
+        or _may_have_global(context, file, use.detail, name, seen)
         for use in module.dynamic_name_uses
     )
