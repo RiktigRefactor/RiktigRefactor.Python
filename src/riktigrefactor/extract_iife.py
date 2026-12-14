@@ -220,6 +220,18 @@ def runs_at_once(scope: Scope) -> bool:
     return scope.kind is ScopeKind.CLASS
 
 
+def _binds_in_its_own_scope(binding: Occurrence) -> bool:
+    """Whether the binding is in the scope of its variable, so that it makes the variable local there.
+
+    An assignment after `nonlocal x` in a nested function or class only writes a variable that something else made local.
+    A walrus in a comprehension binds in the scope around the comprehension.
+    """
+    scope = binding.scope
+    while scope.kind is ScopeKind.COMPREHENSION and scope.parent is not None:
+        scope = scope.parent
+    return scope.path == binding.symbol.scope
+
+
 def _refuse(
     code: str,
     message: str,
@@ -1967,6 +1979,7 @@ class Extraction:
             if all(
                 self.inside(binding.start_offset)
                 for binding in self.bindings.binding_occurrences_of(symbol)
+                if _binds_in_its_own_scope(binding)
             ):
                 raise self.refuse(
                     Codes.DECLARATION_ESCAPES,
