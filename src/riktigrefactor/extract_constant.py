@@ -12,6 +12,7 @@ import tokenize
 import unicodedata
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
+from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.protocol import (
     ExtractConstantRequest,
     Location,
@@ -197,6 +198,9 @@ def _check_name_is_free(
             raise taken("the file already uses the name")
     if f"{file.module_key}.{name}" in context.workspace.modules:
         raise taken("it is the name of a submodule")
+    role = role_of_a_module_global(name, context.workspace)
+    if role is not None:
+        raise taken(role)
 
 
 # ---- the literal and its occurrences ------------------------------------------------------------------------

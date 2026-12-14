@@ -27,11 +27,7 @@ from riktigrefactor.names_in_strings import (
     doctests_naming,
     find_strings_naming_globals,
 )
-from riktigrefactor.names_of_test_frameworks import (
-    module_name_role,
-    pytest_name_role,
-    uses_pytest,
-)
+from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.names_set_from_outside import (
     may_be_a_builtin,
     star_import_that_may_bind,
@@ -286,14 +282,7 @@ class _MethodExtraction(Extraction):
                 "it is the name of a submodule, whose import binds the same name"
             )
         self.check_no_star_import_involves_the_name()
-        role = module_name_role(name)
-        pytest_use = uses_pytest(self.workspace)
-        if role is None and pytest_use.may_run:
-            role = pytest_name_role(name, pytest_use.collected_names_are_configured)
-            if role is not None:
-                role = f"pytest finds a function of a module by its name, {role}"
-        elif role is not None:
-            role = f"unittest finds a function of a module by its name, {role}"
+        role = role_of_a_module_global(name, self.workspace)
         if role is not None:
             raise has_a_role(role)
         build_file = build_file_mentioning(

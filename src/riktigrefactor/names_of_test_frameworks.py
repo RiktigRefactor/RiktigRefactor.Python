@@ -1,7 +1,8 @@
 """Names that unittest and pytest look up by spelling: they run, or pass a value to, whatever has such a name.
 
-unittest's names count in every workspace. pytest's count where the workspace may run pytest (see uses_pytest): it
-collects any file that its configuration or command line names, so they count in every file of such a workspace.
+unittest's and pytest's names count in every file: pytest collects any file that its command line names, whatever the
+file is called and whether or not the workspace mentions pytest. A decorated function counts as a possible fixture only
+where the workspace may define fixtures (see uses_pytest).
 """
 
 import ast
@@ -38,6 +39,17 @@ _SPELLS_PYTEST = re.compile(r"(?<!\w)_?pytest")
 _OPTIONS_THAT_CHANGE_COLLECTED_NAMES = re.compile(r"python_functions|python_classes")
 
 
+def role_of_a_module_global(name: str, workspace: "Workspace") -> str | None:
+    """Why unittest or pytest would use a global of a module because of its name alone."""
+    role = module_name_role(name)
+    if role is not None:
+        return f"unittest finds a function of a module by its name, {role}"
+    role = pytest_name_role(name, uses_pytest(workspace).collected_names_are_configured)
+    if role is not None:
+        return f"pytest finds a global of a module by its name, {role}"
+    return None
+
+
 def module_name_role(name: str) -> str | None:
     """What a module-level definition does because of its name alone, for unittest."""
     return f"as {name}" if name in _MODULE_NAMES else None
@@ -49,16 +61,17 @@ def is_found_in_a_class(name: str) -> bool:
 
 @dataclass(frozen=True)
 class PytestUse:
-    may_run: bool
-    """The workspace may run pytest, so pytest's names count."""
+    may_define_fixtures: bool
+    """A decorated function may be a fixture, which tests ask for by its name."""
     collected_names_are_configured: bool
     """`python_functions` or `python_classes` may set which names pytest collects, so any name may be collected."""
 
 
 def uses_pytest(workspace: "Workspace") -> PytestUse:
-    """pytest may run where a file spells `pytest` (an import, a plugin, a hook such as `pytest_configure`), where a
-    file is named as pytest finds tests and plugins by default (`test_*.py`, `*_test.py`, `conftest.py`), or where
-    a configuration file of pytest is there. Computed once per workspace.
+    """Fixtures may be defined where a file spells `pytest` (an import, a plugin, a hook such as `pytest_configure`),
+    where a file is named as pytest finds tests and plugins by default (`test_*.py`, `*_test.py`, `conftest.py`), or
+    where a configuration file of pytest is there. A configuration file of pytest, or another file of the workspace
+    (`-o python_functions=...`), may set which names pytest collects. Computed once per workspace.
     """
     cached = workspace.analysis_cache.get("pytest use")
     if cached is None:
@@ -72,13 +85,13 @@ def _pytest_use(workspace: "Workspace") -> PytestUse:
         workspace.scripts.values()
     )
     configured = False
-    may_run = any(_is_named_like_a_test_file(path) for path in workspace.files) or any(
-        _SPELLS_PYTEST.search(text) for text in texts
-    )
+    may_define_fixtures = any(
+        _is_named_like_a_test_file(path) for path in workspace.files
+    ) or any(_SPELLS_PYTEST.search(text) for text in texts)
     for path in _files_that_may_configure_pytest(workspace.root):
         text = path.read_text(encoding="utf-8", errors="replace")
         if path.name in _PYTEST_CONFIGURATION_FILES or "pytest" in text:
-            may_run = True
+            may_define_fixtures = True
             configured = configured or bool(
                 _OPTIONS_THAT_CHANGE_COLLECTED_NAMES.search(text)
             )
@@ -86,7 +99,7 @@ def _pytest_use(workspace: "Workspace") -> PytestUse:
         configured = any(
             _OPTIONS_THAT_CHANGE_COLLECTED_NAMES.search(text) for text in texts
         )  # `-o python_functions=...`
-    return PytestUse(may_run, may_run and configured)
+    return PytestUse(may_define_fixtures, configured)
 
 
 def _is_named_like_a_test_file(path: str) -> bool:

@@ -55,7 +55,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `function-captures-variable` | Move to module level: the function uses a variable of an enclosing function, `super`, or `__class__`. |
 | `definition-time-behavior` | Move to module level: a decorator, type parameter, annotation, non-constant default, or mangled private name depends on where the function is defined. Move to module: a decorator, type parameter, annotation, or non-constant default. |
 | `function-used-as-value` | Move to module level: the function is used other than by calling it after its definition in the same block. Move to module: a use is not a call by a name its file defines or imports. |
-| `module-name-taken` | Move to module level: the module cannot have a new global with the function's name. Move to module: the target already has or uses the name. |
+| `module-name-taken` | Move to module level: the module cannot have a new global with the function's name, also because unittest or pytest looks it up in a module. Move to module: the target already has or uses the name, or unittest or pytest looks it up in a module. |
 | `not-a-simple-assignment` | Remove dead assignment: the cursor is not on the target of a removable `name = value` of a function's local variable. |
 | `variable-is-used` | Remove dead assignment: the variable is read, deleted, or declared somewhere. |
 | `value-may-have-effects` | Remove dead assignment: evaluating the value may do something or raise. |
@@ -102,7 +102,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `literal-position-not-supported` | Extract Constant: an occurrence is where a name would behave differently: a whole expression statement, an f-string or template string, a match pattern, an annotation, a type alias or parameter, a larger expression made only of literals, a class body, or another file. |
 | `mutable-literal-may-escape` | Extract Constant: a dict, list, or set display is used other than by `[key]`, `.get(...)` on a dict, or as the right operand of `in` or `not in`, so the shared object could be changed or kept. |
 | `invalid-constant-name` | Extract Constant: the name is not an identifier, is a keyword, is not NFKC-normalized, or starts with two underscores. |
-| `constant-name-taken` | Extract Constant: the name is a builtin or a submodule, or is already used in the file or as an attribute of the module. |
+| `constant-name-taken` | Extract Constant: the name is a builtin or a submodule, is already used in the file or as an attribute of the module, or is one that unittest or pytest looks up in a module. |
 | `name-already-used` | Extract Variable: the function, or a function or class inside it, already uses the new name. Extract object from arguments: the type or parameter name is taken or unusable, or `dataclass` means something else. |
 | `statement-not-supported` | Extract Variable: the expression is not in the value of an expression statement, assignment, augmented assignment, `return`, or `raise`, the condition of an `if`, or the iterable of a `for`, of a function; or the statement does not start its line, or is a docstring. |
 | `expression-not-extractable` | Extract Variable: the selection is a starred item, a slice, or an assignment target, contains `:=`, a lambda, or a comprehension, or is inside an f-string or template string. |

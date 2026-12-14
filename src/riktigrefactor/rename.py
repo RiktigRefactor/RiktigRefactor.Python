@@ -44,6 +44,7 @@ from riktigrefactor.names_in_strings import (
     texts_reaching_function,
 )
 from riktigrefactor.names_of_test_frameworks import (
+    PytestUse,
     gets_arguments_by_name,
     may_be_fixture,
     module_name_role,
@@ -616,20 +617,19 @@ def _refuse_names_of_test_frameworks(
                 f"unittest finds {symbol.name if old_role else new_name} by its name.",
                 _location_of(context.bindings, occurrence),
             )
-    pytest_use = uses_pytest(context.workspace)
-    if pytest_use.may_run:
-        _refuse_names_that_pytest_looks_up(
-            context, symbols, new_name, pytest_use.collected_names_are_configured
-        )
+    _refuse_names_that_pytest_looks_up(
+        context, symbols, new_name, uses_pytest(context.workspace)
+    )
 
 
 def _refuse_names_that_pytest_looks_up(
     context: AnalyzedWorkspace,
     symbols: set[Symbol],
     new_name: str,
-    collected_names_are_configured: bool,
+    pytest_use: PytestUse,
 ) -> None:
     """Tests, test classes, hooks, fixtures, and the parameters that pytest fills with fixtures by name."""
+    collected_names_are_configured = pytest_use.collected_names_are_configured
     for symbol in symbols:
         in_a_class = bool(symbol.scope) and symbol.scope[-1].kind is ScopeKind.CLASS
         for occurrence in context.bindings.binding_occurrences_of(symbol):
@@ -637,6 +637,8 @@ def _refuse_names_that_pytest_looks_up(
             is_proven_not_a_fixture = functools.partial(
                 _is_proven_not_a_fixture, context, occurrence.file
             )
+            if not pytest_use.may_define_fixtures:
+                is_proven_not_a_fixture = _no_decorator_makes_a_fixture
             if occurrence.role is OccurrenceRole.PARAMETER:
                 function_scope = occurrence.scope
                 class_name = None
@@ -673,6 +675,10 @@ def _refuse_names_that_pytest_looks_up(
                     f"{symbol.name} may be a pytest fixture, which tests ask for by its name.",
                     location,
                 )
+
+
+def _no_decorator_makes_a_fixture(decorator: ast.expr) -> bool:
+    return True
 
 
 def _is_proven_not_a_fixture(

@@ -1,0 +1,11 @@
+{
+  "refuse": "constant-name-taken",
+  "options": {
+    "name": "pytestmark"
+  },
+  "spec": [
+    "Python feature: pytest marks"
+  ],
+  "notes": "pytest reads pytestmark of a test module as its marks, and fails on a value that is not a mark.",
+  "naiveShouldFail": true
+}

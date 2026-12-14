@@ -24,6 +24,7 @@ from riktigrefactor.module_import_effects import (
     why_first_import_may_have_effects,
     why_import_may_have_effects,
 )
+from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.protocol import (
     ALLOW_IMPORT_CHANGES_OPTION,
     CREATE_TARGET_OPTION,
@@ -573,6 +574,12 @@ class _Move:
             raise self.refuse(
                 MoveToModuleCodes.MODULE_NAME_TAKEN,
                 f"The other module already has or uses the name {name}.",
+            )
+        role = role_of_a_module_global(name, self.workspace)
+        if role is not None:
+            raise self.refuse(
+                MoveToModuleCodes.MODULE_NAME_TAKEN,
+                f"{name} cannot move to another module: {role}.",
             )
 
     def _check_references(

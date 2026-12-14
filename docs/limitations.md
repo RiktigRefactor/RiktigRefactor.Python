@@ -84,11 +84,12 @@ Files under other hidden directories, hidden files, and files under directories 
   `importlib.reload`, `inspect.getmodule`, `pkgutil.resolve_name`, and `runpy` count like `import_module`.
 - A module that is used as a value (`for m in [lib]`, `mock.patch.object(lib, ...)`), imported in a class body, or bound by only one of several imports is refused only where the workspace uses the old or new name on an object that the tool does not know, or as a string.
 - The names that unittest looks up are refused: `load_tests`, `setUpModule`, `tearDownModule`, and test methods.
-- The names that pytest looks up are refused where the workspace may run pytest: a file spells `pytest` (as `import pytest`, a hook, or a plugin does), a file is named `conftest.py`, `test_*.py`, or `*_test.py`, or a `pytest.ini`, `.pytest.ini`, `pytest.toml`, or `.pytest.toml` is there, or a `pyproject.toml`, `setup.cfg`, or `tox.ini` mentions pytest.
-  A workspace with none of these that pytest runs anyway, as `pytest checks.py` from a script outside it does, is not seen.
-  Since pytest collects any file that its configuration or command line names, these names count in every file of such a workspace, not only in test files.
-  Any decorated function counts as a possible fixture unless every decorator is a builtin or comes from the standard library; a decorator of the workspace or of another library may make one, as `pytest_cases.fixture` does.
+- The names that pytest looks up are refused in every file of every workspace, since pytest collects any file that its command line names, as `pytest checks.py` from a script outside the workspace does: tests, test classes, hooks, xunit-style setup, and the parameters of tests and hooks.
+- A decorated function counts as a possible fixture where the workspace may define fixtures: a file spells `pytest` (as `import pytest`, a hook, or a plugin does), a file is named `conftest.py`, `test_*.py`, or `*_test.py`, or a `pytest.ini`, `.pytest.ini`, `pytest.toml`, or `.pytest.toml` is there, or a `pyproject.toml`, `setup.cfg`, or `tox.ini` mentions pytest.
+  Then any decorated function counts unless every decorator is a builtin or comes from the standard library; a decorator of the workspace or of another library may make one, as `pytest_cases.fixture` does.
+  A fixture made by a decorator of a library outside the workspace, in a workspace with none of these, is not seen.
   Where a configuration file or the code sets `python_functions` or `python_classes`, the names that pytest collects are not read from it: every module-level and class-level name, and every parameter of a function, counts as one that pytest may look up.
+  Options given on pytest's command line outside the workspace, such as `-o python_functions=check_*`, are not seen.
 - `getattr(Name, "x")` is accepted when `Name` is bound only by `class` statements.
 - Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with the old or the new name, and no `**` call, exists in the workspace.
   Any `**` call in the workspace therefore blocks renaming such a parameter, unless `allowKwargsAccess` is given.
