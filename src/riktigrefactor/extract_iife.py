@@ -1921,6 +1921,8 @@ class Extraction:
                     "An exception raised in the selection after it assigned a variable would lose that assignment, "
                     "which a try or with block could observe.",
                 )
+            if not module_level:
+                self.check_variables_stay_local(set(plan.returned))
         needed: set[Symbol] = set()
         for symbol in self.reads:
             if (
@@ -1967,6 +1969,31 @@ class Extraction:
                 raise self.refuse(
                     Codes.DECLARATION_ESCAPES,
                     f"Only the annotation in the selection makes {occurrence.source_name} a local variable of the function.",
+                )
+
+    def check_variables_stay_local(self, returned: set[Symbol]) -> None:
+        """A variable that the rest of the function uses is local because something binds it in the function.
+
+        When every binding is in the selection and the call does not assign the variable, the function would read the
+        global or the builtin instead, where it read the unbound local before.
+        """
+        for occurrence in self.index.within(self.start, self.end):
+            symbol = occurrence.symbol
+            if (
+                symbol.kind is not SymbolKind.BINDING
+                or symbol.scope != self.scope.path
+                or symbol in returned
+                or not self.crossing(symbol)
+            ):
+                continue
+            if all(
+                self.inside(binding.start_offset)
+                for binding in self.bindings.binding_occurrences_of(symbol)
+            ):
+                raise self.refuse(
+                    Codes.DECLARATION_ESCAPES,
+                    f"Only the selection makes {occurrence.source_name} a local variable of the function, and the "
+                    "call would not assign it, so the rest of the function would read another variable.",
                 )
 
     def check_not_unbound_by_except_clause(self, symbol: Symbol) -> None:
