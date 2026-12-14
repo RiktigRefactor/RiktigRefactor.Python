@@ -153,6 +153,14 @@ def _literal_strings(nodes: Iterable[ast.expr]) -> Iterator[ast.Constant]:
     )
 
 
+def _input_of_a_process(call: ast.Call, function: str | None) -> list[ast.expr]:
+    """`subprocess.run([sys.executable], input=code)` and `process.communicate(code)`."""
+    given = [keyword.value for keyword in call.keywords if keyword.arg == "input"]
+    if function == "communicate":
+        given += call.args[:1]
+    return given
+
+
 def _strings_run_as_code(
     context: AnalyzedWorkspace, file: SourceFile
 ) -> list[ast.Constant]:
@@ -165,7 +173,9 @@ def _strings_run_as_code(
 def _find_strings_run_as_code(
     context: AnalyzedWorkspace, file: SourceFile
 ) -> Iterator[ast.Constant]:
-    """Doctests in a workspace that imports doctest, what timeit, cProfile, exec, and the like get, and `python -c "..."`."""
+    """Doctests in a workspace that imports doctest, what timeit, cProfile, exec, and the like get, `python -c "..."`, and
+    what a process reads from its standard input, which can be a Python.
+    """
     uses_doctest, uses_a_library = (
         _uses(context, {"doctest"}),
         _uses(context, _LIBRARIES_RUNNING_STRINGS),
@@ -191,6 +201,9 @@ def _find_strings_run_as_code(
                     *node.args,
                     *(keyword.value for keyword in node.keywords),
                 ]:
+                    yield from _strings_that_it_can_be(context, file, argument)
+            else:
+                for argument in _input_of_a_process(node, function):
                     yield from _strings_that_it_can_be(context, file, argument)
         elif isinstance(node, (ast.List, ast.Tuple)) and any(
             isinstance(e, ast.Constant) and e.value == "-c" for e in node.elts
