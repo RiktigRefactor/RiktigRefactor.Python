@@ -195,7 +195,8 @@ def _find_strings_run_as_code(
         elif isinstance(node, (ast.List, ast.Tuple)) and any(
             isinstance(e, ast.Constant) and e.value == "-c" for e in node.elts
         ):
-            yield from _literal_strings(node.elts)
+            for element in node.elts:
+                yield from _strings_that_it_can_be(context, file, element)
 
 
 def _is_imported_function(
