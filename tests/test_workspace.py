@@ -74,6 +74,24 @@ def test_load_reads_a_file_in_build_or_hidden_directories_only_when_it_belongs_t
     verify_inline("\n".join(sorted(workspace.files)))
 
 
+def test_load_reads_a_python_suffix_in_any_case_because_windows_imports_it(tmp_path):
+    """
+    app.py
+    legacy.PY
+    window.Pyw
+    """
+    workspace = make_workspace(
+        tmp_path,
+        {
+            "app.py": "import legacy\n",
+            "legacy.PY": "x = 1\n",
+            "window.Pyw": "y = 2\n",
+            "notes.pyi": "z: int\n",
+        },
+    )
+    verify_inline("\n".join(sorted(workspace.files)))
+
+
 @pytest.mark.parametrize(
     ("files", "module_name"),
     [

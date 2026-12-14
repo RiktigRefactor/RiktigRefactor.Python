@@ -78,7 +78,7 @@ def python_files(root: Path) -> tuple[list[Path], dict[Path, Path]]:
                     and not is_link(entry)
                 ):
                     visit(entry, entry_holder)
-            elif entry.suffix in PYTHON_SUFFIXES:
+            elif entry.suffix.lower() in PYTHON_SUFFIXES:  # Windows imports `mod.PY`
                 if holder is None and not entry.name.startswith("."):
                     source.append(entry)
                 else:

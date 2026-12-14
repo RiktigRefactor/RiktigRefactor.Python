@@ -46,7 +46,7 @@ A new function or constant with such a name, or a renamed one, can change what t
 
 ## Files that are not read
 
-The workspace is the `*.py` and `*.pyw` files under its root.
+The workspace is the `*.py` and `*.pyw` files under its root, with the suffix in any case, as Windows imports `mod.PY`.
 These are never read, so a name in them is not changed and does not cause a refusal:
 
 - virtual environments (directories with a `pyvenv.cfg`), and directories named `site-packages`, `__pycache__`, `.cache`, `.eggs`, `.git`, `.hg`, `.hypothesis`, `.ipynb_checkpoints`, `.mypy_cache`, `.nox`, `.pytest_cache`, `.ruff_cache`, `.svn`, and `.tox`;
