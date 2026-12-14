@@ -11,11 +11,15 @@ import keyword
 import re
 import unicodedata
 
-from riktigrefactor.dynamic_access import find_dynamic_access
+from riktigrefactor.dynamic_access import (
+    find_dynamic_access,
+    find_uses_of_the_spelling_outside_the_binding_model,
+)
 from riktigrefactor.extract_iife import Extraction, Plan
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
     names_of_submodules,
+    names_the_file_may_be_imported_as,
 )
 from riktigrefactor.moved_code import moved_code_changed
 from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
@@ -314,6 +318,15 @@ class _MethodExtraction(Extraction):
                 raise self.dynamic_access(description, location)
         for found in find_strings_naming_globals(context, [self.function_symbol]):
             raise self.dynamic_access(found.description, found.location)
+        if next(
+            find_uses_of_the_spelling_outside_the_binding_model(context, name), None
+        ):
+            for other, node in _strings_naming_the_module(self.workspace, file):
+                raise self.dynamic_access(
+                    f"the string {node.value!r} in {other.path}, with which a library such as typing.ForwardRef "
+                    "can import the module and read a name that a string spells,",
+                    other.location_of_node(node),
+                )
         for found in doctests_naming(context, {name}):
             raise self.dynamic_access(
                 f"{found.description}, which the tool does not analyze,",
@@ -653,6 +666,26 @@ class _MethodExtraction(Extraction):
             raise moved_code_changed(
                 "the module is not the same as before once the call is read as the selection."
             )
+
+
+def _strings_naming_the_module(workspace: Workspace, file: SourceFile):
+    """`ForwardRef("tax", module="prices")` and `pydoc.locate` import the module, or a package that holds it, by the name
+    in the string, where the tool does not follow it.
+    """
+    dotted_names = {
+        ".".join(parts[:length])
+        for name in (file.module_key, *names_the_file_may_be_imported_as(file))
+        for parts in [name.split(".")]
+        for length in range(1, len(parts) + 1)
+    }
+    for other in workspace.files.values():
+        for node in ast.walk(other.tree):
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and node.value.strip() in dotted_names
+            ):
+                yield other, node
 
 
 def _position(node: ast.AST) -> tuple[int, int, int, int]:
