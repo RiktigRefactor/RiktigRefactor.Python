@@ -237,6 +237,7 @@ This applies to every refactoring that checks for code using a module-level name
 ## Extract Method
 
 - The limits of [Extract Non-capturing Lambda / IIFE](#extract-non-capturing-lambda--iife) hold, and so does what a program can observe about itself: the new frame, and so `warnings.warn(..., stacklevel=2)` and `logging` in the selection name another line or function.
+  A class, function, or lambda that the selection defines has the new function in its `__qualname__` (`compute_tax.<locals>.Point`), which the `repr` of a `dataclass` and the traceback of an uncaught exception show.
 - The new function is always a function of the module, also for a selection in a method; the tool does not make methods, static methods, or nested functions, and does not extract from module level or a class body.
 - The name must be unused in the whole file, also as an attribute or a keyword of a call, which refuses names that would have been fine.
 - The module has a new name, and only code that spells it is refused.
