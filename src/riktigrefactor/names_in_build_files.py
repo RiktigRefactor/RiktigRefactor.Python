@@ -13,13 +13,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from riktigrefactor.name_locations import words_in_text
 from riktigrefactor.protocol import Location, Position
 from riktigrefactor.source_files import build_files, without_suffix
 
 if TYPE_CHECKING:
     from riktigrefactor.workspace import SourceFile
 
-_WORD = re.compile(r"[^\W\d]\w*")
 _ENTRY_POINT_TABLES = ("scripts", "gui-scripts", "entry-points")
 
 
@@ -78,7 +78,7 @@ def _words_that_may_name_objects(path: str, text: str) -> frozenset[str]:
     name = path.rpartition("/")[2]
     if name == "pyproject.toml":
         return _words_of_entry_point_tables(text)
-    words = frozenset(_WORD.findall(text))
+    words = words_in_text(text)
     suffix = name[name.rindex(".") :].lower() if "." in name else ""
     if suffix in (".ini", ".cfg", ".conf"):
         parser = configparser.ConfigParser()
@@ -106,9 +106,7 @@ def _words_of_entry_point_tables(text: str) -> frozenset[str]:
         project = tomllib.loads(text).get("project", {})
     except tomllib.TOMLDecodeError:
         return frozenset()  # an installer cannot read it either
-    return frozenset(
-        _WORD.findall(str([project.get(table) for table in _ENTRY_POINT_TABLES]))
-    )
+    return words_in_text(str([project.get(table) for table in _ENTRY_POINT_TABLES]))
 
 
 def module_spelling(file: "SourceFile") -> str:

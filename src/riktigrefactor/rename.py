@@ -37,6 +37,7 @@ from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
     names_of_submodules,
 )
+from riktigrefactor.name_locations import words_in_text
 from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
 from riktigrefactor.names_in_strings import (
     find_strings_naming_globals,
@@ -1524,10 +1525,10 @@ def _refuse_string_annotations(
                     continue
                 for inner in ast.walk(annotation):
                     if isinstance(inner, ast.Constant) and isinstance(inner.value, str):
-                        if names & set(re.findall(r"[^\W\d]\w*", inner.value)):
+                        if names & words_in_text(inner.value):
                             raise _refuse(
                                 RenameRefusalCodes.STRING_NAMES_SYMBOL,
-                                f"The string annotation {inner.value!r} names {sorted(names & set(re.findall(r'[^\W\d]\w*', inner.value)))[0]}; "
+                                f"The string annotation {inner.value!r} names {sorted(names & words_in_text(inner.value))[0]}; "
                                 "string annotations are evaluated by name later and are not rewritten.",
                                 file.location_of_node(inner),
                             )

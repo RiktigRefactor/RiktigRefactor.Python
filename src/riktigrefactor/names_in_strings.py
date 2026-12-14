@@ -15,14 +15,23 @@ from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, spells_in_a_format_field
 from riktigrefactor.module_import_effects import names_the_file_may_be_imported_as
+from riktigrefactor.name_locations import (
+    IDENTIFIER,
+    NAME_CHARACTERS,
+    readings_of_text,
+    words_in_text,
+)
 from riktigrefactor.protocol import Location, Position
 from riktigrefactor.semantics import Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
 
-_WORD = re.compile(r"[^\W\d]\w*")
-_PATH_IN_TEXT = re.compile(r"(?<![\w.])[^\W\d]\w*(?:[.:][^\W\d]\w*)+")
-_PATH_AFTER_A_COMPUTED_MODULE = re.compile(r"(?:%s|\{[^{}]*\})[.:](\w+)")
-_REST_OF_A_PATH = re.compile(r"[.:](\w+)(?:\.\w+)*")
+_PATH_IN_TEXT = re.compile(
+    rf"(?<![{NAME_CHARACTERS}.]){IDENTIFIER}(?:[.:]{IDENTIFIER})+"
+)
+_PATH_AFTER_A_COMPUTED_MODULE = re.compile(
+    rf"(?:%s|\{{[^{{}}]*\}})[.:]([{NAME_CHARACTERS}]+)"
+)
+_REST_OF_A_PATH = re.compile(rf"[.:]([{NAME_CHARACTERS}]+)(?:\.[{NAME_CHARACTERS}]+)*")
 _LIBRARIES_RUNNING_STRINGS = {
     "bdb",
     "cProfile",
@@ -80,7 +89,7 @@ def find_code_in_strings_naming(
     """Code in strings, and scripts without a suffix, that have one of the names as a word."""
     for file in context.workspace.files.values():
         for node in _strings_run_as_code(context, file):
-            words = frozenset(_WORD.findall(node.value))
+            words = words_in_text(node.value)
             if not names.isdisjoint(words):
                 yield NameInText(
                     f"the code in a string in {file.path}",
@@ -88,7 +97,7 @@ def find_code_in_strings_naming(
                     words,
                 )
     for path, text in context.workspace.scripts.items():
-        words = frozenset(_WORD.findall(text))
+        words = words_in_text(text)
         if not names.isdisjoint(words):
             yield NameInText(
                 f"the script {path}, which is not a .py file,",
@@ -109,7 +118,7 @@ def doctests_naming(
                 isinstance(node, ast.Constant)
                 and isinstance(node.value, str)
                 and ">>>" in node.value
-                and not names.isdisjoint(_WORD.findall(node.value))
+                and not names.isdisjoint(words_in_text(node.value))
             ):
                 yield NameInText(
                     f"the doctest in a string in {file.path}",
@@ -299,12 +308,15 @@ class _Finder:
     def _string_names_one(self, node: ast.Constant, file: SourceFile) -> bool:
         text = node.value
         if self.all_names.isdisjoint(
-            _WORD.findall(text)
+            words_in_text(text)
         ) and self._goes_through_no_module(text):
             return False
         if isinstance(self.context.parents.of(file, node), ast.Expr):
             return False  # a docstring, or a string that nothing uses
-        for path in _PATH_IN_TEXT.findall(text):
+        readings = readings_of_text(text)
+        for path in (
+            path for reading in readings for path in _PATH_IN_TEXT.findall(reading)
+        ):
             parts = re.split("[.:]", path)
             if any(
                 self._path_names_one(parts[start:]) for start in range(len(parts) - 1)
@@ -312,11 +324,14 @@ class _Finder:
                 return True
         if any(
             name in self.all_names
-            for name in _PATH_AFTER_A_COMPUTED_MODULE.findall(text)
+            for reading in readings
+            for name in _PATH_AFTER_A_COMPUTED_MODULE.findall(reading)
         ):
             return True
-        rest = _REST_OF_A_PATH.fullmatch(text)
-        if rest is None or rest.group(1) not in self.all_names:
+        rests = [_REST_OF_A_PATH.fullmatch(reading) for reading in readings]
+        if not any(
+            rest is not None and rest.group(1) in self.all_names for rest in rests
+        ):
             return False
         joined = (
             ast.BinOp,

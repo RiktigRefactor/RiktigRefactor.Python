@@ -4,12 +4,20 @@ Each function returns (start_offset, end_offset, spelling) where the spelling is
 the parser NFKC-normalizes identifiers, so the spelling can differ from the name in the tree.
 """
 
+import functools
 import re
 import unicodedata
+from typing import TYPE_CHECKING
 
-from riktigrefactor.workspace import SourceFile
+if TYPE_CHECKING:
+    from riktigrefactor.workspace import SourceFile
 
-IDENTIFIER = r"[^\W\d]\w*"
+_NOT_ASCII = "\u0080-\ufefe\uff00-\U0010ffff"
+NAME_CHARACTERS = rf"A-Za-z0-9_{_NOT_ASCII}"
+IDENTIFIER = rf"[A-Za-z_{_NOT_ASCII}][{NAME_CHARACTERS}]*"
+"""A name as the tokenizer reads it: every character outside ASCII, except a byte order mark, continues a name.
+In a file that parses, they are all characters of the name (after NFKC), such as marks, U+00B7, and U+200D."""
+_IDENTIFIER_ANYWHERE = re.compile(IDENTIFIER)
 _WHITESPACE_OR_CONTINUATION = r"(?:[ \t\f]|\\\r\n|\\\r|\\\n)+"
 _DEFINITION = {
     "def": re.compile(
@@ -38,7 +46,38 @@ def normalized(spelling: str) -> str:
     return unicodedata.normalize("NFKC", spelling)
 
 
-def _checked(file: SourceFile, start: int, end: int, expected_name: str) -> Span:
+def readings_of_text(text: str) -> list[str]:
+    """The text as the tokenizer reads code, where every character outside ASCII continues a name, and, when it has
+    such characters, also with those that cannot be in a name made spaces, which is how a string that is not code,
+    such as an argument of getattr, can name something. Find names in each reading with `IDENTIFIER`.
+    """
+    if text.isascii():
+        return [text]
+    return [
+        text,
+        "".join(
+            character if character.isascii() or _may_be_in_a_name(character) else " "
+            for character in text
+        ),
+    ]
+
+
+def words_in_text(text: str) -> frozenset[str]:
+    """Every word of a text that Python may read as a name, in either reading, as written and in NFKC form."""
+    words = {
+        word
+        for reading in readings_of_text(text)
+        for word in _IDENTIFIER_ANYWHERE.findall(reading)
+    }
+    return frozenset(words | {normalized(word) for word in words})
+
+
+@functools.cache
+def _may_be_in_a_name(character: str) -> bool:
+    return ("a" + normalized(character)).isidentifier()
+
+
+def _checked(file: "SourceFile", start: int, end: int, expected_name: str) -> Span:
     spelling = file.text[start:end]
     if normalized(spelling) != expected_name:
         raise NameNotFoundInSource(
@@ -47,14 +86,14 @@ def _checked(file: SourceFile, start: int, end: int, expected_name: str) -> Span
     return start, end, spelling
 
 
-def identifier_at_start(file: SourceFile, offset: int, expected_name: str) -> Span:
+def identifier_at_start(file: "SourceFile", offset: int, expected_name: str) -> Span:
     match = _IDENTIFIER_AT_START.match(file.text, offset)
     if match is None:
         raise NameNotFoundInSource(f"{file.path}: no identifier at offset {offset}")
     return _checked(file, match.start(), match.end(), expected_name)
 
 
-def identifier_before(file: SourceFile, end_offset: int, expected_name: str) -> Span:
+def identifier_before(file: "SourceFile", end_offset: int, expected_name: str) -> Span:
     window_start = max(0, end_offset - _MAXIMUM_IDENTIFIER_LENGTH_TO_SCAN_BACK)
     match = _IDENTIFIER_AT_END.search(file.text[window_start:end_offset])
     if match is None:
@@ -65,7 +104,7 @@ def identifier_before(file: SourceFile, end_offset: int, expected_name: str) -> 
 
 
 def definition_name(
-    file: SourceFile, node_start_offset: int, keyword: str, expected_name: str
+    file: "SourceFile", node_start_offset: int, keyword: str, expected_name: str
 ) -> Span:
     match = _DEFINITION[keyword].match(file.text, node_start_offset)
     if match is None:
@@ -75,7 +114,9 @@ def definition_name(
     return _checked(file, match.start(1), match.end(1), expected_name)
 
 
-def identifiers_in(file: SourceFile, start_offset: int, end_offset: int) -> list[Span]:
+def identifiers_in(
+    file: "SourceFile", start_offset: int, end_offset: int
+) -> list[Span]:
     """Identifier-shaped words in the fragment, skipping comments; keywords such as `as` are included."""
     spans = []
     for match in _IDENTIFIER_OR_COMMENT.finditer(file.text, start_offset, end_offset):
@@ -85,7 +126,7 @@ def identifiers_in(file: SourceFile, start_offset: int, end_offset: int) -> list
 
 
 def declared_names(
-    file: SourceFile, statement_start: int, statement_end: int, names: list[str]
+    file: "SourceFile", statement_start: int, statement_end: int, names: list[str]
 ) -> list[Span]:
     """The names of a `global` or `nonlocal` statement, in order."""
     words = identifiers_in(file, statement_start, statement_end)[1:]
@@ -100,7 +141,7 @@ def declared_names(
 
 
 def import_alias_names(
-    file: SourceFile, alias_start: int, alias_end: int, name: str, as_name: str | None
+    file: "SourceFile", alias_start: int, alias_end: int, name: str, as_name: str | None
 ):
     """Returns (span of the first part of the imported name, span of the name after `as` or None)."""
     words = identifiers_in(file, alias_start, alias_end)
@@ -119,7 +160,7 @@ def import_alias_names(
     return first, _checked(file, last[0], last[1], as_name)
 
 
-def except_handler_name(file: SourceFile, type_end_offset: int, name: str) -> Span:
+def except_handler_name(file: "SourceFile", type_end_offset: int, name: str) -> Span:
     match = _EXCEPT_AS_NAME.match(file.text, type_end_offset)
     if match is None:
         raise NameNotFoundInSource(
@@ -128,7 +169,7 @@ def except_handler_name(file: SourceFile, type_end_offset: int, name: str) -> Sp
     return _checked(file, match.start(1), match.end(1), name)
 
 
-def type_parameter_name(file: SourceFile, node_start_offset: int, name: str) -> Span:
+def type_parameter_name(file: "SourceFile", node_start_offset: int, name: str) -> Span:
     match = _IDENTIFIER_AFTER_STARS.match(file.text, node_start_offset)
     if match is None:
         raise NameNotFoundInSource(
@@ -138,7 +179,7 @@ def type_parameter_name(file: SourceFile, node_start_offset: int, name: str) -> 
 
 
 def mapping_pattern_rest(
-    file: SourceFile, pattern_start: int, pattern_end: int, name: str
+    file: "SourceFile", pattern_start: int, pattern_end: int, name: str
 ) -> Span:
     last = None
     for last in _MAPPING_REST.finditer(file.text, pattern_start, pattern_end):
