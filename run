@@ -15,4 +15,4 @@ fi
 ) >&2
 
 eval "$(mise --cd "$repo" env --shell bash)"
-exec python -m riktigrefactor "$@"
+exec python -P -m riktigrefactor "$@"

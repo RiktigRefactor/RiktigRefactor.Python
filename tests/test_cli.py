@@ -1,8 +1,10 @@
 import json
 import os
 import stat
+import subprocess
 import sys
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from inline_approval import verify_inline
@@ -10,6 +12,8 @@ from inline_approval import verify_inline
 from riktigrefactor import batch, cli
 from riktigrefactor.protocol import Position, Success, TextEdit
 from riktigrefactor.version import VERSION
+
+REPOSITORY = Path(__file__).parent.parent
 
 
 @pytest.fixture
@@ -34,6 +38,43 @@ def fake_rename(edits):
         return Success(workspace.root_text, tuple(edits))
 
     return rename
+
+
+def test_the_documented_python_m_command_does_not_run_files_of_the_workspace(
+    tmp_path,
+):
+    documented = "python -P -m riktigrefactor"
+    assert f"`{documented}`" in (REPOSITORY / "docs" / "command-line.md").read_text(
+        encoding="utf-8"
+    )
+    assert f"exec {documented} " in (REPOSITORY / "run").read_text(encoding="utf-8")
+    for name in ("keyword", "types"):
+        (tmp_path / f"{name}.py").write_text(
+            "raise SystemExit('the workspace file ran')\n", encoding="utf-8"
+        )
+    (tmp_path / "app.py").write_text("count = 1\nprint(count)\n", encoding="utf-8")
+
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-P",
+            "-m",
+            "riktigrefactor",
+            "rename",
+            "--file",
+            "app.py",
+            "--at",
+            "1:1",
+            "--new-name",
+            "total",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+
+    assert (completed.returncode, completed.stderr) == (0, "")
+    assert "+total = 1" in completed.stdout
 
 
 def test_a_refusal_has_exit_code_1(project, capsys):

@@ -1,7 +1,8 @@
 # Command line
 
 Install it with `npm install -g riktig-py`; see [Install](../README.md#install) for how it finds a Python.
-To run it from a clone instead, run `./build-and-test` once, then use `.venv/bin/riktig-py` (`.venv/Scripts/riktig-py` on Windows) or `python -m riktigrefactor` in place of `riktig-py`.
+To run it from a clone instead, run `./build-and-test` once, then use `.venv/bin/riktig-py` (`.venv/Scripts/riktig-py` on Windows) or `python -P -m riktigrefactor` in place of `riktig-py`.
+Without `-P`, Python looks for modules in the current directory first, so a file of the workspace named like a module of the standard library, such as `types.py`, would run in place of that module.
 
 There is a command for each refactoring, plus `batch`, `skill`, `install`, `report-issue`, and `doctor`; `riktig-py --help` lists them, and each refactoring's page shows an example.
 
