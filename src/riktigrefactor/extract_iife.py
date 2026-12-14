@@ -2206,7 +2206,8 @@ class Extraction:
 
         Not when the first statement that assigns such a variable is the last statement and its assignment is the last
         step: Python evaluates the value, unpacks it, and only then stores into plain names, and a single-name import
-        binds the name after it has imported.
+        binds the name after it has imported. A chained assignment stores its targets from left to right, so only its
+        first target may unpack.
         """
         statements = self.selection.statements
         return not self.is_assigned_only_as_the_last_step(
@@ -2240,9 +2241,12 @@ class Extraction:
             )
 
         if isinstance(statement, ast.Assign):
-            return all(
-                self._is_flat_name_target(t, True) for t in statement.targets
-            ) and not has_walrus(statement.value)
+            first, *later = statement.targets
+            return (
+                self._is_flat_name_target(first, True)
+                and all(isinstance(t, ast.Name) for t in later)
+                and not has_walrus(statement.value)
+            )  # each target is stored before the next unpacks, which can fail
         if isinstance(statement, ast.AugAssign):
             return isinstance(statement.target, ast.Name) and not has_walrus(
                 statement.value
