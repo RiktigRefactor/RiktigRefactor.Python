@@ -1,5 +1,5 @@
-def compute():
-    return (-2) ** 2, (-2).bit_length()
+def compute(exponent):
+    return (-2) ** exponent, (-2).bit_length()
 
 
-assert compute() == (4, 2)
+assert compute(2) == (4, 2)

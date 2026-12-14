@@ -61,7 +61,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `value-may-have-effects` | Remove dead assignment: evaluating the value may do something or raise. |
 | `not-assigned-once` | Inline Variable: the variable is not a function's local bound exactly once by a removable `name = value`. |
 | `value-not-inlinable` | Inline Variable: evaluating the value at each use might differ from evaluating it once. |
-| `use-not-inlinable` | Inline Variable: a use might run before the assignment, or is inside an f-string or template string. |
+| `use-not-inlinable` | Inline Variable: a use might run before the assignment, is inside an f-string or template string, or would be part of an expression that Python may compute once when it compiles, such as `(1000, 2)`. |
 | `not-returned-after-if` | Return from each branch: the cursor is not on a function's local variable in `return name` right after an `if` statement, or on the last assignment of a branch of that `if`; or the `return` shares its line. |
 | `branch-does-not-assign` | Return from each branch: a branch of the `if`, `elif`, and `else` chain does not end with `name = value`, or there is no `else`. |
 | `variable-used-in-nested-scope` | Return from each branch: a nested function, lambda, class, or comprehension uses the variable. |

@@ -8,6 +8,7 @@ when it is made only of what some version may fold, or when the running Python c
 import ast
 import copy
 import dis
+from collections.abc import Callable
 
 _OPERATIONS_PYTHON_MAY_FOLD = (
     ast.Tuple,
@@ -42,6 +43,27 @@ def is_inside_an_expression_python_folds(
             return True
         parent = parents.get(id(parent))
     return False
+
+
+def would_be_inside_an_expression_python_folds(
+    node: ast.expr,
+    replacement: ast.expr,
+    parent_of: Callable[[ast.AST], ast.AST | None],
+) -> bool:
+    """Whether an expression around the node, up to its statement, may be computed once when Python compiles it, once
+    the node is replaced.
+    """
+    outermost = node
+    while isinstance(parent_of(outermost), ast.expr):
+        outermost = parent_of(outermost)
+    stand_in = copy.deepcopy(replacement)
+    replaced = copy.deepcopy(outermost, {id(node): stand_in})
+    parents = {
+        id(child): parent
+        for parent in ast.walk(replaced)
+        for child in ast.iter_child_nodes(parent)
+    }
+    return is_inside_an_expression_python_folds(stand_in, parents)
 
 
 def _may_make_a_new_object(expression: ast.expr) -> bool:
