@@ -70,6 +70,7 @@ from riktigrefactor.source_statements import (
     statement_start,
     string_continuation_lines,
 )
+from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import OffsetShifter, symbols_after_edits, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -91,6 +92,7 @@ class Codes:
     WRITES_LOST_ON_EXCEPTION = "writes-lost-on-exception"
     CLOSURE_CAPTURES_VARIABLE = "closure-captures-variable"
     CLOSURE_OBSERVES_WRITTEN_VARIABLE = "closure-observes-written-variable"
+    TRUTH_TEST_COUNT_CHANGES = "truth-test-count-changes"
     VARIABLE_WRITTEN_BY_CLOSURE = "variable-written-by-closure"
     DECLARATION_ESCAPES = "declaration-escapes"
     STATEMENTS_IN_CLASS_BODY = "statements-in-class-body"
@@ -994,6 +996,7 @@ class Extraction:
         self.check_callee_with_keywords()
         self.check_tuple_is_a_value()
         self.check_not_part_of_folded_literals()
+        self.check_truth_is_tested_as_often()
         self.scan_structure()
         self.check_nothing_sees_the_locals_of_its_caller()
         self.collect_ancestors()
@@ -1070,6 +1073,21 @@ class Extraction:
                 Codes.UNSUPPORTED_POSITION,
                 "The selection is part of an expression made only of literals, which Python may compute once when it "
                 "compiles, so that every run gives the same object.",
+            )
+
+    def check_truth_is_tested_as_often(self) -> None:
+        """`if a and b:` tests `a` once; `if f(a, b):` tests it in `f`, and again the `a` that `f` returns."""
+        if self.is_statements:
+            return
+        expression = self.selection.expression
+        if truth_tests_would_change(
+            expression, expression, lambda node: self.parents.get(id(node))
+        ):
+            raise self.refuse(
+                Codes.TRUTH_TEST_COUNT_CHANGES,
+                "The selection is a condition that Python tests by jumping, such as `a and b` or `a < b < c` in an "
+                "`if`; returned from a function, the operand that decides it would be tested for truth twice. "
+                "Select the whole statement, or an operand.",
             )
 
     def check_not_a_target(self) -> None:

@@ -50,6 +50,7 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
     string_continuation_lines,
 )
+from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import OffsetShifter, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -70,6 +71,7 @@ class InlineFunctionCodes:
     INVALID_LOCAL_NAME = "invalid-local-name"
     DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
     COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
+    TRUTH_TEST_COUNT_CHANGES = "truth-test-count-changes"
 
 
 _NESTED_SCOPE_NODES = (
@@ -677,6 +679,16 @@ def _plan_call(
             location,
         )
     statement = _statement_that_evaluates_the_call_first(context, file, call)
+    if truth_tests_would_change(
+        function.returned, call, lambda node: context.parents.of(file, node)
+    ):
+        raise _refuse(
+            InlineFunctionCodes.TRUTH_TEST_COUNT_CHANGES,
+            "The function returns a condition that Python tests by jumping, such as `a and b` or `a < b < c`, and "
+            "the call is tested for truth; in its place, the operand that decides it would be tested once instead of "
+            "twice.",
+            location,
+        )
     if not statement_fills_its_lines(file, statement):
         raise _refuse(
             InlineFunctionCodes.CALL_NOT_INLINABLE,

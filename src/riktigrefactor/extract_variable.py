@@ -52,6 +52,7 @@ from riktigrefactor.source_statements import (
     newline_of,
     parent_map,
 )
+from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -69,6 +70,7 @@ class ExtractVariableCodes:
     OCCURRENCE_NOT_SUPPORTED = "occurrence-not-supported"
     EXPRESSION_NOT_STABLE = "expression-not-stable"
     COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
+    TRUTH_TEST_COUNT_CHANGES = "truth-test-count-changes"
 
 
 FEWER_EVALUATIONS_WARNING = "fewer-evaluations"
@@ -120,6 +122,7 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
     file, parents, expression = selection.file, selection.parents, selection.expression
     _check_expression_can_stand_alone(file, expression)
     _check_not_inside_an_expression_python_folds(file, parents, expression)
+    _check_truth_is_tested_as_often(file, parents, expression, expression)
     evaluated_before, statement = _evaluated_before_in_statement(
         file, parents, expression
     )
@@ -316,6 +319,20 @@ def _check_not_inside_an_expression_python_folds(
             "compiles, so that every run gives the same object.",
             file,
             expression,
+        )
+
+
+def _check_truth_is_tested_as_often(
+    file: SourceFile, parents: dict[int, ast.AST], value: ast.expr, place: ast.expr
+) -> None:
+    """`if a and b:` tests `a` once; `v = a and b` tests it, and `if v:` tests the `a` it kept again."""
+    if truth_tests_would_change(value, place, lambda node: parents.get(id(node))):
+        raise _refuse(
+            ExtractVariableCodes.TRUTH_TEST_COUNT_CHANGES,
+            "The expression is a condition that Python tests by jumping, such as `a and b` or `a < b < c` in an "
+            "`if`; assigned to a variable, the operand that decides it would be tested for truth twice.",
+            file,
+            place,
         )
 
 
@@ -543,6 +560,9 @@ def _additional_occurrences(
                 file,
                 node,
             )
+        _check_truth_is_tested_as_often(
+            file, occurrence.parents, selection.expression, node
+        )
         if any(occurrence.start == other.start for other in found):
             raise _refuse(
                 RefusalCodes.INVALID_SELECTION,
