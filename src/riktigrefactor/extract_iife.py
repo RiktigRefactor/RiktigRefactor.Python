@@ -36,6 +36,7 @@ from riktigrefactor.module_import_effects import (
     workspace_makes_imports_lazy,
 )
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
+from riktigrefactor.names_set_from_outside import why_global_may_be_unbound
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
     Location,
@@ -50,6 +51,7 @@ from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescript
 from riktigrefactor.rename import workspace_imports_main
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
+    LAZY_ANNOTATIONS_AVAILABLE,
     ModuleBindings,
     Occurrence,
     OccurrenceRole,
@@ -2280,28 +2282,36 @@ class Extraction:
         return False
 
     def cannot_run_code(self) -> bool:
-        """Whether the statements only copy names and constants into plain names, so no other code runs meanwhile."""
+        """Whether the statements only copy names and constants into plain names, so no other code runs meanwhile.
+
+        Nor can they raise, which would leave the function with only some of the writes done: every name they read is
+        bound, and every unpacking gets as many items as it has targets.
+        """
 
         def is_plain_value(node: ast.AST) -> bool:
             if isinstance(node, ast.Constant):
                 return True
             if isinstance(node, ast.Name):
-                return isinstance(node.ctx, ast.Load)
+                return isinstance(node.ctx, ast.Load) and self._read_cannot_raise(node)
             if isinstance(node, (ast.Tuple, ast.List)):
                 return isinstance(node.ctx, ast.Load) and all(
                     is_plain_value(e) for e in node.elts
                 )
             return False
 
+        annotations_are_evaluated = (
+            not LAZY_ANNOTATIONS_AVAILABLE and self.scope.kind is not ScopeKind.FUNCTION
+        )
         for statement in self.selection.statements:
             if isinstance(statement, ast.Assign):
                 for target in statement.targets:
                     if not self._is_flat_name_target(target, False):
                         return False
-                    if not isinstance(target, ast.Name) and not isinstance(
-                        statement.value, (ast.Tuple, ast.List)
+                    if not isinstance(target, ast.Name) and not (
+                        isinstance(statement.value, (ast.Tuple, ast.List))
+                        and len(statement.value.elts) == len(target.elts)  # type: ignore[attr-defined]
                     ):
-                        return False  # unpacking iterates the value
+                        return False  # unpacking iterates the value, and raises on another number of items
                 if not is_plain_value(statement.value):
                     return False
             elif isinstance(statement, ast.AnnAssign):
@@ -2309,9 +2319,32 @@ class Extraction:
                     statement.value is None or is_plain_value(statement.value)
                 ):
                     return False
+                if annotations_are_evaluated and not is_plain_value(
+                    statement.annotation
+                ):
+                    return False
             else:
                 return False
         return True
+
+    def _read_cannot_raise(self, name: ast.Name) -> bool:
+        """A variable of this or an enclosing function is an input, which must be bound before the selection; a global
+        must be bound before anything reads it, for good, and a builtin must be one.
+        """
+        occurrences = self.module.occurrences_of_node(name)
+        if len(occurrences) != 1 or occurrences[0].alternatives:
+            return False
+        symbol = occurrences[0].symbol
+        if symbol.kind is SymbolKind.BUILTIN:
+            return hasattr(builtins, symbol.name)
+        if (
+            symbol.kind is not SymbolKind.BINDING
+            or symbol.module != self.file.module_key
+        ):
+            return False
+        if symbol.scope or symbol.scope == self.scope.path:
+            return True
+        return why_global_may_be_unbound(self.context, symbol) is None
 
     def free_variable_read_is_equivalent(self, symbol: Symbol) -> bool:
         """A free variable of an enclosing function, assigned only after the selection's function was defined.
