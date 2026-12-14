@@ -44,6 +44,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `frames_of_python.py`: what of Python can give a frame, a traceback, or the cells of a closure (derived by `tests/derived_frames.py`).
 - `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin.
 - `source_statements.py`: where statements are in source text.
+- `constant_folding.py`: whether CPython may compute an expression once, when it compiles, and share the object.
 - `refactorings.py`: the list of every refactoring, which the command line, batch mode, the tests, and the fuzzer read.
   Each refactoring is in the module of its name, such as `rename.py` or `extract_iife.py`, which ends with its `DESCRIPTOR` (see `refactoring_descriptor.py`).
   `instance_attributes.py` holds Rename of `self.name`, `local_variables.py` serves Remove dead assignment, `module_import_effects.py` (which modules import without effects) serves Remove unused import, and `closed_classes.py` (classes whose instances the whole workspace shows) serves Convert to instance method.

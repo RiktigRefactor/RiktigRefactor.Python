@@ -11,6 +11,7 @@ import keyword
 import tokenize
 import unicodedata
 
+from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.protocol import (
@@ -65,20 +66,6 @@ class ExtractConstantCodes:
 _DISPLAY_NODES = (ast.Dict, ast.List, ast.Set)
 _STRING_WITH_SOURCE_TEXT_NODES = tuple(
     getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name)
-)
-_NODES_PYTHON_MAY_FOLD = (
-    ast.Tuple,
-    ast.UnaryOp,
-    ast.BinOp,
-    ast.BoolOp,
-    ast.Compare,
-    ast.IfExp,
-    ast.Subscript,
-    ast.Slice,
-    ast.List,
-    ast.Set,
-    ast.Dict,
-    ast.Starred,
 )
 _TYPE_PARAMETER_NODES = tuple(
     getattr(ast, name)
@@ -311,7 +298,7 @@ def _check_position(
     parent = parents.get(id(node))
     if isinstance(parent, ast.Expr):
         raise refuse("a whole expression statement, such as a docstring")
-    if parent is not None and python_may_fold(parent):
+    if is_inside_an_expression_python_folds(node, parents):
         raise refuse(
             "part of a larger expression made only of literals, which Python may compute once when it compiles"
         )
@@ -339,21 +326,6 @@ def _check_position(
                     "evaluated in a class body, where a name is looked up in the class namespace first"
                 )
         child, parent = parent, parents.get(id(parent))
-
-
-def python_may_fold(expression: ast.AST) -> bool:
-    """Whether CPython may compute the expression once, when it compiles, and share the value between functions."""
-    return isinstance(expression, _NODES_PYTHON_MAY_FOLD) and _is_made_only_of_literals(
-        expression
-    )
-
-
-def _is_made_only_of_literals(expression: ast.AST) -> bool:
-    return all(
-        _is_literal(child)
-        for child in ast.iter_child_nodes(expression)
-        if isinstance(child, ast.expr)
-    )
 
 
 def _is_annotation(parent: ast.AST, child: ast.AST) -> bool:

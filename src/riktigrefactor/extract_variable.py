@@ -12,6 +12,7 @@ import tokenize
 import unicodedata
 from dataclasses import dataclass
 
+from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.local_variables import DYNAMIC_ACCESS_POSSIBLE
 from riktigrefactor.protocol import (
@@ -118,6 +119,7 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
     selection = _locate_expression(request, workspace)
     file, parents, expression = selection.file, selection.parents, selection.expression
     _check_expression_can_stand_alone(file, expression)
+    _check_not_inside_an_expression_python_folds(file, parents, expression)
     evaluated_before, statement = _evaluated_before_in_statement(
         file, parents, expression
     )
@@ -301,6 +303,20 @@ def _check_expression_can_stand_alone(file: SourceFile, expression: ast.expr) ->
                 file,
                 node,
             )
+
+
+def _check_not_inside_an_expression_python_folds(
+    file: SourceFile, parents: dict[int, ast.AST], expression: ast.expr
+) -> None:
+    """CPython computes `(1000, 2)` once and shares the tuple; with a variable in it, each run builds a new one."""
+    if is_inside_an_expression_python_folds(expression, parents):
+        raise _refuse(
+            ExtractVariableCodes.EXPRESSION_NOT_EXTRACTABLE,
+            "The selection is part of an expression made only of literals, which Python may compute once when it "
+            "compiles, so that every run gives the same object.",
+            file,
+            expression,
+        )
 
 
 def _evaluated_before_in_statement(
@@ -575,9 +591,7 @@ def _check_a_local_can_stand_there(
 
     child: ast.AST = occurrence.expression
     parent = occurrence.parents.get(id(child))
-    if isinstance(occurrence.expression, ast.Constant) and isinstance(
-        parent, (ast.BinOp, ast.UnaryOp, ast.Tuple)
-    ):
+    if is_inside_an_expression_python_folds(occurrence.expression, occurrence.parents):
         raise not_supported(
             "part of a larger expression that Python may compute when it compiles"
         )

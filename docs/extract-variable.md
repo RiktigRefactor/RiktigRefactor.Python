@@ -73,7 +73,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 
 - The new name is not an identifier, is a keyword, is not NFKC-normalized, or starts with two underscores (`invalid-identifier`).
 - The function, or code nested in it, already uses the name (`name-already-used`).
-- The selection is not one expression (`invalid-selection`), or it is a starred item, a slice, an assignment target, contains `:=`, a lambda, or a comprehension, or it is inside an f-string or template string (`expression-not-extractable`).
+- The selection is not one expression (`invalid-selection`), or it is a starred item, a slice, an assignment target, contains `:=`, a lambda, or a comprehension, or it is inside an f-string or template string, or inside an expression that CPython computes once when it compiles and shares, such as the `1000` of `(1000, 2)`, where a variable would make a new object each time (`expression-not-extractable`).
 - The statement is not one of those above, does not start its line, or is a docstring, or is at module level or in a class body (`statement-not-supported`).
 - The expression might not be evaluated exactly once (`evaluated-conditionally`).
 - Something evaluated before it in the statement is not stable, and neither is the expression; or a `:=` is evaluated before it; or a keyword argument is written before a positional one in a call around it (`evaluation-order-changes`).
