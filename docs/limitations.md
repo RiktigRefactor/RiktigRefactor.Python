@@ -10,6 +10,7 @@ These are not behavior for any refactoring, and are neither refused nor warned a
 They follow the specification's [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md).
 
 - [Reflection](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md#reflection-and-dynamic-access): `dir`, `inspect.getmembers`, `vars(obj)`, and `__dict__` list members that moved or have another name, and `__name__`, `__qualname__`, `__module__`, `__annotations__`, and `inspect.signature` show the new names.
+  A class's `__static_attributes__` lists the attributes that functions in its body assign through a name `self`; Extract Method moves `self.b = v` from a method into a module-level function, so `b` leaves the list.
   Some uses of these are refused, because they could also reach a value by its name.
 - [Line numbers and frames](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md#line-numbers-change): tracebacks, `inspect.stack()`, `warnings` (`stacklevel`, and the registry that shows a warning once per line), and `logging` (`stacklevel`, `funcName`, `lineno`).
   Extract Non-capturing Lambda / IIFE adds a frame, so `warnings.warn(..., stacklevel=2)` in the selection names another line.
@@ -47,11 +48,14 @@ A new function or constant with such a name, or a renamed one, can change what t
 ## Files that are not read
 
 The workspace is the `*.py` and `*.pyw` files under its root, with the suffix in any case, as Windows imports `mod.PY`.
-These are never read, so a name in them is not changed and does not cause a refusal:
+These are never read, even when the program puts them on `sys.path` or runs them, so a name in them is not changed and does not cause a refusal:
 
-- virtual environments (directories with a `pyvenv.cfg`), and directories named `site-packages`, `__pycache__`, `.cache`, `.eggs`, `.git`, `.hg`, `.hypothesis`, `.ipynb_checkpoints`, `.mypy_cache`, `.nox`, `.pytest_cache`, `.ruff_cache`, `.svn`, and `.tox`;
-- directories that are links: symbolic links, and junctions on Windows;
-- files with any other name, such as a stub (`.pyi`), a notebook, and Cython source.
+- virtual environments (directories with a `pyvenv.cfg`) and directories named `site-packages`: they hold installed packages, which are other people's code and copies of the program;
+- directories named `.tox` and `.nox`, which hold the virtual environments of test runners, and `.eggs`, which holds packages that setuptools fetched for a build;
+- directories named `.git`, `.hg`, and `.svn`, which hold the data of version control, such as old copies of files;
+- directories named `__pycache__`, `.cache`, `.hypothesis`, `.ipynb_checkpoints`, `.mypy_cache`, `.pytest_cache`, and `.ruff_cache`, which hold what tools compiled, cached, or saved as checkpoints;
+- directories that are links: symbolic links, and junctions on Windows, which can leave the workspace or lead back into it (a file below a link that stays in the workspace is read at its own path, see below);
+- files with any other suffix, such as a stub (`.pyi`), a notebook, and Cython source: an import does not find them, and code that runs one by its path, as `runpy.run_path` and `exec(open(...).read())` can, reads code from a data file.
 
 A link to a directory of the workspace, or to one that holds the workspace, gives each file below that directory another path, and so another module name, such as `pkg_link.mod` for `pkg/mod.py`.
 An import by that name counts as an import of the file, as one by a shorter name does when a directory above the file may be an import root.
