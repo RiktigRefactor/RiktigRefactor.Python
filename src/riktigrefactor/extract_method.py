@@ -318,6 +318,14 @@ class _MethodExtraction(Extraction):
                 raise self.dynamic_access(description, location)
         for found in find_strings_naming_globals(context, [self.function_symbol]):
             raise self.dynamic_access(found.description, found.location)
+        for other, node in _strings_spelling_the_module_and_the_name(
+            self.workspace, file, name
+        ):
+            raise self.dynamic_access(
+                f"the string {node.value!r} in {other.path}, which spells the module and the name, as the data "
+                "that pickle loads does,",
+                other.location_of_node(node),
+            )
         if next(
             find_uses_of_the_spelling_outside_the_binding_model(context, name), None
         ):
@@ -668,16 +676,48 @@ class _MethodExtraction(Extraction):
             )
 
 
-def _strings_naming_the_module(workspace: Workspace, file: SourceFile):
-    """`ForwardRef("tax", module="prices")` and `pydoc.locate` import the module, or a package that holds it, by the name
-    in the string, where the tool does not follow it.
+def _strings_spelling_the_module_and_the_name(
+    workspace: Workspace, file: SourceFile, name: str
+):
+    """`pickle.loads(b"cprices\\ntax\\n.")` imports the module by its name and reads the name, both spelled in one string.
+
+    The opcode before the name of the module is a letter, so only the end of the name of the module is a word boundary.
     """
-    dotted_names = {
+    module_names = _module_names_with_their_packages(file)
+    for other in workspace.files.values():
+        for node in ast.walk(other.tree):
+            if not isinstance(node, ast.Constant):
+                continue
+            if isinstance(node.value, bytes):
+                text = node.value.decode("latin-1")
+            elif isinstance(node.value, str):
+                text = node.value
+            else:
+                continue
+            names_the_module = any(
+                re.search(re.escape(module) + r"(?![\w.])", text)
+                for module in module_names
+            )
+            if names_the_module and re.search(
+                r"(?<!\w)" + re.escape(name) + r"(?!\w)", text
+            ):
+                yield other, node
+
+
+def _module_names_with_their_packages(file: SourceFile) -> set[str]:
+    return {
         ".".join(parts[:length])
         for name in (file.module_key, *names_the_file_may_be_imported_as(file))
         for parts in [name.split(".")]
         for length in range(1, len(parts) + 1)
     }
+
+
+def _strings_naming_the_module(workspace: Workspace, file: SourceFile):
+    """`ForwardRef("tax", module="prices")` and `pydoc.locate` import the module, or a package that holds it, by the name
+    in the string, where the tool does not follow it.
+    """
+    dotted_names = _module_names_with_their_packages(file)
     for other in workspace.files.values():
         for node in ast.walk(other.tree):
             if (
