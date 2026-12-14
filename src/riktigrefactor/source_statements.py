@@ -22,6 +22,16 @@ def statement_start(file: SourceFile, statement: ast.stmt) -> int:
     return start
 
 
+def continues_the_line_before(file: SourceFile, line_start: int) -> bool:
+    """Whether a backslash at the end of the line before joins the line at `line_start` to it, so that text inserted
+    there would be part of the logical line before. A backslash at the end of a comment also counts.
+    """
+    return (
+        re.search(r"\\(?:\r\n|\r|\n)\Z", file.text[max(0, line_start - 3) : line_start])
+        is not None
+    )
+
+
 def start_including_comments_above(file: SourceFile, statement: ast.stmt) -> int:
     """The start of the statement's first line, or of the comment lines above it that are indented as it is.
 

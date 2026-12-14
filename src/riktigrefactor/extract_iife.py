@@ -61,6 +61,7 @@ from riktigrefactor.semantics import (
     analyze_workspace,
 )
 from riktigrefactor.source_statements import (
+    continues_the_line_before,
     is_fully_parenthesized,
     is_trivia,
     lines_with_endings,
@@ -2636,6 +2637,13 @@ class Extraction:
             raise self.refuse(
                 RefusalCodes.INVALID_SELECTION,
                 "The first selected statement does not start its line.",
+            )
+        if continues_the_line_before(
+            self.file, self.file.line_start_offset(first_line)
+        ):
+            raise self.refuse(
+                RefusalCodes.INVALID_SELECTION,
+                "The first selected statement continues the line before it, after a backslash.",
             )
         last_end = self.file.end_offset(last)
         last_line_end = self.file.line_text_end_offset(

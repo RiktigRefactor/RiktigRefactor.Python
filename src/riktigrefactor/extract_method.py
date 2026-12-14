@@ -64,6 +64,7 @@ from riktigrefactor.semantics import (
     analyze_workspace,
 )
 from riktigrefactor.source_statements import (
+    continues_the_line_before,
     is_fully_parenthesized,
     lines_with_endings,
     newline_of,
@@ -480,9 +481,18 @@ class _MethodExtraction(Extraction):
                 "The statement of the module that holds the selection does not start its line, so there is no line "
                 "before it for the new function.",
             )
-        return self.after_lines_that_python_reads_by_position(
+        offset = self.after_lines_that_python_reads_by_position(
             start_including_comments_above(self.file, statement)
         )
+        if continues_the_line_before(self.file, offset) or continues_the_line_before(
+            self.file, line_start
+        ):
+            raise self.refuse(
+                RefusalCodes.INVALID_SELECTION,
+                "The statement of the module that holds the selection continues the line before it, after a "
+                "backslash, so there is no line before it for the new function.",
+            )
+        return offset
 
     def after_lines_that_python_reads_by_position(self, offset: int) -> int:
         """Past a `#!` line and an encoding declaration, which mean something only on the first two lines of a file."""
