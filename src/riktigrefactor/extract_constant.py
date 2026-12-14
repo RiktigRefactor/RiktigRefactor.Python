@@ -375,7 +375,7 @@ def _check_use_cannot_change_or_reveal(
 
 def _check_no_comment_is_lost(file: SourceFile, replaced: list[ast.expr]) -> None:
     comment_offsets = []
-    for token in tokenize.generate_tokens(io.StringIO(file.text).readline):
+    for token in tokenize.generate_tokens(io.StringIO(file.text, newline="").readline):
         if token.type == tokenize.COMMENT:
             comment_offsets.append(
                 file.line_start_offset(token.start[0]) + token.start[1]

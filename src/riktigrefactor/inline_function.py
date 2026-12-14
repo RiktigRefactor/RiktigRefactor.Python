@@ -1514,7 +1514,7 @@ def _check_no_comment_is_deleted_with_the_def(function: _Function) -> None:
     copied_statements = _copied_statements_range(function)
     if copied_statements is not None:
         copied.append(copied_statements)
-    for token in tokenize.generate_tokens(io.StringIO(file.text).readline):
+    for token in tokenize.generate_tokens(io.StringIO(file.text, newline="").readline):
         if token.type != tokenize.COMMENT:
             continue
         offset = file.line_start_offset(token.start[0]) + token.start[1]

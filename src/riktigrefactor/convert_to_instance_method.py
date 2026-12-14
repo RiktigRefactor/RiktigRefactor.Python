@@ -218,7 +218,9 @@ def _check_definition_behaves_the_same_in_a_class(
         )
     start, end = statement_start(file, function), file.end_offset(function)
     first_line = file.position_of_offset(start).line
-    for token in tokenize.generate_tokens(io.StringIO(file.text[start:end]).readline):
+    for token in tokenize.generate_tokens(
+        io.StringIO(file.text[start:end], newline="").readline
+    ):
         if token.type != tokenize.NAME:
             continue
         name = unicodedata.normalize("NFKC", token.string)

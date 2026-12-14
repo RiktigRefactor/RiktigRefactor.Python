@@ -47,7 +47,7 @@ def may_contain_markers(text: str) -> bool:
 def _comment_tokens_by_line(text: str) -> dict[int, tuple[int, str]]:
     comments = {}
     try:
-        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+        for token in tokenize.generate_tokens(io.StringIO(text, newline="").readline):
             if token.type == tokenize.COMMENT:
                 comments[token.start[0]] = (token.start[1], token.string)
     except (tokenize.TokenError, SyntaxError) as error:
