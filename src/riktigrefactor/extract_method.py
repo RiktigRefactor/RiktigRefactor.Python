@@ -49,7 +49,7 @@ from riktigrefactor.refactoring_descriptor import (
     RefactoringDescriptor,
     required_name,
 )
-from riktigrefactor.rename import names_in_expression, workspace_imports_main
+from riktigrefactor.rename import workspace_imports_main
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     OccurrenceRole,
@@ -140,6 +140,23 @@ def _identifiers_in(root: ast.AST):
                 if isinstance(item, str):
                     for part in item.split("."):
                         yield part, node
+
+
+def _names_spelled_in_code(text: str) -> set[str]:
+    """The names that the text spells when it is read as a Python expression: as a variable, an attribute, a keyword, or
+    a string inside it, as `sys.modules["prices"].tax` and `getattr(prices, "tax")` do; none when it is not one.
+    """
+    if not re.search(r"[^\W\d]", text) or len(text) > 2000:
+        return set()
+    try:
+        tree = ast.parse(text.strip(), mode="eval")
+    except (SyntaxError, ValueError):
+        return set()
+    spelled = {identifier for identifier, _ in _identifiers_in(tree)}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            spelled.update(node.value.split("."))
+    return spelled
 
 
 class _MethodExtraction(Extraction):
@@ -305,17 +322,24 @@ class _MethodExtraction(Extraction):
         set_from_outside = why_global_may_be_set_from_outside(context, file, name)
         if set_from_outside is not None:
             raise taken(*set_from_outside)
-        for node in ast.walk(file.tree):
-            if (
-                isinstance(node, ast.Constant)
-                and isinstance(node.value, str)
-                and name in names_in_expression(node.value)
-            ):
-                raise taken(
-                    "a string of the file reads as code that uses the name, and Python evaluates a string that is "
-                    "an annotation or a type by name later",
-                    file.location_of_node(node),
-                )
+        for other in self.workspace.files.values():
+            for node in ast.walk(other.tree):
+                if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+                    continue
+                if name not in _names_spelled_in_code(node.value):
+                    continue
+                if other is file:
+                    raise taken(
+                        "a string of the file reads as code that spells the name, and Python evaluates a string "
+                        "that is an annotation or a type by name later",
+                        file.location_of_node(node),
+                    )
+                if node.value.strip() != name:
+                    raise self.dynamic_access(
+                        f"the string {node.value!r} in {other.path}, which reads as code that a library such as "
+                        "typing.get_type_hints may evaluate,",
+                        other.location_of_node(node),
+                    )
 
     def dynamic_access(
         self, description: str, location: Location | None
