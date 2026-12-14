@@ -467,6 +467,28 @@ _NAMESPACE_REACHING_ATTRIBUTES = frozenset(
 )
 
 
+def attribute_names_spelled_by(node: ast.AST) -> tuple[str, ...]:
+    """The attribute that `x.name` reads, and the attributes that a string may name for `getattr`,
+    `__getattribute__`, or `operator.attrgetter` (which also takes a dotted path).
+    """
+    if isinstance(node, ast.Attribute):
+        return (node.attr,)
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        parts = tuple(node.value.split("."))
+        if all(part.isidentifier() for part in parts):
+            return parts
+    return ()
+
+
+def _spells_an_attribute_reaching_every_namespace(node: ast.AST) -> bool:
+    """A string such as `'f_globals'`, given to `getattr`, reaches namespaces as the attribute does."""
+    return isinstance(node, ast.Constant) and any(
+        name in _NAMESPACE_REACHING_ATTRIBUTES
+        and name not in ("__dict__", "__globals__")
+        for name in attribute_names_spelled_by(node)
+    )
+
+
 @dataclass
 class _Pending:
     role: OccurrenceRole
@@ -1465,6 +1487,8 @@ class _WorkspaceAnalyzer:
             for node in ast.walk(tree):
                 if isinstance(node, ast.Attribute):
                     self._note_attribute_rebinding(path, node)
+                elif _spells_an_attribute_reaching_every_namespace(node):
+                    self.modules_with_unknown_rebinding.add("*")
                 elif isinstance(node, ast.Name):
                     self._note_name_rebinding(path, node, id(node) in attribute_bases)
                 elif isinstance(node, (ast.Import, ast.ImportFrom)):

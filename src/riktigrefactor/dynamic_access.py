@@ -16,6 +16,7 @@ from riktigrefactor.semantics import (
     Symbol,
     SymbolKind,
     WorkspaceBindings,
+    attribute_names_spelled_by,
 )
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -112,14 +113,14 @@ def find_dynamic_access(
                     occurrence.start_offset, occurrence.end_offset
                 ),
             )
-    for file, node in _frame_introspections(context, bool(global_symbols)):
-        if node.attr in _FRAME_ATTRIBUTES_REACHING_GLOBALS:
+    for file, node, attribute in _frame_introspections(context, bool(global_symbols)):
+        if attribute in _FRAME_ATTRIBUTES_REACHING_GLOBALS:
             access = DynamicAccess.GLOBALS
         else:
             access = DynamicAccess.FRAMES
         yield (
             access,
-            f"the frame or namespace access .{node.attr} in {file.path}",
+            f"the frame or namespace access .{attribute} in {file.path}",
             file.location_of_node(node),
         )
     if any(symbol.kind is not SymbolKind.ATTRIBUTE for symbol in symbols):
@@ -501,9 +502,9 @@ def _some_module_namespace_may_be_read_whole(context: AnalyzedWorkspace) -> bool
     """`m.__dict__`, `vars(m)`, `dir(m)`, `inspect.getmembers(m)`, and the like, for any expression `m`."""
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            if (
-                isinstance(node, ast.Attribute)
-                and node.attr in _ATTRIBUTES_LISTING_A_NAMESPACE
+            if any(
+                attribute in _ATTRIBUTES_LISTING_A_NAMESPACE
+                for attribute in attribute_names_spelled_by(node)
             ):
                 return True
             if isinstance(node, ast.Name) and node.id in _FUNCTIONS_LISTING_A_NAMESPACE:
@@ -724,17 +725,20 @@ def _is_builtins_namespace(
 
 def _frame_introspections(
     context: AnalyzedWorkspace, includes_module_globals: bool
-) -> Iterator[tuple[SourceFile, ast.Attribute]]:
-    """Frames expose locals (of callers too, through `f_back`) and globals by spelling."""
+) -> Iterator[tuple[SourceFile, ast.AST, str]]:
+    """Frames expose locals (of callers too, through `f_back`) and globals by spelling.
+
+    Yields each attribute or string that names such an attribute, with the attribute.
+    """
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            if not isinstance(node, ast.Attribute):
-                continue
-            if node.attr in _FRAME_ATTRIBUTES_REACHING_ANY_LOCALS or (
-                includes_module_globals
-                and node.attr in _FRAME_ATTRIBUTES_REACHING_GLOBALS
-            ):
-                yield file, node
+            for attribute in attribute_names_spelled_by(node):
+                if attribute in _FRAME_ATTRIBUTES_REACHING_ANY_LOCALS or (
+                    includes_module_globals
+                    and attribute in _FRAME_ATTRIBUTES_REACHING_GLOBALS
+                ):
+                    yield file, node, attribute
+                    break
 
 
 def _dynamic_builtin_may_use(

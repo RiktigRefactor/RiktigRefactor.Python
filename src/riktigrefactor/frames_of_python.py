@@ -10,7 +10,7 @@ import ast
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
-from riktigrefactor.semantics import SymbolKind
+from riktigrefactor.semantics import SymbolKind, attribute_names_spelled_by
 from riktigrefactor.workspace import SourceFile
 
 if TYPE_CHECKING:
@@ -86,11 +86,13 @@ def uses_of_frames(
     """
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            if (
-                isinstance(node, ast.Attribute)
-                and node.attr in ATTRIBUTES_GIVING_FRAMES
-            ):
-                yield file, node, f".{node.attr}"
+            spelled_attributes = [
+                attribute
+                for attribute in attribute_names_spelled_by(node)
+                if attribute in ATTRIBUTES_GIVING_FRAMES
+            ]
+            if spelled_attributes:
+                yield file, node, f".{spelled_attributes[0]}"
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 for alias in node.names:
                     if gives_frames(f"{node.module}.{alias.name}"):
