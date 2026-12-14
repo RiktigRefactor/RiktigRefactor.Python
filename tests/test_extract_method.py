@@ -55,6 +55,50 @@ def test_line_endings_of_the_file_are_kept():
     )
 
 
+def test_a_carriage_return_alone_in_a_string_stays_in_the_string():
+    program = 'def f(a):\n    if a:\n        s = """a\rb"""\n        t = 1\n        return s, t\n'
+    workspace = Workspace.from_texts("/project", {"main.py": program})
+    request = ExtractMethodRequest("main.py", Position(3, 9), Position(5, 14), "make")
+    result = extract_method(request, workspace)
+    assert workspace.apply_edits(result.edits)["main.py"] == (
+        "def make():\n"
+        '    s = """a\rb"""\n'
+        "    t = 1\n"
+        "    return s, t\n"
+        "\n"
+        "def f(a):\n"
+        "    if a:\n"
+        "        s, t = make()\n"
+        "        return s, t\n"
+    )
+
+
+def test_line_endings_that_are_a_carriage_return_alone_are_kept():
+    program = PROGRAM.replace("\n", "\r")
+    workspace = Workspace.from_texts("/project", {"main.py": program})
+    request = ExtractMethodRequest(
+        "main.py", Position(2, 11), Position(2, 26), "compute_tax"
+    )
+    result = extract_method(request, workspace)
+    assert workspace.apply_edits(result.edits)["main.py"] == EXTRACTED.replace(
+        "\n", "\r"
+    )
+
+
+def test_a_position_past_a_carriage_return_says_that_it_ends_the_line():
+    workspace = Workspace.from_texts(
+        "/project", {"main.py": PROGRAM.replace("\n", "\r")}
+    )
+    request = ExtractMethodRequest(
+        "main.py", Position(1, 40), Position(1, 55), "compute_tax"
+    )
+    result = extract_method(request, workspace)
+    assert result.reasons[0].message == (
+        "1:40 is not a position in main.py: line 1 has 28 characters, "
+        "and a carriage return alone ends a line, as it does for Python."
+    )
+
+
 def test_a_file_of_one_line_without_a_line_break_gets_the_function_above_it():
     workspace = Workspace.from_texts("/project", {"main.py": "def f(a): return a + 1"})
     request = ExtractMethodRequest("main.py", Position(1, 18), Position(1, 23), "add")

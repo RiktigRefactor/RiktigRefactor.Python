@@ -77,6 +77,8 @@ def lines_with_endings(text: str) -> list[str]:
 def newline_of(text: str) -> str:
     if "\r\n" in text:
         return "\r\n"
+    if "\r" in text and "\n" not in text:
+        return "\r"
     return "\n"
 
 
@@ -123,8 +125,9 @@ def string_continuation_lines(text: str) -> set[int]:
     }
     ends = {getattr(tokenize, name, None) for name in ("FSTRING_END", "TSTRING_END")}
     open_strings: list[int] = []
+    lines_of_text = iter(lines_with_endings(text))
     try:
-        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+        for token in tokenize.generate_tokens(lambda: next(lines_of_text, "")):
             if token.type == tokenize.STRING:
                 lines.update(range(token.start[0] + 1, token.end[0] + 1))
             elif token.type in starts:

@@ -131,9 +131,19 @@ class SourceFile:
         return offset
 
     def _invalid_position(self, position: Position) -> RefusalError:
+        line_count = len(self._line_starts)
+        if 1 <= position.line <= line_count:
+            length = self.line_text_end_offset(position.line) - self.line_start_offset(
+                position.line
+            )
+            why = f"line {position.line} has {length} characters"
+        else:
+            why = f"it has {line_count} lines"
+        if re.search(r"\r(?!\n)", self.text):
+            why += ", and a carriage return alone ends a line, as it does for Python"
         return RefusalError(
             RefusalCodes.INVALID_SELECTION,
-            f"{position.line}:{position.column} is not a position in {self.path}.",
+            f"{position.line}:{position.column} is not a position in {self.path}: {why}.",
         )
 
     def offset_of_ast_position(self, line: int, utf8_column: int) -> int:

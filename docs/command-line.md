@@ -18,6 +18,7 @@ It is a package when a file imports `src` or from it, or has a relative import t
 When some files use it as a package and others as an import root, every refactoring is refused (`ambiguous-module-name`).
 
 Positions are 1-based, and columns count Unicode scalar values.
+Lines end where Python ends them: at `\r\n`, `\n`, or a `\r` alone.
 Instead of `--at` or `--range`, the file can hold the [selection markers](building-and-testing.md#test-cases); then `--file` may be left out when exactly one file has markers.
 The markers are removed from the file when the changes are previewed or applied.
 
