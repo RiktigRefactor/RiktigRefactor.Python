@@ -56,7 +56,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The cursor is not on the header of a `for` statement (`not-a-for-loop`).
 - The iterable is anything else, `range` has a step of 0, or a value of `range` is outside -5 to 256 (`loop-iterable-not-literal`).
   CPython shares one object for each int in that range, so `is` sees the same objects whether a value comes from `range` or from a literal.
-- `range` might not be the builtin: the program binds it, the loop is in a class body (whose namespace a metaclass can fill), the module has a star import, a submodule of the package is named `range`, code may set the module's globals by spelling, or the workspace uses the `builtins` module or `__builtins__` (`loop-iterable-not-literal` or `dynamic-access-possible`).
+- `range` might not be the builtin: the program binds it, the loop is in a class body (whose namespace a metaclass can fill), the module has a star import, a submodule of the package is named `range`, code may set the module's globals by spelling, the workspace uses the `builtins` module or `__builtins__`, a string may name `range` on builtins or a module (such as `"builtins.range"`, which `mock.patch` takes), or code sets a name that it computes (`loop-iterable-not-literal` or `dynamic-access-possible`).
 - It runs no times or more than 10 times (`loop-iteration-count`).
 - The target is not a single name, such as `for a, b in ...` (`loop-target-not-a-name`).
 - A `break` or `continue` belongs to this loop, including one in the `else` clause of a loop inside the body (`loop-break-or-continue`).

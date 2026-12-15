@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.names_set_from_outside import why_name_may_not_be_the_builtin
 from riktigrefactor.protocol import (
     Location,
     RefusalCodes,
@@ -266,6 +267,13 @@ def _check_range_is_the_builtin(
                     occurrence.start_offset, occurrence.end_offset
                 ),
             )
+    reason = why_name_may_not_be_the_builtin(context, occurrences[0])
+    if reason is not None:
+        raise RefusalError(
+            UnrollLoopCodes.DYNAMIC_ACCESS_POSSIBLE,
+            f"range here might not be the builtin: {reason}.",
+            location,
+        )
 
 
 def _statements_run_by_this_loop(statements: list[ast.stmt]) -> list[ast.stmt]:
