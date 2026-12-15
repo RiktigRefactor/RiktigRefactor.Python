@@ -22,6 +22,8 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`, or the parameter in the `TypeError` for a missing argument.
 - Dispatch on the name of a class or function, as in `getattr(self, "visit_" + type(node).__name__)`, which `ast.NodeVisitor` also does: renaming the class `Add` makes it look for `visit_` and the new name.
 - Whether two equal constants are one object (`is`, `id`), which Python does not promise.
+- Warnings of the compiler, such as `SyntaxWarning: "is" with 'int' literal`, `'str' object is not callable; perhaps you missed a comma?`, or `assertion is always true`: a refactoring can remove one, as Extract Method, Extract Variable, Extract Constant, and Extract Non-capturing Lambda / IIFE do when the literal becomes a call or a name, or add one, as Inline Variable and Inline Function can when they put a literal there.
+  A program that turns warnings into errors (`python -W error`, `warnings.simplefilter("error")` before an import) then fails to compile where it did not, or compiles where it did not.
 - Names that are computed at run time, and code in strings, except where Rename and Move static member [detect it](rename.md#names-in-strings).
 - A library that looks for an attribute by name on an object of the workspace, where the object reaches it by a path that Rename and Move static member [do not follow](move-static-member.md#objects-that-a-library-gets).
   Examples are an object that is registered under a computed name, that an attribute hook or `__iter__` gives, that a library finds through a module or `gc`, or that code outside the workspace fetches by itself.
