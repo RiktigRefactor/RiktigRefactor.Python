@@ -13,7 +13,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `selection-pattern-mismatch` | The code at the location is not what `selectionPattern` describes. |
 | `invalid-selection-pattern` | `selectionPattern` is not a Python regular expression, or has more than one capturing group. |
 | `file-not-found` | The file is not a Python file of the workspace, or the workspace directory does not exist. |
-| `file-not-parseable` | A file of the workspace does not parse. |
+| `file-not-parseable` | A file of the workspace does not parse, or parses but does not compile, such as a type parameter without a default after one with a default. |
 | `unsupported-encoding` | A file of the workspace is not UTF-8. |
 | `ambiguous-module-name` | Two files of the workspace have the same module name, such as `a.py` and `src/a.py`; or some files use the directory `src` as a package (`import src.a`) and others as an import root (`import a`). |
 | `unsupported-scoping` | The scope analysis cannot model a construct, or disagrees with CPython's symbol table. Extract Method: the selection uses a type parameter of the generic function or class around it, which the new function at module level could not see. |

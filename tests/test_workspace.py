@@ -157,6 +157,16 @@ def test_file_that_does_not_parse_is_refused_with_its_location(tmp_path):
     assert refusal.value.location.file == "bad.py"
 
 
+def test_file_that_parses_but_does_not_compile_is_refused(tmp_path):
+    with pytest.raises(RefusalError) as refusal:
+        make_workspace(
+            tmp_path,
+            {"bad.py": "def f[T: (int, str) = int, *Ts, **P](a, b):\n    pass\n"},
+        )
+    assert refusal.value.code == "file-not-parseable"
+    assert refusal.value.location.file == "bad.py"
+
+
 def test_unsupported_encoding_is_refused(tmp_path):
     with pytest.raises(RefusalError) as refusal:
         make_workspace(

@@ -10,6 +10,7 @@ import contextlib
 import io
 import re
 import tokenize
+import warnings
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -86,14 +87,28 @@ class SourceFile:
         try:
             return ast.parse(self.text, filename=self.path, type_comments=False)
         except (SyntaxError, ValueError) as error:
-            line = getattr(error, "lineno", None) or 1
-            column = getattr(error, "offset", None) or 1
-            position = Position(line, column)
-            raise RefusalError(
-                RefusalCodes.FILE_NOT_PARSEABLE,
-                f"{self.path} does not parse: {error}",
-                Location(self.path, position, position),
-            ) from error
+            raise self._not_parseable("does not parse", error) from error
+
+    def check_compiles(self) -> None:
+        """The parser takes some programs that only the compiler refuses, such as a type parameter without a default
+        after one with a default.
+        """
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                compile(self.tree, self.path, "exec", dont_inherit=True)
+        except (SyntaxError, ValueError, RecursionError) as error:
+            raise self._not_parseable("does not compile", error) from error
+
+    def _not_parseable(self, what: str, error: Exception) -> RefusalError:
+        line = getattr(error, "lineno", None) or 1
+        column = getattr(error, "offset", None) or 1
+        position = Position(line, column)
+        return RefusalError(
+            RefusalCodes.FILE_NOT_PARSEABLE,
+            f"{self.path} {what}: {error}",
+            Location(self.path, position, position),
+        )
 
     @property
     def line_count(self) -> int:
@@ -271,7 +286,9 @@ class Workspace:
 
         def read(path: Path) -> SourceFile:
             relative = path.relative_to(root_path).as_posix()
-            return SourceFile(relative, *_decode_source(relative, path.read_bytes()))
+            file = SourceFile(relative, *_decode_source(relative, path.read_bytes()))
+            file.check_compiles()
+            return file
 
         source, held_back = python_files(root_path)
         files = [read(path) for path in source]
