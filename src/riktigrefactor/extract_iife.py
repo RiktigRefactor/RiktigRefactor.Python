@@ -384,6 +384,29 @@ def locate_selection(request: ExtractIifeRequest, workspace: Workspace) -> Selec
 # --------------------------------------------------------------------------------------------------------------------
 
 
+def _never_suppresses(module: ModuleBindings, statement: ast.AST) -> bool:
+    """Whether the statement is a `with` whose context managers are all files that the builtin `open` returns.
+
+    The `__exit__` of a file closes it and returns None, so it lets every exception go on, and the body has run to its
+    end when the statement completes.
+    """
+    if not isinstance(statement, ast.With):
+        return False
+    for item in statement.items:
+        manager = item.context_expr
+        if not isinstance(manager, ast.Call) or not isinstance(manager.func, ast.Name):
+            return False
+        occurrences = module.occurrences_of_node(manager.func)
+        if (
+            len(occurrences) != 1
+            or occurrences[0].alternatives
+            or occurrences[0].symbol.kind is not SymbolKind.BUILTIN
+            or occurrences[0].symbol.name != "open"
+        ):
+            return False
+    return True
+
+
 def _names_a_class_plainly(node: ast.expr) -> bool:
     """A name, a dotted name, or a tuple of them, as the type of an except clause usually is."""
     if isinstance(node, ast.Tuple):
@@ -665,7 +688,9 @@ class _Flow:
                 if item.optional_vars is not None:
                     targets |= self.target_symbols(item.optional_vars)
             inner = self._union(state, targets)
-            self.block(statement.body, inner)
+            body_end = self.block(statement.body, inner)
+            if _never_suppresses(self.module, statement):
+                return body_end
             after = self._union(
                 state, self.targets_bound_before_anything_is_suppressed(statement)
             )
@@ -1418,6 +1443,7 @@ class Extraction:
                 and isinstance(node, _TRY_LIKE_NODES)
                 and self.observes_lost_writes(node, child)
                 and not self.handlers_end_the_function_unobserved(node, child)
+                and not _never_suppresses(self.module, node)
             ):
                 self.try_like_ancestor = True
             if (
