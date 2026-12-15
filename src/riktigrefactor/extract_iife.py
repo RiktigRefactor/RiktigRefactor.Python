@@ -879,6 +879,9 @@ class _Flow:
                 for o in self.module.occurrences_of_node(statement)
                 if o.role is OccurrenceRole.DEFINITION and self.owned(o)
             }
+            if isinstance(statement, ast.ClassDef):
+                # The class body runs here, and can unbind a variable of this scope after `nonlocal`.
+                state = state - self.deleted_in(statement.body)
             return state | defined
         if isinstance(statement, ast.Delete):
             return state - self._roles_in(statement, [OccurrenceRole.DELETE])
