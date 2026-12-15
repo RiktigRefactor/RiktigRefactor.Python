@@ -42,7 +42,10 @@ from enum import StrEnum
 from typing import Any
 
 from riktigrefactor import name_locations
-from riktigrefactor.module_attributes import attributes_reaching_the_namespace
+from riktigrefactor.module_attributes import (
+    attributes_reaching_the_namespace,
+    reading_it_lets_the_module_escape,
+)
 from riktigrefactor.name_meanings import (
     ImportedName,
     NameMeanings,
@@ -465,6 +468,10 @@ _NAMESPACE_REACHING_ATTRIBUTES = frozenset(
         "import_module",
     }
 )
+
+
+def is_dunder_name(name: str) -> bool:
+    return len(name) > 4 and name.startswith("__") and name.endswith("__")
 
 
 def attribute_names_spelled_by(node: ast.AST) -> tuple[str, ...]:
@@ -1499,6 +1506,22 @@ class _WorkspaceAnalyzer:
                     )
                     if "__main__" in imported:
                         self.modules_with_unknown_rebinding.add("*")
+            self._note_namespace_imports(walker)
+
+    def _note_namespace_imports(self, walker: "_FileScopeWalker") -> None:
+        """`from lib import __dict__` (or `__setattr__`, `__dir__`, and the like) reaches the namespace of `lib`, as
+        `lib.__dict__` does; so does `from . import __dict__` in a package, and the same import in `lib` itself.
+        """
+        for spec in walker.import_aliases:
+            if spec.member is None or not is_dunder_name(spec.member):
+                continue
+            member = self.member_of_module(spec.module, spec.member)
+            if member.kind not in (SymbolKind.BINDING, SymbolKind.UNRESOLVED_NAME):
+                continue
+            if reading_it_lets_the_module_escape(
+                spec.member, member.kind is SymbolKind.BINDING
+            ):
+                self.modules_with_unknown_rebinding.add(member.module)
 
     def _note_attribute_rebinding(self, path: str, node: ast.Attribute) -> None:
         modules = set()

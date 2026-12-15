@@ -17,6 +17,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     WorkspaceBindings,
     attribute_names_spelled_by,
+    is_dunder_name,
 )
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -837,6 +838,14 @@ def _find_name_strings_given_to_the_runtime(
                     f"the __dict__ of a module in {file.path}",
                     file.location_of_node(node),
                 )
+            if isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    if _imports_the_namespace_of_a_module(module, alias):
+                        yield (
+                            DynamicAccess.NAMESPACE_DICT,
+                            f"an import of {alias.name} from a module in {file.path}",
+                            file.location_of_node(alias),
+                        )
             if (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Name)
@@ -849,6 +858,20 @@ def _find_name_strings_given_to_the_runtime(
                     f"vars() of a module in {file.path}",
                     file.location_of_node(node),
                 )
+
+
+def _imports_the_namespace_of_a_module(module, alias: ast.alias) -> bool:
+    """`from lib import __dict__`, `__setattr__`, and the like, as `lib.__dict__` is."""
+    if not is_dunder_name(alias.name):
+        return False
+    return any(
+        occurrence.role is OccurrenceRole.IMPORT_SOURCE_NAME
+        and occurrence.symbol.kind in (SymbolKind.BINDING, SymbolKind.UNRESOLVED_NAME)
+        and reading_it_lets_the_module_escape(
+            alias.name, occurrence.symbol.kind is SymbolKind.BINDING
+        )
+        for occurrence in module.occurrences_of_node(alias)
+    )
 
 
 def _is_workspace_class_name(context: AnalyzedWorkspace, module, node: ast.AST) -> bool:
