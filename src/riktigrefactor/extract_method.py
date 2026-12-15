@@ -165,6 +165,8 @@ def _names_spelled_in_code(text: str) -> set[str]:
 
 
 class _MethodExtraction(Extraction):
+    ACCEPTS_BODIES_OF_GENERIC_DEFINITIONS = True
+
     def __init__(self, request: ExtractMethodRequest, workspace: Workspace) -> None:
         _check_function_name(request.new_name)
         super().__init__(request, workspace)

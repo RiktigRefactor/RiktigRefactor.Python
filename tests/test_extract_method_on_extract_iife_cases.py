@@ -1,7 +1,8 @@
 """Extract Method is Extract Non-capturing Lambda / IIFE with a name and a new home, so it runs on the cases of that too.
 
-What Extract Non-capturing Lambda / IIFE refuses, Extract Method refuses. What it accepts, Extract Method either refuses, for
-the reason listed here, or turns into a program that still passes its own assertions.
+What Extract Non-capturing Lambda / IIFE refuses, Extract Method refuses, except where the new place is the reason, as listed
+here. What it accepts, Extract Method either refuses, for the reason listed here, or turns into a program that still passes
+its own assertions.
 """
 
 import json
@@ -32,6 +33,10 @@ REFUSED_ALTHOUGH_EXTRACT_IIFE_ACCEPTS = {
     "expression/private-name-mangling": PRIVATE_NAME,
     "statements/module-level-statements": NO_FUNCTION,
     "statements/module-variable-stays-a-module-attribute": NO_FUNCTION,
+}
+ACCEPTED_ALTHOUGH_EXTRACT_IIFE_REFUSES = {
+    # a function of the module is outside the scope of the type parameters, which the selection does not use
+    "refusals/generic-function",
 }
 
 
@@ -66,7 +71,8 @@ def test_extract_method_on_a_case_of_extract_iife(case_directory: Path, tmp_path
     expected_refusal = REFUSED_ALTHOUGH_EXTRACT_IIFE_ACCEPTS.get(
         case_id(case_directory)
     )
-    if "refuse" in metadata or expected_refusal is not None:
+    is_accepted_here = case_id(case_directory) in ACCEPTED_ALTHOUGH_EXTRACT_IIFE_REFUSES
+    if ("refuse" in metadata and not is_accepted_here) or expected_refusal is not None:
         assert isinstance(result, Refused), "Extract Method accepts it"
         if expected_refusal is not None:
             assert result.reasons[0].code == expected_refusal

@@ -1,9 +1,0 @@
-{
-  "refuse": "unsupported-scoping",
-  "options": {
-    "newName": "doubled"
-  },
-  "spec": [
-    "Python §8.10 Type parameter lists"
-  ]
-}

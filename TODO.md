@@ -12,7 +12,7 @@
   A workspace of one source directory avoids the tests, but then the absolute imports of the package no longer resolve, so only the file with the name is edited.
   Pendulum (12,333 lines in `src/`) is the only project of 10,000 lines or more where a class used in several files passes; it is the 10k project.
 - Refusals that are not needed, found by an adversarial pass:
-  - Extract Method refuses any selection in a generic function or a method of a generic class, even one that mentions no type parameter; a nested `def` or class whose annotations mention a local that does not change (`declaration-escapes`); `n = int(s); ok = True` in a `try` whose handler only returns; and every extraction in a module with a `lazy import`.
+  - Extract Method refuses a nested `def` or class whose annotations mention a local that does not change (`declaration-escapes`); `n = int(s); ok = True` in a `try` whose handler only returns; and every extraction in a module with a `lazy import`.
   - Extract Non-capturing Lambda / IIFE reports `internal-verification-failed` for a keyword argument of a local function, for two lambdas with equal parameters on one line, and for a package passed as a parameter, where `pkg.name` no longer resolves.
   - Extract Non-capturing Lambda / IIFE refuses statements at module level that assign `__version__` or `__author__`, as it does for every dunder name, and names that a class body with a third-party base class reads.
   - Extract Non-capturing Lambda / IIFE takes a list or object that the program makes for one that may hold anything once a function outside the workspace gets it, such as `monkeypatch.setitem` or `weakref.ref`, and so returns it or refuses.

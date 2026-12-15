@@ -381,8 +381,16 @@ def locate_selection(request: ExtractIifeRequest, workspace: Workspace) -> Selec
 # --------------------------------------------------------------------------------------------------------------------
 
 
-def scope_node_of(parents: dict[int, ast.AST], node: ast.AST) -> ast.AST:
-    """The node whose scope `node` is evaluated in; refuses positions where a lambda or def cannot be introduced."""
+def scope_node_of(
+    parents: dict[int, ast.AST],
+    node: ast.AST,
+    accepts_bodies_of_generic_definitions: bool = False,
+) -> ast.AST:
+    """The node whose scope `node` is evaluated in; refuses positions where a lambda or def cannot be introduced.
+
+    The body of a generic function or class is inside the scope of its type parameters; elsewhere in such a definition
+    (a bound, a default, an annotation) is always refused.
+    """
     child = node
     while True:
         parent = parents.get(id(child))
@@ -396,12 +404,15 @@ def scope_node_of(parents: dict[int, ast.AST], node: ast.AST) -> ast.AST:
                 "The selection is inside a pattern or a formatted string, where it cannot be wrapped.",
             )
         if isinstance(parent, _FUNCTION_NODES):
-            if getattr(parent, "type_params", None):
+            is_in_body = any(child is statement for statement in parent.body)
+            if getattr(parent, "type_params", None) and not (
+                accepts_bodies_of_generic_definitions and is_in_body
+            ):
                 raise _refuse(
                     Codes.UNSUPPORTED_POSITION,
                     "Functions with type parameters are not supported.",
                 )
-            if any(child is statement for statement in parent.body):
+            if is_in_body:
                 return parent
             if child is parent.returns:
                 raise _refuse(
@@ -411,12 +422,15 @@ def scope_node_of(parents: dict[int, ast.AST], node: ast.AST) -> ast.AST:
             if child is parent.body:
                 return parent
         elif isinstance(parent, ast.ClassDef):
-            if getattr(parent, "type_params", None):
+            is_in_body = any(child is statement for statement in parent.body)
+            if getattr(parent, "type_params", None) and not (
+                accepts_bodies_of_generic_definitions and is_in_body
+            ):
                 raise _refuse(
                     Codes.UNSUPPORTED_POSITION,
                     "Classes with type parameters are not supported.",
                 )
-            if any(child is statement for statement in parent.body):
+            if is_in_body:
                 return parent
         elif isinstance(parent, ast.arg):
             raise _refuse(
@@ -486,7 +500,8 @@ def _child_blocks(statement: ast.stmt) -> list[list[ast.stmt]]:
 
 def _is_try_star(statement: ast.AST) -> bool:
     """Whether it is a try statement with except* clauses, which are not exclusive: after one clause ran, or raised,
-    each later clause still runs for its part of the group."""
+    each later clause still runs for its part of the group.
+    """
     return hasattr(ast, "TryStar") and isinstance(statement, ast.TryStar)
 
 
@@ -898,6 +913,9 @@ class Plan:
 
 
 class Extraction:
+    ACCEPTS_BODIES_OF_GENERIC_DEFINITIONS = False
+    """Whether the selection may be in the body of a generic function or class, when it uses none of its type parameters."""
+
     def __init__(self, request: ExtractIifeRequest, workspace: Workspace) -> None:
         self.workspace = workspace
         self.selection = locate_selection(request, workspace)
@@ -967,10 +985,11 @@ class Extraction:
     # ---- the whole refactoring ----
 
     def extract(self) -> Result:
-        scope_node = scope_node_of(self.parents, self.selection.anchor)
+        accepts_generic = self.ACCEPTS_BODIES_OF_GENERIC_DEFINITIONS
+        scope_node = scope_node_of(self.parents, self.selection.anchor, accepts_generic)
         if self.is_statements:
             for statement in self.selection.statements:
-                scope_node_of(self.parents, statement)
+                scope_node_of(self.parents, statement, accepts_generic)
         position = unsupported_position_around(self.parents, self.selection.anchor)
         if position is not None:
             raise self.refuse(
@@ -994,7 +1013,9 @@ class Extraction:
         self.scope_node = scope_node
         enclosing: Scope | None = scope
         while enclosing is not None:
-            if enclosing.kind in (
+            if accepts_generic and enclosing.kind is ScopeKind.TYPE_PARAMETERS:
+                self.check_no_type_parameter_is_used(enclosing)
+            elif enclosing.kind in (
                 ScopeKind.TYPE_PARAMETERS,
                 ScopeKind.ANNOTATION,
                 ScopeKind.TYPE_ALIAS_VALUE,
@@ -1023,6 +1044,17 @@ class Extraction:
         return self.finish(new_text, generated_offset, kind, name, plan)
 
     # ---- structural preconditions ----
+
+    def check_no_type_parameter_is_used(self, type_parameters: Scope) -> None:
+        """A function outside the generic definition cannot see its type parameters."""
+        for occurrence in self.index.within(self.start, self.end):
+            for symbol in (occurrence.symbol, *occurrence.alternatives):
+                if symbol.scope == type_parameters.path:
+                    raise self.refuse(
+                        RefusalCodes.UNSUPPORTED_SCOPING,
+                        f"The selection uses the type parameter {occurrence.source_name}, which the new function "
+                        "could not see.",
+                    )
 
     def check_kind_of_scope(self) -> None:
         if self.is_statements and self.scope.kind is ScopeKind.CLASS:
@@ -1403,7 +1435,9 @@ class Extraction:
             return True  # an except clause or the finally clause runs
         if any(child is statement for statement in node.finalbody):
             return False
-        if _is_try_star(node) and any(child is handler for handler in node.handlers[:-1]):
+        if _is_try_star(node) and any(
+            child is handler for handler in node.handlers[:-1]
+        ):
             return True  # each later except* clause runs too, when its part of the group is left
         return bool(
             node.finalbody
