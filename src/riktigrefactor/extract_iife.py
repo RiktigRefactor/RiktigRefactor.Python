@@ -814,10 +814,8 @@ class _Flow:
                     recorded[index] = recorded[index] - deleted_by_finally
         if statement.finalbody:
             unsafe = self.deleted_in(
-                statement.body
-                + statement.orelse
-                + [s for h in statement.handlers for s in h.body]
-            )
+                statement.body + statement.orelse + statement.handlers
+            )  # a handler also unbinds the name it binds with `as`
             self.block(statement.finalbody, None if state is None else state - unsafe)
             recording, self.recording = self.recording, False
             try:
