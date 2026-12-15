@@ -36,7 +36,6 @@ from riktigrefactor.module_import_effects import (
     workspace_makes_imports_lazy,
 )
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
-from riktigrefactor.names_set_from_outside import why_global_may_be_unbound
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
     Location,
@@ -2477,23 +2476,21 @@ class Extraction:
         return False
 
     def _read_cannot_raise(self, name: ast.Name) -> bool:
-        """A variable of this or an enclosing function is an input, which must be bound before the selection; a global
-        must be bound before anything reads it, for good, and a builtin must be one.
+        """A local variable or parameter of the selection's function, which as an input must be bound before it.
+
+        Not a global or a builtin: code may delete either, `python -S` lacks the builtins that site adds, and some
+        exist on one platform only. Nor a free variable, which the function that owns it may delete.
         """
         occurrences = self.module.occurrences_of_node(name)
         if len(occurrences) != 1 or occurrences[0].alternatives:
             return False
         symbol = occurrences[0].symbol
-        if symbol.kind is SymbolKind.BUILTIN:
-            return hasattr(builtins, symbol.name)
-        if (
-            symbol.kind is not SymbolKind.BINDING
-            or symbol.module != self.file.module_key
-        ):
-            return False
-        if symbol.scope or symbol.scope == self.scope.path:
-            return True
-        return why_global_may_be_unbound(self.context, symbol) is None
+        return (
+            symbol.kind is SymbolKind.BINDING
+            and symbol.module == self.file.module_key
+            and self.scope.kind is ScopeKind.FUNCTION
+            and symbol.scope == self.scope.path
+        )
 
     def free_variable_read_is_equivalent(self, symbol: Symbol) -> bool:
         """A free variable of an enclosing function, assigned only after the selection's function was defined.
