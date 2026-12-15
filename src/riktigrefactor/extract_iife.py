@@ -36,6 +36,9 @@ from riktigrefactor.module_import_effects import (
     workspace_makes_imports_lazy,
 )
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
+from riktigrefactor.names_set_from_outside import (
+    why_name_may_not_be_the_builtin,
+)
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
     Location,
@@ -383,11 +386,13 @@ def locate_selection(request: ExtractIifeRequest, workspace: Workspace) -> Selec
 # --------------------------------------------------------------------------------------------------------------------
 
 
-def _never_suppresses(module: ModuleBindings, statement: ast.AST) -> bool:
+def _never_suppresses(
+    context: AnalyzedWorkspace, module: ModuleBindings, statement: ast.AST
+) -> bool:
     """Whether the statement is a `with` whose context managers are all files that the builtin `open` returns.
 
     The `__exit__` of a file closes it and returns None, so it lets every exception go on, and the body has run to its
-    end when the statement completes.
+    end when the statement completes. `open` must certainly be the builtin, which nothing replaces.
     """
     if not isinstance(statement, ast.With):
         return False
@@ -401,6 +406,7 @@ def _never_suppresses(module: ModuleBindings, statement: ast.AST) -> bool:
             or occurrences[0].alternatives
             or occurrences[0].symbol.kind is not SymbolKind.BUILTIN
             or occurrences[0].symbol.name != "open"
+            or why_name_may_not_be_the_builtin(context, occurrences[0]) is not None
         ):
             return False
     return True
@@ -577,11 +583,13 @@ class _Flow:
 
     def __init__(
         self,
+        context: AnalyzedWorkspace,
         file: SourceFile,
         module: ModuleBindings,
         index: OccurrenceIndex,
         owner_path: tuple,
     ) -> None:
+        self.context = context
         self.file = file
         self.module = module
         self.index = index
@@ -688,7 +696,7 @@ class _Flow:
                     targets |= self.target_symbols(item.optional_vars)
             inner = self._union(state, targets)
             body_end = self.block(statement.body, inner)
-            if _never_suppresses(self.module, statement):
+            if _never_suppresses(self.context, self.module, statement):
                 return body_end
             after = self._union(
                 state, self.targets_bound_before_anything_is_suppressed(statement)
@@ -1442,7 +1450,7 @@ class Extraction:
                 and isinstance(node, _TRY_LIKE_NODES)
                 and self.observes_lost_writes(node, child)
                 and not self.handlers_end_the_function_unobserved(node, child)
-                and not _never_suppresses(self.module, node)
+                and not _never_suppresses(self.context, self.module, node)
             ):
                 self.try_like_ancestor = True
             if (
@@ -1608,7 +1616,7 @@ class Extraction:
     def read_before_assigned(self, owner_path: tuple) -> dict[Symbol, int]:
         """The variables of the scope that the selection may read before it assigns them."""
         if owner_path not in self.exposed_cache:
-            flow = _Flow(self.file, self.module, self.index, owner_path)
+            flow = _Flow(self.context, self.file, self.module, self.index, owner_path)
             if self.is_statements:
                 flow.block(self.selection.statements, frozenset())
             else:
@@ -1722,9 +1730,9 @@ class Extraction:
                 continue
             if not self.is_deleted_at_the_end(symbol):
                 candidates.append(symbol)
-        end_state = _Flow(self.file, self.module, self.index, self.scope.path).block(
-            self.selection.statements, frozenset()
-        )
+        end_state = _Flow(
+            self.context, self.file, self.module, self.index, self.scope.path
+        ).block(self.selection.statements, frozenset())
         for symbol in candidates:
             if self.may_be_read_after(symbol):
                 self.kept.add(symbol)
@@ -1905,7 +1913,7 @@ class Extraction:
         )
         result: State = initial
         if anchor_statement is not None:
-            flow = _Flow(self.file, self.module, self.index, owner.path)
+            flow = _Flow(self.context, self.file, self.module, self.index, owner.path)
             flow.target_ids = {id(anchor_statement)}
             flow.block(body, initial)
             result = flow.snapshots.get(id(anchor_statement), frozenset())
@@ -2065,7 +2073,9 @@ class Extraction:
         exposed: set[Symbol] = set()
         must_assign: frozenset[Symbol] = frozenset()
         if self.is_statements:
-            flow = _Flow(self.file, self.module, self.index, self.scope.path)
+            flow = _Flow(
+                self.context, self.file, self.module, self.index, self.scope.path
+            )
             end_state = flow.block(self.selection.statements, frozenset())
             exposed = set(flow.exposed)
             must_assign = frozenset(self.writes) if end_state is None else end_state

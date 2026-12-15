@@ -1,0 +1,11 @@
+{
+  "refuse": "writes-lost-on-exception",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.5 Builtins and restricted execution",
+    "Python §8.5 The with statement"
+  ]
+}

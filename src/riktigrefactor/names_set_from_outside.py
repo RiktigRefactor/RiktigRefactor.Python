@@ -7,6 +7,7 @@ code adds it to builtins.
 
 import ast
 import builtins
+import re
 import sys
 from collections.abc import Iterator
 
@@ -16,7 +17,7 @@ from riktigrefactor.module_import_effects import names_the_file_may_be_imported_
 from riktigrefactor.module_window import code_that_may_use_before
 from riktigrefactor.move_to_module import files_imported_by
 from riktigrefactor.protocol import Location
-from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind
+from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
 
 _BUILTINS_THAT_SITE_ADDS = {"copyright", "credits", "exit", "help", "license", "quit"}
@@ -41,8 +42,15 @@ _FUNCTIONS_THAT_ONLY_READ = {
 
 def may_be_a_builtin(context: AnalyzedWorkspace, name: str) -> bool:
     """Python or site defines it, or code of the workspace may add it to builtins."""
-    if hasattr(builtins, name) or name in _BUILTINS_THAT_SITE_ADDS:
-        return True
+    return (
+        hasattr(builtins, name)
+        or name in _BUILTINS_THAT_SITE_ADDS
+        or code_may_set_builtin(context, name)
+    )
+
+
+def code_may_set_builtin(context: AnalyzedWorkspace, name: str) -> bool:
+    """Code of the workspace may add, replace, or delete the builtin of this name."""
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
             if isinstance(node, ast.Constant) and node.value in (
@@ -100,6 +108,60 @@ def _is_call_that_leaves_attribute_alone(
     ):
         return call.args[1].value != name
     return call.func.id in _FUNCTIONS_THAT_ONLY_READ
+
+
+def why_name_may_not_be_the_builtin(
+    context: AnalyzedWorkspace, occurrence: Occurrence
+) -> str | None:
+    """None when the name certainly reads the builtin of its spelling whenever it runs.
+
+    The module must not bind the name, nor have a star import that may bind it: a star import of a module of the
+    workspace is never trusted, and one of the standard library only when its public names are known to lack the name.
+    No code may set the name on the module object or on builtins, also by a string that names it, as `mock.patch`
+    takes one, or by a name that it computes.
+    """
+    symbol = occurrence.symbol
+    name = symbol.name
+    if symbol.kind is not SymbolKind.BUILTIN or not hasattr(builtins, name):
+        return f"{name} is not a builtin of Python itself"
+    if not context.bindings.is_certainly(occurrence, symbol):
+        return f"{name} may be bound in the module, or by a star import"
+    file = context.file(occurrence.file)
+    for use in context.bindings.module_of_file(file.path).dynamic_name_uses:
+        is_standard_module = (
+            use.detail.partition(".")[0] in sys.stdlib_module_names
+            and use.detail not in context.workspace.modules
+        )
+        if use.kind == "star-import" and not is_standard_module:
+            return f"the star import of {use.detail} may bind {name}"
+    if file.is_package_initializer and f"{file.module_name}.{name}" in (
+        context.workspace.modules
+    ):
+        return (
+            f"importing the submodule {file.module_name}.{name} sets the global {name}"
+        )
+    if code_may_set_builtin(context, name):
+        return f"code may replace builtins.{name}"
+    set_from_outside = why_global_may_be_set_from_outside(context, file, name)
+    if set_from_outside is not None:
+        return set_from_outside[0]
+    for other in context.workspace.files.values():
+        for node in ast.walk(other.tree):
+            if _sets_a_computed_name(node):
+                return "code sets a name that it computes, which may be on builtins"
+            if isinstance(node, ast.Constant) and _may_name_a_global_or_builtin(
+                node.value, name
+            ):
+                return f"the string {node.value!r} may name {name} on builtins or on a module"
+    return None
+
+
+def _may_name_a_global_or_builtin(value: object, name: str) -> bool:
+    """A string that mentions builtins, or has `.name` in it, as a path that `mock.patch` takes or code for `exec` may."""
+    return isinstance(value, str) and (
+        "builtins" in value
+        or re.search(rf"\.\s*{re.escape(name)}\b", value) is not None
+    )
 
 
 def why_global_may_be_unbound(context: AnalyzedWorkspace, symbol: Symbol) -> str | None:
