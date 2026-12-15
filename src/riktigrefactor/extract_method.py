@@ -123,7 +123,7 @@ def _is_private_name(name: str) -> bool:
 def _may_mean(identifier: str, name: str) -> bool:
     """Whether the identifier is the name, or a private name that some class mangles to it (`__x` to `_Class__x`).
 
-    Python reads an identifier in its NFKC form, so `ｈelper` in the source is `helper`.
+    Python reads an identifier in its NFKC form, so `helper` spelled with a fullwidth `h` (U+FF48) is `helper`.
     """
     identifier = unicodedata.normalize("NFKC", identifier)
     return identifier == name or (
