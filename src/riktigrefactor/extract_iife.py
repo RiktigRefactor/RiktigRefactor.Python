@@ -171,6 +171,9 @@ reference to it: by position (the first positional argument) or by keyword. Any 
 `dict(key=f)` and `max(a, b)` keep theirs."""
 _BUILTINS_GIVING_BACK_ONE_OF_SEVERAL_ARGUMENTS = frozenset({"max", "min"})
 _LOOP_NODES = (ast.For, ast.AsyncFor, ast.While)
+_BUILTINS_THAT_SEE_LOCAL_VARIABLES = frozenset(
+    {"locals", "vars", "dir", "eval", "exec", "breakpoint"}
+)
 _TRY_LIKE_NODES = tuple(
     getattr(ast, name)
     for name in ("Try", "TryStar", "With", "AsyncWith")
@@ -379,6 +382,15 @@ def locate_selection(request: ExtractIifeRequest, workspace: Workspace) -> Selec
 # --------------------------------------------------------------------------------------------------------------------
 # Scopes around the selection
 # --------------------------------------------------------------------------------------------------------------------
+
+
+def _names_a_class_plainly(node: ast.expr) -> bool:
+    """A name, a dotted name, or a tuple of them, as the type of an except clause usually is."""
+    if isinstance(node, ast.Tuple):
+        return all(_names_a_class_plainly(element) for element in node.elts)
+    while isinstance(node, ast.Attribute):
+        node = node.value
+    return isinstance(node, ast.Name)
 
 
 def scope_node_of(
@@ -1405,6 +1417,7 @@ class Extraction:
                 within_scope
                 and isinstance(node, _TRY_LIKE_NODES)
                 and self.observes_lost_writes(node, child)
+                and not self.handlers_end_the_function_unobserved(node, child)
             ):
                 self.try_like_ancestor = True
             if (
@@ -1442,6 +1455,49 @@ class Extraction:
         return bool(
             node.finalbody
         )  # in a handler or the else clause, only the finally clause runs
+
+    def handlers_end_the_function_unobserved(
+        self, node: ast.AST, child: ast.AST
+    ) -> bool:
+        """Whether the try has no finally clause and each except clause at once returns or raises, reading no variable
+        that the selection assigns or deletes.
+
+        An exception that leaves the selection then either leaves the try, where the try statements and with statements
+        around it are judged on their own, or ends in a return or raise that cannot see what the selection did not
+        assign: neither the else clause nor the code after the try runs. A handler that calls code that reads frames, or
+        calls `locals`, `vars`, `dir`, `eval`, `exec`, or `breakpoint`, could see them.
+        """
+        if (
+            not isinstance(node, ast.Try)
+            or node.finalbody
+            or not node.handlers
+            or not any(child is statement for statement in node.body)
+        ):
+            return False
+        changed = {
+            o.symbol
+            for o in self.index.within(self.start, self.end)
+            if o.role in _WRITE_OR_DELETE_ROLES
+        }
+        for handler in node.handlers:
+            if handler.type is not None and not _names_a_class_plainly(handler.type):
+                return False
+            if len(handler.body) != 1 or not isinstance(
+                handler.body[0], (ast.Return, ast.Raise)
+            ):
+                return False
+            span = (self.file.start_offset(handler), self.file.end_offset(handler))
+            for occurrence in self.index.within(*span):
+                symbols = (occurrence.symbol, *occurrence.alternatives)
+                if any(symbol in changed for symbol in symbols) or any(
+                    symbol.kind is SymbolKind.BUILTIN
+                    and symbol.name in _BUILTINS_THAT_SEE_LOCAL_VARIABLES
+                    for symbol in symbols
+                ):
+                    return False
+            if use_of_frame_locals_reached_from(self.context, self.file, *span):
+                return False
+        return True
 
     def collect_walrus_bound_before(self) -> None:
         """Variables that an operand evaluated before the selection, in the same statement, always assigns with :=."""
@@ -2272,10 +2328,11 @@ class Extraction:
     def writes_can_be_lost(self) -> bool:
         """Whether an exception could leave the selection after it assigned a variable that is returned.
 
-        Not when the first statement that assigns such a variable is the last statement and its assignment is the last
-        step: Python evaluates the value, unpacks it, and only then stores into plain names, and a single-name import
-        binds the name after it has imported. A chained assignment stores its targets from left to right, so only its
-        first target may unpack.
+        Not when the first statement that assigns such a variable does so as its last step, and every statement after it
+        only copies names and constants, so it cannot raise. Python evaluates the value, unpacks it, and only then stores
+        into plain names, and a single-name import binds the name after it has imported. A chained assignment stores its
+        targets from left to right, so only its first target may unpack. A name that a later statement reads is not one
+        that the selection assigns or deletes, so it is bound before the selection and stays bound.
         """
         statements = self.selection.statements
         return not self.is_assigned_only_as_the_last_step(
@@ -2297,8 +2354,14 @@ class Extraction:
                 o.symbol in symbols and o.role in _WRITE_ROLES
                 for o in self.index.within(start, end)
             ):
-                return index == len(statements) - 1 and self._assignment_is_last_step(
-                    statement
+                changed_in_selection = frozenset(
+                    o.symbol
+                    for o in self.index.within(self.start, self.end)
+                    if o.role in _WRITE_OR_DELETE_ROLES
+                )
+                return self._assignment_is_last_step(statement) and all(
+                    self.only_copies_plain_values(later, changed_in_selection)
+                    for later in statements[index + 1 :]
                 )
         return True
 
@@ -2335,12 +2398,31 @@ class Extraction:
         Nor can they raise, which would leave the function with only some of the writes done: every name they read is
         bound, and every unpacking gets as many items as it has targets.
         """
+        return all(
+            self.only_copies_plain_values(statement, frozenset())
+            for statement in self.selection.statements
+        )
+
+    def only_copies_plain_values(
+        self, statement: ast.stmt, may_be_unbound: frozenset[Symbol]
+    ) -> bool:
+        """Whether the statement only copies names and constants into plain names, so it runs no code and cannot raise.
+
+        A name it reads must not be one of `may_be_unbound`.
+        """
 
         def is_plain_value(node: ast.AST) -> bool:
             if isinstance(node, ast.Constant):
                 return True
             if isinstance(node, ast.Name):
-                return isinstance(node.ctx, ast.Load) and self._read_cannot_raise(node)
+                return (
+                    isinstance(node.ctx, ast.Load)
+                    and self._read_cannot_raise(node)
+                    and not any(
+                        o.symbol in may_be_unbound
+                        for o in self.module.occurrences_of_node(node)
+                    )
+                )
             if isinstance(node, (ast.Tuple, ast.List)):
                 return isinstance(node.ctx, ast.Load) and all(
                     is_plain_value(e) for e in node.elts
@@ -2350,30 +2432,23 @@ class Extraction:
         annotations_are_evaluated = (
             not LAZY_ANNOTATIONS_AVAILABLE and self.scope.kind is not ScopeKind.FUNCTION
         )
-        for statement in self.selection.statements:
-            if isinstance(statement, ast.Assign):
-                for target in statement.targets:
-                    if not self._is_flat_name_target(target, False):
-                        return False
-                    if not isinstance(target, ast.Name) and not (
-                        isinstance(statement.value, (ast.Tuple, ast.List))
-                        and len(statement.value.elts) == len(target.elts)  # type: ignore[attr-defined]
-                    ):
-                        return False  # unpacking iterates the value, and raises on another number of items
-                if not is_plain_value(statement.value):
+        if isinstance(statement, ast.Assign):
+            for target in statement.targets:
+                if not self._is_flat_name_target(target, False):
                     return False
-            elif isinstance(statement, ast.AnnAssign):
-                if not isinstance(statement.target, ast.Name) or not (
-                    statement.value is None or is_plain_value(statement.value)
+                if not isinstance(target, ast.Name) and not (
+                    isinstance(statement.value, (ast.Tuple, ast.List))
+                    and len(statement.value.elts) == len(target.elts)  # type: ignore[attr-defined]
                 ):
-                    return False
-                if annotations_are_evaluated and not is_plain_value(
-                    statement.annotation
-                ):
-                    return False
-            else:
+                    return False  # unpacking iterates the value, and raises on another number of items
+            return is_plain_value(statement.value)
+        if isinstance(statement, ast.AnnAssign):
+            if not isinstance(statement.target, ast.Name) or not (
+                statement.value is None or is_plain_value(statement.value)
+            ):
                 return False
-        return True
+            return not annotations_are_evaluated or is_plain_value(statement.annotation)
+        return False
 
     def _read_cannot_raise(self, name: ast.Name) -> bool:
         """A variable of this or an enclosing function is an input, which must be bound before the selection; a global
