@@ -484,6 +484,12 @@ def _child_blocks(statement: ast.stmt) -> list[list[ast.stmt]]:
     return blocks
 
 
+def _is_try_star(statement: ast.AST) -> bool:
+    """Whether it is a try statement with except* clauses, which are not exclusive: after one clause ran, or raised,
+    each later clause still runs for its part of the group."""
+    return hasattr(ast, "TryStar") and isinstance(statement, ast.TryStar)
+
+
 def _has_break(statements: list[ast.stmt]) -> bool:
     for statement in statements:
         if isinstance(statement, ast.Break):
@@ -771,6 +777,7 @@ class _Flow:
             None if state is None else state - self.deleted_in(statement.body)
         )
         ends = [body_end]
+        handlers_are_exclusive = not _is_try_star(statement)
         for handler in statement.handlers:
             self.reads([handler.type], handler_start)
             name_symbols: set[Symbol] = set()
@@ -788,6 +795,10 @@ class _Flow:
             )
             end = self.block(handler.body, self._union(handler_start, name_symbols))
             ends.append(None if end is None else end - name_symbols)
+            if not handlers_are_exclusive and handler_start is not None:
+                handler_start = (
+                    handler_start - self.deleted_in(handler.body) - name_symbols
+                )
             if self.break_states:
                 at_breaks = self.break_states[-1]
                 at_breaks[breaks_before_handler:] = [
@@ -1391,6 +1402,8 @@ class Extraction:
             return True  # an except clause or the finally clause runs
         if any(child is statement for statement in node.finalbody):
             return False
+        if _is_try_star(node) and any(child is handler for handler in node.handlers[:-1]):
+            return True  # each later except* clause runs too, when its part of the group is left
         return bool(
             node.finalbody
         )  # in a handler or the else clause, only the finally clause runs
