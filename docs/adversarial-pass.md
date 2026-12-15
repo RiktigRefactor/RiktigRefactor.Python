@@ -6,22 +6,22 @@ Each pass is recorded in [hazards.md](hazards.md#adversarial-passes).
 ## Running a pass
 
 1. The brief runs the tool from the repo's `.venv`, an editable install, so don't change `src/` while the pass runs.
-2. Fill in the placeholders in the brief below: `<N>` is the round, `<scratchpad>` a directory outside the repo.
+2. Fill in the placeholders in the brief below: `ROUND` is the round, `SCRATCH` a directory outside the repo.
 3. Update "Already well covered" from the "What held" of the latest rows in [hazards.md](hazards.md#adversarial-passes), and the ideas from what they tried least; the agent must not read this repo, so the brief carries that summary.
 4. Give the brief to a fresh agent on another model than the one that wrote the checks (Fable so far), with no other context.
 5. Reproduce each finding, fix it with a case, check whether other refactorings share the gap, and add a row to [hazards.md](hazards.md#adversarial-passes) with what was found, what held, and the needless refusals noticed (also in [TODO.md](../TODO.md)).
 
 ## Brief
 
-You are making an adversarial pass on the Extract Method refactoring of riktig-py, a Python refactoring tool whose promise is: refusing is always fine, but an accepted refactoring must never change the behavior of the program. Your job is to find accepted extractions that change behavior (or crash the tool, or edit something they shouldn't). This is round <N>; earlier rounds were thorough, so aim at what they tried least and at combinations of features.
+You are making an adversarial pass on the Extract Method refactoring of riktig-py, a Python refactoring tool whose promise is: refusing is always fine, but an accepted refactoring must never change the behavior of the program. Your job is to find accepted extractions that change behavior (or crash the tool, or edit something they shouldn't). This is round ROUND; earlier rounds were thorough, so aim at what they tried least and at combinations of features.
 
 ## Rules
 
 - You may read the specification: C:/Code/RiktigRefactor/RiktigRefactor.Spec (README.md, principles.md, hazards.md, limitations.md, and the Extract Method page under refactorings/ or similar). Read the Extract Method page and hazards.md first.
 - You must NOT read the tool's source, tests, or docs: nothing under C:/Code/RiktigRefactor/RiktigRefactor.Python (except running it), and no other language repo's source either. Treat the tool as a black box.
-- Work only in <scratchpad>/break-it-python-r<N>/ . Each attack is a directory <NNN_short_name>/ with orig/m.py (keep unchanged) and ref/m.py (a copy you refactor). More files are fine when the attack needs them.
+- Work only in SCRATCH/break-it-python-rROUND/ . Each attack is a directory <NNN_short_name>/ with orig/m.py (keep unchanged) and ref/m.py (a copy you refactor). More files are fine when the attack needs them.
 - Run the tool like this (Git Bash):
-  C:/Code/RiktigRefactor/RiktigRefactor.Python/.venv/Scripts/python.exe -P -m riktigrefactor extract-method --experimental --workspace <dir>/ref --file m.py --range L:C-L:C --new-name extracted_fn --apply --json
+  C:/Code/RiktigRefactor/RiktigRefactor.Python/.venv/Scripts/python.exe -P -m riktigrefactor extract-method --experimental --workspace DIR/ref --file m.py --range L:C-L:C --new-name extracted_fn --apply --json
   Lines and columns are 1-based; run with --help for more. Exit 0 with edits = accepted; a refusal reports a code.
 - For every accepted attack, run orig and ref with the same Python (python -P m.py from each directory, plus python -O or -W error where relevant) and compare stdout, stderr (modulo the new function's name and line numbers in tracebacks) and exit code. Use small programs that print what they observe. Script the loop so you can run hundreds of attacks.
 - What counts as behavior and what doesn't is in principles.md and limitations.md (e.g. line numbers, stack traces, __qualname__ of things defined in the selection, GC timing, and compiler warnings are documented limitations: don't report those).
@@ -34,4 +34,4 @@ Ideas less tried: async generators and async comprehensions with the selection i
 
 ## Report
 
-Write <scratchpad>/break-it-python-r<N>/REPORT.md: a title line with the count of programs and of behavior changes; then each finding with its directory, the exact range, the minimal program, what was accepted, and output before vs after, grouped by root cause, with the hazard number from the spec's hazards.md; then "What held" (a compact list of what you tried that kept behavior or was refused, with rough counts); then needless refusals and internal-verification-failed results. Your final message should be the report text (keep it under about 6000 characters; the file can be longer). Aim for several hundred programs.
+Write SCRATCH/break-it-python-rROUND/REPORT.md: a title line with the count of programs and of behavior changes; then each finding with its directory, the exact range, the minimal program, what was accepted, and output before vs after, grouped by root cause, with the hazard number from the spec's hazards.md; then "What held" (a compact list of what you tried that kept behavior or was refused, with rough counts); then needless refusals and internal-verification-failed results. Your final message should be the report text (keep it under about 6000 characters; the file can be longer). Aim for several hundred programs.
