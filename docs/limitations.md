@@ -120,6 +120,7 @@ Files under other hidden directories, hidden files, and files under directories 
   For finding the callee of a keyword argument they count as rebinding any global.
 - Module globals can be rebound from outside (`lib.f = ...`, `setattr(lib, ...)`, `globals()[...] = ...`, a module passed around as a value): such a function is not singly defined, so its keyword arguments go to an unknown callee and a parameter that is passed by keyword is refused.
 - A global of a package's `__init__` whose old or new name is also a submodule of that package, or is imported from below it, is refused (`binding-would-change`), because importing the submodule binds the same attribute.
+  Any entry of the package's directory with the name counts, also a directory that holds only data, and where any file of the workspace mentions `__path__`, which code can extend, every name counts.
 - The names of the strings given to `getattr`, `setattr`, `hasattr`, and `delattr` are checked against the new name too, since `hasattr(lib, "new")` would change its answer.
 - `__all__` is updated only when it is a list or tuple of plain string literals changed with `=`, `+=`, `.append`, and `.extend`.
 

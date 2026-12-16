@@ -4,6 +4,7 @@ import ast
 import importlib
 import sys
 from collections.abc import Iterator
+from pathlib import Path
 from types import ModuleType
 
 from riktigrefactor.source_files import names_the_path_may_be_imported_as, parts_of
@@ -606,9 +607,25 @@ def imports_that_may_reach_by_another_module_name(
                     yield other, node
 
 
-def names_of_submodules(workspace: Workspace, file: SourceFile) -> set[str]:
-    """The names that importing a submodule binds in the file's module: the files and directories of its package, and what
+class SubmoduleNames:
+    """The names that importing a submodule may bind in a module: all of them when `may_be_any`."""
+
+    def __init__(self, names: set[str], may_be_any: bool) -> None:
+        self.names = frozenset(names)
+        self.may_be_any = may_be_any
+
+    def __contains__(self, name: object) -> bool:
+        return self.may_be_any or name in self.names
+
+
+def names_of_submodules(workspace: Workspace, file: SourceFile) -> SubmoduleNames:
+    """The names that importing a submodule binds in the file's module: the entries of its package's directory, and what
     the workspace imports from below it, which can be an extension module or a file that `__path__` leads to.
+
+    Any entry `name` or `name.<suffix>` of the directory can be imported as `pkg.name`: a directory of data files or
+    of only `__pycache__` is a namespace package, and a `.pyc` without source or an extension module is a module.
+    Code that changes `__path__`, or sets it to make a plain module a package, can add any directory, so where the
+    workspace mentions `__path__` at all, every name may be one of a submodule.
     """
     names = set()
     if file.is_package_initializer:
@@ -617,6 +634,7 @@ def names_of_submodules(workspace: Workspace, file: SourceFile) -> set[str]:
             parts = parts_of(path)
             if len(parts) > len(package) and parts[: len(package)] == package:
                 names.add(parts[len(package)])
+        names |= _names_of_entries(workspace.root.joinpath(*package))
     prefixes = [f"{name}." for name in names_the_file_may_be_imported_as(file)]
     for other in workspace.files.values():
         for node in ast.walk(other.tree):
@@ -632,7 +650,25 @@ def names_of_submodules(workspace: Workspace, file: SourceFile) -> set[str]:
                     for prefix in prefixes
                     if module.startswith(prefix)
                 }
-    return names
+    return SubmoduleNames(names, _workspace_mentions_the_path_of_a_package(workspace))
+
+
+def _names_of_entries(directory: Path) -> set[str]:
+    """What each entry of the directory can be imported as, if anything: the part of its name before the first dot."""
+    if not directory.is_dir():
+        return set()
+    return {entry.name.partition(".")[0] for entry in directory.iterdir()}
+
+
+def _workspace_mentions_the_path_of_a_package(workspace: Workspace) -> bool:
+    cached = workspace.analysis_cache.get("mentions __path__")
+    if cached is None:
+        texts = [file.text for file in workspace.files.values()]
+        cached = any(
+            "__path__" in text for text in texts + list(workspace.scripts.values())
+        )
+        workspace.analysis_cache["mentions __path__"] = cached
+    return cached
 
 
 def workspace_makes_imports_lazy(workspace: Workspace) -> SourceFile | None:

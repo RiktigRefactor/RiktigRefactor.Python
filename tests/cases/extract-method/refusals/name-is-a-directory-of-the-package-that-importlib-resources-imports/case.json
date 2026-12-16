@@ -1,0 +1,12 @@
+{
+  "refuse": "function-name-taken",
+  "options": {
+    "newName": "templates"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §5.4.2 Submodules",
+    "Python §5.2.2 Namespace packages"
+  ],
+  "notes": "resources.files imports shop.templates, a namespace package of data files, which binds the attribute templates of shop over the new function."
+}

@@ -4,11 +4,13 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from riktigrefactor import cli
 from riktigrefactor.batch import parse_actions, run_batch
 from riktigrefactor.commit_message import commit_message
 from riktigrefactor.extract_method import extract_method
-from riktigrefactor.protocol import ExtractMethodRequest, Position
+from riktigrefactor.protocol import ExtractMethodRequest, Position, Refused
 from riktigrefactor.workspace import Workspace
 
 PROGRAM = "def invoice(subtotal, rate):\n    tax = subtotal * rate\n    return subtotal + tax\n"
@@ -185,3 +187,31 @@ def test_the_documentation_answers_every_hazard_with_cases_that_exist():
     for row in rows:
         for link in re.findall(r"\]\((\.\./tests/cases/[^)]+)\)", row):
             assert (docs / link / "case.json").is_file(), link
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "rates.pyc",
+        "rates.pyd",
+        "rates.cp315-win_amd64.pyd",
+        "rates.cpython-315-x86_64-linux-gnu.so",
+        "rates/__pycache__/x.cpython-315.pyc",
+    ],
+)
+def test_an_entry_of_the_package_directory_in_any_form_takes_the_name(tmp_path, entry):
+    """A module without source, an extension module, and a directory that is left with only `__pycache__` (a namespace
+    package) can each be imported as `shop.rates`, which binds the attribute over the new function.
+    """
+    (tmp_path / "shop").mkdir()
+    (tmp_path / "shop" / "__init__.py").write_text(
+        "def price(amount):\n    return amount * 2 + 1\n", encoding="utf-8"
+    )
+    (tmp_path / "shop" / entry).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "shop" / entry).write_bytes(b"")
+    request = ExtractMethodRequest(
+        "shop/__init__.py", Position(2, 12), Position(2, 22), "rates"
+    )
+    result = extract_method(request, Workspace.load(tmp_path))
+    assert isinstance(result, Refused)
+    assert [reason.code for reason in result.reasons] == ["function-name-taken"]

@@ -13,7 +13,10 @@ from collections.abc import Iterator
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
 from riktigrefactor.imports_of_another_file import file_that_a_new_import_may_mean
-from riktigrefactor.module_import_effects import names_the_file_may_be_imported_as
+from riktigrefactor.module_import_effects import (
+    names_of_submodules,
+    names_the_file_may_be_imported_as,
+)
 from riktigrefactor.module_window import code_that_may_use_before
 from riktigrefactor.move_to_module import files_imported_by
 from riktigrefactor.protocol import Location
@@ -327,6 +330,7 @@ def _may_have_global(
     if (
         file is None
         or f"{module_name}.{name}" in context.workspace.modules
+        or name in names_of_submodules(context.workspace, file)
         or module_name.partition(".")[0] in sys.stdlib_module_names
         or file_that_a_new_import_may_mean(context, importer, file) is not None
     ):

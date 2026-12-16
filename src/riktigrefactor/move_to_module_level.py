@@ -9,6 +9,7 @@ import io
 import re
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
+from riktigrefactor.module_import_effects import names_of_submodules
 from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.protocol import (
     Location,
@@ -282,8 +283,10 @@ def _check_module_name_is_free(
         ):
             if occurrence.symbol.kind is not SymbolKind.ATTRIBUTE:
                 raise taken("the file already uses the name for something else")
-    if f"{file.module_key}.{name}" in context.workspace.modules:
-        raise taken("it is the name of a submodule")
+    if f"{file.module_key}.{name}" in context.workspace.modules or (
+        name in names_of_submodules(context.workspace, file)
+    ):
+        raise taken("it is, or may be, the name of a submodule")
     for use in context.bindings.dynamic_name_uses():
         if use.kind == "star-import" and (
             use.file == file.path or use.detail == file.module_key

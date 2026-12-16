@@ -36,7 +36,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The function uses a variable of an enclosing function (including itself), `super`, or `__class__`.
 - Something is evaluated where the function is defined: a decorator, type parameter, annotation, or non-constant default; or a private name that the class mangles.
 - The function is used other than by calling it later in the block that defines it.
-- The module already uses the name, or it is a builtin, dunder, or submodule name, or a name that unittest or pytest looks up in a module (such as `test_*` or `setup_module`), or a star import involves the module.
+- The module already uses the name, or it is a builtin, dunder, or submodule name (any entry of the package's directory with the name, or any name where the workspace mentions `__path__`), or a name that unittest or pytest looks up in a module (such as `test_*` or `setup_module`), or a star import involves the module.
 - Code may use the name by its spelling.
 
 The function's `__qualname__` loses its `<locals>` parts, and the module gains an attribute.

@@ -281,7 +281,7 @@ class _MethodExtraction(Extraction):
             or f"{file.module_key}.{name}" in self.workspace.modules
         ):
             raise taken(
-                "it is the name of a submodule, whose import binds the same name"
+                "it is, or may be, the name of a submodule, whose import binds the same name"
             )
         self.check_no_star_import_involves_the_name()
         role = role_of_a_module_global(name, self.workspace)

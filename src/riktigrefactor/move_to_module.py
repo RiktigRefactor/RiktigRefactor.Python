@@ -21,6 +21,7 @@ from riktigrefactor.dynamic_access import (
 )
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
+    names_of_submodules,
     why_first_import_may_have_effects,
     why_import_may_have_effects,
 )
@@ -382,6 +383,7 @@ class _Move:
                 for occurrence in self.bindings.occurrences_in_file(self.target.path)
             )
             or f"{self.target.module_name}.{name}" in self.workspace.modules
+            or name in names_of_submodules(self.workspace, self.target)
         ):
             raise depends(
                 f"uses {name}, which the other module uses for something else"
@@ -570,6 +572,7 @@ class _Move:
             or self.bindings.occurrences_of(self.new_symbol)
             or hasattr(builtins, name)
             or f"{self.target.module_name}.{name}" in self.workspace.modules
+            or name in names_of_submodules(self.workspace, self.target)
         ):
             raise self.refuse(
                 MoveToModuleCodes.MODULE_NAME_TAKEN,
