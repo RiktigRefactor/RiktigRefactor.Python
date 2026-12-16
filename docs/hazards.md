@@ -1,7 +1,7 @@
 # Hazards
 
 The specification lists the [hazards](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hazards.md): the ways a refactoring can change behavior while every name still refers to the same thing.
-This table answers each one for the refactorings that are not [experimental](command-line.md#experimental-refactorings).
+This table answers each one for the refactorings that are not [experimental](command-line.md#experimental-refactorings), except Extract Method, which has its own table in [extract-method.md](extract-method.md#hazards).
 
 Each answer starts with one of these:
 

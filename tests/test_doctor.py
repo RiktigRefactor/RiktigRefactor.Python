@@ -94,7 +94,7 @@ def test_a_good_workspace_in_a_git_repository(tmp_path, project):
       extract-object-from-arguments [experimental]
       inline-function [experimental]
       extract-iife
-      extract-method [experimental]
+      extract-method
       extract-generator [experimental]
       extract-constant [experimental]
       extract-variable [experimental]
