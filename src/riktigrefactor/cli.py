@@ -284,7 +284,10 @@ def _main_batch(arguments: argparse.Namespace) -> int:
             best_effort=arguments.best_effort,
             allow_experimental=arguments.experimental,
         )
-    except (OSError, BatchRequestError, RefusalError) as error:
+    except RefusalError as error:
+        _report_error_with_a_code(error, arguments)
+        return EXIT_ERROR
+    except (OSError, BatchRequestError) as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_ERROR
     if arguments.json:
@@ -398,7 +401,10 @@ def _main(arguments: argparse.Namespace) -> int:
         return EXIT_SUCCESS
     try:
         original, workspace, result = _run(arguments)
-    except (UsageError, RefusalError) as error:
+    except RefusalError as error:
+        _report_error_with_a_code(error, arguments)
+        return EXIT_ERROR
+    except UsageError as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_ERROR
     except markers.MarkerError as error:
@@ -446,6 +452,25 @@ def _main(arguments: argparse.Namespace) -> int:
         for warning in result.warnings:
             print(f"warning [{warning.code}]: {warning.message}", file=sys.stderr)
     return exit_code
+
+
+def _report_error_with_a_code(
+    error: RefusalError, arguments: argparse.Namespace
+) -> None:
+    """An error such as a file that does not parse, which stops the command with exit code 2; with `--json`, as a
+    refused result, so that a caller reading JSON gets its code.
+    """
+    if arguments.json:
+        root = str(Path(arguments.workspace).resolve())
+        print(
+            json.dumps(
+                to_json(Refused(root, (error.to_reason(),))),
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+    else:
+        print(f"error: {error}", file=sys.stderr)
 
 
 def _report_refusal(result: Refused, as_json: bool) -> None:

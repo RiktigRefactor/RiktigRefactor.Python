@@ -36,6 +36,7 @@ The markers are removed from the file when the changes are previewed or applied.
   `batch` refuses `--commit` with `commit-unsupported-for-batch`.
 
 The exit code is 0 on success, 1 when the refactoring is refused, and 2 on an error such as an unknown file, a file that does not parse, a file that cannot be written, a commit that failed after `--commit` applied the changes, or a failure of the tool itself.
+With `--json`, an error that has a [refusal code](../refusal-codes.md), such as `file-not-found`, `file-not-parseable`, or `ambiguous-module-name`, is printed as a refused result with that code, and the exit code is still 2; this holds for `batch` too.
 `--apply` writes all the files or none: it opens every file it changes for writing before it writes any, and if a write fails, it puts back what it wrote and removes what it created.
 Each refusal has a code, listed in [refusal codes](../refusal-codes.md); see also [refusals and limitations](limitations.md).
 

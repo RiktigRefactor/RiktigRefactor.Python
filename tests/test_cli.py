@@ -165,6 +165,37 @@ def test_unknown_file_is_an_error_with_exit_code_2(project, capsys):
     assert "nope.py" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    "file, other_file, code",
+    [
+        ("nope.py", {}, "file-not-found"),
+        ("app.py", {"broken.py": "def (\n"}, "file-not-parseable"),
+        ("app.py", {"src/app.py": "x = 1\n"}, "ambiguous-module-name"),
+    ],
+)
+def test_an_error_with_a_code_is_a_json_result_with_json(
+    project, capsys, file, other_file, code
+):
+    for path, text in other_file.items():
+        (project / path).parent.mkdir(parents=True, exist_ok=True)
+        (project / path).write_text(text, encoding="utf-8")
+    arguments = ["--workspace", str(project), "--file", file, "--at", "1:1"]
+    exit_code = cli.main(["rename", *arguments, "--new-name", "n", "--json"])
+    assert exit_code == cli.EXIT_ERROR
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "refused"
+    assert [reason["code"] for reason in result["reasons"]] == [code]
+
+
+def test_an_error_with_a_code_is_a_json_result_in_a_batch_with_json(project, capsys):
+    (project / "broken.py").write_text("def (\n", encoding="utf-8")
+    (project / "actions.jsonl").write_text("", encoding="utf-8")
+    arguments = ["--workspace", str(project), str(project / "actions.jsonl")]
+    assert cli.main(["batch", *arguments, "--json"]) == cli.EXIT_ERROR
+    result = json.loads(capsys.readouterr().out)
+    assert [reason["code"] for reason in result["reasons"]] == ["file-not-parseable"]
+
+
 def test_bad_position_is_an_error_with_exit_code_2(project, capsys):
     code = cli.main(
         [
