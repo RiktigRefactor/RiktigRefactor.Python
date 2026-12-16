@@ -15,7 +15,7 @@ Its output preserves behavior (unless you pass an `--allow-...` option or `--exp
 | `rename --new-name NAME` | cursor | Renames a local, parameter, function, class, module-level name, or `self.name` attribute, with its references. |
 | `extract-iife` | range | Wraps an expression or whole statements in an immediately-invoked function that captures nothing. |
 | `move-static-member --target CLASS [--create-target] [--allow-import-changes] [--allow-open-class]` | cursor on the member name, or on a `Source.name` use | Moves a `@staticmethod` or literal class attribute to another closed class (`CLASS` or `module.CLASS`), rewrites `Source.name` to `Target.name`, and adds `from module import CLASS` to each user file; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |
-| `extract-method --new-name NAME` | range | Moves an expression or whole statements of a function into a new module-level function `NAME` that captures nothing, and calls it in their place. It is still in development and hardening: review the diff and run the tests. |
+| `extract-method --new-name NAME` | range | Moves an expression or whole statements of a function into a new module-level function `NAME` that captures nothing, and calls it in their place. |
 
 ## Experimental refactorings
 
