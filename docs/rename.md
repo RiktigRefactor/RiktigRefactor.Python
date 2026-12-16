@@ -72,7 +72,7 @@ A string that a library resolves to a module-level name is refused with `dynamic
 - the module and the name in one call, as in `mock.patch.multiple("lib", describe=...)`, also with the module itself as the argument;
 - a format field, as in `"{0.VERSION}".format(lib)`;
 - code: doctests where the workspace imports `doctest`, the arguments of `timeit`, `cProfile.run`, `exec`, `eval`, and similar functions, also through a variable, and the string after `"-c"`;
-- a [script without a suffix](limitations.md#files-that-are-not-read) that mentions the name.
+- a [script without a suffix](limitations.md#files-that-are-not-read), or a doctest of a text file, that mentions the name.
 
 `allowMatchingStringsAccess` lifts these.
 A function that such a string names can be called with any keyword, so its parameters are treated like those of a [function used as a value](#parameters-and-keyword-arguments).

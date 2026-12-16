@@ -27,6 +27,7 @@ from riktigrefactor.protocol import (
 from riktigrefactor.source_files import (
     connected_files,
     directory_links,
+    doctests_of_text_files,
     evidence_about_src,
     files_that_change_the_import_path,
     files_without_suffix,
@@ -248,7 +249,8 @@ class Workspace:
     ) -> None:
         self.root = root
         self.scripts = dict(scripts or {})
-        """The texts of Python scripts without a suffix, which are read but never changed."""
+        """The texts of Python scripts without a suffix, and the code of the doctests of text files, which are read but
+        never changed."""
         self.src_is_package = src_is_package
         self.files: dict[str, SourceFile] = {
             file.path: file for file in sorted(files, key=lambda f: f.path)
@@ -322,6 +324,8 @@ class Workspace:
             )
             if text is not None:
                 texts[path.relative_to(root_path).as_posix()] = text
+        for path, code in doctests_of_text_files(root_path).items():
+            texts.setdefault(path, code)
         workspace = Workspace._with_module_names(root_path, files)
         workspace.scripts = texts
         workspace.directory_links = directory_links(root_path)

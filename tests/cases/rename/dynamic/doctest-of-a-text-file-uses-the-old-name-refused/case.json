@@ -1,0 +1,11 @@
+{
+  "refuse": "dynamic-access-possible",
+  "options": {
+    "newName": "cost"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "doctest.testfile runs the examples of usage.txt, which call price by its name; renaming it would break them."
+}

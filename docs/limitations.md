@@ -50,14 +50,15 @@ A new function or constant with such a name, or a renamed one, can change what t
 ## Files that are not read
 
 The workspace is the `*.py` and `*.pyw` files under its root, with the suffix in any case, as Windows imports `mod.PY`.
-These are never read, even when the program puts them on `sys.path` or runs them, so a name in them is not changed and does not cause a refusal:
+These are never read, even when the program puts them on `sys.path` or runs them, so a name in them is not changed and does not cause a refusal, and the files in them cannot be refactored (`file-not-found`); a directory counts by its name wherever it is, such as `lib/python3/site-packages` or `.git/hooks`:
 
 - virtual environments (directories with a `pyvenv.cfg`) and directories named `site-packages`: they hold installed packages, which are other people's code and copies of the program;
 - directories named `.tox` and `.nox`, which hold the virtual environments of test runners, and `.eggs`, which holds packages that setuptools fetched for a build;
 - directories named `.git`, `.hg`, and `.svn`, which hold the data of version control, such as old copies of files;
 - directories named `__pycache__`, `.cache`, `.hypothesis`, `.ipynb_checkpoints`, `.mypy_cache`, `.pytest_cache`, and `.ruff_cache`, which hold what tools compiled, cached, or saved as checkpoints;
 - directories that are links: symbolic links, and junctions on Windows, which can leave the workspace or lead back into it (a file below a link that stays in the workspace is read at its own path, see below);
-- files with any other suffix, such as a stub (`.pyi`), a notebook, and Cython source: an import does not find them, and code that runs one by its path, as `runpy.run_path` and `exec(open(...).read())` can, reads code from a data file.
+- files with any other suffix, such as a stub (`.pyi`), a notebook, IPython code (`.ipy`), Cython source (`.pyx`), and a copy such as `u.py.txt`: an import does not find them, and code that runs one by its path, as `runpy.run_path` and `exec(open(...).read())` can, reads code from a data file.
+  The examples of a doctest in a text file, such as `README.rst` or `tests/usage.txt`, which `doctest.testfile`, `python -m doctest`, and `pytest --doctest-glob` run, are the exception: where they mention the name, the refactoring is refused (`dynamic-access-possible`), as for a script without a suffix.
 
 A link to a directory of the workspace, or to one that holds the workspace, gives each file below that directory another path, and so another module name, such as `pkg_link.mod` for `pkg/mod.py`.
 An import by that name counts as an import of the file, as one by a shorter name does when a directory above the file may be an import root.
@@ -257,7 +258,7 @@ This applies to every refactoring that checks for code using a module-level name
   So does code that reads a name computed at run time, as in `getattr(module, prefix + "tax")`, and code outside the workspace.
 - Code that reads the source or the code object of the enclosing function (`inspect.getsource`, `dis`) sees the call.
   Code objects are not refused: the code of the enclosing function run with other globals fails where it calls the new function, as in a function that `types.FunctionType(f.__code__, {})` makes, or a function of another module that `g.__code__ = f.__code__` gives the code to, and so does the code that `gi_code`, `cr_code`, `ag_code`, `f_code`, `dis.Bytecode(...).codeobj`, or a callback of `sys.monitoring` gives.
-- Code that the tool does not analyze is refused only where it spells the new name: a doctest, code in a string that a library runs, or a script without a suffix.
+- Code that the tool does not analyze is refused only where it spells the new name: a doctest (also one in a text file), code in a string that a library runs, or a script without a suffix.
   Another Python that the program starts (`sys.executable`, `python -c`, `uv run`), whose code may be built at run time, and files that are not Python source, such as a Makefile, `tox.ini`, or a workflow, are not searched, so code there that lists the names of the module sees the new function.
 - The tool does not add the blank lines of a style guide around the new function.
 

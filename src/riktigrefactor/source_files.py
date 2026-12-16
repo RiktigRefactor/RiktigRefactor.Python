@@ -134,7 +134,11 @@ def paths_through_links(path: str, links: list[tuple[str, str]]) -> tuple[str, .
 
 def files_without_suffix(root: Path) -> list[Path]:
     """Files such as `bin/report`, which can be scripts."""
-    found: list[Path] = []
+    return sorted(path for path in _files_of_the_program(root) if not path.suffix)
+
+
+def _files_of_the_program(root: Path) -> Iterator[Path]:
+    """Every file under the root, outside hidden directories and those that are never read or read only when connected."""
     pending = [root]
     while pending:
         for entry in pending.pop().iterdir():
@@ -147,9 +151,30 @@ def files_without_suffix(root: Path) -> list[Path]:
             if entry.is_dir():
                 if not (entry / "pyvenv.cfg").exists() and not is_link(entry):
                     pending.append(entry)
-            elif not entry.suffix:
-                found.append(entry)
-    return sorted(found)
+            else:
+                yield entry
+
+
+def doctests_of_text_files(root: Path) -> dict[str, str]:
+    """The code of the examples in each text file that has a doctest, such as `README.rst` or `tests/usage.txt`, which
+    `doctest.testfile`, `python -m doctest`, and `pytest --doctest-glob` run; by the path relative to the root.
+    """
+    found = {}
+    for path in _files_of_the_program(root):
+        if not path.suffix or path.suffix.lower() in PYTHON_SUFFIXES:
+            continue
+        if path.stat().st_size > _LARGEST_SCRIPT:
+            continue
+        try:
+            text = path.read_bytes().decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        lines = [line.lstrip() for line in text.splitlines()]
+        if any(line.startswith(">>>") for line in lines):
+            found[path.relative_to(root).as_posix()] = "\n".join(
+                line[3:] for line in lines if line.startswith((">>>", "..."))
+            )
+    return found
 
 
 _LARGEST_SCRIPT = 1_000_000

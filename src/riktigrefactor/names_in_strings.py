@@ -100,7 +100,7 @@ def find_code_in_strings_naming(
         words = words_in_text(text)
         if not names.isdisjoint(words):
             yield NameInText(
-                f"the script {path}, which is not a .py file,",
+                f"the code in {path}, which is not a .py file,",
                 Location(path, Position(1, 1), Position(1, 1)),
                 words,
             )
