@@ -33,16 +33,15 @@ def run_command(workspace, *extra_arguments):
 def test_the_command_applies_with_the_new_name(tmp_path):
     (tmp_path / "main.py").write_text(PROGRAM, encoding="utf-8", newline="")
     arguments = ["--new-name", "compute_tax", "--apply"]
-    assert run_command(tmp_path, *arguments, "--experimental") == cli.EXIT_SUCCESS
+    assert run_command(tmp_path, *arguments) == cli.EXIT_SUCCESS
     assert (tmp_path / "main.py").read_text(encoding="utf-8") == EXTRACTED
 
 
-def test_the_command_is_refused_without_the_experimental_flag(tmp_path, capsys):
+def test_the_experimental_flag_is_still_accepted(tmp_path):
     (tmp_path / "main.py").write_text(PROGRAM, encoding="utf-8", newline="")
-    arguments = ["--new-name", "compute_tax", "--apply"]
-    assert run_command(tmp_path, *arguments) == cli.EXIT_REFUSED
-    assert "experimental-refactoring" in capsys.readouterr().err
-    assert (tmp_path / "main.py").read_text(encoding="utf-8") == PROGRAM
+    arguments = ["--new-name", "compute_tax", "--apply", "--experimental"]
+    assert run_command(tmp_path, *arguments) == cli.EXIT_SUCCESS
+    assert (tmp_path / "main.py").read_text(encoding="utf-8") == EXTRACTED
 
 
 def test_line_endings_of_the_file_are_kept():
@@ -141,7 +140,6 @@ def run_batch_of(*requests):
         parse_actions("\n".join(requests)),
         workspace,
         best_effort=True,
-        allow_experimental=True,
     )
     codes = [
         action.result.reasons[0].code

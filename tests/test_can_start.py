@@ -54,7 +54,7 @@ def test_the_app_can_start_and_prints_help():
         extract-iife        Extract Non-capturing Lambda / IIFE: wrap a selection
                             in an immediately-invoked function
         extract-method      move a selection into a new function of the module,
-                            and call it in its place [experimental]
+                            and call it in its place
         extract-generator   move statements that yield into a nested generator
                             [experimental]
         extract-constant    move a literal to a new module-level constant, and use

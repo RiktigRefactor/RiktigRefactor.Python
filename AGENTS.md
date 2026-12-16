@@ -27,7 +27,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `moved_code.py`: comparing code that a refactoring wrapped or moved with the original, in order and name by name.
 - `extract_iife_allow_list.py`, `rename_allow_list.py`, `move_static_member_allow_list.py`: the syntax each refactoring accepts, with reasons; everything else is refused.
   A new Python version's syntax goes here only after a reason is found.
-- `docs/hazards.md` answers every hazard of the specification for the refactorings that are not experimental.
+- `docs/hazards.md` answers every hazard of the specification for the refactorings that are not experimental, except Extract Method, which answers them in its own table in `docs/extract-method.md`.
 - `dynamic_access.py`: finding code that may use a name by its spelling; `names_in_strings.py`: paths and code in strings, and scripts without a suffix; `names_of_test_frameworks.py`: names that unittest and pytest look up.
 - `class_namespaces.py`: whether a class body looks names up in a plain dict, or a metaclass may answer them.
 - `module_window.py`: which code may use a name before the statement that defines it.

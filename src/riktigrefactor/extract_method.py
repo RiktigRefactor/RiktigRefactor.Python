@@ -800,4 +800,5 @@ DESCRIPTOR = RefactoringDescriptor(
         arguments.new_name,
         location.selection_pattern,
     ),
+    is_experimental=False,
 )

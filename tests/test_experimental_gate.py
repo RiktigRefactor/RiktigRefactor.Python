@@ -40,13 +40,13 @@ def test_a_new_refactoring_is_experimental_unless_it_says_otherwise():
     assert new.is_experimental
 
 
-def test_only_the_three_core_refactorings_are_not_experimental():
+def test_only_the_four_hardened_refactorings_are_not_experimental():
     stable = {
         refactoring.name
         for refactoring in REFACTORINGS
         if not refactoring.is_experimental
     }
-    assert stable == {"rename", "extract-iife", "move-static-member"}
+    assert stable == {"rename", "extract-iife", "move-static-member", "extract-method"}
 
 
 def test_the_command_line_refuses_an_experimental_refactoring(project, capsys):
