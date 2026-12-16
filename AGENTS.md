@@ -6,7 +6,7 @@ Soundness comes before completeness: refusing is always acceptable, and wrong ou
 When asked to "build" or "test", run `./build-and-test`.
 Also run it automatically before each commit.
 Run `./run ARGS` to build the command line from source and run it with those arguments, in the current directory.
-For a quick run while working, pass a filter to `./build-and-test`, which hands it to pytest: `./build-and-test -q -k extract_method` runs every test whose name contains `extract_method` (about 30 seconds instead of 12 minutes).
+For a quick run while working, pass a filter to `./build-and-test`, which hands it to pytest: `./build-and-test -q -k "extract_method or extract-method"` runs the tests whose names contain either spelling: unit tests use underscores, and case tests use the hyphenated names of their directories (about a minute instead of 12).
 
 ## Architecture
 
