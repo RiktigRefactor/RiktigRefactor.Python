@@ -62,9 +62,9 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Introduce guard clause](docs/introduce-guard-clause.md) | 🟡 |
 | [Extract generator](docs/extract-generator.md) | 🟡 |
 | [Move to module](docs/move-to-module.md) | 🟡 |
-| [Extract Method](docs/extract-method.md) | 🚧 |
+| [Extract Method](docs/extract-method.md) | ✅ |
 
-✅ available · 🚧 in development and hardening · 🟡 experimental: may change behavior of your program · ❌ not yet
+✅ available · 🚧 in development · 🟡 experimental: may change behavior of your program · ❌ not yet
 
 The last two adversarial passes over the ✅ refactorings found nothing; they were run by Sonnet, a weaker attacker than Fable, so they are weaker evidence (see [docs/hazards.md](docs/hazards.md)).
 
