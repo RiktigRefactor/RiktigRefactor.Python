@@ -2,19 +2,19 @@
   "schemaVersion": 1,
   "language": "python",
   "refactoring": "rename",
-  "generatedAt": "2026-12-17T08:20:05Z",
+  "generatedAt": "2026-12-18T08:05:03Z",
   "tool": {
     "name": "riktig-py",
     "repository": "RiktigRefactor/RiktigRefactor.Python",
-    "commit": "93e679cd12c03884bf85eb253ec40cc27fd7318c",
+    "commit": "81914c3c673ddf7794a9e4661e22438367dee2d7",
     "version": null
   },
   "environment": {
-    "os": "Linux 7.0.0-1020-azure",
-    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "os": "Linux 7.0.0-1021-aws",
+    "cpu": "Intel(R) Xeon(R) 6975P-C",
     "cores": 4,
     "runner": "GitHub Actions",
-    "runUrl": "https://github.com/RiktigRefactor/RiktigRefactor.Python/actions/runs/50008950591"
+    "runUrl": "https://github.com/RiktigRefactor/RiktigRefactor.Python/actions/runs/50253414036"
   },
   "projects": [
     {
@@ -28,13 +28,13 @@
       "status": "ok",
       "runs": 5,
       "seconds": [
-        0.127,
-        0.122,
-        0.128,
-        0.126,
-        0.13
+        0.153,
+        0.151,
+        0.151,
+        0.153,
+        0.154
       ],
-      "medianSeconds": 0.127
+      "medianSeconds": 0.153
     },
     {
       "id": "10k",
@@ -47,13 +47,13 @@
       "status": "ok",
       "runs": 5,
       "seconds": [
-        2.985,
-        2.886,
-        2.813,
-        2.799,
-        2.961
+        3.24,
+        3.209,
+        3.237,
+        3.187,
+        3.197
       ],
-      "medianSeconds": 2.886
+      "medianSeconds": 3.209
     }
   ]
 }
