@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "handled",
+    "allowOpenClass": true
+  },
+  "warnings": [
+    "open-class"
+  ],
+  "spec": [
+    "Python §6.3.4 Calls"
+  ]
+}

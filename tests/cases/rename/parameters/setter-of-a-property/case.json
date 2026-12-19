@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "A property calls its setter with the value, without keywords, so the setter's parameter can be renamed."
+}

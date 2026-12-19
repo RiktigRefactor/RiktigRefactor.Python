@@ -1,0 +1,7 @@
+{
+  "refuse": "closure-observes-written-variable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.10.4 Annotation scopes"
+  ]
+}

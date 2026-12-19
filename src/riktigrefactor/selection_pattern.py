@@ -1,5 +1,6 @@
 """Checks a location against its `selectionPattern` (the specification's protocol.md, "Checking the location"), and
-finds a location from a `selectionPattern` alone ("Locating by pattern")."""
+finds a location from a `selectionPattern` alone ("Locating by pattern").
+"""
 
 import bisect
 import re
@@ -8,6 +9,7 @@ from collections.abc import Iterator
 from riktigrefactor.protocol import (
     CursorRequest,
     ExtractIifeRequest,
+    ExtractMethodRequest,
     ExtractVariableRequest,
     Location,
     RefusalCodes,
@@ -24,17 +26,29 @@ Span = tuple[int, int]
 
 
 def check_selection_pattern(
-    request: RenameRequest | ExtractIifeRequest | ExtractVariableRequest | CursorRequest, workspace: Workspace
+    request: RenameRequest
+    | ExtractIifeRequest
+    | ExtractMethodRequest
+    | ExtractVariableRequest
+    | CursorRequest,
+    workspace: Workspace,
 ) -> None:
     """Raises `RefusalError` unless the request has no pattern or the pattern describes the code at its location."""
-    if isinstance(request, (ExtractIifeRequest, ExtractVariableRequest)):
+    if isinstance(
+        request, (ExtractIifeRequest, ExtractMethodRequest, ExtractVariableRequest)
+    ):
         start_position, end_position = request.start, request.end
     else:
         start_position = end_position = request.position
-    check_location_pattern(Location(request.file, start_position, end_position, request.selection_pattern), workspace)
+    check_location_pattern(
+        Location(request.file, start_position, end_position, request.selection_pattern),
+        workspace,
+    )
 
 
-def locate_by_pattern(file_path: str, selection_pattern: str, is_range: bool, workspace: Workspace) -> Location:
+def locate_by_pattern(
+    file_path: str, selection_pattern: str, is_range: bool, workspace: Workspace
+) -> Location:
     """The location that the pattern's one group describes: a cursor at the group's start, or the group as a range.
 
     Raises `RefusalError` unless exactly one match (as `re.finditer` finds them) has the group in it.
@@ -49,7 +63,9 @@ def locate_by_pattern(file_path: str, selection_pattern: str, is_range: bool, wo
             suggestion="Put a group around the target, as in 'def (helper)\\('.",
         )
     text = _with_newline_line_breaks(file.text)
-    group_spans = [match.span(1) for match in pattern.finditer(text) if match.start(1) >= 0]
+    group_spans = [
+        match.span(1) for match in pattern.finditer(text) if match.start(1) >= 0
+    ]
     if not group_spans:
         raise RefusalError(
             RefusalCodes.PATTERN_NOT_FOUND,
@@ -64,17 +80,25 @@ def locate_by_pattern(file_path: str, selection_pattern: str, is_range: bool, wo
             suggestion="Add context around the group so that the selectionPattern matches only the place you mean.",
         )
     [(group_start, group_end)] = group_spans
-    start = file.position_of_offset(_offset_before_newline_line_breaks(file.text, group_start))
+    start = file.position_of_offset(
+        _offset_before_newline_line_breaks(file.text, group_start)
+    )
     end = start
     if is_range:
-        end = file.position_of_offset(_offset_before_newline_line_breaks(file.text, group_end))
+        end = file.position_of_offset(
+            _offset_before_newline_line_breaks(file.text, group_end)
+        )
     return Location(file.path, start, end, selection_pattern)
 
 
 def _offset_before_newline_line_breaks(text: str, offset_in_newline_text: int) -> int:
     """The offset in `text` of an offset in `_with_newline_line_breaks(text)`, where each "\\r\\n" is one character."""
-    newline_offsets_of_crlfs = [match.start() - index for index, match in enumerate(re.finditer("\r\n", text))]
-    return offset_in_newline_text + bisect.bisect_left(newline_offsets_of_crlfs, offset_in_newline_text)
+    newline_offsets_of_crlfs = [
+        match.start() - index for index, match in enumerate(re.finditer("\r\n", text))
+    ]
+    return offset_in_newline_text + bisect.bisect_left(
+        newline_offsets_of_crlfs, offset_in_newline_text
+    )
 
 
 def check_location_pattern(location: Location, workspace: Workspace) -> None:
@@ -108,7 +132,8 @@ def _compile(selection_pattern: str) -> re.Pattern[str]:
         pattern = re.compile(selection_pattern, re.DOTALL | re.MULTILINE)
     except re.error as error:
         raise RefusalError(
-            RefusalCodes.INVALID_SELECTION_PATTERN, f"The selectionPattern is not a regular expression: {error}."
+            RefusalCodes.INVALID_SELECTION_PATTERN,
+            f"The selectionPattern is not a regular expression: {error}.",
         ) from error
     if pattern.groups > 1:
         raise RefusalError(
@@ -144,10 +169,14 @@ def _pattern_describes(pattern: re.Pattern[str], text: str, target: Span) -> boo
     start, end = target
     if pattern.groups == 0:
         return pattern.fullmatch(text[start:end]) is not None
-    return any(span == target for span in _group_spans(pattern, text, last_match_start=start))
+    return any(
+        span == target for span in _group_spans(pattern, text, last_match_start=start)
+    )
 
 
-def _group_spans(pattern: re.Pattern[str], text: str, last_match_start: int) -> Iterator[Span]:
+def _group_spans(
+    pattern: re.Pattern[str], text: str, last_match_start: int
+) -> Iterator[Span]:
     """The group of the match at each start, including matches that overlap."""
     for match_start in range(last_match_start + 1):
         match = pattern.match(text, match_start)
@@ -155,7 +184,9 @@ def _group_spans(pattern: re.Pattern[str], text: str, last_match_start: int) -> 
             yield match.span(1)
 
 
-def _places_described(pattern: re.Pattern[str], text: str, is_cursor: bool) -> list[Span]:
+def _places_described(
+    pattern: re.Pattern[str], text: str, is_cursor: bool
+) -> list[Span]:
     if pattern.groups == 1:
         spans = _group_spans(pattern, text, last_match_start=len(text))
     else:
@@ -173,10 +204,18 @@ def _places_described(pattern: re.Pattern[str], text: str, is_cursor: bool) -> l
 
 
 def _mismatch_message(
-    pattern: re.Pattern[str], file: SourceFile, text: str, selected: str, is_cursor: bool
+    pattern: re.Pattern[str],
+    file: SourceFile,
+    text: str,
+    selected: str,
+    is_cursor: bool,
 ) -> str:
     if not selected:
-        found = "There is no identifier at the cursor." if is_cursor else "The selection is empty."
+        found = (
+            "There is no identifier at the cursor."
+            if is_cursor
+            else "The selection is empty."
+        )
     else:
         if len(selected) > _LONGEST_SELECTION_QUOTED:
             selected = selected[:_LONGEST_SELECTION_QUOTED] + "..."
@@ -191,7 +230,7 @@ def _mismatch_message(
 
 def _describe_places(file: SourceFile, text: str, places: list[Span]) -> str:
     """Such as "2:5-2:10, 3:5-3:10", for spans of `text`, the file's text with newline line breaks."""
-    normalized_file = SourceFile(file.path, text, file.module_name, file.is_package_initializer)
+    normalized_file = SourceFile(file.path, text)
     described = []
     for start, end in places:
         first = normalized_file.position_of_offset(start)

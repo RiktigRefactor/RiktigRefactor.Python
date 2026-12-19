@@ -1,0 +1,10 @@
+{
+  "refuse": "target-not-usable",
+  "options": {
+    "target": "Pricing"
+  },
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §6.3.1 Attribute references"
+  ]
+}

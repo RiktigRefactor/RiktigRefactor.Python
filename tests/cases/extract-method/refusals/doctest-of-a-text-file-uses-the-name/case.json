@@ -1,0 +1,11 @@
+{
+  "refuse": "dynamic-access-possible",
+  "options": {
+    "newName": "doubled"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "doctest.testfile runs the examples of usage.txt, which set doubled on the module before calling price; the new function would be replaced."
+}

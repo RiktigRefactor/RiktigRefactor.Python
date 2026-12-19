@@ -6,14 +6,24 @@ description: Use when renaming, extracting, inlining, or moving Python code. rik
 # riktig-py
 
 For the refactorings below, prefer this tool over editing by hand.
-Its output is guaranteed to preserve behavior (unless you pass an `--allow-...` option); a hand edit is not.
+Its output preserves behavior (unless you pass an `--allow-...` option or `--experimental`); a hand edit might not.
 
 ## Refactorings
 
 | Command | Location | What it does |
-|---|---|---|
+| --- | --- | --- |
 | `rename --new-name NAME` | cursor | Renames a local, parameter, function, class, module-level name, or `self.name` attribute, with its references. |
 | `extract-iife` | range | Wraps an expression or whole statements in an immediately-invoked function that captures nothing. |
+| `move-static-member --target CLASS [--create-target] [--allow-import-changes] [--allow-open-class]` | cursor on the member name, or on a `Source.name` use | Moves a `@staticmethod` or literal class attribute to another closed class (`CLASS` or `module.CLASS`), rewrites `Source.name` to `Target.name`, and adds `from module import CLASS` to each user file; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |
+| `extract-method --new-name NAME` | range | Moves an expression or whole statements of a function into a new module-level function `NAME` that captures nothing, and calls it in their place. |
+
+## Experimental refactorings
+
+These might change behavior in cases that nobody has found yet, so they are refused unless you pass `--experimental`.
+Review the diff and run the tests after using one.
+
+| Command | Location | What it does |
+| --- | --- | --- |
 | `move-to-module-level` | cursor on the function | Moves a nested function that captures nothing to module level. |
 | `remove-dead-assignment` | cursor on the target | Deletes an assignment to a local that is never read. |
 | `inline-variable` | cursor on the variable | Replaces the uses of a variable that is assigned once with its value. |
@@ -21,6 +31,7 @@ Its output is guaranteed to preserve behavior (unless you pass an `--allow-...` 
 | `replace-parameter-with-value` | cursor on the parameter | Drops a parameter that every call passes the same literal, and assigns the literal in the body. |
 | `unroll-loop` | cursor on `for` | Replaces a small `for` over `range(...)` or a tuple of literals with a copy of its body per value. |
 | `convert-to-instance-method --receiver NAME` | cursor on the function | Makes a module-level function a method of the class whose `self` every call passes as `NAME`. |
+| `make-method-static [--receiver-name NAME]` | cursor on the method, or on a `self.method` call | Makes a method of a closed class a `@staticmethod` taking its receiver as `NAME` (default: the class name in snake_case), and rewrites each `self.m(args)` to `Class.m(self, args)`. |
 | `extract-constant --name NAME [--also RANGE]...` | range | Moves a literal to a new module-level constant; `--also` replaces more copies of it in the same file. |
 | `extract-variable --new-name NAME` | range on the expression | Assigns an expression to a new local just before its statement and uses the local in its place; `--also RANGE` replaces later occurrences of the same literal or name (any expression with `--allow-fewer-evaluations`, which can change behavior). |
 | `remove-unused-import` | cursor on the imported name | Deletes an import of a name that nothing uses, when not running it cannot be observed. |
@@ -68,6 +79,7 @@ The regex is Python `re`; `.` also matches line breaks, which are matched as `\n
 ## Results
 
 By default the command prints a diff and writes nothing; `--apply` writes the files, and `--json` prints the result as JSON.
+`--commit-message` also gives the generated commit message (`commit` in the JSON), and `--commit` applies the changes and commits only the edited files with that message; it refuses when an edited file already has uncommitted changes.
 The exit code is 0 on success, 1 on a refusal, and 2 on an error.
 
 A refusal has a code, a message, usually a location, and sometimes a suggestion.
@@ -87,6 +99,16 @@ Each line is a request, with `selectionPattern` inside `location`:
 A location may leave out `start` and `end` and give only `selectionPattern`, as with `--selection-pattern` alone.
 Every location refers to the files before the batch.
 Nothing is applied if any action is refused, unless you pass `--best-effort`.
+Pass `--experimental` if the batch has an experimental refactoring.
+
+## Reporting an issue
+
+Report an issue when the output changed behavior or did not compile, when riktig-py crashed, or when a refusal looks wrong or its suggested next step did not help.
+
+1. Cut the case down to a minimal standalone repro, without the user's own code.
+2. Run `riktig-py report-issue` and fill in the draft.
+3. Show the person the complete text.
+4. Only after they approve, file it with `gh issue create --repo RiktigRefactor/RiktigRefactor.Python --title ... --body-file ...`; otherwise give them <https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/new/choose>.
 
 ## Commits
 

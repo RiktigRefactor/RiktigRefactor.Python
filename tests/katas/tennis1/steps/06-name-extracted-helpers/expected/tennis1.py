@@ -24,8 +24,8 @@ class TennisGame1:
                 return result
             result = tie_score(self)
         elif self.player1_points >= 4 or self.player2_points >= 4:
-            def endgame_score(self):
-                score_difference = self.player1_points - self.player2_points
+            score_difference = self.player1_points - self.player2_points
+            def endgame_score(score_difference):
                 if score_difference == 1:
                     result = "Advantage player1"
                 elif score_difference == -1:
@@ -35,9 +35,9 @@ class TennisGame1:
                 else:
                     result = "Win for player2"
                 return result
-            result = endgame_score(self)
+            result = endgame_score(score_difference)
         else:
-            def running_score(self, result):
+            def running_score(points, self, result):
                 for i in range(1, 3):
                     if i == 1:
                         points = self.player1_points
@@ -50,6 +50,6 @@ class TennisGame1:
                         2: "Thirty",
                         3: "Forty",
                     }[points]
-                return result
-            result = running_score(self, result)
+                return points, result
+            points, result = running_score(points, self, result)
         return result

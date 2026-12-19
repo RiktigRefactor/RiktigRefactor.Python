@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "number"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "spec": [
+    "Python feature: pytest fixtures"
+  ],
+  "notes": "parametrize names the parameter in a string.",
+  "naiveShouldFail": true
+}

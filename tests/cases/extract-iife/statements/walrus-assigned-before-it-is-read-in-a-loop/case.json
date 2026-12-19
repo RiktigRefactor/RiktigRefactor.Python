@@ -1,0 +1,6 @@
+{
+  "spec": [
+    "Python §6.12 Assignment expressions"
+  ],
+  "notes": "No iteration reads the value that an earlier one assigned, so nothing is passed or returned."
+}

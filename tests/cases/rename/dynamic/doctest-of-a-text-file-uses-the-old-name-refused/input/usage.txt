@@ -1,0 +1,5 @@
+The price doubles the amount and adds one:
+
+>>> import prices
+>>> prices.price(4)
+9

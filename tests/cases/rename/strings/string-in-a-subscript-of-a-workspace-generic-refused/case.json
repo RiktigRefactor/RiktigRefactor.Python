@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "Bar"
+  },
+  "refuse": "string-names-symbol",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.5 Emulating generic types"
+  ],
+  "notes": "Box is a generic of the workspace, so Box[\"Foo\"] holds a forward reference that get_type_hints evaluates."
+}

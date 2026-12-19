@@ -1,0 +1,12 @@
+{
+  "refuse": "parameter-keyword-use-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.1 Basic customization",
+    "Python feature: pickle __getnewargs_ex__"
+  ],
+  "options": {
+    "newName": "v"
+  },
+  "notes": "copy calls __new__ with the keywords that __getnewargs_ex__ gives."
+}

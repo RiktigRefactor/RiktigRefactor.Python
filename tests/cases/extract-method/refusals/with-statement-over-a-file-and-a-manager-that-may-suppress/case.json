@@ -1,0 +1,11 @@
+{
+  "refuse": "possibly-unbound-variable",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.5 The with statement",
+    "Python §3.3.9 With Statement Context Managers"
+  ]
+}

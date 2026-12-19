@@ -1,0 +1,7 @@
+{
+  "refuse": "writes-lost-on-exception",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.4.2 except* clause"
+  ]
+}

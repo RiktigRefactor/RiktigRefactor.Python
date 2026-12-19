@@ -14,11 +14,16 @@ extracted = extract_iife(ExtractIifeRequest("src/order.py", Position(12, 19), Po
 `ReplaceDuplicateFunctionRequest(file, position, keep_name)` goes with `riktigrefactor.replace_duplicate_function.replace_duplicate_function`.
 `MoveToModuleRequest(file, position, target, allow_import_changes=False, create_target=False)` goes with `riktigrefactor.move_to_module.move_to_module`.
 `ExtractObjectFromArgumentsRequest(file, position, parameters, type_name, parameter_name)` goes with `riktigrefactor.extract_object_from_arguments.extract_object_from_arguments`.
+`ExtractMethodRequest(file, start, end, new_name)` goes with `riktigrefactor.extract_method.extract_method`.
 `ExtractVariableRequest(file, start, end, new_name)` goes with `riktigrefactor.extract_variable.extract_variable`.
 The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAssignmentRequest`, `InlineVariableRequest`, `ReturnFromEachBranchRequest`, `ReplaceParameterWithValueRequest`, `UnrollLoopRequest`, `RemoveUnusedImportRequest`, and `IntroduceGuardClauseRequest`, each with the function of the matching module, such as `riktigrefactor.inline_variable.inline_variable`.
 `ConvertToInstanceMethodRequest` takes a cursor, the `receiver`, and `allow_open_class`.
+`MakeMethodStaticRequest` takes a cursor and `receiver_name` (optional), for `riktigrefactor.make_method_static.make_method_static`.
+`MoveStaticMemberRequest` takes a cursor, `target` (a class name, or `module.Class`), `allow_import_changes`, `create_target`, and `allow_open_class`, for `riktigrefactor.move_static_member.move_static_member`.
 `ExtractConstantRequest` takes a range, the `name`, and `additional_occurrences`, a tuple of `Location`s.
 `InlineFunctionRequest` takes a cursor, and `inline_all` and `new_local_names`, for `riktigrefactor.inline_function.inline_function`.
+
+The functions run [experimental refactorings](command-line.md#experimental-refactorings) without asking: only the command line and `run_batch` refuse them.
 
 Every request also takes `selection_pattern`, which makes the refactoring refuse a location that holds [something else](command-line.md#checking-the-location).
 `riktigrefactor.selection_pattern.locate_by_pattern(file, selection_pattern, is_range, workspace)` finds a location from the pattern alone ([locating by pattern](command-line.md#locating-by-pattern)), or raises `RefusalError`.
@@ -33,7 +38,7 @@ A batch runs several requests together (see [the command line](command-line.md#b
 from riktigrefactor.batch import parse_actions, run_batch
 
 actions = parse_actions(open("actions.jsonl", encoding="utf-8").read(), workspace)
-result = run_batch(actions, workspace, best_effort=False)
+result = run_batch(actions, workspace, best_effort=False, allow_experimental=False)
 new_texts = workspace.apply_edits(result.edits)
 ```
 

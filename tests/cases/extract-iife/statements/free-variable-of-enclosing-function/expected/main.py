@@ -3,8 +3,8 @@ def outer(offset):
         def _extracted1(n, offset):
             shifted = n + offset
             doubled = shifted * 2
-            return doubled
-        doubled = _extracted1(n, offset)
+            return shifted, doubled
+        shifted, doubled = _extracted1(n, offset)
         return doubled
 
     return inner

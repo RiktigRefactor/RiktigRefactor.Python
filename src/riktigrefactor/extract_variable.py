@@ -10,15 +10,16 @@ import io
 import keyword
 import tokenize
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.local_variables import DYNAMIC_ACCESS_POSSIBLE
 from riktigrefactor.protocol import (
     ExtractVariableRequest,
     Location,
-    RefusalCodes,
     RefactoringWarning,
+    RefusalCodes,
     RefusalError,
     Result,
     Success,
@@ -26,8 +27,17 @@ from riktigrefactor.protocol import (
     locations_from_json,
     returning_refusals,
 )
+from riktigrefactor.refactoring_descriptor import (
+    OverRange,
+    RefactoringDescriptor,
+    parse_range,
+    required_name,
+)
 from riktigrefactor.rename_codes import RenameRefusalCodes
-from riktigrefactor.selection_pattern import check_location_pattern, check_selection_pattern
+from riktigrefactor.selection_pattern import (
+    check_location_pattern,
+    check_selection_pattern,
+)
 from riktigrefactor.semantics import (
     Occurrence,
     OccurrenceRole,
@@ -37,10 +47,14 @@ from riktigrefactor.semantics import (
     WorkspaceBindings,
     analyze_workspace,
 )
-from riktigrefactor.source_statements import is_fully_parenthesized, newline_of, parent_map
+from riktigrefactor.source_statements import (
+    is_fully_parenthesized,
+    newline_of,
+    parent_map,
+)
+from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
-from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor, parse_range, required_name
 
 
 class ExtractVariableCodes:
@@ -56,22 +70,35 @@ class ExtractVariableCodes:
     OCCURRENCE_NOT_SUPPORTED = "occurrence-not-supported"
     EXPRESSION_NOT_STABLE = "expression-not-stable"
     COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
+    TRUTH_TEST_COUNT_CHANGES = "truth-test-count-changes"
 
 
 FEWER_EVALUATIONS_WARNING = "fewer-evaluations"
 
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
-_NESTED_SCOPE_NODES = (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+_NESTED_SCOPE_NODES = (
+    ast.Lambda,
+    ast.ListComp,
+    ast.SetComp,
+    ast.DictComp,
+    ast.GeneratorExp,
+)
 _SOURCE_TEXT_STRING_NODES = tuple(
-    getattr(ast, name) for name in ("JoinedStr", "TemplateStr", "FormattedValue", "Interpolation") if hasattr(ast, name)
+    getattr(ast, name)
+    for name in ("JoinedStr", "TemplateStr", "FormattedValue", "Interpolation")
+    if hasattr(ast, name)
 )
 _GLOBAL_BINDING_ROLES_THAT_RUN_ONCE = frozenset(
     {OccurrenceRole.WRITE, OccurrenceRole.DEFINITION, OccurrenceRole.IMPORT_BINDING}
 )
 
 
-def _refuse(code: str, message: str, file: SourceFile | None = None, node: ast.AST | None = None) -> RefusalError:
-    location = file.location_of_node(node) if file is not None and node is not None else None
+def _refuse(
+    code: str, message: str, file: SourceFile | None = None, node: ast.AST | None = None
+) -> RefusalError:
+    location = (
+        file.location_of_node(node) if file is not None and node is not None else None
+    )
     return RefusalError(code, message, location)
 
 
@@ -94,7 +121,11 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
     selection = _locate_expression(request, workspace)
     file, parents, expression = selection.file, selection.parents, selection.expression
     _check_expression_can_stand_alone(file, expression)
-    evaluated_before, statement = _evaluated_before_in_statement(file, parents, expression)
+    _check_not_inside_an_expression_python_folds(file, parents, expression)
+    _check_truth_is_tested_as_often(file, parents, expression, expression)
+    evaluated_before, statement = _evaluated_before_in_statement(
+        file, parents, expression
+    )
     function = _function_of_statement(file, parents, statement)
     _check_statement_starts_its_line(file, statement)
 
@@ -102,11 +133,20 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
     bindings = context.bindings
     function_scope = bindings.module_of_file(file.path).scope_of(function)
     if function_scope is None:
-        raise RefusalError(RefusalCodes.UNSUPPORTED_SCOPING, "The function's scope is not in the binding model.")
-    new_symbol = Symbol(SymbolKind.BINDING, file.module_key, function_scope.path, request.new_name)
+        raise RefusalError(
+            RefusalCodes.UNSUPPORTED_SCOPING,
+            "The function's scope is not in the binding model.",
+        )
+    new_symbol = Symbol(
+        SymbolKind.BINDING, file.module_key, function_scope.path, request.new_name
+    )
     _check_name_is_unused(file, function, request.new_name)
     for _, description, location in find_dynamic_access(context, [new_symbol]):
-        raise RefusalError(DYNAMIC_ACCESS_POSSIBLE, f"{description} may see the new variable by its spelling.", location)
+        raise RefusalError(
+            DYNAMIC_ACCESS_POSSIBLE,
+            f"{description} may see the new variable by its spelling.",
+            location,
+        )
 
     stability = _Stability(context, file, parents, function_scope, statement)
     for earlier in evaluated_before:
@@ -131,10 +171,16 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
                     earlier,
                 )
 
-    additional = _additional_occurrences(workspace, selection, statement, request.additional_occurrences)
+    additional = _additional_occurrences(
+        workspace, selection, statement, request.additional_occurrences
+    )
     warnings: tuple[RefactoringWarning, ...] = ()
-    if additional and not _one_value_can_serve_every_occurrence(stability, selection.expression):
-        _check_fewer_evaluations_are_allowed(stability, selection, request.allow_fewer_evaluations)
+    if additional and not _one_value_can_serve_every_occurrence(
+        stability, selection.expression
+    ):
+        _check_fewer_evaluations_are_allowed(
+            stability, selection, request.allow_fewer_evaluations
+        )
         warnings = (
             RefactoringWarning(
                 FEWER_EVALUATIONS_WARNING,
@@ -144,15 +190,27 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
             ),
         )
 
-    edits, layout = _edits(workspace, selection, statement, additional, request.new_name)
+    edits, layout = _edits(
+        workspace, selection, statement, additional, request.new_name
+    )
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
-    _check_new_bindings(bindings, analyze_workspace(new_workspace), selection, additional, layout, new_symbol)
+    _check_new_bindings(
+        bindings,
+        analyze_workspace(new_workspace),
+        selection,
+        additional,
+        layout,
+        new_symbol,
+    )
     return Success(workspace.root_text, tuple(edits), warnings)
 
 
 def _check_new_name(new_name: str) -> None:
     if not new_name.isidentifier() or keyword.iskeyword(new_name):
-        raise _refuse(ExtractVariableCodes.INVALID_IDENTIFIER, f"{new_name!r} is not a valid identifier.")
+        raise _refuse(
+            ExtractVariableCodes.INVALID_IDENTIFIER,
+            f"{new_name!r} is not a valid identifier.",
+        )
     if unicodedata.normalize("NFKC", new_name) != new_name:
         raise _refuse(
             ExtractVariableCodes.INVALID_IDENTIFIER,
@@ -170,13 +228,17 @@ def _check_new_name(new_name: str) -> None:
 # --------------------------------------------------------------------------------------------------------------------
 
 
-def _locate_expression(request: ExtractVariableRequest, workspace: Workspace) -> _Selection:
+def _locate_expression(
+    request: ExtractVariableRequest, workspace: Workspace
+) -> _Selection:
     file = workspace.file(request.file)
     text = file.text
     start = file.offset_of_position(request.start)
     end = file.offset_of_position(request.end)
     if start > end:
-        raise RefusalError(RefusalCodes.INVALID_SELECTION, "The selection ends before it starts.")
+        raise RefusalError(
+            RefusalCodes.INVALID_SELECTION, "The selection ends before it starts."
+        )
     while start < end and text[start].isspace():
         start += 1
     while end > start and text[end - 1].isspace():
@@ -186,14 +248,18 @@ def _locate_expression(request: ExtractVariableRequest, workspace: Workspace) ->
     expression_by_span: dict[tuple[int, int], ast.expr] = {}
     for node in ast.walk(file.tree):
         if isinstance(node, ast.expr):
-            expression_by_span.setdefault((file.start_offset(node), file.end_offset(node)), node)
+            expression_by_span.setdefault(
+                (file.start_offset(node), file.end_offset(node)), node
+            )
     inner_start, inner_end = start, end
     while inner_start < inner_end:
         expression = expression_by_span.get((inner_start, inner_end))
         if expression is not None:
             if not (inner_start == start or is_fully_parenthesized(text[start:end])):
                 break
-            return _Selection(file, parent_map(file.tree), inner_start, inner_end, expression)
+            return _Selection(
+                file, parent_map(file.tree), inner_start, inner_end, expression
+            )
         if not (text[inner_start] == "(" and text[inner_end - 1] == ")"):
             break
         inner_start += 1
@@ -210,10 +276,17 @@ def _locate_expression(request: ExtractVariableRequest, workspace: Workspace) ->
 
 
 def _check_expression_can_stand_alone(file: SourceFile, expression: ast.expr) -> None:
-    """The expression must be a value that can be the right side of an assignment, with no scope or binding of its own."""
+    """The expression must be a value that can be the right side of an assignment, with no binding of its own.
+
+    Its only scope may be that of a lambda without defaults that is the whole expression: creating that runs no code,
+    and the lambda reads the variables it captures when it is called, which stays where it was.
+    """
     if isinstance(expression, (ast.Starred, ast.Slice)):
         raise _refuse(
-            ExtractVariableCodes.EXPRESSION_NOT_EXTRACTABLE, "A starred item or a slice is not a value.", file, expression
+            ExtractVariableCodes.EXPRESSION_NOT_EXTRACTABLE,
+            "A starred item or a slice is not a value.",
+            file,
+            expression,
         )
     if not isinstance(getattr(expression, "ctx", ast.Load()), ast.Load):
         raise _refuse(
@@ -230,13 +303,52 @@ def _check_expression_can_stand_alone(file: SourceFile, expression: ast.expr) ->
                 file,
                 node,
             )
+        if node is expression and _is_lambda_without_defaults(node):
+            continue
         if isinstance(node, _NESTED_SCOPE_NODES):
             raise _refuse(
                 ExtractVariableCodes.EXPRESSION_NOT_EXTRACTABLE,
-                "The selection contains a lambda or a comprehension, which is not supported.",
+                "The selection contains a lambda or a comprehension, which is not supported, unless the whole "
+                "selection is one lambda without default arguments.",
                 file,
                 node,
             )
+
+
+def _is_lambda_without_defaults(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Lambda)
+        and not node.args.defaults
+        and all(default is None for default in node.args.kw_defaults)
+    )
+
+
+def _check_not_inside_an_expression_python_folds(
+    file: SourceFile, parents: dict[int, ast.AST], expression: ast.expr
+) -> None:
+    """CPython computes `(1000, 2)` once and shares the tuple; with a variable in it, each run builds a new one."""
+    if is_inside_an_expression_python_folds(expression, parents):
+        raise _refuse(
+            ExtractVariableCodes.EXPRESSION_NOT_EXTRACTABLE,
+            "The selection is part of an expression made only of literals, which Python may compute once when it "
+            "compiles, so that every run gives the same object.",
+            file,
+            expression,
+        )
+
+
+def _check_truth_is_tested_as_often(
+    file: SourceFile, parents: dict[int, ast.AST], value: ast.expr, place: ast.expr
+) -> None:
+    """`if a and b:` tests `a` once; `v = a and b` tests it, and `if v:` tests the `a` it kept again."""
+    if truth_tests_would_change(value, place, lambda node: parents.get(id(node))):
+        raise _refuse(
+            ExtractVariableCodes.TRUTH_TEST_COUNT_CHANGES,
+            "The expression is a condition that Python tests by jumping, such as `a and b` or `a < b < c` in an "
+            "`if`; assigned to a variable, the operand that decides it would be tested for truth twice.",
+            file,
+            place,
+        )
 
 
 def _evaluated_before_in_statement(
@@ -252,15 +364,22 @@ def _evaluated_before_in_statement(
     while True:
         parent = parents.get(id(child))
         if parent is None:
-            raise _refuse(ExtractVariableCodes.STATEMENT_NOT_SUPPORTED, "The selection is not in a statement.")
+            raise _refuse(
+                ExtractVariableCodes.STATEMENT_NOT_SUPPORTED,
+                "The selection is not in a statement.",
+            )
         if isinstance(parent, ast.stmt):
-            evaluated_before[:0] = _evaluated_before_in_statement_itself(file, parent, child)
+            evaluated_before[:0] = _evaluated_before_in_statement_itself(
+                file, parent, child
+            )
             return evaluated_before, parent
         evaluated_before[:0] = _evaluated_before_in_expression(file, parent, child)
         child = parent
 
 
-def _evaluated_before_in_expression(file: SourceFile, parent: ast.AST, child: ast.AST) -> list[ast.AST]:
+def _evaluated_before_in_expression(
+    file: SourceFile, parent: ast.AST, child: ast.AST
+) -> list[ast.AST]:
     def conditional(why: str) -> RefusalError:
         return _refuse(
             ExtractVariableCodes.EVALUATED_CONDITIONALLY,
@@ -286,7 +405,10 @@ def _evaluated_before_in_expression(file: SourceFile, parent: ast.AST, child: as
         raise conditional("is a later operand of a chained comparison")
     if isinstance(parent, ast.BinOp):
         return _before(child, [parent.left, parent.right])
-    if isinstance(parent, (ast.UnaryOp, ast.Await, ast.Yield, ast.YieldFrom, ast.Starred, ast.keyword)):
+    if isinstance(
+        parent,
+        (ast.UnaryOp, ast.Await, ast.Yield, ast.YieldFrom, ast.Starred, ast.keyword),
+    ):
         return []
     if isinstance(parent, ast.Attribute):
         return []
@@ -302,8 +424,13 @@ def _evaluated_before_in_expression(file: SourceFile, parent: ast.AST, child: as
             in_order.extend((key, value))
         return _before(child, in_order)
     if isinstance(parent, ast.Call):
-        last_positional = max((file.start_offset(argument) for argument in parent.args), default=-1)
-        if any(file.start_offset(keyword_argument) < last_positional for keyword_argument in parent.keywords):
+        last_positional = max(
+            (file.start_offset(argument) for argument in parent.args), default=-1
+        )
+        if any(
+            file.start_offset(keyword_argument) < last_positional
+            for keyword_argument in parent.keywords
+        ):
             raise _refuse(
                 ExtractVariableCodes.EVALUATION_ORDER_CHANGES,
                 "A keyword argument comes before a positional argument in this call, and Python evaluates them in a "
@@ -334,7 +461,9 @@ def _before(child: ast.AST, in_order: list) -> list[ast.AST]:
     return [node for node in in_order[:position] if node is not None]
 
 
-def _evaluated_before_in_statement_itself(file: SourceFile, statement: ast.stmt, child: ast.AST) -> list[ast.AST]:
+def _evaluated_before_in_statement_itself(
+    file: SourceFile, statement: ast.stmt, child: ast.AST
+) -> list[ast.AST]:
     def not_supported(why: str) -> RefusalError:
         return _refuse(
             ExtractVariableCodes.STATEMENT_NOT_SUPPORTED,
@@ -344,28 +473,45 @@ def _evaluated_before_in_statement_itself(file: SourceFile, statement: ast.stmt,
             statement,
         )
 
-    if isinstance(statement, (ast.Expr, ast.Return, ast.Assign)) and child is statement.value:
-        if isinstance(statement, ast.Expr) and isinstance(child, ast.Constant) and isinstance(child.value, str):
+    if (
+        isinstance(statement, (ast.Expr, ast.Return, ast.Assign))
+        and child is statement.value
+    ):
+        if (
+            isinstance(statement, ast.Expr)
+            and isinstance(child, ast.Constant)
+            and isinstance(child.value, str)
+        ):
             raise not_supported("is a string statement, which may be a docstring")
         return []
     if isinstance(statement, ast.AugAssign) and child is statement.value:
         return [statement.target]
     if isinstance(statement, ast.If) and child is statement.test:
         if file.text.startswith("elif", file.start_offset(statement)):
-            raise not_supported("is the condition of an `elif`, before which no statement can go")
+            raise not_supported(
+                "is the condition of an `elif`, before which no statement can go"
+            )
         return []
     if isinstance(statement, (ast.For, ast.AsyncFor)) and child is statement.iter:
         return []
     if isinstance(statement, ast.Raise):
         return _before(child, [statement.exc, statement.cause])
     if isinstance(statement, (ast.Assign, ast.AugAssign)):
-        raise not_supported("is in an assignment target, which is evaluated after the value")
+        raise not_supported(
+            "is in an assignment target, which is evaluated after the value"
+        )
     if isinstance(statement, (ast.While, ast.Assert)):
-        raise not_supported("is in a `while` or `assert` condition, which is not evaluated exactly once")
-    raise not_supported(f"is in a {type(statement).__name__} statement in a position that is not supported")
+        raise not_supported(
+            "is in a `while` or `assert` condition, which is not evaluated exactly once"
+        )
+    raise not_supported(
+        f"is in a {type(statement).__name__} statement in a position that is not supported"
+    )
 
 
-def _function_of_statement(file: SourceFile, parents: dict[int, ast.AST], statement: ast.stmt) -> ast.AST:
+def _function_of_statement(
+    file: SourceFile, parents: dict[int, ast.AST], statement: ast.stmt
+) -> ast.AST:
     node: ast.AST = statement
     while True:
         node = parents[id(node)]
@@ -399,7 +545,10 @@ def _check_statement_starts_its_line(file: SourceFile, statement: ast.stmt) -> N
 
 
 def _additional_occurrences(
-    workspace: Workspace, selection: _Selection, statement: ast.stmt, locations: tuple[Location, ...]
+    workspace: Workspace,
+    selection: _Selection,
+    statement: ast.stmt,
+    locations: tuple[Location, ...],
 ) -> list[_Selection]:
     file = selection.file
     block = _block_containing(selection.parents, statement)
@@ -410,9 +559,13 @@ def _additional_occurrences(
     for location in locations:
         if workspace.file(location.file).path != file.path:
             raise RefusalError(
-                ExtractVariableCodes.OCCURRENCE_NOT_SUPPORTED, "An additional occurrence is in another file.", location
+                ExtractVariableCodes.OCCURRENCE_NOT_SUPPORTED,
+                "An additional occurrence is in another file.",
+                location,
             )
-        request = ExtractVariableRequest(location.file, location.start, location.end, "")
+        request = ExtractVariableRequest(
+            location.file, location.start, location.end, ""
+        )
         occurrence = _locate_expression(request, workspace)
         node = occurrence.expression
         if ast.dump(node) != ast.dump(selection.expression):
@@ -422,9 +575,20 @@ def _additional_occurrences(
                 file,
                 node,
             )
+        _check_truth_is_tested_as_often(
+            file, occurrence.parents, selection.expression, node
+        )
         if any(occurrence.start == other.start for other in found):
-            raise _refuse(RefusalCodes.INVALID_SELECTION, "The same occurrence is given twice.", file, node)
-        if not (statement_start_offset <= occurrence.start and occurrence.end <= block_end_offset):
+            raise _refuse(
+                RefusalCodes.INVALID_SELECTION,
+                "The same occurrence is given twice.",
+                file,
+                node,
+            )
+        if not (
+            statement_start_offset <= occurrence.start
+            and occurrence.end <= block_end_offset
+        ):
             raise _refuse(
                 ExtractVariableCodes.OCCURRENCE_NOT_SUPPORTED,
                 "The additional occurrence is not in the selection's statement or a later statement of its block, "
@@ -438,14 +602,20 @@ def _additional_occurrences(
     return found[1:]
 
 
-def _block_containing(parents: dict[int, ast.AST], statement: ast.stmt) -> list[ast.stmt]:
+def _block_containing(
+    parents: dict[int, ast.AST], statement: ast.stmt
+) -> list[ast.stmt]:
     for _, value in ast.iter_fields(parents[id(statement)]):
         if isinstance(value, list) and any(item is statement for item in value):
             return value
-    raise RefusalError(ExtractVariableCodes.STATEMENT_NOT_SUPPORTED, "The statement is not in a block.")
+    raise RefusalError(
+        ExtractVariableCodes.STATEMENT_NOT_SUPPORTED, "The statement is not in a block."
+    )
 
 
-def _check_a_local_can_stand_there(occurrence: _Selection, selection_function: ast.AST) -> None:
+def _check_a_local_can_stand_there(
+    occurrence: _Selection, selection_function: ast.AST
+) -> None:
     def not_supported(why: str) -> RefusalError:
         return _refuse(
             ExtractVariableCodes.OCCURRENCE_NOT_SUPPORTED,
@@ -456,8 +626,10 @@ def _check_a_local_can_stand_there(occurrence: _Selection, selection_function: a
 
     child: ast.AST = occurrence.expression
     parent = occurrence.parents.get(id(child))
-    if isinstance(occurrence.expression, ast.Constant) and isinstance(parent, (ast.BinOp, ast.UnaryOp, ast.Tuple)):
-        raise not_supported("part of a larger expression that Python may compute when it compiles")
+    if is_inside_an_expression_python_folds(occurrence.expression, occurrence.parents):
+        raise not_supported(
+            "part of a larger expression that Python may compute when it compiles"
+        )
     while parent is not None and not isinstance(parent, ast.Module):
         if isinstance(parent, _SOURCE_TEXT_STRING_NODES):
             raise not_supported("in an f-string or template string")
@@ -465,7 +637,11 @@ def _check_a_local_can_stand_there(occurrence: _Selection, selection_function: a
             raise not_supported("in a match pattern")
         if isinstance(parent, ast.AnnAssign) and parent.annotation is child:
             raise not_supported("in an annotation")
-        if isinstance(parent, ast.Expr) and child is occurrence.expression and isinstance(child, ast.Constant):
+        if (
+            isinstance(parent, ast.Expr)
+            and child is occurrence.expression
+            and isinstance(child, ast.Constant)
+        ):
             raise not_supported("a whole statement")
         if parent is selection_function:
             return
@@ -486,14 +662,20 @@ def _check_no_comment_is_lost(occurrence: _Selection) -> None:
         )
 
 
-def _one_value_can_serve_every_occurrence(stability: "_Stability", expression: ast.expr) -> bool:
+def _one_value_can_serve_every_occurrence(
+    stability: "_Stability", expression: ast.expr
+) -> bool:
     """Whether each occurrence would have got the same value, and the same object, as the one evaluation gives."""
     if isinstance(expression, ast.Name):
-        return stability.is_stable(expression) and not stability.is_assigned_from_the_statement_on(expression)
+        return stability.is_stable(
+            expression
+        ) and not stability.is_assigned_from_the_statement_on(expression)
     return _is_constant_that_python_makes_once(expression)
 
 
-def _check_fewer_evaluations_are_allowed(stability: "_Stability", selection: _Selection, is_allowed: bool) -> None:
+def _check_fewer_evaluations_are_allowed(
+    stability: "_Stability", selection: _Selection, is_allowed: bool
+) -> None:
     """Even when allowed, a local that the function assigns again would leave a later occurrence with an old value."""
     reads_a_reassigned_local = any(
         isinstance(node, ast.Name) and stability.is_assigned_from_the_statement_on(node)
@@ -516,7 +698,11 @@ def _is_constant_that_python_makes_once(node: ast.AST) -> bool:
     if isinstance(node, ast.Constant):
         return True
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-        return isinstance(node.operand, ast.Constant) and type(node.operand.value) in (int, float, complex)
+        return isinstance(node.operand, ast.Constant) and type(node.operand.value) in (
+            int,
+            float,
+            complex,
+        )
     if isinstance(node, ast.Tuple):
         return all(_is_constant_that_python_makes_once(item) for item in node.elts)
     return False
@@ -540,13 +726,15 @@ def _names_bound_or_used_in(node: ast.AST) -> set[str]:
             names.add(inner.asname or inner.name.split(".")[0])
         elif isinstance(inner, (ast.Global, ast.Nonlocal)):
             names.update(inner.names)
-        elif isinstance(inner, ast.ExceptHandler) and inner.name:
-            names.add(inner.name)
-        elif isinstance(inner, (ast.MatchAs, ast.MatchStar)) and inner.name:
+        elif (isinstance(inner, ast.ExceptHandler) and inner.name) or (
+            isinstance(inner, (ast.MatchAs, ast.MatchStar)) and inner.name
+        ):
             names.add(inner.name)
         elif isinstance(inner, ast.MatchMapping) and inner.rest:
             names.add(inner.rest)
-        elif hasattr(ast, "TypeVar") and isinstance(inner, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)):
+        elif hasattr(ast, "TypeVar") and isinstance(
+            inner, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)
+        ):
             names.add(inner.name)
     return names
 
@@ -554,8 +742,12 @@ def _names_bound_or_used_in(node: ast.AST) -> set[str]:
 def _check_name_is_unused(file: SourceFile, function: ast.AST, new_name: str) -> None:
     """A new local must not capture, shadow, or merge with any name that the function or code nested in it uses."""
     names = _names_bound_or_used_in(function)
-    private_names = [name for name in names if name.startswith("__") and not name.endswith("__")]
-    mangled_form_of_a_private_name = new_name.startswith("_") and any(new_name.endswith(name) for name in private_names)
+    private_names = [
+        name for name in names if name.startswith("__") and not name.endswith("__")
+    ]
+    mangled_form_of_a_private_name = new_name.startswith("_") and any(
+        new_name.endswith(name) for name in private_names
+    )
     if new_name in names or mangled_form_of_a_private_name:
         raise _refuse(
             ExtractVariableCodes.NAME_ALREADY_USED,
@@ -575,8 +767,8 @@ class _Stability:
     """Decides whether an expression is stable: evaluating it has no effect, cannot raise, and gives the same value
     before or after any other code of the statement runs.
 
-    Stable are literals, tuples and lists of stable items, and names that are bound and that nothing in between can
-    rebind: a local of the function that is assigned before the statement and is never deleted or assigned
+    Stable are literals, lambdas without defaults, tuples and lists of stable items, and names that are bound and
+    that nothing in between can rebind: a local of the function that is assigned before the statement and is never deleted or assigned
     elsewhere, a module global that is bound once before the function's definition, or a builtin that the program
     does not replace.
     """
@@ -597,14 +789,21 @@ class _Stability:
         self.statement = statement
 
     def is_stable(self, node: ast.AST) -> bool:
-        if isinstance(node, ast.Constant):
+        if isinstance(node, ast.Constant) or _is_lambda_without_defaults(node):
             return True
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-            return isinstance(node.operand, ast.Constant) and type(node.operand.value) in (int, float, complex)
+            return isinstance(node.operand, ast.Constant) and type(
+                node.operand.value
+            ) in (int, float, complex)
         if isinstance(node, (ast.Tuple, ast.List)):
-            return all(not isinstance(item, ast.Starred) and self.is_stable(item) for item in node.elts)
+            return all(
+                not isinstance(item, ast.Starred) and self.is_stable(item)
+                for item in node.elts
+            )
         if isinstance(node, ast.Name):
-            occurrences = self.bindings.module_of_file(self.file.path).occurrences_of_node(node)
+            occurrences = self.bindings.module_of_file(
+                self.file.path
+            ).occurrences_of_node(node)
             if len(occurrences) != 1 or occurrences[0].alternatives:
                 return False
             return self._is_stable_name(occurrences[0])
@@ -612,18 +811,29 @@ class _Stability:
 
     def is_assigned_from_the_statement_on(self, node: ast.Name) -> bool:
         """Whether the node is a local of the function that is written at or after the statement."""
-        symbol = self.bindings.module_of_file(self.file.path).occurrences_of_node(node)[0].symbol
-        if symbol.scope != self.function_scope.path or symbol.kind is not SymbolKind.BINDING:
+        symbol = (
+            self.bindings.module_of_file(self.file.path)
+            .occurrences_of_node(node)[0]
+            .symbol
+        )
+        if (
+            symbol.scope != self.function_scope.path
+            or symbol.kind is not SymbolKind.BINDING
+        ):
             return False
         statement_offset = self.file.start_offset(self.statement)
         return any(
-            o.role not in (OccurrenceRole.READ, OccurrenceRole.PARAMETER) and o.start_offset >= statement_offset
+            o.role not in (OccurrenceRole.READ, OccurrenceRole.PARAMETER)
+            and o.start_offset >= statement_offset
             for o in self.bindings.occurrences_of(symbol)
         )
 
     def _is_stable_name(self, occurrence: Occurrence) -> bool:
         symbol = occurrence.symbol
-        if symbol.kind is SymbolKind.BINDING and symbol.scope == self.function_scope.path:
+        if (
+            symbol.kind is SymbolKind.BINDING
+            and symbol.scope == self.function_scope.path
+        ):
             return self._is_local_assigned_before_statement(symbol)
         if symbol.is_module_global and symbol.module == self.file.module_key:
             return self._is_global_bound_once_before_function(symbol)
@@ -636,15 +846,24 @@ class _Stability:
         for occurrence in occurrences:
             if occurrence.role in (OccurrenceRole.DELETE, OccurrenceRole.EXCEPT_NAME):
                 return False
-            if occurrence.role in (OccurrenceRole.NONLOCAL_DECLARATION, OccurrenceRole.GLOBAL_DECLARATION):
+            if occurrence.role in (
+                OccurrenceRole.NONLOCAL_DECLARATION,
+                OccurrenceRole.GLOBAL_DECLARATION,
+            ):
                 return False
-            if occurrence.role is not OccurrenceRole.READ and occurrence.scope is not self.function_scope:
+            if (
+                occurrence.role is not OccurrenceRole.READ
+                and occurrence.scope is not self.function_scope
+            ):
                 return False
-        if any(occurrence.role is OccurrenceRole.PARAMETER for occurrence in occurrences):
+        if any(
+            occurrence.role is OccurrenceRole.PARAMETER for occurrence in occurrences
+        ):
             return True
         targets = {id(o.node) for o in occurrences if o.role is OccurrenceRole.WRITE}
         return any(
-            isinstance(earlier, ast.Assign) and _assigns_one_of(earlier.targets, targets)
+            isinstance(earlier, ast.Assign)
+            and _assigns_one_of(earlier.targets, targets)
             for earlier in self._statements_that_run_before_the_statement()
         )
 
@@ -656,7 +875,9 @@ class _Stability:
             parent = self.parents[id(node)]
             for _, value in ast.iter_fields(parent):
                 if isinstance(value, list) and any(item is node for item in value):
-                    earlier.extend(value[: next(i for i, item in enumerate(value) if item is node)])
+                    earlier.extend(
+                        value[: next(i for i, item in enumerate(value) if item is node)]
+                    )
             node = parent
         return earlier
 
@@ -664,38 +885,66 @@ class _Stability:
         if self.bindings.global_may_be_rebound_elsewhere(symbol):
             return False
         occurrences = self.bindings.occurrences_of(symbol)
-        if any(o.role in (OccurrenceRole.DELETE, OccurrenceRole.GLOBAL_DECLARATION) for o in occurrences):
+        if any(
+            o.role in (OccurrenceRole.DELETE, OccurrenceRole.GLOBAL_DECLARATION)
+            for o in occurrences
+        ):
             return False
         binding_occurrences = self.bindings.binding_occurrences_of(symbol)
-        if len(binding_occurrences) != 1 or binding_occurrences[0].role not in _GLOBAL_BINDING_ROLES_THAT_RUN_ONCE:
+        if (
+            len(binding_occurrences) != 1
+            or binding_occurrences[0].role not in _GLOBAL_BINDING_ROLES_THAT_RUN_ONCE
+        ):
             return False
         binding = binding_occurrences[0]
         if binding.file != self.file.path or binding.scope.parent is not None:
             return False
         module_body = self.file.tree.body
         binding_statement = _top_level_statement_of(self.parents, binding.node)
-        function_statement = _top_level_statement_of(self.parents, self.function_scope.node)
+        function_statement = _top_level_statement_of(
+            self.parents, self.function_scope.node
+        )
         if binding_statement is None or function_statement is None:
             return False
         if binding.role is OccurrenceRole.WRITE and not (
-            isinstance(binding_statement, ast.Assign) and _assigns_one_of(binding_statement.targets, {id(binding.node)})
+            isinstance(binding_statement, ast.Assign)
+            and _assigns_one_of(binding_statement.targets, {id(binding.node)})
         ):
             return False
-        if binding.role is OccurrenceRole.DEFINITION and binding.node is not binding_statement:
+        if (
+            binding.role is OccurrenceRole.DEFINITION
+            and binding.node is not binding_statement
+        ):
             return False
-        binding_index = next(i for i, s in enumerate(module_body) if s is binding_statement)
-        function_index = next(i for i, s in enumerate(module_body) if s is function_statement)
+        binding_index = next(
+            i for i, s in enumerate(module_body) if s is binding_statement
+        )
+        function_index = next(
+            i for i, s in enumerate(module_body) if s is function_statement
+        )
         return binding_index < function_index
 
     def _is_builtin_never_replaced(self, symbol: Symbol) -> bool:
-        module_global = Symbol(SymbolKind.BINDING, self.file.module_key, (), symbol.name)
-        if self.bindings.occurrences_of(module_global) or self.bindings.global_may_be_rebound_elsewhere(module_global):
+        module_global = Symbol(
+            SymbolKind.BINDING, self.file.module_key, (), symbol.name
+        )
+        if self.bindings.occurrences_of(
+            module_global
+        ) or self.bindings.global_may_be_rebound_elsewhere(module_global):
             return False
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
-                if isinstance(node, ast.Attribute) and node.attr == symbol.name and not isinstance(node.ctx, ast.Load):
+                if (
+                    isinstance(node, ast.Attribute)
+                    and node.attr == symbol.name
+                    and not isinstance(node.ctx, ast.Load)
+                ):
                     return False
-                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("setattr", "delattr"):
+                if (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id in ("setattr", "delattr")
+                ):
                     return False
         return True
 
@@ -705,14 +954,20 @@ def _assigns_one_of(targets: list[ast.expr], target_node_ids: set[int]) -> bool:
     for target in targets:
         if isinstance(target, ast.Name) and id(target) in target_node_ids:
             return True
-        if isinstance(target, (ast.Tuple, ast.List)) and _assigns_one_of(target.elts, target_node_ids):
+        if isinstance(target, (ast.Tuple, ast.List)) and _assigns_one_of(
+            target.elts, target_node_ids
+        ):
             return True
-        if isinstance(target, ast.Starred) and _assigns_one_of([target.value], target_node_ids):
+        if isinstance(target, ast.Starred) and _assigns_one_of(
+            [target.value], target_node_ids
+        ):
             return True
     return False
 
 
-def _top_level_statement_of(parents: dict[int, ast.AST], node: ast.AST) -> ast.stmt | None:
+def _top_level_statement_of(
+    parents: dict[int, ast.AST], node: ast.AST
+) -> ast.stmt | None:
     while True:
         parent = parents.get(id(node))
         if parent is None:
@@ -739,7 +994,11 @@ class _Layout:
 
 
 def _edits(
-    workspace: Workspace, selection: _Selection, statement: ast.stmt, additional: list[_Selection], new_name: str
+    workspace: Workspace,
+    selection: _Selection,
+    statement: ast.stmt,
+    additional: list[_Selection],
+    new_name: str,
 ):
     file = selection.file
     text = file.text
@@ -756,19 +1015,27 @@ def _edits(
     layout = _Layout(
         insertion_offset=line_start,
         target_offset=line_start + len(indentation),
-        value_offset=line_start + len(indentation) + len(new_name) + len(" = ") + len(opening),
+        value_offset=line_start
+        + len(indentation)
+        + len(new_name)
+        + len(" = ")
+        + len(opening),
         inserted_length=len(inserted),
     )
     edits = [
         workspace.edit(file.path, line_start, line_start, inserted),
     ]
-    for replaced in sorted((selection, *additional), key=lambda occurrence: occurrence.start):
+    for replaced in sorted(
+        (selection, *additional), key=lambda occurrence: occurrence.start
+    ):
         text_to_write = new_name
         if replaced.start > 0 and ("a" + text[replaced.start - 1]).isidentifier():
             text_to_write = " " + text_to_write
         if replaced.end < len(text) and ("a" + text[replaced.end]).isidentifier():
             text_to_write += " "
-        edits.append(workspace.edit(file.path, replaced.start, replaced.end, text_to_write))
+        edits.append(
+            workspace.edit(file.path, replaced.start, replaced.end, text_to_write)
+        )
     return edits, layout
 
 
@@ -788,9 +1055,28 @@ def _check_new_bindings(
 
     after_by_start: dict[tuple[int, OccurrenceRole], list[Occurrence]] = {}
     for occurrence in after.occurrences_in_file(path):
-        after_by_start.setdefault((occurrence.start_offset, occurrence.role), []).append(occurrence)
+        after_by_start.setdefault(
+            (occurrence.start_offset, occurrence.role), []
+        ).append(occurrence)
+
+    def symbol_in_the_copy(symbol: Symbol) -> Symbol:
+        """A parameter of a selected lambda belongs to the scope of the copied lambda."""
+        if symbol.module != selection.file.module_key:
+            return symbol
+        scope = []
+        for key in symbol.scope:
+            if selection.start <= key.start_offset < selection.end:
+                offset_in_selection = key.start_offset - selection.start
+                key = replace(
+                    key, start_offset=layout.value_offset + offset_in_selection
+                )
+            scope.append(key)
+        return replace(symbol, scope=tuple(scope))
+
     copied = [
-        o for o in before.occurrences_in_file(path) if selection.start <= o.start_offset and o.end_offset <= selection.end
+        o
+        for o in before.occurrences_in_file(path)
+        if selection.start <= o.start_offset and o.end_offset <= selection.end
     ]
     for old in copied:
         new_start = layout.value_offset + (old.start_offset - selection.start)
@@ -799,22 +1085,36 @@ def _check_new_bindings(
             raise failed(f"{old.source_name} in the new assignment has no counterpart.")
         new = candidates[0]
         if (new.symbol, new.alternatives, after.origin_of(new.symbol)) != (
-            old.symbol,
-            old.alternatives,
-            before.origin_of(old.symbol),
+            symbol_in_the_copy(old.symbol),
+            tuple(symbol_in_the_copy(symbol) for symbol in old.alternatives),
+            symbol_in_the_copy(before.origin_of(old.symbol)),
         ):
-            raise failed(f"{old.source_name} binds to something else in the new assignment.")
+            raise failed(
+                f"{old.source_name} binds to something else in the new assignment."
+            )
     inserted_end = layout.insertion_offset + layout.inserted_length
     inserted_occurrences = [
-        o for o in after.occurrences_in_file(path) if layout.insertion_offset <= o.start_offset < inserted_end
+        o
+        for o in after.occurrences_in_file(path)
+        if layout.insertion_offset <= o.start_offset < inserted_end
     ]
     if len(inserted_occurrences) != len(copied) + 1:
         raise failed("The new assignment has names that the selection did not have.")
     write = after_by_start.get((layout.target_offset, OccurrenceRole.WRITE), [])
-    reads = [o for o in after.occurrences_of(new_symbol) if o.role is OccurrenceRole.READ]
-    if len(write) != 1 or write[0].symbol != new_symbol or len(reads) != 1 + len(additional):
-        raise failed("The new variable is not one local of the function, written and then read.")
-    if len(after.occurrences_of(new_symbol)) != 1 + len(reads) or any(read.alternatives for read in reads):
+    reads = [
+        o for o in after.occurrences_of(new_symbol) if o.role is OccurrenceRole.READ
+    ]
+    if (
+        len(write) != 1
+        or write[0].symbol != new_symbol
+        or len(reads) != 1 + len(additional)
+    ):
+        raise failed(
+            "The new variable is not one local of the function, written and then read."
+        )
+    if len(after.occurrences_of(new_symbol)) != 1 + len(reads) or any(
+        read.alternatives for read in reads
+    ):
         raise failed("The new variable is used somewhere else too.")
 
 
@@ -833,10 +1133,17 @@ def _add_variable_options(command: argparse.ArgumentParser) -> None:
     )
 
 
-def _variable_request_from_command_line(location: Location, arguments: argparse.Namespace) -> ExtractVariableRequest:
-    also = tuple(Location(location.file, *parse_range(text)) for text in arguments.also or ())
+def _variable_request_from_command_line(
+    location: Location, arguments: argparse.Namespace
+) -> ExtractVariableRequest:
+    also = tuple(
+        Location(location.file, *parse_range(text)) for text in arguments.also or ()
+    )
     return ExtractVariableRequest(
-        location.file, location.start, location.end, arguments.new_name,
+        location.file,
+        location.start,
+        location.end,
+        arguments.new_name,
         location.selection_pattern,
         also,
         arguments.allow_fewer_evaluations,

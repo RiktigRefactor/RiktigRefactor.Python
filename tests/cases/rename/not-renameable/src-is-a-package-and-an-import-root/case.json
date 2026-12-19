@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "fetch"
+  },
+  "refuse": "ambiguous-module-name",
+  "spec": [
+    "Python §5.3 Searching"
+  ]
+}

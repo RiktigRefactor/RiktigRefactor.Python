@@ -1,0 +1,9 @@
+{
+  "refuse": "use-not-inlinable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.5.3 Tuple displays",
+    "Python §6.2.3.1 Literals and object identity"
+  ],
+  "notes": "With 1000 in place of first, CPython would compute (1000, 2) once, when it compiles the module, and every call would return the same tuple, where each call built a new one."
+}

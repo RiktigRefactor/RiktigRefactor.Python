@@ -1,0 +1,8 @@
+{
+  "refuse": "closure-captures-variable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "dict(key=f) stores the function under the key \"key\"; only sorted, min, and max run a key= function and drop it."
+}

@@ -1,0 +1,11 @@
+{
+  "refuse": "parameter-keyword-use-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.3.2 Customizing class creation"
+  ],
+  "options": {
+    "newName": "mode"
+  },
+  "notes": "The dict's keys become keywords of __init_subclass__."
+}

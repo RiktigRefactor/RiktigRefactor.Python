@@ -1,0 +1,6 @@
+Setting another name on the module leaves price alone:
+
+>>> import prices
+>>> prices.doubled = None
+>>> prices.price(4)
+9

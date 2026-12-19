@@ -1,0 +1,8 @@
+{
+  "refuse": "possibly-unbound-variable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.5 The del statement"
+  ],
+  "notes": "As for an expression."
+}

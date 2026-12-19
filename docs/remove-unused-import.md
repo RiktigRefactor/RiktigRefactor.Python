@@ -86,6 +86,6 @@ That they are separate is the caller's assertion; the tool checks only that none
 ## Command
 
 ```shell
-riktig-py remove-unused-import --workspace . --file src/order.py --at 1:25
-riktig-py remove-unused-import --workspace . --file src/order.py --at 1:25 --exclude tests/fixtures
+riktig-py remove-unused-import --experimental --workspace . --file src/order.py --at 1:25
+riktig-py remove-unused-import --experimental --workspace . --file src/order.py --at 1:25 --exclude tests/fixtures
 ```

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "length"
+  },
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python §10.1.1 __main__",
+    "Python §7.11 The import statement"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "kind"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "sys calls the hook that the program registers by assigning it, and code outside the workspace may call it by keyword."
+}

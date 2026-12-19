@@ -3,8 +3,8 @@
 import json
 
 import pytest
-
 from inline_approval import verify_inline
+
 from riktigrefactor import cli
 from riktigrefactor.batch import BatchRequestError, parse_actions, run_batch
 from riktigrefactor.protocol import Location, Position, RefusalError
@@ -59,13 +59,17 @@ def test_a_range_is_the_whole_group(pattern, range_):
 @pytest.mark.parametrize("line_break", ["\r\n", "\r"])
 def test_positions_are_in_the_file_as_it_is_whatever_its_line_breaks(line_break):
     text = PROGRAM.replace("\n", line_break)
-    assert located(r"return \((a \+\n.*?other)\)", is_range=True, text=text) == "4:13-5:30"
+    assert (
+        located(r"return \((a \+\n.*?other)\)", is_range=True, text=text) == "4:13-5:30"
+    )
     assert located(r"\+ (count)", is_range=False, text=text) == "5:17"
 
 
 def test_the_location_keeps_the_pattern_and_passes_its_check():
     location = locate_by_pattern("main.py", "(count) = 0", False, workspace_of())
-    assert location == Location("main.py", Position(2, 5), Position(2, 5), "(count) = 0")
+    assert location == Location(
+        "main.py", Position(2, 5), Position(2, 5), "(count) = 0"
+    )
     check_location_pattern(location, workspace_of())
 
 
@@ -97,26 +101,43 @@ def test_a_pattern_without_exactly_one_group_is_invalid(pattern):
 
 
 def batch_line(location, refactoring="rename", options=None):
-    return json.dumps({"refactoring": refactoring, "location": location, "options": options or {"newName": "total"}})
+    return json.dumps(
+        {
+            "refactoring": refactoring,
+            "location": location,
+            "options": options or {"newName": "total"},
+        }
+    )
 
 
 def test_a_batch_finds_a_location_from_its_pattern_in_the_snapshot():
-    [action] = parse_actions(batch_line({"file": "main.py", "selectionPattern": "(count) = 0"}), workspace_of())
-    assert (action.request.position, action.request.selection_pattern) == (Position(2, 5), "(count) = 0")
+    [action] = parse_actions(
+        batch_line({"file": "main.py", "selectionPattern": "(count) = 0"}),
+        workspace_of(),
+    )
+    assert (action.request.position, action.request.selection_pattern) == (
+        Position(2, 5),
+        "(count) = 0",
+    )
 
 
 def test_a_batch_action_whose_pattern_is_not_found_is_refused_alone():
     """
     {"line": 1, "refactoring": "rename", "status": "refused", "reasons": [{"code": "pattern-not-found", "message": "The selectionPattern '(total) = 0' matches nowhere in main.py.", "suggestion": "Correct the selectionPattern from the code as it is."}]}
     """
-    actions = parse_actions(batch_line({"file": "main.py", "selectionPattern": "(total) = 0"}), workspace_of())
+    actions = parse_actions(
+        batch_line({"file": "main.py", "selectionPattern": "(total) = 0"}),
+        workspace_of(),
+    )
     result = run_batch(actions, workspace_of(), best_effort=True)
     verify_inline(json.dumps(result.actions[0].to_json()))
 
 
 def test_a_batch_needs_the_workspace_to_find_a_location_from_its_pattern():
     with pytest.raises(BatchRequestError, match="selectionPattern"):
-        parse_actions(batch_line({"file": "main.py", "selectionPattern": "(count) = 0"}))
+        parse_actions(
+            batch_line({"file": "main.py", "selectionPattern": "(count) = 0"})
+        )
 
 
 def command_line_project(tmp_path, text="def f(a, b):\n    return a * b + 1\n"):
@@ -125,32 +146,63 @@ def command_line_project(tmp_path, text="def f(a, b):\n    return a * b + 1\n"):
 
 
 def test_the_command_line_takes_a_range_from_the_pattern_alone(tmp_path):
-    arguments = ["extract-variable", *command_line_project(tmp_path), "--new-name", "product"]
-    assert cli.main([*arguments, "--selection-pattern", r"return (a \* b)"]) == cli.EXIT_SUCCESS
-    assert (tmp_path / "app.py").read_text() == "def f(a, b):\n    product = a * b\n    return product + 1\n"
+    arguments = [
+        "extract-variable",
+        "--experimental",
+        *command_line_project(tmp_path),
+        "--new-name",
+        "product",
+    ]
+    assert (
+        cli.main([*arguments, "--selection-pattern", r"return (a \* b)"])
+        == cli.EXIT_SUCCESS
+    )
+    assert (
+        tmp_path / "app.py"
+    ).read_text() == "def f(a, b):\n    product = a * b\n    return product + 1\n"
 
 
 def test_the_command_line_takes_a_cursor_from_the_pattern_alone(tmp_path):
     arguments = ["rename", *command_line_project(tmp_path), "--new-name", "x"]
-    assert cli.main([*arguments, "--selection-pattern", r"def f\((a)"]) == cli.EXIT_SUCCESS
+    assert (
+        cli.main([*arguments, "--selection-pattern", r"def f\((a)"]) == cli.EXIT_SUCCESS
+    )
     assert (tmp_path / "app.py").read_text() == "def f(x, b):\n    return x * b + 1\n"
 
 
 def test_the_command_line_refuses_an_ambiguous_pattern(tmp_path, capsys):
     arguments = ["rename", *command_line_project(tmp_path), "--new-name", "x"]
     assert cli.main([*arguments, "--selection-pattern", "(a)"]) == cli.EXIT_REFUSED
-    assert "refused [pattern-ambiguous]: The selectionPattern '(a)' matches 2 times" in capsys.readouterr().err
+    assert (
+        "refused [pattern-ambiguous]: The selectionPattern '(a)' matches 2 times"
+        in capsys.readouterr().err
+    )
 
 
-def test_the_command_line_needs_the_file_to_find_the_location_from_the_pattern(tmp_path, capsys):
+def test_the_command_line_needs_the_file_to_find_the_location_from_the_pattern(
+    tmp_path, capsys
+):
     command_line_project(tmp_path)
-    arguments = ["rename", "--workspace", str(tmp_path), "--new-name", "x", "--selection-pattern", "(a)"]
+    arguments = [
+        "rename",
+        "--workspace",
+        str(tmp_path),
+        "--new-name",
+        "x",
+        "--selection-pattern",
+        "(a)",
+    ]
     assert cli.main(arguments) == cli.EXIT_ERROR
     assert "--file is required" in capsys.readouterr().err
 
 
 def test_markers_in_the_file_come_before_the_pattern(tmp_path):
-    arguments = ["rename", *command_line_project(tmp_path, "a = 1\nb = a  # |a\n"), "--new-name", "x"]
+    arguments = [
+        "rename",
+        *command_line_project(tmp_path, "a = 1\nb = a  # |a\n"),
+        "--new-name",
+        "x",
+    ]
     assert cli.main([*arguments, "--selection-pattern", "(b) = "]) == cli.EXIT_REFUSED
     assert cli.main([*arguments, "--selection-pattern", "= (a)"]) == cli.EXIT_SUCCESS
     assert (tmp_path / "app.py").read_text() == "x = 1\nb = x\n"

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "SCALE"
+  },
+  "refuse": "binding-would-change",
+  "spec": [
+    "Python §3.3.3.4 Preparing the class namespace"
+  ],
+  "naiveShouldFail": true
+}

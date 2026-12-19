@@ -1,0 +1,6 @@
+[project]
+name = "x"
+version = "1"
+
+[project.entry-points."x.plugins"]
+cli = "pkg.cli:main [extra]"

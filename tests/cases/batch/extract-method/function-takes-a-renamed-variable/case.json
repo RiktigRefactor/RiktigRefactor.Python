@@ -1,0 +1,8 @@
+{
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §4.2.1 Binding of names"
+  ],
+  "notes": "The call of the new function must pass the new name of a parameter that another action renames."
+}

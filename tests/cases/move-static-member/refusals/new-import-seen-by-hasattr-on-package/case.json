@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "pkg.b.T"
+  },
+  "refuse": "new-import-needed",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §5.4.2 Submodules"
+  ],
+  "notes": "Importing pkg.b sets the attribute b of pkg."
+}

@@ -1,18 +1,74 @@
 # RiktigRefactor.Python
 
+**Safe refactoring, built for AI agents.**
+
 [![Build and test](https://github.com/RiktigRefactor/RiktigRefactor.Python/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/RiktigRefactor/RiktigRefactor.Python/actions/workflows/build-and-test.yml)
 ![Status: early development](https://img.shields.io/badge/status-early%20development-orange)
+[![npm](https://img.shields.io/npm/v/riktig-py)](https://www.npmjs.com/package/riktig-py)
 
-Seriously safe behavior-preserving refactorings for Python.
 *Riktig* means "correct" in Swedish/Norwegian.
-When the tool cannot prove a transformation is safe, it refuses with a clear reason instead of guessing.
+
+RiktigRefactor is a family of refactoring tools that always preserve behavior, including in weird edge cases, in untested code, and in very large and complicated code.<!-- include: https://raw.githubusercontent.com/RiktigRefactor/.github/main/profile/about.include.md -->
+The bar: select an arbitrary chunk in the middle of a 10,000-line method, extract a new method, and ship to production without worry.
+
+When Riktig cannot prove a transformation is safe, it refuses with a clear reason instead of guessing.<!-- endInclude -->
 
 This is the Python implementation of the [RiktigRefactor specification](https://github.com/RiktigRefactor/riktigrefactor.spec).
 It uses only the Python standard library: `ast` for syntax and `symtable` for scopes.
 
+## Install
+
+It needs Node.js 22 or later, to install it, and Python 3.13 or later, to run it.
+
+```shell
+npm install -g riktig-py
+riktig-py install
+```
+
+`riktig-py install` prints instructions for your AI agent to install a `riktig-py` skill, so it knows to use the tool; give them to your agent.
+The skill runs `riktig-py skill`, which prints the instructions for AI agents (`SKILL.md`) that match the installed version.
+
+Every change to `main` is published as a prerelease; to try the latest, run `npm install -g riktig-py@next`.
+
+When npm has a newer version, `riktig-py` says so on stderr after it runs; it checks at most once a day.
+Set `RIKTIG_NO_UPDATE_CHECK=1` to turn that off.
+
+`riktig-py` runs with the first Python 3.13 or later it finds: `RIKTIG_PYTHON` if it is set, then the active virtual environment, then `py -3` on Windows, then `python3` and `python`.
+It parses your code with that Python, so use the version your project runs on.
+
 ## What it can do
 
 The tool has these refactorings, and Batch to run any of them together:
+
+| Refactoring | Status |
+|---|:-:|
+| [Rename](docs/rename.md) | ✅ |
+| [Extract Non-capturing Lambda / IIFE](docs/extract-iife.md) | ✅ |
+| [Make method static](docs/make-method-static.md) | 🟡 |
+| [Move static member](docs/move-static-member.md) | ✅ |
+| [Convert to instance method](docs/convert-to-instance-method.md) | 🟡 |
+| [Extract object from arguments](docs/extract-object-from-arguments.md) | 🟡 |
+| [Replace duplicate method (Python: function)](docs/replace-duplicate-function.md) | 🟡 |
+| [Replace parameter with value](docs/replace-parameter-with-value.md) | 🟡 |
+| [Return from each branch](docs/return-from-each-branch.md) | 🟡 |
+| [Unroll loop](docs/unroll-loop.md) | 🟡 |
+| [Extract constant](docs/extract-constant.md) | 🟡 |
+| [Extract variable](docs/extract-variable.md) | 🟡 |
+| [Inline function](docs/inline-function.md) | 🟡 |
+| [Move to module level](docs/move-to-module-level.md) | 🟡 |
+| [Remove dead assignment](docs/remove-dead-assignment.md) | 🟡 |
+| [Inline variable](docs/inline-variable.md) | 🟡 |
+| [Remove unused import](docs/remove-unused-import.md) | 🟡 |
+| [Introduce guard clause](docs/introduce-guard-clause.md) | 🟡 |
+| [Extract generator](docs/extract-generator.md) | 🟡 |
+| [Move to module](docs/move-to-module.md) | 🟡 |
+| [Extract Method](docs/extract-method.md) | ✅ |
+
+✅ available · 🚧 in development · 🟡 experimental: may change behavior of your program · ❌ not yet
+
+The last two adversarial passes over the ✅ refactorings found nothing; they were run by Sonnet, a weaker attacker than Fable, so they are weaker evidence (see [docs/hazards.md](docs/hazards.md)).
+
+The 🟡 refactorings run only with [`--experimental`](docs/command-line.md#experimental-refactorings).
 
 ### Rename
 
@@ -42,9 +98,9 @@ def receipt(items):
 
 See more details in [docs/rename.md](docs/rename.md).
 
-### Extract IIFE
+### Extract Non-capturing Lambda / IIFE
 
-Extract IIFE wraps a selected expression, or whole statements, in an immediately-invoked lambda or function that captures nothing from enclosing function scopes.
+Extract Non-capturing Lambda / IIFE wraps a selected expression, or whole statements, in an immediately-invoked lambda or function that captures nothing from enclosing function scopes.
 Every local it reads becomes a parameter, and every local it writes that the rest of the function reads is returned and assigned back.
 
 #### Before
@@ -74,7 +130,7 @@ See more details in [docs/extract-iife.md](docs/extract-iife.md).
 
 ### Move to module level
 
-Moves a nested function that captures nothing, such as one made by Extract IIFE, out to module level.
+Moves a nested function that captures nothing, such as one made by Extract Non-capturing Lambda / IIFE, out to module level.
 See [docs/move-to-module-level.md](docs/move-to-module-level.md).
 
 ### Remove dead assignment
@@ -106,6 +162,17 @@ See [docs/unroll-loop.md](docs/unroll-loop.md).
 
 Makes a module-level function a method of the class whose `self` every call passes, the reverse of Move to module level.
 See [docs/convert-to-instance-method.md](docs/convert-to-instance-method.md).
+
+### Make method static
+
+Turns a method of a closed class into a `@staticmethod` that takes its receiver, and rewrites each `self.m(args)` to `Class.m(self, args)`.
+See [docs/make-method-static.md](docs/make-method-static.md).
+
+### Move static member
+
+Moves a `@staticmethod` or a literal class attribute to another closed class, in the same file or another module (`--create-target` makes the module), and rewrites `Source.name` to `Target.name`, adding the import each user file needs.
+Module-level functions use [Move to module](docs/move-to-module.md) instead.
+See [docs/move-static-member.md](docs/move-static-member.md).
 
 ### Extract Constant
 
@@ -147,6 +214,11 @@ See [docs/replace-duplicate-function.md](docs/replace-duplicate-function.md).
 Moves a module-level function to another module that is already imported, and updates the imports of it.
 See [docs/move-to-module.md](docs/move-to-module.md).
 
+### Extract Method
+
+Moves a selected expression, or whole statements, into a new function of the module that captures nothing, and calls it in their place.
+See [docs/extract-method.md](docs/extract-method.md).
+
 ### Extract object from arguments
 
 Groups some parameters of a function into a new frozen dataclass (Introduce Parameter Object), and updates its calls.
@@ -160,14 +232,20 @@ See more details in [the command line](docs/command-line.md#batch).
 
 ## Using it
 
-The package is not published yet; from a clone, run `./build-and-test` once, then:
+After [installing it](#install), for example:
 
 ```shell
-.venv/bin/riktig-py rename --workspace . --file src/order.py --at 12:5 --new-name count
-.venv/bin/riktig-py batch --workspace . actions.jsonl --apply
+riktig-py rename --workspace . --file src/order.py --at 12:5 --new-name count
+riktig-py batch --workspace . actions.jsonl --apply
 ```
 
 See [the command line](docs/command-line.md) for the options and exit codes, [the library](docs/library.md) for using it from code, and [refusals and limitations](docs/limitations.md).
+
+## Reporting issues
+
+Report a problem with riktig-py at <https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/new/choose>.
+`riktig-py report-issue` prints a draft issue with your version and environment filled in; it sends nothing, so you decide what to share.
+`riktig-py doctor --workspace .` checks that riktig-py can refactor in a project, and that an AI agent can find its skill; see [command line](docs/command-line.md#doctor).
 
 ## Building and testing
 
