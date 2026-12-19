@@ -10,7 +10,7 @@ import io
 import keyword
 import tokenize
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
@@ -276,7 +276,11 @@ def _locate_expression(
 
 
 def _check_expression_can_stand_alone(file: SourceFile, expression: ast.expr) -> None:
-    """The expression must be a value that can be the right side of an assignment, with no scope or binding of its own."""
+    """The expression must be a value that can be the right side of an assignment, with no binding of its own.
+
+    Its only scope may be that of a lambda without defaults that is the whole expression: creating that runs no code,
+    and the lambda reads the variables it captures when it is called, which stays where it was.
+    """
     if isinstance(expression, (ast.Starred, ast.Slice)):
         raise _refuse(
             ExtractVariableCodes.EXPRESSION_NOT_EXTRACTABLE,
@@ -299,13 +303,24 @@ def _check_expression_can_stand_alone(file: SourceFile, expression: ast.expr) ->
                 file,
                 node,
             )
+        if node is expression and _is_lambda_without_defaults(node):
+            continue
         if isinstance(node, _NESTED_SCOPE_NODES):
             raise _refuse(
                 ExtractVariableCodes.EXPRESSION_NOT_EXTRACTABLE,
-                "The selection contains a lambda or a comprehension, which is not supported.",
+                "The selection contains a lambda or a comprehension, which is not supported, unless the whole "
+                "selection is one lambda without default arguments.",
                 file,
                 node,
             )
+
+
+def _is_lambda_without_defaults(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Lambda)
+        and not node.args.defaults
+        and all(default is None for default in node.args.kw_defaults)
+    )
 
 
 def _check_not_inside_an_expression_python_folds(
@@ -752,8 +767,8 @@ class _Stability:
     """Decides whether an expression is stable: evaluating it has no effect, cannot raise, and gives the same value
     before or after any other code of the statement runs.
 
-    Stable are literals, tuples and lists of stable items, and names that are bound and that nothing in between can
-    rebind: a local of the function that is assigned before the statement and is never deleted or assigned
+    Stable are literals, lambdas without defaults, tuples and lists of stable items, and names that are bound and
+    that nothing in between can rebind: a local of the function that is assigned before the statement and is never deleted or assigned
     elsewhere, a module global that is bound once before the function's definition, or a builtin that the program
     does not replace.
     """
@@ -774,7 +789,7 @@ class _Stability:
         self.statement = statement
 
     def is_stable(self, node: ast.AST) -> bool:
-        if isinstance(node, ast.Constant):
+        if isinstance(node, ast.Constant) or _is_lambda_without_defaults(node):
             return True
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
             return isinstance(node.operand, ast.Constant) and type(
@@ -1043,6 +1058,21 @@ def _check_new_bindings(
         after_by_start.setdefault(
             (occurrence.start_offset, occurrence.role), []
         ).append(occurrence)
+
+    def symbol_in_the_copy(symbol: Symbol) -> Symbol:
+        """A parameter of a selected lambda belongs to the scope of the copied lambda."""
+        if symbol.module != selection.file.module_key:
+            return symbol
+        scope = []
+        for key in symbol.scope:
+            if selection.start <= key.start_offset < selection.end:
+                offset_in_selection = key.start_offset - selection.start
+                key = replace(
+                    key, start_offset=layout.value_offset + offset_in_selection
+                )
+            scope.append(key)
+        return replace(symbol, scope=tuple(scope))
+
     copied = [
         o
         for o in before.occurrences_in_file(path)
@@ -1055,9 +1085,9 @@ def _check_new_bindings(
             raise failed(f"{old.source_name} in the new assignment has no counterpart.")
         new = candidates[0]
         if (new.symbol, new.alternatives, after.origin_of(new.symbol)) != (
-            old.symbol,
-            old.alternatives,
-            before.origin_of(old.symbol),
+            symbol_in_the_copy(old.symbol),
+            tuple(symbol_in_the_copy(symbol) for symbol in old.alternatives),
+            symbol_in_the_copy(before.origin_of(old.symbol)),
         ):
             raise failed(
                 f"{old.source_name} binds to something else in the new assignment."

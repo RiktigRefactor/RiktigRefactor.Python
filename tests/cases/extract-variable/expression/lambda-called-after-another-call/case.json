@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "get_age"
+  },
+  "spec": [
+    "Python \u00a76.14 Lambdas",
+    "Python \u00a76.16 Evaluation order"
+  ],
+  "notes": "Creating the lambda runs nothing; the call stays after the call that precedes it."
+}

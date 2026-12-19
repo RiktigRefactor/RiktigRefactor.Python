@@ -39,6 +39,7 @@ That is accepted only when nothing that the statement evaluates before the expre
 Stable means that evaluating it has no effect, cannot raise, and gives the same value whatever runs around it:
 
 - a literal, a negative number, or a tuple or list of stable items;
+- a lambda without default arguments: creating it runs no code, and it reads the variables it captures only when it is called;
 - a parameter, or a local assigned by an earlier `name = value` statement of a block that contains the statement, that is never deleted, bound by `except ... as`, or assigned by a nested function;
 - a module global of the same file bound once, by a top-level `def`, `class`, import, or `name = value` before the function's top-level statement, that no `global` statement names and that nothing rebinds from outside (an attribute write, `setattr`, `globals()`, and the like);
 - a builtin that the module does not bind and that the workspace never replaces (no attribute assignment or deletion with its name, and no `setattr` or `delattr` anywhere).
@@ -46,13 +47,26 @@ Stable means that evaluating it has no effect, cannot raise, and gives the same 
 For example, in `log("a") + log("b")`, extracting `log("b")` would call it first, so it is refused; in `describe(compute(x))`, `compute(x)` can be extracted when `describe` is a module function defined before.
 A method call such as `obj.method(f())` looks up `obj.method` before `f()` runs, so extracting `f()` is refused; extract the whole call instead.
 
+## Injecting a call without moving it
+
+A call such as Flask's `request.args.get('age', type=int)` may not be moved earlier, so its value cannot always become a variable.
+A function that makes the call can, because the call itself stays where it was:
+
+1. [Extract Method](extract-method.md) on the call gives `read_age()`.
+1. Extract Variable on the name `read_age`, without its parentheses, gives `get_age = read_age` before the statement, and `get_age()` in it.
+1. Extract Method on the statements after it makes `get_age` a parameter, so a test can pass `lambda: 70`.
+
+[Extract Non-capturing Lambda / IIFE](extract-iife.md) on the call, then Extract Variable on the lambda, gives `get_age = lambda: request.args.get('age', type=int)` instead of the first two steps.
+
+The function or lambda must itself be where it is always evaluated, so not after `and`.
+
 ## Additional occurrences
 
 `--also RANGE` (protocol option `additionalOccurrences`, as in [Extract Constant](extract-constant.md)) replaces further occurrences with the same variable.
 
 - Each is written the same as the selection, and is in the selection's statement or a later statement of the same block, including nested blocks.
 - The selection is a literal (a number, string, bytes, `True`, `False`, `None`, `...`, a signed number, or a tuple of these), or a stable name that is not assigned from the statement on.
-  Other expressions, such as `price * qty` or `[]`, are refused: they may run code, or give another object each time.
+  Other expressions, such as `price * qty`, `[]`, or a lambda, are refused: they may run code, or give another object each time.
   An operator is treated like any other function call.
 - `--allow-fewer-evaluations` (protocol option `allowFewerEvaluations`) accepts them, with a `fewer-evaluations` warning, and gives up behavior preservation: the one value is used at every occurrence, whatever evaluating it there would have given.
   A local that the expression reads and the function assigns from the statement on is still refused.
@@ -73,7 +87,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 
 - The new name is not an identifier, is a keyword, is not NFKC-normalized, or starts with two underscores (`invalid-identifier`).
 - The function, or code nested in it, already uses the name (`name-already-used`).
-- The selection is not one expression (`invalid-selection`), or it is a starred item, a slice, an assignment target, contains `:=`, a lambda, or a comprehension, or it is inside an f-string or template string, or inside an expression that CPython computes once when it compiles and shares, such as the `1000` of `(1000, 2)`, where a variable would make a new object each time (`expression-not-extractable`).
+- The selection is not one expression (`invalid-selection`), or it is a starred item, a slice, an assignment target, contains `:=`, a lambda, or a comprehension (except that the whole selection may be one lambda without default arguments whose body has none of these), or it is inside an f-string or template string, or inside an expression that CPython computes once when it compiles and shares, such as the `1000` of `(1000, 2)`, where a variable would make a new object each time (`expression-not-extractable`).
 - The statement is not one of those above, does not start its line, or is a docstring, or is at module level or in a class body (`statement-not-supported`).
 - The expression might not be evaluated exactly once (`evaluated-conditionally`).
 - The expression is `and`, `or`, a chained comparison, or `not` or a conditional expression around one, and the selection or an additional occurrence is a condition (of an `if`, `elif`, `while`, `assert`, conditional expression, comprehension, or `match` guard, or a branch of a conditional expression that is one) or an operand of `and`, `or`, or `not`: Python tests such a condition by jumping, so `if a and b:` tests `a` once, where `v = a and b` tests it and `if v:` tests the `a` it kept again (`truth-test-count-changes`).
