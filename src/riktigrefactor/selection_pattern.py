@@ -80,6 +80,7 @@ def locate_by_pattern(
             suggestion="Add context around the group so that the selectionPattern matches only the place you mean.",
         )
     [(group_start, group_end)] = group_spans
+    _check_group_is_the_whole_target(file, text, (group_start, group_end), is_range)
     start = file.position_of_offset(
         _offset_before_newline_line_breaks(file.text, group_start)
     )
@@ -89,6 +90,29 @@ def locate_by_pattern(
             _offset_before_newline_line_breaks(file.text, group_end)
         )
     return Location(file.path, start, end, selection_pattern)
+
+
+def _check_group_is_the_whole_target(
+    file: SourceFile, text: str, group: Span, is_range: bool
+) -> None:
+    start, end = group
+    if start == end:
+        problem = "is empty"
+    elif not is_range and _identifier_span_containing(text, start) != group:
+        problem = f"holds {_quoted(text[start:end])}, which is not a whole identifier"
+    else:
+        return
+    raise RefusalError(
+        RefusalCodes.SELECTION_PATTERN_MISMATCH,
+        f"The group of the selectionPattern matches at {_describe_places(file, text, [group])}, but it {problem}.",
+        suggestion="Put the group around the whole target.",
+    )
+
+
+def _quoted(code: str) -> str:
+    if len(code) > _LONGEST_SELECTION_QUOTED:
+        code = code[:_LONGEST_SELECTION_QUOTED] + "..."
+    return repr(code)
 
 
 def _offset_before_newline_line_breaks(text: str, offset_in_newline_text: int) -> int:
@@ -217,9 +241,7 @@ def _mismatch_message(
             else "The selection is empty."
         )
     else:
-        if len(selected) > _LONGEST_SELECTION_QUOTED:
-            selected = selected[:_LONGEST_SELECTION_QUOTED] + "..."
-        found = f"The text at the location is {selected!r}."
+        found = f"The text at the location is {_quoted(selected)}."
     places = _places_described(pattern, text, is_cursor)
     if places:
         elsewhere = f"It matches at {_describe_places(file, text, places)}."

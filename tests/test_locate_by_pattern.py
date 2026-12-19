@@ -95,6 +95,30 @@ def test_a_match_whose_group_takes_no_part_does_not_count():
     assert located("(x)? = 1", is_range=False, text="x = 1\ny = 1\n") == "1:1"
 
 
+@pytest.mark.parametrize(
+    "pattern, is_range, message",
+    [
+        ("(coun)t = 0", False, "at 2:5-2:9, but it holds 'coun', which is not a whole"),
+        ("(count = 0)", False, "'count = 0', which is not a whole identifier"),
+        ("()count = 0", False, "at 2:5-2:5, but it is empty"),
+        ("()count = 0", True, "at 2:5-2:5, but it is empty"),
+    ],
+)
+def test_a_group_that_is_not_the_whole_target_is_refused(pattern, is_range, message):
+    refused = refusal(pattern, is_range)
+    assert refused.code == "selection-pattern-mismatch"
+    assert message in str(refused)
+
+
+def test_characters_outside_the_basic_plane_count_as_one_column():
+    text = "count = 1\r\nprint('\U0001f600', count)\r\n"
+    assert located("', (count)", is_range=False, text=text) == "2:12"
+
+
+def test_the_anchors_match_at_each_line_of_a_file_with_crlf():
+    assert located("^(b) = 2$", is_range=False, text="a = 1\r\nb = 2\r\n") == "2:1"
+
+
 @pytest.mark.parametrize("pattern", ["count = 0", "(count", "(co)(unt)"])
 def test_a_pattern_without_exactly_one_group_is_invalid(pattern):
     assert refusal(pattern).code == "invalid-selection-pattern"
@@ -168,6 +192,22 @@ def test_the_command_line_takes_a_cursor_from_the_pattern_alone(tmp_path):
         cli.main([*arguments, "--selection-pattern", r"def f\((a)"]) == cli.EXIT_SUCCESS
     )
     assert (tmp_path / "app.py").read_text() == "def f(x, b):\n    return x * b + 1\n"
+
+
+def test_the_commit_message_holds_the_position_that_the_pattern_found(tmp_path, capsys):
+    """
+    Refactor: extract-method python app.py:2:12-2:17 {"newName":"product"}
+    """
+    arguments = ["extract-method", *command_line_project(tmp_path)]
+    arguments += ["--new-name", "product", "--commit-message"]
+    arguments += ["--selection-pattern", r"return (a \* b)"]
+    assert cli.main(arguments) == cli.EXIT_SUCCESS
+    [trailer] = [
+        line
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("Refactor: ")
+    ]
+    verify_inline(trailer)
 
 
 def test_the_command_line_refuses_an_ambiguous_pattern(tmp_path, capsys):
