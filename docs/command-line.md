@@ -67,6 +67,7 @@ A location may leave out `start` and `end` and give only `selectionPattern`; the
 The pattern needs exactly one capturing group, and it must match exactly once in the file, counting the matches that `re.finditer` finds (they do not overlap) in which the group takes part.
 For a refactoring that takes a cursor, the cursor is at the start of the group; for one that takes a range, the range is the whole group.
 The location found is then checked as above, so for a cursor the group must be the whole identifier.
+A greedy `.*` before the group skips to the last place the rest can match and counts as one match, so the other places are not reported; prefer `.*?` or specific context.
 
 On the command line, give `--file` and `--selection-pattern` without `--at` or `--range`:
 

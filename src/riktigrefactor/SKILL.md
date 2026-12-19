@@ -55,6 +55,7 @@ Instead of `--at` or `--range`, the file can hold a marker comment: `# |name` (c
 
 Or leave out `--at` and `--range`, and let `--selection-pattern` find the location: put one group around the target, and the pattern must match exactly once in the file.
 A cursor is at the start of the group, and a range is the whole group; the refusal is `pattern-not-found` or `pattern-ambiguous` otherwise.
+Use specific context, not a greedy `.*`, before the group: it skips to the last place without reporting the others.
 
 ```shell
 riktig-py rename --workspace . --file src/order.py --selection-pattern 'def total\((count)\)' --new-name amount
