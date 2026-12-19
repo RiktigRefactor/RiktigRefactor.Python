@@ -73,10 +73,10 @@ def no_real_environment(monkeypatch):
 
 def test_a_good_workspace_in_a_git_repository(tmp_path, project):
     """
-    Tool: riktig-py 0.1.1
+    Tool: riktig-py VERSION
       Windows 10.0.26300
       Python 3.15.0
-    Newer version: 9.0.0 is available; this is 0.1.1. Update with: npm install --global riktig-py@latest
+    Newer version: 9.0.0 is available; this is VERSION. Update with: npm install --global riktig-py@latest
     Workspace: <tmp>/project loads with Python 3.15.0 (/usr/bin/python3); 1 Python file(s)
     Refactorings:
       rename
@@ -112,7 +112,7 @@ def test_a_good_workspace_in_a_git_repository(tmp_path, project):
         {"CLAUDECODE": "1"},
         registry_with(latest="9.0.0"),
     )
-    verify_inline(text_of(report, tmp_path))
+    verify_inline(text_of(report, tmp_path).replace(VERSION, "VERSION"))
     assert doctor.exit_code_for(report) == 0
 
 
