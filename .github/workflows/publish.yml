@@ -89,6 +89,8 @@ jobs:
             version="$V"; dist_tag=latest
           fi
           npm version "$version" --no-git-tag-version
+          sed -i "s/^VERSION = .*/VERSION = \"$version\"/" src/riktigrefactor/version.py
+          grep -Fx "VERSION = \"$version\"" src/riktigrefactor/version.py
           echo "DIST_TAG=$dist_tag" >> "$GITHUB_ENV"
       # Trusted publishing needs npm 11.5.1 or later.
       - run: npm install --global npm@11

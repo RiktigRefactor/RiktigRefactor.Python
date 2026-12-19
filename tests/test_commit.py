@@ -1,8 +1,10 @@
 """`--commit-message` and `--commit` (the specification's commits.md)."""
 
 import json
+import os
+import shutil
 import subprocess
-from importlib import metadata
+import sys
 from pathlib import Path
 
 import pytest
@@ -13,6 +15,7 @@ from riktigrefactor import cli
 from riktigrefactor.commit_message import commit_message
 from riktigrefactor.protocol import Success
 from riktigrefactor.refactorings import REFACTORINGS
+from riktigrefactor.version import VERSION
 from riktigrefactor.workspace import Workspace
 
 ORDER = (
@@ -74,11 +77,31 @@ def test_commit_message_is_printed_after_the_diff(repository, capsys):
     """
     rename_count_to_n(repository, "--commit-message")
     printed = capsys.readouterr().out
-    verify_inline(
-        printed[printed.index(". r ") :].replace(
-            metadata.version("riktigrefactor"), "VERSION"
-        )
+    verify_inline(printed[printed.index(". r ") :].replace(VERSION, "VERSION"))
+
+
+def test_commit_message_works_where_only_the_package_files_are_installed(
+    repository, tmp_path_factory
+):
+    """npm installs the source files without the metadata that pip writes."""
+    installed = tmp_path_factory.mktemp("installed")
+    shutil.copytree(
+        Path(cli.__file__).parent,
+        installed / "riktigrefactor",
+        ignore=shutil.ignore_patterns("__pycache__"),
     )
+    command = [sys.executable, "-S", "-P", "-m", "riktigrefactor", "rename"]
+    result = subprocess.run(
+        [*command, "--new-name", "n", "--commit-message"],
+        cwd=repository,
+        env={**os.environ, "PYTHONPATH": str(installed)},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+
+    assert result.returncode == cli.EXIT_SUCCESS, result.stderr
+    assert f"Refactor-Tool: riktig-py {VERSION}" in result.stdout
 
 
 def test_the_json_result_has_the_commit_object(repository, capsys):

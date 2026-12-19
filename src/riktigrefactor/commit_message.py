@@ -4,7 +4,6 @@ import ast
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
-from importlib import metadata
 from typing import Any
 
 from riktigrefactor.protocol import Success
@@ -15,6 +14,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
+from riktigrefactor.version import VERSION
 from riktigrefactor.workspace import Workspace
 
 TOOL_NAME = "riktig-py"
@@ -50,12 +50,8 @@ def commit_message(
     return CommitMessage(
         subject,
         body,
-        "\n".join([*trailer_lines, f"Refactor-Tool: {TOOL_NAME} {_tool_version()}"]),
+        "\n".join([*trailer_lines, f"Refactor-Tool: {TOOL_NAME} {VERSION}"]),
     )
-
-
-def _tool_version() -> str:
-    return metadata.version("riktigrefactor")
 
 
 def _location_of(request: Any) -> tuple[Any, Any]:
