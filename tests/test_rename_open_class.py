@@ -1,6 +1,7 @@
 import json
 
 from inline_approval import verify_inline
+
 from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
 from riktigrefactor.cli import build_argument_parser
 from riktigrefactor.protocol import Position, Refused, RenameRequest
@@ -22,7 +23,9 @@ classes = [C]
 
 
 def _workspace_with_an_escaping_class(tmp_path):
-    (tmp_path / "main.py").write_text(_PROGRAM_WITH_AN_ESCAPING_CLASS, encoding="utf-8", newline="")
+    (tmp_path / "main.py").write_text(
+        _PROGRAM_WITH_AN_ESCAPING_CLASS, encoding="utf-8", newline=""
+    )
     return Workspace.load(tmp_path)
 
 
@@ -36,7 +39,9 @@ def test_refusal_suggests_the_option(tmp_path):
 
 
 def test_command_line_has_the_flag():
-    arguments = build_argument_parser().parse_args(["rename", "--new-name", "y", "--allow-open-class"])
+    arguments = build_argument_parser().parse_args(
+        ["rename", "--new-name", "y", "--allow-open-class"]
+    )
 
     assert arguments.allow_open_class
 

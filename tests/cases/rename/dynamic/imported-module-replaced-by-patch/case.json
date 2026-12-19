@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python §3.2.5 Modules"
+  ],
+  "notes": "In the with block, lib.qq in user.py is not the global."
+}

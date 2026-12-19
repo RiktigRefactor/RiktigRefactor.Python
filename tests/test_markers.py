@@ -5,7 +5,10 @@ from riktigrefactor.protocol import Position
 
 
 def test_text_without_markers_is_unchanged():
-    assert strip_markers("x = 1  # an ordinary comment\n") == ("x = 1  # an ordinary comment\n", None)
+    assert strip_markers("x = 1  # an ordinary comment\n") == (
+        "x = 1  # an ordinary comment\n",
+        None,
+    )
 
 
 def test_quoted_selection_marks_the_quoted_text_and_removes_the_comment():
@@ -75,7 +78,9 @@ def test_unpaired_range_markers_are_errors():
 
 
 def test_cursor_matches_whole_identifiers_before_substrings():
-    text, selection = strip_markers("try:\n    pass\nexcept ValueError as e:  # |e\n    pass\n")
+    text, selection = strip_markers(
+        "try:\n    pass\nexcept ValueError as e:  # |e\n    pass\n"
+    )
     assert selection == Selection(Position(3, 22), Position(3, 22))
     assert text.splitlines()[2] == "except ValueError as e:"
     text, selection = strip_markers("value = 1  # |e\n")

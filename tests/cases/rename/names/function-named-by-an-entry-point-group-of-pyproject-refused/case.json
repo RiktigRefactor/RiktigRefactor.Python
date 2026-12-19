@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "run"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python §5 The import system"
+  ],
+  "notes": "[project.entry-points.<group>] names pkg.cli:main, which a plugin system loads by that text."
+}

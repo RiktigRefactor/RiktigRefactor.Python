@@ -1,0 +1,11 @@
+{
+  "refuse": "writes-lost-on-exception",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §8.4 The try statement"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "spec": [
+    "Python §5.4.2 Submodules"
+  ],
+  "notes": "`from . import lib` in a package binds the global lib of the package to the submodule."
+}

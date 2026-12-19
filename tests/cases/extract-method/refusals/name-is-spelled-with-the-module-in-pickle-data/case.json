@@ -1,0 +1,11 @@
+{
+  "refuse": "dynamic-access-possible",
+  "options": {
+    "newName": "doubled"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.2 The standard type hierarchy",
+    "Python feature: pickle"
+  ]
+}

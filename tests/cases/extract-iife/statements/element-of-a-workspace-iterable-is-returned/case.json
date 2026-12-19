@@ -1,0 +1,7 @@
+{
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.1 Objects, values and types"
+  ],
+  "notes": "__iter__ of a class of the workspace makes a new object."
+}

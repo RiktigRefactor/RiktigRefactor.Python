@@ -1,0 +1,7 @@
+{
+  "refuse": "invalid-selection",
+  "spec": [
+    "Python §8.1 The if statement"
+  ],
+  "naiveShouldFail": true
+}

@@ -1,9 +1,10 @@
 name: publish
 
-# Push to main -> prerelease (GitHub prerelease + PyPI X.Y.ZaN).
-# Manual dispatch with a version -> real release (PyPI X.Y.Z + GitHub release).
-# Publishing is skipped until repo variable PUBLISH_ENABLED=true (set after the
-# CLI is implemented and PyPI trusted publishing is configured).
+# Push to main -> prerelease (GitHub prerelease + PyPI X.Y.ZaN + npm X.Y.Z-main.N under the "next" tag).
+# Manual dispatch with a version -> real release (PyPI X.Y.Z + npm X.Y.Z under "latest" + GitHub release).
+# Publishing to PyPI and making the GitHub release are skipped until repo variable PUBLISH_ENABLED=true (set after
+# PyPI trusted publishing is configured). Publishing to npm is skipped until NPM_PUBLISH_ENABLED=true (set after
+# npm trusted publishing is configured for this workflow).
 
 on:
   push:
@@ -42,6 +43,7 @@ jobs:
           fi
           echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(a[0-9]+)?$' || { echo "bad version $v"; exit 1; }
           sed -i "0,/^version = .*/s//version = \"$v\"/" pyproject.toml
+          sed -i "s/^VERSION = .*/VERSION = \"$v\"/" src/riktigrefactor/version.py
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
       - run: python -m pip install build twine
@@ -65,6 +67,34 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  npm:
+    needs: build
+    if: vars.NPM_PUBLISH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      - name: Set version
+        env:
+          V: ${{ needs.build.outputs.version }}
+          PRE: ${{ needs.build.outputs.prerelease }}
+        run: |
+          if [ "$PRE" = true ]; then
+            version=$(echo "$V" | sed -E 's/a([0-9]+)$/-main.\1/'); dist_tag=next
+          else
+            version="$V"; dist_tag=latest
+          fi
+          npm version "$version" --no-git-tag-version --allow-same-version
+          sed -i "s/^VERSION = .*/VERSION = \"$version\"/" src/riktigrefactor/version.py
+          grep -Fx "VERSION = \"$version\"" src/riktigrefactor/version.py
+          echo "DIST_TAG=$dist_tag" >> "$GITHUB_ENV"
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install --global npm@11
+      - run: npm publish --tag "$DIST_TAG"
 
   github-release:
     needs: [build, pypi]

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "spec": [
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "m is only ever called by its own name, so the keyword goes to another function."
+}

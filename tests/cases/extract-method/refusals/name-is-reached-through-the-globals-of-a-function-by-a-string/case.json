@@ -1,0 +1,12 @@
+{
+  "refuse": "dynamic-access-possible",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.2.8 Callable types",
+    "Python §6.3.1 Attribute references"
+  ],
+  "notes": "getattr(work, '__globals__') is the namespace of lib, so main.py sets lib.extracted, which the new function would be."
+}

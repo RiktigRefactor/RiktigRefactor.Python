@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "size"
+  },
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "list has no method named longer_than, so only the workspace calls it, and no call passes limit by keyword."
+}

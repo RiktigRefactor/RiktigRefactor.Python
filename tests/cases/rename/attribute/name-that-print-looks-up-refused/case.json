@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "put"
+  },
+  "refuse": "attribute-not-supported",
+  "spec": [
+    "Python §3.3.2 Customizing attribute access"
+  ],
+  "naiveShouldFail": true
+}

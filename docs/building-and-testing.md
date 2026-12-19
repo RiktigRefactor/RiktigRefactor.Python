@@ -24,6 +24,7 @@ The test cases below do not use ApprovalTests; their format is the specification
 
 Test cases live in `tests/cases/<refactoring>/<group>/<case>/`, in the [format defined by the specification](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-format.md): a `case.json`, an `input/` directory, and an `expected/` directory unless the case expects a refusal.
 The program's entry point is `main.py` in `input/` and in `expected/`, and each must exit with status 0.
+Printing is not an assertion: the runner does not compare what the two programs print, so each input must `assert` something about the refactored code that fails if the refactoring changes its behavior (a trace log asserted as a whole for order, direct assertions for identity and timing).
 Programs run with `python -s -B main.py` in a temporary copy of the directory, so sibling modules can be imported; a case can list extra import roots, relative to the directory, in `"pythonPath"` (for example `["src"]`).
 
 `case.json` fields: `options` (such as `{"newName": "count"}`), `refuse` (the expected refusal code), `naiveShouldFail`, `warnings`, `spec`, and `notes`.
@@ -54,9 +55,19 @@ Following the [specification's citation table](https://github.com/RiktigRefactor
 For a feature that has no section of its own, such as a PEP that the reference describes only in passing, write `Python feature: <name>`, for example `Python feature: PEP 695 type parameter scopes`.
 The runner rejects any other form.
 
+## Enumeration
+
+`tests/test_enumeration.py` tries Extract Non-capturing Lambda / IIFE on every expression and every run of up to three statements of the programs in `tests/enumeration/`, and Rename on every name, and checks that each result that is not refused prints the same.
+A normal run tries a sample, chosen with a fixed seed, which takes less than a minute.
+Run it with `RIKTIG_ENUMERATE_ALL=1` to try everything, which takes a few minutes; do that after changing one of these refactorings.
+A new program is one file, or a directory with a `main.py`; it should combine features, depend on the order of what it does, and print a lot.
+
+`tests/test_extract_method_every_place.py` tries Extract Method on the expressions and runs of statements of the programs of the `extract-method` and `extract-iife` cases, and checks that each result that is not refused exits, prints, and raises as the program did.
+It runs only with `RIKTIG_EVERY_PLACE=1`, and runs the programs of at most `RIKTIG_EVERY_PLACE_RUNS` (10 by default) results per case, which takes about five minutes; a larger number tries more places; do that after changing Extract Method or Extract Non-capturing Lambda / IIFE.
+
 ## Katas
 
 A kata, under `tests/katas/<kata>/`, is a chain of refactorings: an `input/` program and `steps/<name>/`, run in name order.
 Each step's `actions.jsonl` holds protocol requests with locations in the previous step's output; several requests in one step are a batch.
-Each step's `expected/` holds the files it changed, and the program must pass after every step.
+Each step's `expected/` holds the files it changed, and the program must pass, and behave as the input does, after every step.
 `tennis1` is from Emily Bache's [Tennis Refactoring Kata](https://github.com/emilybache/Tennis-Refactoring-Kata), under the MIT license in its directory.

@@ -5,7 +5,9 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
-dist/
-build/
+/dist/
+/build/
 .env
 *.received.*
+# Test case inputs can need an egg-info folder.
+!tests/cases/**/*.egg-info/

@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "b.T"
+  },
+  "refuse": "member-name-taken",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.11 The import statement"
+  ],
+  "notes": "main.py sets the global that the import would bind, so f would use 3 as the class."
+}

@@ -1,0 +1,10 @@
+{
+  "refuse": "no-enclosing-function",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.8 Class definitions"
+  ]
+}

@@ -13,16 +13,26 @@ def refusal_code(text: str) -> str:
 
 
 def test_a_comment_on_the_header_would_be_lost():
-    assert refusal_code("for i in range(2):  # two passes\n    print(i)\n") == "loop-layout-not-supported"
+    assert (
+        refusal_code("for i in range(2):  # two passes\n    print(i)\n")
+        == "loop-layout-not-supported"
+    )
 
 
 def test_the_pattern_names_the_for_keyword():
-    workspace = Workspace.from_texts(".", {"main.py": "for i in range(2):\n    print(i)\n"})
-    matching = UnrollLoopRequest("main.py", Position(1, 1), selection_pattern=r"(for) i in range\(2\)")
+    workspace = Workspace.from_texts(
+        ".", {"main.py": "for i in range(2):\n    print(i)\n"}
+    )
+    matching = UnrollLoopRequest(
+        "main.py", Position(1, 1), selection_pattern=r"(for) i in range\(2\)"
+    )
     assert isinstance(unroll_loop(matching, workspace), Success)
     other = UnrollLoopRequest("main.py", Position(1, 1), selection_pattern="while")
     assert unroll_loop(other, workspace).reasons[0].code == "selection-pattern-mismatch"
 
 
 def test_a_header_on_several_lines_is_refused():
-    assert refusal_code("for i in range(\n    2,\n):\n    print(i)\n") == "loop-layout-not-supported"
+    assert (
+        refusal_code("for i in range(\n    2,\n):\n    print(i)\n")
+        == "loop-layout-not-supported"
+    )

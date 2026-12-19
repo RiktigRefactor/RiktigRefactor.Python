@@ -1,0 +1,12 @@
+{
+  "refuse": "star-import-may-bind-function-name",
+  "options": {
+    "newName": "scaled"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §5.4.2 Submodules",
+    "Python §7.11 The import statement"
+  ],
+  "notes": "helpers/scaled holds only data, so it is a namespace package; once main imports helpers.scaled, the star import binds scaled in shop over the new function."
+}

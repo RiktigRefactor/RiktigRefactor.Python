@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "g"
+  },
+  "spec": [
+    "Python §3.3.2.1 Customizing module attribute access"
+  ],
+  "notes": "__name__ and __doc__ are plain attributes of every module, so reading them hands out nothing."
+}

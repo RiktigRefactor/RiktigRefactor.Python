@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "spec": [
+    "Python §5.4.2 Submodules"
+  ],
+  "notes": "Importing anything from the submodule binds its name as a global of the package."
+}

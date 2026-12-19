@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "BuildHandler"
+  },
+  "refuse": "runtime-protocol-name",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python feature: build and task files"
+  ],
+  "notes": "logging.config.fileConfig resolves class= of a handler by its dotted path."
+}

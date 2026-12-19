@@ -1,0 +1,62 @@
+"""Where CPython tests an expression's truth by jumping, so that moving the expression changes how often it tests.
+
+In `if a and b:` CPython tests `a` once and jumps. In `r = a and b` it tests `a` and, when `a` is false, keeps it as
+the value, so `if r:` tests `a` a second time. A user-defined `__bool__` or `__len__` sees the difference. The same
+holds for a chained comparison, whose value can be the object one of its comparisons returned, and for `not` and a
+conditional expression around either.
+"""
+
+import ast
+from collections.abc import Callable
+
+ParentOf = Callable[[ast.AST], ast.AST | None]
+
+
+def is_compiled_to_jumps_when_tested(node: ast.AST) -> bool:
+    """Whether CPython compiles the expression differently when only its truth is needed.
+
+    These are the kinds that CPython's `codegen_jump_if` handles itself: `and` and `or`, a chained comparison, and
+    `not` or a conditional expression whose operand or branch is one of them.
+    """
+    if isinstance(node, ast.BoolOp):
+        return True
+    if isinstance(node, ast.Compare):
+        return len(node.ops) > 1
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        return is_compiled_to_jumps_when_tested(node.operand)
+    if isinstance(node, ast.IfExp):
+        return is_compiled_to_jumps_when_tested(
+            node.body
+        ) or is_compiled_to_jumps_when_tested(node.orelse)
+    return False
+
+
+def may_be_tested_by_jumps(node: ast.AST, parent_of: ParentOf) -> bool:
+    """Whether the value at this place may be only tested for truth, which CPython compiles as jumps.
+
+    The test of an `if`, `elif`, `while`, `assert`, conditional expression, comprehension condition, or match guard;
+    a branch of a conditional expression in such a place; and, as a precaution, any operand of `and`, `or`, or `not`.
+    """
+    parent = parent_of(node)
+    if isinstance(parent, (ast.If, ast.While, ast.Assert)):
+        return parent.test is node
+    if isinstance(parent, ast.IfExp):
+        return parent.test is node or may_be_tested_by_jumps(parent, parent_of)
+    if isinstance(parent, ast.comprehension):
+        return any(condition is node for condition in parent.ifs)
+    if isinstance(parent, ast.match_case):
+        return parent.guard is node
+    if isinstance(parent, ast.BoolOp):
+        return True
+    return isinstance(parent, ast.UnaryOp) and isinstance(parent.op, ast.Not)
+
+
+def truth_tests_would_change(
+    value: ast.expr, place: ast.AST, parent_of: ParentOf
+) -> bool:
+    """Whether evaluating `value` as a value, where `place` is, would test an operand's truth a different number of
+    times than evaluating it in that place itself.
+    """
+    return is_compiled_to_jumps_when_tested(value) and may_be_tested_by_jumps(
+        place, parent_of
+    )

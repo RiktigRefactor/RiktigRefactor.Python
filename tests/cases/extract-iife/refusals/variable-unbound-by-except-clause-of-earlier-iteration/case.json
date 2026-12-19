@@ -1,0 +1,8 @@
+{
+  "refuse": "possibly-unbound-variable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.4 The try statement"
+  ],
+  "notes": "The end of the except clause deletes e."
+}

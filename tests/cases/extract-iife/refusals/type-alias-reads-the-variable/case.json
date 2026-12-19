@@ -1,0 +1,7 @@
+{
+  "refuse": "closure-observes-written-variable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.14 The type statement"
+  ]
+}

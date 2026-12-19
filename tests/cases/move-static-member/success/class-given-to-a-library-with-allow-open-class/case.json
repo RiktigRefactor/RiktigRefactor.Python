@@ -1,0 +1,13 @@
+{
+  "options": {
+    "target": "T",
+    "allowOpenClass": true
+  },
+  "warnings": [
+    "open-class"
+  ],
+  "spec": [
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "Without allowOpenClass, the move is refused, because logging could look for LIMIT on the object."
+}

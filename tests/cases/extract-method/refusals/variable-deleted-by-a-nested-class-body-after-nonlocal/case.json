@@ -1,0 +1,12 @@
+{
+  "refuse": "possibly-unbound-variable",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §7.13 The nonlocal statement",
+    "Python §4.2.2 Resolution of names"
+  ]
+}

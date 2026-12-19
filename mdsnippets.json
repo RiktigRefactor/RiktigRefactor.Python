@@ -1,0 +1,10 @@
+{
+  "Convention": "InPlaceOverwrite",
+  "ExcludeSnippetDirectories": [
+    ".venv"
+  ],
+  "ExcludeMarkdownDirectories": [
+    ".venv",
+    "tests"
+  ]
+}

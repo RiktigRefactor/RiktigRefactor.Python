@@ -1,0 +1,11 @@
+{
+  "refuse": "function-name-has-a-role",
+  "options": {
+    "newName": "setup_module"
+  },
+  "spec": [
+    "Python feature: pytest xunit-style setup"
+  ],
+  "notes": "pytest collects any file that its command line names, also where no file of the workspace mentions pytest, and calls setup_module of a test module before its tests.",
+  "naiveShouldFail": true
+}

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "target.Target"
+  },
+  "refuse": "new-import-needed",
+  "spec": [
+    "Python §3.3.2 Customizing attribute access"
+  ],
+  "naiveShouldFail": true
+}

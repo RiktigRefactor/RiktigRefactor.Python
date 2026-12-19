@@ -6,18 +6,40 @@ Offsets are indexes into `SourceFile.text` (Unicode scalar values).
 
 import ast
 import bisect
+import contextlib
 import io
 import re
 import tokenize
+import warnings
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from riktigrefactor.protocol import Location, Position, RefusalCodes, RefusalError, TextEdit
+from riktigrefactor.names_in_build_files import BuildFile, build_files_in
+from riktigrefactor.protocol import (
+    Location,
+    Position,
+    RefusalCodes,
+    RefusalError,
+    TextEdit,
+)
+from riktigrefactor.source_files import (
+    connected_files,
+    directory_links,
+    doctests_of_text_files,
+    evidence_about_src,
+    files_that_change_the_import_path,
+    files_without_suffix,
+    names_the_path_may_be_imported_as,
+    paths_through_links,
+    python_files,
+    text_if_python_script,
+    without_suffix,
+)
+from riktigrefactor.standard_modules import MODULES_FOUND_BEFORE_ANY_FILE
 
 _LINE_BREAK = re.compile(r"\r\n|\r|\n")
-_NOT_SOURCE_DIRECTORY_NAMES = {"__pycache__", "node_modules", "site-packages", "build", "dist"}
 _UTF8_BYTE_ORDER_MARK = "﻿"
 
 
@@ -33,15 +55,15 @@ class SourceFile:
         self,
         path: str,
         text: str,
-        module_name: str | None,
-        is_package_initializer: bool,
         has_byte_order_mark: bool = False,
     ) -> None:
         self.path = path
         self.text = text
-        self.module_name = module_name
-        self.is_package_initializer = is_package_initializer
+        self.module_name: str | None = None
+        self.is_package_initializer = False
         self.has_byte_order_mark = has_byte_order_mark
+        self.paths_through_links: tuple[str, ...] = ()
+        """The other paths of the file, through links to directories (see source_files.directory_links)."""
         self._line_starts = [0] + [match.end() for match in _LINE_BREAK.finditer(text)]
         self._line_bytes_cache: dict[int, bytes] = {}
         self.tree = self._parse()
@@ -66,14 +88,28 @@ class SourceFile:
         try:
             return ast.parse(self.text, filename=self.path, type_comments=False)
         except (SyntaxError, ValueError) as error:
-            line = getattr(error, "lineno", None) or 1
-            column = getattr(error, "offset", None) or 1
-            position = Position(line, column)
-            raise RefusalError(
-                RefusalCodes.FILE_NOT_PARSEABLE,
-                f"{self.path} does not parse: {error}",
-                Location(self.path, position, position),
-            ) from error
+            raise self._not_parseable("does not parse", error) from error
+
+    def check_compiles(self) -> None:
+        """The parser takes some programs that only the compiler refuses, such as a type parameter without a default
+        after one with a default.
+        """
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                compile(self.tree, self.path, "exec", dont_inherit=True)
+        except (SyntaxError, ValueError, RecursionError) as error:
+            raise self._not_parseable("does not compile", error) from error
+
+    def _not_parseable(self, what: str, error: Exception) -> RefusalError:
+        line = getattr(error, "lineno", None) or 1
+        column = getattr(error, "offset", None) or 1
+        position = Position(line, column)
+        return RefusalError(
+            RefusalCodes.FILE_NOT_PARSEABLE,
+            f"{self.path} {what}: {error}",
+            Location(self.path, position, position),
+        )
 
     @property
     def line_count(self) -> int:
@@ -111,16 +147,28 @@ class SourceFile:
         return offset
 
     def _invalid_position(self, position: Position) -> RefusalError:
+        line_count = len(self._line_starts)
+        if 1 <= position.line <= line_count:
+            length = self.line_text_end_offset(position.line) - self.line_start_offset(
+                position.line
+            )
+            why = f"line {position.line} has {length} characters"
+        else:
+            why = f"it has {line_count} lines"
+        if re.search(r"\r(?!\n)", self.text):
+            why += ", and a carriage return alone ends a line, as it does for Python"
         return RefusalError(
             RefusalCodes.INVALID_SELECTION,
-            f"{position.line}:{position.column} is not a position in {self.path}.",
+            f"{position.line}:{position.column} is not a position in {self.path}: {why}.",
         )
 
     def offset_of_ast_position(self, line: int, utf8_column: int) -> int:
         line_start = self._line_starts[line - 1]
         if utf8_column == 0:
             return line_start
-        line_end = self._line_starts[line] if line < len(self._line_starts) else len(self.text)
+        line_end = (
+            self._line_starts[line] if line < len(self._line_starts) else len(self.text)
+        )
         line_text = self.text[line_start:line_end]
         if line_text.isascii():
             return line_start + utf8_column
@@ -137,27 +185,37 @@ class SourceFile:
         return self.offset_of_ast_position(node.end_lineno, node.end_col_offset)
 
     def location_of_offsets(self, start_offset: int, end_offset: int) -> Location:
-        return Location(self.path, self.position_of_offset(start_offset), self.position_of_offset(end_offset))
+        return Location(
+            self.path,
+            self.position_of_offset(start_offset),
+            self.position_of_offset(end_offset),
+        )
 
     def location_of_node(self, node: Any) -> Location:
         return self.location_of_offsets(self.start_offset(node), self.end_offset(node))
 
 
-def module_name_for_path(path: str) -> tuple[str | None, bool]:
-    """Returns (dotted module name or None when the path is not importable, whether it is a package `__init__.py`)."""
-    parts = path.split("/")
-    if len(parts) > 1 and parts[0] == "src":
+def module_name_for_path(
+    path: str, src_is_package: bool = False
+) -> tuple[str | None, bool]:
+    """Returns (dotted module name or None when the path is not importable, whether it is a package `__init__.py`).
+
+    A top-level directory `src` is an import root, unless it is itself a package.
+    A file with the name of a module that Python finds before any file, such as `time.py`, has no module name.
+    """
+    parts = without_suffix(path).split("/")
+    if len(parts) > 1 and parts[0] == "src" and not src_is_package:
         parts = parts[1:]
-    stem = parts[-1][: -len(".py")]
+    stem = parts[-1]
     is_package_initializer = stem == "__init__"
     module_parts = parts[:-1] if is_package_initializer else parts[:-1] + [stem]
-    if not module_parts or not all(part.isidentifier() for part in module_parts):
+    if (
+        not module_parts
+        or not all(part.isidentifier() for part in module_parts)
+        or module_parts[0] in MODULES_FOUND_BEFORE_ANY_FILE
+    ):
         return None, is_package_initializer
     return ".".join(module_parts), is_package_initializer
-
-
-def _is_virtual_environment(directory: Path) -> bool:
-    return (directory / "pyvenv.cfg").exists()
 
 
 def _decode_source(path: str, data: bytes) -> tuple[str, bool]:
@@ -165,9 +223,14 @@ def _decode_source(path: str, data: bytes) -> tuple[str, bool]:
         encoding, _ = tokenize.detect_encoding(io.BytesIO(data).readline)
         text = data.decode("utf-8")
     except (SyntaxError, UnicodeDecodeError) as error:
-        raise RefusalError(RefusalCodes.UNSUPPORTED_ENCODING, f"{path} is not valid UTF-8 source.") from error
+        raise RefusalError(
+            RefusalCodes.UNSUPPORTED_ENCODING, f"{path} is not valid UTF-8 source."
+        ) from error
     if encoding not in ("utf-8", "utf-8-sig"):
-        raise RefusalError(RefusalCodes.UNSUPPORTED_ENCODING, f"{path} declares the encoding {encoding}.")
+        raise RefusalError(
+            RefusalCodes.UNSUPPORTED_ENCODING,
+            f"{path} declares the encoding {encoding}.",
+        )
     has_byte_order_mark = text.startswith(_UTF8_BYTE_ORDER_MARK)
     if has_byte_order_mark:
         text = text[1:]
@@ -175,11 +238,23 @@ def _decode_source(path: str, data: bytes) -> tuple[str, bool]:
 
 
 class Workspace:
-    """A project root directory and the parsed `*.py` files under it."""
+    """A project root directory and the parsed Python files under it (see source_files.py)."""
 
-    def __init__(self, root: Path, files: Iterable[SourceFile]) -> None:
+    def __init__(
+        self,
+        root: Path,
+        files: Iterable[SourceFile],
+        src_is_package: bool = False,
+        scripts: Mapping[str, str] | None = None,
+    ) -> None:
         self.root = root
-        self.files: dict[str, SourceFile] = {file.path: file for file in sorted(files, key=lambda f: f.path)}
+        self.scripts = dict(scripts or {})
+        """The texts of Python scripts without a suffix, and the code of the doctests of text files, which are read but
+        never changed."""
+        self.src_is_package = src_is_package
+        self.files: dict[str, SourceFile] = {
+            file.path: file for file in sorted(files, key=lambda f: f.path)
+        }
         self.modules: dict[str, SourceFile] = {}
         for file in self.files.values():
             if file.module_name is None:
@@ -192,6 +267,11 @@ class Workspace:
                 )
             self.modules[file.module_name] = file
         self.analysis_cache: dict[str, Any] = {}
+        self.directory_links: list[tuple[str, str]] = []
+        self.files_changing_the_import_path: list[str] = []
+        """Files other than Python code that may put directories on `sys.path` (see source_files.py)."""
+        self.build_files: list[BuildFile] = []
+        """The build and task files, which can name a module and an object in it (see names_in_build_files.py)."""
 
     @property
     def root_text(self) -> str:
@@ -201,50 +281,123 @@ class Workspace:
     def load(root: str | Path) -> "Workspace":
         root_path = Path(root).resolve()
         if not root_path.is_dir():
-            raise RefusalError(RefusalCodes.FILE_NOT_FOUND, f"The workspace directory {root} does not exist.")
-        files = []
-        for path in sorted(Workspace._python_files(root_path)):
+            raise RefusalError(
+                RefusalCodes.FILE_NOT_FOUND,
+                f"The workspace directory {root} does not exist.",
+            )
+
+        def read(path: Path) -> SourceFile:
             relative = path.relative_to(root_path).as_posix()
-            text, has_byte_order_mark = _decode_source(relative, path.read_bytes())
-            module_name, is_initializer = module_name_for_path(relative)
-            files.append(SourceFile(relative, text, module_name, is_initializer, has_byte_order_mark))
-        return Workspace(root_path, files)
+            file = SourceFile(relative, *_decode_source(relative, path.read_bytes()))
+            file.check_compiles()
+            return file
+
+        source, held_back = python_files(root_path)
+        files = [read(path) for path in source]
+        candidates: dict[str, SourceFile] = {}
+        holders: dict[str, str] = {}
+        for path, holder in held_back.items():
+            try:
+                candidate = read(path)
+            except RefusalError:
+                continue  # it is not for this version of Python, so the program cannot import it
+            candidates[candidate.path] = candidate
+            holders[candidate.path] = holder.relative_to(root_path).as_posix()
+        if candidates:
+            connected = connected_files(
+                {file.path: file.tree for file in files},
+                {
+                    path: (holders[path], candidate.tree)
+                    for path, candidate in candidates.items()
+                },
+            )
+            files += [candidates[path] for path in sorted(connected)]
+        texts = {}
+        for path in files_without_suffix(root_path):
+            text = text_if_python_script(
+                path,
+                {
+                    name
+                    for file in files
+                    for name in names_the_path_may_be_imported_as(file.path)
+                },
+            )
+            if text is not None:
+                texts[path.relative_to(root_path).as_posix()] = text
+        for path, code in doctests_of_text_files(root_path).items():
+            texts.setdefault(path, code)
+        workspace = Workspace._with_module_names(root_path, files)
+        workspace.scripts = texts
+        workspace.directory_links = directory_links(root_path)
+        workspace.files_changing_the_import_path = files_that_change_the_import_path(
+            root_path
+        )
+        workspace.build_files = build_files_in(root_path)
+        for file in files:
+            file.paths_through_links = paths_through_links(
+                file.path, workspace.directory_links
+            )
+        return workspace
 
     @staticmethod
-    def _python_files(directory: Path) -> Iterable[Path]:
-        for entry in directory.iterdir():
-            if entry.is_dir():
-                if entry.name.startswith(".") or entry.name in _NOT_SOURCE_DIRECTORY_NAMES:
-                    continue
-                if _is_virtual_environment(entry) or entry.is_symlink():
-                    continue
-                yield from Workspace._python_files(entry)
-            elif entry.suffix == ".py" and not entry.name.startswith("."):
-                yield entry
+    def _with_module_names(root: Path, files: list[SourceFile]) -> "Workspace":
+        src_is_package = False
+        if any(file.path.startswith("src/") for file in files):
+            evidence = evidence_about_src({file.path: file.tree for file in files})
+            if evidence.of_package is not None and evidence.of_import_root is not None:
+                raise RefusalError(
+                    RefusalCodes.AMBIGUOUS_MODULE_NAME,
+                    f"The directory src is both a package, as {evidence.of_package} uses it, and an import root, as "
+                    f"{evidence.of_import_root} uses it, so its modules have two names.",
+                )
+            has_initializer = any(
+                without_suffix(file.path) == "src/__init__" for file in files
+            )
+            src_is_package = evidence.of_package is not None or (
+                has_initializer and evidence.of_import_root is None
+            )
+        for file in files:
+            file.module_name, file.is_package_initializer = module_name_for_path(
+                file.path, src_is_package
+            )
+        return Workspace(root, files, src_is_package)
 
     @staticmethod
     def from_texts(root: str | Path, texts: Mapping[str, str]) -> "Workspace":
-        files = []
-        for path, text in texts.items():
-            module_name, is_initializer = module_name_for_path(path)
-            files.append(SourceFile(path, text, module_name, is_initializer))
-        return Workspace(Path(root), files)
+        return Workspace._with_module_names(
+            Path(root), [SourceFile(path, text) for path, text in texts.items()]
+        )
 
     def with_texts(self, texts: Mapping[str, str]) -> "Workspace":
         """A workspace where the given files (relative paths) have new text; other files are shared, not re-parsed."""
         files = dict(self.files)
         for path, text in texts.items():
             old = self.files.get(path)
-            module_name, is_initializer = module_name_for_path(path)
-            has_byte_order_mark = old.has_byte_order_mark if old else False
-            files[path] = SourceFile(path, text, module_name, is_initializer, has_byte_order_mark)
-        return Workspace(self.root, files.values())
+            files[path] = SourceFile(
+                path, text, old.has_byte_order_mark if old else False
+            )
+            files[path].module_name, files[path].is_package_initializer = (
+                module_name_for_path(path, self.src_is_package)
+            )
+            files[path].paths_through_links = paths_through_links(
+                path, self.directory_links
+            )
+        workspace = Workspace(
+            self.root, files.values(), self.src_is_package, self.scripts
+        )
+        workspace.directory_links = self.directory_links
+        workspace.files_changing_the_import_path = self.files_changing_the_import_path
+        workspace.build_files = self.build_files
+        return workspace
 
     def file(self, path: str) -> SourceFile:
         normalized = self.relative_path(path)
         source_file = self.files.get(normalized)
         if source_file is None:
-            raise RefusalError(RefusalCodes.FILE_NOT_FOUND, f"{path} is not a Python file of the workspace.")
+            raise RefusalError(
+                RefusalCodes.FILE_NOT_FOUND,
+                f"{path} is not a Python file of the workspace.",
+            )
         return source_file
 
     def relative_path(self, path: str | Path) -> str:
@@ -257,7 +410,9 @@ class Workspace:
                 return str(path).replace("\\", "/")
         return candidate.as_posix()
 
-    def edit(self, file: str, start_offset: int, end_offset: int, new_text: str) -> TextEdit:
+    def edit(
+        self, file: str, start_offset: int, end_offset: int, new_text: str
+    ) -> TextEdit:
         source_file = self.file(file)
         return TextEdit(
             source_file.path,
@@ -269,7 +424,10 @@ class Workspace:
     def apply_edits(self, edits: Sequence[TextEdit]) -> dict[str, str]:
         """Returns the new text of every file that the edits change or create; edits must not overlap."""
         spans_by_file = self.edit_spans(edits)
-        return {path: apply_spans(self._text_or_empty(path), spans) for path, spans in spans_by_file.items()}
+        return {
+            path: apply_spans(self._text_or_empty(path), spans)
+            for path, spans in spans_by_file.items()
+        }
 
     def _text_or_empty(self, path: str) -> str:
         if path in self.files:
@@ -283,7 +441,10 @@ class Workspace:
             path = self.relative_path(edit.file)
             if path not in self.files and edit.start == edit.end == Position(1, 1):
                 if path in spans_by_file:
-                    raise RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, f"Two edits create {path}.")
+                    raise RefusalError(
+                        RefusalCodes.INTERNAL_VERIFICATION_FAILED,
+                        f"Two edits create {path}.",
+                    )
                 spans_by_file[path] = [EditSpan(0, 0, edit.new_text)]
                 continue
             source_file = self.file(edit.file)
@@ -294,15 +455,73 @@ class Workspace:
                     edit.new_text,
                 )
             )
-        return {path: sorted(spans, key=lambda s: (s.start_offset, s.end_offset)) for path, spans in spans_by_file.items()}
+        return {
+            path: sorted(spans, key=lambda s: (s.start_offset, s.end_offset))
+            for path, spans in spans_by_file.items()
+        }
 
     def write_texts(self, texts: Mapping[str, str]) -> None:
-        for path, text in texts.items():
-            prefix = ""
-            if path in self.files and self.files[path].has_byte_order_mark:
-                prefix = _UTF8_BYTE_ORDER_MARK
-            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / path).write_bytes((prefix + text).encode("utf-8"))
+        """Writes all the files or none: it encodes every text and opens every file that exists for writing before it
+        writes any, and if a write fails, it puts back what it wrote and removes what it created.
+        """
+        contents = {
+            self.root / path: self._encoded(path, text) for path, text in texts.items()
+        }
+        originals = {
+            target: target.read_bytes() if target.exists() else None
+            for target in contents
+        }
+        for target, original in originals.items():
+            if original is not None:
+                with target.open("r+b"):
+                    pass
+        written: list[Path] = []
+        created: list[Path] = []
+        try:
+            for target, content in contents.items():
+                missing = [
+                    directory
+                    for directory in (target.parent, *target.parent.parents)
+                    if not directory.exists()
+                ]
+                target.parent.mkdir(parents=True, exist_ok=True)
+                created += reversed(missing)
+                written.append(target)
+                target.write_bytes(content)
+        except OSError as error:
+            not_restored = self._restore(originals, written, created)
+            if not_restored:
+                error.add_note(
+                    f"These files could not be restored: {', '.join(not_restored)}."
+                )
+            raise
+
+    def _encoded(self, path: str, text: str) -> bytes:
+        prefix = ""
+        if path in self.files and self.files[path].has_byte_order_mark:
+            prefix = _UTF8_BYTE_ORDER_MARK
+        return (prefix + text).encode("utf-8")
+
+    def _restore(
+        self,
+        originals: Mapping[Path, bytes | None],
+        written: list[Path],
+        created: list[Path],
+    ) -> list[str]:
+        not_restored = []
+        for target in reversed(written):
+            original = originals[target]
+            try:
+                if original is None:
+                    target.unlink(missing_ok=True)
+                else:
+                    target.write_bytes(original)
+            except OSError:
+                not_restored.append(target.relative_to(self.root).as_posix())
+        for directory in reversed(created):
+            with contextlib.suppress(OSError):
+                directory.rmdir()
+        return not_restored
 
 
 def apply_spans(text: str, spans: Sequence[EditSpan]) -> str:
@@ -311,7 +530,10 @@ def apply_spans(text: str, spans: Sequence[EditSpan]) -> str:
     cursor = 0
     for span in ordered:
         if span.start_offset < cursor:
-            raise RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The refactoring produced overlapping edits.")
+            raise RefusalError(
+                RefusalCodes.INTERNAL_VERIFICATION_FAILED,
+                "The refactoring produced overlapping edits.",
+            )
         pieces.append(text[cursor : span.start_offset])
         pieces.append(span.new_text)
         cursor = span.end_offset

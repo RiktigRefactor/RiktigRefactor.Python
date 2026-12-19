@@ -1,0 +1,10 @@
+{
+  "refuse": "function-not-inlinable",
+  "options": {
+    "inlineAll": true
+  },
+  "spec": [
+    "Python §4.2.6 Interaction with dynamic features",
+    "Python §7.11 The import statement"
+  ]
+}

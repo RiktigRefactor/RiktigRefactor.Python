@@ -1,0 +1,6 @@
+{
+  "spec": [
+    "Python §8.3 The for statement"
+  ],
+  "notes": "total is read only by the selection itself, in the next iteration."
+}

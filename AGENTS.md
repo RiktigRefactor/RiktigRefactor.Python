@@ -1,11 +1,12 @@
 This repo implements the Python side of RiktigRefactor.
-The specification is the source of truth: https://github.com/RiktigRefactor/riktigrefactor.spec
+The specification is the source of truth: <https://github.com/RiktigRefactor/riktigrefactor.spec>
 Read its `README.md`, `principles.md`, and the page for the refactoring you are changing before you change behavior.
 Soundness comes before completeness: refusing is always acceptable, and wrong output never is.
 
 When asked to "build" or "test", run `./build-and-test`.
 Also run it automatically before each commit.
-For a quick run while working, `python -m pytest -q` in the repo's virtual environment is fine.
+Run `./run ARGS` to build the command line from source and run it with those arguments, in the current directory.
+For a quick run while working, pass a filter to `./build-and-test`, which hands it to pytest: `./build-and-test -q -k "extract_method or extract-method"` runs the tests whose names contain either spelling: unit tests use underscores, and case tests use the hyphenated names of their directories (about a minute instead of 12).
 
 ## Architecture
 
@@ -15,12 +16,36 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 
 - `protocol.py`: request and result types, `RefusalError`, and the shared refusal codes.
 - `workspace.py`: loading a project root, module names, and offset/position conversion (`ast` columns are UTF-8 bytes; protocol columns are Unicode scalar values).
+- `source_files.py`: which files are source, links to directories, and whether `src` is a package.
 - `semantics.py`: the binding model; every name occurrence and the symbol it binds to.
   See [docs/semantic-model.md](docs/semantic-model.md).
+- `standard_modules.py`: the modules that Python finds before any file, so a workspace file with such a name is not what an import means.
+- `name_meanings.py`: the one place that decides what a name or dotted path certainly is, and what it can be; `names_set_by_spelling.py` finds code that sets globals by their spelling.
+  Never follow an import or a path to a module, function, or class in any other way.
 - `selection_pattern.py`: checking a location against its `selectionPattern`; `SKILL.md`: what `riktig-py skill` prints.
 - `verification.py`: re-parse, compile, and the re-binding check that every refactoring runs before returning edits.
-- `dynamic_access.py`: finding code that may use a name by its spelling.
+- `moved_code.py`: comparing code that a refactoring wrapped or moved with the original, in order and name by name.
+- `extract_iife_allow_list.py`, `rename_allow_list.py`, `move_static_member_allow_list.py`: the syntax each refactoring accepts, with reasons; everything else is refused.
+  A new Python version's syntax goes here only after a reason is found.
+- `docs/hazards.md` answers every hazard of the specification for the refactorings that are not experimental, except Extract Method, which answers them in its own table in `docs/extract-method.md`.
+- `dynamic_access.py`: finding code that may use a name by its spelling; `names_in_strings.py`: paths and code in strings, and scripts without a suffix; `names_of_test_frameworks.py`: names that unittest and pytest look up.
+- `class_namespaces.py`: whether a class body looks names up in a plain dict, or a metaclass may answer them.
+- `module_window.py`: which code may use a name before the statement that defines it.
+- `imports_of_another_file.py`: imports that mean another file of the workspace when a script runs from its own directory, or after a change to the import path.
+- `import_path_changes.py`: code and files that change `sys.path`, and which other files a module name may then mean.
+- `objects_given_to_libraries.py`: whether the program visibly gives a class, or an object of it, to code outside the workspace.
+- `names_in_build_files.py`: the words of `pyproject.toml`, `setup.cfg`, `setup.py`, `tox.ini`, and the files that `setup.cfg` reads, which may name a module and an object in it.
+- `outside_callers.py`: whether code outside the workspace, or a protocol of Python such as `__getnewargs_ex__` or a class created by `type(...)`, may call a function or method, and so pass its parameters by keyword.
+- `names_looked_up.py`: the names that Python and the standard library look up on objects that they get.
+  `tests/test_names_looked_up.py` derives them from the running Python; when a new version makes it fail, run it with `RIKTIG_WRITE_EXPECTED=1` and read the difference.
+  Never trust a library call that the tests do not derive.
+- `names_checked_by_types.py`: whether `isinstance`, a class pattern, or a mapping pattern of the workspace may look for a member by name.
+- `module_attributes.py`: which attributes of a module object reach its namespace, derived from the running Python.
+- `frames_of_python.py`: what of Python can give a frame, a traceback, or the cells of a closure (derived by `tests/derived_frames.py`).
+- `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin.
 - `source_statements.py`: where statements are in source text.
+- `constant_folding.py`: whether CPython may compute an expression once, when it compiles, and share the object.
+- `truth_tests.py`: where CPython tests a condition such as `a and b` by jumping, so that moving it changes how often an operand is tested for truth.
 - `refactorings.py`: the list of every refactoring, which the command line, batch mode, the tests, and the fuzzer read.
   Each refactoring is in the module of its name, such as `rename.py` or `extract_iife.py`, which ends with its `DESCRIPTOR` (see `refactoring_descriptor.py`).
   `instance_attributes.py` holds Rename of `self.name`, `local_variables.py` serves Remove dead assignment, `module_import_effects.py` (which modules import without effects) serves Remove unused import, and `closed_classes.py` (classes whose instances the whole workspace shows) serves Convert to instance method.
@@ -31,7 +56,7 @@ Decisions already made:
 
 - Rename covers names (locals, parameters, functions, classes, and module globals, including imports across workspace modules) and instance attributes reached only as `self.name` in a closed class.
   Other attributes, methods, and fields are refused with a code, and this is documented in [docs/limitations.md](docs/limitations.md).
-- Extract IIFE (also called extract no-capture lambda) generates a lambda or nested function that captures nothing from enclosing function scopes: every local it reads is a parameter, and every local it writes that is read afterwards is returned and assigned back.
+- Extract Non-capturing Lambda / IIFE generates a lambda or nested function that captures nothing from enclosing function scopes: every local it reads is a parameter, and every local it writes that is read afterwards is returned and assigned back.
   Module globals and builtins are looked up by name, unless a local shadows them.
   The generated function must have no free variables (verify with `symtable`).
 - The target is the latest Python (3.15 now); the code must work on 3.13 and later.
@@ -78,6 +103,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the commit notation convention.
 ## After every task
 
 At the end of every task report on all of these, briefly:
+
 - Skills used: name them.
 - Skill gaps: if a skill you wished existed would have helped, propose one, even briefly.
 - Prompt feedback: one concrete way the request could have been made more effectively this time — skip it only if there's genuinely nothing worth saying.
@@ -92,7 +118,8 @@ Durable guidance (conventions, process corrections, preferences) belongs in-repo
 ## Decisions
 
 When you need input on a decision:
-- First, pick the option you think is best and propose it. Start that message with `⭐ 1: `
+
+- First, pick the option you think is best and propose it. Start that message with `⭐ 1:`
 - Also list the alternatives you rejected, each with a brief reason why. Start each with `❌ n:`
 
 Then have a discussion.
@@ -100,10 +127,10 @@ This formatting applies every time you present a decision, even a quick one — 
 
 ## To-do list
 
-[TODO.md](TODO.md) holds the open decisions and remaining work.
-Keep it current: add what you find, and delete what is done.
+The [cross-repo to-do list](https://github.com/RiktigRefactor/RiktigRefactor.Spec/blob/main/TODO.md) in the Spec repo holds open decisions and remaining work across all repos.
+Update it as items are decided or done, and delete what is done.
+[TODO.md](TODO.md) holds this repo's remaining work.
 Don't use the claude.ai project's to-do doc.
-
 
 - Think before coding. State assumptions, surface tradeoffs, push back when warranted.
 - Simplicity first. Minimum code that solves the problem. Nothing speculative.

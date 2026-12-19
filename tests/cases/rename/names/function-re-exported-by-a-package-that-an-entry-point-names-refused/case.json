@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "run"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python §5 The import system"
+  ],
+  "notes": "pkg:main reads main from pkg, which imports it from pkg.cli, so renaming it renames the name that the entry point reads."
+}

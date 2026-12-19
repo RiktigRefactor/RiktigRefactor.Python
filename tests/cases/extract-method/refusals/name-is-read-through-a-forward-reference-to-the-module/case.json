@@ -1,0 +1,12 @@
+{
+  "refuse": "dynamic-access-possible",
+  "options": {
+    "newName": "doubled"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python feature: typing.ForwardRef",
+    "Python feature: typing.get_type_hints"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "refuse": "declaration-escapes",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2.2 Annotated assignment statements",
+    "Python §7.13 The nonlocal statement"
+  ],
+  "notes": "The annotation makes calls local to count_calls; the nested function's assignment after nonlocal does not, so without the annotation nonlocal calls has no binding."
+}

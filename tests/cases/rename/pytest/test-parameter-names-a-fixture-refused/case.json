@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "conn"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "spec": [
+    "Python feature: pytest fixtures"
+  ],
+  "notes": "pytest passes the fixture db to the parameter of the same name."}

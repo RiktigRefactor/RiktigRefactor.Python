@@ -1,0 +1,8 @@
+{
+  "refuse": "dynamic-scope-access",
+  "spec": [
+    "Python §5.3 Searching",
+    "Python §3.2.9 Modules"
+  ],
+  "naiveShouldFail": true
+}
