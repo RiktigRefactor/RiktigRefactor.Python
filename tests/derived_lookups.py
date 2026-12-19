@@ -222,7 +222,52 @@ def module_named(name: str) -> _Module | None:
             return None
     else:
         source = Path(spec.origin)
-    return _Module(name, ast.parse(source.read_bytes()))
+    tree = ast.parse(source.read_bytes())
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            _tell_apart_rebound_parameters(node)
+    return _Module(name, tree)
+
+
+def _tell_apart_rebound_parameters(
+    function: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> None:
+    """Gives a parameter another name from where `s = to_bytes(s)` rebinds it, in a statement that always runs.
+
+    What is looked up on `s` after that is not looked up on the object that the function gets, unless the value holds it.
+    """
+    if any(
+        isinstance(node, (*_FUNCTIONS, *_COMPREHENSIONS, ast.ClassDef, ast.Match))
+        for statement in function.body
+        for node in ast.walk(statement)
+    ):
+        return
+    a = function.args
+    parameters = {p.arg for p in [*a.posonlyargs, *a.args, *a.kwonlyargs]}
+    for index, statement in enumerate(function.body):
+        if not isinstance(statement, ast.Assign) or len(statement.targets) != 1:
+            continue
+        target = statement.targets[0]
+        if not isinstance(target, ast.Name) or target.id not in parameters:
+            continue
+        parameters.remove(target.id)
+        old_name, new_name = target.id, f"{target.id} rebound"
+        target.id = new_name
+        for later in function.body[index + 1 :]:
+            for node in ast.walk(later):
+                if isinstance(node, ast.Name) and node.id == old_name:
+                    node.id = new_name
+
+
+def _is_replaced_by_a_class_in_c(module: _Module, name: str) -> bool:
+    """Whether the class statement is a fallback that does not run, such as the one of functools.partial.
+
+    Python keeps `__firstlineno__` in every class that a class statement makes.
+    """
+    if name not in module.imports or name not in module.classes:
+        return False
+    kind = getattr(importlib.import_module(module.name), name, None)
+    return isinstance(kind, type) and "__firstlineno__" not in vars(kind)
 
 
 class Flow:
@@ -238,6 +283,7 @@ class Flow:
         self.returns: set[ast.AST] = set()
         self.running: dict[ast.AST, _Module] = {}
         self.changed = True
+        self.members: dict[tuple[str, str, int], tuple[list, list[str]]] = {}
 
     def add(self, where: set, what: object) -> None:
         if what not in where:
@@ -304,12 +350,24 @@ class Flow:
         self, module_name: str, name: str, depth: int = 0
     ) -> tuple[list[tuple[_Module, ast.AST]], list[str]]:
         """What a name of a module is: functions and classes with source, and paths of those in C."""
+        key = (module_name, name, depth)
+        if key not in self.members:
+            self.members[key] = self.read_member(module_name, name, depth)
+        found, in_c = self.members[key]
+        return [*found], [*in_c]
+
+    def read_member(
+        self, module_name: str, name: str, depth: int
+    ) -> tuple[list[tuple[_Module, ast.AST]], list[str]]:
         module = self.load(module_name)
         if module is None:
             return [], [f"{module_name}.{name}"]
         found: list[tuple[_Module, ast.AST]] = []
         in_c: list[str] = []
-        for node in [*module.functions.get(name, []), *module.classes.get(name, [])]:
+        classes = module.classes.get(name, [])
+        if _is_replaced_by_a_class_in_c(module, name):
+            classes = []
+        for node in [*module.functions.get(name, []), *classes]:
             if module.owner.get(node) is None and node not in module.class_of:
                 found.append((module, node))
         if depth > 6:
@@ -375,6 +433,13 @@ class Flow:
             if _exists(path):
                 return self.member(path, node.attr, depth)
         if isinstance(node, ast.Call):
+            match node:
+                case ast.Call(
+                    func=ast.Name("getattr"), args=[value, ast.Constant(str(name)), *_]
+                ):
+                    # What it gives is the attribute, and not getattr itself.
+                    attribute = ast.Attribute(value, name, ast.Load())
+                    return self.find(module, attribute, function, depth)
             return self.find(module, node.func, function, depth)
         return [], []
 
@@ -451,7 +516,7 @@ class _Body:
             for statement in node.body:
                 self.statement(statement)
             return
-        if isinstance(node, ast.If):
+        if isinstance(node, (ast.If, ast.While)):
             excluded = self.only_for_another_type(node.test)
             self.value(node.test)
             if not excluded:

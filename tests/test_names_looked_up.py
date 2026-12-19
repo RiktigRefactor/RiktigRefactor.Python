@@ -220,7 +220,16 @@ def test_every_call_that_is_trusted_is_derived() -> None:
         for path in derived
         for length in range(1, path.count(".") + 2)
     }
-    assert set(NAMES_LOOKED_UP_BY_CALLS) - prefixes == _TRUSTED_WITHOUT_A_DERIVATION
+    trusted = {p for p in NAMES_LOOKED_UP_BY_CALLS if not _is_missing_here(p)}
+    assert trusted - prefixes == _TRUSTED_WITHOUT_A_DERIVATION
+
+
+def _is_missing_here(path: str) -> bool:
+    """Whether this Python has the module but not the function, such as heapq.heappop_max before 3.14."""
+    module_name, _, name = path.rpartition(".")
+    return module_name in sys.stdlib_module_names and not hasattr(
+        importlib.import_module(module_name), name
+    )
 
 
 _TRUSTED_WITHOUT_A_DERIVATION = {
@@ -316,6 +325,95 @@ def test_decorators_look_up_nothing_on_what_the_function_returns(
     assert record_result(decorate_and_call) == set()
 
 
+def _use_partial(given: object) -> None:
+    made = functools.partial(lambda *_, **__: None, given, key=given)
+    made(given, other=given)
+    functools.partial(made, given)()
+    repr(made), made.__reduce__()
+    functools.partial(given)()
+
+
+def _use_partialmethod(given: object) -> None:
+    method = functools.partialmethod(lambda *_, **__: None, given, key=given)
+    _with_member(method).member(given, other=given)
+    repr(method), repr(_with_member(method).member)
+    _with_member(functools.partialmethod(method, given)).member()
+    _with_member(functools.partialmethod(given)).member()
+
+
+def _use_wraps(given: object) -> None:
+    repr(functools.wraps(given)(lambda: None))
+    functools.wraps(lambda: None)(given)
+
+
+@pytest.mark.parametrize("use", [_use_partial, _use_partialmethod, _use_wraps])
+def test_what_functools_keeps_is_not_looked_at(use: Callable) -> None:
+    names: set[str] = set()
+    use(Recorder(names))
+    assert {name for name in names if not is_special(name)} == set()
+
+
+_READ_BY_THE_DERIVATION = """
+class partial:
+    def __init__(self, x):
+        x.from_a_class_that_does_not_run
+
+def to_bytes(x): return b"" + bytes(x)
+def same(x): return x
+
+def rebound(x):
+    x.before
+    x = to_bytes(x)
+    x.after
+
+def rebound_to_itself(x):
+    x = same(x)
+    x.after
+
+def rebound_sometimes(x):
+    if unknown:
+        x = to_bytes(x)
+    x.after
+
+def rebound_and_captured(x):
+    x = to_bytes(x)
+    (lambda: x.after)()
+
+def attribute_by_getattr(x):
+    function = getattr(x, "function")
+    function(x, *unknown)
+
+def only_for_another_type(x):
+    while isinstance(x, int):
+        x = x.of_an_int
+"""
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("partial", set()),
+        ("rebound", {"before"}),
+        ("rebound_to_itself", {"after"}),
+        ("rebound_sometimes", {"after"}),
+        ("rebound_and_captured", {"after"}),
+        ("attribute_by_getattr", {"function"}),
+        ("only_for_another_type", set()),
+    ],
+)
+def test_the_source_is_read_for_what_can_run(
+    name: str, expected: set[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = _READ_BY_THE_DERIVATION
+    if name == "partial":
+        source += "\nfrom _functools import partial\n"
+    module_name = f"read_by_the_derivation_{name}"
+    (tmp_path / f"{module_name}.py").write_text(source, encoding="utf-8")
+    monkeypatch.syspath_prepend(tmp_path)
+    names, why_any = looked_up_by_source(module_name, name)
+    assert (names, why_any) == (expected, [])
+
+
 def _with_member(member: object) -> typing.Any:
     kind = type("Kind", (), {"member": member})
     if hasattr(member, "__set_name__"):
@@ -374,11 +472,13 @@ def test_abstract_classes_and_protocols_look_for_only_the_names_in_the_table() -
 
 
 _METACLASSES_THAT_ANSWER_ISINSTANCE = {
-    "_py_abc.ABCMeta", "abc.ABCMeta", "builtins.type", "collections.abc._DeprecateByteStringMeta", "types.UnionType", "types.GenericAlias",
+    "ast._ABC", "_py_abc.ABCMeta", "abc.ABCMeta", "builtins.type", "collections.abc._DeprecateByteStringMeta", "types.UnionType", "types.GenericAlias",
     "typing._AnyMeta", "typing._BaseGenericAlias", "typing._CallableGenericAlias", "typing._DeprecatedGenericAlias", "typing._SpecialForm", "typing._GenericAlias", "typing._ProtocolMeta",
     "typing._SpecialGenericAlias", "typing._TypedDictMeta", "typing._UnionGenericAlias", "typing._UnionGenericAliasMeta",
 }  # fmt: skip
-"""ABCMeta asks `__subclasshook__`, _ProtocolMeta looks for the members, and the others look for none."""
+"""ABCMeta asks `__subclasshook__`, _ProtocolMeta looks for the members, and the others look for none.
+
+ast._ABC, which Python has before 3.14, looks for `value` only on an `ast.Constant`."""
 
 
 @pytest.mark.parametrize(
