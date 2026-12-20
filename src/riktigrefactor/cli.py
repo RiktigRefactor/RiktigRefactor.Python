@@ -39,6 +39,7 @@ from riktigrefactor.refactoring_descriptor import (
     parse_range,
 )
 from riktigrefactor.refactorings import REFACTORINGS, REFACTORINGS_BY_NAME
+from riktigrefactor.selection_pattern import locate_by_pattern
 from riktigrefactor.version import VERSION
 from riktigrefactor.workspace import Workspace
 
@@ -87,7 +88,8 @@ def build_argument_parser() -> argparse.ArgumentParser:
         )
         command.add_argument(
             "--selection-pattern",
-            help="a regular expression for the code you mean to change; refuse if the location holds something else",
+            help="a regular expression for the code you mean to change; refuse if the location holds something else."
+            " Without --at, --range, or markers, its one group gives the location",
         )
         command.add_argument(
             "--commit-message",
@@ -108,12 +110,13 @@ def build_argument_parser() -> argparse.ArgumentParser:
         if isinstance(refactoring.location_kind, OverRange):
             command.add_argument(
                 "--range",
-                help=f"{refactoring.location_kind.what_the_range_holds}, LINE:COLUMN-LINE:COLUMN; omit it to use markers in the file",
+                help=f"{refactoring.location_kind.what_the_range_holds}, LINE:COLUMN-LINE:COLUMN;"
+                " omit it to use markers in the file or --selection-pattern",
             )
         else:
             command.add_argument(
                 "--at",
-                help="the cursor, LINE:COLUMN; omit it to use a marker in the file",
+                help="the cursor, LINE:COLUMN; omit it to use a marker in the file or --selection-pattern",
             )
         refactoring.add_command_line_options(command)
 
@@ -181,21 +184,23 @@ def build_argument_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _marked_selection(
+_NO_SINGLE_LOCATION = (
+    "Give --at or --range, mark the selection in exactly one file,"
+    " or give --file and --selection-pattern."
+)
+
+
+def _marked_selections(
     workspace: Workspace, file: str | None
-) -> tuple[Workspace, str, markers.Selection]:
+) -> list[tuple[str, str, markers.Selection]]:
+    """The path, the text without markers, and the selection of each file that has markers."""
     candidates = [workspace.file(file).path] if file else list(workspace.files)
     found = []
     for path in candidates:
         stripped, selection = markers.strip_markers(workspace.files[path].text)
         if selection is not None:
             found.append((path, stripped, selection))
-    if len(found) != 1:
-        raise UsageError(
-            "Give --at or --range, or mark the selection in exactly one file."
-        )
-    path, stripped, selection = found[0]
-    return workspace.with_texts({path: stripped}), path, selection
+    return found
 
 
 def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
@@ -214,16 +219,40 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     else:
         explicit = parse_position(arguments.at) if arguments.at else None
         selection_start = selection_end = explicit
-    if selection_start is None or selection_end is None:
-        workspace, file, selection = _marked_selection(original, arguments.file)
-        selection_start, selection_end = selection.start, selection.end
-    else:
+    if selection_start is not None and selection_end is not None:
         if not arguments.file:
             raise UsageError("--file is required with --at or --range.")
         file = original.file(arguments.file).path
-    location = Location(
-        file, selection_start, selection_end, arguments.selection_pattern
-    )
+        location = Location(
+            file, selection_start, selection_end, arguments.selection_pattern
+        )
+    elif marked := _marked_selections(original, arguments.file):
+        if len(marked) != 1:
+            raise UsageError(_NO_SINGLE_LOCATION)
+        [(file, stripped, selection)] = marked
+        workspace = original.with_texts({file: stripped})
+        location = Location(
+            file, selection.start, selection.end, arguments.selection_pattern
+        )
+    elif arguments.selection_pattern is not None:
+        if not arguments.file:
+            raise UsageError(
+                "--file is required to find the location from --selection-pattern."
+            )
+        file = original.file(arguments.file).path
+        is_range = isinstance(refactoring.location_kind, OverRange)
+        try:
+            location = locate_by_pattern(
+                file, arguments.selection_pattern, is_range, original
+            )
+        except RefusalError as refusal:
+            return (
+                original,
+                original,
+                Refused(original.root_text, (refusal.to_reason(),)),
+            )
+    else:
+        raise UsageError(_NO_SINGLE_LOCATION)
     request = refactoring.request_from_arguments(location, arguments)
     result = refactoring.run(request, workspace)
     if isinstance(result, Success) and (arguments.commit_message or arguments.commit):

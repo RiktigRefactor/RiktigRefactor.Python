@@ -1,0 +1,2 @@
+{"refactoring":"rename","location":{"file":"main.py","selectionPattern":"def f\\((count)\\)"},"options":{"newName":"total"}}
+{"refactoring":"extract-variable","location":{"file":"main.py","selectionPattern":"return (count \\* 2)"},"options":{"newName":"doubled"}}
