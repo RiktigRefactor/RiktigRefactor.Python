@@ -20,6 +20,7 @@ from riktigrefactor.new_local_name import (
 )
 from riktigrefactor.protocol import RefusalError, Result, SplitVariableRequest, Success, returning_refusals
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor, required_name
+from riktigrefactor.rename import end_of_closing_parentheses_and_comments
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import BINDING_ROLES, Occurrence, OccurrenceRole
 from riktigrefactor.verification import verify_edits
@@ -242,11 +243,8 @@ def _check_source_text_is_not_observed(variable: LocalVariableAtCursor, occurren
 
 
 def _is_followed_by_equals(file: SourceFile, value: ast.expr) -> bool:
-    text = file.text
-    position = file.end_offset(value)
-    while position < len(text) and (text[position].isspace() or text[position] == ")"):
-        position += 1
-    return position < len(text) and text[position] == "="
+    position = end_of_closing_parentheses_and_comments(file.text, file.end_offset(value))
+    return file.text.startswith("=", position)
 
 
 DESCRIPTOR = RefactoringDescriptor(

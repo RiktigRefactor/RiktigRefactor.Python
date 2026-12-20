@@ -1425,7 +1425,7 @@ def _edits_for_observable_source_text(
     return edits
 
 
-def _end_of_closing_parentheses_and_comments(text: str, position: int) -> int:
+def end_of_closing_parentheses_and_comments(text: str, position: int) -> int:
     """Where the next token of the field starts: past whitespace, closing parentheses, comments and line continuations,
     all of which may come between a field's expression and its `=`.
     """
@@ -1455,7 +1455,7 @@ def _debug_field_edits(
 ) -> list[TextEdit]:
     text = file.text
     brace = file.start_offset(field_node)
-    position = _end_of_closing_parentheses_and_comments(
+    position = end_of_closing_parentheses_and_comments(
         text, file.end_offset(field_node.value)
     )
     if position >= len(text) or text[position] != "=":
