@@ -1,0 +1,9 @@
+{
+  "refuse": "star-import-may-bind-function-name",
+  "options": {
+    "newName": "doubled"
+  },
+  "spec": [
+    "Python §7.11 The import statement"
+  ]
+}

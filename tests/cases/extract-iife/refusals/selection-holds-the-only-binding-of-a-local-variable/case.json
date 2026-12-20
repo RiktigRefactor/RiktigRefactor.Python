@@ -1,0 +1,9 @@
+{
+  "refuse": "declaration-escapes",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names",
+    "Python §8.3 The for statement"
+  ],
+  "notes": "The for statement makes item local to first_item, so the read before it fails; nothing after the selection reads item, so it is not returned."
+}

@@ -1,0 +1,12 @@
+{
+  "refuse": "star-import-may-bind-function-name",
+  "options": {
+    "newName": "dedent"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.11 The import statement",
+    "Python §5.3 Searching"
+  ],
+  "notes": "Python finds its own textwrap, which has dedent, before src/textwrap.py."
+}

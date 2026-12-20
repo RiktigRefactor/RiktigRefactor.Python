@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "b.T"
+  },
+  "refuse": "member-not-movable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "The string names the global."
+}

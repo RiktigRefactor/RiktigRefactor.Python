@@ -38,15 +38,15 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The selection is not one of those literals (`not-a-literal`).
 - An additional occurrence is not written the same as the selection (`1`, `1.0`, and `True` are equal but not the same), or contains a comment that replacing it would delete.
 - A display is used in any other way, such as returned, assigned, iterated, or changed (`mutable-literal-may-escape`).
-- An occurrence is somewhere a name would behave differently: a whole expression statement (such as a docstring), an f-string or template string, a match pattern, an annotation, a type alias or type parameter, part of a larger expression made only of literals (such as `(1, 2)` or `-1`, which CPython computes once when it compiles), anything evaluated in a class body (including a method's defaults and decorators), or another file.
+- An occurrence is somewhere a name would behave differently: a whole expression statement (such as a docstring), an f-string or template string, a match pattern, an annotation, a type alias or type parameter, part of a larger expression that CPython computes once when it compiles (such as `(1, 2)`, `-1`, or `'ab' * 2 + 'c'`), anything evaluated in a class body (including a method's defaults and decorators), or another file.
 - The name is not an identifier, is a keyword, is not NFKC-normalized, or starts with two underscores.
-- The name is a builtin, a submodule, or already used in the file or as an attribute of the module anywhere in the workspace.
+- The name is a builtin, a submodule (or any entry of the package's directory with the name, or any name where the workspace mentions `__path__`), or already used in the file or as an attribute of the module anywhere in the workspace, or unittest or pytest looks it up in a module (such as `pytestmark` or `load_tests`).
 - Code may list or use the module's names by spelling: `globals()`, `dir()`, `vars()`, `eval`, `exec`, `getattr` and its relatives with the name, `from module import *`, or frames.
 
 ## Command
 
 ```shell
-riktig-py extract-constant --workspace . --file src/tennis.py --range 12:20-12:67 --selection-pattern '\{0: "Love".*\}' --name POINT_NAMES --also 30:12-30:59
+riktig-py extract-constant --experimental --workspace . --file src/tennis.py --range 12:20-12:67 --selection-pattern '\{0: "Love".*\}' --name POINT_NAMES --also 30:12-30:59
 ```
 
 In a protocol request, the refactoring is `extract-constant`, the location is a range, and the options are `name` (required) and `additionalOccurrences`.

@@ -1,0 +1,6 @@
+[project]
+name = "x"
+version = "1"
+
+[project.gui-scripts]
+xgui = "pkg.cli:main"

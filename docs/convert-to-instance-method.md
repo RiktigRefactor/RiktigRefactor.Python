@@ -64,5 +64,5 @@ A recursive function, whose own calls pass its receiver parameter rather than `s
 ## Command
 
 ```shell
-riktig-py convert-to-instance-method --workspace . --file src/tennis.py --at 1:5 --selection-pattern 'def (tie_score)' --receiver game
+riktig-py convert-to-instance-method --experimental --workspace . --file src/tennis.py --at 1:5 --selection-pattern 'def (tie_score)' --receiver game
 ```

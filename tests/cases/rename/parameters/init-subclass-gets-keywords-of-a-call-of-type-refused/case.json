@@ -1,0 +1,10 @@
+{
+  "refuse": "parameter-keyword-use-possible",
+  "spec": [
+    "Python §3.3.3.2 Customizing class creation"
+  ],
+  "options": {
+    "newName": "mode"
+  },
+  "notes": "type passes its keywords to __init_subclass__ of the base."
+}

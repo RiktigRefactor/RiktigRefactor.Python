@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "test_helper"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python feature: pytest test discovery"
+  ],
+  "notes": "pytest collects any file that its command line names, also where no file of the workspace mentions pytest.",
+  "naiveShouldFail": true
+}

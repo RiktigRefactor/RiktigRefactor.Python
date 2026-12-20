@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "run_helper"
+  },
+  "spec": [
+    "Python §5 The import system"
+  ],
+  "notes": "The entry point names pkg.cli:main, not helper."
+}

@@ -5,25 +5,29 @@ its module's `DESCRIPTOR` and an entry here.
 """
 
 from riktigrefactor import (
-    rename,
-    move_to_module_level,
-    inline_variable,
     convert_to_instance_method,
-    remove_dead_assignment,
-    return_from_each_branch,
-    replace_parameter_with_value,
-    unroll_loop,
-    simplify_constant_condition,
-    remove_unused_import,
-    introduce_guard_clause,
-    replace_duplicate_function,
-    move_to_module,
-    extract_object_from_arguments,
-    inline_function,
-    extract_iife,
-    extract_generator,
     extract_constant,
+    extract_generator,
+    extract_iife,
+    extract_method,
+    extract_object_from_arguments,
     extract_variable,
+    inline_function,
+    inline_variable,
+    introduce_guard_clause,
+    make_method_static,
+    move_static_member,
+    move_to_module,
+    move_to_module_level,
+    remove_dead_assignment,
+    remove_unused_import,
+    rename,
+    replace_duplicate_function,
+    replace_parameter_with_value,
+    return_from_each_branch,
+    simplify_constant_condition,
+    split_variable,
+    unroll_loop,
 )
 from riktigrefactor.refactoring_descriptor import RefactoringDescriptor
 
@@ -31,6 +35,7 @@ REFACTORINGS: tuple[RefactoringDescriptor, ...] = (
     rename.DESCRIPTOR,
     move_to_module_level.DESCRIPTOR,
     inline_variable.DESCRIPTOR,
+    split_variable.DESCRIPTOR,
     convert_to_instance_method.DESCRIPTOR,
     remove_dead_assignment.DESCRIPTOR,
     return_from_each_branch.DESCRIPTOR,
@@ -44,9 +49,14 @@ REFACTORINGS: tuple[RefactoringDescriptor, ...] = (
     extract_object_from_arguments.DESCRIPTOR,
     inline_function.DESCRIPTOR,
     extract_iife.DESCRIPTOR,
+    extract_method.DESCRIPTOR,
     extract_generator.DESCRIPTOR,
     extract_constant.DESCRIPTOR,
     extract_variable.DESCRIPTOR,
+    make_method_static.DESCRIPTOR,
+    move_static_member.DESCRIPTOR,
 )
 
-REFACTORINGS_BY_NAME: dict[str, RefactoringDescriptor] = {refactoring.name: refactoring for refactoring in REFACTORINGS}
+REFACTORINGS_BY_NAME: dict[str, RefactoringDescriptor] = {
+    refactoring.name: refactoring for refactoring in REFACTORINGS
+}

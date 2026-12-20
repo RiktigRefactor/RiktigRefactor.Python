@@ -32,5 +32,5 @@ An object that the variable held before can now be released later.
 ## Command
 
 ```shell
-riktig-py remove-dead-assignment --workspace . --file src/tennis.py --at 12:5
+riktig-py remove-dead-assignment --experimental --workspace . --file src/tennis.py --at 12:5
 ```

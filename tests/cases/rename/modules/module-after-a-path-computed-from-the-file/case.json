@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "g"
+  },
+  "spec": [
+    "Python §5.3 Searching"
+  ],
+  "notes": "The inserted directory is the workspace root, where no other file has the module name."
+}

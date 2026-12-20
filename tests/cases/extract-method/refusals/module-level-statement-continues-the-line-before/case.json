@@ -1,0 +1,10 @@
+{
+  "refuse": "invalid-selection",
+  "options": {
+    "newName": "doubled"
+  },
+  "spec": [
+    "Python §2.1.5 Explicit line joining",
+    "Python §7 Simple statements"
+  ]
+}

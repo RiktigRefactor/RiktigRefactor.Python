@@ -1,0 +1,12 @@
+{
+  "refuse": "dynamic-access-possible",
+  "options": {
+    "target": "Pricing"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §6.3.1 Attribute references",
+    "Python §3.3.2 Customizing attribute access"
+  ]
+}

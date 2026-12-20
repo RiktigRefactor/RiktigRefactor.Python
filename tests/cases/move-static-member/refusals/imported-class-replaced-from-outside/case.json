@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "b.T"
+  },
+  "refuse": "class-not-closed",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "S in user.py is another object when f runs."
+}

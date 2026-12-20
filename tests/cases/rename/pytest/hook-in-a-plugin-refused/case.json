@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "configure"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python feature: pytest hooks"
+  ],
+  "notes": "pytest calls the hooks of a plugin by their names; without the hook, the marker is unknown.",
+  "naiveShouldFail": true
+}

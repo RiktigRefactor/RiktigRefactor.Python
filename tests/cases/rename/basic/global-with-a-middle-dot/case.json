@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "tally·all"
+  },
+  "spec": [
+    "Python §2.3 Identifiers and keywords",
+    "Python §7.12 The global statement"
+  ],
+  "notes": "U+00B7 continues a name, in the global statement and in an attribute read by another module."
+}

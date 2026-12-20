@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "b.T"
+  },
+  "refuse": "member-not-movable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "The global that main.py gives the target module hides the builtin there only."
+}

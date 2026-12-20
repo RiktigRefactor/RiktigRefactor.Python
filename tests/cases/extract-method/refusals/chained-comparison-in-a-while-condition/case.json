@@ -1,0 +1,12 @@
+{
+  "refuse": "truth-test-count-changes",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.10 Comparisons",
+    "Python §8.2 The while statement",
+    "Python §3.3.1 Basic customization"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "doubled"
+  },
+  "spec": [
+    "Python §3.2 The standard type hierarchy",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "Documents a limitation (docs/limitations.md#extract-method): code that reaches the code object of a function is not refused. A function made from the code object of price, with globals that lack doubled, would fail where it calls doubled. The program does not call it."
+}

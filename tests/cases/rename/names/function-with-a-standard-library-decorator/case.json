@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "total"
+  },
+  "spec": [
+    "Python feature: pytest fixtures"
+  ],
+  "notes": "A decorator from the standard library is not a fixture."
+}

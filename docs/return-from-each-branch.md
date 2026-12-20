@@ -49,5 +49,5 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 ## Command
 
 ```shell
-riktig-py return-from-each-branch --workspace . --file src/tennis.py --at 12:12 --selection-pattern 'return (result)'
+riktig-py return-from-each-branch --experimental --workspace . --file src/tennis.py --at 12:12 --selection-pattern 'return (result)'
 ```

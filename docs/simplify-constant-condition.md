@@ -65,5 +65,5 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 ## Command
 
 ```shell
-riktig-py simplify-constant-condition --workspace . --file src/tennis.py --at 25:5 --selection-pattern '(if) 1 == 1'
+riktig-py simplify-constant-condition --experimental --workspace . --file src/tennis.py --at 25:5 --selection-pattern '(if) 1 == 1'
 ```

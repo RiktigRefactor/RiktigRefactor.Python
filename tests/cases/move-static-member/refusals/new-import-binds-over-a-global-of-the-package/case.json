@@ -1,0 +1,9 @@
+{
+  "options": {
+    "target": "shop.pricing.Pricing"
+  },
+  "refuse": "member-name-taken",
+  "spec": [
+    "Python §5.4.2 Submodules"
+  ]
+}

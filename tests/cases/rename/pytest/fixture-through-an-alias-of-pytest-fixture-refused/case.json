@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "database"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python feature: pytest fixtures"
+  ],
+  "notes": "fx is pytest.fixture, so db is a fixture that tests ask for by name."}

@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "check_one"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python feature: pytest test discovery"
+  ],
+  "notes": "pytest collects functions whose names start with test.",
+  "naiveShouldFail": true
+}

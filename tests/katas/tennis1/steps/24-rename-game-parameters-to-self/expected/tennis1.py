@@ -12,6 +12,35 @@ TIE_SCORES = {
 }
 
 
+def endgame_score(score_difference):
+    if score_difference == 1:
+        return "Advantage player1"
+    elif score_difference == -1:
+        return "Advantage player2"
+    elif score_difference >= 2:
+        return "Win for player1"
+    else:
+        return "Win for player2"
+
+
+def running_score(points, game, _result):
+    player_number = 1
+    if player_number == 1:
+        points = game.player1_points
+    else:
+        _result += "-"
+        points = game.player2_points
+    _result += POINT_NAMES[points]
+    player_number = 2
+    if player_number == 1:
+        points = game.player1_points
+    else:
+        _result += "-"
+        points = game.player2_points
+    _result += POINT_NAMES[points]
+    return points, _result
+
+
 class TennisGame1:
     def __init__(self, player1_name, player2_name):
         self.player1_name = player1_name
@@ -26,42 +55,17 @@ class TennisGame1:
             self.player2_points += 1
 
     def score(self):
+        result = ""
+        points = 0
         if self.player1_points == self.player2_points:
-            return self.tie_score()
+            result = self.tie_score()
         elif self.player1_points >= 4 or self.player2_points >= 4:
-            return self.endgame_score()
+            score_difference = self.player1_points - self.player2_points
+            result = endgame_score(score_difference)
         else:
-            return self.running_score()
+            points, result = running_score(points, self, result)
+        return result
 
     def tie_score(self):
         _result = TIE_SCORES.get(self.player1_points, "Deuce")
-        return _result
-
-    def endgame_score(self):
-        score_difference = self.player1_points - self.player2_points
-        if score_difference == 1:
-            return "Advantage player1"
-        elif score_difference == -1:
-            return "Advantage player2"
-        elif score_difference >= 2:
-            return "Win for player1"
-        else:
-            return "Win for player2"
-
-    def running_score(self):
-        _result = ""
-        player_number = 1
-        if player_number == 1:
-            points = self.player1_points
-        else:
-            _result += "-"
-            points = self.player2_points
-        _result += POINT_NAMES[points]
-        player_number = 2
-        if player_number == 1:
-            points = self.player1_points
-        else:
-            _result += "-"
-            points = self.player2_points
-        _result += POINT_NAMES[points]
         return _result

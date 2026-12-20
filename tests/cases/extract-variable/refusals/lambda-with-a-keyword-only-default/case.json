@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "get_age"
+  },
+  "refuse": "expression-not-extractable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python \u00a76.14 Lambdas",
+    "Python \u00a78.7 Function definitions"
+  ],
+  "notes": "The default is evaluated when the lambda is created."
+}

@@ -1,0 +1,11 @@
+{
+  "refuse": "possibly-unbound-variable",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.4.2 except* clause",
+    "Python §4.2.2 Resolution of names"
+  ]
+}

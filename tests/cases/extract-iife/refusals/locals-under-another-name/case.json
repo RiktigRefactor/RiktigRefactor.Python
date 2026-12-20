@@ -1,0 +1,7 @@
+{
+  "refuse": "dynamic-scope-access",
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "naiveShouldFail": true
+}

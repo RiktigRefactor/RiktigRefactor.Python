@@ -1,0 +1,8 @@
+{
+  "refuse": "dynamic-class-namespace",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.2.10 Custom classes"
+  ],
+  "notes": "Python 3.13 and later set the name in the class body."
+}

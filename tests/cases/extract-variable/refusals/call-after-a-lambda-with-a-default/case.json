@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "age"
+  },
+  "refuse": "evaluation-order-changes",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python \u00a76.14 Lambdas",
+    "Python \u00a76.16 Evaluation order"
+  ]
+}

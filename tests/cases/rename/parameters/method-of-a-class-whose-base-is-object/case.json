@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "size"
+  },
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "A class whose only base is object is the same class as one with no base: its __init__ is called by the calls of the class, all of them in the workspace."
+}

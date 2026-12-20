@@ -1,0 +1,11 @@
+{
+  "refuse": "docstring-in-selection",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §3.2.8 Callable types"
+  ]
+}

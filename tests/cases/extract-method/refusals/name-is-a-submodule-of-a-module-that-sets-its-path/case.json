@@ -1,0 +1,12 @@
+{
+  "refuse": "function-name-taken",
+  "options": {
+    "newName": "rates"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §5.4.2 Submodules",
+    "Python §5.2 Packages"
+  ],
+  "notes": "A module that sets __path__ is a package, so catalog.rates is extensions/rates.py, whose import binds the attribute rates of catalog over the new function."
+}

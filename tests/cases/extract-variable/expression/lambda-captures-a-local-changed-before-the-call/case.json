@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "get_total"
+  },
+  "spec": [
+    "Python \u00a76.14 Lambdas",
+    "Python \u00a74.2.2 Resolution of names"
+  ],
+  "notes": "The lambda reads the captured variable when it is called, not when it is created."
+}

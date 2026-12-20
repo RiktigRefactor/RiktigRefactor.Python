@@ -1,0 +1,9 @@
+{
+  "options": {
+    "target": "Target"
+  },
+  "refuse": "member-not-movable",
+  "spec": [
+    "Python §6.2.4 Displays for lists, sets and dictionaries"
+  ]
+}

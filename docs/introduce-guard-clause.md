@@ -67,5 +67,5 @@ No form applies, a condition that must be negated has a comment inside it, code 
 ## Command
 
 ```shell
-riktig-py introduce-guard-clause --workspace . --file src/order.py --at 12:5
+riktig-py introduce-guard-clause --experimental --workspace . --file src/order.py --at 12:5
 ```

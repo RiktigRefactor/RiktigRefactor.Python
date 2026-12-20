@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "extracted"
+  },
+  "spec": [
+    "Python §6.16 Evaluation order",
+    "Python §6.3.3 Calls"
+  ]
+}

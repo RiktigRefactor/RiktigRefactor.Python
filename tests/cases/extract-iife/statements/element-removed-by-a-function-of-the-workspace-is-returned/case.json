@@ -1,0 +1,7 @@
+{
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.1 Objects, values and types"
+  ],
+  "notes": "drop clears the list, so only the variable keeps the element."
+}

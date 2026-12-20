@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "verify_total"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python feature: pytest test discovery"
+  ],
+  "notes": "pytest.ini sets python_functions, so any function may be a test.",
+  "naiveShouldFail": true
+}

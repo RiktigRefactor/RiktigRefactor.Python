@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "The global is bound before anything can read it, so no read finds the builtin."
+}

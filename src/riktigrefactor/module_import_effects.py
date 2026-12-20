@@ -4,20 +4,75 @@ import ast
 import importlib
 import sys
 from collections.abc import Iterator
+from pathlib import Path
 from types import ModuleType
 
+from riktigrefactor.source_files import names_the_path_may_be_imported_as, parts_of
 from riktigrefactor.workspace import SourceFile, Workspace
 
 ImportStatement = ast.Import | ast.ImportFrom
 
 STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS = frozenset(
-    """
-    abc argparse ast bisect collections collections.abc contextlib copy dataclasses datetime decimal enum fractions
-    functools heapq importlib importlib.resources io itertools json keyword math operator os os.path pathlib random re
-    shutil statistics string subprocess symtable sys textwrap time tokenize types typing warnings
-    """.split()
+    [
+        "abc",
+        "argparse",
+        "ast",
+        "bisect",
+        "collections",
+        "collections.abc",
+        "contextlib",
+        "copy",
+        "dataclasses",
+        "datetime",
+        "decimal",
+        "enum",
+        "fractions",
+        "functools",
+        "heapq",
+        "importlib",
+        "importlib.resources",
+        "io",
+        "itertools",
+        "json",
+        "keyword",
+        "math",
+        "operator",
+        "os",
+        "os.path",
+        "pathlib",
+        "random",
+        "re",
+        "shutil",
+        "statistics",
+        "string",
+        "subprocess",
+        "symtable",
+        "sys",
+        "textwrap",
+        "time",
+        "tokenize",
+        "types",
+        "typing",
+        "warnings",
+    ]
 )
-PLATFORM_DEPENDENT_MODULES = frozenset({"os", "os.path", "sys", "time", "subprocess", "shutil", "signal"})
+PLATFORM_DEPENDENT_MODULES = frozenset(
+    {"os", "os.path", "sys", "time", "subprocess", "shutil", "signal"}
+)
+
+
+_NAMES_THAT_MAKE_IMPORTS_LAZY = {
+    "__lazy_modules__",
+    "set_lazy_imports",
+    "set_lazy_imports_filter",
+}
+_FUNCTIONS_READING_AN_ATTRIBUTE_BY_NAME = {
+    "attrgetter",
+    "delattr",
+    "getattr",
+    "hasattr",
+    "setattr",
+}
 
 
 def module_imported_from(file: SourceFile, statement: ast.ImportFrom) -> str:
@@ -31,21 +86,30 @@ def module_imported_from(file: SourceFile, statement: ast.ImportFrom) -> str:
 
 def is_standard_module_without_effects(workspace: Workspace, module: str) -> bool:
     top = module.partition(".")[0]
-    is_shadowed = any(
-        path == f"{top}.py" or path.endswith(f"/{top}.py") or path.endswith(f"{top}/__init__.py") for path in workspace.files
+    is_shadowed = any(parts_of(path)[-1:] == (top,) for path in workspace.files)
+    return (
+        module in STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS
+        and top in sys.stdlib_module_names
+        and not is_shadowed
     )
-    return module in STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS and top in sys.stdlib_module_names and not is_shadowed
 
 
 def is_always_defined_by(module_file: SourceFile, name: str) -> bool:
     """True when a statement directly in the module binds the name, and nothing deletes it."""
-    if any(isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, ast.Del) for node in ast.walk(module_file.tree)):
+    if any(
+        isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, ast.Del)
+        for node in ast.walk(module_file.tree)
+    ):
         return False
     for statement in module_file.tree.body:
-        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and statement.name == name:
+        if (
+            isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            and statement.name == name
+        ):
             return True
         if isinstance(statement, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == name for target in statement.targets
+            isinstance(target, ast.Name) and target.id == name
+            for target in statement.targets
         ):
             return True
         if isinstance(statement, (ast.Import, ast.ImportFrom)) and any(
@@ -67,7 +131,9 @@ def standard_member_import_problem(module: str, name: str) -> str | None:
     return None
 
 
-def why_first_import_may_have_effects(workspace: Workspace, module_name: str, importing_file: SourceFile) -> str | None:
+def why_first_import_may_have_effects(
+    workspace: Workspace, module_name: str, importing_file: SourceFile
+) -> str | None:
     """Why running a workspace module, and the packages that hold it, for the first time might do something observable.
 
     None when each of their statements only defines functions and classes, binds constants, or imports modules that
@@ -75,13 +141,18 @@ def why_first_import_may_have_effects(workspace: Workspace, module_name: str, im
     Loading the module also adds it to `sys.modules` and sets it as an attribute of its package; the caller checks
     that nothing relies on those.
     """
-    return _FirstImportAnalysis(workspace, importing_file).why_module_and_packages(module_name)
+    return _FirstImportAnalysis(workspace, importing_file).why_module_and_packages(
+        module_name
+    )
 
 
-def why_import_may_have_effects(workspace: Workspace, importing_file: SourceFile, statement: ImportStatement) -> str | None:
+def why_import_may_have_effects(
+    workspace: Workspace, importing_file: SourceFile, statement: ImportStatement
+) -> str | None:
     """Why running the import statement in the file might do something observable, if it is the first import of its
     modules; None when they are standard modules without import effects, or workspace modules that
-    why_first_import_may_have_effects accepts. The caller checks that nothing reads `sys.modules`."""
+    why_first_import_may_have_effects accepts. The caller checks that nothing reads `sys.modules`.
+    """
     analysis = _FirstImportAnalysis(workspace, importing_file)
     if isinstance(statement, ast.Import):
         return analysis._why_import(importing_file, statement, _ModuleNames())
@@ -89,9 +160,25 @@ def why_import_may_have_effects(workspace: Workspace, importing_file: SourceFile
 
 
 _INERT_BUILTIN_TYPES = frozenset(
-    {"bool", "bytes", "complex", "dict", "float", "frozenset", "int", "list", "object", "set", "str", "tuple", "type"}
+    {
+        "bool",
+        "bytes",
+        "complex",
+        "dict",
+        "float",
+        "frozenset",
+        "int",
+        "list",
+        "object",
+        "set",
+        "str",
+        "tuple",
+        "type",
+    }
 )
-_BUILTIN_GENERIC_TYPES = frozenset({"dict", "frozenset", "list", "set", "tuple", "type"})
+_BUILTIN_GENERIC_TYPES = frozenset(
+    {"dict", "frozenset", "list", "set", "tuple", "type"}
+)
 
 
 class _ModuleNames:
@@ -135,7 +222,11 @@ class _FirstImportAnalysis:
         file = self.workspace.modules[name]
         if name in self.in_progress or file.path == self.importing_file.path:
             return f"{name} imports itself through other modules, so a name it imports may not be defined yet"
-        candidates = [other.path for other in self.workspace.files.values() if name in names_the_file_may_be_imported_as(other)]
+        candidates = [
+            other.path
+            for other in self.workspace.files.values()
+            if name in names_the_file_may_be_imported_as(other)
+        ]
         if len(candidates) > 1:
             return f"{name} may be any of {', '.join(candidates)}, depending on the import roots"
         self.in_progress.add(name)
@@ -144,7 +235,9 @@ class _FirstImportAnalysis:
         self.finished[name] = reason
         return reason
 
-    def _why_statements(self, file: SourceFile, statements: list[ast.stmt], names: _ModuleNames) -> str | None:
+    def _why_statements(
+        self, file: SourceFile, statements: list[ast.stmt], names: _ModuleNames
+    ) -> str | None:
         has_lazy_annotations = any(
             isinstance(statement, ast.ImportFrom)
             and statement.module == "__future__"
@@ -158,7 +251,11 @@ class _FirstImportAnalysis:
         return None
 
     def _why_statement(
-        self, file: SourceFile, statement: ast.stmt, names: _ModuleNames, has_lazy_annotations: bool
+        self,
+        file: SourceFile,
+        statement: ast.stmt,
+        names: _ModuleNames,
+        has_lazy_annotations: bool,
     ) -> str | None:
         if isinstance(statement, ast.Pass) or _is_string_statement(statement):
             return None
@@ -187,7 +284,9 @@ class _FirstImportAnalysis:
             return self._why_statements(file, statement.orelse, names)
         return "this statement may do something"
 
-    def _why_import(self, file: SourceFile, statement: ast.Import, names: _ModuleNames) -> str | None:
+    def _why_import(
+        self, file: SourceFile, statement: ast.Import, names: _ModuleNames
+    ) -> str | None:
         for alias in statement.names:
             if "." in alias.name:
                 return f"importing {alias.name} sets a submodule as an attribute, which other code may rely on"
@@ -203,14 +302,18 @@ class _FirstImportAnalysis:
                 names.type_checking_names.add("typing")
         return None
 
-    def _why_import_from(self, file: SourceFile, statement: ast.ImportFrom, names: _ModuleNames) -> str | None:
+    def _why_import_from(
+        self, file: SourceFile, statement: ast.ImportFrom, names: _ModuleNames
+    ) -> str | None:
         module = module_imported_from(file, statement)
         if module == "__future__":
             return None
         for alias in statement.names:
             if alias.name == "*":
                 return f"`from {module} import *` may bind names that cannot be known"
-        if "." in module and _attribute_is_read_anywhere(self.workspace, module.rpartition(".")[2]):
+        if "." in module and _attribute_is_read_anywhere(
+            self.workspace, module.rpartition(".")[2]
+        ):
             return f"importing {module} sets it as an attribute of its package, which other code may rely on"
         if is_standard_module_without_effects(self.workspace, module):
             for alias in statement.names:
@@ -246,39 +349,67 @@ def _is_string_statement(statement: ast.stmt) -> bool:
 
 def _defines(class_definition: ast.ClassDef, name: str) -> bool:
     return any(
-        isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)) and statement.name == name
+        isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and statement.name == name
         for statement in class_definition.body
     )
 
 
 def _why_function_definition(
-    function: ast.FunctionDef | ast.AsyncFunctionDef, names: _ModuleNames, has_lazy_annotations: bool
+    function: ast.FunctionDef | ast.AsyncFunctionDef,
+    names: _ModuleNames,
+    has_lazy_annotations: bool,
 ) -> str | None:
     if function.decorator_list:
         return f"the decorator of {function.name} runs code"
     arguments = function.args
-    defaults = [*arguments.defaults, *(default for default in arguments.kw_defaults if default is not None)]
+    defaults = [
+        *arguments.defaults,
+        *(default for default in arguments.kw_defaults if default is not None),
+    ]
     if not all(_is_inert_value(default, names) for default in defaults):
         return f"a default of {function.name} may run code"
     annotations = [
         argument.annotation
-        for argument in [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, arguments.vararg, arguments.kwarg]
+        for argument in [
+            *arguments.posonlyargs,
+            *arguments.args,
+            *arguments.kwonlyargs,
+            arguments.vararg,
+            arguments.kwarg,
+        ]
         if argument is not None and argument.annotation is not None
     ]
     if function.returns is not None:
         annotations.append(function.returns)
-    if not has_lazy_annotations and not all(_is_inert_annotation(annotation, names) for annotation in annotations):
+    if not has_lazy_annotations and not all(
+        _is_inert_annotation(annotation, names) for annotation in annotations
+    ):
         return f"an annotation of {function.name} may run code or raise"
     return None
 
 
-def _why_class_definition(class_definition: ast.ClassDef, names: _ModuleNames, has_lazy_annotations: bool) -> str | None:
-    if class_definition.decorator_list or class_definition.keywords or class_definition.type_params:
+def _why_class_definition(
+    class_definition: ast.ClassDef, names: _ModuleNames, has_lazy_annotations: bool
+) -> str | None:
+    if (
+        class_definition.decorator_list
+        or class_definition.keywords
+        or class_definition.type_params
+    ):
         return f"the decorator, keyword, or type parameter of {class_definition.name} may run code"
     for base in class_definition.bases:
-        is_object = isinstance(base, ast.Name) and base.id == "object" and "object" not in names.bound
-        if not (is_object or (isinstance(base, ast.Name) and base.id in names.plain_classes)):
-            return f"a base of {class_definition.name} may run code when it is subclassed"
+        is_object = (
+            isinstance(base, ast.Name)
+            and base.id == "object"
+            and "object" not in names.bound
+        )
+        if not (
+            is_object or (isinstance(base, ast.Name) and base.id in names.plain_classes)
+        ):
+            return (
+                f"a base of {class_definition.name} may run code when it is subclassed"
+            )
     class_names = _ModuleNames()
     class_names.bound = set(names.bound)
     class_names.plain_classes = set(names.plain_classes)
@@ -286,14 +417,18 @@ def _why_class_definition(class_definition: ast.ClassDef, names: _ModuleNames, h
         if isinstance(statement, ast.Pass) or _is_string_statement(statement):
             continue
         if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            reason = _why_function_definition(statement, class_names, has_lazy_annotations)
+            reason = _why_function_definition(
+                statement, class_names, has_lazy_annotations
+            )
             class_names.bind(statement.name)
         elif isinstance(statement, (ast.Assign, ast.AnnAssign)):
             reason = _why_assignment(statement, class_names, has_lazy_annotations)
             for target in _assignment_targets(statement):
                 class_names.bind(target)
         else:
-            reason = f"a statement in the body of {class_definition.name} may do something"
+            reason = (
+                f"a statement in the body of {class_definition.name} may do something"
+            )
         if reason is not None:
             return reason
     return None
@@ -307,8 +442,16 @@ def _assignment_targets(statement: ast.Assign | ast.AnnAssign) -> list[str]:
     return [target.id for target in targets if isinstance(target, ast.Name)]
 
 
-def _why_assignment(statement: ast.Assign | ast.AnnAssign, names: _ModuleNames, has_lazy_annotations: bool) -> str | None:
-    targets = [statement.target] if isinstance(statement, ast.AnnAssign) else statement.targets
+def _why_assignment(
+    statement: ast.Assign | ast.AnnAssign,
+    names: _ModuleNames,
+    has_lazy_annotations: bool,
+) -> str | None:
+    targets = (
+        [statement.target]
+        if isinstance(statement, ast.AnnAssign)
+        else statement.targets
+    )
     if not all(isinstance(target, ast.Name) for target in targets):
         return "an assignment to something other than a name may run code"
     if statement.value is not None and not _is_inert_value(statement.value, names):
@@ -324,9 +467,16 @@ def _is_inert_value(node: ast.expr, names: _ModuleNames) -> bool:
     if isinstance(node, ast.Constant):
         return True
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
-        return isinstance(node.operand, ast.Constant) and type(node.operand.value) in (int, float, complex)
+        return isinstance(node.operand, ast.Constant) and type(node.operand.value) in (
+            int,
+            float,
+            complex,
+        )
     if isinstance(node, (ast.Tuple, ast.List)):
-        return all(not isinstance(element, ast.Starred) and _is_inert_value(element, names) for element in node.elts)
+        return all(
+            not isinstance(element, ast.Starred) and _is_inert_value(element, names)
+            for element in node.elts
+        )
     if isinstance(node, ast.Set):
         return all(isinstance(element, ast.Constant) for element in node.elts)
     if isinstance(node, ast.Dict):
@@ -348,10 +498,16 @@ def _is_inert_annotation(node: ast.expr, names: _ModuleNames) -> bool:
             and node.value.id in _BUILTIN_GENERIC_TYPES
             and node.value.id not in names.bound
         )
-        arguments = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
-        return is_builtin_generic and all(_is_inert_annotation(argument, names) for argument in arguments)
+        arguments = (
+            node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+        )
+        return is_builtin_generic and all(
+            _is_inert_annotation(argument, names) for argument in arguments
+        )
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
-        return _is_union_operand(node.left, names) and _is_union_operand(node.right, names)
+        return _is_union_operand(node.left, names) and _is_union_operand(
+            node.right, names
+        )
     return False
 
 
@@ -382,7 +538,11 @@ def type_checking_may_be_set(workspace: Workspace) -> bool:
     """Something in the workspace may assign `typing.TYPE_CHECKING`, as `typing.TYPE_CHECKING = True` or with setattr."""
     for file in workspace.files.values():
         for node in ast.walk(file.tree):
-            if isinstance(node, ast.Attribute) and node.attr == "TYPE_CHECKING" and not isinstance(node.ctx, ast.Load):
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr == "TYPE_CHECKING"
+                and not isinstance(node.ctx, ast.Load)
+            ):
                 return True
             if isinstance(node, ast.Constant) and node.value == "TYPE_CHECKING":
                 return True
@@ -391,9 +551,24 @@ def type_checking_may_be_set(workspace: Workspace) -> bool:
 
 def _attribute_is_read_anywhere(workspace: Workspace, name: str) -> bool:
     return any(
-        isinstance(node, ast.Attribute) and node.attr == name
+        may_read_attribute(node, name)
         for file in workspace.files.values()
         for node in ast.walk(file.tree)
+    )
+
+
+def may_read_attribute(node: ast.AST, name: str) -> bool:
+    """`x.name`, and `hasattr(x, "name")` and the like, also with a name that is computed for what may be a module."""
+    if isinstance(node, ast.Attribute):
+        return node.attr == name
+    if not isinstance(node, ast.Call):
+        return False
+    function = getattr(node.func, "id", getattr(node.func, "attr", None))
+    if function not in _FUNCTIONS_READING_AN_ATTRIBUTE_BY_NAME:
+        return False
+    return any(
+        isinstance(argument, ast.Constant) and argument.value == name
+        for argument in node.args
     )
 
 
@@ -402,36 +577,120 @@ def imports_that_may_reach_by_another_module_name(
 ) -> Iterator[tuple[SourceFile, ImportStatement]]:
     """Each import statement that may reach the file's global `name` through a module name the workspace model does not
     resolve to the file (see names_the_file_may_be_imported_as): importing the name or `*` from it, or importing the
-    module itself when some file reads an attribute spelled `name`."""
+    module itself, or a package that may hold it, when some file reads an attribute spelled `name`.
+    """
     other_names = names_the_file_may_be_imported_as(file) - {file.module_name}
+    other_packages = {
+        module.partition(".")[0] for module in other_names if "." in module
+    } - set(workspace.modules)
     attribute_is_read = _attribute_is_read_anywhere(workspace, name)
     for other in workspace.files.values():
         for node in ast.walk(other.tree):
             if isinstance(node, ast.Import):
-                if attribute_is_read and any(alias.name in other_names for alias in node.names):
+                if attribute_is_read and any(
+                    alias.name in other_names
+                    or alias.name.partition(".")[0] in other_packages
+                    for alias in node.names
+                ):
                     yield other, node
             elif isinstance(node, ast.ImportFrom):
                 module = module_imported_from(other, node)
-                if module in other_names and any(alias.name in (name, "*") for alias in node.names):
+                if (
+                    module in other_names
+                    and any(alias.name in (name, "*") for alias in node.names)
+                ) or (
+                    attribute_is_read
+                    and any(
+                        f"{module}.{alias.name}" in other_names for alias in node.names
+                    )
+                ):
                     yield other, node
-                elif attribute_is_read and any(f"{module}.{alias.name}" in other_names for alias in node.names):
-                    yield other, node
+
+
+class SubmoduleNames:
+    """The names that importing a submodule may bind in a module: all of them when `may_be_any`."""
+
+    def __init__(self, names: set[str], may_be_any: bool) -> None:
+        self.names = frozenset(names)
+        self.may_be_any = may_be_any
+
+    def __contains__(self, name: object) -> bool:
+        return self.may_be_any or name in self.names
+
+
+def names_of_submodules(workspace: Workspace, file: SourceFile) -> SubmoduleNames:
+    """The names that importing a submodule binds in the file's module: the entries of its package's directory, and what
+    the workspace imports from below it, which can be an extension module or a file that `__path__` leads to.
+
+    Any entry `name` or `name.<suffix>` of the directory can be imported as `pkg.name`: a directory of data files or
+    of only `__pycache__` is a namespace package, and a `.pyc` without source or an extension module is a module.
+    Code that changes `__path__`, or sets it to make a plain module a package, can add any directory, so where the
+    workspace mentions `__path__` at all, every name may be one of a submodule.
+    """
+    names = set()
+    if file.is_package_initializer:
+        package = parts_of(file.path)
+        for path in workspace.files:
+            parts = parts_of(path)
+            if len(parts) > len(package) and parts[: len(package)] == package:
+                names.add(parts[len(package)])
+        names |= _names_of_entries(workspace.root.joinpath(*package))
+    prefixes = [f"{name}." for name in names_the_file_may_be_imported_as(file)]
+    for other in workspace.files.values():
+        for node in ast.walk(other.tree):
+            if isinstance(node, ast.Import):
+                imported = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                imported = [module_imported_from(other, node)]
+            else:
+                continue
+            for module in imported:
+                names |= {
+                    module[len(prefix) :].partition(".")[0]
+                    for prefix in prefixes
+                    if module.startswith(prefix)
+                }
+    return SubmoduleNames(names, _workspace_mentions_the_path_of_a_package(workspace))
+
+
+def _names_of_entries(directory: Path) -> set[str]:
+    """What each entry of the directory can be imported as, if anything: the part of its name before the first dot."""
+    if not directory.is_dir():
+        return set()
+    return {entry.name.partition(".")[0] for entry in directory.iterdir()}
+
+
+def _workspace_mentions_the_path_of_a_package(workspace: Workspace) -> bool:
+    cached = workspace.analysis_cache.get("mentions __path__")
+    if cached is None:
+        texts = [file.text for file in workspace.files.values()]
+        cached = any(
+            "__path__" in text for text in texts + list(workspace.scripts.values())
+        )
+        workspace.analysis_cache["mentions __path__"] = cached
+    return cached
+
+
+def workspace_makes_imports_lazy(workspace: Workspace) -> SourceFile | None:
+    """A file that names `__lazy_modules__` or `sys.set_lazy_imports`, which make imports without `lazy` run at the first
+    use of their names.
+    """
+    for file in workspace.files.values():
+        for node in ast.walk(file.tree):
+            values = [
+                value for _, value in ast.iter_fields(node) if isinstance(value, str)
+            ]
+            if not _NAMES_THAT_MAKE_IMPORTS_LAZY.isdisjoint(values):
+                return file
+    return None
 
 
 def names_the_file_may_be_imported_as(file: SourceFile) -> set[str]:
     """Its module name, and each shorter name it has when a directory above it is an import root, as pytest makes
-    the directory of a test file: tests/helpers.py may be imported as `helpers` as well as `tests.helpers`."""
-    return names_the_path_may_be_imported_as(file.path)
-
-
-def names_the_path_may_be_imported_as(path: str) -> set[str]:
-    """See names_the_file_may_be_imported_as."""
-    parts = path[: -len(".py")].split("/")
-    if parts[-1] == "__init__":
-        parts = parts[:-1]
-    names = set()
-    for start in range(len(parts) - 1, -1, -1):
-        if not parts[start].isidentifier():
-            break
-        names.add(".".join(parts[start:]))
+    the directory of a test file: tests/helpers.py may be imported as `helpers` as well as `tests.helpers`; and the
+    names of its paths through links to directories.
+    """
+    names = names_the_path_may_be_imported_as(file.path)
+    for path in file.paths_through_links:
+        names |= names_the_path_may_be_imported_as(path)
     return names

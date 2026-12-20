@@ -1,0 +1,7 @@
+{
+  "refuse": "declaration-escapes",
+  "spec": [
+    "Python §7.2.2 Annotated assignment statements"
+  ],
+  "naiveShouldFail": true
+}

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "target": "src.pkg.target.Target",
+    "allowImportChanges": true
+  },
+  "spec": [
+    "Python §5.2 Packages"
+  ]
+}

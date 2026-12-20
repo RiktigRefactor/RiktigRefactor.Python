@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "length"
+  },
+  "refuse": "module-may-have-another-name",
+  "spec": [
+    "Python §5.5 The Path Based Finder"
+  ]
+}

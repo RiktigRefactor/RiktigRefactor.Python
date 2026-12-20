@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "second"
+  },
+  "refuse": "variable-changed-before-next-assignment",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §7.2.1 Augmented assignment statements"
+  ]
+}

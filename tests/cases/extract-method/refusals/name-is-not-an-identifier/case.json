@@ -1,0 +1,9 @@
+{
+  "refuse": "invalid-function-name",
+  "options": {
+    "newName": "double-it"
+  },
+  "spec": [
+    "Python §2.3 Identifiers and keywords"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "refuse": "possibly-unbound-variable",
+  "spec": [
+    "Python §8.5 The with statement"
+  ],
+  "naiveShouldFail": true
+}

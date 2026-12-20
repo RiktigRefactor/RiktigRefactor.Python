@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "times"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "threading calls the method that it gets, and code outside the workspace may call it by keyword."
+}

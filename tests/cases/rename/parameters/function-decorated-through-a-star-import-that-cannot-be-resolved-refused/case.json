@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "mapping"
+  },
+  "refuse": "parameter-keyword-use-possible",
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §7.11 The import statement"
+  ],
+  "notes": "The package sets names by computed names, so pkg.curry may be something that is not of the workspace."
+}

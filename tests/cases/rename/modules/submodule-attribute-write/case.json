@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "spec": [
+    "Python §5.4.2 Submodules"
+  ],
+  "notes": "A write through the package is a write of the global."
+}

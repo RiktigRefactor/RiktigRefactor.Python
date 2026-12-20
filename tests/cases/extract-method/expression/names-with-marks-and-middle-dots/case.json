@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "twice·of"
+  },
+  "spec": [
+    "Python §2.3 Identifiers and keywords",
+    "Python §6.2.2 Identifiers (Names)"
+  ],
+  "notes": "A combining mark (U+094D, U+0942) and U+00B7 continue a name, and NFKC leaves them as they are."
+}

@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "second"
+  },
+  "refuse": "string-names-symbol",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python feature: f-string = specifier"
+  ]
+}
