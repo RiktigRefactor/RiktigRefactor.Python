@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "y"
+  },
+  "refuse": "not-a-simple-assignment",
+  "spec": [
+    "Python §7.2.1 Augmented assignment statements"
+  ]
+}

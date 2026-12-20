@@ -7,14 +7,17 @@ statement evaluates before it, so the tool refuses unless that cannot be observe
 import argparse
 import ast
 import io
-import keyword
 import tokenize
-import unicodedata
 from dataclasses import dataclass, replace
 
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.local_variables import DYNAMIC_ACCESS_POSSIBLE
+from riktigrefactor.new_local_name import (
+    NewLocalNameCodes,
+    check_name_is_unused_in_function,
+    check_new_local_name,
+)
 from riktigrefactor.protocol import (
     ExtractVariableRequest,
     Location,
@@ -33,7 +36,6 @@ from riktigrefactor.refactoring_descriptor import (
     parse_range,
     required_name,
 )
-from riktigrefactor.rename_codes import RenameRefusalCodes
 from riktigrefactor.selection_pattern import (
     check_location_pattern,
     check_selection_pattern,
@@ -60,8 +62,8 @@ from riktigrefactor.workspace import SourceFile, Workspace
 class ExtractVariableCodes:
     """The refusal codes of Extract Variable (see refusal-codes.md)."""
 
-    INVALID_IDENTIFIER = RenameRefusalCodes.INVALID_IDENTIFIER
-    NAME_ALREADY_USED = "name-already-used"
+    INVALID_IDENTIFIER = NewLocalNameCodes.INVALID_IDENTIFIER
+    NAME_ALREADY_USED = NewLocalNameCodes.NAME_ALREADY_USED
     STATEMENT_NOT_SUPPORTED = "statement-not-supported"
     EXPRESSION_NOT_EXTRACTABLE = "expression-not-extractable"
     EVALUATED_CONDITIONALLY = "evaluated-conditionally"
@@ -117,7 +119,7 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
     check_selection_pattern(request, workspace)
     for location in request.additional_occurrences:
         check_location_pattern(location, workspace)
-    _check_new_name(request.new_name)
+    check_new_local_name(request.new_name)
     selection = _locate_expression(request, workspace)
     file, parents, expression = selection.file, selection.parents, selection.expression
     _check_expression_can_stand_alone(file, expression)
@@ -140,7 +142,7 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
     new_symbol = Symbol(
         SymbolKind.BINDING, file.module_key, function_scope.path, request.new_name
     )
-    _check_name_is_unused(file, function, request.new_name)
+    check_name_is_unused_in_function(file, function, request.new_name)
     for _, description, location in find_dynamic_access(context, [new_symbol]):
         raise RefusalError(
             DYNAMIC_ACCESS_POSSIBLE,
@@ -203,24 +205,6 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
         new_symbol,
     )
     return Success(workspace.root_text, tuple(edits), warnings)
-
-
-def _check_new_name(new_name: str) -> None:
-    if not new_name.isidentifier() or keyword.iskeyword(new_name):
-        raise _refuse(
-            ExtractVariableCodes.INVALID_IDENTIFIER,
-            f"{new_name!r} is not a valid identifier.",
-        )
-    if unicodedata.normalize("NFKC", new_name) != new_name:
-        raise _refuse(
-            ExtractVariableCodes.INVALID_IDENTIFIER,
-            f"{new_name!r} is not NFKC-normalized, so Python would spell it differently.",
-        )
-    if new_name.startswith("__"):
-        raise _refuse(
-            ExtractVariableCodes.INVALID_IDENTIFIER,
-            f"{new_name!r} starts with two underscores, which Python mangles in classes or looks up by spelling.",
-        )
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -706,56 +690,6 @@ def _is_constant_that_python_makes_once(node: ast.AST) -> bool:
     if isinstance(node, ast.Tuple):
         return all(_is_constant_that_python_makes_once(item) for item in node.elts)
     return False
-
-
-# --------------------------------------------------------------------------------------------------------------------
-# The new name
-# --------------------------------------------------------------------------------------------------------------------
-
-
-def _names_bound_or_used_in(node: ast.AST) -> set[str]:
-    names: set[str] = set()
-    for inner in ast.walk(node):
-        if isinstance(inner, ast.Name):
-            names.add(inner.id)
-        elif isinstance(inner, ast.arg):
-            names.add(inner.arg)
-        elif isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            names.add(inner.name)
-        elif isinstance(inner, ast.alias):
-            names.add(inner.asname or inner.name.split(".")[0])
-        elif isinstance(inner, (ast.Global, ast.Nonlocal)):
-            names.update(inner.names)
-        elif (isinstance(inner, ast.ExceptHandler) and inner.name) or (
-            isinstance(inner, (ast.MatchAs, ast.MatchStar)) and inner.name
-        ):
-            names.add(inner.name)
-        elif isinstance(inner, ast.MatchMapping) and inner.rest:
-            names.add(inner.rest)
-        elif hasattr(ast, "TypeVar") and isinstance(
-            inner, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)
-        ):
-            names.add(inner.name)
-    return names
-
-
-def _check_name_is_unused(file: SourceFile, function: ast.AST, new_name: str) -> None:
-    """A new local must not capture, shadow, or merge with any name that the function or code nested in it uses."""
-    names = _names_bound_or_used_in(function)
-    private_names = [
-        name for name in names if name.startswith("__") and not name.endswith("__")
-    ]
-    mangled_form_of_a_private_name = new_name.startswith("_") and any(
-        new_name.endswith(name) for name in private_names
-    )
-    if new_name in names or mangled_form_of_a_private_name:
-        raise _refuse(
-            ExtractVariableCodes.NAME_ALREADY_USED,
-            f"The function already uses the name {new_name}, or a function or class inside it does; a new local "
-            "with that name could change what it refers to. Choose another name.",
-            file,
-            function,
-        )
 
 
 # --------------------------------------------------------------------------------------------------------------------

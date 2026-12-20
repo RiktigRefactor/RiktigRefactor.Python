@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "other"
+  },
+  "refuse": "super-or-class-cell",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §8.8 Class definitions"
+  ],
+  "notes": "super works under another name in a method that uses __class__, and then reads the first parameter too."
+}

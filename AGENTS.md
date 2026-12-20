@@ -48,7 +48,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `truth_tests.py`: where CPython tests a condition such as `a and b` by jumping, so that moving it changes how often an operand is tested for truth.
 - `refactorings.py`: the list of every refactoring, which the command line, batch mode, the tests, and the fuzzer read.
   Each refactoring is in the module of its name, such as `rename.py` or `extract_iife.py`, which ends with its `DESCRIPTOR` (see `refactoring_descriptor.py`).
-  `instance_attributes.py` holds Rename of `self.name`, `local_variables.py` serves Remove dead assignment, `module_import_effects.py` (which modules import without effects) serves Remove unused import, and `closed_classes.py` (classes whose instances the whole workspace shows) serves Convert to instance method.
+  `instance_attributes.py` holds Rename of `self.name`, `local_variables.py` serves Remove dead assignment, `module_import_effects.py` (which modules import without effects) serves Remove unused import, `closed_classes.py` (classes whose instances the whole workspace shows) serves Convert to instance method, and `new_local_name.py` (checks of a new local's name) serves Extract Variable and Split Variable.
 - `batch.py`: batch mode, which runs refactorings together.
 - `cli.py`: the `riktig-py` command; `markers.py`: test selection markers; `diff.py`: unified diffs.
 

@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "on"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §8.1 The if statement"
+  ],
+  "notes": "The next assignment in the block ends the split value, so the read after the if statement keeps the old name."
+}

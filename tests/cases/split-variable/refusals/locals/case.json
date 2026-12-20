@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "second"
+  },
+  "refuse": "dynamic-access-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §4.2.6 Interaction with dynamic features"
+  ]
+}

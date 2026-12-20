@@ -58,6 +58,7 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Move to module level](docs/move-to-module-level.md) | 🟡 |
 | [Remove dead assignment](docs/remove-dead-assignment.md) | 🟡 |
 | [Inline variable](docs/inline-variable.md) | 🟡 |
+| [Split variable](docs/split-variable.md) | 🟡 |
 | [Remove unused import](docs/remove-unused-import.md) | 🟡 |
 | [Introduce guard clause](docs/introduce-guard-clause.md) | 🟡 |
 | [Extract generator](docs/extract-generator.md) | 🟡 |
@@ -142,6 +143,11 @@ See [docs/remove-dead-assignment.md](docs/remove-dead-assignment.md).
 
 Replaces the uses of a variable that is assigned once with its value.
 See [docs/inline-variable.md](docs/inline-variable.md).
+
+### Split Variable
+
+Gives one assignment of a local that is assigned more than once, and the reads that only it reaches, a new name.
+See [docs/split-variable.md](docs/split-variable.md).
 
 ### Return from each branch
 

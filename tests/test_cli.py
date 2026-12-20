@@ -466,6 +466,28 @@ def test_extract_variable_checks_the_pattern_and_applies(tmp_path):
     ).read_text() == "def f(a, b):\n    product = a * b\n    return product + 1\n"
 
 
+def test_split_variable_applies(tmp_path):
+    (tmp_path / "app.py").write_text(
+        "def f():\n    n = 1\n    n = n + 1\n    return n\n",
+        encoding="utf-8",
+        newline="",
+    )
+    arguments = [
+        "split-variable",
+        "--workspace",
+        str(tmp_path),
+        "--file",
+        "app.py",
+        "--at",
+        "3:5",
+    ]
+    arguments += ["--experimental", "--new-name", "m", "--apply"]
+    assert cli.main(arguments) == cli.EXIT_SUCCESS
+    assert (
+        tmp_path / "app.py"
+    ).read_text() == "def f():\n    n = 1\n    m = n + 1\n    return m\n"
+
+
 def make_read_only(path):
     path.chmod(stat.S_IREAD)
     if os.access(path, os.W_OK):

@@ -38,6 +38,7 @@ from naive import (
     naive_replace_duplicate_function,
     naive_replace_parameter_with_value,
     naive_return_from_each_branch,
+    naive_split_variable,
     naive_unroll_loop,
 )
 from program_runner import ProgramOutcome, run_program
@@ -70,6 +71,7 @@ NAIVE_IMPLEMENTATIONS: dict[str, Callable[[Workspace, Any], dict[str, str]]] = {
     "move-to-module-level": naive_move_to_module_level,
     "remove-dead-assignment": naive_remove_dead_assignment,
     "inline-variable": naive_inline_variable,
+    "split-variable": naive_split_variable,
     "return-from-each-branch": naive_return_from_each_branch,
     "replace-parameter-with-value": naive_replace_parameter_with_value,
     "remove-unused-import": naive_remove_unused_import,

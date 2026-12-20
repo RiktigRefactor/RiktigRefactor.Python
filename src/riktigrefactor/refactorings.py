@@ -25,6 +25,7 @@ from riktigrefactor import (
     replace_duplicate_function,
     replace_parameter_with_value,
     return_from_each_branch,
+    split_variable,
     unroll_loop,
 )
 from riktigrefactor.refactoring_descriptor import RefactoringDescriptor
@@ -33,6 +34,7 @@ REFACTORINGS: tuple[RefactoringDescriptor, ...] = (
     rename.DESCRIPTOR,
     move_to_module_level.DESCRIPTOR,
     inline_variable.DESCRIPTOR,
+    split_variable.DESCRIPTOR,
     convert_to_instance_method.DESCRIPTOR,
     remove_dead_assignment.DESCRIPTOR,
     return_from_each_branch.DESCRIPTOR,

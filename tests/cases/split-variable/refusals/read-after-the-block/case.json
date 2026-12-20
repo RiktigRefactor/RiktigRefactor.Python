@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "second"
+  },
+  "refuse": "value-may-reach-other-uses",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §8.1 The if statement"
+  ],
+  "notes": "Without another assignment in the block, the value flows out of it."
+}

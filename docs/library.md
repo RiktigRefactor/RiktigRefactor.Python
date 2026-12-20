@@ -21,6 +21,7 @@ The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAss
 `MakeMethodStaticRequest` takes a cursor and `receiver_name` (optional), for `riktigrefactor.make_method_static.make_method_static`.
 `MoveStaticMemberRequest` takes a cursor, `target` (a class name, or `module.Class`), `allow_import_changes`, `create_target`, and `allow_open_class`, for `riktigrefactor.move_static_member.move_static_member`.
 `ExtractConstantRequest` takes a range, the `name`, and `additional_occurrences`, a tuple of `Location`s.
+`SplitVariableRequest(file, position, new_name)` goes with `riktigrefactor.split_variable.split_variable`.
 `InlineFunctionRequest` takes a cursor, and `inline_all` and `new_local_names`, for `riktigrefactor.inline_function.inline_function`.
 
 The functions run [experimental refactorings](command-line.md#experimental-refactorings) without asking: only the command line and `run_batch` refuse them.
