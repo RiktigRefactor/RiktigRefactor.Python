@@ -292,7 +292,9 @@ def naive_inline_variable(
     return {file.path: "".join(lines)}
 
 
-def naive_split_variable(workspace: Workspace, request: SplitVariableRequest) -> dict[str, str]:
+def naive_split_variable(
+    workspace: Workspace, request: SplitVariableRequest
+) -> dict[str, str]:
     """Renames the assignment's target and every later load of the name in the same function, checking nothing."""
     file = workspace.file(request.file)
     assignment = next(
@@ -327,7 +329,11 @@ def naive_split_variable(workspace: Workspace, request: SplitVariableRequest) ->
     lines = file.text.splitlines(keepends=True)
     for node in sorted(renamed, key=lambda n: (n.lineno, n.col_offset), reverse=True):
         line = lines[node.lineno - 1].encode()
-        lines[node.lineno - 1] = (line[: node.col_offset] + request.new_name.encode() + line[node.end_col_offset :]).decode()
+        lines[node.lineno - 1] = (
+            line[: node.col_offset]
+            + request.new_name.encode()
+            + line[node.end_col_offset :]
+        ).decode()
     return {file.path: "".join(lines)}
 
 
