@@ -20,6 +20,7 @@ from riktigrefactor.new_local_name import (
 )
 from riktigrefactor.protocol import RefusalError, Result, SplitVariableRequest, Success, returning_refusals
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor, required_name
+from riktigrefactor.rename import end_of_closing_parentheses_and_comments
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import BINDING_ROLES, Occurrence, OccurrenceRole
 from riktigrefactor.verification import verify_edits
@@ -112,17 +113,21 @@ def _check_not_in_loop_body(variable: LocalVariableAtCursor, assignment: ast.Ass
 
 
 def _check_super_does_not_read_it(variable: LocalVariableAtCursor, function: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
-    """Zero-argument `super()` reads the current value of the function's first parameter."""
+    """Zero-argument `super()` reads the current value of the function's first parameter.
+
+    So does one in a comprehension, which runs in the function's frame, and `super` under another name, which works only
+    where the function uses the name `__class__`. Nested functions read their own first parameter, but are refused too.
+    """
     arguments = function.args
     first = [*arguments.posonlyargs, *arguments.args][:1]
     if not first or first[0].arg != variable.occurrence.source_name and first[0].arg != variable.symbol.name:
         return
-    for occurrence in variable.context.bindings.occurrences_in_file(variable.file.path):
-        if occurrence.scope is variable.occurrence.scope and occurrence.source_name == "super":
+    for node in ast.walk(function):
+        if isinstance(node, ast.Name) and node.id in ("super", "__class__"):
             raise RefusalError(
                 SplitVariableCodes.SUPER_OR_CLASS_CELL,
                 "The variable is the function's first parameter, which zero-argument super() reads.",
-                variable.file.location_of_offsets(occurrence.start_offset, occurrence.end_offset),
+                variable.file.location_of_node(node),
             )
 
 
@@ -238,11 +243,8 @@ def _check_source_text_is_not_observed(variable: LocalVariableAtCursor, occurren
 
 
 def _is_followed_by_equals(file: SourceFile, value: ast.expr) -> bool:
-    text = file.text
-    position = file.end_offset(value)
-    while position < len(text) and (text[position].isspace() or text[position] == ")"):
-        position += 1
-    return position < len(text) and text[position] == "="
+    position = end_of_closing_parentheses_and_comments(file.text, file.end_offset(value))
+    return file.text.startswith("=", position)
 
 
 DESCRIPTOR = RefactoringDescriptor(

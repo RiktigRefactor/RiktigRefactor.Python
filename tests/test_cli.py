@@ -469,7 +469,8 @@ def test_extract_variable_checks_the_pattern_and_applies(tmp_path):
 def test_split_variable_applies(tmp_path):
     (tmp_path / "app.py").write_text("def f():\n    n = 1\n    n = n + 1\n    return n\n", encoding="utf-8", newline="")
     arguments = ["split-variable", "--workspace", str(tmp_path), "--file", "app.py", "--at", "3:5"]
-    assert cli.main([*arguments, "--new-name", "m", "--apply"]) == cli.EXIT_SUCCESS
+    arguments += ["--experimental", "--new-name", "m", "--apply"]
+    assert cli.main(arguments) == cli.EXIT_SUCCESS
     assert (tmp_path / "app.py").read_text() == "def f():\n    n = 1\n    m = n + 1\n    return m\n"
 
 

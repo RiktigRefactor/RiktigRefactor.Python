@@ -183,6 +183,9 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     "rename": _qualified_rename,
     "move-to-module-level": lambda n: f"move `{n.symbol()}` to module level",
     "inline-variable": lambda n: f"inline variable `{n.symbol()}`",
+    "split-variable": lambda n: (
+        f"split variable `{n.request.new_name}` from `{n.symbol()}`"
+    ),
     "convert-to-instance-method": lambda n: (
         f"make instance `{n.symbol()}` on `{n.request.receiver}`"
     ),

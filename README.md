@@ -59,6 +59,7 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Move to module level](docs/move-to-module-level.md) | 🟡 |
 | [Remove dead assignment](docs/remove-dead-assignment.md) | 🟡 |
 | [Inline variable](docs/inline-variable.md) | 🟡 |
+| [Split variable](docs/split-variable.md) | 🟡 |
 | [Remove unused import](docs/remove-unused-import.md) | 🟡 |
 | [Introduce guard clause](docs/introduce-guard-clause.md) | 🟡 |
 | [Extract generator](docs/extract-generator.md) | 🟡 |

@@ -82,6 +82,7 @@ def test_a_good_workspace_in_a_git_repository(tmp_path, project):
       rename
       move-to-module-level [experimental]
       inline-variable [experimental]
+      split-variable [experimental]
       convert-to-instance-method [experimental]
       remove-dead-assignment [experimental]
       return-from-each-branch [experimental]
