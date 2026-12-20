@@ -18,8 +18,18 @@ from riktigrefactor.new_local_name import (
     check_name_is_unused_in_function,
     check_new_local_name,
 )
-from riktigrefactor.protocol import RefusalError, Result, SplitVariableRequest, Success, returning_refusals
-from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor, required_name
+from riktigrefactor.protocol import (
+    RefusalError,
+    Result,
+    SplitVariableRequest,
+    Success,
+    returning_refusals,
+)
+from riktigrefactor.refactoring_descriptor import (
+    AtCursor,
+    RefactoringDescriptor,
+    required_name,
+)
 from riktigrefactor.rename import end_of_closing_parentheses_and_comments
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import BINDING_ROLES, Occurrence, OccurrenceRole
@@ -45,9 +55,13 @@ class SplitVariableCodes:
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _LOOP_NODES = (ast.For, ast.AsyncFor, ast.While)
 _EXCEPTION_CATCHING_NODES = tuple(
-    getattr(ast, name) for name in ("Try", "TryStar", "With", "AsyncWith") if hasattr(ast, name)
+    getattr(ast, name)
+    for name in ("Try", "TryStar", "With", "AsyncWith")
+    if hasattr(ast, name)
 )
-_INTERPOLATION_NODES = tuple(getattr(ast, name) for name in ("Interpolation",) if hasattr(ast, name))
+_INTERPOLATION_NODES = tuple(
+    getattr(ast, name) for name in ("Interpolation",) if hasattr(ast, name)
+)
 
 
 @returning_refusals
@@ -57,7 +71,10 @@ def split_variable(request: SplitVariableRequest, workspace: Workspace) -> Resul
     variable = local_variable_at(workspace, request.file, request.position, code)
     assignment = assignment_to_only_this_name(variable, variable.occurrence)
     if assignment is None or variable.occurrence.role is not OccurrenceRole.WRITE:
-        raise RefusalError(code, "The cursor is not on the target of an assignment of the form `name = value`.")
+        raise RefusalError(
+            code,
+            "The cursor is not on the target of an assignment of the form `name = value`.",
+        )
     check_new_local_name(request.new_name)
     function = _enclosing_function(variable, assignment)
     check_name_is_unused_in_function(variable.file, function, request.new_name)
@@ -65,11 +82,19 @@ def split_variable(request: SplitVariableRequest, workspace: Workspace) -> Resul
     _check_super_does_not_read_it(variable, function)
     renamed = _reads_reached_only_by(variable, assignment, function)
     edits = [
-        workspace.edit(occurrence.file, occurrence.start_offset, occurrence.end_offset, request.new_name)
+        workspace.edit(
+            occurrence.file,
+            occurrence.start_offset,
+            occurrence.end_offset,
+            request.new_name,
+        )
         for occurrence in [variable.occurrence, *renamed]
     ]
     edits.sort(key=lambda edit: (edit.start.line, edit.start.column))
-    renamed_spans = {(occurrence.file, occurrence.start_offset) for occurrence in [variable.occurrence, *renamed]}
+    renamed_spans = {
+        (occurrence.file, occurrence.start_offset)
+        for occurrence in [variable.occurrence, *renamed]
+    }
     kept = frozenset(
         (occurrence.file, occurrence.start_offset)
         for occurrence in variable.all_occurrences()
@@ -84,14 +109,18 @@ def split_variable(request: SplitVariableRequest, workspace: Workspace) -> Resul
     return Success(workspace.root_text, tuple(edits))
 
 
-def _enclosing_function(variable: LocalVariableAtCursor, assignment: ast.Assign) -> ast.FunctionDef | ast.AsyncFunctionDef:
+def _enclosing_function(
+    variable: LocalVariableAtCursor, assignment: ast.Assign
+) -> ast.FunctionDef | ast.AsyncFunctionDef:
     node = variable.context.parents.of(variable.file, assignment)
     while not isinstance(node, _FUNCTION_NODES):
         node = variable.context.parents.of(variable.file, node)
     return node
 
 
-def _ancestors_within_function(variable: LocalVariableAtCursor, node: ast.AST, function: ast.AST | None):
+def _ancestors_within_function(
+    variable: LocalVariableAtCursor, node: ast.AST, function: ast.AST | None
+):
     """Yields (ancestor, child on the way down) from the node's parent up to, not including, the function (or the module)."""
     child = node
     parent = variable.context.parents.of(variable.file, node)
@@ -101,9 +130,13 @@ def _ancestors_within_function(variable: LocalVariableAtCursor, node: ast.AST, f
         parent = variable.context.parents.of(variable.file, parent)
 
 
-def _check_not_in_loop_body(variable: LocalVariableAtCursor, assignment: ast.Assign, function: ast.AST) -> None:
+def _check_not_in_loop_body(
+    variable: LocalVariableAtCursor, assignment: ast.Assign, function: ast.AST
+) -> None:
     for ancestor, child in _ancestors_within_function(variable, assignment, function):
-        if isinstance(ancestor, _LOOP_NODES) and any(statement is child for statement in ancestor.body):
+        if isinstance(ancestor, _LOOP_NODES) and any(
+            statement is child for statement in ancestor.body
+        ):
             raise RefusalError(
                 SplitVariableCodes.ASSIGNMENT_IN_LOOP,
                 "The assignment is in the body of a loop, so its value could reach the loop's earlier statements on "
@@ -112,7 +145,9 @@ def _check_not_in_loop_body(variable: LocalVariableAtCursor, assignment: ast.Ass
             )
 
 
-def _check_super_does_not_read_it(variable: LocalVariableAtCursor, function: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+def _check_super_does_not_read_it(
+    variable: LocalVariableAtCursor, function: ast.FunctionDef | ast.AsyncFunctionDef
+) -> None:
     """Zero-argument `super()` reads the current value of the function's first parameter.
 
     So does one in a comprehension, which runs in the function's frame, and `super` under another name, which works only
@@ -120,7 +155,10 @@ def _check_super_does_not_read_it(variable: LocalVariableAtCursor, function: ast
     """
     arguments = function.args
     first = [*arguments.posonlyargs, *arguments.args][:1]
-    if not first or first[0].arg != variable.occurrence.source_name and first[0].arg != variable.symbol.name:
+    if not first or (
+        first[0].arg != variable.occurrence.source_name
+        and first[0].arg != variable.symbol.name
+    ):
         return
     for node in ast.walk(function):
         if isinstance(node, ast.Name) and node.id in ("super", "__class__"):
@@ -147,7 +185,10 @@ def _next_assignment_in_block(
 
 def _binds_the_variable(variable: LocalVariableAtCursor, target: ast.Name) -> bool:
     module = variable.context.bindings.module_of_file(variable.file.path)
-    return any(occurrence.symbol == variable.symbol for occurrence in module.occurrences_of_node(target))
+    return any(
+        occurrence.symbol == variable.symbol
+        for occurrence in module.occurrences_of_node(target)
+    )
 
 
 def _reads_reached_only_by(
@@ -170,7 +211,9 @@ def _reads_reached_only_by(
     renamed: list[Occurrence] = []
     kept: list[Occurrence] = []
     for occurrence in variable.all_occurrences():
-        location = file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+        location = file.location_of_offsets(
+            occurrence.start_offset, occurrence.end_offset
+        )
         if occurrence.scope is not variable.occurrence.scope or occurrence.alternatives:
             raise RefusalError(
                 SplitVariableCodes.VARIABLE_USED_IN_NESTED_SCOPE,
@@ -179,7 +222,10 @@ def _reads_reached_only_by(
             )
         if occurrence is variable.occurrence:
             continue
-        if next_assignment is not None and occurrence.node is next_assignment.targets[0]:
+        if (
+            next_assignment is not None
+            and occurrence.node is next_assignment.targets[0]
+        ):
             kept.append(occurrence)
             continue
         if region_start <= occurrence.start_offset < region_end:
@@ -195,7 +241,9 @@ def _reads_reached_only_by(
         elif occurrence.start_offset < file.start_offset(assignment):
             kept.append(occurrence)
         elif occurrence.start_offset < region_start:
-            kept.append(occurrence)  # in the assignment's own value, which runs before it binds
+            kept.append(
+                occurrence
+            )  # in the assignment's own value, which runs before it binds
         elif next_assignment is not None and not escapes_through_exception:
             kept.append(occurrence)
         else:
@@ -204,7 +252,9 @@ def _reads_reached_only_by(
                 _why_value_may_reach(next_assignment is not None),
                 location,
             )
-    if kept and not any(o.role in BINDING_ROLES or o.role is OccurrenceRole.DELETE for o in kept):
+    if kept and not any(
+        o.role in BINDING_ROLES or o.role is OccurrenceRole.DELETE for o in kept
+    ):
         raise RefusalError(
             SplitVariableCodes.VARIABLE_WOULD_STOP_BEING_LOCAL,
             "The assignment is the variable's only binding, so its other uses would look up a global or builtin "
@@ -226,14 +276,18 @@ def _why_value_may_reach(has_next_assignment: bool) -> str:
     )
 
 
-def _check_source_text_is_not_observed(variable: LocalVariableAtCursor, occurrence: Occurrence) -> None:
+def _check_source_text_is_not_observed(
+    variable: LocalVariableAtCursor, occurrence: Occurrence
+) -> None:
     """An f-string `=` field prints the expression's source text, and a template string keeps it."""
     file = variable.file
     node = occurrence.node
     for ancestor, _ in _ancestors_within_function(variable, node, None):
         if isinstance(ancestor, ast.stmt):
             return
-        is_debug_field = isinstance(ancestor, ast.FormattedValue) and _is_followed_by_equals(file, ancestor.value)
+        is_debug_field = isinstance(
+            ancestor, ast.FormattedValue
+        ) and _is_followed_by_equals(file, ancestor.value)
         if is_debug_field or isinstance(ancestor, _INTERPOLATION_NODES):
             raise RefusalError(
                 SplitVariableCodes.STRING_NAMES_SYMBOL,
@@ -243,7 +297,9 @@ def _check_source_text_is_not_observed(variable: LocalVariableAtCursor, occurren
 
 
 def _is_followed_by_equals(file: SourceFile, value: ast.expr) -> bool:
-    position = end_of_closing_parentheses_and_comments(file.text, file.end_offset(value))
+    position = end_of_closing_parentheses_and_comments(
+        file.text, file.end_offset(value)
+    )
     return file.text.startswith("=", position)
 
 
@@ -254,9 +310,14 @@ DESCRIPTOR = RefactoringDescriptor(
     request_class=SplitVariableRequest,
     run=split_variable,
     request_from_options=lambda location, options: SplitVariableRequest(
-        location.file, location.start, required_name(options, "newName"), location.selection_pattern
+        location.file,
+        location.start,
+        required_name(options, "newName"),
+        location.selection_pattern,
     ),
-    add_command_line_options=lambda command: command.add_argument("--new-name", required=True),
+    add_command_line_options=lambda command: command.add_argument(
+        "--new-name", required=True
+    ),
     request_from_command_line=lambda location, arguments: SplitVariableRequest(
         location.file, location.start, arguments.new_name, location.selection_pattern
     ),

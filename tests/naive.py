@@ -293,7 +293,9 @@ def naive_inline_variable(
     return {file.path: "".join(lines)}
 
 
-def naive_split_variable(workspace: Workspace, request: SplitVariableRequest) -> dict[str, str]:
+def naive_split_variable(
+    workspace: Workspace, request: SplitVariableRequest
+) -> dict[str, str]:
     """Renames the assignment's target and every later load of the name in the same function, checking nothing."""
     file = workspace.file(request.file)
     assignment = next(
@@ -328,7 +330,11 @@ def naive_split_variable(workspace: Workspace, request: SplitVariableRequest) ->
     lines = file.text.splitlines(keepends=True)
     for node in sorted(renamed, key=lambda n: (n.lineno, n.col_offset), reverse=True):
         line = lines[node.lineno - 1].encode()
-        lines[node.lineno - 1] = (line[: node.col_offset] + request.new_name.encode() + line[node.end_col_offset :]).decode()
+        lines[node.lineno - 1] = (
+            line[: node.col_offset]
+            + request.new_name.encode()
+            + line[node.end_col_offset :]
+        ).decode()
     return {file.path: "".join(lines)}
 
 
@@ -746,7 +752,9 @@ def naive_inline_function(
     return {file.path: "".join(lines)}
 
 
-def naive_simplify_constant_condition(workspace: Workspace, request: SimplifyConstantConditionRequest) -> dict[str, str]:
+def naive_simplify_constant_condition(
+    workspace: Workspace, request: SimplifyConstantConditionRequest
+) -> dict[str, str]:
     """Evaluates the condition's text with the builtins and splices in the lines of the branch that runs, checking nothing.
 
     The branch's lines lose as many leading characters as it is indented more than the `if`, strings included; the
@@ -754,15 +762,22 @@ def naive_simplify_constant_condition(workspace: Workspace, request: SimplifyCon
     """
     file = workspace.file(request.file)
     statement = next(
-        node for node in ast.walk(file.tree) if isinstance(node, ast.If) and node.lineno == request.position.line
+        node
+        for node in ast.walk(file.tree)
+        if isinstance(node, ast.If) and node.lineno == request.position.line
     )
-    condition = eval(ast.get_source_segment(file.text, statement.test), {"__builtins__": __builtins__})
+    condition = eval(
+        ast.get_source_segment(file.text, statement.test),
+        {"__builtins__": __builtins__},
+    )
     branch = statement.body if condition else statement.orelse
     lines = file.text.splitlines(keepends=True)
     kept = []
     if branch:
         extra = branch[0].col_offset - statement.col_offset
-        kept = [line[extra:] for line in lines[branch[0].lineno - 1 : branch[-1].end_lineno]]
+        kept = [
+            line[extra:] for line in lines[branch[0].lineno - 1 : branch[-1].end_lineno]
+        ]
     new_lines = lines[: statement.lineno - 1] + kept + lines[statement.end_lineno :]
     return {file.path: "".join(new_lines)}
 

@@ -183,7 +183,11 @@ REASSIGNED = (
 
 def test_a_split_and_a_rename_apply_together():
     result, new_program = run_and_execute(
-        REASSIGNED, [request("split-variable", (4, 5), newName="m"), request("rename", (3, 5), newName="b")]
+        REASSIGNED,
+        [
+            request("split-variable", (4, 5), newName="m"),
+            request("rename", (3, 5), newName="b"),
+        ],
     )
     assert statuses(result) == ["success", "success"]
     assert "    b = n + 1\n    m = 2\n    return b, m * 3\n" in new_program
@@ -191,7 +195,11 @@ def test_a_split_and_a_rename_apply_together():
 
 def test_a_split_and_a_rename_to_the_same_name_conflict():
     result, _ = run_and_execute(
-        REASSIGNED, [request("split-variable", (4, 5), newName="b"), request("rename", (3, 5), newName="b")]
+        REASSIGNED,
+        [
+            request("split-variable", (4, 5), newName="b"),
+            request("rename", (3, 5), newName="b"),
+        ],
     )
     assert statuses(result) == ["refused", "success"]
     assert result.actions[0].result.reasons[0].code == "batch-semantic-conflict"

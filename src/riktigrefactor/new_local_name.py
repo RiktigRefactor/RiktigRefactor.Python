@@ -16,7 +16,10 @@ class NewLocalNameCodes:
 
 def check_new_local_name(new_name: str) -> None:
     if not new_name.isidentifier() or keyword.iskeyword(new_name):
-        raise RefusalError(NewLocalNameCodes.INVALID_IDENTIFIER, f"{new_name!r} is not a valid identifier.")
+        raise RefusalError(
+            NewLocalNameCodes.INVALID_IDENTIFIER,
+            f"{new_name!r} is not a valid identifier.",
+        )
     if unicodedata.normalize("NFKC", new_name) != new_name:
         raise RefusalError(
             NewLocalNameCodes.INVALID_IDENTIFIER,
@@ -42,22 +45,30 @@ def _names_bound_or_used_in(node: ast.AST) -> set[str]:
             names.add(inner.asname or inner.name.split(".")[0])
         elif isinstance(inner, (ast.Global, ast.Nonlocal)):
             names.update(inner.names)
-        elif isinstance(inner, ast.ExceptHandler) and inner.name:
-            names.add(inner.name)
-        elif isinstance(inner, (ast.MatchAs, ast.MatchStar)) and inner.name:
+        elif (isinstance(inner, ast.ExceptHandler) and inner.name) or (
+            isinstance(inner, (ast.MatchAs, ast.MatchStar)) and inner.name
+        ):
             names.add(inner.name)
         elif isinstance(inner, ast.MatchMapping) and inner.rest:
             names.add(inner.rest)
-        elif hasattr(ast, "TypeVar") and isinstance(inner, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)):
+        elif hasattr(ast, "TypeVar") and isinstance(
+            inner, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)
+        ):
             names.add(inner.name)
     return names
 
 
-def check_name_is_unused_in_function(file: SourceFile, function: ast.AST, new_name: str) -> None:
+def check_name_is_unused_in_function(
+    file: SourceFile, function: ast.AST, new_name: str
+) -> None:
     """A new local must not capture, shadow, or merge with any name that the function or code nested in it uses."""
     names = _names_bound_or_used_in(function)
-    private_names = [name for name in names if name.startswith("__") and not name.endswith("__")]
-    mangled_form_of_a_private_name = new_name.startswith("_") and any(new_name.endswith(name) for name in private_names)
+    private_names = [
+        name for name in names if name.startswith("__") and not name.endswith("__")
+    ]
+    mangled_form_of_a_private_name = new_name.startswith("_") and any(
+        new_name.endswith(name) for name in private_names
+    )
     if new_name in names or mangled_form_of_a_private_name:
         raise RefusalError(
             NewLocalNameCodes.NAME_ALREADY_USED,

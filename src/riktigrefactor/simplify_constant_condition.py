@@ -51,7 +51,12 @@ class SimplifyConstantConditionCodes:
 
 _NUMBER_TYPES = (int, float, complex)
 """`bool` is a subclass of `int`, so `True` and `False` count as numbers, as they do for `==`."""
-_LITERAL_KINDS: tuple[tuple[type, ...], ...] = (_NUMBER_TYPES, (str,), (bytes,), (type(None),))
+_LITERAL_KINDS: tuple[tuple[type, ...], ...] = (
+    _NUMBER_TYPES,
+    (str,),
+    (bytes,),
+    (type(None),),
+)
 _COMPARISON_OPERATORS = (ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE)
 _ELSE_LINE = re.compile(r"[ \t]*else[ \t]*:")
 _GENERATOR_AND_COROUTINE_FLAGS = 0x20 | 0x80 | 0x100 | 0x200
@@ -69,7 +74,9 @@ class _Replacement:
 
 
 @returning_refusals
-def simplify_constant_condition(request: SimplifyConstantConditionRequest, workspace: Workspace) -> Result:
+def simplify_constant_condition(
+    request: SimplifyConstantConditionRequest, workspace: Workspace
+) -> Result:
     check_selection_pattern(request, workspace)
     file = workspace.file(request.file)
     parents = parent_map(file.tree)
@@ -78,16 +85,27 @@ def simplify_constant_condition(request: SimplifyConstantConditionRequest, works
     is_elif = _is_elif(file, statement, parent)
     condition_is_true = _constant_truth_value(file, statement.test)
     kept = statement.body if condition_is_true else statement.orelse
-    dropped = [statement.test, *(statement.orelse if condition_is_true else statement.body)]
-    expected_tree, expected_parent = _expected_tree(file.tree, statement, parent, kept, is_elif)
+    dropped = [
+        statement.test,
+        *(statement.orelse if condition_is_true else statement.body),
+    ]
+    expected_tree, expected_parent = _expected_tree(
+        file.tree, statement, parent, kept, is_elif
+    )
     _check_no_annotation_is_dropped(file, parents, statement, dropped)
     _check_docstring_stays(file, statement, parent, expected_parent)
     if is_elif:
         replacement = _elif_replacement(file, statement, condition_is_true)
     else:
-        replacement = _if_replacement(file, statement, condition_is_true, _block_of(parent, statement))
+        replacement = _if_replacement(
+            file, statement, condition_is_true, _block_of(parent, statement)
+        )
     _check_no_comment_is_removed(file, replacement.removed_spans)
-    edits = (workspace.edit(file.path, replacement.start, replacement.end, replacement.new_text),)
+    edits = (
+        workspace.edit(
+            file.path, replacement.start, replacement.end, replacement.new_text
+        ),
+    )
     new_text = workspace.apply_edits(edits)[file.path]
     _check_scopes_stay(file, new_text, dropped)
     _check_enclosing_code_stays(file, parents, statement, new_text)
@@ -104,7 +122,9 @@ def _if_statement_at(file: SourceFile, offset: int) -> ast.If:
     """The innermost `if` statement whose header (from `if` or `elif` to the start of its body) holds the offset."""
     found = None
     for node in ast.walk(file.tree):
-        if isinstance(node, ast.If) and file.start_offset(node) <= offset < file.start_offset(node.body[0]):
+        if isinstance(node, ast.If) and file.start_offset(
+            node
+        ) <= offset < file.start_offset(node.body[0]):
             if found is None or file.start_offset(node) > file.start_offset(found):
                 found = node
     if found is None:
@@ -152,7 +172,9 @@ def _first_part_that_is_not_constant(node: ast.expr) -> ast.expr | None:
             if _literal_kind(operand) is None:
                 return operand
         for operator, left, right in zip(node.ops, operands, operands[1:]):
-            if not isinstance(operator, _COMPARISON_OPERATORS) or _literal_kind(left) is not _literal_kind(right):
+            if not isinstance(operator, _COMPARISON_OPERATORS) or _literal_kind(
+                left
+            ) is not _literal_kind(right):
                 return node
         return None
     if _literal_kind(node) is None:
@@ -172,7 +194,9 @@ def _constant_truth_value(file: SourceFile, test: ast.expr) -> bool:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            value = eval(compile(ast.Expression(test), file.path, "eval"), {"__builtins__": {}})
+            value = eval(
+                compile(ast.Expression(test), file.path, "eval"), {"__builtins__": {}}
+            )
             return bool(value)
     except Exception as error:
         raise RefusalError(
@@ -186,11 +210,18 @@ def _block_of(parent: ast.AST | None, statement: ast.stmt) -> list[ast.stmt]:
     for _, value in ast.iter_fields(parent):
         if isinstance(value, list) and any(item is statement for item in value):
             return value
-    raise RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The if statement's block was not found.")
+    raise RefusalError(
+        RefusalCodes.INTERNAL_VERIFICATION_FAILED,
+        "The if statement's block was not found.",
+    )
 
 
 def _expected_tree(
-    tree: ast.Module, statement: ast.If, parent: ast.AST, kept: list[ast.stmt], is_elif: bool
+    tree: ast.Module,
+    statement: ast.If,
+    parent: ast.AST,
+    kept: list[ast.stmt],
+    is_elif: bool,
 ) -> tuple[ast.Module, ast.AST]:
     """The module with the `if` statement replaced by the statements that run (`pass` if the block would be empty).
 
@@ -199,37 +230,57 @@ def _expected_tree(
     nodes = list(ast.walk(tree))
     expected = copy.deepcopy(tree)
     expected_nodes = list(ast.walk(expected))
-    expected_parent = expected_nodes[next(i for i, node in enumerate(nodes) if node is parent)]
-    expected_statement = expected_nodes[next(i for i, node in enumerate(nodes) if node is statement)]
-    expected_kept = expected_statement.body if kept is statement.body else expected_statement.orelse
+    expected_parent = expected_nodes[
+        next(i for i, node in enumerate(nodes) if node is parent)
+    ]
+    expected_statement = expected_nodes[
+        next(i for i, node in enumerate(nodes) if node is statement)
+    ]
+    expected_kept = (
+        expected_statement.body if kept is statement.body else expected_statement.orelse
+    )
     if is_elif:
         expected_parent.orelse = expected_kept
         return expected, expected_parent
     block = _block_of(expected_parent, expected_statement)
     position = next(i for i, item in enumerate(block) if item is expected_statement)
     replacement = list(expected_kept)
-    if len(block) == 1 and not replacement and not isinstance(expected_parent, ast.Module):
+    if (
+        len(block) == 1
+        and not replacement
+        and not isinstance(expected_parent, ast.Module)
+    ):
         replacement = [ast.Pass()]
     block[position : position + 1] = replacement
     return expected, expected_parent
 
 
-def _check_docstring_stays(file: SourceFile, statement: ast.If, parent: ast.AST, expected_parent: ast.AST) -> None:
+def _check_docstring_stays(
+    file: SourceFile, statement: ast.If, parent: ast.AST, expected_parent: ast.AST
+) -> None:
     """A string that becomes the first statement of a module, class, or function body becomes its docstring."""
-    if not isinstance(parent, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+    if not isinstance(
+        parent, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+    ):
         return
-    if ast.get_docstring(expected_parent, clean=False) != ast.get_docstring(parent, clean=False):
+    if ast.get_docstring(expected_parent, clean=False) != ast.get_docstring(
+        parent, clean=False
+    ):
         raise RefusalError(
             SimplifyConstantConditionCodes.DOCSTRING_WOULD_CHANGE,
             "A string would become the first statement of its body, and so its docstring.",
-            file.location_of_offsets(file.start_offset(statement), file.end_offset(statement.test)),
+            file.location_of_offsets(
+                file.start_offset(statement), file.end_offset(statement.test)
+            ),
         )
 
 
 def _scope_owner(parents: dict[int, ast.AST], node: ast.AST) -> ast.AST:
     """The innermost function, class, or module whose own code the node is in (statements are never in a lambda)."""
     parent = parents.get(id(node))
-    while not isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module)):
+    while not isinstance(
+        parent, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module)
+    ):
         parent = parents[id(parent)]
     return parent
 
@@ -238,16 +289,23 @@ def _nodes_of_the_same_scope(nodes: list[ast.AST]) -> Iterator[ast.AST]:
     """The nodes and their descendants, without the bodies of nested functions and classes."""
     for node in nodes:
         yield node
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+        if isinstance(
+            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+        ):
             continue
         yield from _nodes_of_the_same_scope(list(ast.iter_child_nodes(node)))
 
 
 def _check_no_annotation_is_dropped(
-    file: SourceFile, parents: dict[int, ast.AST], statement: ast.If, dropped: list[ast.AST]
+    file: SourceFile,
+    parents: dict[int, ast.AST],
+    statement: ast.If,
+    dropped: list[ast.AST],
 ) -> None:
     """A module or class body that holds an annotation has its annotations set up, even when the annotation never runs."""
-    if isinstance(_scope_owner(parents, statement), (ast.FunctionDef, ast.AsyncFunctionDef)):
+    if isinstance(
+        _scope_owner(parents, statement), (ast.FunctionDef, ast.AsyncFunctionDef)
+    ):
         return
     for node in _nodes_of_the_same_scope(dropped):
         if isinstance(node, ast.AnnAssign):
@@ -267,7 +325,9 @@ def _layout_refusal(file: SourceFile, statement: ast.If, message: str) -> Refusa
     return RefusalError(
         SimplifyConstantConditionCodes.LAYOUT_NOT_SUPPORTED,
         message,
-        file.location_of_offsets(file.start_offset(statement), file.end_offset(statement.test)),
+        file.location_of_offsets(
+            file.start_offset(statement), file.end_offset(statement.test)
+        ),
     )
 
 
@@ -291,7 +351,10 @@ def _header_end_line(file: SourceFile, statement: ast.If) -> int:
         position += 1
     line = _line_of(file, position)
     rest = file.text[position + 1 : file.line_text_end_offset(line)].strip()
-    if not (rest == "" or rest.startswith("#")) or _line_of(file, file.start_offset(statement.body[0])) == line:
+    if (
+        not (rest == "" or rest.startswith("#"))
+        or _line_of(file, file.start_offset(statement.body[0])) == line
+    ):
         raise _layout_refusal(file, statement, "The body starts on the header's line.")
     return line
 
@@ -307,7 +370,9 @@ def _else_line(file: SourceFile, statement: ast.If) -> int:
         if _ELSE_LINE.match(text) and line != else_body_line:
             return line
         break
-    raise _layout_refusal(file, statement, "The else block starts on the line of `else:`.")
+    raise _layout_refusal(
+        file, statement, "The else block starts on the line of `else:`."
+    )
 
 
 @dataclass(frozen=True)
@@ -323,7 +388,9 @@ class _Clauses:
     end: int
 
 
-def _clauses(file: SourceFile, statement: ast.If, is_elif_of_statement: bool) -> _Clauses:
+def _clauses(
+    file: SourceFile, statement: ast.If, is_elif_of_statement: bool
+) -> _Clauses:
     start_line = _line_of(file, file.start_offset(statement))
     if _indentation(file, file.start_offset(statement)).strip(" \t\f") != "":
         raise _layout_refusal(file, statement, "The statement does not start its line.")
@@ -332,12 +399,16 @@ def _clauses(file: SourceFile, statement: ast.If, is_elif_of_statement: bool) ->
     body_end = end
     else_body_start = None
     if statement.orelse and is_elif_of_statement:
-        body_end = file.line_start_offset(_line_of(file, file.start_offset(statement.orelse[0])))
+        body_end = file.line_start_offset(
+            _line_of(file, file.start_offset(statement.orelse[0]))
+        )
     elif statement.orelse:
         else_line = _else_line(file, statement)
         body_end = file.line_start_offset(else_line)
         else_body_start = file.line_start_offset(else_line + 1)
-    return _Clauses(file.line_start_offset(start_line), body_start, body_end, else_body_start, end)
+    return _Clauses(
+        file.line_start_offset(start_line), body_start, body_end, else_body_start, end
+    )
 
 
 def _clauses_of(file: SourceFile, statement: ast.If) -> _Clauses:
@@ -345,50 +416,102 @@ def _clauses_of(file: SourceFile, statement: ast.If) -> _Clauses:
     return _clauses(file, statement, has_elif)
 
 
-def _dedented(file: SourceFile, start: int, end: int, inner: str, outer: str, statement: ast.If) -> str:
+def _dedented(
+    file: SourceFile, start: int, end: int, inner: str, outer: str, statement: ast.If
+) -> str:
     """The lines, with indentation `inner` replaced by `outer`; lines that start inside a string are kept."""
     if not (inner.startswith(outer) and len(inner) > len(outer)):
-        raise _layout_refusal(file, statement, "The block's indentation does not extend the statement's.")
+        raise _layout_refusal(
+            file, statement, "The block's indentation does not extend the statement's."
+        )
     untouchable = string_continuation_lines(file.text)
     lines = []
-    for number, line in enumerate(io.StringIO(file.text[start:end], newline=""), _line_of(file, start)):
+    for number, line in enumerate(
+        io.StringIO(file.text[start:end], newline=""), _line_of(file, start)
+    ):
         if number not in untouchable and line.startswith(inner):
             line = outer + line[len(inner) :]
         lines.append(line)
     return "".join(lines)
 
 
-def _if_replacement(file: SourceFile, statement: ast.If, condition_is_true: bool, block: list[ast.stmt]) -> _Replacement:
+def _if_replacement(
+    file: SourceFile, statement: ast.If, condition_is_true: bool, block: list[ast.stmt]
+) -> _Replacement:
     clauses = _clauses_of(file, statement)
     outer = _indentation(file, file.start_offset(statement))
     if condition_is_true:
         inner = _indentation(file, file.start_offset(statement.body[0]))
-        text = _dedented(file, clauses.body_start, clauses.body_end, inner, outer, statement)
-        removed = ((clauses.header_start, clauses.body_start), (clauses.body_end, clauses.end))
-        return _Replacement(clauses.header_start, clauses.end, _ending_like(file, clauses.end, text), removed)
+        text = _dedented(
+            file, clauses.body_start, clauses.body_end, inner, outer, statement
+        )
+        removed = (
+            (clauses.header_start, clauses.body_start),
+            (clauses.body_end, clauses.end),
+        )
+        return _Replacement(
+            clauses.header_start,
+            clauses.end,
+            _ending_like(file, clauses.end, text),
+            removed,
+        )
     if not statement.orelse:
         text = ""
         if len(block) == 1 and block is not file.tree.body:
-            text = _ending_like(file, clauses.end, f"{outer}pass{newline_of(file.text)}")
-        return _Replacement(clauses.header_start, clauses.end, text, ((clauses.header_start, clauses.end),))
+            text = _ending_like(
+                file, clauses.end, f"{outer}pass{newline_of(file.text)}"
+            )
+        return _Replacement(
+            clauses.header_start,
+            clauses.end,
+            text,
+            ((clauses.header_start, clauses.end),),
+        )
     if clauses.else_body_start is None:
         elif_start = file.start_offset(statement.orelse[0])
-        return _Replacement(clauses.header_start + len(outer), elif_start + len("elif"), "if", ((clauses.header_start, elif_start),))
+        return _Replacement(
+            clauses.header_start + len(outer),
+            elif_start + len("elif"),
+            "if",
+            ((clauses.header_start, elif_start),),
+        )
     inner = _indentation(file, file.start_offset(statement.orelse[0]))
-    text = _dedented(file, clauses.else_body_start, clauses.end, inner, outer, statement)
+    text = _dedented(
+        file, clauses.else_body_start, clauses.end, inner, outer, statement
+    )
     removed = ((clauses.header_start, clauses.else_body_start),)
-    return _Replacement(clauses.header_start, clauses.end, _ending_like(file, clauses.end, text), removed)
+    return _Replacement(
+        clauses.header_start,
+        clauses.end,
+        _ending_like(file, clauses.end, text),
+        removed,
+    )
 
 
-def _elif_replacement(file: SourceFile, statement: ast.If, condition_is_true: bool) -> _Replacement:
+def _elif_replacement(
+    file: SourceFile, statement: ast.If, condition_is_true: bool
+) -> _Replacement:
     clauses = _clauses_of(file, statement)
     if condition_is_true:
         indentation = _indentation(file, file.start_offset(statement))
         else_line = f"{indentation}else:{newline_of(file.text)}"
         text = else_line + file.text[clauses.body_start : clauses.body_end]
-        removed = ((clauses.header_start, clauses.body_start), (clauses.body_end, clauses.end))
-        return _Replacement(clauses.header_start, clauses.end, _ending_like(file, clauses.end, text), removed)
-    return _Replacement(clauses.header_start, clauses.body_end, "", ((clauses.header_start, clauses.body_end),))
+        removed = (
+            (clauses.header_start, clauses.body_start),
+            (clauses.body_end, clauses.end),
+        )
+        return _Replacement(
+            clauses.header_start,
+            clauses.end,
+            _ending_like(file, clauses.end, text),
+            removed,
+        )
+    return _Replacement(
+        clauses.header_start,
+        clauses.body_end,
+        "",
+        ((clauses.header_start, clauses.body_end),),
+    )
 
 
 def _ending_like(file: SourceFile, end: int, text: str) -> str:
@@ -398,11 +521,17 @@ def _ending_like(file: SourceFile, end: int, text: str) -> str:
     return text.rstrip("\r\n")
 
 
-def _check_no_comment_is_removed(file: SourceFile, removed_spans: tuple[tuple[int, int], ...]) -> None:
+def _check_no_comment_is_removed(
+    file: SourceFile, removed_spans: tuple[tuple[int, int], ...]
+) -> None:
     try:
-        tokens = list(tokenize.generate_tokens(io.StringIO(file.text, newline="").readline))
+        tokens = list(
+            tokenize.generate_tokens(io.StringIO(file.text, newline="").readline)
+        )
     except (tokenize.TokenError, SyntaxError):
-        raise RefusalError(RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized.") from None
+        raise RefusalError(
+            RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized."
+        ) from None
     for token in tokens:
         if token.type != tokenize.COMMENT:
             continue
@@ -447,14 +576,21 @@ def _check_scopes_stay(file: SourceFile, new_text: str, dropped: list[ast.AST]) 
         before = symtable.symtable(file.text, file.path, "exec")
         after = symtable.symtable(new_text, file.path, "exec")
     except SyntaxError as error:
-        raise RefusalError(RefusalCodes.INTERNAL_VERIFICATION_FAILED, f"The symbol table cannot be built: {error}") from None
+        raise RefusalError(
+            RefusalCodes.INTERNAL_VERIFICATION_FAILED,
+            f"The symbol table cannot be built: {error}",
+        ) from None
 
     def refuse(message: str) -> RefusalError:
-        return RefusalError(SimplifyConstantConditionCodes.DROPPED_CODE_CHANGES_SCOPES, message)
+        return RefusalError(
+            SimplifyConstantConditionCodes.DROPPED_CODE_CHANGES_SCOPES, message
+        )
 
     def compare(old: symtable.SymbolTable, new: symtable.SymbolTable) -> None:
         if (old.get_type(), old.get_name()) != (new.get_type(), new.get_name()):
-            raise refuse(f"The scope {old.get_name()} does not match {new.get_name()} after the change.")
+            raise refuse(
+                f"The scope {old.get_name()} does not match {new.get_name()} after the change."
+            )
         scope = f"the {old.get_type()} {old.get_name()}"
         if old.get_type() == "module":
             scope = "the module"
@@ -462,15 +598,23 @@ def _check_scopes_stay(file: SourceFile, new_text: str, dropped: list[ast.AST]) 
             try:
                 old_symbol = old.lookup(name)
             except KeyError:
-                raise refuse(f"{name} appears in {scope} only after the change.") from None
+                raise refuse(
+                    f"{name} appears in {scope} only after the change."
+                ) from None
             old_classification = _scope_classification(old_symbol)
             new_classification = _scope_classification(new.lookup(name))
-            if not _same_lookup(old.get_type() == "module", old_classification, new_classification):
+            if not _same_lookup(
+                old.get_type() == "module", old_classification, new_classification
+            ):
                 raise refuse(
                     f"{name} in {scope} is {old_classification} only because of the dropped code; "
                     f"without it, it would be {new_classification}."
                 )
-        old_children = [child for child in old.get_children() if child.get_lineno() not in dropped_lines]
+        old_children = [
+            child
+            for child in old.get_children()
+            if child.get_lineno() not in dropped_lines
+        ]
         new_children = new.get_children()
         if len(old_children) != len(new_children):
             raise refuse(f"The scopes inside {scope} differ after the change.")
@@ -480,7 +624,9 @@ def _check_scopes_stay(file: SourceFile, new_text: str, dropped: list[ast.AST]) 
     compare(before, after)
 
 
-def _check_enclosing_code_stays(file: SourceFile, parents: dict[int, ast.AST], statement: ast.If, new_text: str) -> None:
+def _check_enclosing_code_stays(
+    file: SourceFile, parents: dict[int, ast.AST], statement: ast.If, new_text: str
+) -> None:
     """Dropped code can decide what kind of code an enclosing function or class body compiles to.
 
     A `yield` makes a function a generator even when it never runs. Zero-argument `super()` or `__class__` makes the
@@ -494,7 +640,9 @@ def _check_enclosing_code_stays(file: SourceFile, parents: dict[int, ast.AST], s
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             old_code = _code_of(old_codes, node)
             new_code = _code_of(new_codes, node)
-            if isinstance(node, ast.ClassDef) and set(old_code.co_cellvars) != set(new_code.co_cellvars):
+            if isinstance(node, ast.ClassDef) and set(old_code.co_cellvars) != set(
+                new_code.co_cellvars
+            ):
                 raise RefusalError(
                     SimplifyConstantConditionCodes.CLASS_CELL_WOULD_CHANGE,
                     f"The dropped code is what makes the class {node.name} create "
@@ -503,7 +651,10 @@ def _check_enclosing_code_stays(file: SourceFile, parents: dict[int, ast.AST], s
                     file.location_of_node(node),
                 )
             old_kind = old_code.co_flags & _GENERATOR_AND_COROUTINE_FLAGS
-            if not isinstance(node, ast.ClassDef) and old_kind != new_code.co_flags & _GENERATOR_AND_COROUTINE_FLAGS:
+            if (
+                not isinstance(node, ast.ClassDef)
+                and old_kind != new_code.co_flags & _GENERATOR_AND_COROUTINE_FLAGS
+            ):
                 raise RefusalError(
                     SimplifyConstantConditionCodes.FUNCTION_KIND_WOULD_CHANGE,
                     f"The dropped code has the only yield of {node.name}, so it would stop being a generator.",
@@ -518,13 +669,26 @@ def _compiled(file: SourceFile, text: str) -> types.CodeType:
         return compile(text, file.path, "exec", dont_inherit=True)
 
 
-def _code_of(codes: list[types.CodeType], definition: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> types.CodeType:
+def _code_of(
+    codes: list[types.CodeType],
+    definition: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef,
+) -> types.CodeType:
     """The code of a definition that starts before the edit, so its first line is the same before and after it."""
-    first_line = min([definition.lineno, *(decorator.lineno for decorator in definition.decorator_list)])
-    found = [code for code in codes if code.co_name == definition.name and code.co_firstlineno == first_line]
+    first_line = min(
+        [
+            definition.lineno,
+            *(decorator.lineno for decorator in definition.decorator_list),
+        ]
+    )
+    found = [
+        code
+        for code in codes
+        if code.co_name == definition.name and code.co_firstlineno == first_line
+    ]
     if len(found) != 1:
         raise RefusalError(
-            RefusalCodes.INTERNAL_VERIFICATION_FAILED, f"The code of {definition.name} was not found exactly once."
+            RefusalCodes.INTERNAL_VERIFICATION_FAILED,
+            f"The code of {definition.name} was not found exactly once.",
         )
     return found[0]
 

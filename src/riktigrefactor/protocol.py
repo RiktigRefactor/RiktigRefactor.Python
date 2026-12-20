@@ -617,7 +617,9 @@ class SplitVariableRequest:
         return {
             "refactoring": "split-variable",
             "workspace": workspace,
-            "location": Location(self.file, self.position, self.position, self.selection_pattern).to_json(),
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
             "options": {"newName": self.new_name},
         }
 
