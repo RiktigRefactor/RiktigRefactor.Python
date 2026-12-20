@@ -1,0 +1,9 @@
+plugins = ["python", "generic"]
+# The programs under tests/ that the refactorings run on are odd on purpose.
+files = [
+  "src/**/*.py",
+  "tests/**/*.py",
+  "!tests/cases/**",
+  "!tests/katas/**",
+  "!tests/enumeration/**",
+]

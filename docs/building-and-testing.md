@@ -13,6 +13,12 @@ Without Mise, in a virtual environment: `python -m pip install -e ".[dev]"` and 
 The tool needs Python 3.13 or later and has no run-time dependencies: it uses only `ast` and `symtable` from the standard library.
 Tests run the programs of the test cases with the same interpreter that runs pytest.
 
+## Code smells
+
+`mise run habit-hooks` reports code smells with [Habit Hooks](https://github.com/habit-hooks/habit-hooks), configured in `.habit-hooks/config.toml`.
+Pass options after `--`, for example `mise run habit-hooks -- --branch main` for only the files that changed since `main`.
+On Windows it needs the Visual C++ runtime; without it, the `jscpd` sensor fails and the run is reported as incomplete.
+
 ## Inline approvals
 
 Some tests compare multi-line output with [ApprovalTests](https://github.com/approvals/ApprovalTests.Python) inline approvals: the test's docstring is the approved text, and the test calls `verify_inline` from `tests/inline_approval.py`.
