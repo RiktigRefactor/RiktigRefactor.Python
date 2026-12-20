@@ -61,11 +61,11 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The value might reach a read that would keep the old name (`value-may-reach-other-uses`).
 - The assignment is the variable's only binding and the variable has other uses, which would then find a global or builtin (`variable-would-stop-being-local`).
 - A renamed read is in an f-string `=` field or a template string, which show its source text (`string-names-symbol`).
-- The variable is the first parameter of a function that uses zero-argument `super()`, which reads it (`super-or-class-cell`).
+- The variable is the first parameter of a function that uses `super` or `__class__`, as zero-argument `super()` reads it, also in a comprehension or under another name (`super-or-class-cell`).
 - Code may use the variable by its spelling, such as `locals()` (`dynamic-access-possible`).
 
 ## Command
 
 ```shell
-riktig-py split-variable --workspace . --file src/tennis.py --at 12:9 --new-name second_player
+riktig-py split-variable --experimental --workspace . --file src/tennis.py --at 12:9 --new-name second_player
 ```
