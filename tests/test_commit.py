@@ -210,6 +210,7 @@ def test_every_refactoring_has_a_subject(tmp_path):
     . r rename `Game.p1points` -> `Game.player1_points`
     . r move `run._double` to module level
     . r inline variable `compute.base`
+    . r split variable `second` from `greet.name`
     . r make instance `total` on `order`
     . r remove dead assignment `score.points`
     . r return from each branch in `endgame_score`

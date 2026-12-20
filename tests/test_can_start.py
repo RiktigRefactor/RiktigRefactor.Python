@@ -10,18 +10,20 @@ def test_the_app_can_start_and_prints_help():
     exit code 0
 
     usage: riktig-py [-h]
-                     {rename,move-to-module-level,inline-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue,doctor} ...
+                     {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue,doctor} ...
 
     Seriously safe refactorings for Python.
 
     positional arguments:
-      {rename,move-to-module-level,inline-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue,doctor}
+      {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue,doctor}
         rename              rename a symbol and its references
         move-to-module-level
                             move a nested function that captures nothing to module
                             level [experimental]
         inline-variable     replace a variable that is assigned once with its
                             value [experimental]
+        split-variable      give one assignment of a variable, and the reads that
+                            only it reaches, a new name [experimental]
         convert-to-instance-method
                             make a module-level function a method of the class
                             whose self its calls pass [experimental]
