@@ -33,7 +33,7 @@ print(area(2, 3))
 - Their syntax trees are equal except for their own names, so parameters and locals must have the same names.
 - The kept function comes first, with only definitions that run nothing between the two.
 
-For a duplicated block, extract each copy with [Extract IIFE](extract-iife.md), [move them to module level](move-to-module-level.md), and then use this.
+For a duplicated block, extract each copy with [Extract Non-capturing Lambda / IIFE](extract-iife.md), [move them to module level](move-to-module-level.md), and then use this.
 
 ## What is refused
 
@@ -44,5 +44,5 @@ A public duplicate gives the warning `duplicate-may-be-used-outside-workspace`.
 ## Command
 
 ```shell
-riktig-py replace-duplicate-function --workspace . --file src/shapes.py --at 5:5 --keep area
+riktig-py replace-duplicate-function --experimental --workspace . --file src/shapes.py --at 5:5 --keep area
 ```

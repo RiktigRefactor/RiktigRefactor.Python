@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "run"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python §5 The import system"
+  ],
+  "notes": "[project.gui-scripts] names pkg.cli:main."
+}

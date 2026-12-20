@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "Target"
+  },
+  "refuse": "member-not-movable",
+  "spec": [
+    "Python §8.8 Class definitions"
+  ],
+  "naiveShouldFail": true
+}

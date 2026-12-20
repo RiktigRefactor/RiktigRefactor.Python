@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "summarize"
+  },
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "options": {
+    "newName": "action",
+    "additionalOccurrences": [
+      {
+        "file": "main.py",
+        "start": {
+          "line": 3,
+          "column": 14
+        },
+        "end": {
+          "line": 3,
+          "column": 23
+        }
+      }
+    ]
+  },
+  "refuse": "expression-not-stable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python \u00a76.14 Lambdas"
+  ],
+  "notes": "Each evaluation makes a new function object."
+}

@@ -1,0 +1,9 @@
+{
+  "refuse": "dynamic-access-possible",
+  "options": {
+    "newName": "doubled"
+  },
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ]
+}

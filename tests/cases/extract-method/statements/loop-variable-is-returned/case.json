@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.1 Objects, values and types"
+  ],
+  "notes": "The loop variable keeps the last element alive after the list is cleared."
+}

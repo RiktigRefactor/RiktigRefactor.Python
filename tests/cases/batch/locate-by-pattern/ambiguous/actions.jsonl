@@ -1,0 +1,1 @@
+{"refactoring":"rename","location":{"file":"main.py","selectionPattern":"(count)"},"options":{"newName":"total"}}

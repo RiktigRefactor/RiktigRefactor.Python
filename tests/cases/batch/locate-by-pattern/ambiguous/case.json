@@ -1,0 +1,7 @@
+{
+  "refuse": "pattern-ambiguous",
+  "spec": [
+    "Python §4.2.1 Binding of names"
+  ],
+  "notes": "The pattern matches both occurrences of count; it must match once."
+}

@@ -1,0 +1,10 @@
+{
+  "refuse": "writes-lost-on-exception",
+  "options": {
+    "newName": "extracted"
+  },
+  "spec": [
+    "Python §4.2.5 Builtins and restricted execution",
+    "Python §8.4 The try statement"
+  ]
+}

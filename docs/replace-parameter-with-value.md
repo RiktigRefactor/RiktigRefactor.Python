@@ -65,5 +65,5 @@ After the edits, the tool re-parses, compiles, runs the re-binding check, and ch
 ## Command
 
 ```shell
-riktig-py replace-parameter-with-value --workspace . --file src/tennis.py --at 23:25 --selection-pattern _result
+riktig-py replace-parameter-with-value --experimental --workspace . --file src/tennis.py --at 23:25 --selection-pattern _result
 ```

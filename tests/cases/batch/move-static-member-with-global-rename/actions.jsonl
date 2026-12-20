@@ -1,0 +1,2 @@
+{"refactoring":"move-static-member","location":{"file":"main.py","start":{"line":10,"column":9},"end":{"line":10,"column":9}},"options":{"target":"Pricing"}}
+{"refactoring":"rename","location":{"file":"main.py","start":{"line":5,"column":1},"end":{"line":5,"column":1}},"options":{"newName":"SALES_TAX"}}

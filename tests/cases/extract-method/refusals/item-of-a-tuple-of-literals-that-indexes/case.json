@@ -1,0 +1,13 @@
+{
+  "refuse": "unsupported-position",
+  "options": {
+    "newName": "extracted"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.2 Subscriptions and slicings",
+    "Python §6.2.5.3 Tuple displays",
+    "Python §6.2.3.1 Literals and object identity"
+  ],
+  "notes": "CPython computes the key 1:2, 3 once, when it compiles the module, so every call passes the same tuple to __getitem__; with a call in it, each call would build a new one."
+}

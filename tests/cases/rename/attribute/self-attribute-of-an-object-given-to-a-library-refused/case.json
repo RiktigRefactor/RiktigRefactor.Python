@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "threshold"
+  },
+  "refuse": "attribute-not-supported",
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §3.3.2 Customizing attribute access"
+  ]
+}

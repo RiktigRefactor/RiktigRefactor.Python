@@ -1,0 +1,6 @@
+{
+  "refuse": "module-variable-visible-elsewhere",
+  "spec": [
+    "Python §5.2 Packages"
+  ]
+}

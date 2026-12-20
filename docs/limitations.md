@@ -4,38 +4,124 @@ Each refusal has a code, listed in [refusal-codes.md](../refusal-codes.md).
 
 See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md) for what is out of scope, such as reflection, serialization by name, and updating comments and strings.
 
+## What a program can observe about itself
+
+These are not behavior for any refactoring, and are neither refused nor warned about unless another section says so.
+They follow the specification's [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md).
+
+- [Reflection](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md#reflection-and-dynamic-access): `dir`, `inspect.getmembers`, `vars(obj)`, and `__dict__` list members that moved or have another name, and `__name__`, `__qualname__`, `__module__`, `__annotations__`, and `inspect.signature` show the new names.
+  A class's `__static_attributes__` lists the attributes that functions in its body assign through a name `self`; Extract Method moves `self.b = v` from a method into a module-level function, so `b` leaves the list.
+  Some uses of these are refused, because they could also reach a value by its name.
+- [Line numbers and frames](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md#line-numbers-change): tracebacks, `inspect.stack()`, `warnings` (`stacklevel`, and the registry that shows a warning once per line), and `logging` (`stacklevel`, `funcName`, `lineno`).
+  Extract Non-capturing Lambda / IIFE adds a frame, so `warnings.warn(..., stacklevel=2)` in the selection names another line.
+- Weak references to objects of workspace classes and of other packages: a `weakref.ref` callback or `weakref.finalize` can run earlier or later, and a weak reference can be dead earlier.
+- When an object is freed, which the Python language reference does not promise (garbage collection timing).
+  Extract Non-capturing Lambda / IIFE can move it to the end of the extracted call: `__del__` of an object, the flush and close of a file that is not closed, and the `finally` of a generator that is not finished then run when the call returns, instead of when the original assigned the variable again or deleted it, or the caller's handling of an exception that leaves the call.
+  Extract Non-capturing Lambda / IIFE [returns](extract-iife.md#objects-that-clean-up-when-they-are-freed) every variable that the selection assigns, so what it holds lives at least as long as before, except where a variable cannot be returned.
+  Cleanup at a fixed point in the code, such as a `with` statement or an explicit `close()`, is preserved.
+- Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`, or the parameter in the `TypeError` for a missing argument.
+- Dispatch on the name of a class or function, as in `getattr(self, "visit_" + type(node).__name__)`, which `ast.NodeVisitor` also does: renaming the class `Add` makes it look for `visit_` and the new name.
+- Whether two equal constants are one object (`is`, `id`), which Python does not promise.
+- Warnings of the compiler, such as `SyntaxWarning: "is" with 'int' literal`, `'str' object is not callable; perhaps you missed a comma?`, or `assertion is always true`: a refactoring can remove one, as Extract Method, Extract Variable, Extract Constant, and Extract Non-capturing Lambda / IIFE do when the literal becomes a call or a name, or add one, as Inline Variable and Inline Function can when they put a literal there.
+  A program that turns warnings into errors (`python -W error`, `warnings.simplefilter("error")` before an import) then fails to compile where it did not, or compiles where it did not.
+- Names that are computed at run time, and code in strings, except where Rename and Move static member [detect it](rename.md#names-in-strings).
+- A library that looks for an attribute by name on an object of the workspace, where the object reaches it by a path that Rename and Move static member [do not follow](move-static-member.md#objects-that-a-library-gets).
+  Examples are an object that is registered under a computed name, that an attribute hook or `__iter__` gives, that a library finds through a module or `gc`, or that code outside the workspace fetches by itself.
+- Files that are not Python source in the workspace: templates, data files of the application, notebooks, stubs, compiled modules, saved data such as pickles, and code that imports the workspace.
+  An application that reads a module or attribute name from its own data files (any `.json`, `.yaml`, `.toml`, `.ini`, `.txt`, `.csv`, or README that is not one of the files below) looks the name up at run time, like `getattr` with a computed name, and the tool does not see it.
+  The files that Python, its standard library, and the packaging standards resolve names from are read as text:
+  - the `[project.scripts]`, `[project.gui-scripts]`, and `[project.entry-points]` tables of `pyproject.toml`;
+  - `entry_points.txt` anywhere in the workspace, also in `*.egg-info` and `*.dist-info`;
+  - every `.ini`, `.cfg`, and `.conf` file that `logging.config.fileConfig` could read (one that parses with `configparser` and has a `loggers`, `handlers`, or `formatters` section), and every `.json`, `.yaml`, `.yml`, and `.toml` file that has the words `version` and one of `handlers`, `formatters`, `filters`, `loggers`, or `root`, as `logging.config.dictConfig` needs.
+  Directories that start with a dot, such as `.github`, are not read.
+  A file of these kinds that is there but cannot be read stops the tool with an error, as an unreadable source file does.
+  Rename and Move static member refuse a name when one of these files has it as a word and also the first part of the name of its module, in any syntax.
+  A reference in any other file is not seen.
+- A library that calls a function of the workspace with keyword arguments of its own, where the function reaches the library by a path that Rename does not follow, such as a container, a return value, or an object that the library looks into: renaming the parameter breaks it.
+  Where the program [visibly gives it](rename.md#parameters-and-keyword-arguments), or the function overrides a method of a library's class, the rename is refused.
+
+## References outside the program
+
+References from outside the program are not checked or changed, such as developer scripts in any language (shell, PowerShell, batch, makefiles, Dockerfiles), CI workflows, the configuration of tools that are not part of Python or its packaging standards (such as pytest, tox, Ruff, and setuptools; the names that pytest finds tests and fixtures by are [refused](rename.md#what-is-refused) instead), team documentation such as a wiki, and local scripts that are not checked in.
+
+Names that a framework outside the workspace looks up in a module by convention are not refused, besides those of unittest and pytest: Sphinx calls `setup` of `conf.py`, Django reads `handler404` of a URL configuration and the uppercase names of a settings module, gunicorn calls hooks such as `post_fork` of its configuration file, a WSGI server reads `application`, doit runs `task_*` functions of `dodo.py`, IPython calls `load_ipython_extension` and `unload_ipython_extension`, and `flask run` calls `create_app`.
+A new function or constant with such a name, or a renamed one, can change what the framework does.
+
+## Files that are not read
+
+The workspace is the `*.py` and `*.pyw` files under its root, with the suffix in any case, as Windows imports `mod.PY`.
+These are never read, even when the program puts them on `sys.path` or runs them, so a name in them is not changed and does not cause a refusal, and the files in them cannot be refactored (`file-not-found`); a directory counts by its name wherever it is, such as `lib/python3/site-packages` or `.git/hooks`:
+
+- virtual environments (directories with a `pyvenv.cfg`) and directories named `site-packages`: they hold installed packages, which are other people's code and copies of the program;
+- directories named `.tox` and `.nox`, which hold the virtual environments of test runners, and `.eggs`, which holds packages that setuptools fetched for a build;
+- directories named `.git`, `.hg`, and `.svn`, which hold the data of version control, such as old copies of files;
+- directories named `__pycache__`, `.cache`, `.hypothesis`, `.ipynb_checkpoints`, `.mypy_cache`, `.pytest_cache`, and `.ruff_cache`, which hold what tools compiled, cached, or saved as checkpoints;
+- directories that are links: symbolic links, and junctions on Windows, which can leave the workspace or lead back into it (a file below a link that stays in the workspace is read at its own path, see below);
+- files with any other suffix, such as a stub (`.pyi`), a notebook, IPython code (`.ipy`), Cython source (`.pyx`), and a copy such as `u.py.txt`: an import does not find them, and code that runs one by its path, as `runpy.run_path` and `exec(open(...).read())` can, reads code from a data file.
+  The examples of a doctest in a text file, such as `README.rst` or `tests/usage.txt`, which `doctest.testfile`, `python -m doctest`, and `pytest --doctest-glob` run, are the exception: where they mention the name, the refactoring is refused (`dynamic-access-possible`), as for a script without a suffix.
+
+A link to a directory of the workspace, or to one that holds the workspace, gives each file below that directory another path, and so another module name, such as `pkg_link.mod` for `pkg/mod.py`.
+An import by that name counts as an import of the file, as one by a shorter name does when a directory above the file may be an import root.
+
+A file without a suffix is never changed, but it is searched for names when it is a Python script: its first line is `#!` with `python`, or it parses as Python and imports a module of the workspace.
+Rename and Move static member refuse (`dynamic-access-possible`) when it mentions the name.
+
+Files under other hidden directories, hidden files, and files under directories named `build`, `dist`, and `node_modules` are read only when they belong to the program: a file that is read imports them, or they import a file that is read, directly or through one another.
+
+- An import counts by any name that the file could have if a directory above it is an import root, also in `import_module`, and in a string with the whole dotted name.
+- An import of something that the same `build`, `dist`, `node_modules`, or hidden directory holds too means that copy, so `build/lib/pkg`, which setuptools writes, is not read.
+- A file that does not parse, or is not UTF-8, is not read there; elsewhere it refuses every refactoring.
+
 ## Rename
 
+- A name that may be a builtin, before or after the rename, is refused for a global that is not proven to be bound whenever it is read (`binding-would-change`); see [Rename](rename.md#names-that-are-also-builtins).
 - Rename covers names (locals, parameters, functions, classes, and module-level names, including through imports of workspace modules) and some [instance attributes](rename.md#instance-attributes).
   Other attributes, methods, and fields, which are reached with `obj.name`, are not renamed and are refused with a code.
-- With `allowOpenClass`, Rename does not follow the objects of a class that is used other than by calling it, so it can change behavior.
+- With `allowOpenClass`, Rename does not follow the objects of a class that is used other than by calling it, or that a library gets, so it can change behavior.
 - Renaming an instance attribute changes what code outside the workspace, and data saved by name (such as pickles), must use.
 - Names that Python looks up by spelling at run time are not followed: `globals()`, `locals()`, `vars()`, `getattr` and its relatives, `eval`, `exec`, `__all__`, `from m import *`, and keyword arguments forwarded through `**kwargs` or `functools.partial`.
   The tool refuses where it can detect them; see the refusal codes.
 - Names in string annotations and other strings are not changed.
 - Only the files of the workspace are changed; code outside it that imports the workspace is not seen.
   Renaming a module-level name changes the attribute of the module that other code outside the workspace may use, and renaming a parameter changes what callers outside the workspace must pass by keyword.
-- The `__name__` and `__qualname__` of a renamed function or class change, and so do tracebacks, `repr`, and `inspect.signature`.
+- The `__name__` and `__qualname__` of a renamed function or class change, and so do tracebacks, `repr` (also the `repr` that `dataclass` writes), and `inspect.signature`.
   A program that reads them can behave differently; the tool does not check for that.
 - Names read with `getattr` and its relatives are found only when the name is a string literal that equals the old name; a name computed at run time is not seen, and `dir()` is not followed.
+  This holds for every lookup by name, also through a module's own `__getattribute__`, `__setattr__` or `__delattr__`: Rename refuses `lib.__getattribute__("get_foo")`, but it renames `get_foo` when the name is computed, as in `getattr(lib, "get" + "_" + "foo")`, `lib.__getattribute__(name)` or `setattr(lib, name, value)`.
+  The rename applies, and such a lookup then fails or finds something else.
 - Renaming a module-level name is refused when the workspace uses `sys.modules` at all, even where it cannot reach that module.
   `importlib.import_module` and `__import__` count only where they [may reach the name](#module-objects-from-strings).
-  A module object obtained another way, such as from `inspect.getmodule` or `pkgutil.resolve_name`, is not seen.
+  `importlib.reload`, `inspect.getmodule`, `pkgutil.resolve_name`, and `runpy` count like `import_module`.
+- A module that is used as a value (`for m in [lib]`, `mock.patch.object(lib, ...)`), imported in a class body, or bound by only one of several imports is refused only where the workspace uses the old or new name on an object that the tool does not know, or as a string.
+- The names that unittest looks up are refused: `load_tests`, `setUpModule`, `tearDownModule`, and test methods.
+- The names that pytest looks up are refused in every file of every workspace, since pytest collects any file that its command line names, as `pytest checks.py` from a script outside the workspace does: tests, test classes, hooks, xunit-style setup, and the parameters of tests and hooks.
+- A decorated function counts as a possible fixture where the workspace may define fixtures: a file spells `pytest` (as `import pytest`, a hook, or a plugin does), a file is named `conftest.py`, `test_*.py`, or `*_test.py`, or a `pytest.ini`, `.pytest.ini`, `pytest.toml`, or `.pytest.toml` is there, or a `pyproject.toml`, `setup.cfg`, or `tox.ini` mentions pytest.
+  Then any decorated function counts unless every decorator is a builtin or comes from the standard library; a decorator of the workspace or of another library may make one, as `pytest_cases.fixture` does.
+  A fixture made by a decorator of a library outside the workspace, in a workspace with none of these, is not seen.
+  Where a configuration file or the code sets `python_functions` or `python_classes`, the names that pytest collects are not read from it: every module-level and class-level name, and every parameter of a function, counts as one that pytest may look up.
+  Options given on pytest's command line outside the workspace, such as `-o python_functions=check_*`, are not seen.
 - `getattr(Name, "x")` is accepted when `Name` is bound only by `class` statements.
-- Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with that name, and no `**` call, exists in the workspace.
+- Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with the old or the new name, and no `**` call, exists in the workspace.
   Any `**` call in the workspace therefore blocks renaming such a parameter, unless `allowKwargsAccess` is given.
 - A name that is bound in a class body and also read there, such as `x = x + 1` in a class body when `x` is also global, is refused: whether the read finds the class name or the global one depends on timing.
+- `lib.f` is refused where `lib` may be the module or something else, even when both work the same: a global of a package with the name of a submodule that the program imports, such as `utils = None`, a package with `__getattr__` whose submodule is not imported first, and a name that a star import may also bind.
 - A self-documenting f-string, `f"{qq=}"`, prints the source text of its expression, so renaming `qq` rewrites it to keep its output: `f"qq={zz!r}"` (a format spec keeps `format`, `!s` and `!a` are kept).
-  Text that cannot be copied into the literal part (it has a quote, a backslash, or a line break) and an `=` field inside a format spec are refused (`string-names-symbol`).
+  Text that cannot be copied into the literal part (it has a quote, a backslash, or a line break, which every comment and line continuation before the `=` brings) and an `=` field inside a format spec are refused (`string-names-symbol`).
+  The text is taken from the source between the `{` and the `=`, past closing parentheses, comments and continuations, not rebuilt from the syntax tree; Python leaves comments out of the printed text in some versions, so a field with one is refused rather than copied.
   A renamed name in a template string's interpolation is refused too, because `Interpolation.expression` is source text.
-- String annotations are evaluated by name later (`typing.get_type_hints`, `dataclasses`), and Rename does not rewrite them: a global rename is refused when any string inside an annotation contains the old or the new name as a word (`string-names-symbol`).
+- String annotations are evaluated by name later (`typing.get_type_hints`, `dataclasses`), and Rename does not rewrite them: a global rename is refused when any string inside an annotation contains the old or the new name as a word, and when any other string that reads as an expression naming one of them reaches a type position in the workspace (`string-names-symbol`); see [Rename](rename.md).
+  A string handed to code that evaluates it as a type later is not followed when that code is outside the workspace (a library, `typing.get_type_hints` on an object made elsewhere), is reached through a method, an attribute, a return value, or a container, or finds the string by a name built at run time; such a string keeps the old spelling, and is treated like `eval` and computed names.
+  A string whose value is built at run time from parts that do not name it is not seen.
   Under `from __future__ import annotations` the annotations are code and are renamed, but `__annotations__` then holds the new spelling, and the names in `__type_params__`, `inspect.signature`, and `inspect.getmembers` change with the rename; the tool does not check for programs that read them.
-- Reflection that can reach the names of any module is refused for module-level names: `eval`, `exec`, and `compile` anywhere in the workspace, frames (`sys._getframe`, `inspect.currentframe`, `f_locals`, `f_globals`, `f_back`, `__globals__`), `builtins.globals` and the like, and `import __main__` when the renamed module may be the entry point.
+- Reflection that can reach the names of any module is refused for module-level names: `eval`, `exec`, and `compile` anywhere in the workspace, frames (`sys._getframe`, `inspect.currentframe`, `f_locals`, `f_globals`, `f_back`, `__globals__`, also spelled in a string, as in `getattr(function, '__globals__')` or `operator.attrgetter('gi_frame.f_globals')`), `builtins.globals` and the like, and `import __main__`.
+  For a variable or parameter, anything of Python that can give a frame, a traceback, or the cells of a closure is refused too, as `inspect.stack`, `__traceback__`, and `inspect.getclosurevars` ([frames](rename.md#frames)); a frame or traceback given to a library outside the standard library is not followed.
   `locals()`, `vars()`, and `dir()` without arguments count as `locals()`, including inside comprehensions (which share the function's variables) and in nested functions that read the variable.
   The [dynamic access options](rename.md#dynamic-access-options) give up behavior preservation for the code they cover.
-  Rebinding through `sys.modules`, `importlib`, and `unittest.mock.patch` is not followed when renaming; for finding the callee of a keyword argument they count as rebinding any global.
+  `unittest.mock.patch` with a path to the name is refused; a path that is put together at run time, such as `".".join(["lib", "describe"])`, is not seen.
+  For finding the callee of a keyword argument they count as rebinding any global.
 - Module globals can be rebound from outside (`lib.f = ...`, `setattr(lib, ...)`, `globals()[...] = ...`, a module passed around as a value): such a function is not singly defined, so its keyword arguments go to an unknown callee and a parameter that is passed by keyword is refused.
-- A global of a package's `__init__` whose old or new name is also a submodule of that package is refused (`binding-would-change`), because importing the submodule binds the same attribute.
+- A global of a package's `__init__` whose old or new name is also a submodule of that package, or is imported from below it, is refused (`binding-would-change`), because importing the submodule binds the same attribute.
+  Any entry of the package's directory with the name counts, also a directory that holds only data, and where any file of the workspace mentions `__path__`, which code can extend, every name counts.
 - The names of the strings given to `getattr`, `setattr`, `hasattr`, and `delattr` are checked against the new name too, since `hasattr(lib, "new")` would change its answer.
 - `__all__` is updated only when it is a list or tuple of plain string literals changed with `=`, `+=`, `.append`, and `.extend`.
 
@@ -45,24 +131,26 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - The literal is created in the function's code instead of the caller's, so whether it is the same object as another equal literal (`is`, `id`) can differ; Python does not promise either way for immutable values.
 - The function's signature changes (`inspect.signature`, `__code__`, `__defaults__`, tracebacks), but the function is accepted only when nothing uses it other than by calling it.
 
-## Extract IIFE
+## Extract Non-capturing Lambda / IIFE
 
 - Statements become a nested `def`, so their `__qualname__` gains `<locals>` parts (and so does that of a lambda or function defined inside an extracted expression), which shows in `repr` and in `pickle` by name.
   A function or class that is defined in the statements and used after them is refused for the same reason.
 - Extracting statements adds one local name, `_extractedN`, to the function (a global at module level).
   Code that lists names, such as `locals()`, `vars()`, `dir()`, `eval`, and `exec`, could see it, so the tool refuses where the function uses them.
   Traceback frames also show the new function.
-- The tool refuses when a variable it would pass might not be assigned (it cannot prove an assignment through a loop that may not run, a `with` block that may swallow an exception, or an `if` without `else`), even when the original code would never read it on that path.
-- When statements assign a variable that the function reads afterwards, they are refused inside a `try` body, a `try` clause that a finally clause follows, or a `with` body, unless the only assignment is the last step of the selection (see [Extract IIFE](extract-iife.md)).
+- The tool refuses when a variable it would pass might not be assigned (a loop that deletes it anywhere counts, even when the loop assigns it again; it cannot prove an assignment through a loop that may not run, a `with` block that may swallow an exception, or an `if` without `else`), even when the original code would never read it on that path.
+- When statements assign a variable that the function reads afterwards, they are refused inside a `try` body, a `try` clause that a finally clause follows, or a `with` body, unless the only assignment is the last step of the selection (see [Extract Non-capturing Lambda / IIFE](extract-iife.md)).
   An except clause body with no enclosing `try` or `with` is fine.
 - A variable of an enclosing function that a nested function assigns (`nonlocal`) is refused when the selection uses it, because arguments are read before the selection's own code runs.
+- A type alias, and a bound or default of a type parameter, counts as a function that may run at any time, and so does the body of a class with type parameters.
 - A variable used by a function created in the selection must be assigned at most once, before the selection and outside any loop that contains it, and never deleted or bound by `except ... as`; otherwise the function would see a copy.
 - Statements directly in a class body are refused; select an expression there instead.
-- At module level, statements are accepted only when no function and no other module uses a variable they assign (unless they only copy constants and names into plain names), and the module does not use names by spelling (star imports, `__all__`, `globals()`, `eval`).
+- At module level, statements are accepted only when no function and no other module uses a variable they assign, and no file uses `__main__` (unless they only copy constants and names into plain names), they assign no dunder name such as `__version__` and no name of a submodule, and the module does not use names by spelling (star imports, `__all__`, `globals()`, `eval`).
   Every variable they bind is returned and assigned again, because it is a module attribute; the order in which the attributes first appear in `vars(module)` follows the order of first assignment in the text.
   A module-level loop variable or a conditionally assigned name that is not yet bound is refused, because it cannot be returned when it is unbound.
   Module-level and class-level annotated assignments and `from __future__` imports are refused.
-- Expressions in a class body are refused when the class has a keyword such as `metaclass=`, or a base that is not a builtin class or a plain class of the same file, or the body uses `locals`, `vars`, `eval`, `exec`, or `dir`, or the expression reads `__qualname__` or `__module__`.
+- Lazy imports are found in the source (`lazy import`, `__lazy_modules__`, `sys.set_lazy_imports`), not when `-X lazy_imports` or `PYTHON_LAZY_IMPORTS` makes every import lazy.
+- Expressions in a class body are refused when the class has a keyword such as `metaclass=`, or a base that is not a builtin class or a plain class of the same file, or the body uses `locals`, `vars`, `eval`, `exec`, or `dir`, or the expression reads a name that Python itself puts in a class body, such as `__qualname__`, `__module__`, `__doc__`, or `__firstlineno__`.
   A metaclass that a plain-looking workspace base inherits is also a risk when it defines `__prepare__`; the tool follows workspace bases only, which are plain unless they have keywords, so this applies to a base that gets its metaclass from somewhere the tool does not follow (a rare case, and not detected for classes whose bases it cannot see).
 - A free variable of an enclosing function that is assigned after the nested function is defined is passed only in straight-line expressions; anything with a call, `and`, `or`, a conditional, or a comprehension is refused.
 - A variable of an enclosing function that is not assigned exactly once before the selection is passed only when the selection reads it before its first step that could run code, and reads no global or builtin before it, so `print(value)` is refused even when no other code assigns `print`.
@@ -89,6 +177,28 @@ See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/mai
 - With `allowOpenClass`, the class may be used other than by calling it, so its methods might receive other objects, and the conversion can change behavior.
 - The module loses the function's name and the class gains it; code outside the workspace, `sys.modules`, `importlib`, `inspect`, and `gc` are not followed.
 - Any use of `type`, `dir`, `vars`, `.__class__`, `.__func__`, or `.__dict__` anywhere in the workspace is refused, even where it cannot reach the class.
+
+## Make method static
+
+- Only a method with no decorators, of a closed class, whose every use is a call on `self` in the same file, is converted; a call on any other object is refused, even when it is an instance of the class.
+- `pass: "members"` is not supported, because Python has no members that cannot change.
+- The method's `__qualname__` and its type change: `Class.m` is a plain function when read from an instance, and the class's `__dict__` holds a `staticmethod`.
+- Code outside the workspace, `sys.modules`, `importlib`, `inspect`, and `gc` are not followed.
+
+## Move static member
+
+- Only a `@staticmethod` or a class attribute assigned once to a literal moves, between closed classes at the top level of a file; the target may be in another module, or in a module that `createTarget` creates next to the source file.
+- In the same file, the target must be defined before the source; in another file, no use may come before the target class is defined.
+- Moving a module-level function into a class (use [Move to module](move-to-module.md) for module-level functions) and non-literal attribute values are not supported, and `widenAccessibility` has no effect.
+- Neither class may have type parameters, and their bodies may hold only definitions, assignments, expressions, imports, and `if`.
+- Every use must be `Source.name`, where `Source` is the name of the class, or an alias of it from a from-import; `self.name`, instance uses, and `module.Source.name` are refused.
+- A file that gains `from module import Target` may run the target module earlier, and a decorated definition (every `@staticmethod`) counts as running code, so that needs `allowImportChanges`; a literal attribute moved to a module of only undecorated definitions, constants, and such imports needs no option.
+- A star import of either module, `__all__` in either module, and an import cycle through the target module are refused, even with `allowImportChanges`.
+- A file that already uses the target class's name for something else is refused, and so is one on whose module other code sets or looks for that name.
+- A static method that uses a builtin moves to another module only where nothing is seen to give either module a global of that name.
+  A module object that is used as a value counts as code that may do so.
+- With `allowOpenClass`, a library may get either class or an object of it, so a library that looks for the member by name can behave differently.
+- The member's `__qualname__` changes, and code outside the workspace, `sys.modules`, `importlib`, `inspect`, and `gc` are not followed.
 
 ## Extract Constant
 
@@ -142,6 +252,22 @@ This applies to every refactoring that checks for code using a module-level name
 
 - Only one `if` is restructured at a time, and an `if` without `else` only where it is the last statement of a function or loop body (possibly inside `with` blocks that are last there), or where `return`, `raise`, `break`, or `continue` follows it.
 
+## Extract Method
+
+- The limits of [Extract Non-capturing Lambda / IIFE](#extract-non-capturing-lambda--iife) hold, and so does what a program can observe about itself: the new frame, and so `warnings.warn(..., stacklevel=2)` and `logging` in the selection name another line or function.
+  A class, function, or lambda that the selection defines has the new function in its `__qualname__` (`compute_tax.<locals>.Point`), which the `repr` of a `dataclass` and the traceback of an uncaught exception show.
+- The new function is always a function of the module, also for a selection in a method; the tool does not make methods, static methods, or nested functions, and does not extract from module level or a class body.
+  It does not declare type parameters, so a selection that uses a type parameter of the generic function or class around it is refused.
+- The name must be unused in the whole file, also as an attribute or a keyword of a call, which refuses names that would have been fine.
+- The module has a new name, and only code that spells it is refused.
+  Code that lists the names of the module sees it: `dir`, `vars`, `globals()`, `locals()`, `inspect.getmembers`, `pydoc`, and a doctest that calls `dir()` or `globals()`, also on a module object that the program gets where the tool does not follow it: from `importlib.import_module`, `__import__`, or `runpy`, from `sys.modules` (also as `os.sys.modules`), through its package (`m = shop.prices`, `getattr(shop, name)`), from a string annotation that evaluates to the module, from a string with the name of the module (`help("prices")`, `pydoc.resolve`, `unittest.TestLoader.loadTestsFromName`, `mock.patch.dict("prices.__dict__")`) where no string or attribute spells the new name, or from `__globals__` or `f_globals`.
+  So does code that reads a name computed at run time, as in `getattr(module, prefix + "tax")`, and code outside the workspace.
+- Code that reads the source or the code object of the enclosing function (`inspect.getsource`, `dis`) sees the call.
+  Code objects are not refused: the code of the enclosing function run with other globals fails where it calls the new function, as in a function that `types.FunctionType(f.__code__, {})` makes, or a function of another module that `g.__code__ = f.__code__` gives the code to, and so does the code that `gi_code`, `cr_code`, `ag_code`, `f_code`, `dis.Bytecode(...).codeobj`, or a callback of `sys.monitoring` gives.
+- Code that the tool does not analyze is refused only where it spells the new name: a doctest (also one in a text file), code in a string that a library runs, or a script without a suffix.
+  Another Python that the program starts (`sys.executable`, `python -c`, `uv run`), whose code may be built at run time, and files that are not Python source, such as a Makefile, `tox.ini`, or a workflow, are not searched, so code there that lists the names of the module sees the new function.
+- The tool does not add the blank lines of a style guide around the new function.
+
 ## Extract generator
 
 - Statements inside a `try` or `with`, and async generators, are refused.
@@ -183,5 +309,10 @@ This applies to every refactoring that checks for code using a module-level name
 
 - The scope analysis is the tool's own, written from the Language Reference and cross-checked against CPython's `symtable`; it refuses a file where the two disagree.
 - Which scopes annotations are evaluated in depends on the Python version (annotation scopes exist from Python 3.14, unless `from __future__ import annotations` is used), and the tool follows the interpreter that runs it.
-- Imports are resolved from the workspace's paths alone: a module that is importable only because of `sys.path` changes, a script's own directory, or an installed package that shadows a workspace module is not seen.
+- Imports are resolved from the workspace's paths alone: an installed package that shadows a workspace module, or a directory outside the workspace that PYTHONPATH names, is not seen.
+  A script's own directory is: where two files have one module name below different directories, and a script next to one of them runs an import of that name, Rename and Move static member refuse (`module-may-have-another-name`).
+  So are changes to the import path in the workspace: code that changes `sys.path`, `sys.meta_path` or `sys.path_hooks` in any way but reading it, calls of `site` that add directories, `.pth` files, and any file that names PYTHONPATH, other than a [developer script](#references-outside-the-program).
+  Where a module name involved may then mean another file of the workspace, the two refactorings refuse (`module-may-have-another-name`).
+  Only `sys.path.insert` or `sys.path.append` of a directory computed from `__file__` with `os.path` and literals is resolved to that directory; any other change may put any directory of the workspace first.
+- Move static member adds an import of a module only when some file imports, not relatively, from the same import root and package, which shows that the name works.
 - Source files must be UTF-8.

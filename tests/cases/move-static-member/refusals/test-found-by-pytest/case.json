@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "Helpers"
+  },
+  "refuse": "member-not-movable",
+  "spec": [
+    "Python §4.2.6 Interaction with dynamic features"
+  ],
+  "naiveShouldFail": true
+}

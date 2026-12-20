@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "language": "python",
+  "refactoring": "rename",
+  "generatedAt": "2026-12-19T07:47:27Z",
+  "tool": {
+    "name": "riktig-py",
+    "repository": "RiktigRefactor/RiktigRefactor.Python",
+    "commit": "75283e5309e1c686b0340bb353fcf255bb7f0a63",
+    "version": null
+  },
+  "environment": {
+    "os": "Linux 7.0.0-1021-aws",
+    "cpu": "Intel(R) Xeon(R) 6975P-C",
+    "cores": 4,
+    "runner": "GitHub Actions",
+    "runUrl": "https://github.com/RiktigRefactor/RiktigRefactor.Python/actions/runs/50461567610"
+  },
+  "projects": [
+    {
+      "id": "1-line",
+      "name": "One line of Python",
+      "repository": null,
+      "commit": null,
+      "lines": 1,
+      "symbol": "counter",
+      "filesEdited": 1,
+      "status": "ok",
+      "runs": 5,
+      "seconds": [
+        0.138,
+        0.144,
+        0.14,
+        0.14,
+        0.142
+      ],
+      "medianSeconds": 0.14
+    },
+    {
+      "id": "10k",
+      "name": "Pendulum",
+      "repository": "python-pendulum/pendulum",
+      "commit": "74e7b19cba01de22b8cc44612143243aff4d0813",
+      "lines": 12333,
+      "symbol": "class Locale",
+      "filesEdited": 5,
+      "status": "ok",
+      "runs": 5,
+      "seconds": [
+        2.953,
+        2.979,
+        2.981,
+        2.968,
+        2.984
+      ],
+      "medianSeconds": 2.979
+    }
+  ]
+}

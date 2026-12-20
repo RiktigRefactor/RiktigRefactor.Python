@@ -1,0 +1,9 @@
+{
+  "refuse": "unsupported-position",
+  "options": {
+    "newName": "extracted"
+  },
+  "spec": [
+    "Python §8.10 Type parameter lists"
+  ]
+}

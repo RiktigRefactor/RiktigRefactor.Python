@@ -1,0 +1,9 @@
+{
+  "refuse": "nonlocal-or-global-write",
+  "options": {
+    "newName": "extracted"
+  },
+  "spec": [
+    "Python §7.12 The global statement"
+  ]
+}

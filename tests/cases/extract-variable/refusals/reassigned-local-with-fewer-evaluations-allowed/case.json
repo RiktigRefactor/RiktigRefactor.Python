@@ -1,0 +1,24 @@
+{
+  "options": {
+    "newName": "shared",
+    "additionalOccurrences": [
+      {
+        "file": "main.py",
+        "start": {
+          "line": 4,
+          "column": 14
+        },
+        "end": {
+          "line": 4,
+          "column": 23
+        }
+      }
+    ],
+    "allowFewerEvaluations": true
+  },
+  "refuse": "expression-not-stable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ]
+}

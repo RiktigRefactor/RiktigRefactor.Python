@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "run"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python §5 The import system"
+  ],
+  "notes": "An installer writes a script that imports pkg.cli and calls main, as [project.scripts] says; the build file does not change."
+}

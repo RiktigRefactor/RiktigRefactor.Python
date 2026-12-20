@@ -1,0 +1,9 @@
+{
+  "refuse": "function-name-taken",
+  "options": {
+    "newName": "doubled"
+  },
+  "spec": [
+    "Python §8.1 The if statement"
+  ]
+}

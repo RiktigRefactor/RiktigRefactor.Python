@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "T"
+  },
+  "refuse": "member-not-movable",
+  "spec": [
+    "Python feature: pytest collection"
+  ],
+  "notes": "pytest can collect any file, so a method named test_ in a class is run as a test."
+}

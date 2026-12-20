@@ -1,0 +1,8 @@
+{
+  "refuse": "dynamic-scope-access",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §5.3 Searching",
+    "Python §7.11 The import statement"
+  ]
+}

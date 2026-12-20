@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "sizes"
+  },
+  "refuse": "binding-would-change",
+  "spec": [
+    "Python §5.4.2 Submodules",
+    "Python §5.3.1 The module cache"
+  ],
+  "naiveShouldFail": true
+}

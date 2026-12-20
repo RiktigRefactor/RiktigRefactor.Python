@@ -1,6 +1,6 @@
-def compute():
+def compute(exponent):
     base = -2  # |base
-    return base ** 2, base.bit_length()
+    return base ** exponent, base.bit_length()
 
 
-assert compute() == (4, 2)
+assert compute(2) == (4, 2)

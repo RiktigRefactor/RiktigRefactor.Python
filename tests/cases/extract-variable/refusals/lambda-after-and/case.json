@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "get_age"
+  },
+  "refuse": "evaluated-conditionally",
+  "spec": [
+    "Python \u00a76.14 Lambdas",
+    "Python \u00a76.11 Boolean operations"
+  ],
+  "notes": "Harmless for a lambda, but the specification asks for exactly one evaluation."
+}

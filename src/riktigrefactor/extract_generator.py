@@ -1,21 +1,25 @@
 """Extract generator: moves statements that yield into a nested generator function, called with `yield from`.
 
-It is Extract IIFE for statements, which also accepts `yield`; see docs/extract-generator.md.
+It is Extract Non-capturing Lambda / IIFE for statements, which also accepts `yield`; see docs/extract-generator.md.
 """
 
 import ast
 import builtins
 
-from riktigrefactor.extract_iife import Extraction, locate_selection
-from riktigrefactor.protocol import ExtractGeneratorRequest, RefusalError, Result, returning_refusals
+from riktigrefactor.extract_iife import Extraction
+from riktigrefactor.protocol import (
+    ExtractGeneratorRequest,
+    Result,
+    returning_refusals,
+)
+from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import SymbolKind
 from riktigrefactor.workspace import Workspace
-from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor
 
 
 class ExtractGeneratorCodes:
-    """The refusal codes of Extract generator, besides those of Extract IIFE (see refusal-codes.md)."""
+    """The refusal codes of Extract generator, besides those of Extract Non-capturing Lambda / IIFE (see refusal-codes.md)."""
 
     NOT_STATEMENTS_OF_A_GENERATOR = "not-statements-of-a-generator"
     NO_YIELD_IN_SELECTION = "no-yield-in-selection"
@@ -47,7 +51,10 @@ class _GeneratorExtraction(Extraction):
 
     def check_generator_preconditions(self) -> None:
         if not self.is_statements:
-            raise self.refuse(ExtractGeneratorCodes.NOT_STATEMENTS_OF_A_GENERATOR, "Select whole statements.")
+            raise self.refuse(
+                ExtractGeneratorCodes.NOT_STATEMENTS_OF_A_GENERATOR,
+                "Select whole statements.",
+            )
         node = self.parents.get(id(self.selection.statements[0]))
         while not isinstance(node, (*_OWN_SCOPE_NODES, ast.Module)):
             if isinstance(node, _TRY_AND_WITH_NODES):
@@ -61,9 +68,16 @@ class _GeneratorExtraction(Extraction):
                 ExtractGeneratorCodes.NOT_STATEMENTS_OF_A_GENERATOR,
                 "The statements are not in a function defined with def (yield from is not allowed in an async function).",
             )
-        selected = [inner for statement in self.selection.statements for inner in _nodes_of_the_same_scope(statement)]
+        selected = [
+            inner
+            for statement in self.selection.statements
+            for inner in _nodes_of_the_same_scope(statement)
+        ]
         if not any(isinstance(inner, (ast.Yield, ast.YieldFrom)) for inner in selected):
-            raise self.refuse(ExtractGeneratorCodes.NO_YIELD_IN_SELECTION, "The selection does not yield.")
+            raise self.refuse(
+                ExtractGeneratorCodes.NO_YIELD_IN_SELECTION,
+                "The selection does not yield.",
+            )
         for inner in selected:
             if self._could_swallow_closing(inner):
                 raise self.refuse(
@@ -76,13 +90,17 @@ class _GeneratorExtraction(Extraction):
         if isinstance(node, (ast.With, ast.AsyncWith)):
             return _yields(node.body)
         if isinstance(node, _TRY_NODES) and _yields(node.body):
-            return not all(self._catches_only_exceptions(handler.type) for handler in node.handlers)
+            return not all(
+                self._catches_only_exceptions(handler.type) for handler in node.handlers
+            )
         return False
 
     def _catches_only_exceptions(self, caught: ast.expr | None) -> bool:
         """True for builtin subclasses of Exception, which GeneratorExit is not."""
         if isinstance(caught, ast.Tuple):
-            return all(self._catches_only_exceptions(element) for element in caught.elts)
+            return all(
+                self._catches_only_exceptions(element) for element in caught.elts
+            )
         if not isinstance(caught, ast.Name):
             return False
         occurrences = self.module.occurrences_of_node(caught)

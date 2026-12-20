@@ -11,9 +11,18 @@ from riktigrefactor.workspace import Workspace
 
 def test_the_command_line_has_a_subcommand_for_every_refactoring_and_no_other():
     subparsers = next(
-        action for action in build_argument_parser()._actions if isinstance(action, argparse._SubParsersAction)
+        action
+        for action in build_argument_parser()._actions
+        if isinstance(action, argparse._SubParsersAction)
     )
-    assert list(subparsers.choices) == [*(refactoring.name for refactoring in REFACTORINGS), "batch", "skill"]
+    assert list(subparsers.choices) == [
+        *(refactoring.name for refactoring in REFACTORINGS),
+        "batch",
+        "skill",
+        "install",
+        "report-issue",
+        "doctor",
+    ]
 
 
 def request(refactoring, start, end=None, **options):
@@ -29,7 +38,7 @@ def run_and_execute(program, requests):
     exec(compile(program, "main.py", "exec"), {})
     workspace = Workspace.from_texts("/project", {"main.py": program})
     actions = parse_actions("\n".join(json.dumps(one) for one in requests))
-    result = run_batch(actions, workspace, best_effort=True)
+    result = run_batch(actions, workspace, best_effort=True, allow_experimental=True)
     new_program = workspace.apply_edits(result.edits).get("main.py", program)
     exec(compile(new_program, "main.py", "exec"), {})
     return result, new_program
@@ -38,9 +47,15 @@ def run_and_execute(program, requests):
 def test_an_action_that_creates_a_file_is_refused():
     program = "def f():\n    return 1\n\n\nassert f() == 1\n"
     workspace = Workspace.from_texts("/project", {"main.py": program})
-    actions = parse_actions(json.dumps(request("move-to-module", (1, 5), target="helpers", createTarget=True)))
-    result = run_batch(actions, workspace, best_effort=True)
-    assert [action.result.reasons[0].code for action in result.actions] == ["not-implemented"]
+    actions = parse_actions(
+        json.dumps(
+            request("move-to-module", (1, 5), target="helpers", createTarget=True)
+        )
+    )
+    result = run_batch(actions, workspace, best_effort=True, allow_experimental=True)
+    assert [action.result.reasons[0].code for action in result.actions] == [
+        "not-implemented"
+    ]
 
 
 def statuses(result):
@@ -95,7 +110,9 @@ def test_two_constants_inserted_at_the_same_place_both_apply():
     ],
 )
 def test_an_action_on_text_that_another_replaces_is_refused(second):
-    result, _ = run_and_execute(TWO_FUNCTIONS, [request("inline-variable", (2, 5)), second])
+    result, _ = run_and_execute(
+        TWO_FUNCTIONS, [request("inline-variable", (2, 5)), second]
+    )
     assert statuses(result) == ["success", "refused"]
     assert result.actions[1].conflicts_with == (1,)
 

@@ -1,0 +1,11 @@
+{
+  "refuse": "parameter-keyword-use-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python feature: copy.replace"
+  ],
+  "options": {
+    "newName": "v"
+  },
+  "notes": "copy.replace calls __replace__ with the keywords of its caller."
+}

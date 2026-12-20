@@ -13,6 +13,12 @@ Prefer them over long hand-written assertions.
 Prefer inline approvals for small text results (under about 10 lines), so the expected value sits next to the test.
 Use approved files for large or non-text results.
 
+## Readable results
+
+The approved value should be easy to read for a human.
+Consider including both input and output values.
+Consider including headings, sections, and structured formatting.
+
 ## Verify (C#, F#)
 
 ```cs

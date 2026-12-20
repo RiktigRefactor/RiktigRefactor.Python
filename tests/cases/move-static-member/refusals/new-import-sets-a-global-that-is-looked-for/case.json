@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "b.T"
+  },
+  "refuse": "member-name-taken",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.11 The import statement"
+  ],
+  "notes": "The import gives user.py the global T."
+}

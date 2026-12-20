@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "m"
+  },
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "functools.cache calls the function with the arguments of the calls of the workspace, so the decorator adds no caller, and no call passes n by keyword."
+}
