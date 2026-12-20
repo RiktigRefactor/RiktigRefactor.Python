@@ -47,3 +47,16 @@ def test_the_cursor_in_the_body_is_not_on_an_if():
 
 def test_a_module_left_empty_has_no_pass():
     assert simplified("if 0:\n    print(1)\n") == ""
+
+
+def test_a_comment_after_lines_that_end_in_a_lone_carriage_return_would_be_lost():
+    lines_that_end_in_a_carriage_return = "a = 1\rb = 2\rc = 3\rd = 4\r"
+    text = lines_that_end_in_a_carriage_return + "if 0:\n    print(1)  # why\n"
+    assert simplified(text, line=5) == "comment-would-be-lost"
+
+
+def test_a_comment_that_stays_after_lines_that_end_in_a_lone_carriage_return():
+    lines_that_end_in_a_carriage_return = "a = 1\rb = 2\rc = 3\rd = 4\r"
+    text = lines_that_end_in_a_carriage_return + "if 0:\n    print(1)\nprint(2)\nprint(3)\nprint(4)\nprint(5)  # why\n"
+    kept = "print(2)\nprint(3)\nprint(4)\nprint(5)  # why\n"
+    assert simplified(text, line=5) == lines_that_end_in_a_carriage_return + kept

@@ -400,13 +400,13 @@ def _ending_like(file: SourceFile, end: int, text: str) -> str:
 
 def _check_no_comment_is_removed(file: SourceFile, removed_spans: tuple[tuple[int, int], ...]) -> None:
     try:
-        tokens = list(tokenize.generate_tokens(io.StringIO(file.text).readline))
+        tokens = list(tokenize.generate_tokens(io.StringIO(file.text, newline="").readline))
     except (tokenize.TokenError, SyntaxError):
         raise RefusalError(RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized.") from None
     for token in tokens:
         if token.type != tokenize.COMMENT:
             continue
-        offset = file.offset_of_ast_position(token.start[0], len(token.line[: token.start[1]].encode("utf-8")))
+        offset = file.line_start_offset(token.start[0]) + token.start[1]
         if any(start <= offset < end for start, end in removed_spans):
             raise RefusalError(
                 SimplifyConstantConditionCodes.COMMENT_WOULD_BE_LOST,
