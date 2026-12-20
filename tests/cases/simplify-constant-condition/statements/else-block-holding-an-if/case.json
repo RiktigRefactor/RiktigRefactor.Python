@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.11 Boolean operations"
+  ],
+  "notes": "An else block that holds an if statement is not an elif: the block is dedented like any other."
+}

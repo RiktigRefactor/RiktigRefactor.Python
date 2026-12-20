@@ -1,0 +1,10 @@
+{
+  "refuse": "class-cell-would-change",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §4.2.3 Annotation scopes",
+    "Python §3.3.3.6 Creating the class object"
+  ],
+  "naiveShouldFail": true,
+  "notes": "Since Python 3.14, the annotations of a method are in an annotation scope, which makes the class body create __classdict__."
+}

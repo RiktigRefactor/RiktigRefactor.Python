@@ -1,0 +1,8 @@
+{
+  "refuse": "condition-not-constant",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.1 Value comparisons"
+  ],
+  "notes": "With python -b, comparing bytes with str warns, and with -bb it raises, so the result depends on how Python runs."
+}

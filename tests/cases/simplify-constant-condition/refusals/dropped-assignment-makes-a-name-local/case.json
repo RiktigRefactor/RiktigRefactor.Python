@@ -1,0 +1,10 @@
+{
+  "refuse": "dropped-code-changes-scopes",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §4.2.2 Resolution of names",
+    "Python §4.2.1 Binding of names"
+  ],
+  "naiveShouldFail": true,
+  "notes": "The dead assignment makes count a local of read, so reading it raises; without it, read would see the global."
+}

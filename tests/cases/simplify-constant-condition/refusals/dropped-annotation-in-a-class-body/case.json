@@ -1,0 +1,10 @@
+{
+  "refuse": "dropped-annotation",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §7.2.2 Annotated assignment statements",
+    "Python §3.3.3.6 Creating the class object"
+  ],
+  "naiveShouldFail": true,
+  "notes": "A class body that has an annotated assignment anywhere sets up its annotations, even when the assignment never runs."
+}

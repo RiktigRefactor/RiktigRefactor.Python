@@ -25,6 +25,7 @@ from riktigrefactor import (
     replace_duplicate_function,
     replace_parameter_with_value,
     return_from_each_branch,
+    simplify_constant_condition,
     split_variable,
     unroll_loop,
 )
@@ -40,6 +41,7 @@ REFACTORINGS: tuple[RefactoringDescriptor, ...] = (
     return_from_each_branch.DESCRIPTOR,
     replace_parameter_with_value.DESCRIPTOR,
     unroll_loop.DESCRIPTOR,
+    simplify_constant_condition.DESCRIPTOR,
     remove_unused_import.DESCRIPTOR,
     introduce_guard_clause.DESCRIPTOR,
     replace_duplicate_function.DESCRIPTOR,

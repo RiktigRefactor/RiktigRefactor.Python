@@ -1,0 +1,8 @@
+{
+  "refuse": "dropped-code-changes-scopes",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §7.13 The nonlocal statement"
+  ],
+  "naiveShouldFail": true
+}

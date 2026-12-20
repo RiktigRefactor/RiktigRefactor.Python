@@ -1,0 +1,8 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10 Comparisons"
+  ],
+  "naiveShouldFail": true,
+  "notes": "The first elif becomes the if; a naive splice of the else block would lose it."
+}

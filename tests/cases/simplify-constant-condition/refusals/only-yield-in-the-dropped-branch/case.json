@@ -1,0 +1,9 @@
+{
+  "refuse": "function-kind-would-change",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.2.8 Yield expressions"
+  ],
+  "naiveShouldFail": true,
+  "notes": "A yield anywhere in the body makes a generator function, even one that never runs."
+}

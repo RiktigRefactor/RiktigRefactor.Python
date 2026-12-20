@@ -88,6 +88,7 @@ def test_a_good_workspace_in_a_git_repository(tmp_path, project):
       return-from-each-branch [experimental]
       replace-parameter-with-value [experimental]
       unroll-loop [experimental]
+      simplify-constant-condition [experimental]
       remove-unused-import [experimental]
       introduce-guard-clause [experimental]
       replace-duplicate-function [experimental]

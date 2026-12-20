@@ -1,0 +1,9 @@
+{
+  "refuse": "docstring-would-change",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §8.7 Function definitions"
+  ],
+  "naiveShouldFail": true,
+  "notes": "A string that becomes the first statement of a function body becomes its docstring."
+}

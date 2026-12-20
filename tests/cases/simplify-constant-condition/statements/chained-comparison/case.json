@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10 Comparisons"
+  ],
+  "notes": "False is an int, so every link compares numbers."
+}

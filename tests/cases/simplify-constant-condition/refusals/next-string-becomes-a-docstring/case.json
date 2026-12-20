@@ -1,0 +1,8 @@
+{
+  "refuse": "docstring-would-change",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §8.8 Class definitions"
+  ],
+  "naiveShouldFail": true
+}

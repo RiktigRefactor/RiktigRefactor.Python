@@ -1,0 +1,8 @@
+{
+  "refuse": "condition-not-constant",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.2.5.3 Tuple displays"
+  ],
+  "notes": "Only literals of numbers, strings, bytes, booleans, and None are accepted, not displays."
+}

@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.2.8 Yield expressions"
+  ],
+  "notes": "The function stays a generator because of the other yield."
+}

@@ -1,0 +1,9 @@
+{
+  "refuse": "dropped-code-changes-scopes",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "naiveShouldFail": true,
+  "notes": "The dead assignment makes label a variable of outer that inner captures, unbound when inner reads it; without it, inner would read the global."
+}

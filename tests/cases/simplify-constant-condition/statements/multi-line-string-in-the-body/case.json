@@ -1,0 +1,8 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §2.5.1 Triple-quoted strings"
+  ],
+  "naiveShouldFail": true,
+  "notes": "Lines inside a triple-quoted string keep their indentation; the naive implementation removes it."
+}

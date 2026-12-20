@@ -196,6 +196,9 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
         f"`{n.qualifier_of_symbol()}` with value"
     ),
     "unroll-loop": lambda n: f"unroll loop{n.in_enclosing()}",
+    "simplify-constant-condition": lambda n: (
+        f"simplify constant condition{n.in_enclosing()}"
+    ),
     "remove-unused-import": lambda n: f"remove unused import `{n.symbol_spelling()}`",
     "introduce-guard-clause": lambda n: f"introduce guard clause{n.in_enclosing()}",
     "replace-duplicate-function": lambda n: (
