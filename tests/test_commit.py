@@ -216,6 +216,7 @@ def test_every_refactoring_has_a_subject(tmp_path):
     . r return from each branch in `endgame_score`
     . r replace parameter `factor` of `scaled` with value
     . r unroll loop in `first_multiples`
+    . r simplify constant condition in `fetch`
     . r remove unused import `dumps`
     . r introduce guard clause in `half`
     . r replace `size` with `area`
