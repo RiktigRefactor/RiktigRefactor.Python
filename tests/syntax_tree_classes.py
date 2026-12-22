@@ -8,7 +8,16 @@ def concrete_node_classes() -> list[type[ast.AST]]:
     classes = [
         c for c in vars(ast).values() if isinstance(c, type) and issubclass(c, ast.AST)
     ]
-    deprecated = {"AugLoad", "AugStore", "Param", "Suite", "Index", "ExtSlice", "slice"}
+    deprecated = {
+        "AugLoad",
+        "AugStore",
+        "Ellipsis",
+        "ExtSlice",
+        "Index",
+        "Param",
+        "Suite",
+        "slice",
+    }
     return [
         c
         for c in classes

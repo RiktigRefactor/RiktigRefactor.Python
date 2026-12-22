@@ -3,7 +3,10 @@ import json
 from dataclasses import replace
 
 import pytest
-from inline_approval import verify_inline
+from inline_approval import (
+    verify_inline,
+    with_the_error_wording_of_the_latest_python,
+)
 
 from riktigrefactor import batch
 from riktigrefactor.batch import (
@@ -280,7 +283,9 @@ def test_json_has_one_result_per_line_with_its_line_number():
     )
     printed = run_batch(parse_actions(text), workspace).to_json()
     del printed["workspaceRoot"]  # platform-specific
-    verify_inline(json.dumps(printed, indent=2))
+    verify_inline(
+        with_the_error_wording_of_the_latest_python(json.dumps(printed, indent=2))
+    )
 
 
 @pytest.mark.parametrize(

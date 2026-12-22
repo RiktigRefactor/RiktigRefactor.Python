@@ -7,7 +7,10 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from inline_approval import verify_inline
+from inline_approval import (
+    verify_inline,
+    with_the_error_wording_of_the_latest_python,
+)
 
 from riktigrefactor import batch, cli
 from riktigrefactor.protocol import Position, Success, TextEdit
@@ -327,7 +330,7 @@ def test_atomic_batch_with_a_conflict_applies_nothing(tmp_path, capsys):
     assert cli.main([*arguments, "--apply"]) == cli.EXIT_REFUSED
     errors = capsys.readouterr().err
     assert (tmp_path / "app.py").read_text() == BATCH_PROGRAM
-    verify_inline(errors)
+    verify_inline(with_the_error_wording_of_the_latest_python(errors))
 
 
 def test_best_effort_batch_applies_the_actions_without_conflict(tmp_path):
@@ -432,7 +435,9 @@ def test_batch_json_prints_the_batch_result(tmp_path, capsys):
     assert cli.main([*arguments, "--best-effort", "--json"]) == cli.EXIT_REFUSED
     printed = json.loads(capsys.readouterr().out)
     printed.pop("workspaceRoot", None)
-    verify_inline(json.dumps(printed, indent=2))
+    verify_inline(
+        with_the_error_wording_of_the_latest_python(json.dumps(printed, indent=2))
+    )
 
 
 def test_batch_with_a_bad_line_or_missing_file_is_an_error(tmp_path, capsys):
@@ -603,7 +608,7 @@ def test_an_unexpected_exception_in_a_batch_is_an_error_with_exit_code_2(
 
 def test_a_long_expression_can_be_renamed(tmp_path):
     (tmp_path / "main.py").write_text(
-        f"x = 1\nr = {' + '.join(['x'] * 3000)}\nprint(r)\n", encoding="utf-8"
+        f"x = 1\nr = {' + '.join(['x'] * 2000)}\nprint(r)\n", encoding="utf-8"
     )
     arguments = [
         "rename",

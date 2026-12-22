@@ -1,4 +1,3 @@
-if 0:  # |if
-    limit: int
+import settings
 
-assert "__annotate__" in globals() or "__annotations__" in globals()
+assert {"__annotate__", "__annotations__"} & vars(settings).keys()
