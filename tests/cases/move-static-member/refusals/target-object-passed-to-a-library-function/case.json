@@ -1,4 +1,5 @@
 {
+  "minimumPythonVersion": "3.14",
   "options": {
     "target": "T"
   },
@@ -6,5 +7,6 @@
   "spec": [
     "Python §6.3.4 Calls"
   ],
-  "naiveShouldFail": true
+  "naiveShouldFail": true,
+  "notes": "Since Python 3.14, Fraction calls as_integer_ratio on any object that has it."
 }

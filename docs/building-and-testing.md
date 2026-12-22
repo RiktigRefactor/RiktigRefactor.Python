@@ -33,7 +33,8 @@ The program's entry point is `main.py` in `input/` and in `expected/`, and each 
 Printing is not an assertion: the runner does not compare what the two programs print, so each input must `assert` something about the refactored code that fails if the refactoring changes its behavior (a trace log asserted as a whole for order, direct assertions for identity and timing).
 Programs run with `python -s -B main.py` in a temporary copy of the directory, so sibling modules can be imported; a case can list extra import roots, relative to the directory, in `"pythonPath"` (for example `["src"]`).
 
-`case.json` fields: `options` (such as `{"newName": "count"}`), `refuse` (the expected refusal code), `naiveShouldFail`, `warnings`, `spec`, and `notes`.
+`case.json` fields: `options` (such as `{"newName": "count"}`), `refuse` (the expected refusal code), `naiveShouldFail`, `warnings`, `spec`, `notes`, and `minimumPythonVersion`.
+A case whose program behaves differently, or does not parse, on an older supported Python has a `minimumPythonVersion` (such as `"3.14"`), and is skipped before that version; prefer a program that works on every supported version.
 
 Batch cases, under `tests/cases/batch/`, have no markers: their `actions.jsonl` holds one request per line, with locations in `input/`, and `refuse` is the code of the first refused action.
 Their naive implementation runs each action alone and applies the union of the edits that do not overlap.
