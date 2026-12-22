@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs riktig-py with a Python 3.13 or later found on this machine.
+// Runs riktig-py with a Python 3.12 or later found on this machine.
 "use strict";
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -8,7 +8,7 @@ const { startCheckingForNewerVersion } = require("./newer-version.js");
 const { version } = require("../package.json");
 
 const sourceDirectory = path.join(__dirname, "..", "src");
-const minimumPythonVersion = [3, 13];
+const minimumPythonVersion = [3, 12];
 const exitError = 2;
 
 function pythonCommandsToTry() {
