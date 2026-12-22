@@ -89,8 +89,16 @@ _COMPUTED_NAMES_THAT_ARE_KNOWN = {
     "dataclasses._asdict_inner": "The names are the fields of the class of the object, which is then a dataclass.",
     "dataclasses._astuple_inner": "As _asdict_inner.",
     "dataclasses._replace": "As _asdict_inner.",
+    "dataclasses.replace": "As _asdict_inner; before Python 3.13 it does the work of _replace.",
     "functools.update_wrapper": "The names are WRAPPER_ASSIGNMENTS and WRAPPER_UPDATES, which are all special.",
 }
+
+_FUNCTIONS_RUNNING_ONLY_TO_DECORATE_A_CLASS = {
+    "dataclasses._hash_set_none",
+    "dataclasses._hash_add",
+    "dataclasses._hash_exception",
+}
+"""They are stored in a table, but no function that gets an object calls them."""
 
 
 def is_special(name: str) -> bool:
@@ -175,6 +183,7 @@ class _Module:
             if isinstance(n, ast.Name)
             and n.id in self.functions
             and n.id not in self.imports
+            and f"{self.name}.{n.id}" not in _FUNCTIONS_RUNNING_ONLY_TO_DECORATE_A_CLASS
         ]
 
     def _read_import(self, node: ast.Import | ast.ImportFrom) -> None:
@@ -262,12 +271,16 @@ def _tell_apart_rebound_parameters(
 def _is_replaced_by_a_class_in_c(module: _Module, name: str) -> bool:
     """Whether the class statement is a fallback that does not run, such as the one of functools.partial.
 
-    Python keeps `__firstlineno__` in every class that a class statement makes.
+    A class that a class statement makes has functions, or `__firstlineno__` from Python 3.13.
     """
     if name not in module.imports or name not in module.classes:
         return False
     kind = getattr(importlib.import_module(module.name), name, None)
-    return isinstance(kind, type) and "__firstlineno__" not in vars(kind)
+    return (
+        isinstance(kind, type)
+        and "__firstlineno__" not in vars(kind)
+        and not any(isinstance(v, types.FunctionType) for v in vars(kind).values())
+    )
 
 
 class Flow:

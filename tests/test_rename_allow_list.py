@@ -1,6 +1,7 @@
 """Rename accepts only names, uses of names, and syntax that its allow-list has a reason for."""
 
 import ast
+import sys
 
 import pytest
 from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
@@ -28,6 +29,9 @@ def test_every_node_class_of_the_running_python_is_listed_once():
     assert not set(SYNTAX_THAT_SPELLS_NAMES) & SYNTAX_WITHOUT_NAMES_OF_ITS_OWN
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 13), reason="the types of fields are new in Python 3.13"
+)
 def test_the_nodes_that_hold_identifiers_are_those_listed():
     holds_text_that_is_not_a_name = {"type_comment", "kind", "tag"}
     holding_identifiers = {

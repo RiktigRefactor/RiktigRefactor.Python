@@ -7,6 +7,7 @@ that the protocol says.
 import copy
 import copyreg
 import pickle
+import sys
 import types
 
 import pytest
@@ -87,6 +88,9 @@ def test_pickle_passes_the_keywords_of_getnewargs_ex_to_new() -> None:
     assert "__newobj_ex__" in NAMES_GIVING_KEYWORDS_FOR_NEW
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 13), reason="copy.replace is new in Python 3.13"
+)
 def test_copy_replace_passes_the_keywords_of_its_caller() -> None:
     got = []
 
