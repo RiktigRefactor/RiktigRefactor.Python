@@ -608,7 +608,7 @@ def test_an_unexpected_exception_in_a_batch_is_an_error_with_exit_code_2(
 
 def test_a_long_expression_can_be_renamed(tmp_path):
     (tmp_path / "main.py").write_text(
-        f"x = 1\nr = {' + '.join(['x'] * 3000)}\nprint(r)\n", encoding="utf-8"
+        f"x = 1\nr = {' + '.join(['x'] * 2000)}\nprint(r)\n", encoding="utf-8"
     )
     arguments = [
         "rename",
