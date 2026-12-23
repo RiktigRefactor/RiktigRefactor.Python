@@ -10,7 +10,7 @@ Mise provides Python and creates a virtual environment in `.venv`, so nothing el
 `build-and-test` installs the package, pytest, and ApprovalTests into the virtual environment and runs every test; `build-and-test.cmd` does the same on Windows through Git for Windows' Bash.
 Without Mise, in a virtual environment: `python -m pip install -e ".[dev]"` and `python -m pytest`.
 
-The tool needs Python 3.12 or later and has no run-time dependencies: it uses only `ast` and `symtable` from the standard library.
+The tool needs Python 3.11 or later and has no run-time dependencies: it uses only `ast` and `symtable` from the standard library.
 Tests run the programs of the test cases with the same interpreter that runs pytest.
 
 ## Code smells
