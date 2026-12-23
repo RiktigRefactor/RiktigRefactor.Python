@@ -21,6 +21,7 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
   Cleanup at a fixed point in the code, such as a `with` statement or an explicit `close()`, is preserved.
 - Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`, or the parameter in the `TypeError` for a missing argument.
 - Dispatch on the name of a class or function, as in `getattr(self, "visit_" + type(node).__name__)`, which `ast.NodeVisitor` also does: renaming the class `Add` makes it look for `visit_` and the new name.
+- The order of `locals()` in a function, which is that of the first mention of each variable in the code: Consolidate Duplicate Conditional Fragments and Move Statement into Branches can change it.
 - Whether two equal constants are one object (`is`, `id`), which Python does not promise.
 - Warnings of the compiler, such as `SyntaxWarning: "is" with 'int' literal`, `'str' object is not callable; perhaps you missed a comma?`, or `assertion is always true`: a refactoring can remove one, as Extract Method, Extract Variable, Extract Constant, and Extract Non-capturing Lambda / IIFE do when the literal becomes a call or a name, or add one, as Inline Variable and Inline Function can when they put a literal there.
   A program that turns warnings into errors (`python -W error`, `warnings.simplefilter("error")` before an import) then fails to compile where it did not, or compiles where it did not.

@@ -42,6 +42,7 @@ When it reaches its last statement, running that statement and then leaving the 
 When the branch leaves earlier (`return`, `raise`, `break`, `continue`, or an exception), the statement does not run either way, since the `if` is left the same way.
 The statement stays in the same block, so the same `try`, `with`, and loop statements surround it.
 The copies are the same statement: the same syntax tree, with each name binding to the same symbol (a comprehension or lambda in each copy has its own scope, and those scopes correspond).
+A lambda or `def` makes a new function object each time it runs, so one copy makes as many as several did.
 
 If every branch ends with the same `return`, `raise`, `break`, or `continue`, it moves too.
 
@@ -57,8 +58,11 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The branches do not all end with the same statement, or names in them bind to different symbols (`branches-end-differently`).
 - The copies differ in more than their indentation, such as a comment or spacing that keeping one copy would lose (`duplicates-differ-in-text`).
 - The statement has a `global` or `nonlocal` declaration, or is an annotated assignment outside a function (`statement-not-movable`).
-- A copy shares a line with the `if` header, `else:`, or another statement, or a branch is not indented more than the `if` (`if-layout-not-supported`).
-- Re-indenting the statement would change it, such as an expression inside a template string that continues onto another line (`if-layout-not-supported`).
+- The layout does not let the statement move (`if-layout-not-supported`):
+  - a copy shares a line with the `if` header, `else:`, or another statement;
+  - a branch is not indented more than the `if`, or tabs and spaces are mixed in different ways, or a form feed is in the indentation;
+  - a line that ends with a backslash comes right before the `if`, the first statement of a branch, or a copy;
+  - the statement has a template string, or an f-string `=` field, with an expression that spans lines: these record the source text of the expression, with its line breaks.
 
 Only trailing duplicates are moved.
 A statement that every branch starts with would run before the condition instead of after it, which needs the condition and the statement to be independent; that is not done.
