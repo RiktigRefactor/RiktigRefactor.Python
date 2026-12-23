@@ -1,4 +1,4 @@
-"""`--commit`: stage and commit only the files a refactoring edited (the specification's commits.md, "Committing")."""
+"""`--commit`: stage and commit only the files a refactoring edited (the specification's commit-message-generation.md, "Committing")."""
 
 from __future__ import annotations
 

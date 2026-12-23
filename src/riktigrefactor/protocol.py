@@ -1,4 +1,4 @@
-"""Request and result types of the RiktigRefactor protocol (see the specification's protocol.md).
+"""Request and result types of the RiktigRefactor protocol (see the specification's request-and-result-protocol.md).
 
 Lines and columns are 1-based; columns count Unicode scalar values (Python `str` indexes).
 Every `file` is relative to the workspace root and uses "/" as the separator.

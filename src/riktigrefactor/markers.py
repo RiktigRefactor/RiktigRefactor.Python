@@ -1,4 +1,4 @@
-"""Python selection markers of the test format (see the specification's test-format.md).
+"""Python selection markers of the test format (see the specification's test-case-format.md).
 
 Single-line selection, as a trailing comment that quotes the selected text:
     total = price * qty + shipping  # [price * qty]

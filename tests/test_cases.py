@@ -1,4 +1,4 @@
-"""Runs the test cases under tests/cases (the specification's test-format.md).
+"""Runs the test cases under tests/cases (the specification's test-case-format.md).
 
 For each case: (1) the input program passes; (2) the refactoring gives the expected outcome;
 (3) its output equals expected/ exactly; (4) the output program passes, and prints, exits, and fails as the input does.

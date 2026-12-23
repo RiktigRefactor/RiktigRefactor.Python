@@ -1,4 +1,4 @@
-"""Checks a location against its `selectionPattern` (the specification's protocol.md, "Checking the location"), and
+"""Checks a location against its `selectionPattern` (the specification's request-and-result-protocol.md, "Checking the location"), and
 finds a location from a `selectionPattern` alone ("Locating by pattern").
 """
 

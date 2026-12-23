@@ -1,4 +1,4 @@
-"""Batch mode: several refactorings applied together (the specification's protocol.md, "Batch mode").
+"""Batch mode: several refactorings applied together (the specification's request-and-result-protocol.md, "Batch mode").
 
 Every action's location refers to the original files (snapshot semantics), and the tool maps it through the edits of
 the other actions. Renames are planned and verified jointly; every other refactoring is run again on the result of the

@@ -1,4 +1,4 @@
-"""Whether npm has a newer riktig-py, by the check of the specification's interfaces.md, "Newer versions".
+"""Whether npm has a newer riktig-py, by the check of the specification's library-cli-mcp-and-editor-interfaces.md, "Newer versions".
 
 The npm launcher (npm/newer-version.js) makes the same comparison for its notice; keep the two the same.
 """

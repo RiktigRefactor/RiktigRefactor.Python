@@ -1,4 +1,4 @@
-"""`--commit-message` and `--commit` (the specification's commits.md)."""
+"""`--commit-message` and `--commit` (the specification's commit-message-generation.md)."""
 
 import json
 import os

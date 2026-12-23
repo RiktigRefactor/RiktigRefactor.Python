@@ -1,4 +1,4 @@
-"""The draft issue that `riktig-py report-issue` prints (see the specification's interfaces.md, "Reporting an issue")."""
+"""The draft issue that `riktig-py report-issue` prints (see the specification's library-cli-mcp-and-editor-interfaces.md, "Reporting an issue")."""
 
 import platform
 

@@ -1,4 +1,4 @@
-"""The suggested commit message of a refactoring (the specification's commits.md), in Arlo's Commit Notation."""
+"""The suggested commit message of a refactoring (the specification's commit-message-generation.md), in Arlo's Commit Notation."""
 
 from __future__ import annotations
 

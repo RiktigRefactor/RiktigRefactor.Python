@@ -1,6 +1,6 @@
 # Adversarial pass on Extract Method
 
-The [process](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/process.md#adversarial-review) asks for passes by a different model than the one that wrote the checks, repeated until one finds nothing.
+The [process](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/testing-releases-and-telemetry.md#adversarial-review) asks for passes by a different model than the one that wrote the checks, repeated until one finds nothing.
 Each pass is recorded in [hazards.md](hazards.md#adversarial-passes).
 
 ## Running a pass
@@ -18,14 +18,14 @@ You are making an adversarial pass on the Extract Method refactoring of riktig-p
 
 ## Rules
 
-- You may read the specification: C:/Code/RiktigRefactor/RiktigRefactor.Spec (README.md, principles.md, hazards.md, limitations.md, and the Extract Method page under refactorings/ or similar). Read the Extract Method page and hazards.md first.
+- You may read the specification: C:/Code/RiktigRefactor/RiktigRefactor.Spec (README.md, correctness-and-refusal-principles.md, behavior-change-hazards.md, limitations.md, and the Extract Method page under refactorings/ or similar). Read the Extract Method page and behavior-change-hazards.md first.
 - You must NOT read the tool's source, tests, or docs: nothing under C:/Code/RiktigRefactor/RiktigRefactor.Python (except running it), and no other language repo's source either. Treat the tool as a black box.
 - Work only in SCRATCH/break-it-python-rROUND/ . Each attack is a directory <NNN_short_name>/ with orig/m.py (keep unchanged) and ref/m.py (a copy you refactor). More files are fine when the attack needs them.
 - Run the tool like this (Git Bash):
   C:/Code/RiktigRefactor/RiktigRefactor.Python/.venv/Scripts/python.exe -P -m riktigrefactor extract-method --experimental --workspace DIR/ref --file m.py --range L:C-L:C --new-name extracted_fn --apply --json
   Lines and columns are 1-based; run with --help for more. Exit 0 with edits = accepted; a refusal reports a code.
 - For every accepted attack, run orig and ref with the same Python (python -P m.py from each directory, plus python -O or -W error where relevant) and compare stdout, stderr (modulo the new function's name and line numbers in tracebacks) and exit code. Use small programs that print what they observe. Script the loop so you can run hundreds of attacks.
-- What counts as behavior and what doesn't is in principles.md and limitations.md (e.g. line numbers, stack traces, __qualname__ of things defined in the selection, GC timing, and compiler warnings are documented limitations: don't report those).
+- What counts as behavior and what doesn't is in correctness-and-refusal-principles.md and limitations.md (e.g. line numbers, stack traces, __qualname__ of things defined in the selection, GC timing, and compiler warnings are documented limitations: don't report those).
 - Also report: internal-verification-failed results (a missing precondition), crashes, edits outside the workspace.
 - Spend your effort on accepted refactorings that change behavior; those are what matter. Do not hunt for needless refusals: a refusal is always acceptable. Mention one only if it is striking, in a line.
 
@@ -36,4 +36,4 @@ Ideas less tried: async generators and async comprehensions with the selection i
 
 ## Report
 
-Write SCRATCH/break-it-python-rROUND/REPORT.md: a title line with the count of programs and of behavior changes; then each finding with its directory, the exact range, the minimal program, what was accepted, and output before vs after, grouped by root cause, with the hazard number from the spec's hazards.md; then "What held" (a compact list of what you tried that kept behavior or was refused, with rough counts); then internal-verification-failed results, and at most a few lines on striking needless refusals. Your final message should be the report text (keep it under about 6000 characters; the file can be longer). Aim for several hundred programs.
+Write SCRATCH/break-it-python-rROUND/REPORT.md: a title line with the count of programs and of behavior changes; then each finding with its directory, the exact range, the minimal program, what was accepted, and output before vs after, grouped by root cause, with the hazard number from the spec's behavior-change-hazards.md; then "What held" (a compact list of what you tried that kept behavior or was refused, with rough counts); then internal-verification-failed results, and at most a few lines on striking needless refusals. Your final message should be the report text (keep it under about 6000 characters; the file can be longer). Aim for several hundred programs.

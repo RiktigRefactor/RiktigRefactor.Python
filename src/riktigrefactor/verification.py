@@ -1,4 +1,4 @@
-"""Verification after transformation (the specification's principles.md, "Verification after transformation").
+"""Verification after transformation (the specification's correctness-and-refusal-principles.md, "Verification after transformation").
 
 `verify_edits` checks, for a refactoring's edits:
   1. every edited file parses and `compile()`s;

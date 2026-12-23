@@ -28,7 +28,7 @@ The test cases below do not use ApprovalTests; their format is the specification
 
 ## Test cases
 
-Test cases live in `tests/cases/<refactoring>/<group>/<case>/`, in the [format defined by the specification](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-format.md): a `case.json`, an `input/` directory, and an `expected/` directory unless the case expects a refusal.
+Test cases live in `tests/cases/<refactoring>/<group>/<case>/`, in the [format defined by the specification](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-case-format.md): a `case.json`, an `input/` directory, and an `expected/` directory unless the case expects a refusal.
 The program's entry point is `main.py` in `input/` and in `expected/`, and each must exit with status 0.
 Printing is not an assertion: the runner does not compare what the two programs print, so each input must `assert` something about the refactored code that fails if the refactoring changes its behavior (a trace log asserted as a whole for order, direct assertions for identity and timing).
 Programs run with `python -s -B main.py` in a temporary copy of the directory, so sibling modules can be imported; a case can list extra import roots, relative to the directory, in `"pythonPath"` (for example `["src"]`).
@@ -58,7 +58,7 @@ Edge cases must fail under the deliberately naive implementation of the refactor
 ### Citing the language specification
 
 Python's specification is the [Language Reference](https://docs.python.org/3/reference/).
-Following the [specification's citation table](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-format.md#citations), every test case lists, in its `spec` field, sections of the Language Reference, written as `Python §<number> <title>` with the number and title as on the page for the latest Python version, for example `Python §4.2.2 Resolution of names`.
+Following the [specification's citation table](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-case-format.md#citations), every test case lists, in its `spec` field, sections of the Language Reference, written as `Python §<number> <title>` with the number and title as on the page for the latest Python version, for example `Python §4.2.2 Resolution of names`.
 For a feature that has no section of its own, such as a PEP that the reference describes only in passing, write `Python feature: <name>`, for example `Python feature: PEP 695 type parameter scopes`.
 The runner rejects any other form.
 

@@ -1,6 +1,6 @@
 This repo implements the Python side of RiktigRefactor.
 The specification is the source of truth: <https://github.com/RiktigRefactor/riktigrefactor.spec>
-Read its `README.md`, `principles.md`, and the page for the refactoring you are changing before you change behavior.
+Read its `README.md`, `correctness-and-refusal-principles.md`, and the page for the refactoring you are changing before you change behavior.
 Soundness comes before completeness: refusing is always acceptable, and wrong output never is.
 
 When asked to "build" or "test", run `./build-and-test`.
@@ -64,7 +64,7 @@ Decisions already made:
 
 ## Test cases
 
-Cases are directories under `tests/cases/<refactoring>/<group>/<case>/`, in the [specification's test format](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-format.md).
+Cases are directories under `tests/cases/<refactoring>/<group>/<case>/`, in the [specification's test format](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-case-format.md).
 Each holds a `case.json`, an `input/` directory, and an `expected/` directory unless a refusal is expected.
 The program's entry point is `main.py`; every input and expected file set is a complete program that raises (an `assert`) if its behavior is wrong.
 The selection is marked with a trailing comment: `# [text]` (or `# [text]#2` for the second occurrence), `# |name` for a cursor, or whole lines between `# [` and `# ]` lines.

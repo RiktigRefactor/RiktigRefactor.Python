@@ -1,4 +1,4 @@
-"""`riktig-py doctor`: whether the tool can refactor in a workspace (see the specification's interfaces.md, "Doctor")."""
+"""`riktig-py doctor`: whether the tool can refactor in a workspace (see the specification's library-cli-mcp-and-editor-interfaces.md, "Doctor")."""
 
 from __future__ import annotations
 

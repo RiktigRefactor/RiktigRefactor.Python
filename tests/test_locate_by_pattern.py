@@ -1,4 +1,4 @@
-"""Locating by pattern: a location given only by its selectionPattern (the specification's protocol.md)."""
+"""Locating by pattern: a location given only by its selectionPattern (the specification's request-and-result-protocol.md)."""
 
 import json
 
