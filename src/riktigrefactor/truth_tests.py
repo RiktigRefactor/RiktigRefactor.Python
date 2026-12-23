@@ -9,7 +9,7 @@ conditional expression around either.
 import ast
 from typing import Callable, Union
 
-from riktigrefactor import match_syntax
+from riktigrefactor import newer_syntax
 
 ParentOf = Callable[[ast.AST], Union[ast.AST, None]]
 
@@ -46,7 +46,7 @@ def may_be_tested_by_jumps(node: ast.AST, parent_of: ParentOf) -> bool:
         return parent.test is node or may_be_tested_by_jumps(parent, parent_of)
     if isinstance(parent, ast.comprehension):
         return any(condition is node for condition in parent.ifs)
-    if isinstance(parent, match_syntax.match_case):
+    if isinstance(parent, newer_syntax.match_case):
         return parent.guard is node
     if isinstance(parent, ast.BoolOp):
         return True

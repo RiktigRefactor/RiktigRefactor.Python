@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import FrozenSet, Union
 
-from riktigrefactor import match_syntax
+from riktigrefactor import newer_syntax
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -441,7 +441,7 @@ def scope_node_of(
         parent = parents.get(id(child))
         if parent is None:
             return child
-        if isinstance(parent, match_syntax.pattern) or (
+        if isinstance(parent, newer_syntax.pattern) or (
             _OPAQUE_STRING_NODES and isinstance(parent, _OPAQUE_STRING_NODES)
         ):
             raise _refuse(
@@ -709,7 +709,7 @@ class _Flow:
             return None if after is None else after - self.deleted_in(statement.body)
         if hasattr(statement, "handlers"):
             return self._try(statement, state)
-        if isinstance(statement, match_syntax.Match):
+        if isinstance(statement, newer_syntax.Match):
             return self._match(statement, state)
         return self._simple(statement, self._expressions_of(statement, state))
 
@@ -739,7 +739,7 @@ class _Flow:
         if isinstance(node, ast.Name):
             self.reads([node], state)
             return state
-        if isinstance(node, ast.NamedExpr):
+        if isinstance(node, newer_syntax.NamedExpr):
             return self._union(
                 self.expression(node.value, state), self.target_symbols(node.target)
             )
@@ -904,7 +904,7 @@ class _Flow:
                 matched = self.condition(case.guard, matched)[0]
             ends.append(self.block(case.body, matched))
             if (
-                isinstance(case.pattern, match_syntax.MatchAs)
+                isinstance(case.pattern, newer_syntax.MatchAs)
                 and case.pattern.pattern is None
                 and case.guard is None
             ):
@@ -1458,7 +1458,7 @@ class Extraction:
                 and not _never_suppresses(self.context, self.module, node)
             ):
                 self.try_like_ancestor = True
-            if isinstance(node, match_syntax.match_case) and child is node.guard:
+            if isinstance(node, newer_syntax.match_case) and child is node.guard:
                 span = (
                     self.file.start_offset(node.pattern),
                     self.file.end_offset(node.pattern),
@@ -1544,7 +1544,7 @@ class Extraction:
                     if isinstance(earlier, (ast.keyword, ast.Starred))
                     else earlier
                 )
-                if isinstance(value, ast.NamedExpr):
+                if isinstance(value, newer_syntax.NamedExpr):
                     for occurrence in self.module.occurrences_of_node(value.target):
                         if occurrence.role in _WRITE_ROLES:
                             self.walrus_bound_before.add(occurrence.symbol)
@@ -2404,7 +2404,7 @@ class Extraction:
     def _assignment_is_last_step(self, statement: ast.stmt) -> bool:
         def has_walrus(node: ast.AST | None) -> bool:
             return node is not None and any(
-                isinstance(n, ast.NamedExpr) for n in ast.walk(node)
+                isinstance(n, newer_syntax.NamedExpr) for n in ast.walk(node)
             )
 
         if isinstance(statement, ast.Assign):
@@ -3011,9 +3011,9 @@ class Extraction:
                     f"The generated function has free variables: {', '.join(current.get_frees())}."
                 )
             for symbol in current.get_symbols():
-                if symbol.is_nonlocal() or symbol.is_declared_global():
+                if symbol.is_declared_global():
                     raise failed(
-                        f"The generated function declares {symbol.get_name()} global or nonlocal."
+                        f"The generated function declares {symbol.get_name()} global."
                     )
         if not found:
             raise failed(

@@ -309,6 +309,18 @@ def test_the_language_and_builtins_look_up_only_the_names_in_the_table() -> None
     assert {"keys", "write", "flush", "send", "throw", "close"} <= looked_up
 
 
+_NEW_IN_PYTHON_3_8 = (
+    [
+        lambda make: (
+            _with_member(functools.cached_property(lambda self: make())).member
+        ),
+        lambda make: typing.final(make),
+    ]
+    if sys.version_info >= (3, 8)
+    else []
+)
+
+
 @pytest.mark.parametrize(
     "decorate_and_call",
     [
@@ -316,14 +328,12 @@ def test_the_language_and_builtins_look_up_only_the_names_in_the_table() -> None
         lambda make: functools.lru_cache(maxsize=2)(make)(),
         lambda make: functools.wraps(make)(lambda: make())(),
         lambda make: functools.singledispatch(lambda argument: make())(1),
-        lambda make: (
-            _with_member(functools.cached_property(lambda self: make())).member
-        ),
         lambda make: _with_member(
             functools.partialmethod(lambda self: make())
         ).member(),
-        lambda make: typing.final(typing.overload(make)),
+        lambda make: typing.overload(make),
         lambda make: next(contextlib.contextmanager(lambda: (yield make()))().gen),
+        *_NEW_IN_PYTHON_3_8,
     ],
 )
 def test_decorators_look_up_nothing_on_what_the_function_returns(
@@ -433,6 +443,8 @@ def _with_member(member: object) -> typing.Any:
     sorted(names_looked_up.BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES),
 )
 def test_base_classes_look_up_nothing_on_what_a_subclass_keeps(path: str) -> None:
+    if path == "unittest.IsolatedAsyncioTestCase" and sys.version_info < (3, 8):
+        pytest.skip(f"{path} is new in Python 3.8")
     base = getattr(unittest, path.rpartition(".")[2])
     looked_up: set[str] = set()
     for name in [

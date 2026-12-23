@@ -7,5 +7,6 @@
   "spec": [
     "Python §2.6.2 Formatted string literals",
     "Python feature: f-string = specifier"
-  ]
+  ],
+  "minimumPythonVersion": "3.8"
 }

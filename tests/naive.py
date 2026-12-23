@@ -12,8 +12,9 @@ import io
 import re
 import tokenize
 
-from unparsing import unparse
+from unparsing import source_segment, unparse
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.extract_method import extract_method
@@ -281,7 +282,7 @@ def naive_inline_variable(
         if isinstance(node, ast.Assign) and node.lineno == request.position.line
     )
     name = assignment.targets[0].id
-    value = ast.get_source_segment(file.text, assignment.value)
+    value = source_segment(file.text, assignment.value)
     lines = file.text.splitlines(keepends=True)
     loads = [
         n
@@ -412,8 +413,9 @@ def naive_replace_parameter_with_value(
             else:
                 continue
             if value is None:
-                value = ast.get_source_segment(
-                    other_file.text, getattr(argument, "value", argument)
+                value = source_segment(
+                    other_file.text,
+                    argument.value if isinstance(argument, ast.keyword) else argument,
                 )
             edits[path].append(
                 _naive_deletion(other_file.text, [*call.args, *call.keywords], argument)
@@ -476,9 +478,7 @@ def naive_unroll_loop(
         if isinstance(node, ast.For) and node.lineno == request.position.line
     )
     values = list(
-        eval(
-            ast.get_source_segment(file.text, loop.iter), {"__builtins__": __builtins__}
-        )
+        eval(source_segment(file.text, loop.iter), {"__builtins__": __builtins__})
     )
     lines = file.text.splitlines(keepends=True)
     body_lines = lines[loop.body[0].lineno - 1 : loop.body[-1].end_lineno]
@@ -523,9 +523,9 @@ def naive_convert_to_instance_method(
         and node.args
     ]
     for call in sorted(calls, key=lambda c: (c.lineno, c.col_offset), reverse=True):
-        first = ast.get_source_segment(file.text, call.args[0])
+        first = source_segment(file.text, call.args[0])
         rest = ", ".join(
-            ast.get_source_segment(file.text, argument)
+            source_segment(file.text, argument)
             for argument in [*call.args[1:], *call.keywords]
         )
         line = lines[call.lineno - 1]
@@ -590,7 +590,7 @@ def naive_make_method_static(
             and isinstance(node.func, ast.Attribute)
             and node.func.attr == name
         ):
-            receiver_text = ast.get_source_segment(file.text, node.func.value)
+            receiver_text = source_segment(file.text, node.func.value)
             arguments = [*node.args, *node.keywords]
             if arguments:
                 first = min(file.start_offset(argument) for argument in arguments)
@@ -737,18 +737,18 @@ def naive_inline_function(
     indentation = call_line[: len(call_line) - len(call_line.lstrip())]
     parameters = [a.arg for a in function.args.args]
     inserted = [
-        f"{indentation}{parameter} = {ast.get_source_segment(file.text, argument)}\n"
+        f"{indentation}{parameter} = {source_segment(file.text, argument)}\n"
         for parameter, argument in zip(parameters, call.args)
     ]
     inserted += [
-        f"{indentation}{keyword.arg} = {ast.get_source_segment(file.text, keyword.value)}\n"
+        f"{indentation}{keyword.arg} = {source_segment(file.text, keyword.value)}\n"
         for keyword in call.keywords
     ]
     *statements, returned = function.body
     for statement in statements:
         for line in function_lines[statement.lineno - 1 : statement.end_lineno]:
             inserted.append(indentation + line[function.body[0].col_offset :])
-    returned_text = ast.get_source_segment(function_file.text, returned.value)
+    returned_text = source_segment(function_file.text, returned.value)
     lines[call.lineno - 1] = (
         call_line[: call.col_offset] + returned_text + call_line[call.end_col_offset :]
     )
@@ -771,7 +771,7 @@ def naive_simplify_constant_condition(
         if isinstance(node, ast.If) and node.lineno == request.position.line
     )
     condition = eval(
-        ast.get_source_segment(file.text, statement.test),
+        source_segment(file.text, statement.test),
         {"__builtins__": __builtins__},
     )
     branch = statement.body if condition else statement.orelse
@@ -846,7 +846,7 @@ def naive_introduce_guard_clause(
         for node in ast.walk(file.tree)
         if isinstance(node, ast.If) and node.lineno == request.position.line
     )
-    condition = ast.get_source_segment(file.text, statement.test)
+    condition = source_segment(file.text, statement.test)
     indentation = " " * statement.col_offset
     body = [
         line.replace("    ", "", 1)
@@ -924,7 +924,7 @@ def naive_extract_object_from_arguments(
 ) -> dict[str, str]:
     """Groups the arguments at the position of the first grouped parameter in every call, in parameter order."""
     file = workspace.file(request.file)
-    tree = ast.parse(file.text)
+    tree = syntax_trees.parse(file.text)
     function = next(
         n
         for n in tree.body

@@ -16,7 +16,7 @@ import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from riktigrefactor import syntax_trees
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.closed_classes import (
     class_whose_self_is,
     symbol_of_class,
@@ -357,7 +357,7 @@ class _Grouping:
                         f"The annotation of {parameter.arg} uses a name of the class body, or a private name that is mangled there."
                     )
                 has_effects = any(
-                    isinstance(n, (ast.Call, ast.NamedExpr, ast.Await))
+                    isinstance(n, (ast.Call, newer_syntax.NamedExpr, ast.Await))
                     for n in ast.walk(parameter.annotation)
                 )
                 if has_effects or any(

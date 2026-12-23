@@ -22,6 +22,7 @@ import inspect
 import types
 from typing import Union
 
+from riktigrefactor import newer_syntax
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_looked_up import METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER
@@ -36,7 +37,7 @@ from riktigrefactor.workspace import SourceFile
 _Function = Union[ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda]
 _CONSTRUCTORS = ("__init__", "__new__")
 _NODES_WITH_THE_VALUE_OF_A_PART = (
-    ast.Tuple, ast.List, ast.Set, ast.Dict, ast.Starred, ast.BoolOp, ast.IfExp, ast.NamedExpr, ast.Await,
+    ast.Tuple, ast.List, ast.Set, ast.Dict, ast.Starred, ast.BoolOp, ast.IfExp, newer_syntax.NamedExpr, ast.Await,
 )  # fmt: skip
 STANDARD_DECORATORS_THAT_ADD_NO_CALLER = {
     "abc.abstractmethod", "contextlib.asynccontextmanager", "contextlib.contextmanager", "dataclasses.dataclass",
@@ -300,7 +301,7 @@ class _Search:
                 self.follow_argument(file, call, parent)
         elif isinstance(parent, _NODES_WITH_THE_VALUE_OF_A_PART):
             if not (isinstance(parent, ast.IfExp) and node is parent.test):
-                if isinstance(parent, ast.NamedExpr):
+                if isinstance(parent, newer_syntax.NamedExpr):
                     self.follow_store(file, parent.target)
                 self.follow(file, parent)
         elif isinstance(parent, (ast.Assign, ast.AnnAssign)) and parent.value is node:

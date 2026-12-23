@@ -42,7 +42,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
-from riktigrefactor import match_syntax, name_locations
+from riktigrefactor import name_locations, newer_syntax
 from riktigrefactor.module_attributes import (
     attributes_reaching_the_namespace,
     reading_it_lets_the_module_escape,
@@ -642,7 +642,7 @@ class _FileScopeWalker(ast.NodeVisitor):
         else:
             self._add(OccurrenceRole.DELETE, span, node, "bind")
 
-    def visit_NamedExpr(self, node: ast.NamedExpr) -> None:
+    def visit_NamedExpr(self, node: ast.expr) -> None:
         self.visit(node.value)
         self._add(
             OccurrenceRole.WRITE,
@@ -853,7 +853,7 @@ class _FileScopeWalker(ast.NodeVisitor):
             self._add(OccurrenceRole.EXCEPT_NAME, span, node, "bind", name=node.name)
         self._visit_all(node.body)
 
-    def visit_MatchAs(self, node: match_syntax.MatchAs) -> None:
+    def visit_MatchAs(self, node: newer_syntax.MatchAs) -> None:
         if node.pattern is not None:
             self.visit(node.pattern)
         if node.name is not None:
@@ -862,14 +862,14 @@ class _FileScopeWalker(ast.NodeVisitor):
             )
             self._add(OccurrenceRole.MATCH_CAPTURE, span, node, "bind", name=node.name)
 
-    def visit_MatchStar(self, node: match_syntax.MatchStar) -> None:
+    def visit_MatchStar(self, node: newer_syntax.MatchStar) -> None:
         if node.name is not None:
             span = self._locate(
                 name_locations.identifier_before, self.file.end_offset(node), node.name
             )
             self._add(OccurrenceRole.MATCH_CAPTURE, span, node, "bind", name=node.name)
 
-    def visit_MatchMapping(self, node: match_syntax.MatchMapping) -> None:
+    def visit_MatchMapping(self, node: newer_syntax.MatchMapping) -> None:
         self._visit_all(node.keys)
         self._visit_all(node.patterns)
         if node.rest is not None:

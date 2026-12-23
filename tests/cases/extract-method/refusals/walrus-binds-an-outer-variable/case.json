@@ -6,5 +6,6 @@
   "naiveShouldFail": true,
   "spec": [
     "Python §6.12 Assignment expressions"
-  ]
+  ],
+  "minimumPythonVersion": "3.8"
 }

@@ -13,7 +13,7 @@ import keyword
 import tokenize
 import unicodedata
 
-from riktigrefactor import match_syntax, syntax_trees
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.module_import_effects import names_of_submodules
@@ -313,7 +313,7 @@ def _check_position(
     while parent is not None:
         if isinstance(parent, _STRING_WITH_SOURCE_TEXT_NODES):
             raise refuse("in an f-string or template string")
-        if isinstance(parent, match_syntax.pattern):
+        if isinstance(parent, newer_syntax.pattern):
             raise refuse("in a match pattern")
         if isinstance(parent, _TYPE_PARAMETER_NODES):
             raise refuse("in a type alias or type parameter")

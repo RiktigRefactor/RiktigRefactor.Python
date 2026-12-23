@@ -11,7 +11,7 @@ import io
 import re
 import tokenize
 
-from riktigrefactor import syntax_trees
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.protocol import (
     IntroduceGuardClauseRequest,
     RefusalCodes,
@@ -279,7 +279,7 @@ class _IfRewrite:
         test = self.statement.test
         if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
             condition = self._source_of(test.operand)
-            if "\n" in condition or isinstance(test.operand, ast.NamedExpr):
+            if "\n" in condition or isinstance(test.operand, newer_syntax.NamedExpr):
                 condition = f"({condition})"
         else:
             condition = self._source_of(test)

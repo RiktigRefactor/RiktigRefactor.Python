@@ -1,15 +1,14 @@
 """Syntax trees as the latest Python gives them, whichever supported Python runs the tool.
 
 Before Python 3.9, an index is wrapped in `ast.Index`, several of them are an `ast.ExtSlice` when one is a slice, slices
-and keyword arguments have no positions, that of a parameter after `*` leaves out the annotation, and that of a starred
-expression leaves out a closing parenthesis. The tool replaces these with what Python 3.9 has.
+and keyword arguments have no positions, that of a parameter after `*` leaves out the annotation, that of a starred
+expression leaves out a closing parenthesis, and that of a compound statement leaves out a semicolon at its end. The tool replaces these with what Python 3.9 has.
 """
 
 from __future__ import annotations
 
 import ast
 import copy
-import io
 import re
 import sys
 import tokenize
@@ -23,21 +22,16 @@ from riktigrefactor.import_positions import (
     IMPORTED_NAMES_HAVE_NO_POSITIONS,
     add_positions_of_imported_names,
 )
-from riktigrefactor.text_positions import TextPositions
+from riktigrefactor.python_3_7_syntax_trees import (
+    IS_PYTHON_3_7,
+    as_in_python_3_8,
+)
+from riktigrefactor.text_positions import TextPositions, tokens_of
 
 IS_BEFORE_PYTHON_3_9 = sys.version_info < (3, 9)
-_TOKENS_WITHOUT_MEANING = {
-    tokenize.COMMENT,
-    tokenize.NL,
-    tokenize.NEWLINE,
-    tokenize.INDENT,
-    tokenize.DEDENT,
-    tokenize.ENDMARKER,
-}
-
-
 _OPENING = {"(", "[", "{"}
 _CLOSING = {")", "]", "}"}
+_SEMICOLON = re.compile(r"(?:[ \t\f]|\\(?:\r\n|\r|\n))*;")
 _WITHOUT_MEANING = re.compile(r"(?:\s|\\(?:\r\n|\r|\n)|#[^\r\n]*)*")
 
 
@@ -54,6 +48,8 @@ def parse(
     """Raises SyntaxError or ValueError. Bytes are only for looking at names: their positions are those of Python."""
     tree = ast.parse(text, filename=filename, mode=mode)
     source = text if isinstance(text, str) else None
+    if IS_PYTHON_3_7:
+        tree = as_in_python_3_8(tree, source, mode)
     if source is not None and POSITIONS_MAY_BE_WRONG:
         correct_positions(tree, source)
     if source is not None and IMPORTED_NAMES_HAVE_NO_POSITIONS:
@@ -112,6 +108,23 @@ if IS_BEFORE_PYTHON_3_9:
 class _AsInPython39(ast.NodeTransformer):
     def __init__(self, text: str | None) -> None:
         self.source = None if text is None else TextPositions(text)
+
+    def generic_visit(self, node: ast.AST) -> ast.AST:
+        super().generic_visit(node)
+        if self.source is not None and isinstance(node, (ast.stmt, ast.excepthandler)):
+            for field in ("finalbody", "orelse", "handlers", "body"):
+                if getattr(node, field, None):
+                    self._end_with(node, getattr(node, field)[-1])
+                    break
+        return node
+
+    def _end_with(self, node: ast.stmt, last: ast.stmt) -> None:
+        end = self.source.offset_of(last.end_lineno, last.end_col_offset)
+        semicolon = _SEMICOLON.match(self.source.text, end)
+        if semicolon is not None and not hasattr(last, "body"):
+            end = semicolon.end()
+        node.end_lineno = self.source.line_of(end)
+        node.end_col_offset = self.source.utf8_column_of(node.end_lineno, end)
 
     def visit_Call(self, node: ast.Call) -> ast.AST:
         self.generic_visit(node)
@@ -223,10 +236,7 @@ def _tokens_of(node: ast.AST, source: TextPositions) -> list[_Token]:
                 offset_in_source(token.start),
                 offset_in_source(token.end),
             )
-            for token in tokenize.generate_tokens(
-                io.StringIO(text, newline="").readline
-            )
-            if token.type not in _TOKENS_WITHOUT_MEANING
+            for token in tokens_of(text)
         ]
     except (tokenize.TokenError, SyntaxError) as error:
         raise _unexplained(node) from error

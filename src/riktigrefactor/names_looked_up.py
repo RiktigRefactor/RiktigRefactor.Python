@@ -111,7 +111,7 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "enum.pickle_by_enum_name": "_name_",
     "enum.pickle_by_global_name": "name",
     "functools": "",
-    "functools.partialmethod": "append args clear extend func get items keywords pop remove update",
+    "functools.partialmethod": "append args clear copy extend func get items keywords pop remove update",
     "functools.total_ordering": "*",
     "functools.update_wrapper": "clear get update",
     "functools.wraps": "clear get update",

@@ -13,7 +13,7 @@ import keyword
 import re
 import unicodedata
 
-from riktigrefactor import match_syntax, syntax_trees
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.closed_classes import (
     METHODS_RECEIVING_THE_CLASS,
     class_whose_self_is,
@@ -329,11 +329,11 @@ def _new_receiver_name(
         elif isinstance(node, ast.alias):
             used = [(node.asname or node.name).split(".")[0]]
         elif (isinstance(node, ast.ExceptHandler) and node.name) or (
-            isinstance(node, (match_syntax.MatchAs, match_syntax.MatchStar))
+            isinstance(node, (newer_syntax.MatchAs, newer_syntax.MatchStar))
             and node.name
         ):
             used = [node.name]
-        elif isinstance(node, match_syntax.MatchMapping) and node.rest:
+        elif isinstance(node, newer_syntax.MatchMapping) and node.rest:
             used = [node.rest]
         if any(unicodedata.normalize("NFKC", u) == name for u in used):
             raise taken("the method already uses that name")

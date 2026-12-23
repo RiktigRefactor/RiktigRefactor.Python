@@ -10,7 +10,7 @@ import ast
 import re
 from typing import TYPE_CHECKING
 
-from riktigrefactor import match_syntax
+from riktigrefactor import newer_syntax
 from riktigrefactor.names_looked_up import (
     NAMES_A_MAPPING_PATTERN_LOOKS_UP,
     NAMES_CHECKED_BY_TYPES,
@@ -35,7 +35,7 @@ def type_or_pattern_looking_for(
         mapping_names = set()
     for file in context.workspace.files.values() if types or mapping_names else ():
         for node in ast.walk(file.tree):
-            if mapping_names and isinstance(node, match_syntax.MatchMapping):
+            if mapping_names and isinstance(node, newer_syntax.MatchMapping):
                 return "a mapping pattern", file.location_of_node(node)
             for name in _names_spelled_by(node) & types:
                 return (

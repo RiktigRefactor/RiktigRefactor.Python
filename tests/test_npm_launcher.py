@@ -59,7 +59,7 @@ def test_without_python_it_says_what_it_needs_and_exits_with_2():
     result = run_launcher(["--help"], python="no-such-python")
 
     assert result.returncode == 2
-    assert "riktig-py needs Python 3.8 or later" in result.stderr
+    assert "riktig-py needs Python 3.7 or later" in result.stderr
     assert "no-such-python: not found" in result.stderr
 
 
@@ -68,8 +68,8 @@ def test_without_python_it_says_what_it_needs_and_exits_with_2():
     ("version", "is_new_enough"),
     [
         ("2 7 18", False),
-        ("3 7 17", False),
-        ("3 8 0", True),
+        ("3 6 15", False),
+        ("3 7 0", True),
         ("3 10 5", True),
         ("3 11 0", True),
         ("4 0 0", True),

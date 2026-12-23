@@ -20,7 +20,7 @@ def extract_with_a_bug(monkeypatch, source, right, wrong):
     def generate_with_a_bug(self, plan):
         new_text, *rest = generate(self, plan)
         assert right in new_text
-        return new_text.replace(right, wrong), *rest
+        return (new_text.replace(right, wrong), *rest)
 
     monkeypatch.setattr(Extraction, "generate", generate_with_a_bug)
     text, selection = strip_markers(source)

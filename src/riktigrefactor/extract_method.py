@@ -14,7 +14,7 @@ import keyword
 import re
 import unicodedata
 
-from riktigrefactor import syntax_trees
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.dynamic_access import (
     find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
@@ -515,7 +515,7 @@ class _MethodExtraction(Extraction):
             body = self.text[self.start : self.end]
             spans_lines = "\n" in body or "\r" in body
             if (
-                spans_lines or isinstance(expression, ast.NamedExpr)
+                spans_lines or isinstance(expression, newer_syntax.NamedExpr)
             ) and not is_fully_parenthesized(body):
                 body = f"({body})"
             parent = self.parents.get(id(expression))

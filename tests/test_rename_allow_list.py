@@ -6,6 +6,7 @@ import sys
 import pytest
 from syntax_tree_classes import (
     MATCH_NODES,
+    NODES_NEW_IN_PYTHON_3_8,
     concrete_node_classes,
     names_of_concrete_node_classes,
 )
@@ -30,6 +31,8 @@ if sys.version_info < (3, 11):
     OF_LATER_VERSIONS |= {"TryStar"}
 if sys.version_info < (3, 10):
     OF_LATER_VERSIONS |= MATCH_NODES
+if sys.version_info < (3, 8):
+    OF_LATER_VERSIONS |= NODES_NEW_IN_PYTHON_3_8
 
 
 def test_every_node_class_of_the_running_python_is_listed_once():

@@ -27,6 +27,14 @@ _PREFIXES_OF_FUNCTIONS_NOT_CALLED = (
 called with one that records what it gets."""
 _PROBE_GLOBAL = object()
 _PROBE_CELL = object()
+
+
+def _cell() -> object:
+    held = 1
+    return (lambda: held).__closure__[0]
+
+
+_CELL_TYPE = type(_cell())
 _NAMES = {"_probe_local": "locals", "_probe_cell": "locals", "_PROBE_GLOBAL": "globals"}
 
 
@@ -44,7 +52,7 @@ def _reached(value: object, depth: int = 0, seen: set[int] | None = None) -> str
     seen.add(id(value))
     if isinstance(value, (types.FrameType, types.TracebackType)):
         return "locals"
-    if isinstance(value, types.CellType):
+    if isinstance(value, _CELL_TYPE):
         with contextlib.suppress(ValueError):  # an empty cell
             return "locals" if value.cell_contents is _PROBE_CELL else None
         return None
@@ -248,7 +256,7 @@ def _reached_directly(value: object) -> str | None:
     if (
         isinstance(value, tuple)
         and value
-        and all(isinstance(item, types.CellType) for item in value)
+        and all(isinstance(item, _CELL_TYPE) for item in value)
     ):
         return "locals"
     if isinstance(value, Mapping):

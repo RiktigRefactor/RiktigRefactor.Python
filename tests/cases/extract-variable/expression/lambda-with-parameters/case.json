@@ -4,5 +4,6 @@
   },
   "spec": [
     "Python \u00a76.14 Lambdas"
-  ]
+  ],
+  "minimumPythonVersion": "3.8"
 }

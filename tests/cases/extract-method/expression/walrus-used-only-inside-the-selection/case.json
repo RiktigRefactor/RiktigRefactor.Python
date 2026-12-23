@@ -5,5 +5,6 @@
   "spec": [
     "Python §6.12 Assignment expressions",
     "Python §8.7 Function definitions"
-  ]
+  ],
+  "minimumPythonVersion": "3.8"
 }

@@ -5,5 +5,6 @@
   "refuse": "expression-not-extractable",
   "spec": [
     "Python §6.12 Assignment expressions"
-  ]
+  ],
+  "minimumPythonVersion": "3.8"
 }

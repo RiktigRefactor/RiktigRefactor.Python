@@ -6,5 +6,6 @@
   "naiveShouldFail": true,
   "spec": [
     "Python feature: f-string = specifier"
-  ]
+  ],
+  "minimumPythonVersion": "3.8"
 }

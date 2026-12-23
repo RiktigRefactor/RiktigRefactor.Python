@@ -3,5 +3,6 @@
   "spec": [
     "Python §6.12 Assignment expressions"
   ],
-  "naiveShouldFail": true
+  "naiveShouldFail": true,
+  "minimumPythonVersion": "3.8"
 }
