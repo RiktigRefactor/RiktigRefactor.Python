@@ -1,4 +1,4 @@
-import tomllib
+import sys
 from pathlib import Path
 
 import pytest
@@ -6,6 +6,11 @@ from inline_approval import verify_inline
 
 from riktigrefactor import cli, report_issue
 from riktigrefactor.version import VERSION
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
 
 REPOSITORY = Path(__file__).parent.parent
 

@@ -22,6 +22,8 @@ from riktigrefactor.protocol import MoveStaticMemberRequest, Success
 from riktigrefactor.workspace import Workspace
 
 OF_LATER_VERSIONS = {"TemplateStr", "Interpolation"}
+if sys.version_info < (3, 11):
+    OF_LATER_VERSIONS |= {"TryStar"}
 
 PROGRAM = """
 class Target:
@@ -97,6 +99,8 @@ def test_the_statements_that_no_class_body_may_contain():
     }
     if sys.version_info < (3, 12):
         statements.add("TypeAlias")
+    if sys.version_info < (3, 11):
+        statements.add("TryStar")
     verify_inline("\n".join(sorted(statements - set(CLASS_BODY_STATEMENTS))))
 
 

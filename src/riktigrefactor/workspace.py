@@ -491,9 +491,8 @@ class Workspace:
         except OSError as error:
             not_restored = self._restore(originals, written, created)
             if not_restored:
-                error.add_note(
-                    f"These files could not be restored: {', '.join(not_restored)}."
-                )
+                note = f"These files could not be restored: {', '.join(not_restored)}."
+                error.__notes__ = [*getattr(error, "__notes__", []), note]
             raise
 
     def _encoded(self, path: str, text: str) -> bytes:
