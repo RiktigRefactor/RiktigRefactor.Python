@@ -14,7 +14,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator
 from typing import Union
 
-from riktigrefactor import match_syntax, syntax_trees
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.closed_classes import symbol_of_class
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -53,7 +53,7 @@ _NODES_WITH_THE_VALUE_OF_A_PART = (
     *_DISPLAY_NODES,
     ast.Starred,
     ast.BoolOp,
-    ast.NamedExpr,
+    newer_syntax.NamedExpr,
     ast.Await,
 )
 _READ_ROLES = {OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ}
@@ -230,7 +230,7 @@ class _Search:
             ):
                 self.follow(file, call)
         elif isinstance(parent, _NODES_WITH_THE_VALUE_OF_A_PART):
-            if isinstance(parent, ast.NamedExpr):
+            if isinstance(parent, newer_syntax.NamedExpr):
                 self.follow_store(file, parent.target)
             self.follow(file, parent)
         elif isinstance(parent, (ast.IfExp, ast.Subscript)):
@@ -263,11 +263,11 @@ class _Search:
                 self.follow_store(file, parent.optional_vars)
         elif isinstance(parent, (ast.Return, ast.Yield, ast.YieldFrom)):
             self.follow_results(file, parent)
-        elif isinstance(parent, match_syntax.Match):
+        elif isinstance(parent, newer_syntax.Match):
             for case in parent.cases:
                 for pattern in ast.walk(case.pattern):
                     if isinstance(
-                        pattern, match_syntax.MatchClass
+                        pattern, newer_syntax.MatchClass
                     ) and self.is_of_another_package(file, pattern.cls):
                         raise self.found(
                             file,
@@ -609,7 +609,7 @@ class _Search:
         """What the binding assigns; for a parameter, what the calls of its function pass."""
         parent = self.context.parents.of(file, binding.node)
         if (
-            isinstance(parent, (ast.Assign, ast.AnnAssign, ast.NamedExpr))
+            isinstance(parent, (ast.Assign, ast.AnnAssign, newer_syntax.NamedExpr))
             and parent.value is not None
         ):
             return [(file, parent.value)]
@@ -683,7 +683,7 @@ class _Search:
                 ast.BoolOp,
                 ast.Await,
                 ast.Starred,
-                ast.NamedExpr,
+                newer_syntax.NamedExpr,
                 ast.Subscript,
             ),
         ):

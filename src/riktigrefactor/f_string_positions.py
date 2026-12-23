@@ -13,6 +13,10 @@ import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from riktigrefactor.python_3_7_syntax_trees import (
+    IS_PYTHON_3_7,
+    as_in_python_3_8,
+)
 from riktigrefactor.text_positions import TextPositions
 
 POSITIONS_MAY_BE_WRONG = sys.version_info < (3, 10, 6)
@@ -55,7 +59,10 @@ def _correct_fields(
         raise _unexplained(string)
     for node, field in zip(nodes, fields):
         text = f"({source.text[field.start : field.end]})"
-        expression = ast.parse(text, mode="eval").body
+        parsed = ast.parse(text, mode="eval")
+        if IS_PYTHON_3_7:
+            parsed = as_in_python_3_8(parsed, text, "eval")
+        expression = parsed.body
         if ast.dump(expression) != ast.dump(node.value):
             raise _unexplained(string)
         correct_positions(ast.Expression(expression), text)

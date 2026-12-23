@@ -220,14 +220,16 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     else:
         explicit = parse_position(arguments.at) if arguments.at else None
         selection_start = selection_end = explicit
-    if selection_start is not None and selection_end is not None:
+    has_selection = selection_start is not None and selection_end is not None
+    marked = [] if has_selection else _marked_selections(original, arguments.file)
+    if has_selection:
         if not arguments.file:
             raise UsageError("--file is required with --at or --range.")
         file = original.file(arguments.file).path
         location = Location(
             file, selection_start, selection_end, arguments.selection_pattern
         )
-    elif marked := _marked_selections(original, arguments.file):
+    elif marked:
         if len(marked) != 1:
             raise UsageError(_NO_SINGLE_LOCATION)
         [(file, stripped, selection)] = marked

@@ -25,7 +25,7 @@ from pathlib import Path
 
 from unparsing import unparse
 
-from riktigrefactor import match_syntax
+from riktigrefactor import newer_syntax, syntax_trees
 
 ANY_NAME = "*"
 """Stands for what cannot be established: the object leaves what is followed, or a computed name is looked up."""
@@ -240,7 +240,7 @@ def module_named(name: str) -> _Module | None:
             return None
     else:
         source = Path(spec.origin)
-    tree = ast.parse(source.read_bytes())
+    tree = syntax_trees.parse(source.read_bytes())
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             _tell_apart_rebound_parameters(node)
@@ -256,7 +256,7 @@ def _tell_apart_rebound_parameters(
     """
     if any(
         isinstance(
-            node, (*_FUNCTIONS, *_COMPREHENSIONS, ast.ClassDef, match_syntax.Match)
+            node, (*_FUNCTIONS, *_COMPREHENSIONS, ast.ClassDef, newer_syntax.Match)
         )
         for statement in function.body
         for node in ast.walk(statement)
@@ -585,11 +585,11 @@ class _Body:
                     node.exc
                 )  # what an exception holds is printed, or reaches the workspace again
             return
-        elif isinstance(node, match_syntax.Match):
+        elif isinstance(node, newer_syntax.Match):
             if self.value(node.subject):
                 for case in node.cases:
                     for pattern in ast.walk(case.pattern):
-                        if isinstance(pattern, match_syntax.MatchClass):
+                        if isinstance(pattern, newer_syntax.MatchClass):
                             for name in pattern.kwd_attrs:
                                 self.flow.look_up(name, self.at(node))
                         name = getattr(pattern, "name", None) or getattr(
@@ -599,7 +599,7 @@ class _Body:
                             self.flow.add(self.flow.variables, (self.function, name))
         for child in ast.iter_child_nodes(node):
             if isinstance(
-                child, (ast.stmt, ast.ExceptHandler, match_syntax.match_case)
+                child, (ast.stmt, ast.ExceptHandler, newer_syntax.match_case)
             ):
                 self.statement(child)
             elif isinstance(child, ast.expr) and not isinstance(
@@ -760,7 +760,7 @@ class _Body:
             return any(results) and isinstance(
                 node.op, (ast.Add, ast.BitOr, ast.Mult, ast.BitAnd, ast.Sub)
             )
-        if isinstance(node, ast.NamedExpr):
+        if isinstance(node, newer_syntax.NamedExpr):
             result = self.value(node.value)
             if result:
                 self.store(node.target)

@@ -5,5 +5,6 @@
     "Python §6.6 Unary arithmetic and bitwise operations",
     "Python §6.2.3.1 Literals and object identity"
   ],
-  "notes": "CPython computes -1000 once, when it compiles the module, so both functions return the same object; with a call in it, each call would compute a new one."
+  "notes": "CPython computes -1000 once, when it compiles the module, so both functions return the same object; with a call in it, each call would compute a new one.",
+  "minimumPythonVersion": "3.8"
 }

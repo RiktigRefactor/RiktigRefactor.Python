@@ -8,11 +8,13 @@ import pytest
 from inline_approval import verify_inline
 from syntax_tree_classes import (
     MATCH_NODES,
+    NODES_NEW_IN_PYTHON_3_8,
     concrete_node_classes,
     names_of_concrete_node_classes,
 )
 
 from riktigrefactor import move_static_member as module
+from riktigrefactor import syntax_trees
 from riktigrefactor.markers import strip_markers
 from riktigrefactor.move_static_member import move_static_member
 from riktigrefactor.move_static_member_allow_list import (
@@ -31,6 +33,8 @@ if sys.version_info < (3, 11):
     OF_LATER_VERSIONS |= {"TryStar"}
 if sys.version_info < (3, 10):
     OF_LATER_VERSIONS |= MATCH_NODES
+if sys.version_info < (3, 8):
+    OF_LATER_VERSIONS |= NODES_NEW_IN_PYTHON_3_8
 
 PROGRAM = """
 class Target:
@@ -157,7 +161,7 @@ def test_syntax_that_a_later_python_adds_is_refused():
     ],
 )
 def test_values_that_can_move(value):
-    assert unsupported_value(ast.parse(value, mode="eval").body) is None
+    assert unsupported_value(syntax_trees.parse(value, mode="eval").body) is None
 
 
 @pytest.mark.parametrize(
@@ -178,7 +182,7 @@ def test_values_that_can_move(value):
     ],
 )
 def test_values_that_cannot_move(value):
-    assert unsupported_value(ast.parse(value, mode="eval").body) is not None
+    assert unsupported_value(syntax_trees.parse(value, mode="eval").body) is not None
 
 
 def test_without_a_bug_the_result_is_accepted():

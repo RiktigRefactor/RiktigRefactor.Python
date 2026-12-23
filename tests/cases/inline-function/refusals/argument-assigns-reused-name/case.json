@@ -4,5 +4,6 @@
   "spec": [
     "Python §6.16 Evaluation order",
     "Python §6.12 Assignment expressions"
-  ]
+  ],
+  "minimumPythonVersion": "3.8"
 }

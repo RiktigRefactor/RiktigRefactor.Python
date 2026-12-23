@@ -15,7 +15,7 @@ import unicodedata
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
-from riktigrefactor import match_syntax, syntax_trees
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.class_namespaces import (
     lookup_in_a_class_that_may_not_be_plain,
     origin_of_expression,
@@ -321,7 +321,8 @@ class _Move:
         self._check_member_can_move(member_symbol)
         target_class = self._target_class()
         self._check_classes_are_closed(target_class)
-        if isinstance(member := self.member, _FUNCTION_NODES):
+        member = self.member
+        if isinstance(member, _FUNCTION_NODES):
             check_staticmethod_is_the_builtin(
                 self.context, self.source, self.source_class, self.location
             )
@@ -836,11 +837,11 @@ class _Move:
             for node in ast.walk(self.member.value)
         )
         is_rebound = any(
-            isinstance(
-                attribute := self.context.parents.of(file, receiver), ast.Attribute
-            )
+            isinstance(attribute, ast.Attribute)
             and not isinstance(attribute.ctx, ast.Load)
-            for file, receiver in references
+            for attribute in (
+                self.context.parents.of(file, receiver) for file, receiver in references
+            )
         )
         if is_mutable or is_rebound:
             raise self.refuse(
@@ -914,7 +915,7 @@ class _Move:
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
                 if (
-                    isinstance(node, match_syntax.MatchClass)
+                    isinstance(node, newer_syntax.MatchClass)
                     and self.name in node.kwd_attrs
                 ):
                     raise self.refuse(

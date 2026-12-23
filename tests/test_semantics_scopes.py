@@ -291,6 +291,9 @@ def test_comprehension_in_class_body_does_not_see_class_names_but_first_iterable
     assert is_module_global(inside.symbol, "names")
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 8), reason="assignment expressions are new in Python 3.8"
+)
 def test_walrus_in_comprehension_binds_the_enclosing_function():
     bindings = analyze_source(
         """
@@ -304,6 +307,9 @@ def test_walrus_in_comprehension_binds_the_enclosing_function():
     assert symbol_of(bindings, "y", 2) == walrus_target.symbol
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 8), reason="assignment expressions are new in Python 3.8"
+)
 def test_walrus_in_nested_comprehensions_binds_the_nearest_non_comprehension_scope():
     bindings = analyze_source(
         """
@@ -316,6 +322,9 @@ def test_walrus_in_nested_comprehensions_binds_the_nearest_non_comprehension_sco
     assert occurrences_named(bindings, "z", Role.READ)[0].symbol == walrus_target.symbol
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 8), reason="assignment expressions are new in Python 3.8"
+)
 def test_walrus_at_module_level_in_comprehension_binds_module_symbol():
     bindings = analyze_source("values = [(w := v) for v in range(2)]\nprint(w)\n")
     assert is_module_global(occurrences_named(bindings, "w", Role.WRITE)[0].symbol, "w")

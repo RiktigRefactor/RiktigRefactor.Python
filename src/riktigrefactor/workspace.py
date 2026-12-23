@@ -526,7 +526,8 @@ class Workspace:
             original = originals[target]
             try:
                 if original is None:
-                    target.unlink(missing_ok=True)
+                    with contextlib.suppress(FileNotFoundError):
+                        target.unlink()
                 else:
                     target.write_bytes(original)
             except OSError:

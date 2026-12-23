@@ -1,12 +1,16 @@
-"""The classes of `ast` for the match statement, which is new in Python 3.10."""
+"""The classes of `ast` for syntax that the oldest supported Python does not have."""
 
 import ast
 
 
 class _InNoSyntaxTree(ast.AST):
-    """Before Python 3.10, no node is an instance of these classes."""
+    """No node is an instance of this class, which stands for those that the running Python does not have."""
 
 
+# New in Python 3.8:
+NamedExpr = getattr(ast, "NamedExpr", _InNoSyntaxTree)
+
+# New in Python 3.10:
 Match = getattr(ast, "Match", _InNoSyntaxTree)
 match_case = getattr(ast, "match_case", _InNoSyntaxTree)
 pattern = getattr(ast, "pattern", _InNoSyntaxTree)

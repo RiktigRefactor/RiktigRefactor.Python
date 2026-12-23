@@ -12,7 +12,7 @@ import io
 import tokenize
 from dataclasses import dataclass, replace
 
-from riktigrefactor import match_syntax, syntax_trees
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.local_variables import DYNAMIC_ACCESS_POSSIBLE
@@ -156,7 +156,7 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
     stability = _Stability(context, file, parents, function_scope, statement)
     for earlier in evaluated_before:
         for node in ast.walk(earlier):
-            if isinstance(node, ast.NamedExpr):
+            if isinstance(node, newer_syntax.NamedExpr):
                 raise _refuse(
                     ExtractVariableCodes.EVALUATION_ORDER_CHANGES,
                     "This assignment with := is evaluated before the selection in its statement, and the selection "
@@ -283,7 +283,7 @@ def _check_expression_can_stand_alone(file: SourceFile, expression: ast.expr) ->
             expression,
         )
     for node in ast.walk(expression):
-        if isinstance(node, ast.NamedExpr):
+        if isinstance(node, newer_syntax.NamedExpr):
             raise _refuse(
                 ExtractVariableCodes.EXPRESSION_NOT_EXTRACTABLE,
                 "The selection assigns a variable with :=, which could change what is evaluated before it.",
@@ -620,7 +620,7 @@ def _check_a_local_can_stand_there(
     while parent is not None and not isinstance(parent, ast.Module):
         if isinstance(parent, _SOURCE_TEXT_STRING_NODES):
             raise not_supported("in an f-string or template string")
-        if isinstance(parent, match_syntax.pattern):
+        if isinstance(parent, newer_syntax.pattern):
             raise not_supported("in a match pattern")
         if isinstance(parent, ast.AnnAssign) and parent.annotation is child:
             raise not_supported("in an annotation")

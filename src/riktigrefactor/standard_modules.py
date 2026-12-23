@@ -22,6 +22,7 @@ MODULES_FOUND_BEFORE_ANY_FILE = frozenset(
         "_codecs_tw",
         "_collections",
         "_collections_abc",
+        "_bootlocale",
         "_contextvars",
         "_crypt",
         "_csv",

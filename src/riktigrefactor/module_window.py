@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 
+from riktigrefactor import newer_syntax
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.semantics import SymbolKind
 from riktigrefactor.workspace import SourceFile
@@ -70,7 +71,7 @@ def _names_that_run(node: ast.AST, used: set[int], tainted: set[str]) -> Iterato
     ):
         yield node.name
     elif (
-        isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr))
+        isinstance(node, (ast.Assign, ast.AnnAssign, newer_syntax.NamedExpr))
         and node.value is not None
     ):
         lambdas = [
@@ -81,8 +82,8 @@ def _names_that_run(node: ast.AST, used: set[int], tainted: set[str]) -> Iterato
             yield from (
                 name
                 for target in targets
-                for inner in ast.walk(target)
-                if (name := _target_name(inner))
+                for name in map(_target_name, ast.walk(target))
+                if name
             )
 
 

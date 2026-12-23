@@ -22,7 +22,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from riktigrefactor import syntax_trees
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -1652,7 +1652,7 @@ def _symbols_given_the_value(
     if isinstance(parent, ast.Assign) and parent.value is value:
         targets = parent.targets
     elif (
-        isinstance(parent, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr))
+        isinstance(parent, (ast.AnnAssign, ast.AugAssign, newer_syntax.NamedExpr))
         and parent.value is value
     ):
         targets = [parent.target]

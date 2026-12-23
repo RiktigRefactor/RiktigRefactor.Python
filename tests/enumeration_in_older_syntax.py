@@ -1,4 +1,5 @@
-"""The programs of the enumeration without the match statement, which is new in Python 3.10."""
+"""The programs of the enumeration without the match statement, which is new in Python 3.10, and without assignment
+expressions and positional-only parameters, which are new in Python 3.8."""
 
 import re
 import textwrap
@@ -80,3 +81,34 @@ def without_match(text: str) -> str:
         ),
         text,
     )
+
+
+_IN_PYTHON_3_7 = {
+    r"""
+            if (m := re.fullmatch(r"\s*\[(.*)\]\s*", value)):
+""": r"""
+            m = re.fullmatch(r"\s*\[(.*)\]\s*", value)
+            if m:
+""",
+    r"""
+        if (match := re.match(r"(\w+)=(\d+)", line)) and match.group(1) != previous:
+""": r"""
+        match = re.match(r"(\w+)=(\d+)", line)
+        if match and match.group(1) != previous:
+""",
+    """
+    tops = [best := number if index == 0 else max(best, number) for index, (_, number) in enumerate(kept[:2])]
+""": """
+    tops = []
+    for index, (_, number) in enumerate(kept[:2]):
+        best = number if index == 0 else max(best, number)
+        tops.append(best)
+""",
+    "def scaled(value, /, by=2,": "def scaled(value, by=2,",
+}
+
+
+def without_syntax_of_python_3_8(text: str) -> str:
+    for new, old in _IN_PYTHON_3_7.items():
+        text = text.replace(new, old)
+    return text

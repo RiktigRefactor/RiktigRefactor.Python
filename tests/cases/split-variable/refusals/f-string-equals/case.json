@@ -7,5 +7,6 @@
   "spec": [
     "Python §7.2 Assignment statements",
     "Python feature: f-string = specifier"
-  ]
+  ],
+  "minimumPythonVersion": "3.8"
 }

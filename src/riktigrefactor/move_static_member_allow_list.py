@@ -90,11 +90,7 @@ def unsupported_value(value: ast.expr) -> ast.AST | None:
         return None if _is_signed_number(value) else value
     if isinstance(value, (ast.Tuple, ast.List)):
         return next(
-            (
-                bad
-                for element in value.elts
-                if (bad := unsupported_value(element)) is not None
-            ),
+            (bad for bad in map(unsupported_value, value.elts) if bad is not None),
             None,
         )
     if isinstance(value, ast.Set):
@@ -105,11 +101,7 @@ def unsupported_value(value: ast.expr) -> ast.AST | None:
         if any(key is None or not _is_hashable(key) for key in value.keys):
             return value
         return next(
-            (
-                bad
-                for element in value.values
-                if (bad := unsupported_value(element)) is not None
-            ),
+            (bad for bad in map(unsupported_value, value.values) if bad is not None),
             None,
         )
     return value

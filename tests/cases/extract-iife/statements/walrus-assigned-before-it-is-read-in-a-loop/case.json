@@ -2,5 +2,6 @@
   "spec": [
     "Python §6.12 Assignment expressions"
   ],
-  "notes": "No iteration reads the value that an earlier one assigned, so nothing is passed or returned."
+  "notes": "No iteration reads the value that an earlier one assigned, so nothing is passed or returned.",
+  "minimumPythonVersion": "3.8"
 }

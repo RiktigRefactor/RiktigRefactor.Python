@@ -21,7 +21,10 @@ Call = Tuple[Tuple[object, ...], Dict[str, object]]
 
 def _decorator(path: str) -> Callable:
     module, _, name = path.rpartition(".")
-    return getattr(importlib.import_module(module), name)
+    decorator = getattr(importlib.import_module(module), name)
+    if path == "functools.lru_cache" and sys.version_info < (3, 8):
+        return decorator()
+    return decorator
 
 
 def _recorder(calls: list[Call]) -> Callable:
@@ -146,16 +149,23 @@ _EXERCISES: dict[str, Callable[[Callable], tuple[list[Call], list[Call]]]] = {
 }
 
 
+_NEW_IN = {
+    "functools.cached_property": (3, 8),
+    "functools.singledispatchmethod": (3, 8),
+    "typing.final": (3, 8),
+    "functools.cache": (3, 9),
+    "typing.override": (3, 12),
+}
+
+
 def test_every_trusted_decorator_is_exercised() -> None:
     assert set(_EXERCISES) == STANDARD_DECORATORS_THAT_ADD_NO_CALLER
 
 
 @pytest.mark.parametrize("path", sorted(STANDARD_DECORATORS_THAT_ADD_NO_CALLER))
 def test_the_decorator_calls_only_with_the_arguments_of_the_program(path: str) -> None:
-    if path == "typing.override" and sys.version_info < (3, 12):
-        pytest.skip("typing.override is new in Python 3.12")
-    if path == "functools.cache" and sys.version_info < (3, 9):
-        pytest.skip("functools.cache is new in Python 3.9")
+    if sys.version_info < _NEW_IN.get(path, (3, 7)):
+        pytest.skip(f"{path} is new in Python {_NEW_IN[path]}")
     calls, allowed = _EXERCISES[path](_decorator(path))
 
     assert all(call in allowed or not call[1] for call in calls), calls

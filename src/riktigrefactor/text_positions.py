@@ -1,9 +1,42 @@
 """Converts between offsets in a text and the positions that `ast` gives."""
 
+import io
 import re
+import tokenize
 from bisect import bisect_right
 
 _LINE_BREAK = re.compile(r"\r\n|\r|\n")
+_LONE_CARRIAGE_RETURN = re.compile(r"\r(?!\n)")
+_NOT_KNOWN_TO_TOKENIZE = re.compile(r"[^\w\x00-\x7f]")
+_LAYOUT = {
+    tokenize.COMMENT,
+    tokenize.NL,
+    tokenize.NEWLINE,
+    tokenize.INDENT,
+    tokenize.DEDENT,
+    tokenize.ENDMARKER,
+}
+
+
+def is_layout(token_type: int) -> bool:
+    return token_type in _LAYOUT
+
+
+def as_tokenized(text: str) -> str:
+    """The text of the same length that `tokenize` reads as Python reads the original."""
+    # Unlike Python itself, `tokenize` does not end a line at a lone carriage return, and does not know all characters
+    # that a name can have.
+    return _NOT_KNOWN_TO_TOKENIZE.sub(
+        lambda found: "_" if ("a" + found[0]).isidentifier() else found[0],
+        _LONE_CARRIAGE_RETURN.sub("\n", text),
+    )
+
+
+def tokens_of(text: str) -> "list[tokenize.TokenInfo]":
+    """Without comments, line breaks and indentation. Raises TokenError or SyntaxError."""
+    text = as_tokenized(text)
+    lines = io.StringIO(text, newline="").readline
+    return [t for t in tokenize.generate_tokens(lines) if not is_layout(t.type)]
 
 
 class TextPositions:

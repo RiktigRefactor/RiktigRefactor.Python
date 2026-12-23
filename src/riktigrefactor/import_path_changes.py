@@ -90,7 +90,8 @@ def changes_to_the_import_path(context: AnalyzedWorkspace) -> list[ImportPathCha
             changes += [
                 change
                 for node in ast.walk(file.tree)
-                if (change := _change_by(context, file, node)) is not None
+                for change in [_change_by(context, file, node)]
+                if change is not None
             ]
         context.cache["import-path-changes"] = changes
     return context.cache["import-path-changes"]

@@ -17,6 +17,7 @@ MATCH_NODES = {
     "match_case",
 }
 """New in Python 3.10."""
+NODES_NEW_IN_PYTHON_3_8 = {"FunctionType", "NamedExpr", "TypeIgnore"}
 
 
 def concrete_node_classes() -> list[type[ast.AST]]:

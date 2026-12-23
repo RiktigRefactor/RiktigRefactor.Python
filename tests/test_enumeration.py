@@ -22,7 +22,10 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from enumeration_without_match import without_match
+from enumeration_in_older_syntax import (
+    without_match,
+    without_syntax_of_python_3_8,
+)
 
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.protocol import ExtractIifeRequest, Position, RenameRequest, Success
@@ -45,7 +48,9 @@ def read_program(path: Path) -> dict[str, str]:
             for file in sorted(path.rglob("*.py"))
         }
     if sys.version_info < (3, 10):
-        return {file: without_match(text) for file, text in texts.items()}
+        texts = {file: without_match(text) for file, text in texts.items()}
+    if sys.version_info < (3, 8):
+        return {f: without_syntax_of_python_3_8(text) for f, text in texts.items()}
     return texts
 
 

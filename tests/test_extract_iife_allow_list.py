@@ -7,6 +7,7 @@ import pytest
 from inline_approval import verify_inline
 from syntax_tree_classes import (
     MATCH_NODES,
+    NODES_NEW_IN_PYTHON_3_8,
     concrete_node_classes,
     names_of_concrete_node_classes,
 )
@@ -62,6 +63,8 @@ def test_every_entry_of_the_allow_lists_is_a_real_node_or_field():
         of_later_versions.add("TryStar")
     if sys.version_info < (3, 10):
         of_later_versions |= MATCH_NODES
+    if sys.version_info < (3, 8):
+        of_later_versions |= NODES_NEW_IN_PYTHON_3_8
     assert set(SELECTED_NODES) - set(known) <= of_later_versions
     for position in ENCLOSING_POSITIONS:
         class_name, field = position.split(".")
@@ -84,7 +87,7 @@ def test_a_position_that_a_later_python_adds_is_refused():
         _fields = ("condition",)
 
     name = ast.Name("a", ast.Load())
-    tree = ast.Module([NewStatement(condition=name)], [])
+    tree = ast.Module(body=[NewStatement(condition=name)], type_ignores=[])
     assert (
         unsupported_position_around(parent_map(tree), name) == "NewStatement.condition"
     )
