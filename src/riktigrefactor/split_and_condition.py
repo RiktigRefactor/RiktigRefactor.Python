@@ -8,7 +8,6 @@ from __future__ import annotations
 import ast
 
 from riktigrefactor.if_headers import (
-    HeaderLayoutError,
     IfHeader,
     and_operands,
     as_condition,
@@ -30,6 +29,7 @@ from riktigrefactor.protocol import (
     returning_refusals,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
+from riktigrefactor.reindentation import LayoutError
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.source_statements import newline_of
 from riktigrefactor.truth_tests import nesting_would_change_truth_tests
@@ -71,7 +71,7 @@ def split_and_condition(
     try:
         header = header_of(file, statement)
         new_text, end_offset = _split(file, header)
-    except HeaderLayoutError as error:
+    except LayoutError as error:
         raise RefusalError(
             SplitAndConditionCodes.LAYOUT_NOT_SUPPORTED,
             str(error),

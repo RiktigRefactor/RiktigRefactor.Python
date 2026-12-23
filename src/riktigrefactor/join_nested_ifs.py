@@ -8,14 +8,12 @@ from __future__ import annotations
 import ast
 
 from riktigrefactor.if_headers import (
-    HeaderLayoutError,
     IfHeader,
     and_operands,
     as_and_operand,
     colon_line,
     comment_between,
     end_line_of_body,
-    end_of_lines,
     has_comment_below,
     header_of,
     if_keyword_at,
@@ -30,6 +28,7 @@ from riktigrefactor.protocol import (
     returning_refusals,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
+from riktigrefactor.reindentation import LayoutError, end_of_lines
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.truth_tests import nesting_would_change_truth_tests
 from riktigrefactor.verification import verify_edits
@@ -68,7 +67,7 @@ def join_nested_ifs(request: JoinNestedIfsRequest, workspace: Workspace) -> Resu
         outer_header = header_of(file, outer)
         inner_header = header_of(file, inner)
         new_text, end_offset = _joined(file, outer_header, inner_header)
-    except HeaderLayoutError as error:
+    except LayoutError as error:
         raise RefusalError(
             JoinNestedIfsCodes.LAYOUT_NOT_SUPPORTED,
             str(error),
@@ -108,7 +107,7 @@ def _joined(
             file.location_of_node(outer),
         )
     if file.text[outer_header.end_offset : inner_header.keyword_offset].strip():
-        raise HeaderLayoutError("A line continuation is between the two headers.")
+        raise LayoutError("A line continuation is between the two headers.")
     first = as_and_operand(_source_of(file, outer.test), outer.test)
     second = as_and_operand(_source_of(file, inner.test), inner.test)
     new_header = f"{outer_header.keyword} {first} and {second}:"

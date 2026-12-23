@@ -12,13 +12,17 @@ from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.protocol import RefusalCodes, RefusalError
-from riktigrefactor.rename import end_of_closing_parentheses_and_comments
+from riktigrefactor.reindentation import (
+    LayoutError,
+    end_of_lines,
+    indentation_of,
+    reindented_lines,
+    tokens_with_layout,
+)
 from riktigrefactor.source_statements import (
     continues_the_line_before,
     is_fully_parenthesized,
-    string_continuation_lines,
 )
-from riktigrefactor.text_positions import as_tokenized
 from riktigrefactor.workspace import SourceFile
 
 _PRECEDENCE_BELOW_AND_OPERAND = (
@@ -29,17 +33,6 @@ _PRECEDENCE_BELOW_AND_OPERAND = (
     ast.Yield,
     ast.YieldFrom,
 )
-_TOKENS_BETWEEN_STATEMENTS = (
-    tokenize.NL,
-    tokenize.COMMENT,
-    tokenize.INDENT,
-    tokenize.DEDENT,
-    tokenize.ENDMARKER,
-)
-
-
-class HeaderLayoutError(Exception):
-    """The header is laid out in a way that the rewrite does not support; the message says how."""
 
 
 @dataclass(frozen=True)
@@ -78,11 +71,11 @@ def header_of(file: SourceFile, statement: ast.If) -> IfHeader:
     line_start = file.line_start_offset(statement.lineno)
     indentation = file.text[line_start:keyword_offset]
     if indentation.strip(" \t"):
-        raise HeaderLayoutError(
+        raise LayoutError(
             f"The `{keyword}` line is indented with more than spaces and tabs."
         )
     if continues_the_line_before(file, line_start):
-        raise HeaderLayoutError(
+        raise LayoutError(
             f"The line before the `{keyword}` line ends with a backslash."
         )
     colon_offset = _offset_of_colon_after(file, file.end_offset(statement.test))
@@ -95,7 +88,7 @@ def colon_line(file: SourceFile, header: IfHeader) -> int:
 
 def offset_of_and_between(file: SourceFile, start_offset: int, end_offset: int) -> int:
     """The offset of the `and` keyword between two operands of a boolean operation."""
-    for token in _tokens(file.text):
+    for token in tokens_with_layout(file.text):
         offset = file.line_start_offset(token.start[0]) + token.start[1]
         if (
             token.type == tokenize.NAME
@@ -103,26 +96,16 @@ def offset_of_and_between(file: SourceFile, start_offset: int, end_offset: int) 
             and start_offset <= offset < end_offset
         ):
             return offset
-    raise HeaderLayoutError("The `and` between the operands was not found.")
-
-
-def _tokens(text: str) -> list[tokenize.TokenInfo]:
-    lines = io.StringIO(as_tokenized(text), newline="").readline
-    try:
-        return list(tokenize.generate_tokens(lines))
-    except (tokenize.TokenError, SyntaxError):
-        raise RefusalError(
-            RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized."
-        ) from None
+    raise LayoutError("The `and` between the operands was not found.")
 
 
 def _offset_of_colon_after(file: SourceFile, offset: int) -> int:
     position = file.position_of_offset(offset)
     start = (position.line, offset - file.line_start_offset(position.line))
-    for token in _tokens(file.text):
+    for token in tokens_with_layout(file.text):
         if token.exact_type == tokenize.COLON and token.start >= start:
             return file.line_start_offset(token.start[0]) + token.start[1]
-    raise HeaderLayoutError("The header has no colon.")
+    raise LayoutError("The header has no colon.")
 
 
 def comment_between(file: SourceFile, start_offset: int, end_offset: int) -> bool:
@@ -130,7 +113,7 @@ def comment_between(file: SourceFile, start_offset: int, end_offset: int) -> boo
         start_offset
         <= file.line_start_offset(token.start[0]) + token.start[1]
         < end_offset
-        for token in _tokens(file.text)
+        for token in tokens_with_layout(file.text)
         if token.type == tokenize.COMMENT
     )
 
@@ -160,13 +143,6 @@ def as_condition(text: str) -> str:
     if ("\n" in text or "\r" in text) and not is_fully_parenthesized(text):
         return f"({text})"
     return text
-
-
-def end_of_lines(file: SourceFile, end_line: int) -> int:
-    """The offset where the line starts, or the end of the file when it has no such line."""
-    if end_line > file.line_count:
-        return len(file.text)
-    return file.line_start_offset(end_line)
 
 
 def end_line_of_body(file: SourceFile, header: IfHeader) -> int:
@@ -205,15 +181,13 @@ def _width(indentation: str) -> int:
 
 
 def _body_indentation(file: SourceFile, header: IfHeader) -> str:
-    first = header.statement.body[0]
-    line_start = file.line_start_offset(first.lineno)
-    indentation = file.text[line_start : file.start_offset(first)]
+    indentation = indentation_of(file, header.statement.body[0])
     if (
         indentation.strip(" \t")
         or not indentation.startswith(header.indentation)
         or indentation == header.indentation
     ):
-        raise HeaderLayoutError(
+        raise LayoutError(
             "The body's indentation does not extend the header's with spaces and tabs."
         )
     return indentation
@@ -230,93 +204,18 @@ def reindented_body(
     old_indentation: str,
     new_indentation: str,
 ) -> tuple[str, int]:
-    """The lines after the header's line with `old_indentation` replaced, and the offset where they end.
-
-    Lines that begin inside a string keep their text, and so do blank lines and continuation lines indented less.
-    A comment line indented less than `old_indentation` is moved to `new_indentation`.
-    Raises `HeaderLayoutError` where the lines cannot be re-indented without changing what they mean.
-    """
-    _check_no_recorded_text_spans_lines(file, header.statement.body)
-    body_indentation = _body_indentation(file, header)
-    inside_strings = string_continuation_lines(as_tokenized(file.text))
-    statement_starts = _lines_that_start_statements(file)
+    """The lines after the header's line with `old_indentation` replaced, and the offset where they end."""
     first_line = colon_line(file, header) + 1
     end_line = end_line_of_body(file, header)
-    end_offset = end_of_lines(file, end_line)
-    text = file.text[end_of_lines(file, first_line) : end_offset]
-    lines = []
-    for number, line in enumerate(io.StringIO(text, newline=""), first_line):
-        if number not in inside_strings and line.strip():
-            if "\f" in line[: len(line) - len(line.lstrip())]:
-                raise HeaderLayoutError(
-                    "A line of the body has a form feed in its indentation."
-                )
-            if number in statement_starts:
-                _check_statement_line(file, number, line, body_indentation)
-            if line.startswith(old_indentation):
-                line = new_indentation + line[len(old_indentation) :]
-            elif line.lstrip(" \t").startswith("#"):
-                line = new_indentation + line.lstrip(" \t")
-        lines.append(line)
-    return "".join(lines), end_offset
-
-
-def _check_statement_line(
-    file: SourceFile, number: int, line: str, body_indentation: str
-) -> None:
-    if not line.startswith(body_indentation):
-        raise HeaderLayoutError(
-            "The lines of the body mix tabs and spaces in different ways."
-        )
-    if continues_the_line_before(file, file.line_start_offset(number)):
-        raise HeaderLayoutError(
-            "The line before a statement of the body ends with a backslash."
-        )
-
-
-def _lines_that_start_statements(file: SourceFile) -> set[int]:
-    """The lines where a statement or a clause such as `else:` starts, rather than continues from the line before."""
-    lines = set()
-    after_line_end = True
-    for token in _tokens(file.text):
-        if token.type in _TOKENS_BETWEEN_STATEMENTS:
-            continue
-        if after_line_end:
-            lines.add(token.start[0])
-        after_line_end = token.type == tokenize.NEWLINE
-    return lines
-
-
-def _check_no_recorded_text_spans_lines(
-    file: SourceFile, statements: list[ast.stmt]
-) -> None:
-    """A template string and an f-string `=` field record the source text of an expression, line breaks and all."""
-    for statement in statements:
-        for node in ast.walk(statement):
-            if _records_text_that_spans_lines(file, node):
-                raise HeaderLayoutError(
-                    f"The string on line {node.lineno} records the source text of an expression that spans lines."
-                )
-
-
-def _records_text_that_spans_lines(file: SourceFile, node: ast.AST) -> bool:
-    if isinstance(node, newer_syntax.Interpolation):
-        return node.lineno != node.end_lineno
-    if not isinstance(node, ast.FormattedValue):
-        return False
-    text = file.text
-    equals = end_of_closing_parentheses_and_comments(text, file.end_offset(node.value))
-    if not text.startswith("=", equals):
-        return False
-    start = file.start_offset(node.value)
-    while text[start - 1].isspace() or text[start - 1] == "(":
-        start -= 1
-    if text[start - 1] != "{":  # a comment, which ends with its line
-        return True
-    end = equals + 1
-    while text[end].isspace():
-        end += 1
-    return "\n" in text[start:end] or "\r" in text[start:end]
+    text = reindented_lines(
+        file,
+        header.statement.body,
+        first_line,
+        end_line,
+        old_indentation,
+        new_indentation,
+    )
+    return text, end_of_lines(file, end_line)
 
 
 def and_operands(expression: ast.expr) -> list[ast.expr]:
