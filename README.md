@@ -18,7 +18,7 @@ It uses only the Python standard library: `ast` for syntax and `symtable` for sc
 
 ## Install
 
-It needs Node.js 22 or later, to install it, and Python 3.6 or later, to run it.
+It needs Node.js 22 or later, to install it, and Python 3.5 or later, to run it.
 
 ```shell
 npm install -g riktig-py
@@ -33,7 +33,7 @@ Every change to `main` is published as a prerelease; to try the latest, run `npm
 When npm has a newer version, `riktig-py` says so on stderr after it runs; it checks at most once a day.
 Set `RIKTIG_NO_UPDATE_CHECK=1` to turn that off.
 
-`riktig-py` runs with the first Python 3.6 or later it finds: `RIKTIG_PYTHON` if it is set, then the active virtual environment, then `py -3` on Windows, then `python3` and `python`.
+`riktig-py` runs with the first Python 3.5 or later it finds: `RIKTIG_PYTHON` if it is set, then the active virtual environment, then `py -3` on Windows, then `python3` and `python`.
 It parses your code with that Python, so use the version your project runs on.
 
 It supports versions of Python that are past their end of life on purpose.

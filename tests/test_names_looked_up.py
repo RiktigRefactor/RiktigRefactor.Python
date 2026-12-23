@@ -442,7 +442,7 @@ def test_the_source_is_read_for_what_can_run(
         source += "\nfrom _functools import partial\n"
     module_name = f"read_by_the_derivation_{name}"
     (tmp_path / f"{module_name}.py").write_text(source, encoding="utf-8")
-    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.syspath_prepend(str(tmp_path))
     names, why_any = looked_up_by_source(module_name, name)
     assert (names, why_any) == (expected, [])
 
@@ -502,7 +502,7 @@ def test_abstract_classes_and_protocols_look_for_only_the_names_in_the_table() -
         if not set(names) <= set(NAMES_CHECKED_BY_TYPES.get(kind, "").split())
     }  # fmt: skip
     assert missing == {}, "NAMES_CHECKED_BY_TYPES does not have these"
-    assert derived["names"]["AsyncGenerator"] == ["aclose", "asend", "athrow"]
+    assert derived["names"]["Generator"] == ["close", "send", "throw"]
     assert set(derived["metaclasses"]) <= _METACLASSES_THAT_ANSWER_ISINSTANCE
 
 

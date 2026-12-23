@@ -136,6 +136,14 @@ class _Older(ast.NodeTransformer):
             node.func = _support("ordered_dict")
         elif called in ("defaultdict", "collections.defaultdict"):
             node.func = _support("ordered_defaultdict")
+        elif called == "dict.fromkeys":
+            node.func = ast.Attribute(_support("ordered_dict"), "fromkeys", ast.Load())
+        elif called == "json.loads":
+            node.func = _support("loads")
+        elif called.endswith(".resolve") and not node.args:
+            return _call("resolved", node.func.value)
+        elif called == "ast.get_docstring":
+            node.func = _support("get_docstring")
         elif called == "subprocess.run":
             node.func = _support("run")
         elif called.endswith(".isascii") and not node.args:

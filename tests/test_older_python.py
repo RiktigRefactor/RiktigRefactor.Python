@@ -1,4 +1,4 @@
-"""The copy of the tool that Python 3.6 runs, which npm/older_python.py makes."""
+"""The copy of the tool that Python 3.5 and 3.6 run, which npm/older_python.py makes."""
 
 from __future__ import annotations
 

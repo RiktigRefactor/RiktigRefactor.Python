@@ -5,5 +5,6 @@
     "Python §7.2.2 Annotated assignment statements"
   ],
   "naiveShouldFail": true,
-  "notes": "A module that has an annotated assignment anywhere sets up its annotations, even when the assignment never runs."
+  "notes": "A module that has an annotated assignment anywhere sets up its annotations, even when the assignment never runs.",
+  "minimumPythonVersion": "3.6"
 }

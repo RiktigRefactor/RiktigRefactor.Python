@@ -27,7 +27,7 @@ def as_tokenized(text: str) -> str:
     # Unlike Python itself, `tokenize` does not end a line at a lone carriage return, and does not know all characters
     # that a name can have.
     return _NOT_KNOWN_TO_TOKENIZE.sub(
-        lambda found: "_" if ("a" + found[0]).isidentifier() else found[0],
+        lambda found: "_" if ("a" + found.group()).isidentifier() else found.group(),
         _LONE_CARRIAGE_RETURN.sub("\n", text),
     )
 

@@ -489,6 +489,7 @@ def test_del_makes_the_name_local():
     )
 
 
+@pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
 def test_annotation_without_value_makes_the_name_local():
     bindings = analyze_source(
         """
@@ -558,6 +559,7 @@ def test_dunder_names_are_not_mangled():
     assert symbol_of(bindings, "__init__").name == "__init__"
 
 
+@pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
 def test_async_constructs():
     bindings = analyze_source(
         """

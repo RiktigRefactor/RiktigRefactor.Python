@@ -82,6 +82,10 @@ class _NewerNodes(ast.NodeTransformer):
     def visit_Ellipsis(self, node: ast.Ellipsis) -> ast.AST:
         return _constant(node, ...)
 
+    def visit_comprehension(self, node: ast.comprehension) -> ast.AST:
+        node.is_async = getattr(node, "is_async", 0)  # new in Python 3.6
+        return self.generic_visit(node)
+
     def visit_arguments(self, node: ast.arguments) -> ast.AST:
         node.posonlyargs = []
         node._fields = ("posonlyargs", *ast.arguments._fields)
@@ -90,6 +94,22 @@ class _NewerNodes(ast.NodeTransformer):
     def visit_Module(self, node: ast.Module) -> ast.AST:
         node.type_ignores = []
         return self.generic_visit(node)
+
+
+def as_before_python_3_6(node: ast.Constant) -> ast.expr:
+    """What the compiler of Python 3.5 takes in place of a constant."""
+    value = node.value
+    if value is ...:
+        older = ast.Ellipsis()
+    elif value is None or isinstance(value, bool):
+        older = ast.NameConstant(value)
+    elif isinstance(value, str):
+        older = ast.Str(value)
+    elif isinstance(value, bytes):
+        older = ast.Bytes(value)
+    else:
+        older = ast.Num(value)
+    return ast.copy_location(older, node)
 
 
 def _constant(node: ast.expr, value: object) -> ast.Constant:

@@ -7,6 +7,9 @@
 
 import ast
 import collections
+import inspect
+import json
+import pathlib
 import subprocess
 import sys
 
@@ -34,11 +37,16 @@ else:
 if sys.version_info >= (3, 6):
     ordered_dict = dict
     ordered_defaultdict = collections.defaultdict
-    match_item = None
 else:
-    ordered_dict = collections.OrderedDict
 
-    class ordered_defaultdict(collections.OrderedDict):
+    class ordered_dict(collections.OrderedDict):
+        """Unlike an OrderedDict, it is equal to a dictionary with the same items in another order."""
+
+        __eq__ = dict.__eq__
+        __ne__ = dict.__ne__
+        __hash__ = None
+
+    class ordered_defaultdict(ordered_dict):
         def __init__(self, default_factory):
             super().__init__()
             self.default_factory = default_factory
@@ -48,12 +56,40 @@ else:
             return value
 
 
+def get_docstring(node, clean=True):
+    """`ast.get_docstring`, which does not know `Constant` before Python 3.6."""
+    statement = node.body[0] if node.body else None
+    if not isinstance(statement, ast.Expr) or not isinstance(statement.value, Constant):
+        return None
+    text = statement.value.value
+    if not isinstance(text, str):
+        return None
+    return inspect.cleandoc(text) if clean else text
+
+
+def loads(text):
+    return json.loads(text, object_pairs_hook=ordered_dict)
+
+
+def resolved(path):
+    """`Path.resolve`, which raises an error for a path that does not exist before Python 3.6."""
+    try:
+        return path.resolve()
+    except FileNotFoundError:
+        absolute = path.absolute()
+        return resolved(absolute.parent) / absolute.name
+
+
 def is_ascii(text):
     return all(ord(character) < 128 for character in text)
 
 
 def run(command, *, capture_output=False, text=False, encoding=None, **others):
     """`subprocess.run`, whose parameters capture_output and text are new in Python 3.7, and encoding in 3.6."""
+    if sys.version_info < (3, 6):
+        command = [str(p) if isinstance(p, pathlib.PurePath) else p for p in command]
+        if others.get("cwd") is not None:
+            others["cwd"] = str(others["cwd"])
     if capture_output:
         others.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     given = others.get("input")

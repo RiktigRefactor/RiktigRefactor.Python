@@ -140,7 +140,7 @@ def read_tree(directory: Path) -> dict[str, str]:
 
 def write_tree(directory: Path, files: dict[str, str]) -> None:
     if directory.exists():
-        shutil.rmtree(directory)
+        shutil.rmtree(str(directory))
     directory.mkdir(parents=True)
     for relative, text in files.items():
         target = directory / relative

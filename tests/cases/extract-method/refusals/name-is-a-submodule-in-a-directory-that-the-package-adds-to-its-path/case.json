@@ -8,5 +8,6 @@
     "Python §5.4.2 Submodules",
     "Python §5.2.1 Regular packages"
   ],
-  "notes": "The package appends plugins to __path__, so importing every module the loader finds imports shop.rates from plugins/rates.py, which binds the attribute rates of shop over the new function."
+  "notes": "The package appends plugins to __path__, so importing every module the loader finds imports shop.rates from plugins/rates.py, which binds the attribute rates of shop over the new function.",
+  "minimumPythonVersion": "3.6"
 }

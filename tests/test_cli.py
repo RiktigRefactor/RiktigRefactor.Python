@@ -488,7 +488,7 @@ def test_split_variable_applies(tmp_path):
 
 def make_read_only(path):
     path.chmod(stat.S_IREAD)
-    if os.access(path, os.W_OK):
+    if os.access(str(path), os.W_OK):
         pytest.skip("this user can write to read-only files")
 
 

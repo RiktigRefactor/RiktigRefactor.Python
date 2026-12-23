@@ -5,5 +5,6 @@
   "spec": [
     "Python §3.2 The standard type hierarchy"
   ],
-  "notes": "Docstrings, messages, comparisons, printed text, and __all__ are never evaluated as types."
+  "notes": "Docstrings, messages, comparisons, printed text, and __all__ are never evaluated as types.",
+  "minimumPythonVersion": "3.6"
 }

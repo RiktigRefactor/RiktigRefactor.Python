@@ -24,16 +24,16 @@ def _add_positions(statement: ast.stmt, source: TextPositions) -> None:
     tokens = _tokens_after_import(statement, source)
     items: list[list[re.Match]] = [[]]
     for token in tokens:
-        if token[0] == ",":
+        if token.group() == ",":
             items.append([])
-        elif token[0] not in "()":
+        elif token.group() not in "()":
             items[-1].append(token)
     if not items[-1]:  # after a trailing comma
         items.pop()
     if len(items) != len(statement.names):
         raise _unexplained(statement)
     for alias, item in zip(statement.names, items):
-        words = [token[0] for token in item]
+        words = [token.group() for token in item]
         as_name = words.pop() if words[-2:-1] == ["as"] else None
         if as_name is not None:
             words.pop()
@@ -57,10 +57,10 @@ def _tokens_after_import(statement: ast.stmt, source: TextPositions) -> list[re.
         token = _TOKEN.match(source.text, position, end)
         if token is None:
             raise _unexplained(statement)
-        if token["skipped"] is None:
+        if token.group("skipped") is None:
             tokens.append(token)
         position = token.end()
-    keyword = [token[0] for token in tokens].index("import")
+    keyword = [token.group() for token in tokens].index("import")
     return tokens[keyword + 1 :]
 
 
