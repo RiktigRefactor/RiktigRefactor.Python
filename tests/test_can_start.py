@@ -93,6 +93,6 @@ def test_the_app_can_start_and_prints_help():
         encoding="utf-8",
         env={**os.environ, "COLUMNS": "80"},
     )
-    verify_inline(
-        f"exit code {help_run.returncode}\n\n{help_run.stdout}{help_run.stderr}"
-    )
+    # Before Python 3.13, argparse puts the last "..." of the usage on a line of its own.
+    printed = help_run.stdout.replace("\n                 ...\n", " ...\n")
+    verify_inline(f"exit code {help_run.returncode}\n\n{printed}{help_run.stderr}")

@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterator, Mapping
 _MODULES = ["gc", "inspect", "sys", "threading", "traceback", "types", "warnings"]
 _PREFIXES_OF_FUNCTIONS_NOT_CALLED = (
     "_clear", "_enable", "activate", "add", "breakpoint", "call_tracing", "deactivate", "del", "dump", "enable", "exit",
-    "interrupt", "register", "remote", "set", "_set", "start", "unregister", "excepthook", "unraisablehook", "displayhook",
+    "interrupt", "register", "remote", "set", "_set", "shutdown", "start", "unregister", "excepthook", "unraisablehook", "displayhook",
     "_exit", "cancel", "disable", "freeze", "unfreeze", "_dump",
 )  # fmt: skip
 """Functions that change the process, which are not called; those that set a function that Python calls with frames are

@@ -74,9 +74,23 @@ def modules() -> Iterator[ModuleType]:
                         yield importlib.import_module(found.name)
 
 
+def members_of_protocol(kind: type) -> set[str] | None:
+    """None when the class is not a protocol."""
+    if sys.version_info >= (3, 13):
+        return (
+            set(typing.get_protocol_members(kind)) if typing.is_protocol(kind) else None
+        )
+    return (
+        set(kind.__protocol_attrs__)
+        if getattr(kind, "_is_protocol", False) and kind is not typing.Protocol
+        else None
+    )
+
+
 def names_checked_by(kind: type) -> set[str]:
-    if typing.is_protocol(kind):
-        return set(typing.get_protocol_members(kind))
+    members = members_of_protocol(kind)
+    if members is not None:
+        return members
     names: set[str] = set()
     hook = vars(kind).get("__subclasshook__")
     if isinstance(hook, classmethod):
