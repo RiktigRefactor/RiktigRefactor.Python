@@ -3343,8 +3343,15 @@ DESCRIPTOR = RefactoringDescriptor(
 
 
 def _nodes_that_run_in_the_same_function(node: ast.AST) -> Iterable[ast.AST]:
-    """Without the bodies of nested functions and classes, but with their decorators, bases, and default values."""
+    """Without the bodies of nested functions and classes, but with their decorators, bases, and default values.
+
+    Of a comprehension, only its first iterable: up to Python 3.7, a `yield` in the rest makes the comprehension a generator,
+    not the function.
+    """
     yield node
+    if isinstance(node, _COMPREHENSION_NODES):
+        yield from _nodes_that_run_in_the_same_function(node.generators[0].iter)
+        return
     if isinstance(node, (*_FUNCTION_NODES, ast.ClassDef, ast.Lambda)):
         body = node.body if isinstance(node.body, list) else [node.body]
     else:

@@ -11,7 +11,6 @@
   The reasons: `dynamic-access-possible` for `from m import *`, `inspect.getmembers`, `exec` and `getattr` anywhere in the workspace, even when only a test uses it; `binding-would-change` for a class body that looks the name up when the metaclass is not known, and for the builtin check; `runtime-protocol-name` for pytest.
   A workspace of one source directory avoids the tests, but then the absolute imports of the package no longer resolve, so only the file with the name is edited.
   Pendulum (12,333 lines in `src/`) is the only project of 10,000 lines or more where a class used in several files passes; it is the 10k project.
-- Not verified, as it needs Python 3.7: there a `yield` in a comprehension of an `async def` belongs to the comprehension, but `is_in_an_async_generator` counts it, so Extract Method and Extract Non-capturing Lambda / IIFE may drop the value that `return` passes on.
 - Refusals that are not needed, found by an adversarial pass:
   - Extract Method refuses every extraction in a module with a `lazy import`.
   - Extract Method refuses an expression after a character outside the Basic Multilingual Plane on its line, such as `print("😀", x + 1)` or a non-BMP identifier, though it accepts one after `é` or CJK text.
