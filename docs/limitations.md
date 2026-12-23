@@ -137,7 +137,7 @@ Files under other hidden directories, hidden files, and files under directories 
 ## Extract Non-capturing Lambda / IIFE
 
 - Statements become a nested `def`, so their `__qualname__` gains `<locals>` parts (and so does that of a lambda or function defined inside an extracted expression), which shows in `repr` and in `pickle` by name.
-  A function or class that is defined in the statements and used after them is refused for the same reason.
+  A function or class that is defined in the statements and used after them, or that a `return` in them gives away (other than by calling it), is refused for the same reason; a lambda is not.
 - Extracting statements adds one local name, `_extractedN`, to the function (a global at module level).
   Code that lists names, such as `locals()`, `vars()`, `dir()`, `eval`, and `exec`, could see it, so the tool refuses where the function uses them.
   Traceback frames also show the new function.
@@ -155,6 +155,7 @@ Files under other hidden directories, hidden files, and files under directories 
 - Lazy imports are found in the source (`lazy import`, `__lazy_modules__`, `sys.set_lazy_imports`), not when `-X lazy_imports` or `PYTHON_LAZY_IMPORTS` makes every import lazy.
 - Expressions in a class body are refused when the class has a keyword such as `metaclass=`, or a base that is not a builtin class or a plain class of the same file, or the body uses `locals`, `vars`, `eval`, `exec`, or `dir`, or the expression reads a name that Python itself puts in a class body, such as `__qualname__`, `__module__`, `__doc__`, or `__firstlineno__`.
   A metaclass that a plain-looking workspace base inherits is also a risk when it defines `__prepare__`; the tool follows workspace bases only, which are plain unless they have keywords, so this applies to a base that gets its metaclass from somewhere the tool does not follow (a rare case, and not detected for classes whose bases it cannot see).
+- A `return` is accepted only in statements that end the function's body, not in the last statements of an `if`, a loop, a `try`, or a `with` that ends it, even where the call could be returned from there.
 - A free variable of an enclosing function that is assigned after the nested function is defined is passed only in straight-line expressions; anything with a call, `and`, `or`, a conditional, or a comprehension is refused.
 - A variable of an enclosing function that is not assigned exactly once before the selection is passed only when the selection reads it before its first step that could run code, and reads no global or builtin before it, so `print(value)` is refused even when no other code assigns `print`.
 - A statement that follows another after `;`, or that is the one-line body of a compound statement (`if c: x = 1`), is refused as not a selection.

@@ -1,0 +1,9 @@
+{
+  "refuse": "closure-observes-written-variable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "Nothing is assigned back when the call is returned, so the lambda would keep reading 1."
+}

@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §3.3.1 Basic customization"
+  ],
+  "notes": "`__init__` may return None, which is what the new function returns."
+}

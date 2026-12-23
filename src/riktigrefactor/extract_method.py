@@ -551,8 +551,7 @@ class _MethodExtraction(Extraction):
         if plan.returned:
             returned = ", ".join(self.spelling(symbol) for symbol in plan.returned)
             definition += f"{newline}{unit}return {returned}"
-            call = f"{returned} = {call}"
-        return definition, call
+        return definition, self.calling_statement(plan, call)
 
     def rewrite(self, plan: Plan) -> Result:
         self.check_no_string_becomes_the_docstring()

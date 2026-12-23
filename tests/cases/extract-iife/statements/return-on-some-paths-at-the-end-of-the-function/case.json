@@ -1,0 +1,9 @@
+{
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §8.7 Function definitions",
+    "Python §8.3 The for statement"
+  ],
+  "notes": "Falling off the end returns None from the new function too. The loop variable stays inside: it may not be assigned."
+}

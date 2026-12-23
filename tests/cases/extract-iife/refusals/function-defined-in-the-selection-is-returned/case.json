@@ -1,0 +1,8 @@
+{
+  "refuse": "declaration-escapes",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §3.2.8.1 User-defined functions"
+  ]
+}

@@ -35,6 +35,8 @@ _OWN_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lam
 
 
 class _GeneratorExtraction(Extraction):
+    ACCEPTS_RETURN_AT_THE_END_OF_THE_FUNCTION = False
+
     def check_yield(self) -> None:
         pass
 

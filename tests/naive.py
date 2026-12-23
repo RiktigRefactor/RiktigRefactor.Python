@@ -96,13 +96,29 @@ def _one_based(token_start: tuple[int, int]) -> tuple[int, int]:
     return token_start[0], token_start[1] + 1
 
 
+def _naive_call_statement(selection, enclosing: ast.AST, call: str) -> str:
+    """Returns the call when the selection holds a `return` and ends the body of its function, in any kind of function."""
+    ends_the_function = (
+        isinstance(enclosing, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and bool(selection.statements)
+        and selection.statements[-1] is enclosing.body[-1]
+    )
+    has_return = any(
+        isinstance(node, ast.Return)
+        for statement in selection.statements
+        for node in ast.walk(statement)
+    )
+    return f"return {call}" if ends_the_function and has_return else call
+
+
 def naive_extract_iife(
     workspace: Workspace, request: ExtractIifeRequest
 ) -> dict[str, str]:
     """Wraps the selection in a lambda or def that is passed every local it reads, returns nothing, and checks nothing.
 
     An expression becomes `(lambda a, b: <expr>)(a, b)` and statements become `def _extracted1(a, b): ...` followed by
-    `_extracted1(a, b)`: reads are passed, but writes are lost, and no precondition is checked.
+    `_extracted1(a, b)`, or by `return _extracted1(a, b)` when they hold a `return` at the end of the function: reads
+    are passed, but writes are lost, and no precondition is checked.
     """
     selection = locate_selection(request, workspace)
     text = selection.file.text
@@ -144,7 +160,8 @@ def naive_extract_iife(
     body = first + "".join(
         "\n" + ("    " + line if line.strip() else line) for line in rest
     )
-    replacement = f"def _extracted1({arguments}):\n{prefix}    {body}\n{prefix}_extracted1({arguments})"
+    call = _naive_call_statement(selection, enclosing, f"_extracted1({arguments})")
+    replacement = f"def _extracted1({arguments}):\n{prefix}    {body}\n{prefix}{call}"
     return {path: text[: selection.start] + replacement + text[selection.end :]}
 
 
@@ -199,7 +216,9 @@ def naive_extract_method(
             for line in (prefix + selected).split("\n")
         )
     definition = f"\n\ndef {request.new_name}({arguments}):\n{body}\n"
-    call = f"{request.new_name}({arguments})"
+    call = _naive_call_statement(
+        selection, enclosing, f"{request.new_name}({arguments})"
+    )
     return {
         file.path: text[: selection.start]
         + call

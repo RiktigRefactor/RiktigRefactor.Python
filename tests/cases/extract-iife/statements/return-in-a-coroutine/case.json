@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §8.9.1 Coroutine function definition"
+  ],
+  "minimumPythonVersion": "3.7"
+}

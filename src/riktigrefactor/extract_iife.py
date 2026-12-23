@@ -966,6 +966,7 @@ class Plan:
 class Extraction:
     ACCEPTS_BODIES_OF_GENERIC_DEFINITIONS = False
     """Whether the selection may be in the body of a generic function or class, when it uses none of its type parameters."""
+    ACCEPTS_RETURN_AT_THE_END_OF_THE_FUNCTION = True
 
     def __init__(self, request: ExtractIifeRequest, workspace: Workspace) -> None:
         self.workspace = workspace
@@ -977,6 +978,8 @@ class Extraction:
         self.end = self.selection.end
         self.region_end = self.end
         self.is_statements = self.selection.expression is None
+        self.returns_from_the_function = False
+        """Whether the selection has a `return` of the function around it, and so ends that function on every path."""
         self.bindings: WorkspaceBindings = analyze_workspace(workspace)
         self.context = AnalyzedWorkspace(workspace, self.bindings)
         self.module: ModuleBindings = self.bindings.modules[self.file.module_key]
@@ -1350,9 +1353,8 @@ class Extraction:
                 )
         if not nested:
             if isinstance(node, ast.Return):
-                raise self.refuse(
-                    Codes.NON_LOCAL_CONTROL_FLOW, "The selection contains return."
-                )
+                self.check_selection_ends_the_function()
+                self.returns_from_the_function = True
             if isinstance(node, (ast.Break, ast.Continue)) and loop_depth == 0:
                 raise self.refuse(
                     Codes.NON_LOCAL_CONTROL_FLOW,
@@ -1424,6 +1426,29 @@ class Extraction:
                 return True
             node = parent
         return False
+
+    def check_selection_ends_the_function(self) -> None:
+        """After the end of the function's body nothing runs, so `return f(...)` there does what the selection's `return` did.
+
+        Falling off the end of the new function returns None, as falling off the end of this one does.
+        """
+        if (
+            self.ACCEPTS_RETURN_AT_THE_END_OF_THE_FUNCTION
+            and isinstance(self.scope_node, _FUNCTION_NODES)
+            and self.selection.statements[-1] is self.scope_node.body[-1]
+        ):
+            return
+        raise self.refuse(
+            Codes.NON_LOCAL_CONTROL_FLOW,
+            "The selection contains return, and code of the function may run after the selection.",
+        )
+
+    def is_in_an_async_generator(self) -> bool:
+        return isinstance(self.scope_node, ast.AsyncFunctionDef) and any(
+            isinstance(node, ast.Yield)
+            for statement in self.scope_node.body
+            for node in _nodes_that_run_in_the_same_function(statement)
+        )
 
     def check_yield(self) -> None:
         raise self.refuse(Codes.YIELD_IN_SELECTION, "The selection contains yield.")
@@ -1722,6 +1747,8 @@ class Extraction:
         self.kept: set[Symbol] = set()
         if self.scope.kind is ScopeKind.MODULE or not self.is_statements:
             return  # every variable is returned, or a lambda cannot assign
+        if self.returns_from_the_function:
+            return  # the variables end with the function, as before
         candidates: list[Symbol] = []
         for occurrence in self.index.within(self.start, self.end):
             symbol = occurrence.symbol
@@ -2084,8 +2111,12 @@ class Extraction:
             must_assign = frozenset(self.writes) if end_state is None else end_state
             self.check_bare_annotations()
             self.check_reads_are_reachable(exposed)
+            if self.returns_from_the_function:
+                self.check_no_definition_is_returned()
             for symbol in self.writes:
-                if module_level or self.live_after(symbol):
+                if self.returns_from_the_function:
+                    self.check_no_closure_observes(symbol)
+                elif module_level or self.live_after(symbol):
                     self.check_returnable(symbol)
                     plan.returned.append(symbol)
             if plan.returned and self.try_like_ancestor and self.writes_can_be_lost():
@@ -2128,6 +2159,37 @@ class Extraction:
         else:
             plan.returned.sort(key=lambda s: self.first_seen.get(s, 0))
         return plan
+
+    def check_no_definition_is_returned(self) -> None:
+        """A `return` that only calls what the selection defines does not give it away."""
+        definitions = {
+            o.symbol
+            for o in self.index.within(self.start, self.end)
+            if o.role is OccurrenceRole.DEFINITION and o.symbol.scope == self.scope.path
+        }
+        returns = [
+            node
+            for statement in self.selection.statements
+            for node in _nodes_that_run_in_the_same_function(statement)
+            if isinstance(node, ast.Return)
+        ]
+        names = [
+            node
+            for statement in returns
+            for node in ast.walk(statement)
+            if isinstance(node, ast.Name)
+        ]
+        for name in names:
+            parent = self.parents[id(name)]
+            if isinstance(parent, ast.Call) and parent.func is name:
+                continue
+            if any(
+                o.symbol in definitions for o in self.module.occurrences_of_node(name)
+            ):
+                raise self.refuse(
+                    Codes.DECLARATION_ESCAPES,
+                    f"{name.id} is defined in the selection and returned; its qualified name would change.",
+                )
 
     def check_reads_are_reachable(self, exposed: set[Symbol]) -> None:
         """A variable that only code after a `return` or `raise` reads is not passed, so that code would mean another one."""
@@ -2662,7 +2724,6 @@ class Extraction:
         return True
 
     def check_returnable(self, symbol: Symbol) -> None:
-        owner = self.scope_by_path[symbol.scope]
         for occurrence in self.index.within(self.start, self.end):
             if (
                 occurrence.symbol == symbol
@@ -2675,6 +2736,10 @@ class Extraction:
                 )
         if self.cannot_run_code():
             return
+        self.check_no_closure_observes(symbol)
+
+    def check_no_closure_observes(self, symbol: Symbol) -> None:
+        owner = self.scope_by_path[symbol.scope]
         for occurrence in self.bindings.occurrences_of(symbol):
             if self.inside(occurrence.start_offset) or not self.is_closure_between(
                 occurrence.scope, owner
@@ -2860,9 +2925,9 @@ class Extraction:
         tail = ""
         if plan.returned:
             tail += f"{newline}{prefix}{unit}return {returned}"
-        call = self.call_of_generated_function(name, arguments)
-        if plan.returned:
-            call = f"{returned} = {call}"
+        call = self.calling_statement(
+            plan, self.call_of_generated_function(name, arguments)
+        )
         tail += f"{newline}{prefix}{call}"
         return header + "".join(pieces) + tail, 0, "def", name
 
@@ -2909,6 +2974,18 @@ class Extraction:
                 "Another statement follows the selection on its last line.",
             )
         return prefix
+
+    def calling_statement(self, plan: Plan, call: str) -> str:
+        if plan.returned:
+            returned = ", ".join(self.spelling(symbol) for symbol in plan.returned)
+            return f"{returned} = {call}"
+        if self.passes_the_result_on():
+            return f"return {call}"
+        return call
+
+    def passes_the_result_on(self) -> bool:
+        """An async generator cannot return a value, not even None; the call is its last statement, so it ends there anyway."""
+        return self.returns_from_the_function and not self.is_in_an_async_generator()
 
     def call_of_generated_function(self, name: str, arguments: str) -> str:
         return f"{name}({arguments})"
@@ -3239,7 +3316,10 @@ class Extraction:
                 check.accept_generated(
                     target_name, OccurrenceRole.WRITE, self.symbol_after_edits(symbol)
                 )
-        elif added or not isinstance(calling_statement, ast.Expr):
+        elif added or not isinstance(
+            calling_statement,
+            ast.Return if self.passes_the_result_on() else ast.Expr,
+        ):
             raise moved_code_changed(
                 "the generated function has more statements than the selection."
             )
@@ -3260,6 +3340,18 @@ DESCRIPTOR = RefactoringDescriptor(
     request_class=ExtractIifeRequest,
     run=extract_iife,
 )
+
+
+def _nodes_that_run_in_the_same_function(node: ast.AST) -> Iterable[ast.AST]:
+    """Without the bodies of nested functions and classes, but with their decorators, bases, and default values."""
+    yield node
+    if isinstance(node, (*_FUNCTION_NODES, ast.ClassDef, ast.Lambda)):
+        body = node.body if isinstance(node.body, list) else [node.body]
+    else:
+        body = []
+    for child in ast.iter_child_nodes(node):
+        if not any(child is statement for statement in body):
+            yield from _nodes_that_run_in_the_same_function(child)
 
 
 def _parameters_of(function: symtable.Function) -> tuple[str, ...]:
