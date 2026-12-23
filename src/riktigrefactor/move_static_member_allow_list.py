@@ -1,4 +1,4 @@
-"""The members and classes that Move static member accepts, and why each entry means the same in another class.
+"""The members and classes that Move Static Member accepts, and why each entry means the same in another class.
 
 Everything else is refused, including syntax that a later version of Python adds. Entries are names of `ast` classes,
 since some classes do not exist in every supported version. move_static_member.py narrows the entries further.

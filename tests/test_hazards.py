@@ -118,7 +118,7 @@ def test_the_columns_and_tables_are_the_refactorings_that_are_not_experimental()
     [
         (lambda text: re.sub(r"\n\| \[H-7\].*", "", text), "H-7 has no row"),
         (
-            lambda text: text.replace(" | Move static member |", " |"),
+            lambda text: text.replace(" | Move Static Member |", " |"),
             "the columns are ['rename', 'extract-iife']",
         ),
         (

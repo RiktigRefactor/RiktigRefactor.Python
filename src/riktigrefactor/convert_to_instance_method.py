@@ -1,6 +1,6 @@
-"""Convert to instance method: turns a module-level function into a method of the class whose `self` every call passes.
+"""Convert to Instance Method: turns a module-level function into a method of the class whose `self` every call passes.
 
-See docs/convert-to-instance-method.md. It is the inverse of Move to module level, for a function that takes the
+See docs/convert-to-instance-method.md. It is the inverse of Move to Module Level, for a function that takes the
 receiver as its first parameter: `f(self, a)` in a method of `C` becomes `self.f(a)`, and `def f` moves to the end of
 `C`'s body.
 """
@@ -66,7 +66,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ConvertToInstanceMethodCodes:
-    """The refusal codes of Convert to instance method (see refusal-codes.md)."""
+    """The refusal codes of Convert to Instance Method (see refusal-codes.md)."""
 
     NOT_A_MODULE_FUNCTION = "not-a-module-function"
     RECEIVER_NOT_FIRST_PARAMETER = "receiver-not-first-parameter"

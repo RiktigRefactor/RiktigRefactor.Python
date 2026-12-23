@@ -1,4 +1,4 @@
-"""Replace parameter with value: when every call passes the same literal, assigns it in the body and drops the parameter.
+"""Replace Parameter with Value: when every call passes the same literal, assigns it in the body and drops the parameter.
 
 See docs/replace-parameter-with-value.md.
 """
@@ -37,7 +37,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ReplaceParameterWithValueCodes:
-    """The refusal codes of Replace parameter with value (see refusal-codes.md)."""
+    """The refusal codes of Replace Parameter with Value (see refusal-codes.md)."""
 
     NOT_A_PARAMETER = "not-a-parameter"
     PARAMETER_NOT_REMOVABLE = "parameter-not-removable"

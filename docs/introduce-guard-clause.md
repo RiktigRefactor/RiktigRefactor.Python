@@ -1,4 +1,4 @@
-# Introduce guard clause
+# Introduce Guard Clause
 
 Replaces a nested conditional with a guard clause.
 The specification has no page for this refactoring yet.

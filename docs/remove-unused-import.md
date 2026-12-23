@@ -1,4 +1,4 @@
-# Remove unused import
+# Remove Unused Import
 
 Deletes one name from an import statement, or the statement when it imports only that name.
 The import can be directly in the module, in the body of `if TYPE_CHECKING:` directly in the module, or anywhere in a function.

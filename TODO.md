@@ -23,22 +23,22 @@
   - Extract Non-capturing Lambda / IIFE reports `internal-verification-failed` for a keyword argument of a local function, for two lambdas with equal parameters on one line, and for a package passed as a parameter, where `pkg.name` no longer resolves.
   - Extract Non-capturing Lambda / IIFE refuses statements at module level that assign `__version__` or `__author__`, as it does for every dunder name, and names that a class body with a third-party base class reads.
   - Extract Non-capturing Lambda / IIFE takes a list or object that the program makes for one that may hold anything once a function outside the workspace gets it, such as `monkeypatch.setitem` or `weakref.ref`, and so returns it or refuses.
-  - Move static member and Rename of `self.name` refuse an object that is only passed through a library, as in `Thread(target=run, args=(order,))` and `executor.submit(run, order)`.
+  - Move Static Member and Rename of `self.name` refuse an object that is only passed through a library, as in `Thread(target=run, args=(order,))` and `executor.submit(run, order)`.
     They follow attributes by name alone, so an attribute of the same name on another object counts too.
   - Rename refuses `f"{order['total']=}"`, because it does not copy quotes into the literal part of the f-string.
-  - Move static member refuses a static method that uses an imported module, even when the target module imports it too.
-  - Move static member to another module needs `allowImportChanges` for every `@staticmethod`, because a decorated definition counts as code that runs at import.
-  - Move static member refuses a member that shares its line with another.
+  - Move Static Member refuses a static method that uses an imported module, even when the target module imports it too.
+  - Move Static Member to another module needs `allowImportChanges` for every `@staticmethod`, because a decorated definition counts as code that runs at import.
+  - Move Static Member refuses a member that shares its line with another.
   - Rename warns about, and for attributes refuses, any string literal that equals the name, also where nothing looks a name up with it.
-  - Move static member refuses when `type` is used anywhere in the workspace, and when another class body binds the member's name.
-  - Move static member reports `internal-verification-failed` when the target class body reads a global with the member's name.
+  - Move Static Member refuses when `type` is used anywhere in the workspace, and when another class body binds the member's name.
+  - Move Static Member reports `internal-verification-failed` when the target class body reads a global with the member's name.
   - Rename refuses attributes other than `self.name` of a closed class, and every `__private` name.
   - Extract Non-capturing Lambda / IIFE takes a local type alias for possibly unbound, and refuses assignments in the body of a `with` statement over a plain lock, such as two statements in `with lock:`; only a call of the builtin `open` is known not to suppress an exception.
   - Extract Non-capturing Lambda / IIFE refuses to assign a variable of the function again when a type alias or the body of a generic class uses it, even when that cannot run during the selection.
 - Decide whether to refuse names that frameworks other than unittest and pytest look up in a module, which the eleventh adversarial pass found accepted: `setup`, `teardown`, `setUp`, `tearDown`, `setup_package`, `additional_tests`, `load_ipython_extension`, `unload_ipython_extension`, `includeme`, `upgrade`, `downgrade`, `register`, `unregister`, `plugin_loaded`, `classFactory`, `build_wheel`, `get_requires_for_build_wheel`, `load_configuration`, `plugin`, `application`, and `create_app` (see [references outside the program](docs/limitations.md#references-outside-the-program)).
-- Unroll loop reports `internal-verification-failed` when re-indenting would change an expression split across lines inside a template string or a self-documenting f-string; it should refuse with a precondition.
+- Unroll Loop reports `internal-verification-failed` when re-indenting would change an expression split across lines inside a template string or a self-documenting f-string; it should refuse with a precondition.
   Pull request #30 covers only the lines of triple-quoted template strings; pull request #29 adds `check_reindented_copy_means_the_same`, which could be shared.
-- Specification pull request #34 does not mention that Move statement into branches and Consolidate duplicate conditional fragments refuse when re-indenting would change a statement, or that Move statement into branches refuses before a later `global` or `nonlocal`.
+- Specification pull request #34 does not mention that Move Statement into Branches and Consolidate Duplicate Conditional Fragments refuse when re-indenting would change a statement, or that Move Statement into Branches refuses before a later `global` or `nonlocal`.
 - Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship a self-contained binary or a zipapp with an embedded interpreter.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
 - Locating by pattern for the locations in `additionalOccurrences` (in a batch) and `--also` (on the command line), which still need positions.

@@ -1,8 +1,8 @@
-# Unroll loop
+# Unroll Loop
 
 Replaces a small `for` loop over literal values with one copy of its body per value, each after an assignment of that value to the loop variable.
 The cursor is on the loop's header, such as on `for`.
-It only unrolls: an `if` that the values make constant stays as it is, for [Simplify constant condition](simplify-constant-condition.md) once the loop variable is inlined.
+It only unrolls: an `if` that the values make constant stays as it is, for [Simplify Constant Condition](simplify-constant-condition.md) once the loop variable is inlined.
 See the [specification's page](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/unroll-loop.md).
 
 ## Before

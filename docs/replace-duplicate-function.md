@@ -1,4 +1,4 @@
-# Replace duplicate function
+# Replace Duplicate Function
 
 Retargets every call of a duplicated function to the function being kept, and deletes the duplicate.
 It is a narrow version of the specification's [Replace Duplicate Method with Call](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/replace-duplicate-method.md).

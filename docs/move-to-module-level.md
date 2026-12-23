@@ -1,4 +1,4 @@
-# Move to module level
+# Move to Module Level
 
 Moves a nested function that captures nothing to module level, before the top-level statement that contains it.
 Its calls stay as they are, and now find it as a module global.

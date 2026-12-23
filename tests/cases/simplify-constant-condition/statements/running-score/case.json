@@ -3,5 +3,5 @@
     "Python §8.1 The if statement",
     "Python §6.10 Comparisons"
   ],
-  "notes": "The motivating case, after Unroll loop, Split Variable, and Inline Variable: the body replaces the whole statement."
+  "notes": "The motivating case, after Unroll Loop, Split Variable, and Inline Variable: the body replaces the whole statement."
 }
