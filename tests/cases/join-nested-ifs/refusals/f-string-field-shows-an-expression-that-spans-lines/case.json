@@ -1,0 +1,10 @@
+{
+  "refuse": "if-layout-not-supported",
+  "minimumPythonVersion": "3.8",
+  "naiveShouldFail": true,
+  "notes": "An `=` field shows the source text of its expression, with its line breaks and the indentation after them.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python feature: formatted string literals"
+  ]
+}

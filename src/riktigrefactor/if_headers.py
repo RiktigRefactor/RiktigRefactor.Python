@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.protocol import RefusalCodes, RefusalError
+from riktigrefactor.rename import end_of_closing_parentheses_and_comments
 from riktigrefactor.source_statements import (
     continues_the_line_before,
     is_fully_parenthesized,
@@ -199,6 +200,7 @@ def reindented_body(
     A comment line indented less than `old_indentation` is moved to `new_indentation`.
     Raises `HeaderLayoutError` where the lines cannot be re-indented without changing what they mean.
     """
+    _check_no_recorded_text_spans_lines(file, header.statement.body)
     body_indentation = _body_indentation(file, header)
     inside_strings = string_continuation_lines(as_tokenized(file.text))
     statement_starts = _lines_that_start_statements(file)
@@ -247,6 +249,38 @@ def _lines_that_start_statements(file: SourceFile) -> set[int]:
             lines.add(token.start[0])
         after_line_end = token.type == tokenize.NEWLINE
     return lines
+
+
+def _check_no_recorded_text_spans_lines(
+    file: SourceFile, statements: list[ast.stmt]
+) -> None:
+    """A template string and an f-string `=` field record the source text of an expression, line breaks and all."""
+    for statement in statements:
+        for node in ast.walk(statement):
+            if _records_text_that_spans_lines(file, node):
+                raise HeaderLayoutError(
+                    f"The string on line {node.lineno} records the source text of an expression that spans lines."
+                )
+
+
+def _records_text_that_spans_lines(file: SourceFile, node: ast.AST) -> bool:
+    if isinstance(node, newer_syntax.Interpolation):
+        return node.lineno != node.end_lineno
+    if not isinstance(node, ast.FormattedValue):
+        return False
+    text = file.text
+    equals = end_of_closing_parentheses_and_comments(text, file.end_offset(node.value))
+    if not text.startswith("=", equals):
+        return False
+    start = file.start_offset(node.value)
+    while text[start - 1].isspace() or text[start - 1] == "(":
+        start -= 1
+    if text[start - 1] != "{":  # a comment, which ends with its line
+        return True
+    end = equals + 1
+    while text[end].isspace():
+        end += 1
+    return "\n" in text[start:end] or "\r" in text[start:end]
 
 
 def and_operands(expression: ast.expr) -> list[ast.expr]:
