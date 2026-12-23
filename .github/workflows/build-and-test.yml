@@ -13,9 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python: ["3.7", "3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
-    # The last Ubuntu that actions/setup-python has Python 3.7 for is 22.04.
-    runs-on: ${{ matrix.python == '3.7' && matrix.os == 'ubuntu-latest' && 'ubuntu-22.04' || matrix.os }}
+        # older-python-versions.yml tests the versions that mise does not install.
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+    runs-on: ${{ matrix.os }}
     env:
       # Overrides the version in .mise.toml.
       MISE_PYTHON_VERSION: ${{ matrix.python }}
@@ -27,32 +27,5 @@ jobs:
           # build-and-test installs the tools instead.
           install: false
           env: false
-      # Neither mise nor uv has a build of Python 3.7 that it verifies.
-      - name: Install Python 3.7
-        id: python-3-7
-        if: matrix.python == '3.7'
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.7'
-      - name: Let mise use Python 3.7
-        if: matrix.python == '3.7'
-        run: |
-          version="$("$PYTHON" -c 'import platform; print(platform.python_version())')"
-          mise link "python@$version" "$("$PYTHON" -c 'import sys; print(sys.base_prefix)')"
-          echo "MISE_PYTHON_VERSION=$version" >> "$GITHUB_ENV"
-        env:
-          PYTHON: ${{ steps.python-3-7.outputs.python-path }}
-        shell: bash
-      # Mise refuses to install Python 3.8, whose last build is older than the attestations that mise verifies.
-      # uv verifies its downloads by checksums of its own.
-      - name: Install Python 3.8 with uv
-        if: matrix.python == '3.8'
-        run: |
-          mise install uv
-          uv="$(mise which uv)"
-          "$uv" python install --no-bin 3.8.20
-          python="$("$uv" python find --no-project --managed-python 3.8.20)"
-          mise link python@3.8.20 "$("$python" -c 'import sys; print(sys.base_prefix)')"
-        shell: bash
       - run: ./build-and-test
         shell: bash

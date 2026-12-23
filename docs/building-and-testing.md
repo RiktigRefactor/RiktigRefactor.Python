@@ -11,6 +11,7 @@ Mise provides Python and creates a virtual environment in `.venv`, so nothing el
 Without Mise, in a virtual environment: `python -m pip install -e ".[dev]"` and `python -m pytest`.
 
 The tool needs Python 3.7 or later and has no run-time dependencies: it uses only `ast` and `symtable` from the standard library.
+CI tests every push with the Python versions that Mise installs; the workflow [Older Python Versions](../.github/workflows/older-python-versions.yml) tests the older ones once a week and on demand (`gh workflow run older-python-versions.yml --ref <branch>`), so run it for a change that they may not support.
 Tests run the programs of the test cases with the same interpreter that runs pytest.
 
 ## Code smells
