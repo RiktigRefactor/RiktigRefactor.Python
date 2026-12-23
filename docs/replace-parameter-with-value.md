@@ -1,4 +1,4 @@
-# Replace parameter with value
+# Replace Parameter with Value
 
 When every call of a function passes the same literal for a parameter, assigns that literal to the parameter's name first in the body, and removes the parameter and the argument of every call.
 The cursor is on the parameter, in the `def` or in the body.

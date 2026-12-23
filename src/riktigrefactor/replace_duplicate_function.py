@@ -1,4 +1,4 @@
-"""Replace duplicate function: points every call of a function at an identical one, and deletes the duplicate.
+"""Replace Duplicate Function: points every call of a function at an identical one, and deletes the duplicate.
 
 The specification's refactorings/replace-duplicate-method.md, narrowed to module-level functions of one file; see
 docs/replace-duplicate-function.md.
@@ -47,7 +47,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ReplaceDuplicateFunctionCodes:
-    """The refusal codes of Replace duplicate function (see refusal-codes.md)."""
+    """The refusal codes of Replace Duplicate Function (see refusal-codes.md)."""
 
     NOT_A_MODULE_FUNCTION = "not-a-module-function"
     FUNCTIONS_NOT_EQUIVALENT = "functions-not-equivalent"

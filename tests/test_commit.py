@@ -68,7 +68,7 @@ def committed_files(repository: Path) -> str:
 
 def test_commit_message_is_printed_after_the_diff(repository, capsys):
     """
-    . r rename `Order.total.count` -> `Order.total.n`
+    . r Rename `Order.total.count` -> `Order.total.n`
 
     Behavior-preserving rename across 1 file(s) (2 edit(s)).
 
@@ -112,7 +112,7 @@ def test_the_json_result_has_the_commit_object(repository, capsys):
     rename_count_to_n(repository, "--commit-message", "--json")
     commit = json.loads(capsys.readouterr().out)["commit"]
     assert sorted(commit) == ["body", "subject", "trailer"]
-    assert commit["subject"] == ". r rename `Order.total.count` -> `Order.total.n`"
+    assert commit["subject"] == ". r Rename `Order.total.count` -> `Order.total.n`"
 
 
 def test_commit_commits_only_the_edited_file_with_the_message(repository):
@@ -125,7 +125,7 @@ def test_commit_commits_only_the_edited_file_with_the_message(repository):
     assert code == cli.EXIT_SUCCESS
     assert committed_files(repository) == "order.py"
     assert last_commit_message(repository).splitlines()[0] == (
-        ". r rename `Order.total.count` -> `Order.total.n`"
+        ". r Rename `Order.total.count` -> `Order.total.n`"
     )
     assert "Refactor-Tool: riktig-py" in last_commit_message(repository)
     assert git(repository, "status", "--porcelain") == "M  other.py\n?? unrelated.txt\n"
@@ -211,29 +211,29 @@ def subject_of_first_case(refactoring_name: str, tmp_path: Path) -> str:
 
 def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     """
-    . r rename `Game.p1points` -> `Game.player1_points`
-    . r move `run._double` to module level
-    . r inline variable `compute.base`
-    . r split variable `second` from `greet.name`
-    . r make instance `total` on `order`
-    . r remove dead assignment `score.points`
-    . r return from each branch in `endgame_score`
-    . r replace parameter `factor` of `scaled` with value
-    . r unroll loop in `first_multiples`
-    . r simplify constant condition in `fetch`
-    . r remove unused import `dumps`
-    . r introduce guard clause in `half`
-    . r replace `size` with `area`
-    . r move `total` to module `pricing`
-    . r extract object `QuoteLine` from arguments of `quote`
-    . r inline function `pair`
-    . r extract iife in `fetch_total`
-    . r extract method `extracted` from `fetch_total`
-    . r extract generator in `numbers`
-    . r extract constant `TIE_NAMES`
-    . r extract variable `count` in `describe`
-    . r make static `Order.total`
-    . r move `Order.LIMIT` -> `pricing.Pricing.LIMIT`
+    . r Rename `Game.p1points` -> `Game.player1_points`
+    . r Move `run._double` to Module Level
+    . r Inline Variable `compute.base`
+    . r Split Variable `second` from `greet.name`
+    . r Make Instance `total` on `order`
+    . r Remove Dead Assignment `score.points`
+    . r Return from Each Branch in `endgame_score`
+    . r Replace Parameter `factor` of `scaled` with Value
+    . r Unroll Loop in `first_multiples`
+    . r Simplify Constant Condition in `fetch`
+    . r Remove Unused Import `dumps`
+    . r Introduce Guard Clause in `half`
+    . r Replace `size` with `area`
+    . r Move `total` to Module `pricing`
+    . r Extract Object `QuoteLine` from Arguments of `quote`
+    . r Inline Function `pair`
+    . r Extract IIFE in `fetch_total`
+    . r Extract Method `extracted` from `fetch_total`
+    . r Extract Generator in `numbers`
+    . r Extract Constant `TIE_NAMES`
+    . r Extract Variable `count` in `describe`
+    . r Make Static `Order.total`
+    . r Move `Order.LIMIT` -> `pricing.Pricing.LIMIT`
     """
     monkeypatch.setattr(extract_object_from_arguments, "PYTHON_HAS_DATACLASSES", True)
     subjects = [

@@ -24,8 +24,8 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - Whether two equal constants are one object (`is`, `id`), which Python does not promise.
 - Warnings of the compiler, such as `SyntaxWarning: "is" with 'int' literal`, `'str' object is not callable; perhaps you missed a comma?`, or `assertion is always true`: a refactoring can remove one, as Extract Method, Extract Variable, Extract Constant, and Extract Non-capturing Lambda / IIFE do when the literal becomes a call or a name, or add one, as Inline Variable and Inline Function can when they put a literal there.
   A program that turns warnings into errors (`python -W error`, `warnings.simplefilter("error")` before an import) then fails to compile where it did not, or compiles where it did not.
-- Names that are computed at run time, and code in strings, except where Rename and Move static member [detect it](rename.md#names-in-strings).
-- A library that looks for an attribute by name on an object of the workspace, where the object reaches it by a path that Rename and Move static member [do not follow](move-static-member.md#objects-that-a-library-gets).
+- Names that are computed at run time, and code in strings, except where Rename and Move Static Member [detect it](rename.md#names-in-strings).
+- A library that looks for an attribute by name on an object of the workspace, where the object reaches it by a path that Rename and Move Static Member [do not follow](move-static-member.md#objects-that-a-library-gets).
   Examples are an object that is registered under a computed name, that an attribute hook or `__iter__` gives, that a library finds through a module or `gc`, or that code outside the workspace fetches by itself.
 - Files that are not Python source in the workspace: templates, data files of the application, notebooks, stubs, compiled modules, saved data such as pickles, and code that imports the workspace.
   An application that reads a module or attribute name from its own data files (any `.json`, `.yaml`, `.toml`, `.ini`, `.txt`, `.csv`, or README that is not one of the files below) looks the name up at run time, like `getattr` with a computed name, and the tool does not see it.
@@ -35,7 +35,7 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
   - every `.ini`, `.cfg`, and `.conf` file that `logging.config.fileConfig` could read (one that parses with `configparser` and has a `loggers`, `handlers`, or `formatters` section), and every `.json`, `.yaml`, `.yml`, and `.toml` file that has the words `version` and one of `handlers`, `formatters`, `filters`, `loggers`, or `root`, as `logging.config.dictConfig` needs.
   Directories that start with a dot, such as `.github`, are not read.
   A file of these kinds that is there but cannot be read stops the tool with an error, as an unreadable source file does.
-  Rename and Move static member refuse a name when one of these files has it as a word and also the first part of the name of its module, in any syntax.
+  Rename and Move Static Member refuse a name when one of these files has it as a word and also the first part of the name of its module, in any syntax.
   A reference in any other file is not seen.
 - A library that calls a function of the workspace with keyword arguments of its own, where the function reaches the library by a path that Rename does not follow, such as a container, a return value, or an object that the library looks into: renaming the parameter breaks it.
   Where the program [visibly gives it](rename.md#parameters-and-keyword-arguments), or the function overrides a method of a library's class, the rename is refused.
@@ -64,7 +64,7 @@ A link to a directory of the workspace, or to one that holds the workspace, give
 An import by that name counts as an import of the file, as one by a shorter name does when a directory above the file may be an import root.
 
 A file without a suffix is never changed, but it is searched for names when it is a Python script: its first line is `#!` with `python`, or it parses as Python and imports a module of the workspace.
-Rename and Move static member refuse (`dynamic-access-possible`) when it mentions the name.
+Rename and Move Static Member refuse (`dynamic-access-possible`) when it mentions the name.
 
 Files under other hidden directories, hidden files, and files under directories named `build`, `dist`, and `node_modules` are read only when they belong to the program: a file that is read imports them, or they import a file that is read, directly or through one another.
 
@@ -125,7 +125,7 @@ Files under other hidden directories, hidden files, and files under directories 
 - The names of the strings given to `getattr`, `setattr`, `hasattr`, and `delattr` are checked against the new name too, since `hasattr(lib, "new")` would change its answer.
 - `__all__` is updated only when it is a list or tuple of plain string literals changed with `=`, `+=`, `.append`, and `.extend`.
 
-## Replace parameter with value
+## Replace Parameter with Value
 
 - Only the files of the workspace are changed: a caller outside the workspace that passes the parameter would now fail.
 - The literal is created in the function's code instead of the caller's, so whether it is the same object as another equal literal (`is`, `id`) can differ; Python does not promise either way for immutable values.
@@ -159,45 +159,45 @@ Files under other hidden directories, hidden files, and files under directories 
 - Comment lines above the first selected statement, and after the last, stay where they are; comments between and trailing comments move with the statements.
 - Generic functions and classes (type parameters), annotations, type aliases, and match patterns are not supported positions, and neither is anything inside an f-string or a template string (the `=` specifier shows the source text).
 
-## Return from each branch
+## Return from Each Branch
 
 - Only an `if` statement with `elif` and `else` clauses is followed; an `else` block that holds another `if`, a `match` statement, and a `try` or `with` around the `if` are refused even where every path assigns the variable.
 - Earlier assignments to the variable stay, even when nothing reads them any more.
 
-## Unroll loop
+## Unroll Loop
 
-- Only a `for` over the builtin `range` with int literals, or over a tuple or list display of literals, that runs 1 to 10 times; see [Unroll loop](unroll-loop.md).
+- Only a `for` over the builtin `range` with int literals, or over a tuple or list display of literals, that runs 1 to 10 times; see [Unroll Loop](unroll-loop.md).
 - Each copy of the body is a separate piece of code, so functions and classes defined in the body get a code object per copy instead of one shared by all iterations, and comments in the body are repeated.
 - A value of `range` becomes a literal; only values from -5 to 256, which CPython shares, are accepted, so `is` cannot tell the difference.
 - Replacing `builtins.range` through `sys.modules` or `importlib` is not seen.
 
-## Simplify constant condition
+## Simplify Constant Condition
 
-- Only a condition made of literals of numbers, strings, bytes, and `None`, `not`, `and`, `or`, and comparisons between literals of the same kind; see [Simplify constant condition](simplify-constant-condition.md).
+- Only a condition made of literals of numbers, strings, bytes, and `None`, `not`, `and`, `or`, and comparisons between literals of the same kind; see [Simplify Constant Condition](simplify-constant-condition.md).
   A condition that a name decides, such as `if DEBUG:` with `DEBUG = False`, is refused.
 - A comment anywhere in the code that would be removed, even in the branch that never runs, makes it refuse.
 - The removed code can still be seen by introspection: a function's code object (`co_varnames`, `co_cellvars`, `co_freevars`, `co_consts`), a class's `__static_attributes__` (every `self.name = ...` in its methods, run or not), and line numbers change.
 - A comment line after the last statement of the branch that runs keeps its indentation, as it is not part of the statement.
 
-## Convert to instance method
+## Convert to Instance Method
 
 - Only a module-level function whose calls pass `self` of a method of one class, in the same file, is converted; a recursive function is refused.
 - With `allowOpenClass`, the class may be used other than by calling it, so its methods might receive other objects, and the conversion can change behavior.
 - The module loses the function's name and the class gains it; code outside the workspace, `sys.modules`, `importlib`, `inspect`, and `gc` are not followed.
 - Any use of `type`, `dir`, `vars`, `.__class__`, `.__func__`, or `.__dict__` anywhere in the workspace is refused, even where it cannot reach the class.
 
-## Make method static
+## Make Method Static
 
 - Only a method with no decorators, of a closed class, whose every use is a call on `self` in the same file, is converted; a call on any other object is refused, even when it is an instance of the class.
 - `pass: "members"` is not supported, because Python has no members that cannot change.
 - The method's `__qualname__` and its type change: `Class.m` is a plain function when read from an instance, and the class's `__dict__` holds a `staticmethod`.
 - Code outside the workspace, `sys.modules`, `importlib`, `inspect`, and `gc` are not followed.
 
-## Move static member
+## Move Static Member
 
 - Only a `@staticmethod` or a class attribute assigned once to a literal moves, between closed classes at the top level of a file; the target may be in another module, or in a module that `createTarget` creates next to the source file.
 - In the same file, the target must be defined before the source; in another file, no use may come before the target class is defined.
-- Moving a module-level function into a class (use [Move to module](move-to-module.md) for module-level functions) and non-literal attribute values are not supported, and `widenAccessibility` has no effect.
+- Moving a module-level function into a class (use [Move to Module](move-to-module.md) for module-level functions) and non-literal attribute values are not supported, and `widenAccessibility` has no effect.
 - Neither class may have type parameters, and their bodies may hold only definitions, assignments, expressions, imports, and `if`.
 - Every use must be `Source.name`, where `Source` is the name of the class, or an alias of it from a from-import; `self.name`, instance uses, and `module.Source.name` are refused.
 - A file that gains `from module import Target` may run the target module earlier, and a decorated definition (every `@staticmethod`) counts as running code, so that needs `allowImportChanges`; a literal attribute moved to a module of only undecorated definitions, constants, and such imports needs no option.
@@ -247,16 +247,16 @@ This applies to every refactoring that checks for code using a module-level name
 - `importlib.import_module` and `__import__` are assumed to reach a name only where the workspace spells it, as an attribute or a string, or may read a module's namespace as a whole (`__dict__`, `vars`, `dir`, `inspect.getmembers`).
   A name computed at run time, as in `getattr(module, computed_name)`, is not seen, and the refactoring can then change behavior.
 
-## Remove unused import
+## Remove Unused Import
 
 - Only imports directly in the module, in `if TYPE_CHECKING:` directly in the module, and in functions are removed.
 - An import in `if TYPE_CHECKING:` is taken never to run; code outside the workspace that sets `typing.TYPE_CHECKING` (as some documentation tools do) is not seen.
-- The only import of a third-party module is refused, since running it may do something, and so is the only import of a workspace module unless it is free of import effects (see [Remove unused import](remove-unused-import.md#when-not-importing-cannot-be-observed)).
+- The only import of a third-party module is refused, since running it may do something, and so is the only import of a workspace module unless it is free of import effects (see [Remove Unused Import](remove-unused-import.md#when-not-importing-cannot-be-observed)).
   Not importing such a module still leaves out writing its `__pycache__` file, and it assumes that the module's name means the workspace file, not another module on `sys.path`.
 - Code outside the workspace that imports the name through the module is not seen, and neither is the code of excluded files: an excluded file that reaches the module without an import statement, such as through `exec` or `importlib`, is not detected.
 - The assumption about [module objects from strings](#module-objects-from-strings) also applies to `sys.modules` here.
 
-## Introduce guard clause
+## Introduce Guard Clause
 
 - Only one `if` is restructured at a time, and an `if` without `else` only where it is the last statement of a function or loop body (possibly inside `with` blocks that are last there), or where `return`, `raise`, `break`, or `continue` follows it.
 
@@ -276,17 +276,17 @@ This applies to every refactoring that checks for code using a module-level name
   Another Python that the program starts (`sys.executable`, `python -c`, `uv run`), whose code may be built at run time, and files that are not Python source, such as a Makefile, `tox.ini`, or a workflow, are not searched, so code there that lists the names of the module sees the new function.
 - The tool does not add the blank lines of a style guide around the new function.
 
-## Extract generator
+## Extract Generator
 
 - Statements inside a `try` or `with`, and async generators, are refused.
 - `gi_yieldfrom` and the tracebacks show the extra generator.
 
-## Replace duplicate function
+## Replace Duplicate Function
 
 - Only whole module-level functions of one file, with matching names of parameters and locals; duplicated blocks are not handled.
 - Stack introspection (such as `inspect.stack`) and loggers obtained elsewhere can show the kept function's name instead.
 
-## Move to module
+## Move to Module
 
 - Only module-level functions move, only into an existing module or a new one next to the source, and only to places that already import it or where importing it does nothing observable.
 - Whether a new module would hide an installed one is checked in the environment that runs riktig-py, which may not be the program's.
@@ -294,7 +294,7 @@ This applies to every refactoring that checks for code using a module-level name
 - With `allowImportChanges`, a module's code can run earlier, later, or not at all.
 - `__module__`, tracebacks, and code outside the workspace that imports the function from its old module see the change.
 
-## Extract object from arguments
+## Extract Object from Arguments
 
 - Only module-level functions, called by name or as `m.function(...)` where `m` names the module itself (not `package.m.function(...)`); every call must pass at least one grouped parameter, next to each other.
 - A method is accepted only when its class is closed and every call is `self.method(...)` inside the class; a `getattr` with a computed name, or a string spelled like the method, anywhere in the workspace refuses it.
@@ -320,9 +320,9 @@ This applies to every refactoring that checks for code using a module-level name
 - Code nested too deeply for the interpreter that runs the tool is an error, and nothing is changed.
   Python 3.12 and 3.13 allow about 3,000 levels on Windows and 10,000 on Linux, and an expression such as `a + b + c` nests one level for each `+`; later versions allow more.
 - Imports are resolved from the workspace's paths alone: an installed package that shadows a workspace module, or a directory outside the workspace that PYTHONPATH names, is not seen.
-  A script's own directory is: where two files have one module name below different directories, and a script next to one of them runs an import of that name, Rename and Move static member refuse (`module-may-have-another-name`).
+  A script's own directory is: where two files have one module name below different directories, and a script next to one of them runs an import of that name, Rename and Move Static Member refuse (`module-may-have-another-name`).
   So are changes to the import path in the workspace: code that changes `sys.path`, `sys.meta_path` or `sys.path_hooks` in any way but reading it, calls of `site` that add directories, `.pth` files, and any file that names PYTHONPATH, other than a [developer script](#references-outside-the-program).
   Where a module name involved may then mean another file of the workspace, the two refactorings refuse (`module-may-have-another-name`).
   Only `sys.path.insert` or `sys.path.append` of a directory computed from `__file__` with `os.path` and literals is resolved to that directory; any other change may put any directory of the workspace first.
-- Move static member adds an import of a module only when some file imports, not relatively, from the same import root and package, which shows that the name works.
+- Move Static Member adds an import of a module only when some file imports, not relatively, from the same import root and package, which shows that the name works.
 - Source files must be UTF-8.

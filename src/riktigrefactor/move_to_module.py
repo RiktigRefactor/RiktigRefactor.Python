@@ -1,4 +1,4 @@
-"""Move to module: moves a module-level function into another existing module and updates the imports of it and in it.
+"""Move to Module: moves a module-level function into another existing module and updates the imports of it and in it.
 
 The specification's refactorings/move-static-member.md, narrowed to module-level functions; see docs/move-to-module.md.
 A file gains an import of a module that it does not already import, or stops importing one, only when that cannot do
@@ -69,7 +69,7 @@ from riktigrefactor.workspace import SourceFile, Workspace, module_name_for_path
 
 
 class MoveToModuleCodes:
-    """The refusal codes of Move to module (see refusal-codes.md)."""
+    """The refusal codes of Move to Module (see refusal-codes.md)."""
 
     NOT_A_MODULE_FUNCTION = "not-a-module-function"
     TARGET_NOT_USABLE = "target-module-not-usable"
@@ -165,7 +165,7 @@ class _Move:
                 raise RefusalError(
                     RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
                     f"This import may reach {self.symbol.name} of {file.path} by a shorter module name, as when a "
-                    "directory above it is an import root, which Move to module cannot follow.",
+                    "directory above it is an import root, which Move to Module cannot follow.",
                     other.location_of_node(statement),
                 )
         self._check_imports_to_copy()

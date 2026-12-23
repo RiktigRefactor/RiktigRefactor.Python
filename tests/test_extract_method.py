@@ -116,7 +116,7 @@ def test_the_commit_subject_names_the_new_function_and_where_it_came_from():
     )
     result = extract_method(request, workspace)
     message = commit_message("extract-method", request, workspace, result)
-    assert message.subject == ". r extract method `compute_tax` from `invoice`"
+    assert message.subject == ". r Extract Method `compute_tax` from `invoice`"
 
 
 def batch_request(new_name, start, end):

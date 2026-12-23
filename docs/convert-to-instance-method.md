@@ -1,8 +1,8 @@
-# Convert to instance method
+# Convert to Instance Method
 
 Turns a module-level function into a method of the class whose `self` every call passes as its first argument.
 The function moves, with the comment lines right above it, to the end of the class body, and each call `f(self, a)` becomes `self.f(a)`.
-It is the inverse of [Move to module level](move-to-module-level.md), and follows the specification's [Convert static method to instance method](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/convert-to-instance-method.md).
+It is the inverse of [Move to Module Level](move-to-module-level.md), and follows the specification's [Convert Static Method to Instance Method](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/convert-to-instance-method.md).
 
 ## Before
 
@@ -28,7 +28,7 @@ class Game:
 ```
 
 The receiver keeps its name; use Rename to change it to `self`.
-To turn a nested function inside a method into a method, run Move to module level on it first, then this.
+To turn a nested function inside a method into a method, run Move to Module Level on it first, then this.
 
 ## The option
 

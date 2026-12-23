@@ -1,4 +1,4 @@
-"""Convert to instance method composed with Move to module level, and its command."""
+"""Convert to Instance Method composed with Move to Module Level, and its command."""
 
 from program_runner import run_program
 

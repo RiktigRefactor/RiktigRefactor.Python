@@ -1,13 +1,13 @@
-# Move static member
+# Move Static Member
 
 Moves a `@staticmethod` or a class attribute assigned once to a literal from one closed class to another, and rewrites each `Source.name` to `Target.name`.
-It follows the specification's [Move static member](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/move-static-member.md).
+It follows the specification's [Move Static Member](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/move-static-member.md).
 
 ## Scope
 
 Both classes are at the top level of a file, and have no bases, keywords, or decorators.
 The target may be in another module of the workspace; in the same file, it must be defined before the source.
-Module-level functions cannot move into a class here; use [Move to module](move-to-module.md) for module-level functions.
+Module-level functions cannot move into a class here; use [Move to Module](move-to-module.md) for module-level functions.
 
 ## Before
 
@@ -47,7 +47,7 @@ The cursor is on the name in the `def` or the assignment, or on a `Source.name` 
 
 - `target`: the class to move to, as `Pricing` (in the same file) or `module.Pricing`, where `module` is the module name of this file or of another file of the workspace.
 - `createTarget` (`--create-target`): create the module of `target` next to the source file, with a new class that holds the member.
-  The module is named and placed by the same rules as [Move to module](move-to-module.md).
+  The module is named and placed by the same rules as [Move to Module](move-to-module.md).
   If the module exists but the class does not, the tool refuses.
 - `allowImportChanges` (`--allow-import-changes`): make an import that may run code earlier or at all, and report an `import-change` warning for each.
 - `allowOpenClass` (`--allow-open-class`): move the member even if [a library gets one of the classes or an object of it](#objects-that-a-library-gets), with an `open-class` warning; the program can behave differently.
@@ -133,14 +133,14 @@ In detail:
 
 - Every use of the name in the workspace is `Source.name`, in any file; `self.name` and `obj.name` are refused, because they might find an instance's or a subclass's attribute.
 - A use is not inside an f-string, is not in a scope that binds the target's name, and is not in a class body whose metaclass may have `__prepare__`.
-- Both classes are closed, as for [Convert to instance method](convert-to-instance-method.md), have no type parameters, and are never deleted, and no other class body binds the name.
+- Both classes are closed, as for [Convert to Instance Method](convert-to-instance-method.md), have no type parameters, and are never deleted, and no other class body binds the name.
 - The target class does not read the name in its own scope: in its body, a decorator, a default, or an annotation, which Python evaluates when it is read.
 - A file gains an import of the target only when some other import, not a relative one, shows that the target's module name works.
 - No file that has either class under its name, or would import the target, has a star import that may bind that name: the module must be in the workspace and have no such global.
 - An attribute's value is a literal, so evaluating it later or in another class changes nothing.
 - A static method has no annotation or non-constant default and does not use `super`, `__class__`, `global`, or private names; its other names mean the same in the target because both classes are at module level.
 - `staticmethod` is the builtin, and no code may use the name by its spelling, such as `getattr(Source, "name")`, or name the member or either class in a string, such as `mock.patch("lib.Source.name")`.
-- A method with no decorator is refused: it takes a receiver, so use [Make method static](make-method-static.md) first.
+- A method with no decorator is refused: it takes a receiver, so use [Make Method Static](make-method-static.md) first.
 
 ## What is refused
 

@@ -179,52 +179,52 @@ def _qualified_rename(names: _Names) -> str:
     qualifier = names.qualifier_of_symbol()
     old = names.qualified_in(qualifier, names.symbol_spelling())
     new = names.qualified_in(qualifier, names.request.new_name)
-    return f"rename `{old}` -> `{new}`"
+    return f"Rename `{old}` -> `{new}`"
 
 
 _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     "rename": _qualified_rename,
-    "move-to-module-level": lambda n: f"move `{n.symbol()}` to module level",
-    "inline-variable": lambda n: f"inline variable `{n.symbol()}`",
+    "move-to-module-level": lambda n: f"Move `{n.symbol()}` to Module Level",
+    "inline-variable": lambda n: f"Inline Variable `{n.symbol()}`",
     "split-variable": lambda n: (
-        f"split variable `{n.request.new_name}` from `{n.symbol()}`"
+        f"Split Variable `{n.request.new_name}` from `{n.symbol()}`"
     ),
     "convert-to-instance-method": lambda n: (
-        f"make instance `{n.symbol()}` on `{n.request.receiver}`"
+        f"Make Instance `{n.symbol()}` on `{n.request.receiver}`"
     ),
-    "remove-dead-assignment": lambda n: f"remove dead assignment `{n.symbol()}`",
-    "return-from-each-branch": lambda n: f"return from each branch{n.in_enclosing()}",
+    "remove-dead-assignment": lambda n: f"Remove Dead Assignment `{n.symbol()}`",
+    "return-from-each-branch": lambda n: f"Return from Each Branch{n.in_enclosing()}",
     "replace-parameter-with-value": lambda n: (
-        f"replace parameter `{n.symbol_spelling()}` of "
-        f"`{n.qualifier_of_symbol()}` with value"
+        f"Replace Parameter `{n.symbol_spelling()}` of "
+        f"`{n.qualifier_of_symbol()}` with Value"
     ),
-    "unroll-loop": lambda n: f"unroll loop{n.in_enclosing()}",
+    "unroll-loop": lambda n: f"Unroll Loop{n.in_enclosing()}",
     "simplify-constant-condition": lambda n: (
-        f"simplify constant condition{n.in_enclosing()}"
+        f"Simplify Constant Condition{n.in_enclosing()}"
     ),
-    "remove-unused-import": lambda n: f"remove unused import `{n.symbol_spelling()}`",
-    "introduce-guard-clause": lambda n: f"introduce guard clause{n.in_enclosing()}",
+    "remove-unused-import": lambda n: f"Remove Unused Import `{n.symbol_spelling()}`",
+    "introduce-guard-clause": lambda n: f"Introduce Guard Clause{n.in_enclosing()}",
     "replace-duplicate-function": lambda n: (
-        f"replace `{n.symbol()}` with "
+        f"Replace `{n.symbol()}` with "
         f"`{n.qualified_in(n.qualifier_of_symbol(), n.request.keep_name)}`"
     ),
-    "move-to-module": lambda n: f"move `{n.symbol()}` to module `{n.request.target}`",
+    "move-to-module": lambda n: f"Move `{n.symbol()}` to Module `{n.request.target}`",
     "extract-object-from-arguments": lambda n: (
-        f"extract object `{n.request.type_name}` from arguments of `{n.symbol()}`"
+        f"Extract Object `{n.request.type_name}` from Arguments of `{n.symbol()}`"
     ),
-    "inline-function": lambda n: f"inline function `{n.symbol()}`",
-    "extract-iife": lambda n: f"extract iife{n.in_enclosing()}",
+    "inline-function": lambda n: f"Inline Function `{n.symbol()}`",
+    "extract-iife": lambda n: f"Extract IIFE{n.in_enclosing()}",
     "extract-method": lambda n: (
-        f"extract method `{n.request.new_name}` from `{n.enclosing()}`"
+        f"Extract Method `{n.request.new_name}` from `{n.enclosing()}`"
     ),
-    "extract-generator": lambda n: f"extract generator{n.in_enclosing()}",
-    "extract-constant": lambda n: f"extract constant `{n.request.name}`",
+    "extract-generator": lambda n: f"Extract Generator{n.in_enclosing()}",
+    "extract-constant": lambda n: f"Extract Constant `{n.request.name}`",
     "extract-variable": lambda n: (
-        f"extract variable `{n.request.new_name}`{n.in_enclosing()}"
+        f"Extract Variable `{n.request.new_name}`{n.in_enclosing()}"
     ),
-    "make-method-static": lambda n: f"make static `{n.symbol()}`",
+    "make-method-static": lambda n: f"Make Static `{n.symbol()}`",
     "move-static-member": lambda n: (
-        f"move `{n.symbol()}` -> "
+        f"Move `{n.symbol()}` -> "
         f"`{n.qualified_in(n.request.target, n.symbol_spelling())}`"
     ),
 }

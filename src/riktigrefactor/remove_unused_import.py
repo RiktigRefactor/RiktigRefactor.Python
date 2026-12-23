@@ -1,4 +1,4 @@
-"""Remove unused import: deletes an import of a name that nothing uses, when not importing it cannot be observed.
+"""Remove Unused Import: deletes an import of a name that nothing uses, when not importing it cannot be observed.
 
 See docs/remove-unused-import.md.
 """
@@ -63,7 +63,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class RemoveUnusedImportCodes:
-    """The refusal codes of Remove unused import (see refusal-codes.md)."""
+    """The refusal codes of Remove Unused Import (see refusal-codes.md)."""
 
     NOT_A_MODULE_LEVEL_IMPORT = "not-a-module-level-import"
     IMPORT_IS_USED = "import-is-used"
