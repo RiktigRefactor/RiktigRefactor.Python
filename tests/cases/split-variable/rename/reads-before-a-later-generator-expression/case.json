@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "m"
+  },
+  "minimumPythonVersion": "3.8",
+  "spec": [
+    "Python \u00a76.12 Assignment expressions",
+    "Python \u00a76.2.8 Generator expressions",
+    "Python \u00a74.2.1 Binding of names"
+  ]
+}

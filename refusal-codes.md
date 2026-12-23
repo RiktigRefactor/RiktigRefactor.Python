@@ -129,7 +129,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `function-used-otherwise` | Inline Function with `inlineAll`: the function is used other than by calling it by name in its own module, calls itself, or its module has `__all__`. |
 | `invalid-local-name` | Inline Function: a `newLocalNames` entry does not name a local of the function, or its new name is not a usable identifier. |
 | `assignment-in-loop` | Split Variable: the assignment is in the body of a loop, so its value could reach the loop's earlier statements on the next iteration. |
-| `variable-changed-before-next-assignment` | Split Variable: after the assignment and before the next `name = value` in its block, the variable is assigned another way or deleted. |
+| `variable-changed-before-next-assignment` | Split Variable: after the assignment and before the next `name = value` in its block, the variable is assigned another way or deleted, or a generator expression that was created earlier may assign it with `:=`. |
 | `value-may-reach-other-uses` | Split Variable: a use that would keep the old name might see the assigned value: it is after the assignment's block, or after the next assignment when a `try` or `with` statement could catch an exception that skips it. |
 | `variable-would-stop-being-local` | Split Variable: the assignment is the variable's only binding, and the variable has other uses, which would then look up a global or builtin. |
 | `not-renameable` | Rename: the name is a builtin, comes from outside the workspace, is a module (including a name bound by plain `import m`), or is not defined; or a file imports the name from two modules in the same block. |

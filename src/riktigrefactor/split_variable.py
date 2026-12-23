@@ -13,6 +13,7 @@ from riktigrefactor.local_variables import (
     LocalVariableAtCursor,
     assignment_to_only_this_name,
     block_containing,
+    is_in_generator_expression,
     local_variable_at,
 )
 from riktigrefactor.new_local_name import (
@@ -254,6 +255,8 @@ def _reads_reached_only_by(
                 _why_value_may_reach(next_assignment is not None),
                 location,
             )
+    if renamed:
+        _check_no_generator_expression_assigns_it(variable, kept, region_end)
     if kept and not any(
         o.role in BINDING_ROLES or o.role is OccurrenceRole.DELETE for o in kept
     ):
@@ -264,6 +267,24 @@ def _reads_reached_only_by(
             file.location_of_offsets(kept[0].start_offset, kept[0].end_offset),
         )
     return renamed
+
+
+def _check_no_generator_expression_assigns_it(
+    variable: LocalVariableAtCursor, kept: list[Occurrence], region_end: int
+) -> None:
+    file = variable.file
+    for occurrence in kept:
+        if occurrence.start_offset < region_end and is_in_generator_expression(
+            occurrence.node, lambda node: variable.context.parents.of(file, node)
+        ):
+            raise RefusalError(
+                SplitVariableCodes.VARIABLE_CHANGED_BEFORE_NEXT_ASSIGNMENT,
+                "A generator expression assigns the variable whenever it goes on, which could be after the assignment "
+                "and before a read that would be renamed.",
+                file.location_of_offsets(
+                    occurrence.start_offset, occurrence.end_offset
+                ),
+            )
 
 
 def _why_value_may_reach(has_next_assignment: bool) -> str:

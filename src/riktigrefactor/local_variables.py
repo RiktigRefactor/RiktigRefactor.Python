@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
@@ -68,6 +69,19 @@ def local_variable_at(
             location,
         )
     return LocalVariableAtCursor(context, file, at_cursor[0], symbol)
+
+
+def is_in_generator_expression(
+    node: ast.AST | None, parent_of: Callable[[ast.AST], ast.AST | None]
+) -> bool:
+    """Whether a name is in a generator expression, where `:=` binds the function's variable each time that the
+    generator goes on: whatever has the generator can make it do so, long after the statement that creates it.
+    """
+    while node is not None and not isinstance(node, ast.stmt):
+        if isinstance(node, ast.GeneratorExp):
+            return True
+        node = parent_of(node)
+    return False
 
 
 def assignment_to_only_this_name(

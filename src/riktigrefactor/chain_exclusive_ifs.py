@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.if_chains import is_elif
+from riktigrefactor.local_variables import is_in_generator_expression
 from riktigrefactor.protocol import (
     ALLOW_CUSTOM_EQUALITY_OPTION,
     ChainExclusiveIfsRequest,
@@ -311,25 +312,15 @@ def _check_first_statement_keeps_the_variable(
                 "The function deletes the variable, or uses it in a way that is not known to be safe.",
                 location,
             )
-        if _is_in_generator_expression(context, occurrence):
+        if is_in_generator_expression(
+            occurrence.node,
+            lambda node: context.parents.of(context.file(occurrence.file), node),
+        ):
             raise RefusalError(
                 ChainExclusiveIfsCodes.VARIABLE_MAY_CHANGE,
                 "A generator expression assigns the variable, and a body could run it.",
                 location,
             )
-
-
-def _is_in_generator_expression(
-    context: AnalyzedWorkspace, occurrence: Occurrence
-) -> bool:
-    """Whether a `:=` binds the function's variable each time that a generator expression goes on."""
-    file = context.file(occurrence.file)
-    node = occurrence.node
-    while node is not None and not isinstance(node, ast.stmt):
-        if isinstance(node, ast.GeneratorExp):
-            return True
-        node = context.parents.of(file, node)
-    return False
 
 
 def _check_equality_is_builtin(
