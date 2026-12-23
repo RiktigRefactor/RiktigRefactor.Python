@@ -17,6 +17,7 @@ from riktigrefactor.if_chains import (
     block_containing,
     branches_of,
     branches_of_new_if,
+    check_layout,
     check_statement_can_move,
     links_of_chain,
     name_bindings,
@@ -41,7 +42,6 @@ from riktigrefactor.reindentation import (
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import analyze_workspace
 from riktigrefactor.source_statements import (
-    is_trivia,
     lines_of_statement,
     newline_of,
     statement_fills_its_lines,
@@ -86,6 +86,7 @@ def move_statement_into_branches(
         context, file, if_statement, statement, branches[receiving[0]]
     )
     try:
+        check_layout(file, if_statement, branches)
         edits = _edits(
             file,
             workspace,
@@ -187,12 +188,12 @@ def _edits(
     receiving_branches: list[list[ast.stmt]],
 ) -> tuple[TextEdit, ...]:
     if not statement_fills_its_lines(file, statement):
-        raise RefusalError(
-            LAYOUT_NOT_SUPPORTED,
-            "The statement shares a line with another statement.",
-            file.location_of_node(statement),
-        )
+        raise LayoutError("The statement shares a line with another statement.")
     outer = indentation_of(file, if_statement)
+    if indentation_of(file, statement) != outer:
+        raise LayoutError(
+            "The statement and the if statement mix tabs and spaces in different ways."
+        )
     first_line = file.position_of_offset(statement_start(file, statement)).line
     last_line = file.position_of_offset(file.end_offset(statement)).line
     removed_start, removed_end = lines_of_statement(file, statement)
@@ -200,32 +201,12 @@ def _edits(
     insertions: dict[int, str] = {}
     for branch in receiving_branches:
         inner = indentation_of(file, branch[0])
-        if inner.strip() or not (inner.startswith(outer) and len(inner) > len(outer)):
-            raise RefusalError(
-                LAYOUT_NOT_SUPPORTED,
-                "A branch starts on the line of its header, or its indentation does not extend the if statement's.",
-                file.location_of_node(branch[0]),
-            )
         last = branch[-1]
         last_end_line = file.position_of_offset(file.end_offset(last)).line
-        if not is_trivia(
-            file.text[file.end_offset(last) : file.line_text_end_offset(last_end_line)]
-        ):
-            raise RefusalError(
-                LAYOUT_NOT_SUPPORTED,
-                "The last statement of a branch shares its line with something else.",
-                file.location_of_node(last),
-            )
         copy_text = reindented_lines(
             file, [statement], first_line, last_line + 1, outer, inner
         )
         insertion_offset = end_of_lines(file, last_end_line + 1)
-        if not file.text[:insertion_offset].endswith(("\n", "\r")):
-            raise RefusalError(
-                LAYOUT_NOT_SUPPORTED,
-                "The branch ends the file.",
-                file.location_of_node(last),
-            )
         if not copy_text.endswith(("\n", "\r")):
             copy_text += newline
         insertions[insertion_offset] = copy_text

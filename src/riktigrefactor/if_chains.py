@@ -13,9 +13,12 @@ from typing import Tuple
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, is_in_function
 from riktigrefactor.protocol import RefusalCodes, RefusalError
+from riktigrefactor.reindentation import LayoutError, indentation_of
 from riktigrefactor.semantics import OccurrenceRole, ScopeKey, Symbol, WorkspaceBindings
 from riktigrefactor.source_statements import (
+    continues_the_line_before,
     parent_map,
+    statement_fills_its_lines,
     statement_start,
     statements_in_the_same_scope,
 )
@@ -99,6 +102,37 @@ def check_statement_can_move(
                 "differently when it is inside an if statement.",
                 file.location_of_node(inner),
             )
+
+
+def check_layout(
+    file: SourceFile, if_statement: ast.If, branches: list[list[ast.stmt]]
+) -> None:
+    """Raises `LayoutError` unless each branch is on lines of its own, indented more than the `if`."""
+    outer = _checked_indentation(file, if_statement)
+    for branch in branches:
+        inner = _checked_indentation(file, branch[0])
+        if not inner.startswith(outer) or inner == outer:
+            raise LayoutError(
+                "The indentation of a branch does not extend the indentation of the if statement."
+            )
+        if not statement_fills_its_lines(file, branch[-1]):
+            raise LayoutError(
+                "The last statement of a branch shares a line with another statement."
+            )
+        if _checked_indentation(file, branch[-1]) != inner:
+            raise LayoutError("A branch mixes tabs and spaces in different ways.")
+
+
+def _checked_indentation(file: SourceFile, statement: ast.stmt) -> str:
+    indentation = indentation_of(file, statement)
+    if indentation.strip(" \t"):
+        raise LayoutError(
+            "A statement does not start its line, or has a form feed in its indentation."
+        )
+    line = file.position_of_offset(statement_start(file, statement)).line
+    if continues_the_line_before(file, file.line_start_offset(line)):
+        raise LayoutError("The line before a statement ends with a backslash.")
+    return indentation
 
 
 def name_bindings(

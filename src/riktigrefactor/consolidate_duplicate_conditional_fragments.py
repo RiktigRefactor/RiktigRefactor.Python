@@ -14,6 +14,7 @@ from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.if_chains import (
     LAYOUT_NOT_SUPPORTED,
     branches_of,
+    check_layout,
     check_statement_can_move,
     if_statement_at,
     links_of_chain,
@@ -36,7 +37,6 @@ from riktigrefactor.semantics import analyze_workspace
 from riktigrefactor.source_statements import (
     lines_of_statement,
     newline_of,
-    statement_fills_its_lines,
     statement_start,
 )
 from riktigrefactor.verification import verify_edits
@@ -70,6 +70,7 @@ def consolidate_duplicate_conditional_fragments(
     _check_duplicates_are_the_same(context, file, duplicates)
     check_statement_can_move(context, file, duplicates[0])
     try:
+        check_layout(file, if_statement, branches)
         _check_duplicates_have_the_same_text(file, duplicates)
         edits = _edits(file, workspace, if_statement, branches)
     except LayoutError as error:
@@ -127,14 +128,6 @@ def _check_duplicates_are_the_same(
 def _check_duplicates_have_the_same_text(
     file: SourceFile, duplicates: list[ast.stmt]
 ) -> None:
-    for duplicate in duplicates:
-        if not statement_fills_its_lines(file, duplicate):
-            raise RefusalError(
-                LAYOUT_NOT_SUPPORTED,
-                "The last statement of a branch shares a line with something else, such as the `if` header or "
-                "another statement after a semicolon.",
-                file.location_of_node(duplicate),
-            )
     first_text = _text_without_indentation(file, duplicates[0])
     for other in duplicates[1:]:
         if _text_without_indentation(file, other) != first_text:
@@ -178,12 +171,6 @@ def _edits(
     for position, branch in enumerate(branches):
         duplicate = branch[-1]
         inner = indentation_of(file, duplicate)
-        if not (inner.startswith(outer) and len(inner) > len(outer)):
-            raise RefusalError(
-                LAYOUT_NOT_SUPPORTED,
-                "The indentation of a branch does not extend the indentation of the if statement.",
-                file.location_of_node(duplicate),
-            )
         start, end = lines_of_statement(file, duplicate)
         replacement = ""
         if len(branch) == 1:
