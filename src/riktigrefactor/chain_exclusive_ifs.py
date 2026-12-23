@@ -55,6 +55,18 @@ _LITERAL_TYPES = (int, bool, str, type(None))
 """Types whose `==` with each other has no effect, cannot raise, and is an equivalence relation."""
 
 
+_BINDING_ROLES_ALLOWED_OUTSIDE_THE_FIRST_STATEMENT = (
+    OccurrenceRole.WRITE,
+    OccurrenceRole.AUGMENTED_WRITE,
+    OccurrenceRole.ANNOTATION_ONLY,
+    OccurrenceRole.DEFINITION,
+    OccurrenceRole.PARAMETER,
+    OccurrenceRole.IMPORT_BINDING,
+    OccurrenceRole.EXCEPT_NAME,
+    OccurrenceRole.MATCH_CAPTURE,
+)
+
+
 @dataclass(frozen=True)
 class _Condition:
     """`name == literal` or `literal == name`."""
@@ -293,6 +305,31 @@ def _check_first_statement_keeps_the_variable(
                 "could be true after it.",
                 location,
             )
+        if occurrence.role not in _BINDING_ROLES_ALLOWED_OUTSIDE_THE_FIRST_STATEMENT:
+            raise RefusalError(
+                ChainExclusiveIfsCodes.VARIABLE_MAY_CHANGE,
+                "The function deletes the variable, or uses it in a way that is not known to be safe.",
+                location,
+            )
+        if _is_in_generator_expression(context, occurrence):
+            raise RefusalError(
+                ChainExclusiveIfsCodes.VARIABLE_MAY_CHANGE,
+                "A generator expression assigns the variable, and a body could run it.",
+                location,
+            )
+
+
+def _is_in_generator_expression(
+    context: AnalyzedWorkspace, occurrence: Occurrence
+) -> bool:
+    """Whether a `:=` binds the function's variable each time that a generator expression goes on."""
+    file = context.file(occurrence.file)
+    node = occurrence.node
+    while node is not None and not isinstance(node, ast.stmt):
+        if isinstance(node, ast.GeneratorExp):
+            return True
+        node = context.parents.of(file, node)
+    return False
 
 
 def _check_equality_is_builtin(
@@ -327,8 +364,10 @@ def _check_equality_is_builtin(
         if not request.allow_custom_equality:
             raise RefusalError(
                 ChainExclusiveIfsCodes.EQUALITY_NOT_PROVEN,
-                f"{message} To chain anyway, which can change behavior, set the option {ALLOW_CUSTOM_EQUALITY_OPTION}.",
+                message,
                 location,
+                "To chain anyway, which changes behavior if the variable holds such an object, set the option "
+                f"{ALLOW_CUSTOM_EQUALITY_OPTION}.",
             )
         return [
             RefactoringWarning(
