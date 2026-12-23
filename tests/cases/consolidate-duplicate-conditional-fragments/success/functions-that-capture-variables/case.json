@@ -1,0 +1,8 @@
+{
+  "notes": "Each run makes new function objects, so one lambda makes as many as two did.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a74.2.2 Resolution of names",
+    "Python \u00a76.14 Lambdas"
+  ]
+}
