@@ -45,3 +45,4 @@
 - Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship a self-contained binary or a zipapp with an embedded interpreter.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
 - Locating by pattern for the locations in `additionalOccurrences` (in a batch) and `--also` (on the command line), which still need positions.
+- Extract Generator counts a `yield` in any part of a comprehension, so on Python 3.7 it may accept a selection that does not yield from the function (`_nodes_of_the_same_scope` in `extract_generator.py`; from reading the code, not run).
