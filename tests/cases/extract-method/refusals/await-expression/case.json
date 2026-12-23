@@ -7,5 +7,6 @@
   "spec": [
     "Python §6.4 Await expression",
     "Python §8.9 Coroutines"
-  ]
+  ],
+  "minimumPythonVersion": "3.7"
 }

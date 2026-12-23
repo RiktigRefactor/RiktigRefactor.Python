@@ -1,3 +1,5 @@
+import sys
+
 from riktigrefactor.module_attributes import (
     attributes_reaching_the_namespace,
     plain_attributes,
@@ -8,11 +10,12 @@ def test_the_attributes_that_take_a_name_or_give_the_namespace_are_found() -> No
     expected = {
         "__dict__",
         "__getattribute__",
-        "__getattr__",
         "__setattr__",
         "__delattr__",
         "__dir__",
     }
+    if sys.version_info >= (3, 7):
+        expected.add("__getattr__")
 
     assert expected <= attributes_reaching_the_namespace()
 

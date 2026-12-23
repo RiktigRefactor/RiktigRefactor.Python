@@ -1,6 +1,7 @@
-"""Gives the syntax trees of Python 3.7 what those of Python 3.8 have: above all, where each part of the program ends.
+"""Gives the syntax trees of older Python versions what those of Python 3.8 have: above all, where each part of the
+program ends.
 
-Python 3.7 has no end positions, and some of its start positions are wrong. Its module `parser` gives the concrete
+Before Python 3.8, there are no end positions, and some start positions are wrong. The module `parser` gives the concrete
 syntax tree that Python makes the syntax tree from. Its tokens, which `tokenize` gives the positions of, are the text of
 each node. The two trees are walked together, and where they do not fit, an error is raised.
 """
@@ -26,9 +27,9 @@ from riktigrefactor.text_positions import (
     tokens_of,
 )
 
-IS_PYTHON_3_7 = sys.version_info < (3, 8)
+IS_BEFORE_PYTHON_3_8 = sys.version_info < (3, 8)
 
-if IS_PYTHON_3_7:
+if IS_BEFORE_PYTHON_3_8:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         import parser
@@ -539,13 +540,15 @@ class _Positions:
 
     def clauses(self, nodes: list[ast.comprehension], tree: _Tree | None) -> None:
         for node in nodes:
-            if tree is not None and tree.rule == "comp_for":
-                tree = tree.parts[1]
-            if tree is None or tree.rule != "sync_comp_for":
+            if tree is None or tree.rule not in ("comp_for", "sync_comp_for"):
                 raise ValueError("the positions in a comprehension are not explained")
-            self.expression(node.target, tree.parts[1])
-            self.expression(node.iter, tree.parts[3])
-            tree = tree.parts[4] if len(tree.parts) == 5 else None
+            parts = tree.parts
+            if parts[0].string == "async":
+                # Python 3.7 has the rest in a rule of its own.
+                parts = parts[1].parts if len(parts) == 2 else parts[1:]
+            self.expression(node.target, parts[1])
+            self.expression(node.iter, parts[3])
+            tree = parts[4] if len(parts) == 5 else None
             for condition in node.ifs:
                 if tree is None or tree.rule != "comp_if":
                     raise ValueError(

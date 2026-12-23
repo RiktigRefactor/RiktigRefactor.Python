@@ -58,7 +58,8 @@ def build_argument_parser() -> argparse.ArgumentParser:
         description="Seriously safe refactorings for Python.",
         epilog="AI agents: run `riktig-py skill` before using this tool.",
     )
-    commands = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(dest="command")
+    commands.required = True
 
     def add_experimental_argument(command: argparse.ArgumentParser) -> None:
         command.add_argument(

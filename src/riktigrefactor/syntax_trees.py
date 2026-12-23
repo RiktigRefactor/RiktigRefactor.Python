@@ -22,8 +22,8 @@ from riktigrefactor.import_positions import (
     IMPORTED_NAMES_HAVE_NO_POSITIONS,
     add_positions_of_imported_names,
 )
-from riktigrefactor.python_3_7_syntax_trees import (
-    IS_PYTHON_3_7,
+from riktigrefactor.syntax_trees_before_python_3_8 import (
+    IS_BEFORE_PYTHON_3_8,
     as_in_python_3_8,
 )
 from riktigrefactor.text_positions import TextPositions, tokens_of
@@ -48,7 +48,7 @@ def parse(
     """Raises SyntaxError or ValueError. Bytes are only for looking at names: their positions are those of Python."""
     tree = ast.parse(text, filename=filename, mode=mode)
     source = text if isinstance(text, str) else None
-    if IS_PYTHON_3_7:
+    if IS_BEFORE_PYTHON_3_8:
         tree = as_in_python_3_8(tree, source, mode)
     if source is not None and POSITIONS_MAY_BE_WRONG:
         correct_positions(tree, source)

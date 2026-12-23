@@ -8,5 +8,6 @@
     "Python §6.10 Comparisons",
     "Python §8.2 The while statement",
     "Python §3.3.1 Basic customization"
-  ]
+  ],
+  "minimumPythonVersion": "3.7"
 }

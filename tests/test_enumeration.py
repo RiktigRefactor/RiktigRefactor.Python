@@ -23,8 +23,8 @@ from types import ModuleType
 
 import pytest
 from enumeration_in_older_syntax import (
-    without_match,
-    without_syntax_of_python_3_8,
+    VERSIONS_WITH_SOMETHING_NEW,
+    without_what_is_new_in,
 )
 
 from riktigrefactor.extract_iife import extract_iife
@@ -47,10 +47,12 @@ def read_program(path: Path) -> dict[str, str]:
             file.relative_to(path).as_posix(): file.read_text(encoding="utf-8")
             for file in sorted(path.rglob("*.py"))
         }
-    if sys.version_info < (3, 10):
-        texts = {file: without_match(text) for file, text in texts.items()}
-    if sys.version_info < (3, 8):
-        return {f: without_syntax_of_python_3_8(text) for f, text in texts.items()}
+    for version in VERSIONS_WITH_SOMETHING_NEW:
+        if sys.version_info < version:
+            texts = {
+                file: without_what_is_new_in(version, text)
+                for file, text in texts.items()
+            }
     return texts
 
 
@@ -145,6 +147,9 @@ def loops_end() -> Iterator[None]:
         monitoring.free_tool_id(tool)
 
 
+_ENDED_BY = "ended by "
+
+
 def run_in_process(texts: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> str:
     """What the program prints, and the exception that ends it."""
     finder = ModulesOfTheProgram(texts)
@@ -156,9 +161,10 @@ def run_in_process(texts: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> st
         patch.setitem(sys.modules, "__main__", main)
         patch.setattr(sys, "meta_path", [finder, *sys.meta_path])
         try:
-            exec(compile(texts["main.py"], "main.py", "exec"), main.__dict__)
+            code = compile(texts["main.py"], "main.py", "exec", dont_inherit=True)
+            exec(code, main.__dict__)
         except (Exception, EndlessLoop) as error:
-            print(f"{type(error).__name__}: {error}", file=output)
+            print(f"{_ENDED_BY}{type(error).__name__}: {error}", file=output)
         finally:
             for name in finder.texts:
                 sys.modules.pop(name, None)
@@ -275,16 +281,23 @@ def attempts_on(workspace: Workspace) -> list[Attempt]:
 def test_the_programs_for_older_versions_print_the_same(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    changed = set()
+    changed = {version: set() for version in VERSIONS_WITH_SOMETHING_NEW}
     for path in PROGRAMS:
         texts = read_program(path)
-        older = {file: without_match(text) for file, text in texts.items()}
-        if older != texts:
-            changed.add(path.stem)
-            assert run_in_process(older, monkeypatch) == run_in_process(
-                texts, monkeypatch
-            )
-    assert changed == {"accounts", "filled", "names", "orders", "script"}
+        expected = run_in_process(texts, monkeypatch)
+        for version in VERSIONS_WITH_SOMETHING_NEW:
+            older = {f: without_what_is_new_in(version, t) for f, t in texts.items()}
+            if older != texts:
+                changed[version].add(path.stem)
+                assert run_in_process(older, monkeypatch) == expected
+            texts = older
+    assert changed == {
+        (3, 10): {"accounts", "filled", "names", "orders", "script"},
+        (3, 9): {"script", "spelled"},
+        (3, 8): {"accounts", "loops", "orders", "script"},
+        (3, 7): {"loops", "names", "orders"},
+        (3, 6): {"filled", "names", "orders", "script", "spelled"},
+    }
 
 
 @pytest.mark.parametrize("path", PROGRAMS, ids=lambda path: path.stem)
@@ -294,6 +307,7 @@ def test_accepted_refactorings_print_the_same(
     texts = read_program(path)
     workspace = Workspace.from_texts("/project", texts)
     expected = run_in_process(texts, monkeypatch)
+    assert _ENDED_BY not in expected
     accepted = 0
     problems = []
     for attempt in attempts_on(workspace):

@@ -943,7 +943,7 @@ def naive_extract_object_from_arguments(
                     **{k.arg: k.value for k in node.keywords},
                 }
                 built = ast.Call(
-                    ast.Name(request.type_name),
+                    ast.Name(request.type_name, ast.Load()),
                     [passed[n] for n in request.parameters],
                     [],
                 )
@@ -954,7 +954,7 @@ def naive_extract_object_from_arguments(
 
         def visit_Name(self, node):
             if node.id in request.parameters and isinstance(node.ctx, ast.Load):
-                return ast.Name(f"grouped.{node.id}")
+                return ast.Name(f"grouped.{node.id}", node.ctx)
             return node
 
     function.body = [Rewrite().visit(statement) for statement in function.body]

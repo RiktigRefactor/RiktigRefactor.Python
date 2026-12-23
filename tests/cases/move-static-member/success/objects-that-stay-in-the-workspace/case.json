@@ -4,5 +4,6 @@
   },
   "spec": [
     "Python §6.3.4 Calls"
-  ]
+  ],
+  "minimumPythonVersion": "3.7"
 }
