@@ -218,10 +218,10 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     """
     . r Rename `Game.p1points` -> `Game.player1_points`
     . r Move `run._double` to Module Level
-    . r Inline Variable `compute.base`
+    . r Inline Variable `base` in `compute`
     . r Split Variable `second` from `greet.name`
     . r Make Instance `total` on `order`
-    . r Remove Dead Assignment `score.points`
+    . r Remove Dead Assignment `points` in `score`
     . r Return from Each Branch in `endgame_score`
     . r Replace Parameter `factor` of `scaled` with Value
     . r Unroll Loop in `first_multiples`
