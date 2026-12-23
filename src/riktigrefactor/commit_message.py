@@ -106,6 +106,11 @@ class _Names:
     def qualifier_of_symbol(self) -> str:
         return self._qualifier(self._definition_of_symbol_at_cursor())
 
+    def local_in_its_scope(self) -> str:
+        """The variable at the cursor and the function that holds it; the variable alone at module level."""
+        scope = self.qualifier_of_symbol()
+        return f"`{self.symbol_spelling()}`" + (f" in `{scope}`" if scope else "")
+
     def enclosing(self) -> str:
         """The qualified name of the function or class that holds the selection; empty at module level."""
         return ".".join(
@@ -197,14 +202,16 @@ def _qualified_rename(names: _Names) -> str:
 _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     "rename": _qualified_rename,
     "move-to-module-level": lambda n: f"Move `{n.symbol()}` to Module Level",
-    "inline-variable": lambda n: f"Inline Variable `{n.symbol()}`",
+    "inline-variable": lambda n: f"Inline Variable {n.local_in_its_scope()}",
     "split-variable": lambda n: (
         f"Split Variable `{n.request.new_name}` from `{n.symbol()}`"
     ),
     "convert-to-instance-method": lambda n: (
         f"Make Instance `{n.symbol()}` on `{n.request.receiver}`"
     ),
-    "remove-dead-assignment": lambda n: f"Remove Dead Assignment `{n.symbol()}`",
+    "remove-dead-assignment": lambda n: (
+        f"Remove Dead Assignment {n.local_in_its_scope()}"
+    ),
     "return-from-each-branch": lambda n: f"Return from Each Branch{n.in_enclosing()}",
     "replace-parameter-with-value": lambda n: (
         f"Replace Parameter `{n.symbol_spelling()}` of "
