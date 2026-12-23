@@ -26,6 +26,7 @@ MODULES_FOUND_BEFORE_ANY_FILE = frozenset(
         "_crypt",
         "_csv",
         "_ctypes",
+        "_ctypes_test",
         "_curses",
         "_curses_panel",
         "_datetime",
