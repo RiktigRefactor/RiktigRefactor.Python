@@ -232,6 +232,7 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     . r Join Nested Ifs in `run`
     . r Consolidate Duplicate Conditional Fragments in `record`
     . r Move Statement into Branches in `fill_cost`
+    . r Chain Exclusive Ifs in `pick`
     . r Replace `size` with `area`
     . r Move `total` to Module `pricing`
     . r Extract Object `QuoteLine` from Arguments of `quote`

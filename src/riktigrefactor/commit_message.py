@@ -224,6 +224,7 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     "move-statement-into-branches": lambda n: (
         f"Move Statement into Branches{n.in_enclosing()}"
     ),
+    "chain-exclusive-ifs": lambda n: f"Chain Exclusive Ifs{n.in_enclosing()}",
     "replace-duplicate-function": lambda n: (
         f"Replace `{n.symbol()}` with "
         f"`{n.qualified_in(n.qualifier_of_symbol(), n.request.keep_name)}`"

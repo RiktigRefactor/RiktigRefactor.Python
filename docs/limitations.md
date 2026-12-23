@@ -280,6 +280,12 @@ This applies to every refactoring that checks for code using a module-level name
 - A branch whose last statement is `return`, `raise`, `break`, or `continue` gets no copy; a branch that always leaves in another way (such as a nested `if` whose branches all return) gets an unreachable copy.
 - Each copy is a separate source line, so a warning that Python shows once per location (the default filter) can be shown once for each copy.
 
+## Chain Exclusive Ifs
+
+- Only conditions `name == literal` on one local variable, with int, bool, str, or `None` literals, are chained, and only two statements at a time.
+- Without `allowCustomEquality`, the variable must be assigned only literals, so a parameter or a value read from elsewhere is refused; with it, an object whose `__eq__` has effects, raises, or is true for two of the literals changes behavior.
+- The second statement's conditions are no longer evaluated after a branch of the first ran, so a trace function (`sys.settrace`) sees fewer line events.
+
 ## Extract Method
 
 - The limits of [Extract Non-capturing Lambda / IIFE](#extract-non-capturing-lambda--iife) hold, and so does what a program can observe about itself: the new frame, and so `warnings.warn(..., stacklevel=2)` and `logging` in the selection name another line or function.

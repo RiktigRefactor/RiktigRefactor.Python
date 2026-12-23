@@ -42,6 +42,7 @@ Review the diff and run the tests after using one.
 | `join-nested-ifs` | cursor on the outer `if` or `elif` | Turns `if a:` whose body is only `if b:`, neither with `else`, into `if a and b:`. |
 | `consolidate-duplicate-conditional-fragments` | cursor on `if` | Moves the statement that every branch of an `if` with an `else` ends with to after the `if`. |
 | `move-statement-into-branches` | cursor on the statement after an `if` | Moves the statement to the end of each branch of the `if` with an `else` before it, except branches that end with `return`, `raise`, `break`, or `continue`. |
+| `chain-exclusive-ifs [--allow-custom-equality]` | cursor on `if` | Turns the `if` and the next `if`, each `name == literal` with different literals, into one `if` / `elif` chain. |
 | `extract-generator` | range of whole statements | Moves statements that yield into a nested generator, called with `yield from`. |
 | `replace-duplicate-function --keep NAME` | cursor on the duplicate | Calls the identical function `NAME` instead, and deletes the duplicate. |
 | `move-to-module --target MODULE` | cursor on the function | Moves a module-level function to another module, copying the imports it uses; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |

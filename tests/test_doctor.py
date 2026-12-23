@@ -95,6 +95,7 @@ def test_a_good_workspace_in_a_git_repository(tmp_path, project):
       join-nested-ifs [experimental]
       consolidate-duplicate-conditional-fragments [experimental]
       move-statement-into-branches [experimental]
+      chain-exclusive-ifs [experimental]
       replace-duplicate-function [experimental]
       move-to-module [experimental]
       extract-object-from-arguments [experimental]

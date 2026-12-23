@@ -1,0 +1,14 @@
+{
+  "options": {
+    "allowCustomEquality": true
+  },
+  "warnings": [
+    "custom-equality-assumed"
+  ],
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.1 Value comparisons",
+    "Python §8.7 Function definitions"
+  ],
+  "notes": "A parameter's type is unknown; the option assumes the builtin equality, and the result has a warning. Only the first two statements are chained."
+}

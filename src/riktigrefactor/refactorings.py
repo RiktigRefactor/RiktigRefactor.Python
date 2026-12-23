@@ -7,6 +7,7 @@ its module's `DESCRIPTOR` and an entry here.
 from __future__ import annotations
 
 from riktigrefactor import (
+    chain_exclusive_ifs,
     consolidate_duplicate_conditional_fragments,
     convert_to_instance_method,
     extract_constant,
@@ -54,6 +55,7 @@ REFACTORINGS: tuple[RefactoringDescriptor, ...] = (
     join_nested_ifs.DESCRIPTOR,
     consolidate_duplicate_conditional_fragments.DESCRIPTOR,
     move_statement_into_branches.DESCRIPTOR,
+    chain_exclusive_ifs.DESCRIPTOR,
     replace_duplicate_function.DESCRIPTOR,
     move_to_module.DESCRIPTOR,
     extract_object_from_arguments.DESCRIPTOR,

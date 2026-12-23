@@ -69,6 +69,7 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Join Nested Ifs](docs/join-nested-ifs.md) | 🟡 |
 | [Consolidate Duplicate Conditional Fragments](docs/consolidate-duplicate-conditional-fragments.md) | 🟡 |
 | [Move Statement into Branches](docs/move-statement-into-branches.md) | 🟡 |
+| [Chain Exclusive Ifs](docs/chain-exclusive-ifs.md) | 🟡 |
 | [Extract Generator](docs/extract-generator.md) | 🟡 |
 | [Move to Module](docs/move-to-module.md) | 🟡 |
 | [Extract Method](docs/extract-method.md) | ✅ |
@@ -237,6 +238,11 @@ See [docs/consolidate-duplicate-conditional-fragments.md](docs/consolidate-dupli
 
 Moves the statement after an `if`/`elif`/`else` to the end of each branch, the opposite of Consolidate Duplicate Conditional Fragments.
 See [docs/move-statement-into-branches.md](docs/move-statement-into-branches.md).
+
+### Chain Exclusive Ifs
+
+Joins an `if` statement with the next one into an `if` / `elif` chain, when both compare one local variable with different literals.
+See [docs/chain-exclusive-ifs.md](docs/chain-exclusive-ifs.md).
 
 ### Extract Generator
 
