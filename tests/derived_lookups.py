@@ -223,11 +223,14 @@ def module_named(name: str) -> _Module | None:
         spec = importlib.util.find_spec(name)
     except (ImportError, ValueError):
         return None
-    if spec is None or not spec.origin or not spec.origin.endswith(".py"):
-        source = Path(ast.__file__).parent / (
-            name.replace(".", "/") + ".py"
-        )  # a frozen module, such as os
-        if not source.exists():
+    if spec is None:
+        return None
+    if not spec.origin or not spec.origin.endswith(".py"):
+        # a frozen module, such as os; the spec of os.path has the name posixpath or ntpath
+        path = Path(ast.__file__).parent / spec.name.replace(".", "/")
+        sources = [path.with_name(f"{path.name}.py"), path / "__init__.py"]
+        source = next((s for s in sources if s.exists()), None)
+        if source is None:
             return None
     else:
         source = Path(spec.origin)
@@ -362,7 +365,12 @@ class Flow:
     def member(
         self, module_name: str, name: str, depth: int = 0
     ) -> tuple[list[tuple[_Module, ast.AST]], list[str]]:
-        """What a name of a module is: functions and classes with source, and paths of those in C."""
+        """What a name of a module is: functions and classes with source, and paths of those in C.
+
+        A function of `re` counts as one in C: it handles its patterns by the same names as the object that it gets.
+        """
+        if module_name == "re":
+            return [], [f"re.{name}"]
         key = (module_name, name, depth)
         if key not in self.members:
             self.members[key] = self.read_member(module_name, name, depth)

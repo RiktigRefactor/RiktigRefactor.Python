@@ -227,7 +227,7 @@ def test_every_call_that_is_trusted_is_derived() -> None:
 def _is_missing_here(path: str) -> bool:
     """Whether this Python has the module but not the function, such as heapq.heappop_max before 3.14."""
     module_name, _, name = path.rpartition(".")
-    return module_name in sys.stdlib_module_names and not hasattr(
+    return module_name.partition(".")[0] in sys.stdlib_module_names and not hasattr(
         importlib.import_module(module_name), name
     )
 
