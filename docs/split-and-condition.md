@@ -31,16 +31,18 @@ Both forms evaluate `a`, evaluate `b` only when `a` is true, and run the body on
 
 The Language Reference describes `a and b` as returning `a` when `a` is false, and the `if` statement as then testing the truth of that result, which would test the truth of a false `a` twice, while the nested form tests it once.
 CPython does not do that: it compiles a boolean operator in a condition to conditional jumps and tests the truth of each operand at most once, in `if`, `elif`, and `while` conditions, at module level, in classes, and in functions.
-This was checked with a `__bool__` that counts its calls, on CPython 3.12 to 3.15, for operands that are `or`, `and`, `not`, `:=`, a conditional expression, and a comparison, and with `__len__` instead of `__bool__`.
+This was checked with a `__bool__` that counts its calls, on CPython 3.7 to 3.15, for operands that are `or`, `and`, `not`, `:=`, a conditional expression, and a comparison, and with `__len__` instead of `__bool__`.
 Each operand's value is also released right after its truth is tested, in both forms, so a `__del__` runs at the same point.
-The test cases `truth-tested-once-per-operand` fail if a CPython version stops doing this.
+The test cases [truth-tested-once-per-operand](../tests/cases/split-and-condition/success/truth-tested-once-per-operand/) and [truth-by-len-and-release-of-each-operand](../tests/cases/split-and-condition/success/truth-by-len-and-release-of-each-operand/) fail if a CPython version stops doing this.
 Other Python implementations are not checked.
 
 ## Layout
 
 Each operand keeps its text, with its parentheses, and an operand that spans lines is put in parentheses.
+Parentheses around the whole condition are dropped.
 A comment ending the `if` line ends the inner `if` line, right before the body as before.
 The body is indented one more step, the step by which the body was indented; lines that begin inside a string keep their text.
+Comment lines below the body that are indented as it is go with it.
 A body on the `if` line stays on the inner `if` line: `if a and b: x` becomes `if a:` with `if b: x` inside it.
 
 The new syntax tree must be the old one with only the `if` replaced by the nested ifs, or the refactoring refuses.
@@ -48,7 +50,11 @@ The new syntax tree must be the old one with only the `if` replaced by the neste
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
-The condition is not an `and` (`not-an-and-condition`); the `if` has an `else` or `elif`, which both ifs would need (`if-has-else`); the condition has a comment inside it (`comment-would-be-lost`); or the body's indentation does not extend the header's or has a form feed (`if-layout-not-supported`).
+The condition is not an `and` (`not-an-and-condition`); the `if` has an `else` or `elif`, which both ifs would need (`if-has-else`); the condition has a comment inside it (`comment-would-be-lost`); or the body cannot be re-indented safely (`if-layout-not-supported`):
+
+- its indentation does not extend the header's, has a form feed, or mixes tabs and spaces in different ways;
+- a line that ends with a backslash comes right before the `if` or a statement of the body, whose indentation is then that of the line above;
+- it has a template string, or an f-string `=` field, with an expression that spans lines: these record the source text of the expression, with its line breaks.
 
 ## Command
 
