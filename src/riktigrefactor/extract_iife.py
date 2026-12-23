@@ -90,6 +90,7 @@ class Codes:
 
     UNSUPPORTED_POSITION = "unsupported-position"
     NON_LOCAL_CONTROL_FLOW = "non-local-control-flow"
+    UNREACHABLE_CODE_IN_SELECTION = "unreachable-code-in-selection"
     YIELD_IN_SELECTION = "yield-in-selection"
     AWAIT_IN_SELECTION = "await-in-selection"
     SUPER_OR_CLASS_CELL = "super-or-class-cell"
@@ -2082,6 +2083,7 @@ class Extraction:
             exposed = set(flow.exposed)
             must_assign = frozenset(self.writes) if end_state is None else end_state
             self.check_bare_annotations()
+            self.check_reads_are_reachable(exposed)
             for symbol in self.writes:
                 if module_level or self.live_after(symbol):
                     self.check_returnable(symbol)
@@ -2126,6 +2128,24 @@ class Extraction:
         else:
             plan.returned.sort(key=lambda s: self.first_seen.get(s, 0))
         return plan
+
+    def check_reads_are_reachable(self, exposed: set[Symbol]) -> None:
+        """A variable that only code after a `return` or `raise` reads is not passed, so that code would mean another one."""
+        for symbol, offset in self.reads.items():
+            if (
+                symbol.scope == self.scope.path
+                and symbol not in exposed
+                and symbol not in self.writes
+            ):
+                location = self.file.location_of_offsets(
+                    offset, offset + len(self.spelling(symbol))
+                )
+                raise RefusalError(
+                    Codes.UNREACHABLE_CODE_IN_SELECTION,
+                    f"Only code that never runs reads {self.spelling(symbol)} here.",
+                    location,
+                    "Remove the unreachable code first.",
+                )
 
     def check_bare_annotations(self) -> None:
         """`x: int` makes `x` a local variable of the function, which it must stay when nothing else does that."""
