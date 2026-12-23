@@ -45,7 +45,7 @@ def commit_message(
     files = {edit.file for edit in result.edits}
     edits = len(result.edits)
     body = (
-        f"Behavior-preserving {refactoring.replace('-', ' ')} "
+        f"Behavior-preserving {title_of(refactoring)} "
         f"across {len(files)} file(s) ({edits} edit(s))."
     )
     subject = PREFIX + _SUBJECTS[refactoring](_Names(workspace, request))
@@ -53,6 +53,16 @@ def commit_message(
         subject,
         body,
         "\n".join([*trailer_lines, f"Refactor-Tool: {TOOL_NAME} {VERSION}"]),
+    )
+
+
+def title_of(refactoring: str) -> str:
+    """The refactoring's name as the documentation writes it, such as `Replace Parameter with Value`."""
+    if refactoring == "extract-iife":
+        return "Extract IIFE"
+    return " ".join(
+        word if word in {"from", "to", "with"} else word.capitalize()
+        for word in refactoring.split("-")
     )
 
 

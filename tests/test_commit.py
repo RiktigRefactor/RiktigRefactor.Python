@@ -12,7 +12,7 @@ import test_cases
 from inline_approval import verify_inline
 
 from riktigrefactor import cli, extract_object_from_arguments
-from riktigrefactor.commit_message import commit_message
+from riktigrefactor.commit_message import commit_message, title_of
 from riktigrefactor.protocol import Success
 from riktigrefactor.refactorings import REFACTORINGS
 from riktigrefactor.version import VERSION
@@ -71,7 +71,7 @@ def test_commit_message_is_printed_after_the_diff(repository, capsys):
     """
     . r Rename `Order.total.count` -> `Order.total.n`
 
-    Behavior-preserving rename across 1 file(s) (2 edit(s)).
+    Behavior-preserving Rename across 1 file(s) (2 edit(s)).
 
     Refactor: rename python order.py:3:9 {"newName":"n"}
     Refactor-Tool: riktig-py VERSION
@@ -246,3 +246,16 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
         for refactoring in REFACTORINGS
     ]
     verify_inline("\n".join(subjects))
+
+
+@pytest.mark.parametrize(
+    ("refactoring", "title"),
+    [
+        ("extract-iife", "Extract IIFE"),
+        ("move-to-module-level", "Move to Module Level"),
+        ("replace-parameter-with-value", "Replace Parameter with Value"),
+        ("extract-object-from-arguments", "Extract Object from Arguments"),
+    ],
+)
+def test_the_body_names_the_refactoring_in_title_case(refactoring, title):
+    assert title_of(refactoring) == title
