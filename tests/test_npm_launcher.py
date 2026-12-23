@@ -5,8 +5,14 @@ import os
 import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
+
+import pytest
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
 
 REPOSITORY = Path(__file__).parent.parent
 LAUNCHER = REPOSITORY / "npm" / "riktig-py.js"
@@ -53,8 +59,34 @@ def test_without_python_it_says_what_it_needs_and_exits_with_2():
     result = run_launcher(["--help"], python="no-such-python")
 
     assert result.returncode == 2
-    assert "riktig-py needs Python 3.11 or later" in result.stderr
+    assert "riktig-py needs Python 3.10.6 or later" in result.stderr
     assert "no-such-python: not found" in result.stderr
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in is a shell script")
+@pytest.mark.parametrize(
+    ("version", "is_new_enough"),
+    [
+        ("2 7 18", False),
+        ("3 9 25", False),
+        ("3 10 5", False),
+        ("3 10 6", True),
+        ("3 11 0", True),
+        ("4 0 0", True),
+    ],
+)
+def test_it_runs_only_with_a_python_that_is_new_enough(
+    tmp_path, version, *, is_new_enough
+):
+    python = tmp_path / "python"
+    python.write_text(f'#!/bin/sh\necho "{version}"\n', encoding="utf-8")
+    python.chmod(0o755)
+
+    result = run_launcher(["--help"], python=str(python))
+
+    assert (result.returncode == 0) == is_new_enough, result.stderr
+    if not is_new_enough:
+        assert f"Python {version.replace(' ', '.')}" in result.stderr
 
 
 def test_the_npm_package_has_the_same_version_as_the_python_package():

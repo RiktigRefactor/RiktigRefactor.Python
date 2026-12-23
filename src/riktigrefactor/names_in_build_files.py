@@ -8,7 +8,7 @@ standard entry point tables count; configuration of other tools is not read.
 
 import configparser
 import re
-import tomllib
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -16,6 +16,9 @@ from typing import TYPE_CHECKING
 from riktigrefactor.name_locations import words_in_text
 from riktigrefactor.protocol import Location, Position
 from riktigrefactor.source_files import build_files, without_suffix
+
+if sys.version_info >= (3, 11):
+    import tomllib
 
 if TYPE_CHECKING:
     from riktigrefactor.workspace import SourceFile
@@ -102,11 +105,51 @@ def _words_that_may_name_objects(path: str, text: str) -> frozenset[str]:
 
 
 def _words_of_entry_point_tables(text: str) -> frozenset[str]:
+    if sys.version_info < (3, 11):
+        return words_that_entry_point_tables_may_hold(text)
     try:
         project = tomllib.loads(text).get("project", {})
     except tomllib.TOMLDecodeError:
         return frozenset()  # an installer cannot read it either
     return words_in_text(str([project.get(table) for table in _ENTRY_POINT_TABLES]))
+
+
+def words_that_entry_point_tables_may_hold(text: str) -> frozenset[str]:
+    """For Python 3.10, which cannot parse TOML: all words, except of what is surely not in an entry point table.
+
+    That is the tables of tools, and the lines `key = ...` of `[project]` with another key. A string of several lines
+    can hold what looks like either, so a file with one counts as a whole.
+    """
+    if '"""' in text or "'''" in text:
+        return _words_with_escapes(text)
+    kept = []
+    header = ""
+    for line in text.split("\n"):
+        starts_a_table_or_a_part_of_an_array = line.lstrip().startswith("[")
+        if starts_a_table_or_a_part_of_an_array:
+            header = "".join(line.partition("#")[0].split())
+        if header.startswith(("[tool.", "[[tool.", "[tool]")):
+            continue
+        key = _BARE_KEY.match(line)
+        if header == "[project]" and key and key[1] not in _ENTRY_POINT_TABLES:
+            continue
+        kept.append(line)
+    return _words_with_escapes("\n".join(kept))
+
+
+def _words_with_escapes(text: str) -> frozenset[str]:
+    return words_in_text(
+        _ESCAPED_CHARACTER.sub(lambda m: _character(m[1] or m[2]), text)
+    )
+
+
+_ESCAPED_CHARACTER = re.compile(r"\\u([0-9A-Fa-f]{4})|\\U([0-9A-Fa-f]{8})")
+_BARE_KEY = re.compile(r"\s*([\w-]+)\s*=")
+
+
+def _character(hexadecimal: str) -> str:
+    code = int(hexadecimal, 16)
+    return chr(code) if code <= sys.maxunicode else ""
 
 
 def module_spelling(file: "SourceFile") -> str:

@@ -11,4 +11,4 @@ known = KNOWN_SIZES
 assert known == ("small", "large")
 assert is_known("small")
 assert not is_known("medium")
-assert sys.version_info >= (3, 11)
+assert sys.version_info >= (3, 10)

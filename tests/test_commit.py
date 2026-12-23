@@ -90,7 +90,11 @@ def test_commit_message_works_where_only_the_package_files_are_installed(
         installed / "riktigrefactor",
         ignore=shutil.ignore_patterns("__pycache__"),
     )
-    command = [sys.executable, "-S", "-P", "-m", "riktigrefactor", "rename"]
+    without_the_current_directory = ["-P"] if sys.version_info >= (3, 11) else []
+    command = [
+        *(sys.executable, "-S", *without_the_current_directory),
+        *("-m", "riktigrefactor", "rename"),
+    ]
     result = subprocess.run(
         [*command, "--new-name", "n", "--commit-message"],
         cwd=repository,

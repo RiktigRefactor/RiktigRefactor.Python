@@ -77,9 +77,15 @@ def _public_callables(path: str) -> Iterator[tuple[str, str]]:
     except ImportError:
         yield module_name, name
         return
-    for name in getattr(module, "__all__", None) or [
+    public = getattr(module, "__all__", None) or [
         n for n in dir(module) if not n.startswith("_")
-    ]:
+    ]
+    trusted = {  # ntpath.__all__ of Python 3.12 lacks isdevdrive
+        known.rpartition(".")[2]
+        for known in NAMES_LOOKED_UP_BY_CALLS
+        if known.rpartition(".")[0] == path
+    }
+    for name in sorted({*public, *trusted}):
         if callable(getattr(module, name, None)) and not isinstance(
             getattr(module, name), typing.TypeVar
         ):
@@ -227,7 +233,7 @@ def test_every_call_that_is_trusted_is_derived() -> None:
 def _is_missing_here(path: str) -> bool:
     """Whether this Python has the module but not the function, such as heapq.heappop_max before 3.14."""
     module_name, _, name = path.rpartition(".")
-    return module_name in sys.stdlib_module_names and not hasattr(
+    return module_name.partition(".")[0] in sys.stdlib_module_names and not hasattr(
         importlib.import_module(module_name), name
     )
 

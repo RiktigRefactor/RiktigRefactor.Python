@@ -54,9 +54,13 @@ def test_the_nodes_that_no_selection_may_contain():
 def test_every_entry_of_the_allow_lists_is_a_real_node_or_field():
     known = {c.__name__: c for c in concrete_node_classes()}
     of_later_versions = {"TemplateStr", "Interpolation"}
+    if sys.version_info < (3, 11):
+        of_later_versions.add("TryStar")
     assert set(SELECTED_NODES) - set(known) <= of_later_versions
     for position in ENCLOSING_POSITIONS:
         class_name, field = position.split(".")
+        if class_name in of_later_versions - set(known):
+            continue
         assert field in known[class_name]._fields, position
 
 

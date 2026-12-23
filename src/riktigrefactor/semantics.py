@@ -38,7 +38,6 @@ import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from enum import StrEnum
 from typing import Any
 
 from riktigrefactor import name_locations
@@ -58,6 +57,7 @@ from riktigrefactor.names_set_by_spelling import (
     names_that_code_sets_by_name,
 )
 from riktigrefactor.protocol import SemanticModelError
+from riktigrefactor.string_enum import StrEnum
 from riktigrefactor.symtable_check import ScopeSummary, check_against_symtable
 from riktigrefactor.workspace import SourceFile, Workspace
 

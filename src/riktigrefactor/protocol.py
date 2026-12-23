@@ -6,9 +6,10 @@ Every `file` is relative to the workspace root and uses "/" as the separator.
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from enum import StrEnum
 from functools import wraps
 from typing import TYPE_CHECKING, Any, ClassVar
+
+from riktigrefactor.string_enum import StrEnum
 
 if TYPE_CHECKING:
     from riktigrefactor.commit_message import CommitMessage

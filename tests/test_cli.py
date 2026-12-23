@@ -43,6 +43,9 @@ def fake_rename(edits):
     return rename
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 11), reason="the option -P is new in Python 3.11"
+)
 def test_the_documented_python_m_command_does_not_run_files_of_the_workspace(
     tmp_path,
 ):

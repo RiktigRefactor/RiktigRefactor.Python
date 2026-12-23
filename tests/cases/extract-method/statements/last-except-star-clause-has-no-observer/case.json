@@ -1,4 +1,5 @@
 {
+  "minimumPythonVersion": "3.11",
   "options": {
     "newName": "extracted"
   },

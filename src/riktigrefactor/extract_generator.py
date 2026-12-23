@@ -27,7 +27,7 @@ class ExtractGeneratorCodes:
     ENCLOSING_VARIABLE_COULD_CHANGE = "enclosing-variable-could-change"
 
 
-_TRY_NODES = (ast.Try, ast.TryStar)
+_TRY_NODES = (ast.Try, *([ast.TryStar] if hasattr(ast, "TryStar") else []))
 _TRY_AND_WITH_NODES = (*_TRY_NODES, ast.With, ast.AsyncWith)
 _OWN_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 

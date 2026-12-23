@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs riktig-py with a Python 3.11 or later found on this machine.
+// Runs riktig-py with a Python 3.10.6 or later found on this machine.
 "use strict";
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -8,7 +8,8 @@ const { startCheckingForNewerVersion } = require("./newer-version.js");
 const { version } = require("../package.json");
 
 const sourceDirectory = path.join(__dirname, "..", "src");
-const minimumPythonVersion = [3, 11];
+// Before 3.10.6, `ast` gives wrong positions in f-strings of several lines, so that Rename would miss names.
+const minimumPythonVersion = [3, 10, 6];
 const exitError = 2;
 
 function pythonCommandsToTry() {
@@ -29,18 +30,18 @@ function pythonCommandsToTry() {
 function versionOf([program, ...programArguments]) {
     const result = spawnSync(
         program,
-        [...programArguments, "-c", "import sys; print(*sys.version_info[:2])"],
+        [...programArguments, "-c", "import sys; print(*sys.version_info[:3])"],
         { encoding: "utf8" },
     );
     if (result.status !== 0) return undefined;
-    const match = /^(\d+) (\d+)\s*$/.exec(result.stdout);
+    const match = /^(\d+) (\d+) (\d+)\s*$/.exec(result.stdout);
     if (!match) return undefined;
-    return [Number(match[1]), Number(match[2])];
+    return match.slice(1).map(Number);
 }
 
-function isNewEnough([major, minor]) {
-    const [minimumMajor, minimumMinor] = minimumPythonVersion;
-    return major > minimumMajor || (major === minimumMajor && minor >= minimumMinor);
+function isNewEnough(version) {
+    const firstDifference = version.findIndex((part, index) => part !== minimumPythonVersion[index]);
+    return firstDifference === -1 || version[firstDifference] > minimumPythonVersion[firstDifference];
 }
 
 function findPython() {
