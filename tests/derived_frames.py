@@ -112,11 +112,9 @@ def _probe(function: Callable[..., object]) -> str | None:
         for keywords in ({}, {"capture_locals": True}):
             for is_handling in (False, True):
                 try:
-                    with (
-                        warnings.catch_warnings(),
-                        contextlib.redirect_stderr(None),
-                        contextlib.redirect_stdout(None),
-                    ):
+                    with warnings.catch_warnings(), contextlib.redirect_stderr(
+                        None
+                    ), contextlib.redirect_stdout(None):
                         warnings.simplefilter("ignore")
                         result = (
                             _call_while_handling(error, function, arguments, keywords)

@@ -12,6 +12,8 @@ import copy
 import dis
 from collections.abc import Callable
 
+from riktigrefactor import syntax_trees
+
 _OPERATIONS_PYTHON_MAY_FOLD = (
     ast.Tuple,
     ast.UnaryOp,
@@ -117,7 +119,7 @@ def _instructions_around(index: ast.expr) -> list[str]:
         body=[ast.Expr(ast.Subscript(ast.Name("_", ast.Load()), index, ast.Load()))],
     )
     module = ast.fix_missing_locations(ast.Module(body=[function], type_ignores=[]))
-    code = compile(module, "<constant folding>", "exec")
+    code = compile(syntax_trees.compilable(module), "<constant folding>", "exec")
     function_code = next(c for c in code.co_consts if hasattr(c, "co_code"))
     return [
         _kind_of(instruction.opname)

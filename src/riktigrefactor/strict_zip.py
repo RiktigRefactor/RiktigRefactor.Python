@@ -1,5 +1,7 @@
 """`zip(..., strict=True)`, which is new in Python 3.10."""
 
+from __future__ import annotations
+
 from collections.abc import Iterable, Iterator
 
 

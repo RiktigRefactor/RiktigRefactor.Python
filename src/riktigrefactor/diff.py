@@ -1,5 +1,7 @@
 """Unified diffs of workspace texts, for the command line's preview."""
 
+from __future__ import annotations
+
 import difflib
 import re
 from collections.abc import Mapping

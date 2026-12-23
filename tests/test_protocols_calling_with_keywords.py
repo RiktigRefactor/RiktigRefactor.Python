@@ -4,6 +4,8 @@ Each is checked on the running Python: a class records the keywords that its met
 that the protocol says.
 """
 
+from __future__ import annotations
+
 import copy
 import copyreg
 import pickle
@@ -45,7 +47,7 @@ def _class_giving_keywords_by(protocol: str) -> type:
     class Made:
         got: list[dict[str, object]] = []
 
-        def __new__(cls, **keywords: object) -> "Made":
+        def __new__(cls, **keywords: object) -> Made:
             Made.got.append(keywords)
             return super().__new__(cls)
 
@@ -73,7 +75,7 @@ def test_copy_passes_the_keywords_that_the_protocol_gives_to_new(protocol: str) 
 class Pickled:
     got: list[dict[str, object]] = []
 
-    def __new__(cls, **keywords: object) -> "Pickled":
+    def __new__(cls, **keywords: object) -> Pickled:
         Pickled.got.append(keywords)
         return super().__new__(cls)
 
@@ -95,7 +97,7 @@ def test_copy_replace_passes_the_keywords_of_its_caller() -> None:
     got = []
 
     class Made:
-        def __replace__(self, **keywords: object) -> "Made":
+        def __replace__(self, **keywords: object) -> Made:
             got.append(keywords)
             return self
 

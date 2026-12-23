@@ -14,7 +14,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator
 from typing import Union
 
-from riktigrefactor import match_syntax
+from riktigrefactor import match_syntax, syntax_trees
 from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.closed_classes import symbol_of_class
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -188,10 +188,14 @@ class _Search:
                 raise self.found(
                     file,
                     function,
-                    f"{_text(decorator)}, which decorates a function that returns it,",
+                    f"{file.text_of(decorator)}, which decorates a function that returns it,",
                 )
         self.follow_symbol(self.symbol_bound_by(file, function))
-        if any("fixture" in _text(decorator) for decorator in function.decorator_list):
+        if any(
+            "fixture" in name
+            for decorator in function.decorator_list
+            for name in syntax_trees.spelled_in(decorator)
+        ):
             for occurrence in self.bindings.occurrences:
                 if (
                     occurrence.role is OccurrenceRole.PARAMETER
@@ -268,7 +272,7 @@ class _Search:
                         raise self.found(
                             file,
                             pattern,
-                            f"{_text(pattern.cls)}, which may look at the members of the object,",
+                            f"{file.text_of(pattern.cls)}, which may look at the members of the object,",
                         )
                     for occurrence in self.bindings.module_of_file(
                         file.path
@@ -301,7 +305,7 @@ class _Search:
                 raise self.found(
                     file,
                     target,
-                    f"{_text(target.value)}, which is not from the workspace,",
+                    f"{file.text_of(target.value)}, which is not from the workspace,",
                 )
             if isinstance(target.value, ast.Name) and target.value.id == "self":
                 self.check_class_is_not_used_by_a_library(
@@ -318,7 +322,9 @@ class _Search:
         """The object is put into the container, which an expression reads."""
         if self.is_outside(file, container):
             raise self.found(
-                file, container, f"{_text(container)}, which is not from the workspace,"
+                file,
+                container,
+                f"{file.text_of(container)}, which is not from the workspace,",
             )
         while isinstance(container, (ast.Subscript, ast.Call)):
             container = (
@@ -386,7 +392,7 @@ class _Search:
                 raise self.found(
                     file,
                     call,
-                    f"{_text(call.args[-1])}, which may look at the members of the object,",
+                    f"{file.text_of(call.args[-1])}, which may look at the members of the object,",
                 )
             if origin.name in _BUILTINS_GIVING_BACK_AN_ARGUMENT_OR_ITS_ITEMS:
                 self.follow(file, call)
@@ -420,7 +426,7 @@ class _Search:
                     raise self.found(
                         file,
                         call,
-                        f"{_text(callee)}, which may not be from the workspace,",
+                        f"{file.text_of(callee)}, which may not be from the workspace,",
                     )
                 self.follow_into(*function, call, argument)
             return
@@ -428,7 +434,7 @@ class _Search:
             raise self.found(
                 file,
                 call,
-                f"a function that {_text(callee)} calls, which is not from the workspace,",
+                f"a function that {file.text_of(callee)} calls, which is not from the workspace,",
             )
 
     def is_of_another_package(self, file: SourceFile, node: ast.AST) -> bool:
@@ -445,7 +451,7 @@ class _Search:
         )
 
     def is_method_of_a_library(self, file: SourceFile, callee: ast.Attribute) -> bool:
-        if isinstance(callee.value, ast.Call) and _text(callee.value.func) == "super":
+        if isinstance(callee.value, ast.Call) and _is_super(callee.value.func):
             return self.has_outside_base(file, self.class_around(file, callee))
         return self.is_outside(file, callee.value)
 
@@ -456,12 +462,11 @@ class _Search:
         receiver = callee.value
         if method_may_look_up(callee.attr, self.names):
             return False
-        if isinstance(receiver, ast.Call) and _text(receiver.func) == "super":
+        if isinstance(receiver, ast.Call) and _is_super(receiver.func):
             return not self.is_method_of_a_library(file, callee)
         if self.is_outside(file, receiver):
-            return (
-                callee.attr in METHODS_LOGGING_AN_ARGUMENT
-                and "log" in _text(receiver).lower()
+            return callee.attr in METHODS_LOGGING_AN_ARGUMENT and any(
+                "log" in name.lower() for name in syntax_trees.spelled_in(receiver)
             )
         if self.is_compiled_pattern(file, receiver):
             return True
@@ -488,7 +493,7 @@ class _Search:
             for value in self.values_of_binding(self.context.file(b.file), b)
         ]
         return bool(values) and all(
-            isinstance(v, ast.Call) and _text(v.func) == "re.compile" for _, v in values
+            isinstance(v, ast.Call) and _is_re_compile(v.func) for _, v in values
         )
 
     def has_outside_base(
@@ -537,7 +542,7 @@ class _Search:
                     raise self.found(
                         file,
                         function,
-                        f"{_text(decorator)}, which decorates the function that gets it,",
+                        f"{file.text_of(decorator)}, which decorates the function that gets it,",
                     )
         for parameter in parameters_that_may_get(function, call, argument):
             self.follow_symbol(self.symbol_bound_by(file, parameter))
@@ -749,9 +754,17 @@ def _is_plain(node: ast.expr) -> bool:
     return isinstance(node, (ast.Constant, ast.JoinedStr, *_DISPLAY_NODES))
 
 
-def _text(node: ast.AST) -> str:
-    text = ast.unparse(node)
-    return text if len(text) <= 60 else f"{text[:57]}..."
+def _is_super(node: ast.expr) -> bool:
+    return isinstance(node, ast.Name) and node.id == "super"
+
+
+def _is_re_compile(node: ast.expr) -> bool:
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == "compile"
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "re"
+    )
 
 
 def _parts(node: ast.expr) -> list[ast.expr]:
@@ -783,10 +796,13 @@ def _defaults(function: _Function) -> dict[int, ast.expr]:
     found = {
         id(p): d for p, d in zip(reversed(positional), reversed(arguments.defaults))
     }
-    return found | {
-        id(p): d
-        for p, d in zip(arguments.kwonlyargs, arguments.kw_defaults)
-        if d is not None
+    return {
+        **found,
+        **{
+            id(p): d
+            for p, d in zip(arguments.kwonlyargs, arguments.kw_defaults)
+            if d is not None
+        },
     }
 
 

@@ -5,6 +5,8 @@ A step with several requests is one batch. After every step, the output equals s
 `RIKTIG_WRITE_EXPECTED=1` writes expected/ from the actual output; review it before keeping it.
 """
 
+from __future__ import annotations
+
 import json
 from pathlib import Path
 

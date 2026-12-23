@@ -9,7 +9,7 @@ from __future__ import annotations
 import functools
 import re
 import unicodedata
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Tuple
 
 from riktigrefactor.strict_zip import zip_strict
 
@@ -39,7 +39,7 @@ _EXCEPT_AS_NAME = re.compile(
 _MAPPING_REST = re.compile(rf"\*\*(?:\s|\\\r\n|\\\r|\\\n|#[^\r\n]*)*({IDENTIFIER})")
 _MAXIMUM_IDENTIFIER_LENGTH_TO_SCAN_BACK = 4096
 
-Span = tuple[int, int, str]
+Span = Tuple[int, int, str]
 
 
 class NameNotFoundInSource(Exception):
@@ -76,7 +76,7 @@ def words_in_text(text: str) -> frozenset[str]:
     return frozenset(words | {normalized(word) for word in words})
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def _may_be_in_a_name(character: str) -> bool:
     return ("a" + normalized(character)).isidentifier()
 

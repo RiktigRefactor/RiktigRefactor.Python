@@ -543,7 +543,7 @@ def _always_binds(statement: ast.stmt, name: str) -> bool:
     return False
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def _public_names_of_standard_module(module: str) -> frozenset[str] | None:
     top = module.partition(".")[0]
     if (

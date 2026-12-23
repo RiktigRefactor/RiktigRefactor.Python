@@ -15,7 +15,7 @@ import unicodedata
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
-from riktigrefactor import match_syntax
+from riktigrefactor import match_syntax, syntax_trees
 from riktigrefactor.class_namespaces import (
     lookup_in_a_class_that_may_not_be_plain,
     origin_of_expression,
@@ -1167,7 +1167,7 @@ class _Move:
             self._check_no_star_import_of(file, self.target_class_name)
             self._check_module_name_of_target_works(file)
             self._check_import_does_not_bind_over_a_package_global(file, first_use)
-            statement = ast.parse(
+            statement = syntax_trees.parse(
                 f"from {self.target_module_name} import {self.target_class_name}"
             ).body[0]
             existing = self._import_of_target_module_before(file, first_use)
@@ -1513,7 +1513,9 @@ class _Move:
         moved = source_map[id(self.member)]
         source_map[id(self.source_class)].body.remove(moved)
         if target_class is None:
-            expected_new = ast.parse(f"class {self.target_class_name}:\n    pass\n")
+            expected_new = syntax_trees.parse(
+                f"class {self.target_class_name}:\n    pass\n"
+            )
             expected_new.body[0].body = [moved]
             copies[self.target.path] = (expected_new, {})
         else:
@@ -1528,7 +1530,7 @@ class _Move:
         new_node_of: dict[int, ast.AST] = {}
         for path, (tree, _) in copies.items():
             new_tree = new_workspace.file(path).tree
-            if ast.dump(tree) != ast.dump(new_tree):
+            if syntax_trees.dump(tree) != syntax_trees.dump(new_tree):
                 raise self.refuse(
                     RefusalCodes.INTERNAL_VERIFICATION_FAILED,
                     f"{path} is not the expected program.",

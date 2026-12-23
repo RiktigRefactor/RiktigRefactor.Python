@@ -19,7 +19,7 @@ import re
 import symtable
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Union
+from typing import FrozenSet, Union
 
 from riktigrefactor import match_syntax
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
@@ -516,7 +516,7 @@ def owner_node_of_statement(parents: dict[int, ast.AST], statement: ast.AST) -> 
 # Definite assignment
 # --------------------------------------------------------------------------------------------------------------------
 
-State = Union[frozenset[Symbol], None]
+State = Union[FrozenSet[Symbol], None]
 """The symbols that are definitely assigned; None means the point is unreachable (everything holds vacuously)."""
 
 

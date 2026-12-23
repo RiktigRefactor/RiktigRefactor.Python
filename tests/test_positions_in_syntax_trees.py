@@ -1,9 +1,12 @@
 """The positions that the tool finds itself, where older versions of `ast` give none or wrong ones."""
 
+from __future__ import annotations
+
 import ast
 
 import pytest
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.f_string_positions import correct_positions
 from riktigrefactor.import_positions import add_positions_of_imported_names
 from riktigrefactor.protocol import RefusalError
@@ -36,6 +39,19 @@ from .eleven import twelve \\
     as thirteen, é
 from . import fourteen
 if one: from fifteen import *
+"""
+
+
+BRACKETS = """\
+(one)[ 1:two , (three), ::"]" ,]; one[(two) : (three)]; one[two, three]; é[:][
+    "é]":  # ]
+    f(three)
+]
+f(*(one or two), four = (three), ** (five), é=[six[1:2], 3], seven=lambda *, a=1: a)
+class A(B, metaclass=(C), **{"a": 1}): pass
+def g(a: (int), *b: str, c, d: ( ( int ) ) = 1, e: "x" = (2), **h: int) -> A[1:2]: pass
+f"{f(one=two[3:4])}"
+one[lambda x=lambda: 1, *y: {x: y}, 5:6]
 """
 
 
@@ -86,6 +102,63 @@ def test_imported_names_are_found():
     ]
 
 
+def test_what_older_versions_leave_out_of_brackets_is_found():
+    tree = syntax_trees.parse(BRACKETS)
+    source = TextPositions(BRACKETS)
+
+    def texts(kind: type[ast.AST]) -> list[str]:
+        nodes = [node for node in ast.walk(tree) if isinstance(node, kind)]
+        nodes.sort(key=lambda node: (node.lineno, node.col_offset))
+        return [" ".join(text_of(node, source).split()) for node in nodes]
+
+    assert texts(ast.Slice) == [
+        "1:two",
+        '::"]"',
+        "(two) : (three)",
+        ":",
+        '"é]": # ] f(three)',
+        "1:2",
+        "1:2",
+        "3:4",
+        "5:6",
+    ]
+    assert texts(ast.Tuple) == [
+        '1:two , (three), ::"]" ,',
+        "two, three",
+        "lambda x=lambda: 1, *y: {x: y}, 5:6",
+    ]
+    assert texts(ast.keyword) == [
+        "four = (three)",
+        "** (five)",
+        "é=[six[1:2], 3]",
+        "seven=lambda *, a=1: a",
+        "metaclass=(C)",
+        '**{"a": 1}',
+        "one=two[3:4]",
+    ]
+    assert texts(ast.Starred) == ["*(one or two)"]
+    assert texts(ast.arg) == [
+        "a",
+        "a: (int)",
+        "b: str",
+        "c",
+        "d: ( ( int ) )",
+        'e: "x"',
+        "h: int",
+        "x",
+        "y",
+    ]
+
+
+def test_a_changed_syntax_tree_compiles():
+    tree = syntax_trees.parse("found = [1, 2, 3][1:][0], {(4, 5): 6}[4, 5]")
+    names: dict[str, object] = {}
+
+    exec(compile(syntax_trees.compilable(tree), "main.py", "exec"), names)
+
+    assert names["found"] == (2, 6)
+
+
 def test_a_text_that_does_not_fit_the_syntax_tree_is_an_error():
     with pytest.raises(ValueError, match="Python 3.10.6 and later"):
         correct_positions(ast.parse('f"{one}"'), 'f"{two}"')
@@ -97,7 +170,7 @@ def test_a_file_whose_positions_cannot_be_established_is_refused(monkeypatch):
     def fail(tree: ast.AST, text: str) -> None:
         raise ValueError("cannot be established")
 
-    monkeypatch.setattr("riktigrefactor.workspace.POSITIONS_MAY_BE_WRONG", True)
-    monkeypatch.setattr("riktigrefactor.workspace.correct_positions", fail)
+    monkeypatch.setattr("riktigrefactor.syntax_trees.POSITIONS_MAY_BE_WRONG", True)
+    monkeypatch.setattr("riktigrefactor.syntax_trees.correct_positions", fail)
     with pytest.raises(RefusalError, match="cannot be established"):
         SourceFile("main.py", 'f"{one}"')

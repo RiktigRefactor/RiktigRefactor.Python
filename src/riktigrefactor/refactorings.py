@@ -4,6 +4,8 @@ The command line, batch mode, the tests, and RiktigRefactor.FuzzTesting read thi
 its module's `DESCRIPTOR` and an entry here.
 """
 
+from __future__ import annotations
+
 from riktigrefactor import (
     convert_to_instance_method,
     extract_constant,

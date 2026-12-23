@@ -2,7 +2,8 @@
 
 import sys
 
-_NAMES_IN_PYTHON_3_9 = """
+_NAMES_BEFORE_PYTHON_3_10 = """
+    _dummy_thread _dummy_threading dummy_threading
     __future__ _abc _aix_support _ast _asyncio _bisect _blake2 _bootlocale _bootsubprocess _bz2 _codecs _codecs_cn
     _codecs_hk _codecs_iso2022 _codecs_jp _codecs_kr _codecs_tw _collections _collections_abc _compat_pickle
     _compression _contextvars _crypt _csv _ctypes _curses _curses_panel _datetime _dbm _decimal _elementtree
@@ -28,10 +29,10 @@ _NAMES_IN_PYTHON_3_9 = """
     turtle turtledemo types typing unicodedata unittest urllib uu uuid venv warnings wave weakref webbrowser
     winreg winsound wsgiref xdrlib xml xmlrpc zipapp zipfile zipimport zlib zoneinfo
 """
-"""On all platforms: those of Python 3.10, which removed five."""
+"""On all platforms: those of Python 3.10, and what it and 3.9 removed."""
 
 STANDARD_LIBRARY_MODULES = frozenset(
     sys.stdlib_module_names
     if sys.version_info >= (3, 10)
-    else _NAMES_IN_PYTHON_3_9.split()
+    else _NAMES_BEFORE_PYTHON_3_10.split()
 )

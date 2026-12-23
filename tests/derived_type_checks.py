@@ -104,10 +104,8 @@ def names_checked_by(kind: type) -> set[str]:
 
 def main() -> None:
     warnings.simplefilter("ignore")
-    with (
-        contextlib.redirect_stdout(io.StringIO()),
-        contextlib.redirect_stderr(io.StringIO()),
-    ):
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
         classes = {
             (name, value)
             for module in modules()

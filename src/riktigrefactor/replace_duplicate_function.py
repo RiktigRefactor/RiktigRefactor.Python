@@ -4,9 +4,12 @@ The specification's refactorings/replace-duplicate-method.md, narrowed to module
 docs/replace-duplicate-function.md.
 """
 
+from __future__ import annotations
+
 import ast
 import copy
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_dynamic_access,
@@ -178,7 +181,7 @@ def _comparable_dump(function) -> str:
 
     anonymous = ForgetOwnName().visit(copy.deepcopy(function))
     anonymous.name = _ITSELF
-    return ast.dump(anonymous)
+    return syntax_trees.dump(anonymous)
 
 
 def _check_equivalent(file: SourceFile, kept, duplicate) -> None:
@@ -409,7 +412,9 @@ def _verify_result(
 
     expected = copy.deepcopy(old_file.tree)
     del expected.body[old_file.tree.body.index(duplicate)]
-    if ast.dump(Retarget().visit(expected)) != ast.dump(new_workspace.file(path).tree):
+    if syntax_trees.dump(Retarget().visit(expected)) != syntax_trees.dump(
+        new_workspace.file(path).tree
+    ):
         raise RefusalError(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             "More than the calls and the duplicate changed.",

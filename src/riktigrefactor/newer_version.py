@@ -8,8 +8,8 @@ from __future__ import annotations
 import json
 import re
 import urllib.request
-from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Callable, Mapping
 
 PACKAGE_NAME = "riktig-py"
 DEFAULT_REGISTRY = "https://registry.npmjs.org/"

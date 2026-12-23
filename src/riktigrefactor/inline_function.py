@@ -16,6 +16,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.protocol import (
     InlineFunctionRequest,
@@ -1758,10 +1759,14 @@ def _statements_ending_with(
 def _head_dump(statement: ast.stmt) -> str:
     """The parts of a statement that inlining writes; the bodies of if and for statements are checked elsewhere."""
     if isinstance(statement, ast.If):
-        return "If " + ast.dump(statement.test)
+        return "If " + syntax_trees.dump(statement.test)
     if isinstance(statement, ast.For):
-        return "For " + ast.dump(statement.target) + ast.dump(statement.iter)
-    return ast.dump(statement)
+        return (
+            "For "
+            + syntax_trees.dump(statement.target)
+            + syntax_trees.dump(statement.iter)
+        )
+    return syntax_trees.dump(statement)
 
 
 def _add_inline_function_options(command: argparse.ArgumentParser) -> None:

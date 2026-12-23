@@ -312,7 +312,7 @@ def test_the_language_and_builtins_look_up_only_the_names_in_the_table() -> None
 @pytest.mark.parametrize(
     "decorate_and_call",
     [
-        lambda make: functools.cache(make)(),
+        lambda make: functools.lru_cache(maxsize=None)(make)(),
         lambda make: functools.lru_cache(maxsize=2)(make)(),
         lambda make: functools.wraps(make)(lambda: make())(),
         lambda make: functools.singledispatch(lambda argument: make())(1),
@@ -433,7 +433,7 @@ def _with_member(member: object) -> typing.Any:
     sorted(names_looked_up.BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES),
 )
 def test_base_classes_look_up_nothing_on_what_a_subclass_keeps(path: str) -> None:
-    base = getattr(unittest, path.removeprefix("unittest."))
+    base = getattr(unittest, path.rpartition(".")[2])
     looked_up: set[str] = set()
     for name in [
         "order",

@@ -114,7 +114,7 @@ def _protocol_calling_with_keywords(
             ):
                 if _creates_a_class_with_keywords(context, file, node):
                     return (
-                        f"{_text(node)} creates a class with keywords, which go to {method}",
+                        f"{file.text_of(node)} creates a class with keywords, which go to {method}",
                         file.location_of_node(node),
                     )
             if method == "__new__":
@@ -196,7 +196,7 @@ def _base_from_outside_with(
         if classes is None or any(
             name in vars(kind) for c in classes for kind in c.__mro__
         ):
-            return _text(base)
+            return file.text_of(base)
     return None
 
 
@@ -247,7 +247,7 @@ class _Search:
                 decorator,
             ):
                 self.found = (
-                    f"{_text(decorator)}, which decorates it",
+                    f"{file.text_of(decorator)}, which decorates it",
                     file.location_of_node(decorator),
                 )
 
@@ -323,7 +323,7 @@ class _Search:
         elif isinstance(target, (ast.Attribute, ast.Subscript)):
             if self.is_from_outside(file, target.value):
                 self.found = (
-                    f"{_text(target.value)}, which is not from the workspace, gets it",
+                    f"{file.text_of(target.value)}, which is not from the workspace, gets it",
                     file.location_of_node(target),
                 )
             elif isinstance(target, ast.Attribute):
@@ -339,7 +339,7 @@ class _Search:
             return
         if self.is_outside_callee(file, call.func, call):
             self.found = (
-                f"{_text(call.func)}, which is not from the workspace, gets it",
+                f"{file.text_of(call.func)}, which is not from the workspace, gets it",
                 file.location_of_node(call),
             )
             return
@@ -388,7 +388,7 @@ class _Search:
                 self.follow_symbol(occurrence.symbol)
         else:
             self.found = (
-                f"{_text(container)}, which is not followed, gets it",
+                f"{file.text_of(container)}, which is not followed, gets it",
                 file.location_of_node(container),
             )
 
@@ -455,8 +455,3 @@ class _Search:
                 or origin.module not in self.bindings.modules
             )
         )
-
-
-def _text(node: ast.AST) -> str:
-    text = ast.unparse(node)
-    return text if len(text) <= 60 else f"{text[:57]}..."

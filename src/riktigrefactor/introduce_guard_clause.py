@@ -11,6 +11,7 @@ import io
 import re
 import tokenize
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.protocol import (
     IntroduceGuardClauseRequest,
     RefusalCodes,
@@ -77,8 +78,10 @@ def introduce_guard_clause(
         )
     start = file.line_start_offset(rewrite.first_line)
     end = rewrite.start_of_line(statement.end_lineno + 1)
-    if not file.text[start:end].endswith(("\n", "\r")):
-        new_text = new_text.removesuffix(rewrite.newline)
+    if not file.text[start:end].endswith(("\n", "\r")) and new_text.endswith(
+        rewrite.newline
+    ):
+        new_text = new_text[: -len(rewrite.newline)]
     edit = workspace.edit(file.path, start, end, new_text)
     new_workspace = verify_edits(workspace, (edit,), edited_regions_are_rewritten=True)
     _verify_syntax_tree(file, new_workspace.file(file.path), statement, replacements)
@@ -384,7 +387,7 @@ def _verify_syntax_tree(
             return self.generic_visit(node)
 
     expected = Restructure().visit(copy.deepcopy(old.tree))
-    if ast.dump(expected) != ast.dump(new.tree):
+    if syntax_trees.dump(expected) != syntax_trees.dump(new.tree):
         raise RefusalError(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             "The restructured statements are not as intended.",

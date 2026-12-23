@@ -7,8 +7,7 @@ conditional expression around either.
 """
 
 import ast
-from collections.abc import Callable
-from typing import Union
+from typing import Callable, Union
 
 from riktigrefactor import match_syntax
 

@@ -16,6 +16,7 @@ from enum import Enum
 from types import ModuleType
 from typing import Union
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_dynamic_access,
@@ -411,7 +412,7 @@ def _runs_only_code_that_cannot_reach(call: ast.Call, name: str) -> bool:
     ):
         return False
     try:
-        tree = ast.parse(code.value)
+        tree = syntax_trees.parse(code.value)
     except (SyntaxError, ValueError):
         return True
     spelling = re.compile(rf"\b{re.escape(name)}\b")
@@ -777,7 +778,7 @@ def _verify_only_the_alias_is_gone(
         block.remove(copy_of[id(found.statement)])
     else:
         copy_of[id(found.statement)].names.remove(copy_of[id(found.alias)])
-    if ast.dump(expected) != ast.dump(new.tree):
+    if syntax_trees.dump(expected) != syntax_trees.dump(new.tree):
         raise RefusalError(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED, "More than the import changed."
         )

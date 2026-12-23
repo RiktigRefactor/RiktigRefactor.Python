@@ -14,6 +14,7 @@ import importlib.util
 import io
 import os
 import random
+import re
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -63,8 +64,8 @@ class ModulesOfTheProgram(importlib.abc.MetaPathFinder, importlib.abc.Loader):
     def __init__(self, texts: dict[str, str]) -> None:
         self.texts = {}
         for path, text in texts.items():
-            name = path.removesuffix(".py").replace("/", ".")
-            self.texts[name.removesuffix(".__init__")] = (
+            name = path[: -len(".py")].replace("/", ".")
+            self.texts[re.sub(r"\.__init__$", "", name)] = (
                 text,
                 name.endswith(".__init__"),
             )
@@ -144,11 +145,9 @@ def run_in_process(texts: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> st
     finder = ModulesOfTheProgram(texts)
     output = io.StringIO()
     main = ModuleType("__main__")
-    with (
-        monkeypatch.context() as patch,
-        contextlib.redirect_stdout(output),
-        loops_end(),
-    ):
+    with monkeypatch.context() as patch, contextlib.redirect_stdout(
+        output
+    ), loops_end():
         patch.setitem(sys.modules, "__main__", main)
         patch.setattr(sys, "meta_path", [finder, *sys.meta_path])
         try:

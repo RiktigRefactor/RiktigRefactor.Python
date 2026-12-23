@@ -1,6 +1,7 @@
 """Move static member accepts only members and classes that its allow-list has a reason for, and checks its own result."""
 
 import ast
+import re
 import sys
 
 import pytest
@@ -53,7 +54,7 @@ def move(files, target="Target"):
         files = {"main.py": files}
     texts = {}
     for path, text in files.items():
-        texts[path], selection = strip_markers(text.removeprefix("\n"))
+        texts[path], selection = strip_markers(re.sub(r"\A\n", "", text))
         if selection is not None:
             request = MoveStaticMemberRequest(path, selection.start, target)
     return move_static_member(request, Workspace.from_texts("/project", texts))

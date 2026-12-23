@@ -16,6 +16,7 @@ import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.closed_classes import (
     class_whose_self_is,
     symbol_of_class,
@@ -355,13 +356,13 @@ class _Grouping:
                     raise not_groupable(
                         f"The annotation of {parameter.arg} uses a name of the class body, or a private name that is mangled there."
                     )
-                text = ast.unparse(parameter.annotation)
                 has_effects = any(
                     isinstance(n, (ast.Call, ast.NamedExpr, ast.Await))
                     for n in ast.walk(parameter.annotation)
                 )
-                if has_effects or _ANNOTATIONS_THAT_DATACLASS_TREATS_SPECIALLY.search(
-                    text
+                if has_effects or any(
+                    _ANNOTATIONS_THAT_DATACLASS_TREATS_SPECIALLY.search(text)
+                    for text in syntax_trees.spelled_in(parameter.annotation)
                 ):
                     raise not_groupable(
                         f"The annotation of {parameter.arg} would behave differently on a field."
@@ -908,9 +909,9 @@ class _Grouping:
             ) from error
         edited_paths = {edit.file for edit in edits}
         for path in edited_paths:
-            if ast.dump(self._expected_tree(self.workspace.file(path))) != ast.dump(
-                new_workspace.file(path).tree
-            ):
+            if syntax_trees.dump(
+                self._expected_tree(self.workspace.file(path))
+            ) != syntax_trees.dump(new_workspace.file(path).tree):
                 raise self.refuse(
                     ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
                     f"The text of {path} cannot be rewritten, perhaps because of parentheses around an argument.",
@@ -1025,7 +1026,7 @@ class _Grouping:
             for i, default in enumerate(defaults)
             if first_with_default + i not in grouped_defaults
         ]
-        new_class = ast.parse(self._class_text().replace("\r\n", "\n")).body
+        new_class = syntax_trees.parse(self._class_text().replace("\r\n", "\n")).body
         expected.body[index:index] = new_class
         if self.dataclass_import_needed:
             imports = [
@@ -1034,7 +1035,9 @@ class _Grouping:
                 if isinstance(s, (ast.Import, ast.ImportFrom))
             ]
             at = imports[-1] + 1 if imports else index
-            expected.body[at:at] = ast.parse("from dataclasses import dataclass").body
+            expected.body[at:at] = syntax_trees.parse(
+                "from dataclasses import dataclass"
+            ).body
         return expected
 
 

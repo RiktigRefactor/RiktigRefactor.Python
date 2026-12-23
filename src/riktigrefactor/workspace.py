@@ -18,14 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from riktigrefactor.f_string_positions import (
-    POSITIONS_MAY_BE_WRONG,
-    correct_positions,
-)
-from riktigrefactor.import_positions import (
-    IMPORTED_NAMES_HAVE_NO_POSITIONS,
-    add_positions_of_imported_names,
-)
+from riktigrefactor import syntax_trees
 from riktigrefactor.names_in_build_files import BuildFile, build_files_in
 from riktigrefactor.protocol import (
     Location,
@@ -96,14 +89,9 @@ class SourceFile:
 
     def _parse(self) -> ast.Module:
         try:
-            tree = ast.parse(self.text, filename=self.path, type_comments=False)
-            if POSITIONS_MAY_BE_WRONG:
-                correct_positions(tree, self.text)
-            if IMPORTED_NAMES_HAVE_NO_POSITIONS:
-                add_positions_of_imported_names(tree, self.text)
+            return syntax_trees.parse(self.text, filename=self.path)
         except (SyntaxError, ValueError) as error:
             raise self._not_parseable("does not parse", error) from error
-        return tree
 
     def check_compiles(self) -> None:
         """The parser takes some programs that only the compiler refuses, such as a type parameter without a default
@@ -112,7 +100,12 @@ class SourceFile:
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                compile(self.tree, self.path, "exec", dont_inherit=True)
+                compile(
+                    syntax_trees.compilable(self.tree),
+                    self.path,
+                    "exec",
+                    dont_inherit=True,
+                )
         except (SyntaxError, ValueError, RecursionError) as error:
             raise self._not_parseable("does not compile", error) from error
 
@@ -198,6 +191,12 @@ class SourceFile:
 
     def end_offset(self, node: Any) -> int:
         return self.offset_of_ast_position(node.end_lineno, node.end_col_offset)
+
+    def text_of(self, node: Any) -> str:
+        """For messages: the source text on one line, shortened when it is long."""
+        text = self.text[self.start_offset(node) : self.end_offset(node)]
+        text = " ".join(text.split())
+        return text if len(text) <= 60 else f"{text[:57]}..."
 
     def location_of_offsets(self, start_offset: int, end_offset: int) -> Location:
         return Location(

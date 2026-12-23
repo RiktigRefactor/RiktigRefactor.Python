@@ -12,7 +12,7 @@ import io
 import tokenize
 from dataclasses import dataclass, replace
 
-from riktigrefactor import match_syntax
+from riktigrefactor import match_syntax, syntax_trees
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.local_variables import DYNAMIC_ACCESS_POSSIBLE
@@ -555,7 +555,7 @@ def _additional_occurrences(
         )
         occurrence = _locate_expression(request, workspace)
         node = occurrence.expression
-        if ast.dump(node) != ast.dump(selection.expression):
+        if syntax_trees.dump(node) != syntax_trees.dump(selection.expression):
             raise _refuse(
                 ExtractVariableCodes.OCCURRENCE_NOT_EQUAL,
                 "The additional occurrence is not written the same as the selection.",

@@ -22,6 +22,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -94,6 +95,7 @@ from riktigrefactor.semantics import (
     WorkspaceBindings,
     analyze_workspace,
 )
+from riktigrefactor.soft_keywords import SOFT_KEYWORDS
 from riktigrefactor.source_files import without_suffix
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.verification import verify_edits
@@ -282,12 +284,12 @@ def verify_rename_plan(workspace: Workspace, plan: RenamePlan) -> None:
                 RenameRefusalCodes.BINDING_WOULD_CHANGE,
                 f"After the rename, a name would refer to something else: {error.message}",
             ) from error
-        if "does not compile" in error.message and new_name not in keyword.softkwlist:
+        if "does not compile" in error.message and new_name not in SOFT_KEYWORDS:
             raise _refuse(
                 RenameRefusalCodes.BINDING_WOULD_CHANGE,
                 f"The renamed program would not compile, because the new name collides with another name: {error.message}",
             ) from error
-        if new_name in keyword.softkwlist and (
+        if new_name in SOFT_KEYWORDS and (
             "parse" in error.message or "compile" in error.message
         ):
             raise _refuse(
@@ -1586,7 +1588,7 @@ def names_in_expression(text: str) -> set[str]:
     if not re.search(r"[^\W\d]", text) or len(text) > 2000:
         return set()
     try:
-        tree = ast.parse(text.strip(), mode="eval")
+        tree = syntax_trees.parse(text.strip(), mode="eval")
     except (SyntaxError, ValueError):
         return set()
     return {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
