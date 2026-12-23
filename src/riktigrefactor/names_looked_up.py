@@ -174,6 +174,7 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "os.path.splitdrive": "find replace upper",
     "os.path.splitext": "endswith rfind startswith",
     "os.path.splitroot": "find replace upper",
+    "os.path.splitunc": "append closed endswith find get get_source lower lstrip mode read1 readable readlines replace seekable split st_mtime st_size startswith strip writable",
     "pathlib": "",
     "pprint": "",
     "pprint.PrettyPrinter": "append",
