@@ -12,7 +12,9 @@ import sys
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Tuple
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 
 PYTHON_SUFFIXES = (".py", ".pyw")
@@ -35,7 +37,7 @@ _DIRECTORIES_NEVER_READ = {
 _DIRECTORIES_READ_WHEN_CONNECTED = {"build", "dist", "node_modules"}
 _FUNCTIONS_IMPORTING_BY_NAME = {"import_module", "__import__"}
 
-Parts = tuple[str, ...]
+Parts = Tuple[str, ...]
 
 
 def without_suffix(path: str) -> str:
@@ -129,10 +131,10 @@ def directory_links(root: Path) -> list[tuple[str, str]]:
                 continue
             link = entry.relative_to(root).as_posix()
             target = entry.resolve()
-            if target.is_relative_to(root):
+            if root in (target, *target.parents):
                 relative = target.relative_to(root).as_posix()
                 links.append((link, "" if relative == "." else relative))
-            elif root.is_relative_to(target):
+            elif target in root.parents:
                 links.append((f"{link}/{root.relative_to(target).as_posix()}", ""))
     return sorted(links)
 
@@ -307,7 +309,7 @@ def text_if_python_script(path: Path, modules: set[str]) -> str | None:
     if "import" not in text:
         return None
     try:
-        imports = imports_of(path.name, ast.parse(text))
+        imports = imports_of(path.name, syntax_trees.parse(text))
     except (SyntaxError, ValueError, RecursionError):
         return None
     return None if modules.isdisjoint(imports.absolute) else text

@@ -10,6 +10,7 @@ import builtins
 import io
 import re
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.module_import_effects import names_of_submodules
 from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
@@ -342,7 +343,7 @@ def _verify_moved_function(
         for node in new_workspace.file(path).tree.body
         if isinstance(node, _FUNCTION_NODES) and node.name == function.name
     ]
-    if len(moved) != 1 or ast.dump(moved[0]) != ast.dump(function):
+    if len(moved) != 1 or syntax_trees.dump(moved[0]) != syntax_trees.dump(function):
         raise _refuse(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The moved function changed."
         )

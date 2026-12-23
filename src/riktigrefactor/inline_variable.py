@@ -3,6 +3,8 @@
 See docs/inline-variable.md.
 """
 
+from __future__ import annotations
+
 import ast
 
 from riktigrefactor.constant_folding import would_be_inside_an_expression_python_folds

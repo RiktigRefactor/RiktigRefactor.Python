@@ -5,6 +5,8 @@ here. What it accepts, Extract Method either refuses, for the reason listed here
 its own assertions.
 """
 
+from __future__ import annotations
+
 import json
 from pathlib import Path
 

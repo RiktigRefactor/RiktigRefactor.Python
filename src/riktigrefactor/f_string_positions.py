@@ -5,6 +5,8 @@ found in the source text, as CPython finds it, and parsed by itself; its syntax 
 be the same as the one in the f-string: what differs raises an error.
 """
 
+from __future__ import annotations
+
 import ast
 import re
 import sys
@@ -25,7 +27,7 @@ class _Field:
     start: int
     """Of the expression, after the brace."""
     end: int
-    fields_of_format_spec: list["_Field"]
+    fields_of_format_spec: list[_Field]
 
 
 def correct_positions(tree: ast.AST, text: str) -> None:
@@ -73,7 +75,7 @@ def _copy_positions(
     first_line = source.line_of(start)
     column_of_brace = source.utf8_column_of(first_line, start) - 1
     for new, old in zip(ast.walk(expression), ast.walk(node)):
-        if not isinstance(new, (ast.expr, ast.keyword, ast.arg)):
+        if not hasattr(new, "lineno"):
             continue
         old.lineno = new.lineno + first_line - 1
         old.end_lineno = new.end_lineno + first_line - 1

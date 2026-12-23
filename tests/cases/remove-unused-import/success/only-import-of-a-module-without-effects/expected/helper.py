@@ -11,7 +11,7 @@ NAMES = ("double", "triple")
 
 
 class Point:
-    origin: tuple[int, int] = (0, 0)
+    origin: tuple = (0, 0)
 
     def moved(self, by: int = 0) -> "Point":
         return self

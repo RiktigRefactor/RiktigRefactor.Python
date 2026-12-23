@@ -23,6 +23,8 @@ import types
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+from unparsing import unparse
+
 from riktigrefactor import match_syntax
 
 ANY_NAME = "*"
@@ -166,7 +168,7 @@ class _Module:
                 self.bound[owner].add(child.id)
             self._read(child, inner_owner, inner_holder)
 
-    @functools.cache
+    @functools.lru_cache(maxsize=None)
     def used_as_values(self) -> list[ast.expr]:
         """Functions that the module stores, such as `dispatch[int] = _copy_immutable`, or puts in a display."""
         stored: list[ast.expr] = []
@@ -214,13 +216,13 @@ class _Module:
                 self.imports[alias.asname or alias.name] = (base, alias.name)
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def _is_package(name: str) -> bool:
     spec = importlib.util.find_spec(name)
     return spec is not None and spec.submodule_search_locations is not None
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def module_named(name: str) -> _Module | None:
     """The module read from its source; None when it is written in C or does not exist here."""
     try:
@@ -480,7 +482,7 @@ class Flow:
         ]
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def _exists(path: str) -> bool:
     try:
         return importlib.util.find_spec(path) is not None
@@ -488,7 +490,7 @@ def _exists(path: str) -> bool:
         return False
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def _has(module_name: str, name: str) -> bool:
     try:
         return hasattr(importlib.import_module(module_name), name)
@@ -525,7 +527,7 @@ class _Body:
         return _Place(self, node)
 
     def text_of(self, node: ast.AST) -> str:
-        return f"{self.module.name}.{getattr(self.function, 'name', '<lambda>')}:{getattr(node, 'lineno', 0)} {ast.unparse(node)[:80]}"
+        return f"{self.module.name}.{getattr(self.function, 'name', '<lambda>')}:{getattr(node, 'lineno', 0)} {unparse(node)[:80]}"
 
     # ---- statements ----
 
@@ -629,9 +631,7 @@ class _Body:
         if isinstance(node, ast.Tuple):
             return all(self.is_type_without_a_hook(element) for element in node.elts)
         try:
-            kind = eval(
-                ast.unparse(node), vars(importlib.import_module(self.module.name))
-            )
+            kind = eval(unparse(node), vars(importlib.import_module(self.module.name)))
         except Exception:
             return False
         kinds = kind if isinstance(kind, tuple) else (kind,)
@@ -857,7 +857,7 @@ class _Body:
             return result or bool(given)
         self.value(function)
         if given:
-            self.call_of_unknown(call, ast.unparse(function))
+            self.call_of_unknown(call, unparse(function))
         return bool(given)
 
     def functions(self, node: ast.expr) -> list[tuple[_Module, ast.AST]]:
@@ -954,7 +954,7 @@ class _Body:
         flow = self.flow
         if not given:
             return False
-        name = path.removeprefix("builtins.")
+        name = path.rpartition("builtins.")[2]
         if path.startswith("builtins."):
             if (
                 name in ("getattr", "hasattr", "setattr", "delattr")
@@ -1168,10 +1168,8 @@ def _argument_lists(
 
 @contextlib.contextmanager
 def _no_output() -> Iterator[None]:
-    with (
-        contextlib.redirect_stdout(io.StringIO()),
-        contextlib.redirect_stderr(io.StringIO()),
-    ):
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
         yield
 
 
@@ -1228,7 +1226,7 @@ _NEVER_RUN = {
 }  # fmt: skip
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def looked_up_when_run(path: str) -> frozenset[str]:
     if path in _NEVER_RUN:
         return frozenset({ANY_NAME})
@@ -1253,7 +1251,7 @@ _TYPES_LIKE_BUILTIN_ONES = (
 )  # fmt: skip
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def looked_up_by_methods_of(
     types_made: tuple[Callable[[], object], ...],
 ) -> dict[str, set[str]]:

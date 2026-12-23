@@ -13,7 +13,7 @@ import keyword
 import re
 import unicodedata
 
-from riktigrefactor import match_syntax
+from riktigrefactor import match_syntax, syntax_trees
 from riktigrefactor.closed_classes import (
     METHODS_RECEIVING_THE_CLASS,
     class_whose_self_is,
@@ -558,7 +558,7 @@ def _verify_new_tree(
             ctx=ast.Load(),
         )
         copied_call.args = [receiver, *copied_call.args]
-    if ast.dump(expected) != ast.dump(new_file.tree):
+    if syntax_trees.dump(expected) != syntax_trees.dump(new_file.tree):
         raise _refuse(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             "The changed program is not the expected one.",

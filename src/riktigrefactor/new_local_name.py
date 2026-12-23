@@ -1,5 +1,7 @@
 """Checks of the name of a new local variable that a refactoring adds to a function."""
 
+from __future__ import annotations
+
 import ast
 import keyword
 import unicodedata

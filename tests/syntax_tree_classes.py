@@ -1,5 +1,7 @@
 """The classes that syntax trees of the running Python are made of."""
 
+from __future__ import annotations
+
 import ast
 
 MATCH_NODES = {

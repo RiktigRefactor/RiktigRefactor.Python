@@ -1,5 +1,7 @@
 """docs/hazards.md and docs/extract-method.md answer every hazard for every refactoring that is not experimental, with test cases that exist."""
 
+from __future__ import annotations
+
 import re
 from pathlib import Path
 
@@ -56,9 +58,7 @@ def problems_in_answer(refactoring: str, cell: str) -> list[str]:
     if answer is None:
         return ["no answer"]
     links = LINK.findall(cell)
-    cases = [
-        link.removeprefix("../") for link in links if link.startswith("../tests/cases/")
-    ]
+    cases = [link[len("../") :] for link in links if link.startswith("../tests/cases/")]
     problems = [
         f"{case} does not exist"
         for case in cases

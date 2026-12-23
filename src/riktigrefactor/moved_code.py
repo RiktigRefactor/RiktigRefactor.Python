@@ -6,8 +6,11 @@ the mapping that the refactoring intends (such as local -> parameter), and every
 that the refactoring says it generated. A failure is a bug in the refactoring (`internal-verification-failed`).
 """
 
+from __future__ import annotations
+
 import ast
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Iterator, Sequence
+from typing import Callable
 
 from riktigrefactor.protocol import RefusalCodes, RefusalError
 from riktigrefactor.semantics import (

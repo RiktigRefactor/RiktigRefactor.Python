@@ -155,7 +155,7 @@ def find_dynamic_access(
             context, global_modules, names
         ):
             file = context.file(occurrence.file)
-            description = f"{ast.unparse(occurrence.node)} in {file.path}, which may or may not be a name of the module,"
+            description = f"{file.text_of(occurrence.node)} in {file.path}, which may or may not be a name of the module,"
             location = file.location_of_offsets(
                 occurrence.start_offset, occurrence.end_offset
             )

@@ -10,7 +10,7 @@ import io
 import re
 from dataclasses import dataclass
 
-from riktigrefactor import match_syntax
+from riktigrefactor import match_syntax, syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_set_from_outside import why_name_may_not_be_the_builtin
 from riktigrefactor.protocol import (
@@ -516,11 +516,13 @@ def _verify_unrolled_statements(
     position = next(i for i, item in enumerate(old_block) if item is loop)
     expected = list(old_block[:position])
     for value_text in value_texts:
-        expected.append(ast.parse(f"{target_text} = {value_text}").body[0])
+        expected.append(syntax_trees.parse(f"{target_text} = {value_text}").body[0])
         expected.extend(loop.body)
     expected.extend(loop.orelse)
     expected.extend(old_block[position + 1 :])
-    if [ast.dump(s) for s in new_block] != [ast.dump(s) for s in expected]:
+    if [syntax_trees.dump(s) for s in new_block] != [
+        syntax_trees.dump(s) for s in expected
+    ]:
         raise failed("the statements that replace it are not the body once per value.")
 
 

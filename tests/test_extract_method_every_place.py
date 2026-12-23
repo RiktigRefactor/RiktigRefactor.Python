@@ -7,6 +7,8 @@ up to three statements of one block there, tried in an order that a fixed seed c
 `RIKTIG_EVERY_PLACE_RUNS` (default 10) accepted places run per case.
 """
 
+from __future__ import annotations
+
 import ast
 import json
 import os

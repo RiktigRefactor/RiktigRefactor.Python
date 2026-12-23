@@ -5,10 +5,14 @@ fails (or does not compile). Each function returns the new text of every file it
 relative to the workspace root, or raises `NotImplementedError` until its agent fills it in.
 """
 
+from __future__ import annotations
+
 import ast
 import io
 import re
 import tokenize
+
+from unparsing import unparse
 
 from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
@@ -185,7 +189,7 @@ def naive_extract_method(
     else:
         prefix = text[text.rfind("\n", 0, selection.start) + 1 : selection.start]
         body = "\n".join(
-            "    " + line.removeprefix(prefix)
+            "    " + (line[len(prefix) :] if line.startswith(prefix) else line)
             for line in (prefix + selected).split("\n")
         )
     definition = f"\n\ndef {request.new_name}({arguments}):\n{body}\n"
@@ -934,8 +938,9 @@ def naive_extract_object_from_arguments(
         def visit_Call(self, node):
             self.generic_visit(node)
             if isinstance(node.func, ast.Name) and node.func.id == function.name:
-                passed = dict(zip(names, node.args)) | {
-                    k.arg: k.value for k in node.keywords
+                passed = {
+                    **dict(zip(names, node.args)),
+                    **{k.arg: k.value for k in node.keywords},
                 }
                 built = ast.Call(
                     ast.Name(request.type_name),
@@ -954,7 +959,7 @@ def naive_extract_object_from_arguments(
 
     function.body = [Rewrite().visit(statement) for statement in function.body]
     tree = Rewrite().visit(tree)
-    function.args.args[first : first + count] = [ast.arg("grouped")]
+    function.args.args[first : first + count] = [ast.arg("grouped", None)]
     fields = "".join(f"    {name}: object\n" for name in request.parameters)
     declaration = f"from dataclasses import dataclass\n@dataclass\nclass {request.type_name}:\n{fields}"
-    return {file.path: declaration + ast.unparse(tree)}
+    return {file.path: declaration + unparse(tree)}

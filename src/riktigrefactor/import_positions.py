@@ -1,5 +1,7 @@
 """Gives the names in import statements the positions that `ast` leaves out before Python 3.10."""
 
+from __future__ import annotations
+
 import ast
 import re
 import sys

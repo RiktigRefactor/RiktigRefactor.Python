@@ -1,5 +1,7 @@
 """Where statements are in source text, for refactorings that move or remove them."""
 
+from __future__ import annotations
+
 import ast
 import io
 import re

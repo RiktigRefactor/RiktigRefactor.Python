@@ -7,6 +7,8 @@ the module's own `__getattr__` and `__dir__` with names or for listings (PEP 562
 them shows. The other attributes of a module, of `types.ModuleType` and of `object` are plain.
 """
 
+from __future__ import annotations
+
 import functools
 import types
 
@@ -79,7 +81,7 @@ def _functions_python_calls_on_a_module() -> set[str]:
     return called
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def attributes_reaching_the_namespace() -> frozenset[str]:
     names = (
         set(dir(_fresh_module()))
@@ -92,7 +94,7 @@ def attributes_reaching_the_namespace() -> frozenset[str]:
     )
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def plain_attributes() -> frozenset[str]:
     names = (
         set(dir(_fresh_module()))

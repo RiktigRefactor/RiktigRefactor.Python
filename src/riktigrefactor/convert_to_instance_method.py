@@ -17,7 +17,7 @@ import tokenize
 import unicodedata
 from collections.abc import Iterator
 
-from riktigrefactor import match_syntax
+from riktigrefactor import match_syntax, syntax_trees
 from riktigrefactor.closed_classes import (
     class_whose_self_is,
     symbol_of_class,
@@ -650,7 +650,7 @@ def _verify_new_tree(
             value=copied_call.args[0], attr=function.name, ctx=ast.Load()
         )
         copied_call.args = copied_call.args[1:]
-    if ast.dump(expected) != ast.dump(new_file.tree):
+    if syntax_trees.dump(expected) != syntax_trees.dump(new_file.tree):
         raise _refuse(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             "The converted program is not the expected one.",

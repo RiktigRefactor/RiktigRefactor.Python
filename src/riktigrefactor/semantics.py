@@ -1309,7 +1309,7 @@ class _WorkspaceAnalyzer:
             return frozenset()
         prefix = f"{file.module_name}."
         below = (
-            name.removeprefix(prefix)
+            name[len(prefix) :]
             for name in self.known_module_names
             if name.startswith(prefix)
         )

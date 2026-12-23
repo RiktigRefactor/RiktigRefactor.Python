@@ -9,7 +9,6 @@ import sys
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from importlib import resources
 from pathlib import Path
 
 from riktigrefactor import doctor, git_commit, markers, newer_version, report_issue
@@ -416,18 +415,10 @@ def _main(arguments: argparse.Namespace) -> int:
         sys.stdout.write(doctor.render(report, arguments.json))
         return doctor.exit_code_for(report)
     if arguments.command == "skill":
-        sys.stdout.write(
-            resources.files("riktigrefactor")
-            .joinpath("SKILL.md")
-            .read_text(encoding="utf-8")
-        )
+        sys.stdout.write(_packaged_skill())
         return EXIT_SUCCESS
     if arguments.command == "install":
-        skill = (
-            resources.files("riktigrefactor")
-            .joinpath("SKILL.md")
-            .read_text(encoding="utf-8")
-        )
+        skill = _packaged_skill()
         sys.stdout.write(install_instructions_from(skill))
         return EXIT_SUCCESS
     try:
@@ -509,6 +500,10 @@ def _report_refusal(result: Refused, as_json: bool) -> None:
         print(json.dumps(to_json(result), indent=2, ensure_ascii=False))
     else:
         print(_describe_refusal(result), file=sys.stderr)
+
+
+def _packaged_skill() -> str:
+    return Path(__file__).with_name("SKILL.md").read_text(encoding="utf-8")
 
 
 if __name__ == "__main__":

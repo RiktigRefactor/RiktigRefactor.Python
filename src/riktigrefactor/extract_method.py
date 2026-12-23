@@ -14,6 +14,7 @@ import keyword
 import re
 import unicodedata
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
     find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
@@ -158,7 +159,7 @@ def _names_spelled_in_code(text: str) -> set[str]:
     if not re.search(r"[^\W\d]", text) or len(text) > 2000:
         return set()
     try:
-        tree = ast.parse(text.strip(), mode="eval")
+        tree = syntax_trees.parse(text.strip(), mode="eval")
     except (SyntaxError, ValueError):
         return set()
     spelled = {identifier for identifier, _ in _identifiers_in(tree)}
@@ -679,7 +680,7 @@ class _MethodExtraction(Extraction):
             if _position(statement) != _position(generated)
         ]
         restored = SelectionForCall().visit(tree)
-        if ast.dump(restored) != ast.dump(self.file.tree):
+        if syntax_trees.dump(restored) != syntax_trees.dump(self.file.tree):
             raise moved_code_changed(
                 "the module is not the same as before once the call is read as the selection."
             )

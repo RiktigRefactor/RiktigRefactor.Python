@@ -14,6 +14,7 @@ import importlib.util
 import keyword
 import warnings as python_warnings
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_dynamic_access,
@@ -486,7 +487,7 @@ class _Move:
             if reached & (self.files_that_must_not_be_imported | {self.target.path}):
                 raise self.refuse(
                     MoveToModuleCodes.TARGET_NOT_USABLE,
-                    f"The other module would need `{ast.unparse(copied)}`, which imports, perhaps indirectly, a module "
+                    f"The other module would need `{_text_of_import(copied)}`, which imports, perhaps indirectly, a module "
                     "that uses the function or the other module: an import cycle.",
                 )
             self._check_import_is_unobservable(self.target, copied)
@@ -502,7 +503,7 @@ class _Move:
                 break
         if reason is not None:
             self._allow_or_refuse_import_change(
-                f"{file.path} would need `{ast.unparse(statement)}`, which may be the first import of a module: {reason}."
+                f"{file.path} would need `{_text_of_import(statement)}`, which may be the first import of a module: {reason}."
             )
 
     def _check_import_changes_are_unobservable(
@@ -715,7 +716,7 @@ class _Move:
         """Appends the function, and puts the imports to copy after the target's docstring and leading imports."""
         target = self.target
         imports = "".join(
-            ast.unparse(self._copied_import(statement, aliases)) + newline
+            _text_of_import(self._copied_import(statement, aliases)) + newline
             for statement, aliases in sorted(
                 self.imports_to_copy.values(), key=lambda found: found[0].lineno
             )
@@ -782,11 +783,8 @@ class _Move:
                 f"The import in {file.path} has a comment or shares its line.",
             )
 
-        def written(name: ast.alias) -> str:
-            return name.name if name.asname is None else f"{name.name} as {name.asname}"
-
-        new_import = f"from {self.target.module_name} import {written(alias)}"
-        others = [written(name) for name in statement.names if name is not alias]
+        new_import = f"from {self.target.module_name} import {_text_of_alias(alias)}"
+        others = [_text_of_alias(name) for name in statement.names if name is not alias]
         if others:
             old_module = "." * statement.level + (statement.module or "")
             new_import = (
@@ -811,7 +809,7 @@ class _Move:
                     raise failed(f"{path} does not compile: {error}") from error
         new_bindings = analyze_workspace(new_workspace)
         moved = new_workspace.file(self.target.path).tree.body[-1]
-        if ast.dump(moved) != ast.dump(self.function):
+        if syntax_trees.dump(moved) != syntax_trees.dump(self.function):
             raise failed("The moved function changed.")
         names_after = self._meanings_inside(
             new_bindings, new_workspace.file(self.target.path), moved
@@ -1072,3 +1070,14 @@ DESCRIPTOR = RefactoringDescriptor(
         arguments.create_target,
     ),
 )
+
+
+def _text_of_alias(alias: ast.alias) -> str:
+    return alias.name if alias.asname is None else f"{alias.name} as {alias.asname}"
+
+
+def _text_of_import(statement: ast.Import | ast.ImportFrom) -> str:
+    names = ", ".join(_text_of_alias(alias) for alias in statement.names)
+    if isinstance(statement, ast.Import):
+        return f"import {names}"
+    return f"from {'.' * statement.level}{statement.module or ''} import {names}"

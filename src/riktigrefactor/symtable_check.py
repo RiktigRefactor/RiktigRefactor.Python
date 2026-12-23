@@ -5,6 +5,8 @@ as local, global, or free must be classified the same way by `symtable`.
 Comprehension scopes are not compared: since Python 3.12 they are inlined into their parent's table.
 """
 
+from __future__ import annotations
+
 import symtable
 from dataclasses import dataclass
 
