@@ -28,6 +28,7 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
     string_continuation_lines,
 )
+from riktigrefactor.truth_tests import negating_would_change_truth_tests
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -38,6 +39,7 @@ class IntroduceGuardClauseCodes:
     NOT_AN_IF_STATEMENT = "not-an-if-statement"
     NOTHING_TO_LEAVE_EARLY = "no-early-exit-possible"
     LAYOUT_NOT_SUPPORTED = "if-layout-not-supported"
+    TRUTH_TEST_COUNT_CHANGES = "truth-test-count-changes"
 
 
 _JUMPS = (ast.Return, ast.Raise, ast.Continue, ast.Break)
@@ -277,7 +279,17 @@ class _IfRewrite:
                 "The condition has a comment, which negating it could lose."
             )
         test = self.statement.test
-        if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        is_negated_already = isinstance(test, ast.UnaryOp) and isinstance(
+            test.op, ast.Not
+        )
+        negated = test.operand if is_negated_already else test
+        if negating_would_change_truth_tests(negated):
+            raise RefusalError(
+                IntroduceGuardClauseCodes.TRUTH_TEST_COUNT_CHANGES,
+                "Python before 3.7 may test an operand of the negated condition for truth a different number of times.",
+                self.file.location_of_node(test),
+            )
+        if is_negated_already:
             condition = self._source_of(test.operand)
             if "\n" in condition or isinstance(test.operand, newer_syntax.NamedExpr):
                 condition = f"({condition})"

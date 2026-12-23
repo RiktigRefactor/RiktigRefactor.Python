@@ -81,6 +81,23 @@ def nesting_would_change_truth_tests(operands: "list[ast.expr]") -> bool:
     )
 
 
+def negating_would_change_truth_tests(condition: ast.expr) -> bool:
+    """Whether `if condition:` and `if not condition:` may test an operand a different number of times.
+
+    Before Python 3.7, `not` keeps the compiler from jumping on the operands of `and` and `or`, also in a branch of a
+    conditional expression: it tests the value that they give once more.
+    """
+    if sys.version_info >= (3, 7):
+        return False
+    if isinstance(condition, ast.BoolOp):
+        return nesting_would_change_truth_tests(condition.values)
+    if isinstance(condition, ast.Compare):
+        return False
+    return _has_a_value_tested_again(condition) and is_compiled_to_jumps_when_tested(
+        condition
+    )
+
+
 def _is_bool_or_constant(node: ast.expr) -> bool:
     if isinstance(node, ast.Constant):
         return True
