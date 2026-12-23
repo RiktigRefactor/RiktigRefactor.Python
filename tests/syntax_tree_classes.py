@@ -17,6 +17,7 @@ MATCH_NODES = {
     "match_case",
 }
 """New in Python 3.10."""
+NODES_NEW_IN_PYTHON_3_6 = {"AnnAssign", "Constant", "FormattedValue", "JoinedStr"}
 NODES_NEW_IN_PYTHON_3_8 = {"FunctionType", "NamedExpr", "TypeIgnore"}
 
 

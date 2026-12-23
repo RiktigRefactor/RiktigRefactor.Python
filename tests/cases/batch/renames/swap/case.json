@@ -3,5 +3,6 @@
     "Python §4.2.1 Binding of names",
     "Python §8.7 Function definitions"
   ],
-  "notes": "A swap is valid under snapshot semantics, though each rename alone would merge the two parameters."
+  "notes": "A swap is valid under snapshot semantics, though each rename alone would merge the two parameters.",
+  "minimumPythonVersion": "3.6"
 }

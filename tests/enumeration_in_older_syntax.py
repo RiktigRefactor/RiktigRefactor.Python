@@ -151,7 +151,14 @@ class Item:
         self.price = price
         self.tags = tags or []
 """,
-    'asyncio.run(fetch_all(["ab", "cde"]))': 'asyncio.new_event_loop().run_until_complete(fetch_all(["ab", "cde"]))',
+    "async def fetch_price(": """def run(coroutine):
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    return loop.run_until_complete(coroutine)
+
+
+async def fetch_price(""",
+    "asyncio.run(": "run(",
 }
 
 _IN_PYTHON_3_5 = {

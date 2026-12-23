@@ -133,7 +133,7 @@ def words_that_entry_point_tables_may_hold(text: str) -> frozenset[str]:
         if header.startswith(("[tool.", "[[tool.", "[tool]")):
             continue
         key = _BARE_KEY.match(line)
-        if header == "[project]" and key and key[1] not in _ENTRY_POINT_TABLES:
+        if header == "[project]" and key and key.group(1) not in _ENTRY_POINT_TABLES:
             continue
         kept.append(line)
     return _words_with_escapes("\n".join(kept))
@@ -141,7 +141,7 @@ def words_that_entry_point_tables_may_hold(text: str) -> frozenset[str]:
 
 def _words_with_escapes(text: str) -> frozenset[str]:
     return words_in_text(
-        _ESCAPED_CHARACTER.sub(lambda m: _character(m[1] or m[2]), text)
+        _ESCAPED_CHARACTER.sub(lambda m: _character(m.group(1) or m.group(2)), text)
     )
 
 

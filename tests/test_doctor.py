@@ -274,7 +274,7 @@ def run_doctor(arguments, capsys, monkeypatch, tmp_path, registry=None):
     )
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
-    monkeypatch.chdir(tmp_path)
+    monkeypatch.chdir(str(tmp_path))
     code = cli.main(["doctor", *arguments])
     return code, capsys.readouterr()
 

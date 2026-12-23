@@ -10,7 +10,7 @@ import asyncio
 import importlib
 import sys
 from collections.abc import Callable
-from typing import Dict, Tuple
+from typing import Any, Dict, Tuple
 
 import pytest
 
@@ -63,10 +63,15 @@ def _calls_of_an_async_context_manager(
     decorate: Callable,
 ) -> tuple[list[Call], list[Call]]:
     calls: list[Call] = []
-
-    async def generator(*args: object, **kwargs: object):
-        calls.append((args, kwargs))
-        yield
+    names: dict[str, Any] = {"calls": calls}
+    # Python 3.5 cannot parse an asynchronous generator.
+    exec(
+        "async def generator(*args, **kwargs):\n"
+        "    calls.append((args, kwargs))\n"
+        "    yield",
+        names,
+    )
+    generator = names["generator"]
 
     async def use() -> None:
         async with decorate(generator)(1, size=2):

@@ -9,5 +9,6 @@
     "Python §6.2.5.3 Tuple displays",
     "Python §6.2.3.1 Literals and object identity"
   ],
-  "notes": "__debug__ is a constant to CPython, so it computes (__debug__, 1) once, when it compiles the module; with a call in it, each call would build a new tuple."
+  "notes": "__debug__ is a constant to CPython, so it computes (__debug__, 1) once, when it compiles the module; with a call in it, each call would build a new tuple.",
+  "minimumPythonVersion": "3.6"
 }

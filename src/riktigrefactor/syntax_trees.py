@@ -24,6 +24,7 @@ from riktigrefactor.import_positions import (
 )
 from riktigrefactor.syntax_trees_before_python_3_8 import (
     IS_BEFORE_PYTHON_3_8,
+    as_before_python_3_6,
     as_in_python_3_8,
 )
 from riktigrefactor.text_positions import TextPositions, tokens_of
@@ -61,7 +62,7 @@ def parse(
 
 def compilable(tree: ast.AST) -> ast.AST:
     """The syntax tree as `compile` of the running Python wants it."""
-    return _WrapIndices().visit(copy.deepcopy(tree)) if IS_BEFORE_PYTHON_3_9 else tree
+    return _AsCompiled().visit(copy.deepcopy(tree)) if IS_BEFORE_PYTHON_3_9 else tree
 
 
 def dump(node: ast.AST) -> str:
@@ -194,7 +195,10 @@ class _AsInPython39(ast.NodeTransformer):
         return tokens[_opening_of_the_last_bracket(tokens) + 1 : -1]
 
 
-class _WrapIndices(ast.NodeTransformer):
+class _AsCompiled(ast.NodeTransformer):
+    def visit_Constant(self, node: ast.Constant) -> ast.AST:
+        return as_before_python_3_6(node) if sys.version_info < (3, 6) else node
+
     def visit_Subscript(self, node: ast.Subscript) -> ast.AST:
         self.generic_visit(node)
         index = node.slice

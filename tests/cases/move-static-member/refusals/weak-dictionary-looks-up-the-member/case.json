@@ -6,5 +6,6 @@
   "spec": [
     "Python §3.3.2 Customizing attribute access"
   ],
-  "naiveShouldFail": true
+  "naiveShouldFail": true,
+  "minimumPythonVersion": "3.6"
 }

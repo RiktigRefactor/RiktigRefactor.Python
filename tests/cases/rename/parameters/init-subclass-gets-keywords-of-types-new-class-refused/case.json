@@ -7,5 +7,6 @@
   "options": {
     "newName": "mode"
   },
-  "notes": "types.new_class passes the keys of kwds to __init_subclass__."
+  "notes": "types.new_class passes the keys of kwds to __init_subclass__.",
+  "minimumPythonVersion": "3.6"
 }

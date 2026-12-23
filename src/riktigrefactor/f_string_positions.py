@@ -107,7 +107,7 @@ def _fields_of_strings(text: str, start: int, end: int) -> list[_Field]:
         opening = _START_OF_STRING.match(text, position)
         if opening is None:
             raise ValueError(f"no string literal at offset {position}")
-        prefix, quote = opening[1].lower(), opening[2]
+        prefix, quote = opening.group(1).lower(), opening.group(2)
         body_end = _end_of_string(text, opening.end(), quote)
         if "f" in prefix:
             scanner = _Scanner(text, opening.end(), body_end, is_raw="r" in prefix)

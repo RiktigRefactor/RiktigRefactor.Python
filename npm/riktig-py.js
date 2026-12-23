@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs riktig-py with a Python 3.6 or later found on this machine.
+// Runs riktig-py with a Python 3.5 or later found on this machine.
 "use strict";
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -10,7 +10,7 @@ const { version } = require("../package.json");
 const sourceDirectory = path.join(__dirname, "..", "src");
 // Made by older_python.py, which npm runs before it packs the package.
 const sourceDirectoryForOlderPython = path.join(__dirname, "..", "older-python");
-const minimumPythonVersion = [3, 6, 0];
+const minimumPythonVersion = [3, 5, 0];
 const firstVersionThatRunsTheSource = [3, 7, 0];
 const exitError = 2;
 

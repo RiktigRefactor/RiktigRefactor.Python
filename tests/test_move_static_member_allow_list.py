@@ -8,6 +8,7 @@ import pytest
 from inline_approval import verify_inline
 from syntax_tree_classes import (
     MATCH_NODES,
+    NODES_NEW_IN_PYTHON_3_6,
     NODES_NEW_IN_PYTHON_3_8,
     concrete_node_classes,
     names_of_concrete_node_classes,
@@ -35,6 +36,8 @@ if sys.version_info < (3, 10):
     OF_LATER_VERSIONS |= MATCH_NODES
 if sys.version_info < (3, 8):
     OF_LATER_VERSIONS |= NODES_NEW_IN_PYTHON_3_8
+if sys.version_info < (3, 6):
+    OF_LATER_VERSIONS |= NODES_NEW_IN_PYTHON_3_6
 
 PROGRAM = """
 class Target:
@@ -178,7 +181,7 @@ def test_values_that_can_move(value):
         "{**{}}",
         "[*(1, 2)]",
         "1 + 2",
-        "f'a'",
+        *(["f'a'"] if sys.version_info >= (3, 6) else []),
     ],
 )
 def test_values_that_cannot_move(value):

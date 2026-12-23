@@ -8,11 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
+from toml_reader import loads
 
 REPOSITORY = Path(__file__).parent.parent
 LAUNCHER = REPOSITORY / "npm" / "riktig-py.js"
@@ -59,7 +55,7 @@ def test_without_python_it_says_what_it_needs_and_exits_with_2():
     result = run_launcher(["--help"], python="no-such-python")
 
     assert result.returncode == 2
-    assert "riktig-py needs Python 3.6 or later" in result.stderr
+    assert "riktig-py needs Python 3.5 or later" in result.stderr
     assert "no-such-python: not found" in result.stderr
 
 
@@ -68,8 +64,8 @@ def test_without_python_it_says_what_it_needs_and_exits_with_2():
     ("version", "is_new_enough"),
     [
         ("2 7 18", False),
-        ("3 5 10", False),
-        ("3 6 0", True),
+        ("3 4 10", False),
+        ("3 5 0", True),
         ("3 10 5", True),
         ("3 11 0", True),
         ("4 0 0", True),
@@ -91,7 +87,6 @@ def test_it_runs_only_with_a_python_that_is_new_enough(
 
 def test_the_npm_package_has_the_same_version_as_the_python_package():
     npm_package = json.loads((REPOSITORY / "package.json").read_text(encoding="utf-8"))
-    with (REPOSITORY / "pyproject.toml").open("rb") as pyproject:
-        python_package = tomllib.load(pyproject)
+    python_package = loads((REPOSITORY / "pyproject.toml").read_text(encoding="utf-8"))
 
     assert npm_package["version"] == python_package["project"]["version"]
