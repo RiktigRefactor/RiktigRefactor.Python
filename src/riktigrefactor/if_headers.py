@@ -7,6 +7,7 @@ import copy
 import io
 import string
 import tokenize
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
@@ -168,6 +169,41 @@ def end_of_lines(file: SourceFile, end_line: int) -> int:
     return file.line_start_offset(end_line)
 
 
+def end_line_of_body(file: SourceFile, header: IfHeader) -> int:
+    """The line after the statement's body, and after the comment lines below it that are indented as the body is."""
+    end_line = header.statement.end_lineno + 1
+    indentation = _body_indentation(file, header)
+    for number, line in _comments_below(file, end_line):
+        if not line.startswith(indentation):
+            break
+        end_line = number + 1
+    return end_line
+
+
+def has_comment_below(file: SourceFile, end_line: int, outer: IfHeader) -> bool:
+    """Whether a comment line between `end_line` and the next statement is indented more than the outer header."""
+    outer_width = _width(outer.indentation)
+    return any(
+        _width(line[: line.index("#")]) > outer_width
+        for _, line in _comments_below(file, end_line)
+    )
+
+
+def _comments_below(file: SourceFile, first_line: int) -> Iterator[tuple[int, str]]:
+    """The comment lines up to the next line that has something else, with their numbers."""
+    rest = io.StringIO(file.text[end_of_lines(file, first_line) :], newline="")
+    for number, line in enumerate(rest, first_line):
+        text = line.strip()
+        if text.startswith("#"):
+            yield number, line
+        elif text:
+            return
+
+
+def _width(indentation: str) -> int:
+    return len(indentation.expandtabs(8))
+
+
 def _body_indentation(file: SourceFile, header: IfHeader) -> str:
     first = header.statement.body[0]
     line_start = file.line_start_offset(first.lineno)
@@ -205,7 +241,7 @@ def reindented_body(
     inside_strings = string_continuation_lines(as_tokenized(file.text))
     statement_starts = _lines_that_start_statements(file)
     first_line = colon_line(file, header) + 1
-    end_line = header.statement.end_lineno + 1
+    end_line = end_line_of_body(file, header)
     end_offset = end_of_lines(file, end_line)
     text = file.text[end_of_lines(file, first_line) : end_offset]
     lines = []

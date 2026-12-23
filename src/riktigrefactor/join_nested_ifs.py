@@ -14,7 +14,9 @@ from riktigrefactor.if_headers import (
     as_and_operand,
     colon_line,
     comment_between,
+    end_line_of_body,
     end_of_lines,
+    has_comment_below,
     header_of,
     if_keyword_at,
     reindented_body,
@@ -102,14 +104,22 @@ def _joined(
     new_header = f"{outer_header.keyword} {first} and {second}:"
     inner_header_line = colon_line(file, inner_header)
     if inner.body[0].lineno == inner_header_line:
-        end_offset = end_of_lines(file, inner.end_lineno + 1)
+        end_line = inner.end_lineno + 1
+        end_offset = end_of_lines(file, end_line)
         rest = file.text[inner_header.end_offset : end_offset]
     else:
+        end_line = end_line_of_body(file, inner_header)
         body, end_offset = reindented_body(
             file, inner_header, inner_header.indentation, outer_header.indentation
         )
         body_start = file.line_start_offset(inner_header_line + 1)
         rest = file.text[inner_header.end_offset : body_start] + body
+    if has_comment_below(file, end_line, outer_header):
+        raise RefusalError(
+            JoinNestedIfsCodes.COMMENT_WOULD_BE_LOST,
+            "A comment is after the inner if in the body of the outer if, which goes away.",
+            file.location_of_node(outer),
+        )
     return new_header + rest, end_offset
 
 
