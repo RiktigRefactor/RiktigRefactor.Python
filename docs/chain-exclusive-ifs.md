@@ -49,7 +49,8 @@ So the variable still equals that branch's literal, and every condition of the s
 The tool proves the builtin equality when every binding of the variable in the workspace is `name = literal` with an int, bool, str, or `None` literal, in its own function.
 A parameter, or a variable assigned anything else, such as `points = self.player1_points`, is refused (`equality-not-proven`).
 
-With `allowCustomEquality` (`--allow-custom-equality`), the tool assumes the builtin equality instead, and the result has a `custom-equality-assumed` warning.
+With `allowCustomEquality` (`--allow-custom-equality`), which the refusal suggests, the tool assumes the builtin equality instead, and the result has a `custom-equality-assumed` warning at the variable in the first condition.
+The option lifts no other refusal, and there is no warning when the equality is proven anyway.
 The chain then behaves differently if the variable holds an object whose `__eq__` has effects, raises, or is true for two of the literals.
 
 ## What is accepted
@@ -66,10 +67,15 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The next statement of the block is not an `if` statement (`next-statement-not-if`).
 - Either statement has an `else` clause (`if-has-else`): an `else` of the second statement runs after a branch of the first in the original, and would not in the chain.
 - A condition has another form, compares an attribute (`self.points == 0`), another operator, a float, bytes, or another kind of literal, or the conditions compare different variables (`condition-not-supported`).
-  Every condition must compare the same local; Extract Variable can make one, but replaces only the selected occurrence.
+  Every condition must compare the same local; [Extract Variable](extract-variable.md) of the attribute before the first statement, with the other conditions as additional occurrences, makes one; the chain then needs `allowCustomEquality`.
 - The variable is a global, a class attribute, or a variable of an enclosing function, or the statements are at module level or in a class body (`variable-not-local`): a call in a body could change it.
 - A literal of the first statement equals one of the second statement, such as `1` and `True`, `0` and `False`, or the same literal twice (`conditions-not-exclusive`).
-- A body of the first statement binds or deletes the variable, or a nested function or class binds or declares it, such as with `nonlocal` (`variable-may-change`).
+- The variable may change after a branch of the first statement was chosen (`variable-may-change`).
+  Only reads, and bindings in the function itself outside the first statement, are allowed, so these are refused:
+  - a body of the first statement binds or deletes it, in any way, such as `for`, `with ... as`, `except ... as`, `import`, `:=`, or a `match` capture;
+  - a nested function or class binds or declares it, such as with `nonlocal`;
+  - a generator expression assigns it with `:=`, which happens whenever the generator goes on;
+  - the function deletes it, anywhere.
 - Code may read or assign the variable by its spelling: `locals()`, `vars()`, `eval`, `exec`, frames, or `f_locals`, which assigns the local since Python 3.13 (`dynamic-access-possible`).
 - The variable's builtin equality is not proven, as above (`equality-not-proven`).
 

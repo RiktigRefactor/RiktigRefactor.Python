@@ -42,6 +42,8 @@
 - With Python 3.5 and 3.6, Introduce Guard Clause tests a false operand twice where `if a and b:` becomes `if not (a and b):`; it should refuse, as Split And-Condition does (`truth_tests.py`).
 - Extract Variable refuses a new name that the function already uses (`name-already-used`), so it cannot give each branch the same `cost = ...; res["cost"] = cost` that Consolidate Duplicate Conditional Fragments needs; the `lift-pass-cost` kata starts after that step.
   Allowing it where reusing the name provably cannot change what any read of it sees (such as an `UnboundLocalError` or an earlier value) would close the chain.
+- Split Variable accepts a variable that a generator expression assigns with `:=`, as in `g = (n := x for x in items)`: a later `next(g)` assigns the old name, which the renamed reads no longer see.
+  Chain Exclusive Ifs refuses this (`_is_in_generator_expression`); check the other refactorings of local variables too.
 - RiktigRefactor.FuzzTesting does not try Split And-Condition, Join Nested Ifs, Consolidate Duplicate Conditional Fragments, and Move Statement into Branches yet (see [add-a-refactoring](.claude/skills/add-a-refactoring/SKILL.md)).
 - Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship a self-contained binary or a zipapp with an embedded interpreter.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.

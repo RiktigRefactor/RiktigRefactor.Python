@@ -156,7 +156,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `condition-not-supported` | Chain Exclusive Ifs: a condition is not `name == literal` or `literal == name` with an int, bool, str, or `None` literal, or the conditions compare different variables. |
 | `variable-not-local` | Chain Exclusive Ifs: the compared name is not a local variable or parameter of the function that contains the statements. |
 | `conditions-not-exclusive` | Chain Exclusive Ifs: a literal of the first statement equals one of the second, such as `1` and `True`. |
-| `variable-may-change` | Chain Exclusive Ifs: a body of the first statement binds or deletes the variable, or a nested function or class binds or declares it. |
+| `variable-may-change` | Chain Exclusive Ifs: a body of the first statement binds the variable, the function deletes it anywhere, a nested function or class binds or declares it, or a generator expression assigns it with `:=`. |
 | `equality-not-proven` | Chain Exclusive Ifs: the variable is bound other than by `name = literal`, so its `__eq__` might not be the builtin one; `allowCustomEquality` lifts it. |
 | `not-an-and-condition` | Split And-Condition: the cursor is not on the `if` or `elif` of an `if` statement whose condition is an `and`. |
 | `if-has-else` | Split And-Condition: the `if` has an `else` or `elif`, which both nested ifs would need. Join Nested Ifs: either `if` has an `else` or `elif`, which would belong to the joined `if`. Chain Exclusive Ifs: one of the two statements has an `else` clause. |
