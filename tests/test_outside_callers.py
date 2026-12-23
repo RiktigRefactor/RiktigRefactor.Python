@@ -10,7 +10,7 @@ import asyncio
 import importlib
 import sys
 from collections.abc import Callable
-from typing import Dict, Tuple
+from typing import Any, Dict, Tuple
 
 import pytest
 
@@ -63,10 +63,15 @@ def _calls_of_an_async_context_manager(
     decorate: Callable,
 ) -> tuple[list[Call], list[Call]]:
     calls: list[Call] = []
-
-    async def generator(*args: object, **kwargs: object):
-        calls.append((args, kwargs))
-        yield
+    names: dict[str, Any] = {"calls": calls}
+    # Python 3.5 cannot parse an asynchronous generator.
+    exec(
+        "async def generator(*args, **kwargs):\n"
+        "    calls.append((args, kwargs))\n"
+        "    yield",
+        names,
+    )
+    generator = names["generator"]
 
     async def use() -> None:
         async with decorate(generator)(1, size=2):
@@ -150,6 +155,8 @@ _EXERCISES: dict[str, Callable[[Callable], tuple[list[Call], list[Call]]]] = {
 
 
 _NEW_IN = {
+    "contextlib.asynccontextmanager": (3, 7),
+    "dataclasses.dataclass": (3, 7),
     "functools.cached_property": (3, 8),
     "functools.singledispatchmethod": (3, 8),
     "typing.final": (3, 8),
@@ -164,7 +171,7 @@ def test_every_trusted_decorator_is_exercised() -> None:
 
 @pytest.mark.parametrize("path", sorted(STANDARD_DECORATORS_THAT_ADD_NO_CALLER))
 def test_the_decorator_calls_only_with_the_arguments_of_the_program(path: str) -> None:
-    if sys.version_info < _NEW_IN.get(path, (3, 7)):
+    if sys.version_info < _NEW_IN.get(path, (3, 0)):
         pytest.skip(f"{path} is new in Python {_NEW_IN[path]}")
     calls, allowed = _EXERCISES[path](_decorator(path))
 

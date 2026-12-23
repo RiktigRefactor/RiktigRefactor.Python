@@ -4,5 +4,6 @@
     "Python §6.2.3 Literals"
   ],
   "naiveShouldFail": true,
-  "notes": "Comment lines are copied with the body; the lines inside a triple-quoted string are not re-indented."
+  "notes": "Comment lines are copied with the body; the lines inside a triple-quoted string are not re-indented.",
+  "minimumPythonVersion": "3.6"
 }

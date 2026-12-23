@@ -8,5 +8,6 @@
     "Python §2.3 Identifiers and keywords",
     "Python §3.3.2.1 Customizing module attribute access"
   ],
-  "notes": "Python reads pricing.ｄoubled as pricing.doubled, which the module __getattr__ answers until the module has a function of that name."
+  "notes": "Python reads pricing.ｄoubled as pricing.doubled, which the module __getattr__ answers until the module has a function of that name.",
+  "minimumPythonVersion": "3.7"
 }

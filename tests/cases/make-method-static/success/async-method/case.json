@@ -4,5 +4,6 @@
     "Python §8.8 Class definitions",
     "Python §6.3.1 Attribute references",
     "Python §8.9.1 Coroutine function definition"
-  ]
+  ],
+  "minimumPythonVersion": "3.7"
 }

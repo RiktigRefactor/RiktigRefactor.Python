@@ -13,8 +13,8 @@ import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from riktigrefactor.python_3_7_syntax_trees import (
-    IS_PYTHON_3_7,
+from riktigrefactor.syntax_trees_before_python_3_8 import (
+    IS_BEFORE_PYTHON_3_8,
     as_in_python_3_8,
 )
 from riktigrefactor.text_positions import TextPositions
@@ -60,7 +60,7 @@ def _correct_fields(
     for node, field in zip(nodes, fields):
         text = f"({source.text[field.start : field.end]})"
         parsed = ast.parse(text, mode="eval")
-        if IS_PYTHON_3_7:
+        if IS_BEFORE_PYTHON_3_8:
             parsed = as_in_python_3_8(parsed, text, "eval")
         expression = parsed.body
         if ast.dump(expression) != ast.dump(node.value):
@@ -107,7 +107,7 @@ def _fields_of_strings(text: str, start: int, end: int) -> list[_Field]:
         opening = _START_OF_STRING.match(text, position)
         if opening is None:
             raise ValueError(f"no string literal at offset {position}")
-        prefix, quote = opening[1].lower(), opening[2]
+        prefix, quote = opening.group(1).lower(), opening.group(2)
         body_end = _end_of_string(text, opening.end(), quote)
         if "f" in prefix:
             scanner = _Scanner(text, opening.end(), body_end, is_raw="r" in prefix)

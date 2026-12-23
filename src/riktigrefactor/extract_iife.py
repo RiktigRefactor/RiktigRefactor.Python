@@ -17,6 +17,7 @@ import bisect
 import builtins
 import re
 import symtable
+import sys
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import FrozenSet, Union
@@ -3002,7 +3003,7 @@ class Extraction:
                 continue
             if (
                 current.get_lineno() != generated.lineno
-                or tuple(current.get_parameters()) != parameters
+                or _parameters_of(current) != parameters
             ):
                 continue
             found = True
@@ -3239,3 +3240,11 @@ DESCRIPTOR = RefactoringDescriptor(
     request_class=ExtractIifeRequest,
     run=extract_iife,
 )
+
+
+def _parameters_of(function: symtable.Function) -> tuple[str, ...]:
+    if sys.version_info < (3, 6):  # get_parameters has another order
+        return tuple(
+            name for name in function._table.varnames[: len(function.get_parameters())]
+        )
+    return tuple(function.get_parameters())

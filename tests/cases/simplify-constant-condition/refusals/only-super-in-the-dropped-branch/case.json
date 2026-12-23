@@ -5,5 +5,6 @@
     "Python §3.3.3.6 Creating the class object"
   ],
   "naiveShouldFail": true,
-  "notes": "Zero-argument super() in a method makes the class body create __class__, which the metaclass receives as __classcell__."
+  "notes": "Zero-argument super() in a method makes the class body create __class__, which the metaclass receives as __classcell__.",
+  "minimumPythonVersion": "3.6"
 }

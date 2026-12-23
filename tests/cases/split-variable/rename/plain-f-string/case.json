@@ -5,5 +5,6 @@
   "spec": [
     "Python §7.2 Assignment statements"
   ],
-  "notes": "A plain f-string field does not show the name."
+  "notes": "A plain f-string field does not show the name.",
+  "minimumPythonVersion": "3.6"
 }

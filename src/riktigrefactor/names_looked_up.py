@@ -6,6 +6,7 @@ with an object that records what is looked up on it.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterable
 
 NAMES_THE_LANGUAGE_LOOKS_UP = frozenset(
@@ -23,6 +24,7 @@ NAMES_THE_LANGUAGE_LOOKS_UP = frozenset(
         "tell",
         "throw",
         "write",
+        *(["items"] if sys.version_info < (3, 6) else []),
     ]
 )
 """What the syntax, the builtins, and the methods of builtin types look up: those of mappings in `**x`, `{**x}`, and
@@ -43,6 +45,8 @@ NAMES_CHECKED_BY_TYPES: dict[str, str] = {
     "SimplePath": "exists joinpath parent read_bytes read_text",
     "Traversable": "is_dir is_file iterdir joinpath name open read_bytes read_text",
     "Writer": "write",
+    "_CoroutineABC": "close send throw",
+    "_G_base": "close send throw",
     "_PathParser": "altsep normcase sep split splitext",
     "_Readable": "read",
 }
@@ -170,6 +174,7 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "os.path.splitdrive": "find replace upper",
     "os.path.splitext": "endswith rfind startswith",
     "os.path.splitroot": "find replace upper",
+    "os.path.splitunc": "append closed endswith find get get_source lower lstrip mode read1 readable readlines replace seekable split st_mtime st_size startswith strip writable",
     "pathlib": "",
     "pprint": "",
     "pprint.PrettyPrinter": "append",
@@ -209,6 +214,7 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "types.new_class": "pop",
     "types.prepare_class": "pop",
     "typing": "",
+    "typing.GenericMeta": "update",
     "typing.OrderedDict": "items",
     "typing_extensions": "",
     "uuid": "",
@@ -219,6 +225,16 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "weakref.WeakKeyDictionary": "items",
     "weakref.WeakValueDictionary": "items",
 }
+if sys.version_info < (3, 6):
+    # Later versions look up much less, so these would only make the tool refuse more there.
+    NAMES_LOOKED_UP_BY_CALLS.update(
+        {
+            "functools.partial": "args copy func keywords update",
+            "functools.wraps": "clear copy get items update",
+            "glob": "replace rfind",
+            "os.path.splitunc": "append args closed copy endswith find func get get_source keywords lower lstrip mode read1 readable readlines replace seekable split st_mtime st_size startswith strip update writable",
+        }
+    )
 """For functions, classes, and whole modules, beside the names that the language looks up; the longest path counts."""
 
 BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES = frozenset(

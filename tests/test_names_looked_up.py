@@ -24,7 +24,7 @@ import typing
 import unittest
 import unittest.mock
 import weakref
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Coroutine, Iterator
 from pathlib import Path
 
 import pytest
@@ -69,7 +69,7 @@ _ONLY_RUN = {
 _CLASSES_OF_CONTAINERS = [
     list, dict, set, collections.deque, collections.Counter, collections.OrderedDict,
     collections.ChainMap, collections.UserDict, collections.UserList, queue.Queue,
-    queue.SimpleQueue, asyncio.Queue, weakref.WeakValueDictionary, weakref.WeakKeyDictionary, weakref.WeakSet,
+    *([queue.SimpleQueue] if sys.version_info >= (3, 7) else []), asyncio.Queue, weakref.WeakValueDictionary, weakref.WeakKeyDictionary, weakref.WeakSet,
 ]  # fmt: skip
 
 
@@ -78,7 +78,8 @@ def _public_callables(path: str) -> Iterator[tuple[str, str]]:
     try:
         module = importlib.import_module(path)
     except ImportError:
-        yield module_name, name
+        if module_name:  # Python 3.6 has no module dataclasses
+            yield module_name, name
         return
     public = getattr(module, "__all__", None) or [
         n for n in dir(module) if not n.startswith("_")
@@ -136,7 +137,17 @@ def _in_a_loop(use: Callable) -> Callable:
         with contextlib.suppress(Exception):
             await use(argument)
 
-    return lambda argument: asyncio.run(run(argument))
+    return lambda argument: _run_in_a_loop(run(argument))
+
+
+def _run_in_a_loop(coroutine: Coroutine) -> None:
+    if sys.version_info >= (3, 7):
+        asyncio.run(coroutine)
+        return
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    loop.run_until_complete(coroutine)
+    loop.close()
 
 
 _USES_OF_ASYNCIO = {
@@ -228,15 +239,20 @@ def test_every_call_that_is_trusted_is_derived() -> None:
         for length in range(1, path.count(".") + 2)
     }
     trusted = {p for p in NAMES_LOOKED_UP_BY_CALLS if not _is_missing_here(p)}
-    assert trusted - prefixes == _TRUSTED_WITHOUT_A_DERIVATION
+    without_a_derivation = {
+        p for p in _TRUSTED_WITHOUT_A_DERIVATION if not _is_missing_here(p)
+    }
+    assert trusted - prefixes == without_a_derivation
 
 
 def _is_missing_here(path: str) -> bool:
     """Whether this Python has the module but not the function, such as heapq.heappop_max before 3.14."""
     module_name, _, name = path.rpartition(".")
-    return module_name.partition(".")[0] in STANDARD_LIBRARY_MODULES and not hasattr(
-        importlib.import_module(module_name), name
-    )
+    if module_name.partition(".")[0] not in STANDARD_LIBRARY_MODULES:
+        return False
+    if module_name == "dataclasses" and sys.version_info < (3, 7):
+        return True
+    return not hasattr(importlib.import_module(module_name), name)
 
 
 _TRUSTED_WITHOUT_A_DERIVATION = {
@@ -426,7 +442,7 @@ def test_the_source_is_read_for_what_can_run(
         source += "\nfrom _functools import partial\n"
     module_name = f"read_by_the_derivation_{name}"
     (tmp_path / f"{module_name}.py").write_text(source, encoding="utf-8")
-    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.syspath_prepend(str(tmp_path))
     names, why_any = looked_up_by_source(module_name, name)
     assert (names, why_any) == (expected, [])
 
@@ -486,7 +502,7 @@ def test_abstract_classes_and_protocols_look_for_only_the_names_in_the_table() -
         if not set(names) <= set(NAMES_CHECKED_BY_TYPES.get(kind, "").split())
     }  # fmt: skip
     assert missing == {}, "NAMES_CHECKED_BY_TYPES does not have these"
-    assert derived["names"]["AsyncGenerator"] == ["aclose", "asend", "athrow"]
+    assert derived["names"]["Generator"] == ["close", "send", "throw"]
     assert set(derived["metaclasses"]) <= _METACLASSES_THAT_ANSWER_ISINSTANCE
 
 
@@ -494,6 +510,9 @@ _METACLASSES_THAT_ANSWER_ISINSTANCE = {
     "ast._ABC", "_py_abc.ABCMeta", "abc.ABCMeta", "builtins.type", "collections.abc._DeprecateByteStringMeta", "types.UnionType", "types.GenericAlias",
     "typing._AnyMeta", "typing._BaseGenericAlias", "typing._CallableGenericAlias", "typing._DeprecatedGenericAlias", "typing._SpecialForm", "typing._GenericAlias", "typing._ProtocolMeta",
     "typing._SpecialGenericAlias", "typing._TypedDictMeta", "typing._UnionGenericAlias", "typing._UnionGenericAliasMeta",
+    # before Python 3.7:
+    "typing.AnyMeta", "typing.CallableMeta", "typing.UnionMeta", "typing._FrozenSetMeta",
+    "typing.GenericMeta", "typing.TupleMeta", "typing.TypeVar", "typing._Any", "typing._ForwardRef", "typing._NoReturn", "typing._TypeAlias", "typing._Union",
 }  # fmt: skip
 """ABCMeta asks `__subclasshook__`, _ProtocolMeta looks for the members, and the others look for none.
 

@@ -7,5 +7,6 @@
   "spec": [
     "Python §4.2.2 Resolution of names"
   ],
-  "notes": "The script report is Python without a suffix, which the tool does not analyze, and it spells the new name."
+  "notes": "The script report is Python without a suffix, which the tool does not analyze, and it spells the new name.",
+  "minimumPythonVersion": "3.7"
 }

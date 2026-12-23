@@ -200,7 +200,10 @@ def _constant_truth_value(file: SourceFile, test: ast.expr) -> bool:
         with warnings.catch_warnings():
             warnings.simplefilter("error")
             value = eval(
-                compile(ast.Expression(test), file.path, "eval"), {"__builtins__": {}}
+                compile(
+                    syntax_trees.compilable(ast.Expression(test)), file.path, "eval"
+                ),
+                {"__builtins__": {}},
             )
             return bool(value)
     except Exception as error:

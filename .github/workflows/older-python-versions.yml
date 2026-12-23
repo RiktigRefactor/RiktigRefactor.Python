@@ -34,3 +34,45 @@ jobs:
       # As the task build-and-test in .mise.toml does.
       - run: python -m pip install --editable ".[dev]"
       - run: python -m pytest
+
+  # The npm package has a copy of the tool for these versions, which npm/older_python.py makes.
+  make-copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: python npm/older_python.py --with-tests copy
+      # In an archive, because an artifact has no hidden files and no empty directories.
+      - run: tar --create --file copy.tar --directory copy .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: copy
+          path: copy.tar
+
+  test-copy:
+    needs: make-copy
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.5", "3.6"]
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.os == 'ubuntu-latest' && format('python:{0}', matrix.python) || null }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: copy
+      - run: tar --extract --file copy.tar
+      - uses: actions/setup-python@v7
+        if: runner.os == 'Windows'
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: python -m pip install astunparse pytest ${{ matrix.python == '3.5' && 'toml' || 'tomli' }}
+      # Their pip cannot install a package that only has a pyproject.toml, so that it is editable.
+      - run: python -c "import os, site; open(os.path.join(site.getsitepackages()[-1], 'riktigrefactor.pth'), 'w').write(os.path.abspath('src'))"
+      - run: python -m pytest

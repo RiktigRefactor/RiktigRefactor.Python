@@ -60,7 +60,7 @@ Decisions already made:
 - Extract Non-capturing Lambda / IIFE generates a lambda or nested function that captures nothing from enclosing function scopes: every local it reads is a parameter, and every local it writes that is read afterwards is returned and assigned back.
   Module globals and builtins are looked up by name, unless a local shadows them.
   The generated function must have no free variables (verify with `symtable`).
-- The target is the latest Python (3.15 now); the code must work on 3.7 and later.
+- The target is the latest Python (3.15 now); the code must work on 3.7 and later, and a copy that `npm/older_python.py` makes must work on 3.5 and 3.6.
 - The PyPI package is `riktigrefactor`, the import is `riktigrefactor`, and the command is `riktig-py`.
 
 ## Test cases

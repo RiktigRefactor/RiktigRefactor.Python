@@ -136,7 +136,10 @@ def _value_texts(
             file.text[file.start_offset(e) : file.end_offset(e)] for e in iterable.elts
         ]
     elif _is_range_of_int_literals(iterable):
-        arguments = [ast.literal_eval(argument) for argument in iterable.args]
+        arguments = [
+            ast.literal_eval(syntax_trees.compilable(argument))
+            for argument in iterable.args
+        ]
         if len(arguments) == 3 and arguments[2] == 0:
             raise RefusalError(
                 UnrollLoopCodes.ITERABLE_NOT_LITERAL,

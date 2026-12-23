@@ -80,6 +80,14 @@ def _reached(value: object, depth: int = 0, seen: set[int] | None = None) -> str
     return "locals" if "locals" in found else next(iter(found), None)
 
 
+def _asynchronous_generators() -> list[object]:
+    if sys.version_info < (3, 6):
+        return []
+    # Python 3.5 cannot parse it.
+    exec("async def _generator(_probe_local):\n    yield _probe_local", globals())
+    return [globals()["_generator"](41)]
+
+
 def _probe(function: Callable[..., object]) -> str | None:
     """What the function gives when it is called with what ordinary code has: no frame or traceback."""
     _probe_local = 41
@@ -99,9 +107,6 @@ def _probe(function: Callable[..., object]) -> str | None:
     async def coroutine() -> int:
         return _probe_local
 
-    async def asynchronous_generator() -> object:
-        yield _probe_local
-
     started = generator()
     next(started)
     waiting = coroutine()
@@ -112,7 +117,7 @@ def _probe(function: Callable[..., object]) -> str | None:
         (inner,),
         (started,),
         (waiting,),
-        (asynchronous_generator(),),
+        *((generator,) for generator in _asynchronous_generators()),
         (0,),
         (1,),
         (None,),
@@ -217,9 +222,6 @@ def attributes() -> dict[str, str]:
         await asyncio.sleep(0)
         return _probe_local
 
-    async def asynchronous_generator() -> object:
-        yield _probe_local
-
     def fail() -> None:
         raise ValueError(_probe_local)
 
@@ -234,7 +236,7 @@ def attributes() -> dict[str, str]:
         inner,
         generator(),
         coroutine(),
-        asynchronous_generator(),
+        *_asynchronous_generators(),
         inner.__code__,
     ]
     found = {}

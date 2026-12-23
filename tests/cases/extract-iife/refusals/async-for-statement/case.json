@@ -1,5 +1,6 @@
 {
   "refuse": "await-in-selection",
   "naiveShouldFail": true,
-  "spec": ["Python §8.9.2 The async for statement", "Python §8.9 Coroutines"]
+  "spec": ["Python §8.9.2 The async for statement", "Python §8.9 Coroutines"],
+  "minimumPythonVersion": "3.7"
 }

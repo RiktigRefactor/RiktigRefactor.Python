@@ -1,6 +1,7 @@
-"""Gives the syntax trees of Python 3.7 what those of Python 3.8 have: above all, where each part of the program ends.
+"""Gives the syntax trees of older Python versions what those of Python 3.8 have: above all, where each part of the
+program ends.
 
-Python 3.7 has no end positions, and some of its start positions are wrong. Its module `parser` gives the concrete
+Before Python 3.8, there are no end positions, and some start positions are wrong. The module `parser` gives the concrete
 syntax tree that Python makes the syntax tree from. Its tokens, which `tokenize` gives the positions of, are the text of
 each node. The two trees are walked together, and where they do not fit, an error is raised.
 """
@@ -26,9 +27,9 @@ from riktigrefactor.text_positions import (
     tokens_of,
 )
 
-IS_PYTHON_3_7 = sys.version_info < (3, 8)
+IS_BEFORE_PYTHON_3_8 = sys.version_info < (3, 8)
 
-if IS_PYTHON_3_7:
+if IS_BEFORE_PYTHON_3_8:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         import parser
@@ -81,6 +82,32 @@ class _NewerNodes(ast.NodeTransformer):
     def visit_Ellipsis(self, node: ast.Ellipsis) -> ast.AST:
         return _constant(node, ...)
 
+    def visit_JoinedStr(self, node: ast.JoinedStr) -> ast.AST:
+        node.values = [
+            self._field(value)
+            if isinstance(value, ast.FormattedValue)
+            else self.visit(value)
+            for value in node.values
+        ]
+        return node
+
+    def visit_FormattedValue(self, node: ast.FormattedValue) -> ast.AST:
+        """Python 3.6.0 has no JoinedStr around a field that is all of an f-string, such as `f"{x}"`."""
+        return _joined(self._field(node))
+
+    def _field(self, node: ast.FormattedValue) -> ast.FormattedValue:
+        node.value = self.visit(node.value)
+        if node.format_spec is not None:
+            spec = self.visit(node.format_spec)
+            node.format_spec = (
+                spec if isinstance(spec, ast.JoinedStr) else _joined(spec)
+            )
+        return node
+
+    def visit_comprehension(self, node: ast.comprehension) -> ast.AST:
+        node.is_async = getattr(node, "is_async", 0)  # new in Python 3.6
+        return self.generic_visit(node)
+
     def visit_arguments(self, node: ast.arguments) -> ast.AST:
         node.posonlyargs = []
         node._fields = ("posonlyargs", *ast.arguments._fields)
@@ -89,6 +116,26 @@ class _NewerNodes(ast.NodeTransformer):
     def visit_Module(self, node: ast.Module) -> ast.AST:
         node.type_ignores = []
         return self.generic_visit(node)
+
+
+def _joined(node: ast.expr) -> ast.JoinedStr:
+    return ast.copy_location(ast.JoinedStr([node]), node)
+
+
+def as_before_python_3_6(node: ast.Constant) -> ast.expr:
+    """What the compiler of Python 3.5 takes in place of a constant."""
+    value = node.value
+    if value is ...:
+        older = ast.Ellipsis()
+    elif value is None or isinstance(value, bool):
+        older = ast.NameConstant(value)
+    elif isinstance(value, str):
+        older = ast.Str(value)
+    elif isinstance(value, bytes):
+        older = ast.Bytes(value)
+    else:
+        older = ast.Num(value)
+    return ast.copy_location(older, node)
 
 
 def _constant(node: ast.expr, value: object) -> ast.Constant:
@@ -539,13 +586,15 @@ class _Positions:
 
     def clauses(self, nodes: list[ast.comprehension], tree: _Tree | None) -> None:
         for node in nodes:
-            if tree is not None and tree.rule == "comp_for":
-                tree = tree.parts[1]
-            if tree is None or tree.rule != "sync_comp_for":
+            if tree is None or tree.rule not in ("comp_for", "sync_comp_for"):
                 raise ValueError("the positions in a comprehension are not explained")
-            self.expression(node.target, tree.parts[1])
-            self.expression(node.iter, tree.parts[3])
-            tree = tree.parts[4] if len(tree.parts) == 5 else None
+            parts = tree.parts
+            if parts[0].string == "async":
+                # Python 3.7 has the rest in a rule of its own.
+                parts = parts[1].parts if len(parts) == 2 else parts[1:]
+            self.expression(node.target, parts[1])
+            self.expression(node.iter, parts[3])
+            tree = parts[4] if len(parts) == 5 else None
             for condition in node.ifs:
                 if tree is None or tree.rule != "comp_if":
                     raise ValueError(

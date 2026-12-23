@@ -1,3 +1,4 @@
 {
-  "spec": ["Python §8.5 The with statement", "Python §4.2.2 Resolution of names"]
+  "spec": ["Python §8.5 The with statement", "Python §4.2.2 Resolution of names"],
+  "minimumPythonVersion": "3.7"
 }

@@ -22,8 +22,9 @@ from riktigrefactor.import_positions import (
     IMPORTED_NAMES_HAVE_NO_POSITIONS,
     add_positions_of_imported_names,
 )
-from riktigrefactor.python_3_7_syntax_trees import (
-    IS_PYTHON_3_7,
+from riktigrefactor.syntax_trees_before_python_3_8 import (
+    IS_BEFORE_PYTHON_3_8,
+    as_before_python_3_6,
     as_in_python_3_8,
 )
 from riktigrefactor.text_positions import TextPositions, tokens_of
@@ -48,7 +49,7 @@ def parse(
     """Raises SyntaxError or ValueError. Bytes are only for looking at names: their positions are those of Python."""
     tree = ast.parse(text, filename=filename, mode=mode)
     source = text if isinstance(text, str) else None
-    if IS_PYTHON_3_7:
+    if IS_BEFORE_PYTHON_3_8:
         tree = as_in_python_3_8(tree, source, mode)
     if source is not None and POSITIONS_MAY_BE_WRONG:
         correct_positions(tree, source)
@@ -61,7 +62,7 @@ def parse(
 
 def compilable(tree: ast.AST) -> ast.AST:
     """The syntax tree as `compile` of the running Python wants it."""
-    return _WrapIndices().visit(copy.deepcopy(tree)) if IS_BEFORE_PYTHON_3_9 else tree
+    return _AsCompiled().visit(copy.deepcopy(tree)) if IS_BEFORE_PYTHON_3_9 else tree
 
 
 def dump(node: ast.AST) -> str:
@@ -194,7 +195,10 @@ class _AsInPython39(ast.NodeTransformer):
         return tokens[_opening_of_the_last_bracket(tokens) + 1 : -1]
 
 
-class _WrapIndices(ast.NodeTransformer):
+class _AsCompiled(ast.NodeTransformer):
+    def visit_Constant(self, node: ast.Constant) -> ast.AST:
+        return as_before_python_3_6(node) if sys.version_info < (3, 6) else node
+
     def visit_Subscript(self, node: ast.Subscript) -> ast.AST:
         self.generic_visit(node)
         index = node.slice
