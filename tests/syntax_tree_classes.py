@@ -11,10 +11,14 @@ def concrete_node_classes() -> list[type[ast.AST]]:
     deprecated = {
         "AugLoad",
         "AugStore",
+        "Bytes",
         "Ellipsis",
         "ExtSlice",
         "Index",
+        "NameConstant",
+        "Num",
         "Param",
+        "Str",
         "Suite",
         "slice",
     }

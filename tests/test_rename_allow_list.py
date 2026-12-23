@@ -20,6 +20,8 @@ from riktigrefactor.semantics import OccurrenceRole, ScopeKind
 from riktigrefactor.workspace import Workspace
 
 OF_LATER_VERSIONS = {"TemplateStr", "Interpolation"}
+if sys.version_info < (3, 12):
+    OF_LATER_VERSIONS |= {"ParamSpec", "TypeAlias", "TypeVar", "TypeVarTuple"}
 
 
 def test_every_node_class_of_the_running_python_is_listed_once():

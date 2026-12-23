@@ -95,6 +95,8 @@ def test_the_statements_that_no_class_body_may_contain():
     statements = {
         c.__name__ for c in concrete_node_classes() if issubclass(c, ast.stmt)
     }
+    if sys.version_info < (3, 12):
+        statements.add("TypeAlias")
     verify_inline("\n".join(sorted(statements - set(CLASS_BODY_STATEMENTS))))
 
 

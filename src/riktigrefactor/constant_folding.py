@@ -108,10 +108,13 @@ def _instructions_around(index: ast.expr) -> list[str]:
     """The instructions of `async def _(): _[index]`; an async function accepts `await` and `yield` in the index."""
     function = ast.AsyncFunctionDef(
         name="_",
-        args=ast.arguments(),
+        args=ast.arguments(
+            posonlyargs=[], args=[], kwonlyargs=[], kw_defaults=[], defaults=[]
+        ),
+        decorator_list=[],
         body=[ast.Expr(ast.Subscript(ast.Name("_", ast.Load()), index, ast.Load()))],
     )
-    module = ast.fix_missing_locations(ast.Module(body=[function]))
+    module = ast.fix_missing_locations(ast.Module(body=[function], type_ignores=[]))
     code = compile(module, "<constant folding>", "exec")
     function_code = next(c for c in code.co_consts if hasattr(c, "co_code"))
     return [

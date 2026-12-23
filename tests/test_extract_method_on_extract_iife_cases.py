@@ -13,6 +13,7 @@ from program_runner import run_program
 from test_cases import (
     CASES_ROOT,
     read_tree,
+    skip_unless_python_is_new_enough,
     strip_markers_from_files,
     write_tree,
 )
@@ -53,6 +54,7 @@ def case_id(case_directory: Path) -> str:
 @pytest.mark.parametrize("case_directory", extract_iife_cases(), ids=case_id)
 def test_extract_method_on_a_case_of_extract_iife(case_directory: Path, tmp_path: Path):
     metadata = json.loads((case_directory / "case.json").read_text(encoding="utf-8"))
+    skip_unless_python_is_new_enough(metadata)
     files, selection_file, selection = strip_markers_from_files(
         read_tree(case_directory / "input")
     )

@@ -1024,7 +1024,7 @@ class _FileScopeWalker(ast.NodeVisitor):
         with self._within(class_scope):
             self._visit_all(node.body)
 
-    def visit_TypeAlias(self, node: ast.TypeAlias) -> None:
+    def visit_TypeAlias(self, node: "ast.TypeAlias") -> None:
         enclosing = self.scope
         header_scope = enclosing
         if node.type_params:

@@ -5,6 +5,7 @@ program. So a file in one is source when the rest of the program imports it, or 
 """
 
 import ast
+import stat
 import sys
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
@@ -90,7 +91,18 @@ def python_files(root: Path) -> tuple[list[Path], dict[Path, Path]]:
 
 def is_link(path: Path) -> bool:
     """A symbolic link, or a junction of Windows, which Python follows as it follows a symbolic link."""
-    return path.is_symlink() or path.is_junction()
+    return path.is_symlink() or _is_junction(path)
+
+
+def _is_junction(path: Path) -> bool:
+    if sys.version_info >= (3, 12):
+        return path.is_junction()
+    if sys.platform != "win32":
+        return False
+    try:
+        return path.lstat().st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+    except (OSError, ValueError):
+        return False
 
 
 def directory_links(root: Path) -> list[tuple[str, str]]:

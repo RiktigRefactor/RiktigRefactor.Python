@@ -1,0 +1,10 @@
+{
+  "options": {
+    "receiver": "game"
+  },
+  "refuse": "definition-changes-in-class",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.1.1 Private name mangling"
+  ]
+}
