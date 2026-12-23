@@ -40,7 +40,7 @@ Stable means that evaluating it has no effect, cannot raise, and gives the same 
 
 - a literal, a negative number, or a tuple or list of stable items;
 - a lambda without default arguments: creating it runs no code, and it reads the variables it captures only when it is called;
-- a parameter, or a local assigned by an earlier `name = value` statement of a block that contains the statement, that is never deleted, bound by `except ... as`, or assigned by a nested function;
+- a parameter, or a local assigned by an earlier `name = value` statement of a block that contains the statement, that is never deleted, bound by `except ... as`, or assigned by a nested function, nor by a `:=` in a generator expression that may exist by then, as in `later = (n := x for x in items)`, where `next(later)` assigns `n`;
 - a module global of the same file bound once, by a top-level `def`, `class`, import, or `name = value` before the function's top-level statement, that no `global` statement names and that nothing rebinds from outside (an attribute write, `setattr`, `globals()`, and the like);
 - a builtin that the module does not bind and that the workspace never replaces (no attribute assignment or deletion with its name, and no `setattr` or `delattr` anywhere).
 
@@ -69,7 +69,7 @@ The function or lambda must itself be where it is always evaluated, so not after
   Other expressions, such as `price * qty`, `[]`, or a lambda, are refused: they may run code, or give another object each time.
   An operator is treated like any other function call.
 - `--allow-fewer-evaluations` (protocol option `allowFewerEvaluations`) accepts them, with a `fewer-evaluations` warning, and gives up behavior preservation: the one value is used at every occurrence, whatever evaluating it there would have given.
-  A local that the expression reads and the function assigns from the statement on is still refused.
+  A local that the expression reads and that the function assigns from the statement on, or that a generator expression may assign, is still refused.
 
 ## Text
 

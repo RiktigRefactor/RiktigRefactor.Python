@@ -15,7 +15,10 @@ from dataclasses import dataclass, replace
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
-from riktigrefactor.local_variables import DYNAMIC_ACCESS_POSSIBLE
+from riktigrefactor.local_variables import (
+    DYNAMIC_ACCESS_POSSIBLE,
+    is_in_generator_expression,
+)
 from riktigrefactor.new_local_name import (
     NewLocalNameCodes,
     check_name_is_unused_in_function,
@@ -763,7 +766,27 @@ class _Stability:
             o.role not in (OccurrenceRole.READ, OccurrenceRole.PARAMETER)
             and o.start_offset >= statement_offset
             for o in self.bindings.occurrences_of(symbol)
+        ) or self._may_a_generator_expression_assign(symbol)
+
+    def _may_a_generator_expression_assign(self, symbol: Symbol) -> bool:
+        """Whether a `:=` in a generator expression that may exist when the statement runs assigns the local."""
+        statement_end = self.file.end_offset(self.statement)
+        return any(
+            o.role is OccurrenceRole.WRITE
+            and is_in_generator_expression(
+                o.node, lambda node: self.parents.get(id(node))
+            )
+            and (o.start_offset < statement_end or self._is_in_loop())
+            for o in self.bindings.occurrences_of(symbol)
         )
+
+    def _is_in_loop(self) -> bool:
+        node: ast.AST = self.statement
+        while node is not self.function_scope.node:
+            if isinstance(node, (ast.For, ast.AsyncFor, ast.While)):
+                return True
+            node = self.parents[id(node)]
+        return False
 
     def _is_stable_name(self, occurrence: Occurrence) -> bool:
         symbol = occurrence.symbol
@@ -779,6 +802,8 @@ class _Stability:
         return False
 
     def _is_local_assigned_before_statement(self, symbol: Symbol) -> bool:
+        if self._may_a_generator_expression_assign(symbol):
+            return False
         occurrences = self.bindings.occurrences_of(symbol)
         for occurrence in occurrences:
             if occurrence.role in (OccurrenceRole.DELETE, OccurrenceRole.EXCEPT_NAME):
