@@ -14,9 +14,10 @@ from riktigrefactor.if_headers import (
     as_and_operand,
     colon_line,
     comment_between,
+    end_of_lines,
     header_of,
     if_keyword_at,
-    reindented_lines,
+    reindented_body,
     verify_if_replaced,
 )
 from riktigrefactor.protocol import (
@@ -100,25 +101,16 @@ def _joined(
     second = as_and_operand(_source_of(file, inner.test), inner.test)
     new_header = f"{outer_header.keyword} {first} and {second}:"
     inner_header_line = colon_line(file, inner_header)
-    end_line = inner.end_lineno + 1
-    end_offset = (
-        len(file.text)
-        if end_line > file.line_count
-        else file.line_start_offset(end_line)
-    )
     if inner.body[0].lineno == inner_header_line:
-        return new_header + file.text[inner_header.end_offset : end_offset], end_offset
-    rest_of_header_line = file.text[
-        inner_header.end_offset : file.line_start_offset(inner_header_line + 1)
-    ]
-    body = reindented_lines(
-        file,
-        inner_header_line + 1,
-        end_line,
-        inner_header.indentation,
-        outer_header.indentation,
-    )
-    return new_header + rest_of_header_line + body, end_offset
+        end_offset = end_of_lines(file, inner.end_lineno + 1)
+        rest = file.text[inner_header.end_offset : end_offset]
+    else:
+        body, end_offset = reindented_body(
+            file, inner_header, inner_header.indentation, outer_header.indentation
+        )
+        body_start = file.line_start_offset(inner_header_line + 1)
+        rest = file.text[inner_header.end_offset : body_start] + body
+    return new_header + rest, end_offset
 
 
 def _source_of(file: SourceFile, expression: ast.expr) -> str:

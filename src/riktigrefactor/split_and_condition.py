@@ -15,8 +15,9 @@ from riktigrefactor.if_headers import (
     comment_between,
     header_of,
     if_keyword_at,
+    indentation_step,
     offset_of_and_between,
-    reindented_lines,
+    reindented_body,
     trimmed,
     verify_if_replaced,
 )
@@ -113,37 +114,17 @@ def _split(file: SourceFile, header: IfHeader) -> tuple[str, int]:
     if body_starts_on_header_line:
         step = "\t" if "\t" in header.indentation else "    "
     else:
-        step = _indentation_step(file, header)
+        step = indentation_step(file, header)
     new_headers = f"{header.keyword} {first_condition}:{newline}{header.indentation}{step}if {rest_condition}:"
     if body_starts_on_header_line:
         return new_headers, header.end_offset
     rest_of_header_line = file.text[
         header.end_offset : file.line_start_offset(header_line + 1)
     ]
-    body = reindented_lines(file, header_line + 1, statement.end_lineno + 1, "", step)
-    end_line = statement.end_lineno + 1
-    end_offset = (
-        len(file.text)
-        if end_line > file.line_count
-        else file.line_start_offset(end_line)
+    body, end_offset = reindented_body(
+        file, header, header.indentation, header.indentation + step
     )
     return new_headers + rest_of_header_line + body, end_offset
-
-
-def _indentation_step(file: SourceFile, header: IfHeader) -> str:
-    """What the body's indentation adds to the header's."""
-    first = header.statement.body[0]
-    body_indentation = file.text[
-        file.line_start_offset(first.lineno) : file.start_offset(first)
-    ]
-    if body_indentation.strip(" \t") or not body_indentation.startswith(
-        header.indentation
-    ):
-        raise HeaderLayoutError("The body's indentation does not extend the header's.")
-    step = body_indentation[len(header.indentation) :]
-    if not step:
-        raise HeaderLayoutError("The body's indentation does not extend the header's.")
-    return step
 
 
 DESCRIPTOR = RefactoringDescriptor(

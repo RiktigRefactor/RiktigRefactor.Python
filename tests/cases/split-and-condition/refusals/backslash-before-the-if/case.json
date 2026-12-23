@@ -1,0 +1,10 @@
+{
+  "refuse": "if-layout-not-supported",
+  "minimumPythonVersion": "3.12",
+  "notes": "The block's indentation is that of the line that the backslash joins to the `if`.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a72.1.5 Explicit line joining",
+    "Python \u00a72.1.8 Indentation"
+  ]
+}
