@@ -3,6 +3,8 @@
 See docs/simplify-constant-condition.md.
 """
 
+from __future__ import annotations
+
 import ast
 import copy
 import io

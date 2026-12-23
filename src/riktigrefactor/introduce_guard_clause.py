@@ -3,6 +3,8 @@
 See docs/introduce-guard-clause.md.
 """
 
+from __future__ import annotations
+
 import ast
 import copy
 import io
@@ -98,7 +100,7 @@ def _if_statement_at(file: SourceFile, offset: int) -> ast.If:
 
 
 def _guarded_without_else(
-    rewrite: "_IfRewrite", parents: dict[int, ast.AST]
+    rewrite: _IfRewrite, parents: dict[int, ast.AST]
 ) -> tuple[str, list[ast.stmt]]:
     statement = rewrite.statement
     parent = parents[id(statement)]

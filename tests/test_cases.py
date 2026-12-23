@@ -6,6 +6,8 @@ Cases under tests/cases/batch have no markers: their actions.jsonl holds the req
 `RIKTIG_WRITE_EXPECTED=1` writes expected/ from the actual output; review it before keeping it.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import re

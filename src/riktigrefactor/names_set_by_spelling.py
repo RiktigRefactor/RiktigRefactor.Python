@@ -1,5 +1,7 @@
 """Finds code that may set a global of a module by its spelling: `globals()["x"] = ...`, `setattr(module, name, ...)`."""
 
+from __future__ import annotations
+
 import ast
 from collections.abc import Callable, Iterable
 

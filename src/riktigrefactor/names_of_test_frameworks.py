@@ -5,6 +5,8 @@ file is called and whether or not the workspace mentions pytest. A decorated fun
 where the workspace may define fixtures (see uses_pytest).
 """
 
+from __future__ import annotations
+
 import ast
 import re
 from collections.abc import Callable
@@ -39,7 +41,7 @@ _SPELLS_PYTEST = re.compile(r"(?<!\w)_?pytest")
 _OPTIONS_THAT_CHANGE_COLLECTED_NAMES = re.compile(r"python_functions|python_classes")
 
 
-def role_of_a_module_global(name: str, workspace: "Workspace") -> str | None:
+def role_of_a_module_global(name: str, workspace: Workspace) -> str | None:
     """Why unittest or pytest would use a global of a module because of its name alone."""
     role = module_name_role(name)
     if role is not None:
@@ -67,7 +69,7 @@ class PytestUse:
     """`python_functions` or `python_classes` may set which names pytest collects, so any name may be collected."""
 
 
-def uses_pytest(workspace: "Workspace") -> PytestUse:
+def uses_pytest(workspace: Workspace) -> PytestUse:
     """Fixtures may be defined where a file spells `pytest` (an import, a plugin, a hook such as `pytest_configure`),
     where a file is named as pytest finds tests and plugins by default (`test_*.py`, `*_test.py`, `conftest.py`), or
     where a configuration file of pytest is there. A configuration file of pytest, or another file of the workspace
@@ -80,7 +82,7 @@ def uses_pytest(workspace: "Workspace") -> PytestUse:
     return cached
 
 
-def _pytest_use(workspace: "Workspace") -> PytestUse:
+def _pytest_use(workspace: Workspace) -> PytestUse:
     texts = [file.text for file in workspace.files.values()] + list(
         workspace.scripts.values()
     )

@@ -429,6 +429,9 @@ def test_generic_method_annotation_can_see_class_namespace():
     assert scope_kinds(alias_use.symbol) == ("class",)
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 10), reason="the match statement is new in Python 3.10"
+)
 def test_match_captures_bind_in_the_enclosing_scope():
     bindings = analyze_source(
         """

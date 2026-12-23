@@ -4,7 +4,11 @@ import ast
 import sys
 
 import pytest
-from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
+from syntax_tree_classes import (
+    MATCH_NODES,
+    concrete_node_classes,
+    names_of_concrete_node_classes,
+)
 
 from riktigrefactor.markers import strip_markers
 from riktigrefactor.protocol import Refused, RenameRequest
@@ -24,6 +28,8 @@ if sys.version_info < (3, 12):
     OF_LATER_VERSIONS |= {"ParamSpec", "TypeAlias", "TypeVar", "TypeVarTuple"}
 if sys.version_info < (3, 11):
     OF_LATER_VERSIONS |= {"TryStar"}
+if sys.version_info < (3, 10):
+    OF_LATER_VERSIONS |= MATCH_NODES
 
 
 def test_every_node_class_of_the_running_python_is_listed_once():

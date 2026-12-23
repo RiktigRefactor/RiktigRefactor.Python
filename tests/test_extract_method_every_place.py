@@ -57,7 +57,7 @@ def places(file: SourceFile) -> Iterator[tuple[int, int]]:
     """The start and end offsets of each expression and each run of statements inside a function or a lambda."""
     for function in ast.walk(file.tree):
         if not isinstance(
-            function, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
+            function, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
         ):
             continue
         for node in ast.walk(function):

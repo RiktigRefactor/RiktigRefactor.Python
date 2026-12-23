@@ -1,5 +1,7 @@
 """`--commit`: stage and commit only the files a refactoring edited (the specification's commits.md, "Committing")."""
 
+from __future__ import annotations
+
 import os
 import subprocess
 from collections.abc import Sequence

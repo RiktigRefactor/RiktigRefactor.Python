@@ -13,11 +13,14 @@ with `action(option_strings=..., dest=...)`. So a parameter cannot be renamed wh
   `__getnewargs_ex__`, and `__replace__` for `copy.replace`.
 """
 
+from __future__ import annotations
+
 import ast
 import copy
 import copyreg
 import inspect
 import types
+from typing import Union
 
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -30,7 +33,7 @@ from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
 
-_Function = ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
+_Function = Union[ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda]
 _CONSTRUCTORS = ("__init__", "__new__")
 _NODES_WITH_THE_VALUE_OF_A_PART = (
     ast.Tuple, ast.List, ast.Set, ast.Dict, ast.Starred, ast.BoolOp, ast.IfExp, ast.NamedExpr, ast.Await,

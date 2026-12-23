@@ -5,6 +5,8 @@ The programs are in tests/enumeration: each file, and each directory with a main
 Each run tries a sample that is chosen with a fixed seed. `RIKTIG_ENUMERATE_ALL=1` tries everything, which takes a few minutes.
 """
 
+from __future__ import annotations
+
 import ast
 import contextlib
 import importlib.abc
@@ -19,6 +21,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from enumeration_without_match import without_match
 
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.protocol import ExtractIifeRequest, Position, RenameRequest, Success
@@ -34,11 +37,15 @@ MOST_LOOP_ITERATIONS = 20_000
 
 def read_program(path: Path) -> dict[str, str]:
     if path.is_file():
-        return {"main.py": path.read_text(encoding="utf-8")}
-    return {
-        file.relative_to(path).as_posix(): file.read_text(encoding="utf-8")
-        for file in sorted(path.rglob("*.py"))
-    }
+        texts = {"main.py": path.read_text(encoding="utf-8")}
+    else:
+        texts = {
+            file.relative_to(path).as_posix(): file.read_text(encoding="utf-8")
+            for file in sorted(path.rglob("*.py"))
+        }
+    if sys.version_info < (3, 10):
+        return {file: without_match(text) for file, text in texts.items()}
+    return texts
 
 
 PROGRAMS = sorted(
@@ -256,6 +263,24 @@ def attempts_on(workspace: Workspace) -> list[Attempt]:
             )
         )
     ]
+
+
+@pytest.mark.skipif(
+    sys.version_info < (3, 10), reason="the match statement is new in Python 3.10"
+)
+def test_the_programs_for_older_versions_print_the_same(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    changed = set()
+    for path in PROGRAMS:
+        texts = read_program(path)
+        older = {file: without_match(text) for file, text in texts.items()}
+        if older != texts:
+            changed.add(path.stem)
+            assert run_in_process(older, monkeypatch) == run_in_process(
+                texts, monkeypatch
+            )
+    assert changed == {"accounts", "filled", "names", "orders", "script"}
 
 
 @pytest.mark.parametrize("path", PROGRAMS, ids=lambda path: path.stem)

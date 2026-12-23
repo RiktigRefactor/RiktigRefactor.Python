@@ -195,9 +195,7 @@ def test_a_batch_pattern_that_is_not_a_string_is_an_error():
 
 
 def test_the_command_line_checks_the_pattern(tmp_path, capsys):
-    (tmp_path / "app.py").write_text(
-        "count = 1\nprint(count)\n", encoding="utf-8", newline=""
-    )
+    (tmp_path / "app.py").write_bytes(b"count = 1\nprint(count)\n")
     arguments = [
         "rename",
         "--workspace",

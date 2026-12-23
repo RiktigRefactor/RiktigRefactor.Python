@@ -6,5 +6,6 @@
   "spec": [
     "Python §3.3.4 Customizing instance and subclass checks"
   ],
-  "naiveShouldFail": true
+  "naiveShouldFail": true,
+  "minimumPythonVersion": "3.10"
 }

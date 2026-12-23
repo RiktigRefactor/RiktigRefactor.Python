@@ -4,6 +4,8 @@ See docs/make-method-static.md. `def total(self, qty)` becomes `@staticmethod de
 `self.total(3)` in a method of the class becomes `Order.total(self, 3)`. It is the inverse of Convert to instance method.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import copy
@@ -11,6 +13,7 @@ import keyword
 import re
 import unicodedata
 
+from riktigrefactor import match_syntax
 from riktigrefactor.closed_classes import (
     METHODS_RECEIVING_THE_CLASS,
     class_whose_self_is,
@@ -326,10 +329,11 @@ def _new_receiver_name(
         elif isinstance(node, ast.alias):
             used = [(node.asname or node.name).split(".")[0]]
         elif (isinstance(node, ast.ExceptHandler) and node.name) or (
-            isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name
+            isinstance(node, (match_syntax.MatchAs, match_syntax.MatchStar))
+            and node.name
         ):
             used = [node.name]
-        elif isinstance(node, ast.MatchMapping) and node.rest:
+        elif isinstance(node, match_syntax.MatchMapping) and node.rest:
             used = [node.rest]
         if any(unicodedata.normalize("NFKC", u) == name for u in used):
             raise taken("the method already uses that name")

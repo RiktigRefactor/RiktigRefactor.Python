@@ -3,6 +3,8 @@
 The specification's refactorings/extract-object-from-arguments.md, narrowed; see docs/extract-object-from-arguments.md.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import builtins

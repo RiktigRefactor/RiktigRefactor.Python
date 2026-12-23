@@ -8,6 +8,8 @@
 A failure raises `RefusalError` with the code `internal-verification-failed` (a bug in the refactoring).
 """
 
+from __future__ import annotations
+
 import warnings
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs riktig-py with a Python 3.10.6 or later found on this machine.
+// Runs riktig-py with a Python 3.9 or later found on this machine.
 "use strict";
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -8,8 +8,7 @@ const { startCheckingForNewerVersion } = require("./newer-version.js");
 const { version } = require("../package.json");
 
 const sourceDirectory = path.join(__dirname, "..", "src");
-// Before 3.10.6, `ast` gives wrong positions in f-strings of several lines, so that Rename would miss names.
-const minimumPythonVersion = [3, 10, 6];
+const minimumPythonVersion = [3, 9, 0];
 const exitError = 2;
 
 function pythonCommandsToTry() {
@@ -72,7 +71,7 @@ async function main(argumentsForTool) {
     const python = findPython();
     if (!python.command) {
         process.stderr.write(
-            `riktig-py needs Python ${minimumPythonVersion.join(".")} or later, and found none:\n` +
+            `riktig-py needs Python ${minimumPythonVersion.slice(0, 2).join(".")} or later, and found none:\n` +
                 `${python.tried.join("\n")}\n` +
                 "Install it from https://www.python.org/downloads/, or set RIKTIG_PYTHON to its path.\n",
         );

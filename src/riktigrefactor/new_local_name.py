@@ -4,6 +4,7 @@ import ast
 import keyword
 import unicodedata
 
+from riktigrefactor import match_syntax
 from riktigrefactor.protocol import RefusalError
 from riktigrefactor.rename_codes import RenameRefusalCodes
 from riktigrefactor.workspace import SourceFile
@@ -46,10 +47,11 @@ def _names_bound_or_used_in(node: ast.AST) -> set[str]:
         elif isinstance(inner, (ast.Global, ast.Nonlocal)):
             names.update(inner.names)
         elif (isinstance(inner, ast.ExceptHandler) and inner.name) or (
-            isinstance(inner, (ast.MatchAs, ast.MatchStar)) and inner.name
+            isinstance(inner, (match_syntax.MatchAs, match_syntax.MatchStar))
+            and inner.name
         ):
             names.add(inner.name)
-        elif isinstance(inner, ast.MatchMapping) and inner.rest:
+        elif isinstance(inner, match_syntax.MatchMapping) and inner.rest:
             names.add(inner.rest)
         elif hasattr(ast, "TypeVar") and isinstance(
             inner, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)

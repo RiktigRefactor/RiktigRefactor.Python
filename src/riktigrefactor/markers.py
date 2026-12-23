@@ -13,6 +13,8 @@ The marker comment, and the whitespace before it, is removed; the marker lines a
 A multi-line selection runs from the start of its first line to the end of the text of its last line.
 """
 
+from __future__ import annotations
+
 import io
 import re
 import tokenize

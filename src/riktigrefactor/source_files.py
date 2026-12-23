@@ -4,12 +4,16 @@ Directories such as `build` and hidden ones mostly hold copies and other people'
 program. So a file in one is source when the rest of the program imports it, or when it imports the rest of the program.
 """
 
+from __future__ import annotations
+
 import ast
 import stat
 import sys
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 
 PYTHON_SUFFIXES = (".py", ".pyw")
 _DIRECTORIES_NEVER_READ = {
@@ -402,7 +406,7 @@ def connected_files(
             return True
         return any(
             name in names
-            and name.partition(".")[0] not in sys.stdlib_module_names
+            and name.partition(".")[0] not in STANDARD_LIBRARY_MODULES
             and not is_in_own_directory(path, name.partition(".")[0])
             for name in imports.absolute
         )
@@ -417,7 +421,7 @@ def connected_files(
         wanted_names = {
             name
             for name in wanted_names
-            if name.partition(".")[0] not in sys.stdlib_module_names
+            if name.partition(".")[0] not in STANDARD_LIBRARY_MODULES
         }
         wanted_places = {place for imports in pending for place in imports.relative}
         added = [
@@ -476,7 +480,7 @@ def evidence_about_src(source: Mapping[str, ast.Module]) -> EvidenceAboutSrc:
                 and (top,) not in places
                 and not is_next_to_the_file
             ):
-                if top not in sys.stdlib_module_names:
+                if top not in STANDARD_LIBRARY_MODULES:
                     of_import_root = of_import_root or path
     return EvidenceAboutSrc(of_package, of_import_root)
 

@@ -8,10 +8,13 @@ With `allowOpenClass`, the class may be used in other ways, with a warning at ea
 base keep their own `self.name`.
 """
 
+from __future__ import annotations
+
 import ast
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from riktigrefactor import match_syntax
 from riktigrefactor.closed_classes import uses_of_class_other_than_calls
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -219,7 +222,7 @@ def uses_of_instance_attribute(
         )
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            if isinstance(node, ast.MatchClass) and {old_name, new_name} & set(
+            if isinstance(node, match_syntax.MatchClass) and {old_name, new_name} & set(
                 node.kwd_attrs
             ):
                 raise _unsupported(

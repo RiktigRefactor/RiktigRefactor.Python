@@ -1,5 +1,7 @@
 """Runs the programs of test cases: `main.py` in a directory must exit with status 0."""
 
+from __future__ import annotations
+
 import os
 import subprocess
 import sys

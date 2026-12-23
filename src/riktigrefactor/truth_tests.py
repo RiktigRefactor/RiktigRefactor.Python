@@ -8,8 +8,11 @@ conditional expression around either.
 
 import ast
 from collections.abc import Callable
+from typing import Union
 
-ParentOf = Callable[[ast.AST], ast.AST | None]
+from riktigrefactor import match_syntax
+
+ParentOf = Callable[[ast.AST], Union[ast.AST, None]]
 
 
 def is_compiled_to_jumps_when_tested(node: ast.AST) -> bool:
@@ -44,7 +47,7 @@ def may_be_tested_by_jumps(node: ast.AST, parent_of: ParentOf) -> bool:
         return parent.test is node or may_be_tested_by_jumps(parent, parent_of)
     if isinstance(parent, ast.comprehension):
         return any(condition is node for condition in parent.ifs)
-    if isinstance(parent, ast.match_case):
+    if isinstance(parent, match_syntax.match_case):
         return parent.guard is node
     if isinstance(parent, ast.BoolOp):
         return True

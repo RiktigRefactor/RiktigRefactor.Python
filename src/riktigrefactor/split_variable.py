@@ -5,6 +5,8 @@ value of the next `name = value` in that block. The tool refuses unless it can p
 reaches no other read, and no other value reaches those reads.
 """
 
+from __future__ import annotations
+
 import ast
 
 from riktigrefactor.local_variables import (

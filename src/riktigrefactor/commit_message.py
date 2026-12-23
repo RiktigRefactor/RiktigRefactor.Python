@@ -1,5 +1,7 @@
 """The suggested commit message of a refactoring (the specification's commits.md), in Arlo's Commit Notation."""
 
+from __future__ import annotations
+
 import ast
 import json
 from collections.abc import Callable
@@ -156,7 +158,8 @@ class _Names:
                 if _contains(source, child, offset):
                     node = child
                     if isinstance(
-                        child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
+                        child,
+                        (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef),
                     ):
                         definitions.append(child)
                     break

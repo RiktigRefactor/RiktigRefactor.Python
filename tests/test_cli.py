@@ -21,9 +21,7 @@ REPOSITORY = Path(__file__).parent.parent
 
 @pytest.fixture
 def project(tmp_path):
-    (tmp_path / "app.py").write_text(
-        "count = 1\nprint(count)\n", encoding="utf-8", newline=""
-    )
+    (tmp_path / "app.py").write_bytes(b"count = 1\nprint(count)\n")
     return tmp_path
 
 
@@ -133,9 +131,7 @@ def test_extract_iife_previews_and_applies(tmp_path, capsys):
     def f(a, b):
         return (lambda a, b: a + b)(a, b)
     """
-    (tmp_path / "app.py").write_text(
-        "def f(a, b):\n    return a + b\n", encoding="utf-8", newline=""
-    )
+    (tmp_path / "app.py").write_bytes(b"def f(a, b):\n    return a + b\n")
     arguments = [
         "extract-iife",
         "--workspace",
@@ -258,9 +254,7 @@ def test_preview_prints_a_diff_and_apply_writes(project, capsys, monkeypatch):
 
 
 def test_markers_in_the_file_select_instead_of_at(project, capsys, monkeypatch):
-    (project / "app.py").write_text(
-        "count = 1\nprint(count)  # |count\n", encoding="utf-8", newline=""
-    )
+    (project / "app.py").write_bytes(b"count = 1\nprint(count)  # |count\n")
     replace_rename_with(monkeypatch, fake_rename([]))
     assert (
         cli.main(["rename", "--workspace", str(project), "--new-name", "total"])
@@ -283,7 +277,7 @@ BATCH_PROGRAM = "def f(a, b):\n    return a - b\n"
 
 
 def write_batch(tmp_path, *requests):
-    (tmp_path / "app.py").write_text(BATCH_PROGRAM, encoding="utf-8", newline="")
+    (tmp_path / "app.py").write_bytes(BATCH_PROGRAM.encode())
     actions = tmp_path / "actions.jsonl"
     lines = []
     for column, new_name in requests:
@@ -454,9 +448,7 @@ def test_batch_with_a_bad_line_or_missing_file_is_an_error(tmp_path, capsys):
 
 
 def test_extract_variable_checks_the_pattern_and_applies(tmp_path):
-    (tmp_path / "app.py").write_text(
-        "def f(a, b):\n    return a * b + 1\n", encoding="utf-8", newline=""
-    )
+    (tmp_path / "app.py").write_bytes(b"def f(a, b):\n    return a * b + 1\n")
     arguments = [
         "extract-variable",
         "--workspace",
@@ -475,10 +467,8 @@ def test_extract_variable_checks_the_pattern_and_applies(tmp_path):
 
 
 def test_split_variable_applies(tmp_path):
-    (tmp_path / "app.py").write_text(
-        "def f():\n    n = 1\n    n = n + 1\n    return n\n",
-        encoding="utf-8",
-        newline="",
+    (tmp_path / "app.py").write_bytes(
+        b"def f():\n    n = 1\n    n = n + 1\n    return n\n"
     )
     arguments = [
         "split-variable",

@@ -8,6 +8,8 @@ These are the ways in which the text of a program names something without the sy
 - a Python script without a suffix, which is not among the files that the tool changes.
 """
 
+from __future__ import annotations
+
 import ast
 import re
 from collections.abc import Iterable, Iterator

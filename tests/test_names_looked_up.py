@@ -4,6 +4,8 @@ A new version of Python that looks up more makes these tests fail. Run them with
 tables, and read the difference: a name that is looked up can no longer be renamed or moved on an object that the call gets.
 """
 
+from __future__ import annotations
+
 import asyncio
 import collections
 import collections.abc
@@ -46,6 +48,7 @@ from riktigrefactor.names_looked_up import (
     NAMES_LOOKED_UP_BY_METHODS,
     NAMES_THE_LANGUAGE_LOOKS_UP,
 )
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 
@@ -196,9 +199,7 @@ def _check_table(
         entries = {**table, **missing}
         lines = [f'    "{path}": "{names}",' for path, names in sorted(entries.items())]
         new_text = f"{table_name}: dict[str, str] = {{\n" + "\n".join(lines)
-        source.write_text(
-            text[:start] + new_text + text[end:], encoding="utf-8", newline="\n"
-        )
+        source.write_bytes((text[:start] + new_text + text[end:]).encode())
     assert missing == {}, f"{table_name} does not have these"
 
 
@@ -233,7 +234,7 @@ def test_every_call_that_is_trusted_is_derived() -> None:
 def _is_missing_here(path: str) -> bool:
     """Whether this Python has the module but not the function, such as heapq.heappop_max before 3.14."""
     module_name, _, name = path.rpartition(".")
-    return module_name.partition(".")[0] in sys.stdlib_module_names and not hasattr(
+    return module_name.partition(".")[0] in STANDARD_LIBRARY_MODULES and not hasattr(
         importlib.import_module(module_name), name
     )
 
@@ -498,6 +499,9 @@ ast._ABC, which Python has before 3.14, looks for `value` only on an `ast.Consta
         "str(a)",
         "{'a': [x]} | [x]",
     ],
+)
+@pytest.mark.skipif(
+    sys.version_info < (3, 10), reason="the match statement is new in Python 3.10"
 )
 @pytest.mark.parametrize(
     "kind",

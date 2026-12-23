@@ -4,6 +4,8 @@ A class is closed when it has no base other than `object`, no class keyword, dec
 once, and is used only by calling it; then `self` in its undecorated methods is an instance of it and of nothing else.
 """
 
+from __future__ import annotations
+
 import ast
 from collections.abc import Iterator
 

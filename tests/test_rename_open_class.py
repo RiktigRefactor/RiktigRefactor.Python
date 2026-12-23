@@ -23,9 +23,7 @@ classes = [C]
 
 
 def _workspace_with_an_escaping_class(tmp_path):
-    (tmp_path / "main.py").write_text(
-        _PROGRAM_WITH_AN_ESCAPING_CLASS, encoding="utf-8", newline=""
-    )
+    (tmp_path / "main.py").write_bytes(_PROGRAM_WITH_AN_ESCAPING_CLASS.encode())
     return Workspace.load(tmp_path)
 
 

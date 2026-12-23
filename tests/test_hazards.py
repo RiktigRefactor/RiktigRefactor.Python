@@ -43,7 +43,7 @@ def problems_in_rows(rows: list[list[str]], columns: list[str]) -> list[str]:
     for hazard, cells in answers.items():
         if len(cells) != len(columns):
             problems.append(f"{hazard} has {len(cells)} answers")
-        for refactoring, cell in zip(columns, cells, strict=False):
+        for refactoring, cell in zip(columns, cells):
             problems.extend(
                 f"{hazard}, {refactoring}: {problem}"
                 for problem in problems_in_answer(refactoring, cell)

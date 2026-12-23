@@ -7,14 +7,16 @@ of these agree. Whoever needs to find every use must look at what the name can m
 what it certainly means.
 """
 
+from __future__ import annotations
+
 import ast
 import functools
 import importlib
-import sys
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile, Workspace
 
 if TYPE_CHECKING:
@@ -32,12 +34,12 @@ _WORDS_OF_CODE_THAT_LOADS_MODULES_BY_NAME = (
 
 @dataclass(frozen=True)
 class Meaning:
-    possible: "frozenset[Symbol]"
+    possible: frozenset[Symbol]
     is_open: bool = False
     """Whether it can also be something that is not known."""
 
     @property
-    def certain(self) -> "Symbol | None":
+    def certain(self) -> Symbol | None:
         return (
             next(iter(self.possible))
             if len(self.possible) == 1 and not self.is_open
@@ -47,7 +49,7 @@ class Meaning:
     def __bool__(self) -> bool:
         return bool(self.possible) or self.is_open
 
-    def __or__(self, other: "Meaning") -> "Meaning":
+    def __or__(self, other: Meaning) -> Meaning:
         return Meaning(self.possible | other.possible, self.is_open or other.is_open)
 
 
@@ -89,10 +91,10 @@ class NameMeanings:
         workspace: Workspace,
         files: dict[str, NamesOfFile],
         known_module_names: set[str],
-        imports_of_symbol: "dict[Symbol, list[ImportedName]]",
-        occurrences_of_symbol: "dict[Symbol, list[Occurrence]]",
-        occurrences_of_node: "Callable[[str, ast.AST], list[Occurrence]]",
-        make_symbol: "Callable[[str, str, str], Symbol]",
+        imports_of_symbol: dict[Symbol, list[ImportedName]],
+        occurrences_of_symbol: dict[Symbol, list[Occurrence]],
+        occurrences_of_node: Callable[[str, ast.AST], list[Occurrence]],
+        make_symbol: Callable[[str, str, str], Symbol],
         binding_roles: frozenset,
     ) -> None:
         self.workspace = workspace
@@ -142,7 +144,7 @@ class NameMeanings:
     def _may_be_loaded(self, submodule: str) -> bool:
         return submodule in self._modules_loaded_anywhere or self._loads_modules_by_name
 
-    def _may_be_set_from_outside(self, symbol: "Symbol") -> bool:
+    def _may_be_set_from_outside(self, symbol: Symbol) -> bool:
         if symbol in self.assigned_from_outside:
             return True
         if symbol.scope:
@@ -165,14 +167,14 @@ class NameMeanings:
 
     # ---- symbols ----
 
-    def of_symbol(self, symbol: "Symbol") -> Meaning:
+    def of_symbol(self, symbol: Symbol) -> Meaning:
         known = self._cache.get(symbol)
         if known is None:
             known = self._of_symbol(symbol, frozenset())
             self._cache[symbol] = known
         return known
 
-    def _of_symbol(self, symbol: "Symbol", seen: "frozenset[Symbol]") -> Meaning:
+    def _of_symbol(self, symbol: Symbol, seen: frozenset[Symbol]) -> Meaning:
         if symbol in seen:
             return NOTHING
         if symbol in self._cache:
@@ -220,9 +222,9 @@ class NameMeanings:
     def _submodule_is_hidden(
         self,
         file: NamesOfFile,
-        symbol: "Symbol",
+        symbol: Symbol,
         imports: list[ImportedName],
-        bindings: "list[Occurrence]",
+        bindings: list[Occurrence],
     ) -> bool:
         """`from .utils import f as utils` loads the submodule, which binds it, and then binds the name for good."""
         submodule = f"{file.file.module_name}.{symbol.name}"
@@ -235,7 +237,7 @@ class NameMeanings:
 
     # ---- imports and members of modules ----
 
-    def _of_import(self, imported: ImportedName, seen: "frozenset[Symbol]") -> Meaning:
+    def _of_import(self, imported: ImportedName, seen: frozenset[Symbol]) -> Meaning:
         if imported.member is not None:
             return self._of_member(
                 imported.module,
@@ -262,7 +264,7 @@ class NameMeanings:
             return self._module(imported.module)
         return found
 
-    def member_symbol(self, module: str, name: str) -> "Symbol":
+    def member_symbol(self, module: str, name: str) -> Symbol:
         """The symbol that `module.name` reads, before it is followed."""
         file = self._module_file(module)
         if file is not None and name in file.module_level_names:
@@ -306,7 +308,7 @@ class NameMeanings:
 
     def members_read_by(
         self, file: SourceFile, node: ast.Attribute
-    ) -> "tuple[Symbol | None, tuple[Symbol, ...]]":
+    ) -> tuple[Symbol | None, tuple[Symbol, ...]]:
         """The member of a module that the attribute certainly is, or else each one that it can be."""
         base = self.of_expression(file, node.value)
         modules = sorted(
@@ -323,7 +325,7 @@ class NameMeanings:
         name: str,
         reader: SourceFile,
         offset: int | None,
-        seen: "frozenset[Symbol]",
+        seen: frozenset[Symbol],
     ) -> Meaning:
         """What `module.name` can be; `offset` is where the reader uses it, or None right after it imported the submodule."""
         file = self._module_file(module)
@@ -394,7 +396,7 @@ class NameMeanings:
     # ---- star imports ----
 
     def _given_by_star_imports(
-        self, file: NamesOfFile, name: str, seen: "frozenset[Symbol]"
+        self, file: NamesOfFile, name: str, seen: frozenset[Symbol]
     ) -> Meaning:
         found = NOTHING
         for star in file.star_imports:
@@ -402,7 +404,7 @@ class NameMeanings:
         return found
 
     def _public_member(
-        self, module: str, name: str, reader: SourceFile, seen: "frozenset[Symbol]"
+        self, module: str, name: str, reader: SourceFile, seen: frozenset[Symbol]
     ) -> Meaning:
         if module not in self.known_module_names:
             names = _public_names_of_standard_module(module)
@@ -433,7 +435,7 @@ class NameMeanings:
         return self._of_member(module, name, reader, None, seen)
 
     def _is_bound_after_star_imports(
-        self, file: NamesOfFile, symbol: "Symbol", bindings: "list[Occurrence]"
+        self, file: NamesOfFile, symbol: Symbol, bindings: list[Occurrence]
     ) -> bool:
         """Every star import is a statement of the module before the one that binds the name, and nothing reads it in between."""
         if not file.star_imports:
@@ -473,7 +475,7 @@ class NameMeanings:
 
     # ---- names in class bodies ----
 
-    def of_name(self, occurrence: "Occurrence") -> Meaning:
+    def of_name(self, occurrence: Occurrence) -> Meaning:
         """What the name is where it is read; a class body sees its own variables only after it has bound them."""
         symbols = [occurrence.symbol, *occurrence.alternatives]
         if occurrence.alternatives:
@@ -493,9 +495,7 @@ class NameMeanings:
                 )
         return found
 
-    def _symbols_read_in_class_body(
-        self, occurrence: "Occurrence"
-    ) -> "Iterable[Symbol]":
+    def _symbols_read_in_class_body(self, occurrence: Occurrence) -> Iterable[Symbol]:
         class_node = occurrence.scope.node
         symbols = (occurrence.symbol, *occurrence.alternatives)
         if not isinstance(class_node, ast.ClassDef) or occurrence.scope.kind != "class":
@@ -547,7 +547,7 @@ def _always_binds(statement: ast.stmt, name: str) -> bool:
 def _public_names_of_standard_module(module: str) -> frozenset[str] | None:
     top = module.partition(".")[0]
     if (
-        top not in sys.stdlib_module_names
+        top not in STANDARD_LIBRARY_MODULES
         or top in _STANDARD_MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED
     ):
         return None

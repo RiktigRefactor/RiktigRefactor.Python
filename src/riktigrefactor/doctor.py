@@ -1,5 +1,7 @@
 """`riktig-py doctor`: whether the tool can refactor in a workspace (see the specification's interfaces.md, "Doctor")."""
 
+from __future__ import annotations
+
 import json
 import shutil
 import sys

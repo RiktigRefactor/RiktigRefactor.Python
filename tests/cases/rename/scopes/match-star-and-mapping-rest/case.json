@@ -4,5 +4,6 @@
   },
   "spec": [
     "Python §8.6 The match statement"
-  ]
+  ],
+  "minimumPythonVersion": "3.10"
 }

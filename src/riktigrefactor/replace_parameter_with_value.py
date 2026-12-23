@@ -3,6 +3,8 @@
 See docs/replace-parameter-with-value.md.
 """
 
+from __future__ import annotations
+
 import ast
 import copy
 import re

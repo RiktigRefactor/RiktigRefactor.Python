@@ -4,6 +4,8 @@ Everything else is refused, including syntax that a later version of Python adds
 since some classes do not exist in every supported version. move_static_member.py narrows the entries further.
 """
 
+from __future__ import annotations
+
 import ast
 
 _A_VALUE = "The value does not depend on where or when it is evaluated, and evaluating it runs no code and cannot fail."

@@ -10,6 +10,8 @@ checks with its own binding model and with CPython's `symtable` that the generat
 The tool refuses whenever it cannot prove that behavior is preserved; docs/extract-iife.md lists the reasons.
 """
 
+from __future__ import annotations
+
 import ast
 import bisect
 import builtins
@@ -17,7 +19,9 @@ import re
 import symtable
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from typing import Union
 
+from riktigrefactor import match_syntax
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -74,6 +78,7 @@ from riktigrefactor.source_statements import (
     statement_start,
     string_continuation_lines,
 )
+from riktigrefactor.strict_zip import zip_strict
 from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import OffsetShifter, symbols_after_edits, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -436,7 +441,7 @@ def scope_node_of(
         parent = parents.get(id(child))
         if parent is None:
             return child
-        if isinstance(parent, ast.pattern) or (
+        if isinstance(parent, match_syntax.pattern) or (
             _OPAQUE_STRING_NODES and isinstance(parent, _OPAQUE_STRING_NODES)
         ):
             raise _refuse(
@@ -511,7 +516,7 @@ def owner_node_of_statement(parents: dict[int, ast.AST], statement: ast.AST) -> 
 # Definite assignment
 # --------------------------------------------------------------------------------------------------------------------
 
-State = frozenset[Symbol] | None
+State = Union[frozenset[Symbol], None]
 """The symbols that are definitely assigned; None means the point is unreachable (everything holds vacuously)."""
 
 
@@ -704,7 +709,7 @@ class _Flow:
             return None if after is None else after - self.deleted_in(statement.body)
         if hasattr(statement, "handlers"):
             return self._try(statement, state)
-        if hasattr(ast, "Match") and isinstance(statement, ast.Match):
+        if isinstance(statement, match_syntax.Match):
             return self._match(statement, state)
         return self._simple(statement, self._expressions_of(statement, state))
 
@@ -899,7 +904,7 @@ class _Flow:
                 matched = self.condition(case.guard, matched)[0]
             ends.append(self.block(case.body, matched))
             if (
-                isinstance(case.pattern, ast.MatchAs)
+                isinstance(case.pattern, match_syntax.MatchAs)
                 and case.pattern.pattern is None
                 and case.guard is None
             ):
@@ -1453,11 +1458,7 @@ class Extraction:
                 and not _never_suppresses(self.context, self.module, node)
             ):
                 self.try_like_ancestor = True
-            if (
-                hasattr(ast, "match_case")
-                and isinstance(node, ast.match_case)
-                and child is node.guard
-            ):
+            if isinstance(node, match_syntax.match_case) and child is node.guard:
                 span = (
                     self.file.start_offset(node.pattern),
                     self.file.end_offset(node.pattern),
@@ -3044,7 +3045,7 @@ class Extraction:
             else [generated.body]
         )
         old_roots = self.selected_roots()
-        for old_root, new_root in zip(old_roots, generated_body, strict=False):
+        for old_root, new_root in zip(old_roots, generated_body):
             check.compare(old_root, new_root)
         added = generated_body[len(old_roots) :]
         if isinstance(generated, ast.Lambda):
@@ -3157,8 +3158,8 @@ class Extraction:
             raise moved_code_changed(
                 "the generated function has other parameters or arguments."
             )
-        for parameter, argument, symbol in zip(
-            generated_arguments, call.args, plan.parameters, strict=True
+        for parameter, argument, symbol in zip_strict(
+            generated_arguments, call.args, plan.parameters
         ):
             check.accept_generated(parameter, OccurrenceRole.PARAMETER, inner(symbol))
             check.accept_generated(
@@ -3210,8 +3211,8 @@ class Extraction:
                 )
             returned_names = names_in(added[0].value)
             [target] = calling_statement.targets  # type: ignore[attr-defined]
-            for name, target_name, symbol in zip(
-                returned_names, names_in(target), plan.returned, strict=True
+            for name, target_name, symbol in zip_strict(
+                returned_names, names_in(target), plan.returned
             ):
                 check.accept_generated(name, OccurrenceRole.READ, inner(symbol))
                 check.accept_generated(

@@ -31,14 +31,14 @@ def run_command(workspace, *extra_arguments):
 
 
 def test_the_command_applies_with_the_new_name(tmp_path):
-    (tmp_path / "main.py").write_text(PROGRAM, encoding="utf-8", newline="")
+    (tmp_path / "main.py").write_bytes(PROGRAM.encode())
     arguments = ["--new-name", "compute_tax", "--apply"]
     assert run_command(tmp_path, *arguments) == cli.EXIT_SUCCESS
     assert (tmp_path / "main.py").read_text(encoding="utf-8") == EXTRACTED
 
 
 def test_the_experimental_flag_is_still_accepted(tmp_path):
-    (tmp_path / "main.py").write_text(PROGRAM, encoding="utf-8", newline="")
+    (tmp_path / "main.py").write_bytes(PROGRAM.encode())
     arguments = ["--new-name", "compute_tax", "--apply", "--experimental"]
     assert run_command(tmp_path, *arguments) == cli.EXIT_SUCCESS
     assert (tmp_path / "main.py").read_text(encoding="utf-8") == EXTRACTED

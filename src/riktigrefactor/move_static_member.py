@@ -5,6 +5,8 @@ The target class may be in another module of the workspace, or one that createTa
 member imports the target class, which is an import change (see allowImportChanges).
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import copy
@@ -13,6 +15,7 @@ import unicodedata
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
+from riktigrefactor import match_syntax
 from riktigrefactor.class_namespaces import (
     lookup_in_a_class_that_may_not_be_plain,
     origin_of_expression,
@@ -95,6 +98,7 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
     statement_start,
 )
+from riktigrefactor.strict_zip import zip_strict
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -909,7 +913,10 @@ class _Move:
                     )
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
-                if isinstance(node, ast.MatchClass) and self.name in node.kwd_attrs:
+                if (
+                    isinstance(node, match_syntax.MatchClass)
+                    and self.name in node.kwd_attrs
+                ):
                     raise self.refuse(
                         MoveStaticMemberCodes.MEMBER_NAME_TAKEN,
                         f"A class pattern matches an attribute named {self.name}.",
@@ -1527,10 +1534,7 @@ class _Move:
                     f"{path} is not the expected program.",
                 )
             new_node_of.update(
-                {
-                    id(a): b
-                    for a, b in zip(ast.walk(tree), ast.walk(new_tree), strict=True)
-                }
+                {id(a): b for a, b in zip_strict(ast.walk(tree), ast.walk(new_tree))}
             )
 
         def new_node(file: SourceFile, node: ast.AST) -> ast.AST:

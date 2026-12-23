@@ -5,10 +5,11 @@ things at different times when the global may be unbound, when other code sets i
 code adds it to builtins.
 """
 
+from __future__ import annotations
+
 import ast
 import builtins
 import re
-import sys
 from collections.abc import Iterator
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
@@ -21,6 +22,7 @@ from riktigrefactor.module_window import code_that_may_use_before
 from riktigrefactor.move_to_module import files_imported_by
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile
 
 _BUILTINS_THAT_SITE_ADDS = {"copyright", "credits", "exit", "help", "license", "quit"}
@@ -132,7 +134,7 @@ def why_name_may_not_be_the_builtin(
     file = context.file(occurrence.file)
     for use in context.bindings.module_of_file(file.path).dynamic_name_uses:
         is_standard_module = (
-            use.detail.partition(".")[0] in sys.stdlib_module_names
+            use.detail.partition(".")[0] in STANDARD_LIBRARY_MODULES
             and use.detail not in context.workspace.modules
         )
         if use.kind == "star-import" and not is_standard_module:
@@ -331,7 +333,7 @@ def _may_have_global(
         file is None
         or f"{module_name}.{name}" in context.workspace.modules
         or name in names_of_submodules(context.workspace, file)
-        or module_name.partition(".")[0] in sys.stdlib_module_names
+        or module_name.partition(".")[0] in STANDARD_LIBRARY_MODULES
         or file_that_a_new_import_may_mean(context, importer, file) is not None
     ):
         return True

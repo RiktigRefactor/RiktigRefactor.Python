@@ -5,6 +5,8 @@ generators, coroutines, frames, and tracebacks), and the functions and classes o
 It calls those functions with frames, tracebacks, functions and the like, so tests run it in a process of its own.
 """
 
+from __future__ import annotations
+
 import asyncio
 import contextlib
 import gc

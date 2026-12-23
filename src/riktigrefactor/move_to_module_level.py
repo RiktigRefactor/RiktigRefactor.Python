@@ -3,6 +3,8 @@
 See docs/move-to-module-level.md.
 """
 
+from __future__ import annotations
+
 import ast
 import builtins
 import io
