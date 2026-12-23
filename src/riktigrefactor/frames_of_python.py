@@ -48,6 +48,7 @@ FUNCTIONS_GIVING_FRAMES = frozenset(
         "inspect.getouterframes",
         "inspect.stack",
         "inspect.trace",
+        "sys._current_exceptions",
         "sys._current_frames",
         "sys._getframe",
         "sys._setprofileallthreads",
