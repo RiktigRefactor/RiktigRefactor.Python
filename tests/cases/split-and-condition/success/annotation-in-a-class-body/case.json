@@ -1,0 +1,7 @@
+{
+  "notes": "Python 3.14 records which conditional annotations ran.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a77.2.2 Annotated assignment statements"
+  ]
+}

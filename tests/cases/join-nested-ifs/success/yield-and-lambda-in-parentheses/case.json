@@ -1,0 +1,10 @@
+{
+  "naiveShouldFail": true,
+  "notes": "Without parentheses, `yield` would take the whole `and`, and a lambda after `and` does not parse.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a76.2.10 Yield expressions",
+    "Python \u00a76.14 Lambdas",
+    "Python \u00a76.17 Operator precedence"
+  ]
+}
