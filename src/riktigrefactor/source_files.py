@@ -117,8 +117,8 @@ def _reparse_tag(path: Path) -> int:
         return path.lstat().st_reparse_tag
     if not path.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
         return 0
-    import ctypes  # noqa: PLC0415
-    from ctypes import wintypes  # noqa: PLC0415
+    import ctypes
+    from ctypes import wintypes
 
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.FindFirstFileW.restype = wintypes.HANDLE
