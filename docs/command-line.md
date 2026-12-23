@@ -43,7 +43,7 @@ Each refusal has a code, listed in [refusal codes](../refusal-codes.md); see als
 
 ## Experimental refactorings
 
-Every refactoring is experimental except Rename, Extract Non-capturing Lambda / IIFE, Move static member, and Extract Method; `riktig-py --help` marks the others `[experimental]`.
+Every refactoring is experimental except Rename, Extract Non-capturing Lambda / IIFE, Move Static Member, and Extract Method; `riktig-py --help` marks the others `[experimental]`.
 An experimental refactoring does not yet meet the specification's [Experimental refactorings](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#experimental-refactorings), so it might change behavior in cases that nobody has found yet.
 
 `--experimental` runs it; without the option, the command refuses with the code `experimental-refactoring`.

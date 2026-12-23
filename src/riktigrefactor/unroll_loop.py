@@ -1,4 +1,4 @@
-"""Unroll loop: replaces a small `for` loop over literal values with one copy of its body per value.
+"""Unroll Loop: replaces a small `for` loop over literal values with one copy of its body per value.
 
 See docs/unroll-loop.md.
 """
@@ -37,7 +37,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class UnrollLoopCodes:
-    """The refusal codes of Unroll loop (see refusal-codes.md)."""
+    """The refusal codes of Unroll Loop (see refusal-codes.md)."""
 
     NOT_A_FOR_LOOP = "not-a-for-loop"
     ITERABLE_NOT_LITERAL = "loop-iterable-not-literal"
@@ -173,7 +173,7 @@ def _iteration_count_refusal(
 ) -> RefusalError:
     return RefusalError(
         UnrollLoopCodes.ITERATION_COUNT,
-        f"The loop runs {count} times; Unroll loop accepts 1 to {MOST_ITERATIONS}.",
+        f"The loop runs {count} times; Unroll Loop accepts 1 to {MOST_ITERATIONS}.",
         file.location_of_node(iterable),
     )
 

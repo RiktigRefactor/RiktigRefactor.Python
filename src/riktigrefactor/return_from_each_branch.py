@@ -1,4 +1,4 @@
-"""Return from each branch: `if c: name = a else: name = b` then `return name` becomes `return a` and `return b`.
+"""Return from Each Branch: `if c: name = a else: name = b` then `return name` becomes `return a` and `return b`.
 
 See docs/return-from-each-branch.md.
 """
@@ -30,7 +30,7 @@ from riktigrefactor.workspace import Workspace
 
 
 class ReturnFromEachBranchCodes:
-    """The refusal codes of Return from each branch (see refusal-codes.md)."""
+    """The refusal codes of Return from Each Branch (see refusal-codes.md)."""
 
     NOT_RETURNED_AFTER_IF = "not-returned-after-if"
     BRANCH_DOES_NOT_ASSIGN = "branch-does-not-assign"

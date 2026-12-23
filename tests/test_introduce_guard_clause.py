@@ -1,4 +1,4 @@
-"""Introduce guard clause: comments on the `if` line, which a test case cannot show (its marker is that line's comment)."""
+"""Introduce Guard Clause: comments on the `if` line, which a test case cannot show (its marker is that line's comment)."""
 
 import textwrap
 

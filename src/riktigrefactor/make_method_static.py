@@ -1,7 +1,7 @@
-"""Make method static: turns an instance method of a closed class into a `@staticmethod` that takes its receiver.
+"""Make Method Static: turns an instance method of a closed class into a `@staticmethod` that takes its receiver.
 
 See docs/make-method-static.md. `def total(self, qty)` becomes `@staticmethod def total(order, qty)`, and each call
-`self.total(3)` in a method of the class becomes `Order.total(self, 3)`. It is the inverse of Convert to instance method.
+`self.total(3)` in a method of the class becomes `Order.total(self, 3)`. It is the inverse of Convert to Instance Method.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 class MakeMethodStaticCodes:
-    """The refusal codes of Make method static (see refusal-codes.md)."""
+    """The refusal codes of Make Method Static (see refusal-codes.md)."""
 
     NOT_AN_INSTANCE_METHOD = "not-an-instance-method"
     RECEIVER_NAME_TAKEN = "receiver-name-taken"

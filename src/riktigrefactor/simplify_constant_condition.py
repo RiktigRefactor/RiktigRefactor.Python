@@ -1,4 +1,4 @@
-"""Simplify constant condition: replaces an `if` or `elif` whose condition literals alone decide with the branch that runs.
+"""Simplify Constant Condition: replaces an `if` or `elif` whose condition literals alone decide with the branch that runs.
 
 See docs/simplify-constant-condition.md.
 """
@@ -38,7 +38,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class SimplifyConstantConditionCodes:
-    """The refusal codes of Simplify constant condition (see refusal-codes.md)."""
+    """The refusal codes of Simplify Constant Condition (see refusal-codes.md)."""
 
     NOT_AN_IF_STATEMENT = "not-an-if-statement"
     CONDITION_NOT_CONSTANT = "condition-not-constant"

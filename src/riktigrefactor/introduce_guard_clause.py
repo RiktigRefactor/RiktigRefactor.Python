@@ -1,4 +1,4 @@
-"""Introduce guard clause: un-nests an `if` by leaving early, with `return`, `continue`, or the jump a branch already ends with or that follows it.
+"""Introduce Guard Clause: un-nests an `if` by leaving early, with `return`, `continue`, or the jump a branch already ends with or that follows it.
 
 See docs/introduce-guard-clause.md.
 """
@@ -33,7 +33,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class IntroduceGuardClauseCodes:
-    """The refusal codes of Introduce guard clause (see refusal-codes.md)."""
+    """The refusal codes of Introduce Guard Clause (see refusal-codes.md)."""
 
     NOT_AN_IF_STATEMENT = "not-an-if-statement"
     NOTHING_TO_LEAVE_EARLY = "no-early-exit-possible"

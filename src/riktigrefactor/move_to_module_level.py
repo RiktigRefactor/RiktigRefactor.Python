@@ -1,4 +1,4 @@
-"""Move to module level: moves a nested function that captures nothing out of its enclosing function.
+"""Move to Module Level: moves a nested function that captures nothing out of its enclosing function.
 
 See docs/move-to-module-level.md.
 """
@@ -45,7 +45,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class MoveToModuleLevelCodes:
-    """The refusal codes of Move to module level (see refusal-codes.md)."""
+    """The refusal codes of Move to Module Level (see refusal-codes.md)."""
 
     NOT_A_NESTED_FUNCTION = "not-a-nested-function"
     FUNCTION_CAPTURES_VARIABLE = "function-captures-variable"

@@ -1,4 +1,4 @@
-"""Extract object from arguments (Introduce Parameter Object): groups parameters into a new frozen dataclass.
+"""Extract Object from Arguments (Introduce Parameter Object): groups parameters into a new frozen dataclass.
 
 The specification's refactorings/extract-object-from-arguments.md, narrowed; see docs/extract-object-from-arguments.md.
 """
@@ -59,7 +59,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ExtractObjectFromArgumentsCodes:
-    """The refusal codes of Extract object from arguments (see refusal-codes.md)."""
+    """The refusal codes of Extract Object from Arguments (see refusal-codes.md)."""
 
     NOT_A_MODULE_FUNCTION = "not-a-module-function"
     CLASS_NOT_CLOSED = "class-not-closed"
@@ -727,7 +727,7 @@ class _Grouping:
                     raise RefusalError(
                         RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
                         f"This import may reach {name} of {file.path} by a shorter module name, as when a directory "
-                        "above it is an import root, which Extract object from arguments cannot follow.",
+                        "above it is an import root, which Extract Object from Arguments cannot follow.",
                         other.location_of_node(statement),
                     )
         new_symbol = Symbol(

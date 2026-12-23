@@ -1,4 +1,4 @@
-"""Unroll loop: the selectionPattern, and refusals a test case cannot show (its marker is the header's comment)."""
+"""Unroll Loop: the selectionPattern, and refusals a test case cannot show (its marker is the header's comment)."""
 
 from riktigrefactor.protocol import Position, Refused, Success, UnrollLoopRequest
 from riktigrefactor.unroll_loop import unroll_loop

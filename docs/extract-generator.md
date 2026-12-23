@@ -1,4 +1,4 @@
-# Extract generator
+# Extract Generator
 
 Moves whole statements that `yield` into a nested generator function, and replaces them with `yield from`.
 The specification has no page for this refactoring yet.

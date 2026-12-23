@@ -1,4 +1,4 @@
-"""Move static member accepts only members and classes that its allow-list has a reason for, and checks its own result."""
+"""Move Static Member accepts only members and classes that its allow-list has a reason for, and checks its own result."""
 
 import ast
 import re

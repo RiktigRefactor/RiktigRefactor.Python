@@ -1,4 +1,4 @@
-"""Move static member: moves a `@staticmethod` or a literal class attribute from one closed class to another.
+"""Move Static Member: moves a `@staticmethod` or a literal class attribute from one closed class to another.
 
 See docs/move-static-member.md. Every use of the member must be `Source.name`, which becomes `Target.name`.
 The target class may be in another module of the workspace, or one that createTarget makes; then each file that uses the
@@ -117,7 +117,7 @@ _KINDS_OF_NAME_THAT_STAY_VALID_IN_ANOTHER_MODULE = {
 
 
 class MoveStaticMemberCodes:
-    """The refusal codes of Move static member (see refusal-codes.md)."""
+    """The refusal codes of Move Static Member (see refusal-codes.md)."""
 
     NOT_A_STATIC_MEMBER = "not-a-static-member"
     TARGET_NOT_USABLE = "target-not-usable"
@@ -469,7 +469,7 @@ class _Move:
             raise refuse(
                 MoveStaticMemberCodes.NOT_A_STATIC_MEMBER,
                 "is not decorated with only @staticmethod; a method with no decorator takes its receiver and is not "
-                "static, so use Make method static first",
+                "static, so use Make Method Static first",
             )
         arguments = member.args
         all_arguments = [
@@ -519,7 +519,7 @@ class _Move:
         if unsupported is not None:
             raise refuse(
                 MoveStaticMemberCodes.SYNTAX_NOT_SUPPORTED,
-                f"contains {type(unsupported).__name__}, which Move static member does not support",
+                f"contains {type(unsupported).__name__}, which Move Static Member does not support",
             )
 
     def _check_module_means_the_same_to(self, method: ast.AST) -> None:
@@ -894,7 +894,7 @@ class _Move:
                 )
                 raise self.refuse(
                     MoveStaticMemberCodes.SYNTAX_NOT_SUPPORTED,
-                    f"{class_node.name} has {what}, which Move static member does not support.",
+                    f"{class_node.name} has {what}, which Move Static Member does not support.",
                     file.location_of_node(unsupported),
                 )
 
@@ -1083,7 +1083,7 @@ class _Move:
                 raise self.refuse(
                     RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
                     f"This import may reach {class_name} of {file.path} by a shorter module name, as when a directory "
-                    "above it is an import root, which Move static member cannot follow.",
+                    "above it is an import root, which Move Static Member cannot follow.",
                     other.location_of_node(statement),
                 )
 

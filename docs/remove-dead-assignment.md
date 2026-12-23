@@ -1,4 +1,4 @@
-# Remove dead assignment
+# Remove Dead Assignment
 
 Deletes an assignment `name = value` to a local variable of a function that is never read, when evaluating the value does nothing.
 The specification has no page for this refactoring yet.
