@@ -1,0 +1,7 @@
+{
+  "notes": "The inverse of splitting `a and b and c` at its first `and`.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a76.11 Boolean operations"
+  ]
+}

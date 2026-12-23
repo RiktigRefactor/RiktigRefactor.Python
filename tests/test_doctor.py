@@ -91,6 +91,8 @@ def test_a_good_workspace_in_a_git_repository(tmp_path, project):
       simplify-constant-condition [experimental]
       remove-unused-import [experimental]
       introduce-guard-clause [experimental]
+      split-and-condition [experimental]
+      join-nested-ifs [experimental]
       replace-duplicate-function [experimental]
       move-to-module [experimental]
       extract-object-from-arguments [experimental]

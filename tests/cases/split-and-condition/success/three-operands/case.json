@@ -1,0 +1,7 @@
+{
+  "notes": "`a and b and c` splits into `a` and `b and c`.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a76.11 Boolean operations"
+  ]
+}

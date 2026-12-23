@@ -223,6 +223,8 @@ def test_every_refactoring_has_a_subject(tmp_path):
     . r Simplify Constant Condition in `fetch`
     . r Remove Unused Import `dumps`
     . r Introduce Guard Clause in `half`
+    . r Split And-Condition in `check`
+    . r Join Nested Ifs in `run`
     . r Replace `size` with `area`
     . r Move `total` to Module `pricing`
     . r Extract Object `QuoteLine` from Arguments of `quote`
@@ -247,6 +249,8 @@ def test_every_refactoring_has_a_subject(tmp_path):
     [
         ("extract-iife", "Extract IIFE"),
         ("move-to-module-level", "Move to Module Level"),
+        ("split-and-condition", "Split And-Condition"),
+        ("join-nested-ifs", "Join Nested Ifs"),
         ("replace-parameter-with-value", "Replace Parameter with Value"),
         ("extract-object-from-arguments", "Extract Object from Arguments"),
     ],

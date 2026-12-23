@@ -1,0 +1,7 @@
+{
+  "notes": "An `elif` with no `else` after it joins like an `if`; the inner body is on the inner header's line.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a78 Compound statements"
+  ]
+}

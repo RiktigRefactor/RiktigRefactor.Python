@@ -1,0 +1,8 @@
+{
+  "notes": "An inner condition that spans lines is put in parentheses; the lines inside the triple-quoted string keep their text.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a72.1.6 Implicit line joining",
+    "Python \u00a76.2.3 Literals"
+  ]
+}

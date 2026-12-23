@@ -260,6 +260,12 @@ This applies to every refactoring that checks for code using a module-level name
 
 - Only one `if` is restructured at a time, and an `if` without `else` only where it is the last statement of a function or loop body (possibly inside `with` blocks that are last there), or where `return`, `raise`, `break`, or `continue` follows it.
 
+## Split And-Condition and Join Nested Ifs
+
+- Both rely on CPython testing the truth of each operand of `and` in a condition once (see [Split And-Condition](split-and-condition.md#why-it-preserves-behavior)); other Python implementations are not checked.
+- An `if` with `else` or `elif` is refused, since the `else` would have to be duplicated or would belong to a different condition.
+- Split And-Condition splits only at the first `and`; Join Nested Ifs joins only two ifs at a time.
+
 ## Extract Method
 
 - The limits of [Extract Non-capturing Lambda / IIFE](#extract-non-capturing-lambda--iife) hold, and so does what a program can observe about itself: the new frame, and so `warnings.warn(..., stacklevel=2)` and `logging` in the selection name another line or function.

@@ -65,6 +65,8 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Split Variable](docs/split-variable.md) | 🟡 |
 | [Remove Unused Import](docs/remove-unused-import.md) | 🟡 |
 | [Introduce Guard Clause](docs/introduce-guard-clause.md) | 🟡 |
+| [Split And-Condition](docs/split-and-condition.md) | 🟡 |
+| [Join Nested Ifs](docs/join-nested-ifs.md) | 🟡 |
 | [Extract Generator](docs/extract-generator.md) | 🟡 |
 | [Move to Module](docs/move-to-module.md) | 🟡 |
 | [Extract Method](docs/extract-method.md) | ✅ |
@@ -213,6 +215,16 @@ See [docs/remove-unused-import.md](docs/remove-unused-import.md).
 
 Un-nests an `if` by leaving early with `return`, `continue`, or the jump that a branch already ends with.
 See [docs/introduce-guard-clause.md](docs/introduce-guard-clause.md).
+
+### Split And-Condition
+
+Turns `if a and b:` without `else` into `if a:` with `if b:` inside it.
+See [docs/split-and-condition.md](docs/split-and-condition.md).
+
+### Join Nested Ifs
+
+Turns `if a:` whose body is only `if b:`, neither with `else`, into `if a and b:`.
+See [docs/join-nested-ifs.md](docs/join-nested-ifs.md).
 
 ### Extract Generator
 
