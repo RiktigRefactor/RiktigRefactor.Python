@@ -19,6 +19,7 @@ from riktigrefactor.if_chains import (
     if_statement_at,
     links_of_chain,
     name_bindings,
+    offsets_after,
     verify_restructured_tree,
 )
 from riktigrefactor.protocol import (
@@ -96,7 +97,9 @@ def consolidate_duplicate_conditional_fragments(
     moved = new_block[new_block.index(new_if) + 1]
     if name_bindings(
         analyze_workspace(new_workspace), new_file, moved
-    ) != name_bindings(context.bindings, file, duplicates[0]):
+    ) != name_bindings(
+        context.bindings, file, duplicates[0], offsets_after(workspace, edits, file)
+    ):
         raise RefusalError(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             "The names of the moved statement bind to other symbols.",

@@ -21,6 +21,7 @@ from riktigrefactor.if_chains import (
     check_statement_can_move,
     links_of_chain,
     name_bindings,
+    offsets_after,
     verify_restructured_tree,
 )
 from riktigrefactor.protocol import (
@@ -111,7 +112,9 @@ def move_statement_into_branches(
     new_if, _ = verify_restructured_tree(
         file, new_file, if_statement, move_into_branches, len(links) - 1
     )
-    expected_bindings = name_bindings(context.bindings, file, statement)
+    expected_bindings = name_bindings(
+        context.bindings, file, statement, offsets_after(workspace, edits, file)
+    )
     new_bindings = analyze_workspace(new_workspace)
     new_branches = branches_of_new_if(new_if, len(links) - 1)
     for position in receiving:

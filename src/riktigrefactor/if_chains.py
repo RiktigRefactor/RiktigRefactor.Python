@@ -12,7 +12,7 @@ from typing import Tuple
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, is_in_function
-from riktigrefactor.protocol import RefusalCodes, RefusalError
+from riktigrefactor.protocol import RefusalCodes, RefusalError, TextEdit
 from riktigrefactor.reindentation import LayoutError, indentation_of
 from riktigrefactor.semantics import OccurrenceRole, ScopeKey, Symbol, WorkspaceBindings
 from riktigrefactor.source_statements import (
@@ -22,7 +22,8 @@ from riktigrefactor.source_statements import (
     statement_start,
     statements_in_the_same_scope,
 )
-from riktigrefactor.workspace import SourceFile
+from riktigrefactor.verification import OffsetShifter
+from riktigrefactor.workspace import SourceFile, Workspace
 
 IF_HAS_NO_ELSE = "if-has-no-else"
 STATEMENT_NOT_MOVABLE = "statement-not-movable"
@@ -136,12 +137,17 @@ def _checked_indentation(file: SourceFile, statement: ast.stmt) -> str:
 
 
 def name_bindings(
-    bindings: WorkspaceBindings, file: SourceFile, statement: ast.stmt
+    bindings: WorkspaceBindings,
+    file: SourceFile,
+    statement: ast.stmt,
+    offset_after_edits: Callable[[int], int | None] = lambda offset: offset,
 ) -> list[NameBinding]:
     """The role and symbol of every name in the statement, in order.
 
     Scopes that start inside the statement (a lambda, comprehension, or def in it) are numbered in order instead of
     by offset, so two copies of a statement at different places compare equal when their names bind alike.
+    `offset_after_edits` maps the start of any other scope of the file, such as that of a function defined below whose
+    parameter the statement passes by keyword, to where the edits move it.
     """
     start = statement_start(file, statement)
     end = file.end_offset(statement)
@@ -165,8 +171,15 @@ def name_bindings(
     ordinal = {offset: -1 - index for index, offset in enumerate(inner_scope_starts)}
 
     def normalized(symbol: Symbol) -> Symbol:
+        if symbol.module != file.module_key:
+            return symbol
         scope = tuple(
-            ScopeKey(key.kind, ordinal.get(key.start_offset, key.start_offset))
+            ScopeKey(
+                key.kind,
+                ordinal[key.start_offset]
+                if key.start_offset in ordinal
+                else offset_after_edits(key.start_offset),
+            )
             for key in symbol.scope
         )
         return Symbol(symbol.kind, symbol.module, scope, symbol.name)
@@ -180,6 +193,12 @@ def name_bindings(
         )
         for o in occurrences
     ]
+
+
+def offsets_after(
+    workspace: Workspace, edits: tuple[TextEdit, ...], file: SourceFile
+) -> Callable[[int], int | None]:
+    return OffsetShifter(workspace.edit_spans(edits)[file.path]).shift
 
 
 def verify_restructured_tree(
