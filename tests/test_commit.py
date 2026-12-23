@@ -211,8 +211,8 @@ def subject_of_first_case(refactoring_name: str, tmp_path: Path) -> str:
 
 
 @pytest.mark.skipif(
-    sys.version_info < (3, 6),
-    reason="the first cases have syntax that is new in Python 3.6",
+    sys.version_info < (3, 7),
+    reason="some of the first cases need Python 3.7",
 )
 def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     """

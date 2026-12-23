@@ -31,6 +31,8 @@ An outer `elif` with no `else` after it joins the same way.
 
 See [Split And-Condition](split-and-condition.md#why-it-preserves-behavior): each operand is evaluated, and its truth tested, at most once, in the same order, in both forms.
 
+With Python 3.5 and 3.6, an operand that may be tested twice is refused (`truth-test-count-changes`), as described there.
+
 ## Layout
 
 The joined header is on the outer header's line, with the inner header's ending comment.

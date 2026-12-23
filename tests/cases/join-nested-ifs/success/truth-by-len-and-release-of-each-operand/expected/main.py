@@ -7,14 +7,14 @@ class Items:
         self.size = size
 
     def __len__(self):
-        events.append(f"len {self.name}")
+        events.append("len " + self.name)
         return self.size
 
     def __del__(self):
-        events.append(f"del {self.name}")
+        events.append("del " + self.name)
 
     def __lt__(self, other):
-        return Items(f"{self.name}<{other}", self.size)
+        return Items(self.name + "<" + str(other), self.size)
 
 
 def run(a, b, c, d):

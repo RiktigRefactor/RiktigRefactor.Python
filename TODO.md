@@ -40,6 +40,7 @@
 - Unroll Loop reports `internal-verification-failed` when re-indenting would change an expression split across lines inside a template string or a self-documenting f-string; it should refuse with a precondition.
   Pull request #30 covers only the lines of triple-quoted template strings; pull request #29 adds `check_reindented_copy_means_the_same`, which could be shared.
 - Introduce Guard Clause, Split And-Condition, and Join Nested Ifs, and maybe others, stop with a `RecursionError` in a file with an `if` statement of about 200 `elif` clauses; they should work or refuse.
+- With Python 3.5 and 3.6, Introduce Guard Clause tests a false operand twice where `if a and b:` becomes `if not (a and b):`; it should refuse, as Split And-Condition does (`truth_tests.py`).
 - RiktigRefactor.FuzzTesting does not try Split And-Condition and Join Nested Ifs yet (see [add-a-refactoring](.claude/skills/add-a-refactoring/SKILL.md)).
 - Specification pull request #34 does not mention that Move Statement into Branches and Consolidate Duplicate Conditional Fragments refuse when re-indenting would change a statement, or that Move Statement into Branches refuses before a later `global` or `nonlocal`.
 - Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship a self-contained binary or a zipapp with an embedded interpreter.

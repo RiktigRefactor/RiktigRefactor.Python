@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from riktigrefactor.join_nested_ifs import join_nested_ifs
@@ -76,4 +78,32 @@ def test_statements_of_a_block_indented_with_other_whitespace_are_refused(split)
 def test_a_continuation_line_indented_less_than_the_body_stays(join):
     assert join("if 1:\n    if 2:\n        a = (1 +\n  2)\n") == (
         "if 1 and 2:\n    a = (1 +\n  2)\n"
+    )
+
+
+needs_python_3_5_or_3_6 = pytest.mark.skipif(
+    sys.version_info >= (3, 7), reason="later versions test each operand once"
+)
+
+
+@needs_python_3_5_or_3_6
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "a and b",
+        "a and b is c",
+        "a is b and (b or c)",
+        "a is b and (b if c else a)",
+        "a is b and a < b < c",
+        "not (a and b) and c",
+    ],
+)
+def test_operands_that_may_be_tested_twice_are_refused(split, condition):
+    assert split("if " + condition + ": pass\n") == "truth-test-count-changes"
+
+
+@pytest.mark.parametrize("first", ["a is b", "not a", "a in b", "(a is b or not c)"])
+def test_a_bool_can_be_tested_twice(split, first):
+    assert split("if " + first + " and c: pass\n") == (
+        "if " + first + ":\n    if c: pass\n"
     )

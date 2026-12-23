@@ -1,4 +1,5 @@
 {
+  "minimumPythonVersion": "3.7",
   "naiveShouldFail": true,
   "notes": "The first `and` in the text is inside a call's argument, not the one that joins the operands.",
   "spec": [

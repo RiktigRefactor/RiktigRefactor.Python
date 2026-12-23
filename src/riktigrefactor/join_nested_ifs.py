@@ -31,6 +31,7 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
+from riktigrefactor.truth_tests import nesting_would_change_truth_tests
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -42,6 +43,7 @@ class JoinNestedIfsCodes:
     IF_HAS_ELSE = "if-has-else"
     LAYOUT_NOT_SUPPORTED = "if-layout-not-supported"
     COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
+    TRUTH_TEST_COUNT_CHANGES = "truth-test-count-changes"
 
 
 @returning_refusals
@@ -73,6 +75,14 @@ def join_nested_ifs(request: JoinNestedIfsRequest, workspace: Workspace) -> Resu
             file.location_of_node(outer),
         ) from None
     edit = workspace.edit(file.path, outer_header.keyword_offset, end_offset, new_text)
+    if nesting_would_change_truth_tests(
+        [*and_operands(outer.test), *and_operands(inner.test)]
+    ):
+        raise RefusalError(
+            JoinNestedIfsCodes.TRUTH_TEST_COUNT_CHANGES,
+            "Python before 3.7 may test an operand for truth a different number of times.",
+            file.location_of_node(outer),
+        )
     new_workspace = verify_edits(workspace, (edit,), edited_regions_are_rewritten=True)
     joined_test = ast.BoolOp(
         op=ast.And(), values=[*and_operands(outer.test), *and_operands(inner.test)]

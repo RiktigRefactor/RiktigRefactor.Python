@@ -36,6 +36,9 @@ Each operand's value is also released right after its truth is tested, in both f
 The test cases [truth-tested-once-per-operand](../tests/cases/split-and-condition/success/truth-tested-once-per-operand/) and [truth-by-len-and-release-of-each-operand](../tests/cases/split-and-condition/success/truth-by-len-and-release-of-each-operand/) fail if a CPython version stops doing this.
 Other Python implementations are not checked.
 
+Python 3.5 and 3.6 make a value of `a and b` and test it again, unless an optimization of the bytecode applies, which depends on how long the code is.
+There both refactorings accept only operands for which a second test has no effect: `not`, `is`, `in`, a constant, or `and` and `or` of these; the last operand can be any expression except a chained comparison, a conditional expression, or `and` or `or` of other operands.
+
 ## Layout
 
 Each operand keeps its text, with its parentheses, and an operand that spans lines is put in parentheses.
@@ -50,6 +53,7 @@ The new syntax tree must be the old one with only the `if` replaced by the neste
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
+With Python 3.5 and 3.6, an operand that may be tested twice is refused too (`truth-test-count-changes`), as described above.
 The condition is not an `and` (`not-an-and-condition`); the `if` has an `else` or `elif`, which both ifs would need (`if-has-else`); the condition has a comment inside it (`comment-would-be-lost`); or the body cannot be re-indented safely (`if-layout-not-supported`):
 
 - its indentation does not extend the header's, has a form feed, or mixes tabs and spaces in different ways;

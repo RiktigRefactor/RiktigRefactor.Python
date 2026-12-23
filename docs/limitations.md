@@ -39,6 +39,8 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
   A reference in any other file is not seen.
 - A library that calls a function of the workspace with keyword arguments of its own, where the function reaches the library by a path that Rename does not follow, such as a container, a return value, or an object that the library looks into: renaming the parameter breaks it.
   Where the program [visibly gives it](rename.md#parameters-and-keyword-arguments), or the function overrides a method of a library's class, the rename is refused.
+- With Python 3.6, how often the operands of `and` and `or` in a condition are tested for truth: an optimization of the bytecode applies only where the code around it is short enough, so any change of the length of a function can change it for an unrelated condition, which only a `__bool__` or `__len__` with an effect sees.
+  With Python 3.5 the same happens only in code of 64 KB or more.
 
 ## References outside the program
 

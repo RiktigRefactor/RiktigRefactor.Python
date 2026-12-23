@@ -1,4 +1,5 @@
 {
+  "minimumPythonVersion": "3.7",
   "naiveShouldFail": true,
   "notes": "Without parentheses, `yield` would take the whole `and`, and a lambda after `and` does not parse.",
   "spec": [

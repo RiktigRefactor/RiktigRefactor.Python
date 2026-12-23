@@ -7,6 +7,7 @@ conditional expression around either.
 """
 
 import ast
+import sys
 from typing import Callable, Union
 
 from riktigrefactor import newer_syntax
@@ -61,4 +62,40 @@ def truth_tests_would_change(
     """
     return is_compiled_to_jumps_when_tested(value) and may_be_tested_by_jumps(
         place, parent_of
+    )
+
+
+def nesting_would_change_truth_tests(operands: "list[ast.expr]") -> bool:
+    """Whether `if a and b:` and `if a:` with `if b:` inside it may test an operand a different number of times.
+
+    Since Python 3.7, the compiler jumps on each operand in both. Before that, it makes a value of `a and b` and tests
+    it again, unless an optimization of the bytecode finds that it can jump, which depends on how long the code is. To
+    test a bool or a constant again has no effect.
+    """
+    if sys.version_info >= (3, 7):
+        return False
+    *others, last = operands
+    return not (
+        all(_is_bool_or_constant(operand) for operand in others)
+        and (_is_bool_or_constant(last) or not _has_a_value_tested_again(last))
+    )
+
+
+def _is_bool_or_constant(node: ast.expr) -> bool:
+    if isinstance(node, ast.Constant):
+        return True
+    if isinstance(node, ast.BoolOp):
+        return all(_is_bool_or_constant(value) for value in node.values)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        return not _has_a_value_tested_again(node.operand)
+    return (
+        isinstance(node, ast.Compare)
+        and len(node.ops) == 1
+        and isinstance(node.ops[0], (ast.Is, ast.IsNot, ast.In, ast.NotIn))
+    )
+
+
+def _has_a_value_tested_again(node: ast.expr) -> bool:
+    return not _is_bool_or_constant(node) and (
+        isinstance(node, ast.IfExp) or is_compiled_to_jumps_when_tested(node)
     )
