@@ -20,11 +20,14 @@ SCOPES_RUNNING_LATER = {
         class Later:
             def method(self): return variable
         """,
-    "type alias": "type Later = variable",
-    "type alias bound": "type Later[T: variable] = T",
-    "function type parameter bound": "def later[T: variable](): pass",
-    "class type parameter bound": "class Later[T: variable]: pass",
 }
+if sys.version_info >= (3, 12):
+    SCOPES_RUNNING_LATER |= {
+        "type alias": "type Later = variable",
+        "type alias bound": "type Later[T: variable] = T",
+        "function type parameter bound": "def later[T: variable](): pass",
+        "class type parameter bound": "class Later[T: variable]: pass",
+    }
 if sys.version_info >= (3, 13):
     SCOPES_RUNNING_LATER |= {
         "type alias default": "type Later[T = variable] = T",

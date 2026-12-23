@@ -1,4 +1,5 @@
 {
+  "minimumPythonVersion": "3.12",
   "refuse": "unsupported-scoping",
   "options": {
     "newName": "extracted"

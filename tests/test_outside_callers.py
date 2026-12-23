@@ -6,6 +6,7 @@ it: every call that reaches the function must be one that the program made itsel
 
 import asyncio
 import importlib
+import sys
 from collections.abc import Callable
 
 import pytest
@@ -148,6 +149,8 @@ def test_every_trusted_decorator_is_exercised() -> None:
 
 @pytest.mark.parametrize("path", sorted(STANDARD_DECORATORS_THAT_ADD_NO_CALLER))
 def test_the_decorator_calls_only_with_the_arguments_of_the_program(path: str) -> None:
+    if path == "typing.override" and sys.version_info < (3, 12):
+        pytest.skip("typing.override is new in Python 3.12")
     calls, allowed = _EXERCISES[path](_decorator(path))
 
     assert all(call in allowed or not call[1] for call in calls), calls

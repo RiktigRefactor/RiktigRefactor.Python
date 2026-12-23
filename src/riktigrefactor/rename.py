@@ -1445,6 +1445,14 @@ def end_of_closing_parentheses_and_comments(text: str, position: int) -> int:
     return position
 
 
+def _opening_brace_of_field(text: str, start_of_value: int) -> int:
+    """Before Python 3.12, the position of a field in the syntax tree is that of the whole f-string."""
+    position = start_of_value - 1
+    while text[position].isspace() or text[position] == "(":
+        position -= 1
+    return position
+
+
 def _debug_field_edits(
     context: AnalyzedWorkspace,
     file: SourceFile,
@@ -1454,7 +1462,7 @@ def _debug_field_edits(
     renamed_inside,
 ) -> list[TextEdit]:
     text = file.text
-    brace = file.start_offset(field_node)
+    brace = _opening_brace_of_field(text, file.start_offset(field_node.value))
     position = end_of_closing_parentheses_and_comments(
         text, file.end_offset(field_node.value)
     )
@@ -1718,7 +1726,7 @@ def _is_in_a_type_position(
             return True
         if isinstance(parent, ast.AnnAssign) and parent.annotation is child:
             return True
-        if isinstance(
+        if hasattr(ast, "TypeAlias") and isinstance(
             parent, (ast.TypeAlias, ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)
         ):
             return True

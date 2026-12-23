@@ -77,8 +77,40 @@ class ModulesOfTheProgram(importlib.abc.MetaPathFinder, importlib.abc.Loader):
 
 
 @contextlib.contextmanager
+def _loops_end_by_tracing() -> Iterator[None]:
+    """Python 3.11 has no sys.monitoring. A jump backward runs a line that is not after the line before it."""
+    iterations = 0
+
+    def trace_of_a_new_frame(frame, event, argument):
+        line_before = frame.f_lineno
+
+        def trace(frame, event, argument):
+            nonlocal iterations, line_before
+            if event == "line":
+                if frame.f_lineno <= line_before:
+                    iterations += 1
+                    if iterations > MOST_LOOP_ITERATIONS:
+                        raise EndlessLoop
+                line_before = frame.f_lineno
+            return trace
+
+        return trace
+
+    trace_before = sys.gettrace()
+    sys.settrace(trace_of_a_new_frame)
+    try:
+        yield
+    finally:
+        sys.settrace(trace_before)
+
+
+@contextlib.contextmanager
 def loops_end() -> Iterator[None]:
     """A refactoring that loses an assignment can make a loop endless."""
+    if sys.version_info < (3, 12):
+        with _loops_end_by_tracing():
+            yield
+        return
     monitoring = sys.monitoring
     iterations = 0
 

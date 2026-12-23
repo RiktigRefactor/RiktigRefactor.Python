@@ -166,7 +166,7 @@ def test_case_that_needs_a_later_python_is_skipped(cases_root, tmp_path):
 
 def test_case_that_needs_an_earlier_python_runs(cases_root, tmp_path):
     case = make_case(
-        cases_root, "earlier", PROGRAM, {"minimumPythonVersion": "3.13"}, "wrong"
+        cases_root, "earlier", PROGRAM, {"minimumPythonVersion": "3.11"}, "wrong"
     )
     with pytest.raises(AssertionError, match="differs from expected"):
         test_cases.test_case(case, tmp_path / "run")

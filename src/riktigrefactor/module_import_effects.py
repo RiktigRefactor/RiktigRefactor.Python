@@ -395,7 +395,7 @@ def _why_class_definition(
     if (
         class_definition.decorator_list
         or class_definition.keywords
-        or class_definition.type_params
+        or getattr(class_definition, "type_params", None)
     ):
         return f"the decorator, keyword, or type parameter of {class_definition.name} may run code"
     for base in class_definition.bases:

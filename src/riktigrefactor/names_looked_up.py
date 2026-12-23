@@ -117,6 +117,7 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "hashlib": "",
     "hashlib.file_digest": "getbuffer readable update",
     "hashlib.new": "get",
+    "hashlib.pbkdf2_hmac": "block_size copy digest digest_size get items to_bytes translate update",
     "heapq": "",
     "heapq.heappop": "pop",
     "heapq.heappop_max": "pop",
@@ -194,11 +195,14 @@ BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES = frozenset(
 """They use what a test keeps in `self.order`, if at all, only as the language does."""
 
 NAMES_LOOKED_UP_BY_METHODS: dict[str, str] = {
+    "assertDictContainsSubset": "items",
     "assertEndsWith": "endswith",
     "assertNotEndsWith": "endswith",
     "assertNotRegex": "end pattern search start",
+    "assertNotRegexpMatches": "end pattern search start",
     "assertNotStartsWith": "startswith",
     "assertRegex": "search",
+    "assertRegexpMatches": "search",
     "assertSetEqual": "difference",
     "assertStartsWith": "startswith",
     "update": "items",

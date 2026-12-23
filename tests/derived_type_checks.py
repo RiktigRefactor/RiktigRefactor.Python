@@ -80,11 +80,11 @@ def members_of_protocol(kind: type) -> set[str] | None:
         return (
             set(typing.get_protocol_members(kind)) if typing.is_protocol(kind) else None
         )
-    return (
-        set(kind.__protocol_attrs__)
-        if getattr(kind, "_is_protocol", False) and kind is not typing.Protocol
-        else None
-    )
+    if not getattr(kind, "_is_protocol", False) or kind is typing.Protocol:
+        return None
+    if sys.version_info >= (3, 12):
+        return set(kind.__protocol_attrs__)
+    return set(typing._get_protocol_attrs(kind))
 
 
 def names_checked_by(kind: type) -> set[str]:

@@ -345,6 +345,9 @@ def test_lambda_default_is_evaluated_in_the_enclosing_scope():
     assert is_module_global(default.symbol, "n")
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="type parameters are new in Python 3.12"
+)
 def test_type_parameters_of_generic_function_are_visible_in_annotations_and_body():
     bindings = analyze_source(
         """
@@ -360,6 +363,9 @@ def test_type_parameters_of_generic_function_are_visible_in_annotations_and_body
     assert all(use.symbol == parameter.symbol for use in uses)
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="type parameters are new in Python 3.12"
+)
 def test_generic_class_type_parameters_are_visible_in_bases_and_methods():
     bindings = analyze_source(
         """
@@ -374,6 +380,9 @@ def test_generic_class_type_parameters_are_visible_in_bases_and_methods():
     )
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="type parameters are new in Python 3.12"
+)
 def test_type_alias_value_sees_its_type_parameters_and_module_names():
     bindings = analyze_source(
         """
@@ -391,6 +400,9 @@ def test_type_alias_value_sees_its_type_parameters_and_module_names():
     )
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="type parameters are new in Python 3.12"
+)
 def test_type_parameter_does_not_leak_into_the_enclosing_scope():
     bindings = analyze_source(
         """
@@ -402,6 +414,9 @@ def test_type_parameter_does_not_leak_into_the_enclosing_scope():
     assert is_module_global(occurrences_named(bindings, "T", Role.READ)[-1].symbol, "T")
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="type parameters are new in Python 3.12"
+)
 def test_generic_method_annotation_can_see_class_namespace():
     bindings = analyze_source(
         """
@@ -573,6 +588,9 @@ def test_global_and_nonlocal_declarations_are_occurrences_with_exact_spans():
     assert texts
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="type parameters are new in Python 3.12"
+)
 def test_every_occurrence_span_holds_its_source_name():
     bindings = analyze_source(
         """
