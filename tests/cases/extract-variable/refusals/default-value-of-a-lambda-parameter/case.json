@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "start"
+  },
+  "refuse": "evaluated-conditionally",
+  "spec": [
+    "Python \u00a76.14 Lambdas"
+  ]
+}

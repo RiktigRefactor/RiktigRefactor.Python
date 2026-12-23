@@ -376,7 +376,7 @@ def _evaluated_before_in_expression(
             f"The selection {why}, so it is not always evaluated exactly once; a variable assigned before the "
             "statement would evaluate it every time.",
             file,
-            parent,
+            parent if hasattr(parent, "lineno") else child,
         )
 
     if isinstance(parent, ast.BoolOp):

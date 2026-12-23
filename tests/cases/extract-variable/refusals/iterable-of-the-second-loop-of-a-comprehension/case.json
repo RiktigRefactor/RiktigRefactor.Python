@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "cells"
+  },
+  "refuse": "evaluated-conditionally",
+  "spec": [
+    "Python \u00a76.2.4 Displays for lists, sets and dictionaries"
+  ]
+}
