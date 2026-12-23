@@ -231,7 +231,8 @@ if sys.version_info < (3, 6):
         {
             "functools.partial": "args copy func keywords update",
             "functools.wraps": "clear copy get items update",
-            "glob": "rfind",
+            "glob": "replace rfind",
+            "os.path.splitunc": "append args closed copy endswith find func get get_source keywords lower lstrip mode read1 readable readlines replace seekable split st_mtime st_size startswith strip update writable",
         }
     )
 """For functions, classes, and whole modules, beside the names that the language looks up; the longest path counts."""
