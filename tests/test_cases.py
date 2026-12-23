@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 from naive import (
     naive_batch,
+    naive_consolidate_duplicate_conditional_fragments,
     naive_convert_to_instance_method,
     naive_extract_constant,
     naive_extract_generator,
@@ -33,6 +34,7 @@ from naive import (
     naive_introduce_guard_clause,
     naive_join_nested_ifs,
     naive_make_method_static,
+    naive_move_statement_into_branches,
     naive_move_static_member,
     naive_move_to_module,
     naive_move_to_module_level,
@@ -84,6 +86,8 @@ NAIVE_IMPLEMENTATIONS: dict[str, Callable[[Workspace, Any], dict[str, str]]] = {
     "introduce-guard-clause": naive_introduce_guard_clause,
     "split-and-condition": naive_split_and_condition,
     "join-nested-ifs": naive_join_nested_ifs,
+    "consolidate-duplicate-conditional-fragments": naive_consolidate_duplicate_conditional_fragments,
+    "move-statement-into-branches": naive_move_statement_into_branches,
     "replace-duplicate-function": naive_replace_duplicate_function,
     "move-to-module": naive_move_to_module,
     "unroll-loop": naive_unroll_loop,

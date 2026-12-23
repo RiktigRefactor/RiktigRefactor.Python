@@ -230,6 +230,8 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     . r Introduce Guard Clause in `half`
     . r Split And-Condition in `check`
     . r Join Nested Ifs in `run`
+    . r Consolidate Duplicate Conditional Fragments in `record`
+    . r Move Statement into Branches in `fill_cost`
     . r Replace `size` with `area`
     . r Move `total` to Module `pricing`
     . r Extract Object `QuoteLine` from Arguments of `quote`
@@ -257,6 +259,7 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
         ("move-to-module-level", "Move to Module Level"),
         ("split-and-condition", "Split And-Condition"),
         ("join-nested-ifs", "Join Nested Ifs"),
+        ("move-statement-into-branches", "Move Statement into Branches"),
         ("replace-parameter-with-value", "Replace Parameter with Value"),
         ("extract-object-from-arguments", "Extract Object from Arguments"),
     ],

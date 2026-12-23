@@ -7,6 +7,7 @@ its module's `DESCRIPTOR` and an entry here.
 from __future__ import annotations
 
 from riktigrefactor import (
+    consolidate_duplicate_conditional_fragments,
     convert_to_instance_method,
     extract_constant,
     extract_generator,
@@ -19,6 +20,7 @@ from riktigrefactor import (
     introduce_guard_clause,
     join_nested_ifs,
     make_method_static,
+    move_statement_into_branches,
     move_static_member,
     move_to_module,
     move_to_module_level,
@@ -50,6 +52,8 @@ REFACTORINGS: tuple[RefactoringDescriptor, ...] = (
     introduce_guard_clause.DESCRIPTOR,
     split_and_condition.DESCRIPTOR,
     join_nested_ifs.DESCRIPTOR,
+    consolidate_duplicate_conditional_fragments.DESCRIPTOR,
+    move_statement_into_branches.DESCRIPTOR,
     replace_duplicate_function.DESCRIPTOR,
     move_to_module.DESCRIPTOR,
     extract_object_from_arguments.DESCRIPTOR,

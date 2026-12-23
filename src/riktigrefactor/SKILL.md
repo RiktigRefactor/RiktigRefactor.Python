@@ -40,6 +40,8 @@ Review the diff and run the tests after using one.
 | `introduce-guard-clause` | cursor on `if` | Un-nests an `if` by leaving early with `return`, `continue`, or the jump a branch already ends with or that follows it. |
 | `split-and-condition` | cursor on `if` or `elif` | Turns `if a and b:` without `else` into `if a:` with `if b:` inside it. |
 | `join-nested-ifs` | cursor on the outer `if` or `elif` | Turns `if a:` whose body is only `if b:`, neither with `else`, into `if a and b:`. |
+| `consolidate-duplicate-conditional-fragments` | cursor on `if` | Moves the statement that every branch of an `if` with an `else` ends with to after the `if`. |
+| `move-statement-into-branches` | cursor on the statement after an `if` | Moves the statement to the end of each branch of the `if` with an `else` before it, except branches that end with `return`, `raise`, `break`, or `continue`. |
 | `extract-generator` | range of whole statements | Moves statements that yield into a nested generator, called with `yield from`. |
 | `replace-duplicate-function --keep NAME` | cursor on the duplicate | Calls the identical function `NAME` instead, and deletes the duplicate. |
 | `move-to-module --target MODULE` | cursor on the function | Moves a module-level function to another module, copying the imports it uses; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |

@@ -268,6 +268,17 @@ This applies to every refactoring that checks for code using a module-level name
 - An `if` with `else` or `elif` is refused, since the `else` would have to be duplicated or would belong to a different condition.
 - Split And-Condition splits only at the first `and`; Join Nested Ifs joins only two ifs at a time.
 
+## Consolidate Duplicate Conditional Fragments
+
+- Only `if` chains with an `else`, and only the statement that every branch ends with; a statement that every branch starts with is not moved before the `if`, and `match` statements are not supported.
+- The copies become one source line, so a warning that Python shows once per location (the default filter) is shown once for the statement instead of once for each copy.
+
+## Move Statement into Branches
+
+- Only a statement right after an `if` chain with an `else`; `match` statements are not supported.
+- A branch whose last statement is `return`, `raise`, `break`, or `continue` gets no copy; a branch that always leaves in another way (such as a nested `if` whose branches all return) gets an unreachable copy.
+- Each copy is a separate source line, so a warning that Python shows once per location (the default filter) can be shown once for each copy.
+
 ## Extract Method
 
 - The limits of [Extract Non-capturing Lambda / IIFE](#extract-non-capturing-lambda--iife) hold, and so does what a program can observe about itself: the new frame, and so `warnings.warn(..., stacklevel=2)` and `logging` in the selection name another line or function.

@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
-from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.dynamic_access import AnalyzedWorkspace, is_in_function
 from riktigrefactor.names_set_from_outside import why_name_may_not_be_the_builtin
 from riktigrefactor.protocol import (
     Location,
@@ -30,6 +30,7 @@ from riktigrefactor.source_statements import (
     newline_of,
     statement_fills_its_lines,
     statement_start,
+    statements_in_the_same_scope,
     string_continuation_lines,
 )
 from riktigrefactor.verification import verify_edits
@@ -308,20 +309,6 @@ def _statements_run_by_this_loop(statements: list[ast.stmt]) -> list[ast.stmt]:
     return found
 
 
-def _statements_in_the_same_scope(statements: list[ast.stmt]) -> list[ast.stmt]:
-    found = []
-    for statement in statements:
-        found.append(statement)
-        if isinstance(statement, _NESTED_SCOPE_NODES):
-            continue
-        for node in ast.iter_child_nodes(statement):
-            if isinstance(node, ast.stmt):
-                found.extend(_statements_in_the_same_scope([node]))
-            elif isinstance(node, (ast.ExceptHandler, newer_syntax.match_case)):
-                found.extend(_statements_in_the_same_scope(node.body))
-    return found
-
-
 def _check_body(context: AnalyzedWorkspace, file: SourceFile, loop: ast.For) -> None:
     for statement in _statements_run_by_this_loop(loop.body):
         if isinstance(statement, (ast.Break, ast.Continue)):
@@ -331,33 +318,20 @@ def _check_body(context: AnalyzedWorkspace, file: SourceFile, loop: ast.For) -> 
                 f"The body has a {keyword} for this loop, which has no meaning without the loop.",
                 file.location_of_node(statement),
             )
-    is_in_function = _is_in_function(context, file, loop)
-    for statement in _statements_in_the_same_scope([*loop.body, *loop.orelse]):
+    annotations_are_recorded = not is_in_function(context, file, loop)
+    for statement in statements_in_the_same_scope([*loop.body, *loop.orelse]):
         if isinstance(statement, (ast.Global, ast.Nonlocal)):
             raise RefusalError(
                 UnrollLoopCodes.BODY_NOT_SUPPORTED,
                 "The loop has a global or nonlocal declaration, which cannot be repeated after the name is used.",
                 file.location_of_node(statement),
             )
-        if isinstance(statement, ast.AnnAssign) and not is_in_function:
+        if isinstance(statement, ast.AnnAssign) and annotations_are_recorded:
             raise RefusalError(
                 UnrollLoopCodes.BODY_NOT_SUPPORTED,
                 "The loop has an annotated assignment outside a function, where the annotation is recorded.",
                 file.location_of_node(statement),
             )
-
-
-def _is_in_function(
-    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
-) -> bool:
-    parent = context.parents.of(file, node)
-    while parent is not None:
-        if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            return True
-        if isinstance(parent, ast.ClassDef):
-            return False
-        parent = context.parents.of(file, parent)
-    return False
 
 
 def _line_of(file: SourceFile, offset: int) -> int:

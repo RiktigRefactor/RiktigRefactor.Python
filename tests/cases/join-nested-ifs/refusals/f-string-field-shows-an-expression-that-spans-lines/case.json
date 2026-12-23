@@ -5,6 +5,6 @@
   "notes": "An `=` field shows the source text of its expression, with its line breaks and the indentation after them.",
   "spec": [
     "Python \u00a78.1 The if statement",
-    "Python feature: formatted string literals"
+    "Python \u00a72.5.7 f-strings"
   ]
 }

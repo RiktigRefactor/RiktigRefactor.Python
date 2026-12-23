@@ -67,6 +67,8 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Introduce Guard Clause](docs/introduce-guard-clause.md) | 🟡 |
 | [Split And-Condition](docs/split-and-condition.md) | 🟡 |
 | [Join Nested Ifs](docs/join-nested-ifs.md) | 🟡 |
+| [Consolidate Duplicate Conditional Fragments](docs/consolidate-duplicate-conditional-fragments.md) | 🟡 |
+| [Move Statement into Branches](docs/move-statement-into-branches.md) | 🟡 |
 | [Extract Generator](docs/extract-generator.md) | 🟡 |
 | [Move to Module](docs/move-to-module.md) | 🟡 |
 | [Extract Method](docs/extract-method.md) | ✅ |
@@ -225,6 +227,16 @@ See [docs/split-and-condition.md](docs/split-and-condition.md).
 
 Turns `if a:` whose body is only `if b:`, neither with `else`, into `if a and b:`.
 See [docs/join-nested-ifs.md](docs/join-nested-ifs.md).
+
+### Consolidate Duplicate Conditional Fragments
+
+Removes the statement that every branch of an `if`/`elif`/`else` ends with, and puts one copy after the `if`.
+See [docs/consolidate-duplicate-conditional-fragments.md](docs/consolidate-duplicate-conditional-fragments.md).
+
+### Move Statement into Branches
+
+Moves the statement after an `if`/`elif`/`else` to the end of each branch, the opposite of Consolidate Duplicate Conditional Fragments.
+See [docs/move-statement-into-branches.md](docs/move-statement-into-branches.md).
 
 ### Extract Generator
 

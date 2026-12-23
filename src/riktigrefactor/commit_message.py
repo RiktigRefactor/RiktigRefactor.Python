@@ -63,7 +63,7 @@ def title_of(refactoring: str) -> str:
     if refactoring == "split-and-condition":
         return "Split And-Condition"
     return " ".join(
-        word if word in {"from", "to", "with"} else word.capitalize()
+        word if word in {"from", "into", "to", "with"} else word.capitalize()
         for word in refactoring.split("-")
     )
 
@@ -218,6 +218,12 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     "introduce-guard-clause": lambda n: f"Introduce Guard Clause{n.in_enclosing()}",
     "split-and-condition": lambda n: f"Split And-Condition{n.in_enclosing()}",
     "join-nested-ifs": lambda n: f"Join Nested Ifs{n.in_enclosing()}",
+    "consolidate-duplicate-conditional-fragments": lambda n: (
+        f"Consolidate Duplicate Conditional Fragments{n.in_enclosing()}"
+    ),
+    "move-statement-into-branches": lambda n: (
+        f"Move Statement into Branches{n.in_enclosing()}"
+    ),
     "replace-duplicate-function": lambda n: (
         f"Replace `{n.symbol()}` with "
         f"`{n.qualified_in(n.qualifier_of_symbol(), n.request.keep_name)}`"

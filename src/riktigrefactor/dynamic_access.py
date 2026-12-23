@@ -83,6 +83,17 @@ class AnalyzedWorkspace:
         return self.workspace.files[path]
 
 
+def is_in_function(context: AnalyzedWorkspace, file: SourceFile, node: ast.AST) -> bool:
+    parent = context.parents.of(file, node)
+    while parent is not None:
+        if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return True
+        if isinstance(parent, ast.ClassDef):
+            return False
+        parent = context.parents.of(file, parent)
+    return False
+
+
 def find_dynamic_access(
     context: AnalyzedWorkspace, symbols: Iterable[Symbol], new_name: str | None = None
 ) -> Iterator[tuple[DynamicAccess, str, Location | None]]:

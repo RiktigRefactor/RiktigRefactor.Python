@@ -5,6 +5,6 @@
   "notes": "A template string keeps the source text of its expressions.",
   "spec": [
     "Python \u00a78.1 The if statement",
-    "Python feature: PEP 750 template strings"
+    "Python \u00a72.5.8 t-strings"
   ]
 }
