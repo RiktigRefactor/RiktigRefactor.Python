@@ -150,14 +150,28 @@ class _Older(ast.NodeTransformer):
             return _call("is_ascii", node.func.value)
         return node
 
+    def visit_Name(self, node: ast.Name) -> ast.AST:
+        return ast.Constant(value=False) if node.id == "TYPE_CHECKING" else node
+
     def visit_Attribute(self, node: ast.Attribute) -> ast.AST:
         self.generic_visit(node)
         is_of_ast = isinstance(node.value, ast.Name) and node.value.id == "ast"
         return _support(node.attr) if is_of_ast and node.attr in _NODE_CLASSES else node
 
 
+def _drop_unused_imports_of_typing(tree: ast.Module) -> None:
+    """Only annotations used them, and the first releases of Python 3.5 do not have them all."""
+    used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+    for node in list(tree.body):
+        if isinstance(node, ast.ImportFrom) and node.module == "typing":
+            node.names = [a for a in node.names if (a.asname or a.name) in used]
+            if not node.names:
+                tree.body.remove(node)
+
+
 def older(text: str) -> str:
     tree = _Older().visit(ast.parse(text))
+    _drop_unused_imports_of_typing(tree)
     if _SUPPORT_NAME in {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}:
         at = 1 if ast.get_docstring(tree) is not None else 0
         tree.body.insert(at, _IMPORT_OF_SUPPORT)

@@ -511,6 +511,7 @@ _METACLASSES_THAT_ANSWER_ISINSTANCE = {
     "typing._AnyMeta", "typing._BaseGenericAlias", "typing._CallableGenericAlias", "typing._DeprecatedGenericAlias", "typing._SpecialForm", "typing._GenericAlias", "typing._ProtocolMeta",
     "typing._SpecialGenericAlias", "typing._TypedDictMeta", "typing._UnionGenericAlias", "typing._UnionGenericAliasMeta",
     # before Python 3.7:
+    "typing.AnyMeta", "typing.CallableMeta", "typing.UnionMeta", "typing._FrozenSetMeta",
     "typing.GenericMeta", "typing.TupleMeta", "typing.TypeVar", "typing._Any", "typing._ForwardRef", "typing._NoReturn", "typing._TypeAlias", "typing._Union",
 }  # fmt: skip
 """ABCMeta asks `__subclasshook__`, _ProtocolMeta looks for the members, and the others look for none.

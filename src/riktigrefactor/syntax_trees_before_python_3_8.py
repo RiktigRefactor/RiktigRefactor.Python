@@ -82,6 +82,28 @@ class _NewerNodes(ast.NodeTransformer):
     def visit_Ellipsis(self, node: ast.Ellipsis) -> ast.AST:
         return _constant(node, ...)
 
+    def visit_JoinedStr(self, node: ast.JoinedStr) -> ast.AST:
+        node.values = [
+            self._field(value)
+            if isinstance(value, ast.FormattedValue)
+            else self.visit(value)
+            for value in node.values
+        ]
+        return node
+
+    def visit_FormattedValue(self, node: ast.FormattedValue) -> ast.AST:
+        """Python 3.6.0 has no JoinedStr around a field that is all of an f-string, such as `f"{x}"`."""
+        return _joined(self._field(node))
+
+    def _field(self, node: ast.FormattedValue) -> ast.FormattedValue:
+        node.value = self.visit(node.value)
+        if node.format_spec is not None:
+            spec = self.visit(node.format_spec)
+            node.format_spec = (
+                spec if isinstance(spec, ast.JoinedStr) else _joined(spec)
+            )
+        return node
+
     def visit_comprehension(self, node: ast.comprehension) -> ast.AST:
         node.is_async = getattr(node, "is_async", 0)  # new in Python 3.6
         return self.generic_visit(node)
@@ -94,6 +116,10 @@ class _NewerNodes(ast.NodeTransformer):
     def visit_Module(self, node: ast.Module) -> ast.AST:
         node.type_ignores = []
         return self.generic_visit(node)
+
+
+def _joined(node: ast.expr) -> ast.JoinedStr:
+    return ast.copy_location(ast.JoinedStr([node]), node)
 
 
 def as_before_python_3_6(node: ast.Constant) -> ast.expr:
