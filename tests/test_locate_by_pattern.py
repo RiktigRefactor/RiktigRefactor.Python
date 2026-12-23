@@ -165,7 +165,7 @@ def test_a_batch_needs_the_workspace_to_find_a_location_from_its_pattern():
 
 
 def command_line_project(tmp_path, text="def f(a, b):\n    return a * b + 1\n"):
-    (tmp_path / "app.py").write_text(text, encoding="utf-8", newline="")
+    (tmp_path / "app.py").write_bytes(text.encode())
     return ["--workspace", str(tmp_path), "--file", "app.py", "--apply"]
 
 

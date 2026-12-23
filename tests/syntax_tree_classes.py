@@ -2,6 +2,20 @@
 
 import ast
 
+MATCH_NODES = {
+    "Match",
+    "MatchAs",
+    "MatchClass",
+    "MatchMapping",
+    "MatchOr",
+    "MatchSequence",
+    "MatchSingleton",
+    "MatchStar",
+    "MatchValue",
+    "match_case",
+}
+"""New in Python 3.10."""
+
 
 def concrete_node_classes() -> list[type[ast.AST]]:
     """Every class of syntax tree node in the running Python, except the base classes and the deprecated ones."""

@@ -2,6 +2,8 @@
 finds a location from a `selectionPattern` alone ("Locating by pattern").
 """
 
+from __future__ import annotations
+
 import bisect
 import re
 from collections.abc import Iterator

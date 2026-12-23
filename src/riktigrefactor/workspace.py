@@ -4,6 +4,8 @@ Offsets are indexes into `SourceFile.text` (Unicode scalar values).
 `ast` columns are UTF-8 byte offsets; `SourceFile.offset_of_ast_position` converts them.
 """
 
+from __future__ import annotations
+
 import ast
 import bisect
 import contextlib
@@ -16,6 +18,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from riktigrefactor.f_string_positions import (
+    POSITIONS_MAY_BE_WRONG,
+    correct_positions,
+)
+from riktigrefactor.import_positions import (
+    IMPORTED_NAMES_HAVE_NO_POSITIONS,
+    add_positions_of_imported_names,
+)
 from riktigrefactor.names_in_build_files import BuildFile, build_files_in
 from riktigrefactor.protocol import (
     Location,
@@ -86,9 +96,14 @@ class SourceFile:
 
     def _parse(self) -> ast.Module:
         try:
-            return ast.parse(self.text, filename=self.path, type_comments=False)
+            tree = ast.parse(self.text, filename=self.path, type_comments=False)
+            if POSITIONS_MAY_BE_WRONG:
+                correct_positions(tree, self.text)
+            if IMPORTED_NAMES_HAVE_NO_POSITIONS:
+                add_positions_of_imported_names(tree, self.text)
         except (SyntaxError, ValueError) as error:
             raise self._not_parseable("does not parse", error) from error
+        return tree
 
     def check_compiles(self) -> None:
         """The parser takes some programs that only the compiler refuses, such as a type parameter without a default
@@ -278,7 +293,7 @@ class Workspace:
         return str(self.root)
 
     @staticmethod
-    def load(root: str | Path) -> "Workspace":
+    def load(root: str | Path) -> Workspace:
         root_path = Path(root).resolve()
         if not root_path.is_dir():
             raise RefusalError(
@@ -340,7 +355,7 @@ class Workspace:
         return workspace
 
     @staticmethod
-    def _with_module_names(root: Path, files: list[SourceFile]) -> "Workspace":
+    def _with_module_names(root: Path, files: list[SourceFile]) -> Workspace:
         src_is_package = False
         if any(file.path.startswith("src/") for file in files):
             evidence = evidence_about_src({file.path: file.tree for file in files})
@@ -363,12 +378,12 @@ class Workspace:
         return Workspace(root, files, src_is_package)
 
     @staticmethod
-    def from_texts(root: str | Path, texts: Mapping[str, str]) -> "Workspace":
+    def from_texts(root: str | Path, texts: Mapping[str, str]) -> Workspace:
         return Workspace._with_module_names(
             Path(root), [SourceFile(path, text) for path, text in texts.items()]
         )
 
-    def with_texts(self, texts: Mapping[str, str]) -> "Workspace":
+    def with_texts(self, texts: Mapping[str, str]) -> Workspace:
         """A workspace where the given files (relative paths) have new text; other files are shared, not re-parsed."""
         files = dict(self.files)
         for path, text in texts.items():

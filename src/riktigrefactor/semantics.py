@@ -31,6 +31,8 @@ Known limits (also in docs/limitations.md)
     `from __future__ import annotations`.
 """
 
+from __future__ import annotations
+
 import ast
 import builtins
 import functools
@@ -40,7 +42,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
-from riktigrefactor import name_locations
+from riktigrefactor import match_syntax, name_locations
 from riktigrefactor.module_attributes import (
     attributes_reaching_the_namespace,
     reading_it_lets_the_module_escape,
@@ -124,7 +126,7 @@ class Symbol:
     def is_module_global(self) -> bool:
         return self.kind is SymbolKind.BINDING and not self.scope
 
-    def with_name(self, name: str) -> "Symbol":
+    def with_name(self, name: str) -> Symbol:
         return Symbol(self.kind, self.module, self.scope, name)
 
 
@@ -174,11 +176,11 @@ BINDING_ROLES = frozenset(
 class Scope:
     kind: ScopeKind
     node: ast.AST
-    parent: "Scope | None"
+    parent: Scope | None
     key: ScopeKey | None
     display_name: str
     mangling_class: str | None
-    children: list["Scope"] = field(default_factory=list)
+    children: list[Scope] = field(default_factory=list)
     bound_names: set[str] = field(default_factory=set)
     explicitly_global: set[str] = field(default_factory=set)
     explicitly_nonlocal: set[str] = field(default_factory=set)
@@ -192,7 +194,7 @@ class Scope:
         assert self.key is not None
         return self.parent.path + (self.key,)
 
-    def enclosing_scopes(self) -> Iterator["Scope"]:
+    def enclosing_scopes(self) -> Iterator[Scope]:
         scope = self.parent
         while scope is not None:
             yield scope
@@ -851,7 +853,7 @@ class _FileScopeWalker(ast.NodeVisitor):
             self._add(OccurrenceRole.EXCEPT_NAME, span, node, "bind", name=node.name)
         self._visit_all(node.body)
 
-    def visit_MatchAs(self, node: ast.MatchAs) -> None:
+    def visit_MatchAs(self, node: match_syntax.MatchAs) -> None:
         if node.pattern is not None:
             self.visit(node.pattern)
         if node.name is not None:
@@ -860,14 +862,14 @@ class _FileScopeWalker(ast.NodeVisitor):
             )
             self._add(OccurrenceRole.MATCH_CAPTURE, span, node, "bind", name=node.name)
 
-    def visit_MatchStar(self, node: ast.MatchStar) -> None:
+    def visit_MatchStar(self, node: match_syntax.MatchStar) -> None:
         if node.name is not None:
             span = self._locate(
                 name_locations.identifier_before, self.file.end_offset(node), node.name
             )
             self._add(OccurrenceRole.MATCH_CAPTURE, span, node, "bind", name=node.name)
 
-    def visit_MatchMapping(self, node: ast.MatchMapping) -> None:
+    def visit_MatchMapping(self, node: match_syntax.MatchMapping) -> None:
         self._visit_all(node.keys)
         self._visit_all(node.patterns)
         if node.rest is not None:
@@ -1024,7 +1026,7 @@ class _FileScopeWalker(ast.NodeVisitor):
         with self._within(class_scope):
             self._visit_all(node.body)
 
-    def visit_TypeAlias(self, node: "ast.TypeAlias") -> None:
+    def visit_TypeAlias(self, node: ast.TypeAlias) -> None:
         enclosing = self.scope
         header_scope = enclosing
         if node.type_params:
@@ -1508,7 +1510,7 @@ class _WorkspaceAnalyzer:
                         self.modules_with_unknown_rebinding.add("*")
             self._note_namespace_imports(walker)
 
-    def _note_namespace_imports(self, walker: "_FileScopeWalker") -> None:
+    def _note_namespace_imports(self, walker: _FileScopeWalker) -> None:
         """`from lib import __dict__` (or `__setattr__`, `__dir__`, and the like) reaches the namespace of `lib`, as
         `lib.__dict__` does; so does `from . import __dict__` in a package, and the same import in `lib` itself.
         """

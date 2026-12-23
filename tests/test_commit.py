@@ -45,8 +45,8 @@ def repository(tmp_path):
     git(tmp_path, "init", "-q", "-b", "main")
     git(tmp_path, "config", "user.name", "Test")
     git(tmp_path, "config", "user.email", "test@example.com")
-    (tmp_path / "order.py").write_text(ORDER, encoding="utf-8", newline="")
-    (tmp_path / "other.py").write_text("other = 1\n", encoding="utf-8", newline="")
+    (tmp_path / "order.py").write_bytes(ORDER.encode())
+    (tmp_path / "other.py").write_bytes(b"other = 1\n")
     git(tmp_path, "add", ".")
     git(tmp_path, "commit", "-q", "-m", "first")
     return tmp_path
@@ -116,7 +116,7 @@ def test_the_json_result_has_the_commit_object(repository, capsys):
 
 
 def test_commit_commits_only_the_edited_file_with_the_message(repository):
-    (repository / "other.py").write_text("other = 2\n", encoding="utf-8", newline="")
+    (repository / "other.py").write_bytes(b"other = 2\n")
     git(repository, "add", "other.py")
     (repository / "unrelated.txt").write_text("x", encoding="utf-8")
 
@@ -135,7 +135,7 @@ def test_commit_is_refused_when_an_edited_file_has_uncommitted_changes(
     repository, capsys
 ):
     dirty = ORDER + "# dirty\n"
-    (repository / "order.py").write_text(dirty, encoding="utf-8", newline="")
+    (repository / "order.py").write_bytes(dirty.encode())
 
     code = rename_count_to_n(repository, "--commit")
 
@@ -146,7 +146,7 @@ def test_commit_is_refused_when_an_edited_file_has_uncommitted_changes(
 
 
 def test_commit_is_refused_outside_a_git_repository(tmp_path, capsys):
-    (tmp_path / "order.py").write_text(ORDER, encoding="utf-8", newline="")
+    (tmp_path / "order.py").write_bytes(ORDER.encode())
 
     code = rename_count_to_n(tmp_path, "--commit")
 

@@ -7,11 +7,14 @@ containers, in all files. It stops at what is no longer such an object, such as 
 An attribute is followed by its name alone, on any object.
 """
 
+from __future__ import annotations
+
 import ast
-import sys
 from collections import defaultdict
 from collections.abc import Callable, Iterator
+from typing import Union
 
+from riktigrefactor import match_syntax
 from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.closed_classes import symbol_of_class
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -31,9 +34,10 @@ from riktigrefactor.semantics import (
     Symbol,
     SymbolKind,
 )
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile
 
-_Function = ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
+_Function = Union[ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda]
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 _DISPLAY_NODES = (
     ast.Tuple,
@@ -255,11 +259,11 @@ class _Search:
                 self.follow_store(file, parent.optional_vars)
         elif isinstance(parent, (ast.Return, ast.Yield, ast.YieldFrom)):
             self.follow_results(file, parent)
-        elif isinstance(parent, ast.Match):
+        elif isinstance(parent, match_syntax.Match):
             for case in parent.cases:
                 for pattern in ast.walk(case.pattern):
                     if isinstance(
-                        pattern, ast.MatchClass
+                        pattern, match_syntax.MatchClass
                     ) and self.is_of_another_package(file, pattern.cls):
                         raise self.found(
                             file,
@@ -437,7 +441,7 @@ class _Search:
         return (
             origin is not None
             and origin.kind is SymbolKind.EXTERNAL
-            and origin.module.partition(".")[0] not in sys.stdlib_module_names
+            and origin.module.partition(".")[0] not in STANDARD_LIBRARY_MODULES
         )
 
     def is_method_of_a_library(self, file: SourceFile, callee: ast.Attribute) -> bool:

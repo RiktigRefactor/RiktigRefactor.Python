@@ -5,6 +5,8 @@ each run build a new one. Which expressions CPython folds changes between versio
 when it is made only of what some version may fold, or when the running Python compiles it to one constant.
 """
 
+from __future__ import annotations
+
 import ast
 import copy
 import dis

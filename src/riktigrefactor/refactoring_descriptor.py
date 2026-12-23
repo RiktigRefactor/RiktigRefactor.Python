@@ -5,6 +5,8 @@ A refactoring is experimental until it meets "Experimental refactorings" in the 
 command line and batch mode refuse it unless the caller accepts that; the refactoring functions themselves do not.
 """
 
+from __future__ import annotations
+
 import argparse
 import re
 from collections.abc import Callable

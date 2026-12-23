@@ -14,6 +14,8 @@ actions before it, so batch mode needs no code for a new refactoring (see refact
 When two actions conflict, the later one is refused, and its reasons name the lines it conflicts with.
 """
 
+from __future__ import annotations
+
 import json
 from collections import Counter
 from collections.abc import Iterable, Sequence
@@ -216,14 +218,14 @@ class _Span:
     start: int
     end: int
 
-    def intersects(self, other: "_Span") -> bool:
+    def intersects(self, other: _Span) -> bool:
         return (
             self.file == other.file
             and self.start < other.end
             and other.start < self.end
         )
 
-    def contains(self, other: "_Span") -> bool:
+    def contains(self, other: _Span) -> bool:
         return (
             self.file == other.file
             and self.start <= other.start

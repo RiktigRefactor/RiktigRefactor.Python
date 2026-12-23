@@ -5,12 +5,13 @@ A file gains an import of a module that it does not already import, or stops imp
 anything observable.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import builtins
 import importlib.util
 import keyword
-import sys
 import warnings as python_warnings
 
 from riktigrefactor.dynamic_access import (
@@ -62,6 +63,7 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
     statement_start,
 )
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile, Workspace, module_name_for_path
 
 
@@ -971,7 +973,7 @@ def path_of_new_module(workspace: Workspace, source: SourceFile, name: str) -> s
         )
     for other_name in names_the_path_may_be_imported_as(path):
         if "." not in other_name and (
-            other_name in sys.stdlib_module_names or _is_installed(other_name)
+            other_name in STANDARD_LIBRARY_MODULES or _is_installed(other_name)
         ):
             raise unusable(
                 f"it may be imported as {other_name}, which would hide the module of that name"

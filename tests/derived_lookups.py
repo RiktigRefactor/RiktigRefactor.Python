@@ -6,6 +6,8 @@ Two independent ways, whose results are joined:
 - It is run with an object that records what is looked up on it. That is the only way for what is written in C.
 """
 
+from __future__ import annotations
+
 import ast
 import builtins
 import collections
@@ -20,6 +22,8 @@ import itertools
 import types
 from collections.abc import Callable, Iterator
 from pathlib import Path
+
+from riktigrefactor import match_syntax
 
 ANY_NAME = "*"
 """Stands for what cannot be established: the object leaves what is followed, or a computed name is looked up."""
@@ -249,7 +253,9 @@ def _tell_apart_rebound_parameters(
     What is looked up on `s` after that is not looked up on the object that the function gets, unless the value holds it.
     """
     if any(
-        isinstance(node, (*_FUNCTIONS, *_COMPREHENSIONS, ast.ClassDef, ast.Match))
+        isinstance(
+            node, (*_FUNCTIONS, *_COMPREHENSIONS, ast.ClassDef, match_syntax.Match)
+        )
         for statement in function.body
         for node in ast.walk(statement)
     ):
@@ -454,13 +460,12 @@ class Flow:
             if _exists(path):
                 return self.member(path, node.attr, depth)
         if isinstance(node, ast.Call):
-            match node:
-                case ast.Call(
-                    func=ast.Name("getattr"), args=[value, ast.Constant(str(name)), *_]
-                ):
-                    # What it gives is the attribute, and not getattr itself.
-                    attribute = ast.Attribute(value, name, ast.Load())
-                    return self.find(module, attribute, function, depth)
+            is_getattr = isinstance(node.func, ast.Name) and node.func.id == "getattr"
+            name = node.args[1] if is_getattr and len(node.args) > 1 else None
+            if isinstance(name, ast.Constant) and isinstance(name.value, str):
+                # What it gives is the attribute, and not getattr itself.
+                attribute = ast.Attribute(node.args[0], name.value, ast.Load())
+                return self.find(module, attribute, function, depth)
             return self.find(module, node.func, function, depth)
         return [], []
 
@@ -492,7 +497,7 @@ def _has(module_name: str, name: str) -> bool:
 
 
 class _Place:
-    def __init__(self, body: "_Body", node: ast.AST) -> None:
+    def __init__(self, body: _Body, node: ast.AST) -> None:
         self.body, self.node = body, node
 
     def __str__(self) -> str:
@@ -516,7 +521,7 @@ class _Body:
         for statement in self.function.body:
             self.statement(statement)
 
-    def at(self, node: ast.AST) -> "_Place":
+    def at(self, node: ast.AST) -> _Place:
         return _Place(self, node)
 
     def text_of(self, node: ast.AST) -> str:
@@ -578,11 +583,11 @@ class _Body:
                     node.exc
                 )  # what an exception holds is printed, or reaches the workspace again
             return
-        elif isinstance(node, ast.Match):
+        elif isinstance(node, match_syntax.Match):
             if self.value(node.subject):
                 for case in node.cases:
                     for pattern in ast.walk(case.pattern):
-                        if isinstance(pattern, ast.MatchClass):
+                        if isinstance(pattern, match_syntax.MatchClass):
                             for name in pattern.kwd_attrs:
                                 self.flow.look_up(name, self.at(node))
                         name = getattr(pattern, "name", None) or getattr(
@@ -591,7 +596,9 @@ class _Body:
                         if isinstance(name, str):
                             self.flow.add(self.flow.variables, (self.function, name))
         for child in ast.iter_child_nodes(node):
-            if isinstance(child, (ast.stmt, ast.ExceptHandler, ast.match_case)):
+            if isinstance(
+                child, (ast.stmt, ast.ExceptHandler, match_syntax.match_case)
+            ):
                 self.statement(child)
             elif isinstance(child, ast.expr) and not isinstance(
                 node, (ast.For, ast.AsyncFor)
@@ -1066,7 +1073,7 @@ class Recorder:
             object.__getattribute__(self, "_denied"),
         )
 
-    def __iter__(self) -> "Recorder":
+    def __iter__(self) -> Recorder:
         return self
 
     def __next__(self) -> object:
@@ -1103,7 +1110,7 @@ class Recorder:
     def __lt__(self, other: object) -> bool:
         return True
 
-    def __enter__(self) -> "Recorder":
+    def __enter__(self) -> Recorder:
         return self
 
     def __exit__(self, *_: object) -> None: ...

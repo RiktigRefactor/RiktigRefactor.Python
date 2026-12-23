@@ -3,11 +3,14 @@
 See docs/unroll-loop.md.
 """
 
+from __future__ import annotations
+
 import ast
 import io
 import re
 from dataclasses import dataclass
 
+from riktigrefactor import match_syntax
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_set_from_outside import why_name_may_not_be_the_builtin
 from riktigrefactor.protocol import (
@@ -289,7 +292,9 @@ def _statements_run_by_this_loop(statements: list[ast.stmt]) -> list[ast.stmt]:
         for _, value in ast.iter_fields(statement):
             if isinstance(value, list):
                 blocks = [value]
-                if value and isinstance(value[0], (ast.ExceptHandler, ast.match_case)):
+                if value and isinstance(
+                    value[0], (ast.ExceptHandler, match_syntax.match_case)
+                ):
                     blocks = [handler.body for handler in value]
                 for block in blocks:
                     found.extend(
@@ -309,7 +314,7 @@ def _statements_in_the_same_scope(statements: list[ast.stmt]) -> list[ast.stmt]:
         for node in ast.iter_child_nodes(statement):
             if isinstance(node, ast.stmt):
                 found.extend(_statements_in_the_same_scope([node]))
-            elif isinstance(node, (ast.ExceptHandler, ast.match_case)):
+            elif isinstance(node, (ast.ExceptHandler, match_syntax.match_case)):
                 found.extend(_statements_in_the_same_scope(node.body))
     return found
 

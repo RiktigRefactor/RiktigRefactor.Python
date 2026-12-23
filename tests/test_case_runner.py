@@ -1,5 +1,7 @@
 """Tests of the case runner itself, using a small fake rename (the real refactorings come later)."""
 
+from __future__ import annotations
+
 import json
 import re
 from pathlib import Path
@@ -53,7 +55,7 @@ def make_case(
 ) -> Path:
     case = root / "rename" / "group" / name
     (case / "input").mkdir(parents=True)
-    (case / "input" / "main.py").write_text(program, encoding="utf-8", newline="")
+    (case / "input" / "main.py").write_bytes(program.encode())
     metadata = {
         "options": {"newName": "amount"},
         "spec": ["Python §4.2.2 Resolution of names"],
@@ -62,9 +64,7 @@ def make_case(
     (case / "case.json").write_text(json.dumps(metadata), encoding="utf-8")
     if expected is not None:
         (case / "expected").mkdir()
-        (case / "expected" / "main.py").write_text(
-            expected, encoding="utf-8", newline=""
-        )
+        (case / "expected" / "main.py").write_bytes(expected.encode())
     return case
 
 

@@ -4,6 +4,8 @@
 while the workspace model resolves it to `util.py` at the root.
 """
 
+from __future__ import annotations
+
 import ast
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass

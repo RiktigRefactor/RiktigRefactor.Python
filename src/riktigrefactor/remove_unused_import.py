@@ -3,6 +3,8 @@
 See docs/remove-unused-import.md.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import copy
@@ -12,6 +14,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import Enum
 from types import ModuleType
+from typing import Union
 
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -69,7 +72,7 @@ class RemoveUnusedImportCodes:
     EXCLUDED_FILE_IMPORTS_WORKSPACE = "excluded-file-imports-workspace"
 
 
-ImportStatement = ast.Import | ast.ImportFrom
+ImportStatement = Union[ast.Import, ast.ImportFrom]
 
 
 @returning_refusals

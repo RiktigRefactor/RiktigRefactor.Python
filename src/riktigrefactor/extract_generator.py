@@ -3,6 +3,8 @@
 It is Extract Non-capturing Lambda / IIFE for statements, which also accepts `yield`; see docs/extract-generator.md.
 """
 
+from __future__ import annotations
+
 import ast
 import builtins
 

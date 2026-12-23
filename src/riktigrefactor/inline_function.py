@@ -4,6 +4,8 @@ The arguments are assigned to the parameters, which become locals of the caller,
 the call's statement was, and the returned expression takes the call's place. See docs/inline-function.md.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import copy

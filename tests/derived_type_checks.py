@@ -3,6 +3,8 @@
 It imports all of the standard library that can be imported here, so tests run it in a process of its own.
 """
 
+from __future__ import annotations
+
 import contextlib
 import importlib
 import io
@@ -13,6 +15,8 @@ import typing
 import warnings
 from collections.abc import Iterator
 from types import ModuleType
+
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 
 _MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED = {
     "__main__",
@@ -59,7 +63,7 @@ class RecordingClass:
 
 def modules() -> Iterator[ModuleType]:
     for name in sorted(
-        sys.stdlib_module_names - _MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED
+        STANDARD_LIBRARY_MODULES - _MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED
     ):
         with contextlib.suppress(Exception):
             module = importlib.import_module(name)

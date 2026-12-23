@@ -4,6 +4,8 @@ Everything else is refused, including syntax that a later version of Python adds
 since some classes do not exist in every supported version. rename.py narrows the entries further.
 """
 
+from __future__ import annotations
+
 import ast
 from collections.abc import Iterable
 

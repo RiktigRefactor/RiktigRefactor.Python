@@ -3,6 +3,8 @@
 See docs/return-from-each-branch.md.
 """
 
+from __future__ import annotations
+
 import ast
 
 from riktigrefactor.local_variables import (

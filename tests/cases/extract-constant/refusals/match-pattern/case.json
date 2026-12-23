@@ -7,5 +7,6 @@
   "spec": [
     "Python §8.6 The match statement"
   ],
-  "notes": "A bare name in a pattern is a capture pattern, not a value."
+  "notes": "A bare name in a pattern is a capture pattern, not a value.",
+  "minimumPythonVersion": "3.10"
 }

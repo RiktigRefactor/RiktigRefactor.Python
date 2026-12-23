@@ -4,10 +4,12 @@ Lines and columns are 1-based; columns count Unicode scalar values (Python `str`
 Every `file` is relative to the workspace root and uses "/" as the separator.
 """
 
+from __future__ import annotations
+
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from functools import wraps
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Union
 
 from riktigrefactor.string_enum import StrEnum
 
@@ -115,7 +117,7 @@ class Success:
     workspace_root: str
     edits: tuple[TextEdit, ...]
     warnings: tuple[RefactoringWarning, ...] = ()
-    commit: "CommitMessage | None" = None
+    commit: CommitMessage | None = None
     status: str = field(default="success", init=False)
 
     def to_json(self) -> dict[str, Any]:
@@ -144,7 +146,7 @@ class Refused:
         }
 
 
-Result = Success | Refused
+Result = Union[Success, Refused]
 
 
 def to_json(result: Result) -> dict[str, Any]:

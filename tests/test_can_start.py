@@ -95,4 +95,6 @@ def test_the_app_can_start_and_prints_help():
     )
     # Before Python 3.13, argparse puts the last "..." of the usage on a line of its own.
     printed = help_run.stdout.replace("\n                 ...\n", " ...\n")
+    if sys.version_info < (3, 10):
+        printed = printed.replace("\noptional arguments:\n", "\noptions:\n")
     verify_inline(f"exit code {help_run.returncode}\n\n{printed}{help_run.stderr}")

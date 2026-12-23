@@ -5,7 +5,11 @@ import sys
 
 import pytest
 from inline_approval import verify_inline
-from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
+from syntax_tree_classes import (
+    MATCH_NODES,
+    concrete_node_classes,
+    names_of_concrete_node_classes,
+)
 
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.extract_iife_allow_list import (
@@ -56,6 +60,8 @@ def test_every_entry_of_the_allow_lists_is_a_real_node_or_field():
     of_later_versions = {"TemplateStr", "Interpolation"}
     if sys.version_info < (3, 11):
         of_later_versions.add("TryStar")
+    if sys.version_info < (3, 10):
+        of_later_versions |= MATCH_NODES
     assert set(SELECTED_NODES) - set(known) <= of_later_versions
     for position in ENCLOSING_POSITIONS:
         class_name, field = position.split(".")

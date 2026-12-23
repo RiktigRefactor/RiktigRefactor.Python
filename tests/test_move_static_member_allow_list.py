@@ -5,7 +5,11 @@ import sys
 
 import pytest
 from inline_approval import verify_inline
-from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
+from syntax_tree_classes import (
+    MATCH_NODES,
+    concrete_node_classes,
+    names_of_concrete_node_classes,
+)
 
 from riktigrefactor import move_static_member as module
 from riktigrefactor.markers import strip_markers
@@ -24,6 +28,8 @@ from riktigrefactor.workspace import Workspace
 OF_LATER_VERSIONS = {"TemplateStr", "Interpolation"}
 if sys.version_info < (3, 11):
     OF_LATER_VERSIONS |= {"TryStar"}
+if sys.version_info < (3, 10):
+    OF_LATER_VERSIONS |= MATCH_NODES
 
 PROGRAM = """
 class Target:
@@ -101,6 +107,8 @@ def test_the_statements_that_no_class_body_may_contain():
         statements.add("TypeAlias")
     if sys.version_info < (3, 11):
         statements.add("TryStar")
+    if sys.version_info < (3, 10):
+        statements.add("Match")
     verify_inline("\n".join(sorted(statements - set(CLASS_BODY_STATEMENTS))))
 
 

@@ -5,5 +5,5 @@
   "spec": [
     "Python §2.4.3 f-strings"
   ],
-  "notes": "Python 3.10.0 to 3.10.5 give wrong positions for these names, so the tool needs 3.10.6."
+  "notes": "Before Python 3.10.6, ast gives wrong positions for these names, so the tool corrects them."
 }

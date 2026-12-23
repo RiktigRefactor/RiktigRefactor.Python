@@ -1,5 +1,7 @@
 """What the refactorings of one assignment to a local variable of a function share."""
 
+from __future__ import annotations
+
 import ast
 from dataclasses import dataclass
 

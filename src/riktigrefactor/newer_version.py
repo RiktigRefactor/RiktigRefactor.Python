@@ -3,6 +3,8 @@
 The npm launcher (npm/newer-version.js) makes the same comparison for its notice; keep the two the same.
 """
 
+from __future__ import annotations
+
 import json
 import re
 import urllib.request

@@ -4,12 +4,15 @@ See docs/extract-variable.md. The expression's evaluation moves to the new state
 statement evaluates before it, so the tool refuses unless that cannot be observed.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import io
 import tokenize
 from dataclasses import dataclass, replace
 
+from riktigrefactor import match_syntax
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.local_variables import DYNAMIC_ACCESS_POSSIBLE
@@ -617,7 +620,7 @@ def _check_a_local_can_stand_there(
     while parent is not None and not isinstance(parent, ast.Module):
         if isinstance(parent, _SOURCE_TEXT_STRING_NODES):
             raise not_supported("in an f-string or template string")
-        if isinstance(parent, ast.pattern):
+        if isinstance(parent, match_syntax.pattern):
             raise not_supported("in a match pattern")
         if isinstance(parent, ast.AnnAssign) and parent.annotation is child:
             raise not_supported("in an annotation")
@@ -647,7 +650,7 @@ def _check_no_comment_is_lost(occurrence: _Selection) -> None:
 
 
 def _one_value_can_serve_every_occurrence(
-    stability: "_Stability", expression: ast.expr
+    stability: _Stability, expression: ast.expr
 ) -> bool:
     """Whether each occurrence would have got the same value, and the same object, as the one evaluation gives."""
     if isinstance(expression, ast.Name):
@@ -658,7 +661,7 @@ def _one_value_can_serve_every_occurrence(
 
 
 def _check_fewer_evaluations_are_allowed(
-    stability: "_Stability", selection: _Selection, is_allowed: bool
+    stability: _Stability, selection: _Selection, is_allowed: bool
 ) -> None:
     """Even when allowed, a local that the function assigns again would leave a later occurrence with an old value."""
     reads_a_reassigned_local = any(

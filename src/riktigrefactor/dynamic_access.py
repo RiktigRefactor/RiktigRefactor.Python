@@ -1,5 +1,7 @@
 """Finds code that may use a name by its spelling at run time, which no refactoring can follow."""
 
+from __future__ import annotations
+
 import ast
 import re
 from collections.abc import Iterable, Iterator

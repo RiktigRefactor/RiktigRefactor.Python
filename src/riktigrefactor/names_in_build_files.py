@@ -6,6 +6,8 @@ the module that defines it (or the start of the module's dotted path) may name i
 standard entry point tables count; configuration of other tools is not read.
 """
 
+from __future__ import annotations
+
 import configparser
 import re
 import sys
@@ -152,7 +154,7 @@ def _character(hexadecimal: str) -> str:
     return chr(code) if code <= sys.maxunicode else ""
 
 
-def module_spelling(file: "SourceFile") -> str:
+def module_spelling(file: SourceFile) -> str:
     """The module name of the file, or the dotted path of a script that has none."""
     return file.module_name or without_suffix(file.path).replace("/", ".")
 

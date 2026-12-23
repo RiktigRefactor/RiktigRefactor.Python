@@ -4,6 +4,8 @@ tests/test_names_looked_up.py derives the tables from the running Python, by rea
 with an object that records what is looked up on it.
 """
 
+from __future__ import annotations
+
 from collections.abc import Iterable
 
 NAMES_THE_LANGUAGE_LOOKS_UP = frozenset(
@@ -142,7 +144,7 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "os.path.commonpath": "add append endswith find lower lstrip replace rstrip split st_mode startswith upper",
     "os.path.dirname": "add append endswith find lower lstrip replace rfind rstrip split st_mode startswith upper",
     "os.path.expanduser": "add append endswith find lower lstrip pw_dir replace rstrip split st_mode startswith upper",
-    "os.path.expandvars": "add append endswith find lastindex lower lstrip replace rstrip split st_mode startswith upper",
+    "os.path.expandvars": "add append endswith find group lastindex lower lstrip replace rstrip span split st_mode startswith upper",
     "os.path.getatime": "st_atime",
     "os.path.getctime": "st_ctime",
     "os.path.getmtime": "st_mtime",

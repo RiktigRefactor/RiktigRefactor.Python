@@ -5,8 +5,11 @@ Python section): the selection, its preconditions, and its data flow are those o
 place of the function changes, so this module adds what the name and the new place need; see docs/extract-method.md.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
+import copy
 import keyword
 import re
 import unicodedata
@@ -59,6 +62,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
+from riktigrefactor.soft_keywords import SOFT_KEYWORDS
 from riktigrefactor.source_statements import (
     continues_the_line_before,
     is_fully_parenthesized,
@@ -101,7 +105,7 @@ def _check_function_name(name: str) -> None:
 
     if not isinstance(name, str) or not name.isidentifier():
         raise invalid("is not a valid identifier")
-    if keyword.iskeyword(name) or keyword.issoftkeyword(name):
+    if keyword.iskeyword(name) or name in SOFT_KEYWORDS:
         raise invalid("is a keyword")
     if unicodedata.normalize("NFKC", name) != name:
         raise invalid(
@@ -625,7 +629,7 @@ class _MethodExtraction(Extraction):
         if self.is_statements:
             if len(generated.body) < len(old_roots):
                 raise moved_code_changed("the new function has fewer statements.")
-            for old_root, new_root in zip(old_roots, generated.body, strict=False):
+            for old_root, new_root in zip(old_roots, generated.body):
                 check.compare(old_root, new_root)
             call = self.verify_names_passed_back(
                 check, call_site, generated.body[len(old_roots) :], plan, inner
@@ -668,7 +672,7 @@ class _MethodExtraction(Extraction):
                     return old_roots if is_statements else old_roots[0]
                 return self.generic_visit(node)
 
-        tree = ast.parse(new_file.text)
+        tree = copy.deepcopy(new_file.tree)
         tree.body = [
             statement
             for statement in tree.body

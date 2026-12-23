@@ -1,5 +1,7 @@
 """Which code of a module may run a use of a name before the statement that defines the name."""
 
+from __future__ import annotations
+
 import ast
 from collections.abc import Iterator
 

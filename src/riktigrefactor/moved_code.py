@@ -16,6 +16,7 @@ from riktigrefactor.semantics import (
     Symbol,
     WorkspaceBindings,
 )
+from riktigrefactor.strict_zip import zip_strict
 
 SymbolCheck = Callable[[Symbol, Symbol], bool]
 """Whether the symbol of the original, then of the moved code, are the same one after the intended mapping."""
@@ -45,7 +46,7 @@ def nodes_in_order(old: ast.AST, new: ast.AST) -> Iterator[tuple[ast.AST, ast.AS
         new_items = new_value if isinstance(new_value, list) else [new_value]
         if len(old_items) != len(new_items):
             raise moved_code_changed(f"{type(old).__name__}.{name} has another length.")
-        for old_item, new_item in zip(old_items, new_items, strict=True):
+        for old_item, new_item in zip_strict(old_items, new_items):
             if isinstance(old_item, ast.AST) and isinstance(new_item, ast.AST):
                 yield from nodes_in_order(old_item, new_item)
             elif (
@@ -84,7 +85,7 @@ class MovedCodeCheck:
             raise moved_code_changed(
                 f"a {type(old_node).__name__} names something else."
             )
-        for old, new in zip(old_occurrences, new_occurrences, strict=True):
+        for old, new in zip_strict(old_occurrences, new_occurrences):
             self._compare_occurrence(old, new)
             self.accounted_for.add(id(new))
 
@@ -100,7 +101,7 @@ class MovedCodeCheck:
             old_symbols = old_symbols[:1]
         if len(old_symbols) != len(new_symbols):
             raise moved_code_changed(f"{old.source_name} can refer to other things.")
-        for old_symbol, new_symbol in zip(old_symbols, new_symbols, strict=True):
+        for old_symbol, new_symbol in zip_strict(old_symbols, new_symbols):
             one_to_one = (
                 self.new_symbol_of.setdefault(old_symbol, new_symbol) == new_symbol
                 and self.old_symbol_of.setdefault(new_symbol, old_symbol) == old_symbol

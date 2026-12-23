@@ -10,12 +10,13 @@ See docs/rename.md. The steps follow the specification's algorithm:
   4. Edit every occurrence (and the matching strings of `__all__`), then run the re-binding check.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import functools
 import keyword
 import re
-import sys
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
@@ -94,6 +95,7 @@ from riktigrefactor.semantics import (
     analyze_workspace,
 )
 from riktigrefactor.source_files import without_suffix
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -710,7 +712,7 @@ def _is_proven_not_a_fixture(
             continue
         if (
             origin.kind is SymbolKind.EXTERNAL
-            and (origin.module or "").partition(".")[0] in sys.stdlib_module_names
+            and (origin.module or "").partition(".")[0] in STANDARD_LIBRARY_MODULES
         ):
             continue
         if (

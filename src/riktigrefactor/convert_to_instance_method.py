@@ -5,6 +5,8 @@ receiver as its first parameter: `f(self, a)` in a method of `C` becomes `self.f
 `C`'s body.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import copy
@@ -15,6 +17,7 @@ import tokenize
 import unicodedata
 from collections.abc import Iterator
 
+from riktigrefactor import match_syntax
 from riktigrefactor.closed_classes import (
     class_whose_self_is,
     symbol_of_class,
@@ -493,7 +496,7 @@ def _check_method_name_is_free(
             )
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            if isinstance(node, ast.MatchClass) and name in node.kwd_attrs:
+            if isinstance(node, match_syntax.MatchClass) and name in node.kwd_attrs:
                 raise taken(
                     "a class pattern matches an attribute with the name",
                     file.location_of_node(node),
