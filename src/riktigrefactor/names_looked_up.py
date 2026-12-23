@@ -43,6 +43,8 @@ NAMES_CHECKED_BY_TYPES: dict[str, str] = {
     "SimplePath": "exists joinpath parent read_bytes read_text",
     "Traversable": "is_dir is_file iterdir joinpath name open read_bytes read_text",
     "Writer": "write",
+    "_CoroutineABC": "close send throw",
+    "_G_base": "close send throw",
     "_PathParser": "altsep normcase sep split splitext",
     "_Readable": "read",
 }
@@ -209,6 +211,7 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "types.new_class": "pop",
     "types.prepare_class": "pop",
     "typing": "",
+    "typing.GenericMeta": "update",
     "typing.OrderedDict": "items",
     "typing_extensions": "",
     "uuid": "",

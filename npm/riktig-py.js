@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs riktig-py with a Python 3.7 or later found on this machine.
+// Runs riktig-py with a Python 3.6 or later found on this machine.
 "use strict";
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -8,7 +8,10 @@ const { startCheckingForNewerVersion } = require("./newer-version.js");
 const { version } = require("../package.json");
 
 const sourceDirectory = path.join(__dirname, "..", "src");
-const minimumPythonVersion = [3, 7, 0];
+// Made by older_python.py, which npm runs before it packs the package.
+const sourceDirectoryForOlderPython = path.join(__dirname, "..", "older-python");
+const minimumPythonVersion = [3, 6, 0];
+const firstVersionThatRunsTheSource = [3, 7, 0];
 const exitError = 2;
 
 function pythonCommandsToTry() {
@@ -38,16 +41,16 @@ function versionOf([program, ...programArguments]) {
     return match.slice(1).map(Number);
 }
 
-function isNewEnough(version) {
-    const firstDifference = version.findIndex((part, index) => part !== minimumPythonVersion[index]);
-    return firstDifference === -1 || version[firstDifference] > minimumPythonVersion[firstDifference];
+function isAtLeast(version, minimum) {
+    const firstDifference = version.findIndex((part, index) => part !== minimum[index]);
+    return firstDifference === -1 || version[firstDifference] > minimum[firstDifference];
 }
 
 function findPython() {
     const tried = [];
     for (const command of pythonCommandsToTry()) {
         const version = versionOf(command);
-        if (version && isNewEnough(version)) return { command };
+        if (version && isAtLeast(version, minimumPythonVersion)) return { command, version };
         let found = "not found";
         if (version) found = `Python ${version.join(".")}`;
         tried.push(`  ${command.join(" ")}: ${found}`);
@@ -86,7 +89,7 @@ async function main(argumentsForTool) {
         "-I",
         "-c",
         startTool,
-        sourceDirectory,
+        isAtLeast(python.version, firstVersionThatRunsTheSource) ? sourceDirectory : sourceDirectoryForOlderPython,
         ...argumentsForTool,
     ]);
     tellAboutNewerVersion();

@@ -150,6 +150,8 @@ _EXERCISES: dict[str, Callable[[Callable], tuple[list[Call], list[Call]]]] = {
 
 
 _NEW_IN = {
+    "contextlib.asynccontextmanager": (3, 7),
+    "dataclasses.dataclass": (3, 7),
     "functools.cached_property": (3, 8),
     "functools.singledispatchmethod": (3, 8),
     "typing.final": (3, 8),
@@ -164,7 +166,7 @@ def test_every_trusted_decorator_is_exercised() -> None:
 
 @pytest.mark.parametrize("path", sorted(STANDARD_DECORATORS_THAT_ADD_NO_CALLER))
 def test_the_decorator_calls_only_with_the_arguments_of_the_program(path: str) -> None:
-    if sys.version_info < _NEW_IN.get(path, (3, 7)):
+    if sys.version_info < _NEW_IN.get(path, (3, 0)):
         pytest.skip(f"{path} is new in Python {_NEW_IN[path]}")
     calls, allowed = _EXERCISES[path](_decorator(path))
 

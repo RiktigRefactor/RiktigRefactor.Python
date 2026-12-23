@@ -97,6 +97,7 @@ MODULES_FOUND_BEFORE_ANY_FILE = frozenset(
         "_uuid",
         "_warnings",
         "_weakref",
+        "_weakrefset",
         "_winapi",
         "_wmi",
         "_xxinterpchannels",

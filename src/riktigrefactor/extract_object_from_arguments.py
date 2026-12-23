@@ -9,6 +9,7 @@ import argparse
 import ast
 import builtins
 import copy
+import importlib.util
 import inspect
 import keyword
 import re
@@ -69,6 +70,9 @@ class ExtractObjectFromArgumentsCodes:
     NAME_ALREADY_USED = "name-already-used"
     DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
 
+
+PYTHON_HAS_DATACLASSES = importlib.util.find_spec("dataclasses") is not None
+"""Python 3.6 has them only when the package `dataclasses` is installed."""
 
 _OPAQUE_STRING_NODES = tuple(
     getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name)
@@ -786,6 +790,7 @@ class _Grouping:
                 o.source_name == "dataclass"
                 for o in self.bindings.occurrences_in_file(self.file.path)
             ):
+                self._check_python_has_dataclasses()
                 return False
             for statement in self.file.tree.body[
                 : self.file.tree.body.index(self.statement_to_precede)
@@ -802,6 +807,13 @@ class _Grouping:
             ExtractObjectFromArgumentsCodes.NAME_ALREADY_USED,
             "`dataclass` or `dataclasses` means something else here.",
         )
+
+    def _check_python_has_dataclasses(self) -> None:
+        if not PYTHON_HAS_DATACLASSES:
+            raise self.refuse(
+                ExtractObjectFromArgumentsCodes.PARAMETERS_NOT_GROUPABLE,
+                "The new type is a dataclass, which this Python does not have: dataclasses are new in Python 3.7.",
+            )
 
     def _class_text(self) -> str:
         lines = ["@dataclass(frozen=True)", f"class {self.type_name}:"]
@@ -1001,7 +1013,7 @@ class _Grouping:
                 isinstance(node, ast.ImportFrom)
                 and (position(node), node.end_col_offset) in extended
             ):
-                node.names.append(ast.alias(self.type_name))
+                node.names.append(ast.alias(self.type_name, None))
         if file is not self.file:
             return Rewrite().visit(expected)
         index = self.file.tree.body.index(self.statement_to_precede)

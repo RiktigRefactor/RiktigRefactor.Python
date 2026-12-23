@@ -13,8 +13,8 @@ import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from riktigrefactor.python_3_7_syntax_trees import (
-    IS_PYTHON_3_7,
+from riktigrefactor.syntax_trees_before_python_3_8 import (
+    IS_BEFORE_PYTHON_3_8,
     as_in_python_3_8,
 )
 from riktigrefactor.text_positions import TextPositions
@@ -60,7 +60,7 @@ def _correct_fields(
     for node, field in zip(nodes, fields):
         text = f"({source.text[field.start : field.end]})"
         parsed = ast.parse(text, mode="eval")
-        if IS_PYTHON_3_7:
+        if IS_BEFORE_PYTHON_3_8:
             parsed = as_in_python_3_8(parsed, text, "eval")
         expression = parsed.body
         if ast.dump(expression) != ast.dump(node.value):

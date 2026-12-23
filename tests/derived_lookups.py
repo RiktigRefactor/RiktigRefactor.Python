@@ -486,7 +486,7 @@ class Flow:
 def _exists(path: str) -> bool:
     try:
         return importlib.util.find_spec(path) is not None
-    except (ImportError, ValueError):
+    except (AttributeError, ImportError, ValueError):  # AttributeError before 3.7
         return False
 
 

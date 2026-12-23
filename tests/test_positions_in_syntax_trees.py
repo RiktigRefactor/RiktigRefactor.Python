@@ -12,8 +12,8 @@ from riktigrefactor import syntax_trees
 from riktigrefactor.f_string_positions import correct_positions
 from riktigrefactor.import_positions import add_positions_of_imported_names
 from riktigrefactor.protocol import RefusalError
-from riktigrefactor.python_3_7_syntax_trees import (
-    IS_PYTHON_3_7,
+from riktigrefactor.syntax_trees_before_python_3_8 import (
+    IS_BEFORE_PYTHON_3_8,
     as_in_python_3_8,
 )
 from riktigrefactor.text_positions import TextPositions
@@ -93,7 +93,7 @@ lambda: (one, *two), lambda three, *four, five=6, **seven: {8, 9}
 def parse(text: str) -> ast.AST:
     """As Python gives it, except what Python 3.8 has and 3.7 has not."""
     tree = ast.parse(text)
-    return as_in_python_3_8(tree, text, "exec") if IS_PYTHON_3_7 else tree
+    return as_in_python_3_8(tree, text, "exec") if IS_BEFORE_PYTHON_3_8 else tree
 
 
 def text_of(node: ast.AST, source: TextPositions) -> str:

@@ -9,5 +9,6 @@
   "spec": [
     "Python §8.7 Function definitions",
     "Python §7.11 The import statement"
-  ]
+  ],
+  "minimumPythonVersion": "3.7"
 }

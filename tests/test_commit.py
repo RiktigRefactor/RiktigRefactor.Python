@@ -11,7 +11,7 @@ import pytest
 import test_cases
 from inline_approval import verify_inline
 
-from riktigrefactor import cli
+from riktigrefactor import cli, extract_object_from_arguments
 from riktigrefactor.commit_message import commit_message
 from riktigrefactor.protocol import Success
 from riktigrefactor.refactorings import REFACTORINGS
@@ -209,7 +209,7 @@ def subject_of_first_case(refactoring_name: str, tmp_path: Path) -> str:
     return commit_message(refactoring_name, request, workspace, result).subject
 
 
-def test_every_refactoring_has_a_subject(tmp_path):
+def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     """
     . r rename `Game.p1points` -> `Game.player1_points`
     . r move `run._double` to module level
@@ -235,6 +235,7 @@ def test_every_refactoring_has_a_subject(tmp_path):
     . r make static `Order.total`
     . r move `Order.LIMIT` -> `pricing.Pricing.LIMIT`
     """
+    monkeypatch.setattr(extract_object_from_arguments, "PYTHON_HAS_DATACLASSES", True)
     subjects = [
         subject_of_first_case(refactoring.name, tmp_path / refactoring.name)
         for refactoring in REFACTORINGS

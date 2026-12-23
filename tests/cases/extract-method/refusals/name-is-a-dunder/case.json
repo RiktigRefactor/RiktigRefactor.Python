@@ -6,5 +6,6 @@
   "naiveShouldFail": true,
   "spec": [
     "Python §3.3.2.1 Customizing module attribute access"
-  ]
+  ],
+  "minimumPythonVersion": "3.7"
 }

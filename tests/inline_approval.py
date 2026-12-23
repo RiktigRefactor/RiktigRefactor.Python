@@ -4,7 +4,8 @@ import inspect
 import sys
 import textwrap
 
-from approvaltests import Options, verify
+if sys.version_info >= (3, 8):
+    from approvaltests import Options, verify
 
 
 def verify_inline(received: str) -> None:
