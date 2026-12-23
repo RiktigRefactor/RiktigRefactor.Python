@@ -70,6 +70,7 @@ def shipping(weight, zones):
 - Statements with a `return` of the function pass no variable back, because the function ends with them; the call is `return _extracted1(...)`.
   A path that falls off the end returns `None`, from the new function as from the original.
   In an async generator, which cannot return a value, the call is a statement of its own, and the last one.
+  They may return a function or class that they define, as a decorator returns its wrapper; only its `__qualname__` changes (see [limitations](limitations.md#extract-non-capturing-lambda--iife)).
 - An import in the statements whose name is used afterwards (at module level, always) returns the name like a variable; the post-edit check is told that this name is no longer an import alias.
   `import a.b` binds `a`, and that is the name returned.
 - Statement lines are indented one more level, except lines inside a multi-line string.
@@ -155,7 +156,7 @@ The codes are in [refusal-codes.md](../refusal-codes.md). The selection is refus
 - a loop or comprehension around the selection repeats it, and a function, generator expression, or method created in it uses a variable that it assigns: every iteration shares that variable, and each call of the generated function would have its own.
   Only a listed argument of a builtin that uses it up at once and then drops it is fine: a generator expression as the first positional argument of `sum`, `any`, `all`, `sorted`, `list`, `tuple`, `set`, `frozenset`, `dict`, or `next`, or as the only one of `min` or `max`, and the `key` function of `min`, `max`, or `sorted`; any other argument, such as `dict(key=lambda: v)`, counts as kept;
 - an `except ... as name` clause in the statements unbinds a variable that would be returned;
-- statements define a function or class that the rest of the function uses (at module level, any), or that they return other than by calling it, or are at module level and contain an annotated assignment (`x: int = 1` records `__annotations__`), or a `from __future__` import, or only their annotation `x: int` makes `x` a local variable, or only they bind a variable that the rest of the function uses and that the call would not assign;
+- statements define a function or class that the rest of the function uses (at module level, any), or are at module level and contain an annotated assignment (`x: int = 1` records `__annotations__`), or a `from __future__` import, or only their annotation `x: int` makes `x` a local variable, or only they bind a variable that the rest of the function uses and that the call would not assign;
 - statements at module level contain a lazy import, or assign a variable that one binds, or contain or use any import where a file names `__lazy_modules__` or `sys.set_lazy_imports`: only an import at module level is lazy;
 - statements at module level assign a variable that code could read or assign while they run, also through `__main__`, or through an import of the module by a shorter name (`module-may-have-another-name`);
 - statements at module level assign a name that the import system uses: any dunder name, such as `__path__`, and the name of a submodule of the package;

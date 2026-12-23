@@ -2111,8 +2111,6 @@ class Extraction:
             must_assign = frozenset(self.writes) if end_state is None else end_state
             self.check_bare_annotations()
             self.check_reads_are_reachable(exposed)
-            if self.returns_from_the_function:
-                self.check_no_definition_is_returned()
             for symbol in self.writes:
                 if self.returns_from_the_function:
                     self.check_no_closure_observes(symbol)
@@ -2159,37 +2157,6 @@ class Extraction:
         else:
             plan.returned.sort(key=lambda s: self.first_seen.get(s, 0))
         return plan
-
-    def check_no_definition_is_returned(self) -> None:
-        """A `return` that only calls what the selection defines does not give it away."""
-        definitions = {
-            o.symbol
-            for o in self.index.within(self.start, self.end)
-            if o.role is OccurrenceRole.DEFINITION and o.symbol.scope == self.scope.path
-        }
-        returns = [
-            node
-            for statement in self.selection.statements
-            for node in _nodes_that_run_in_the_same_function(statement)
-            if isinstance(node, ast.Return)
-        ]
-        names = [
-            node
-            for statement in returns
-            for node in ast.walk(statement)
-            if isinstance(node, ast.Name)
-        ]
-        for name in names:
-            parent = self.parents[id(name)]
-            if isinstance(parent, ast.Call) and parent.func is name:
-                continue
-            if any(
-                o.symbol in definitions for o in self.module.occurrences_of_node(name)
-            ):
-                raise self.refuse(
-                    Codes.DECLARATION_ESCAPES,
-                    f"{name.id} is defined in the selection and returned; its qualified name would change.",
-                )
 
     def check_reads_are_reachable(self, exposed: set[Symbol]) -> None:
         """A variable that only code after a `return` or `raise` reads is not passed, so that code would mean another one."""

@@ -1,4 +1,5 @@
 def make():
+    callers.append(lambda: step())
     # [
     def step():
         return 1
@@ -7,5 +8,6 @@ def make():
     # ]
 
 
-assert make().__qualname__ == "make.<locals>.step"
+callers = []
 assert make()() == 1
+assert callers[0]() == 1

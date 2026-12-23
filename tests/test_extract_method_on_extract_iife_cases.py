@@ -36,6 +36,7 @@ REFUSED_ALTHOUGH_EXTRACT_IIFE_ACCEPTS = {
     "expression/private-name-mangling": PRIVATE_NAME,
     "statements/module-level-statements": NO_FUNCTION,
     "statements/module-variable-stays-a-module-attribute": NO_FUNCTION,
+    "statements/return-of-a-class-with-private-names-in-a-method": PRIVATE_NAME,
 }
 ACCEPTED_ALTHOUGH_EXTRACT_IIFE_REFUSES = {
     # a function of the module is outside the scope of the type parameters, which the selection does not use

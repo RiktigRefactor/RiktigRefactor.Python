@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §8.8 Class definitions"
+  ],
+  "notes": "Pickle cannot find a class whose qualified name holds `<locals>`, before or after."
+}

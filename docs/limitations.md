@@ -137,7 +137,9 @@ Files under other hidden directories, hidden files, and files under directories 
 ## Extract Non-capturing Lambda / IIFE
 
 - Statements become a nested `def`, so their `__qualname__` gains `<locals>` parts (and so does that of a lambda or function defined inside an extracted expression), which shows in `repr` and in `pickle` by name.
-  A function or class that is defined in the statements and used after them, or that a `return` in them gives away (other than by calling it), is refused for the same reason; a lambda is not.
+  A function or class that is defined in the statements and used after them is refused for the same reason; a lambda is not.
+  One that a `return` in the statements gives away is accepted, as in a decorator that ends with `return wrapper`: its `__qualname__` changes from `decorate.<locals>.wrapper` to `decorate.<locals>._extracted1.<locals>.wrapper`, and `functools.wraps` replaces it in both.
+  `pickle` cannot find a name that holds `<locals>`, before or after.
 - Extracting statements adds one local name, `_extractedN`, to the function (a global at module level).
   Code that lists names, such as `locals()`, `vars()`, `dir()`, `eval`, and `exec`, could see it, so the tool refuses where the function uses them.
   Traceback frames also show the new function.

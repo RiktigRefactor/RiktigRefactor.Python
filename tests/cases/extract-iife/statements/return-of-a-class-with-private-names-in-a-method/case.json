@@ -1,0 +1,8 @@
+{
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §8.8 Class definitions",
+    "Python §6.2.2 Identifiers (Names)"
+  ],
+  "notes": "The generated function stays in the class `Registry`, so both classes mangle their names as before."
+}

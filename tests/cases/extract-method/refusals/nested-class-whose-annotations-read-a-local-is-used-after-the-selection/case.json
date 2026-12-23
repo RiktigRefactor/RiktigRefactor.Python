@@ -8,5 +8,6 @@
     "Python §8.8 Class definitions",
     "Python §4.2.2 Resolution of names"
   ],
-  "minimumPythonVersion": "3.6"
+  "minimumPythonVersion": "3.6",
+  "notes": "The qualified name, `make_point.<locals>.Point`, would change. It is printed, not asserted, because selecting the `return` too is accepted with that change (docs/limitations.md)."
 }
