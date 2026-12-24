@@ -2,7 +2,6 @@
 
 ## Open decisions
 
-- Whether to keep assuming that a name computed at run time does not reach a module global through a module object (see [limitations](docs/limitations.md#module-objects-from-strings)).
 - Decide whether to refuse names that frameworks other than unittest and pytest look up in a module, which the eleventh adversarial pass found accepted: `setup`, `teardown`, `setUp`, `tearDown`, `setup_package`, `additional_tests`, `load_ipython_extension`, `unload_ipython_extension`, `includeme`, `upgrade`, `downgrade`, `register`, `unregister`, `plugin_loaded`, `classFactory`, `build_wheel`, `get_requires_for_build_wheel`, `load_configuration`, `plugin`, `application`, and `create_app` (see [references outside the program](docs/limitations.md#references-outside-the-program)).
 
 ## Remaining work
@@ -45,7 +44,7 @@
   Where only one file can have the name, and it is not the name of an installed module, the import could be followed and changed.
 - Replace Duplicate Function keeps only a function of the same file (`keep` in another file is refused).
 - `visible-outside-workspace` does not follow a star import that makes a private module's name public.
-- Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship a self-contained binary or a zipapp with an embedded interpreter.
+- Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship an executable with an embedded interpreter, which asks the project's own Python for what depends on its version, and refuses where that matters and it finds none.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
   The first adversarial pass, by Claude Sonnet, found three gaps, now closed; repeat it until it finds nothing.
