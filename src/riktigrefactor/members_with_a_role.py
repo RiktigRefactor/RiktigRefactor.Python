@@ -21,6 +21,7 @@ from riktigrefactor.names_of_test_frameworks import (
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
 from riktigrefactor.protocol import Location, RefusalCodes, RefusalError
 from riktigrefactor.semantics import Symbol, is_dunder_name
+from riktigrefactor.star_imports import globals_given_by_star_imports
 from riktigrefactor.workspace import SourceFile
 
 
@@ -46,7 +47,7 @@ def role_of_global(
     """What a function, class, or other global of the file with this name does, or would do, because of its name."""
     if is_dunder_name(name):
         return Role("Python may look up a dunder name")
-    why = role_of_a_module_global(name, context.workspace)
+    why = role_of_a_module_global(name, context.workspace, file)
     if why is not None:
         return Role(why)
     return _role_in_a_build_file(context, file, name)
@@ -56,12 +57,15 @@ def check_function_has_no_role(
     context: AnalyzedWorkspace, function: Symbol, location: Location
 ) -> None:
     """Refuses a global that has a role where it is defined, or in a module that imports it."""
+    names = {
+        occurrence.symbol
+        for occurrence in context.bindings.occurrences_with_origin(function)
+        if occurrence.symbol.is_module_global
+    }
+    for name in list(names):
+        names.update(globals_given_by_star_imports(context.bindings, name))
     for symbol in sorted(
-        {
-            occurrence.symbol
-            for occurrence in context.bindings.occurrences_with_origin(function)
-            if occurrence.symbol.is_module_global
-        },
+        names,
         key=lambda symbol: (symbol.module, symbol.name),
     ):
         file = context.bindings.modules[symbol.module].file

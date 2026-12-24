@@ -31,7 +31,7 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - Files that are not Python source in the workspace: templates, data files of the application, notebooks, stubs, compiled modules, saved data such as pickles, and code that imports the workspace.
   An application that reads a module or attribute name from its own data files (any `.json`, `.yaml`, `.toml`, `.ini`, `.txt`, `.csv`, or README that is not one of the files below) looks the name up at run time, like `getattr` with a computed name, and the tool does not see it.
   The files that Python, its standard library, and the packaging standards resolve names from are read as text:
-  - the `[project.scripts]`, `[project.gui-scripts]`, and `[project.entry-points]` tables of `pyproject.toml`;
+  - the `[project.scripts]`, `[project.gui-scripts]`, and `[project.entry-points]` tables of `pyproject.toml`, those of Poetry (`[tool.poetry.scripts]` and `[tool.poetry.plugins]`), and `[options.entry_points]` of `setup.cfg`;
   - `entry_points.txt` anywhere in the workspace, also in `*.egg-info` and `*.dist-info`;
   - every `.ini`, `.cfg`, and `.conf` file that `logging.config.fileConfig` could read (one that parses with `configparser` and has a `loggers`, `handlers`, or `formatters` section), and every `.json`, `.yaml`, `.yml`, and `.toml` file that has the words `version` and one of `handlers`, `formatters`, `filters`, `loggers`, or `root`, as `logging.config.dictConfig` needs.
   Directories that start with a dot, such as `.github`, are not read.
@@ -62,8 +62,10 @@ Make Method Static still refuses a call with a comment or line break between `se
 
 References from outside the program are not checked or changed, such as developer scripts in any language (shell, PowerShell, batch, makefiles, Dockerfiles), CI workflows, the configuration of tools that are not part of Python or its packaging standards (such as pytest, tox, Ruff, and setuptools; the names that pytest finds tests and fixtures by are [refused](rename.md#what-is-refused) instead), team documentation such as a wiki, and local scripts that are not checked in.
 
-Names that a framework outside the workspace looks up in a module by convention are not refused, besides those of unittest and pytest: Sphinx calls `setup` of `conf.py`, Django reads `handler404` of a URL configuration and the uppercase names of a settings module, gunicorn calls hooks such as `post_fork` of its configuration file, a WSGI server reads `application`, doit runs `task_*` functions of `dodo.py`, IPython calls `load_ipython_extension` and `unload_ipython_extension`, and `flask run` calls `create_app`.
-A new function or constant with such a name, or a renamed one, can change what the framework does.
+Names that a framework looks up in a module by convention are refused, as the names of unittest and pytest are, but only those of the frameworks in [names_of_frameworks.py](../src/riktigrefactor/names_of_frameworks.py).
+A name that only its framework uses, such as `includeme` (Pyramid) or `load_ipython_extension`, counts in every file.
+A name that ordinary code uses too, such as `setup`, `upgrade`, `app` or `plugin`, counts only in a file with a name that the framework looks for, such as `conf.py`, `urls.py` or `wsgi.py`, or in one that mentions the framework.
+The uppercase names of a Django settings module, a module that a framework loads and that does not mention it, and names of other frameworks are not refused, and changing one can change what the framework does.
 
 ## Files that are not read
 

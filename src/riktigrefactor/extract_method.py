@@ -291,7 +291,7 @@ class _MethodExtraction(Extraction):
                 "it is, or may be, the name of a submodule, whose import binds the same name"
             )
         self.check_no_star_import_involves_the_name()
-        role = role_of_a_module_global(name, self.workspace)
+        role = role_of_a_module_global(name, self.workspace, file)
         if role is not None:
             raise has_a_role(role)
         build_file = build_file_mentioning(
