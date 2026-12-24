@@ -56,8 +56,7 @@ A star import that makes a private module's name public is not followed.
 
 References from outside the program are not checked or changed, such as developer scripts in any language (shell, PowerShell, batch, makefiles, Dockerfiles), CI workflows, the configuration of tools that are not part of Python or its packaging standards (such as pytest, tox, Ruff, and setuptools; the names that pytest finds tests and fixtures by are [refused](rename.md#what-is-refused) instead), team documentation such as a wiki, and local scripts that are not checked in.
 
-Names that a framework looks up in a module by convention are refused, as the names of unittest and pytest are, but only those of the frameworks in [names_of_frameworks.py](../src/riktigrefactor/names_of_frameworks.py), such as `upgrade` (Alembic), `includeme` (Pyramid), `setup` (Sphinx and others), and `application` (WSGI servers).
-Names that depend on the file, such as the uppercase names of a Django settings module and `task_*` functions of `dodo.py`, and names of other frameworks, are not refused.
+Names that a framework outside the workspace looks up in a module by convention are not refused, besides those of unittest and pytest: Sphinx calls `setup` of `conf.py`, Django reads `handler404` of a URL configuration and the uppercase names of a settings module, gunicorn calls hooks such as `post_fork` of its configuration file, a WSGI server reads `application`, doit runs `task_*` functions of `dodo.py`, IPython calls `load_ipython_extension` and `unload_ipython_extension`, and `flask run` calls `create_app`.
 A new function or constant with such a name, or a renamed one, can change what the framework does.
 
 ## Files that are not read

@@ -3,6 +3,7 @@
 ## Open decisions
 
 - Whether to keep assuming that a name computed at run time does not reach a module global through a module object (see [limitations](docs/limitations.md#module-objects-from-strings)).
+- Decide whether to refuse names that frameworks other than unittest and pytest look up in a module, which the eleventh adversarial pass found accepted: `setup`, `teardown`, `setUp`, `tearDown`, `setup_package`, `additional_tests`, `load_ipython_extension`, `unload_ipython_extension`, `includeme`, `upgrade`, `downgrade`, `register`, `unregister`, `plugin_loaded`, `classFactory`, `build_wheel`, `get_requires_for_build_wheel`, `load_configuration`, `plugin`, `application`, and `create_app` (see [references outside the program](docs/limitations.md#references-outside-the-program)).
 
 ## Remaining work
 

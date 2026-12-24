@@ -29,7 +29,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `extract_iife_allow_list.py`, `rename_allow_list.py`, `move_static_member_allow_list.py`: the syntax each refactoring accepts, with reasons; everything else is refused.
   A new Python version's syntax goes here only after a reason is found.
 - `docs/hazards.md` answers every hazard of the specification for the refactorings that are not experimental, except Extract Method, which answers them in its own table in `docs/extract-method.md`.
-- `dynamic_access.py`: finding code that may use a name by its spelling; `names_in_strings.py`: paths and code in strings, and scripts without a suffix; `names_of_test_frameworks.py`: names that unittest and pytest look up; `names_of_frameworks.py`: those of other frameworks.
+- `dynamic_access.py`: finding code that may use a name by its spelling; `names_in_strings.py`: paths and code in strings, and scripts without a suffix; `names_of_test_frameworks.py`: names that unittest and pytest look up.
 - `visible_outside.py`: the warning `visible-outside-workspace`; every refactoring that renames, removes, moves, or re-signs a declaration reports it.
 - `members_with_a_role.py`: the one place that decides whether something uses a global or a method because of its name.
   Every refactoring that adds, deletes, moves, or re-signs one asks it, or refuses such names in its own check.
