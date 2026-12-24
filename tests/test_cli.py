@@ -512,11 +512,26 @@ def test_batch_json_prints_the_batch_result(tmp_path, capsys):
     }
     """
     arguments = write_batch(tmp_path, (7, "c"), (10, "c"))
-    assert cli.main([*arguments, "--best-effort", "--json"]) == cli.EXIT_REFUSED
+    flags = ["--best-effort", "--json", "--commit-message"]
+    assert cli.main([*arguments, *flags]) == cli.EXIT_REFUSED
     printed = json.loads(capsys.readouterr().out)
     printed.pop("workspaceRoot", None)
     text = json.dumps(printed, indent=2).replace(VERSION, "VERSION")
     verify_inline(with_the_error_wording_of_the_latest_python(text))
+
+
+def test_batch_has_no_commit_in_the_json_result_unless_asked(tmp_path, capsys):
+    arguments = write_batch(tmp_path, (7, "c"))
+    assert cli.main([*arguments, "--json"]) == cli.EXIT_SUCCESS
+    assert "commit" not in json.loads(capsys.readouterr().out)
+
+
+def test_batch_prints_the_commit_message_after_the_diff(tmp_path, capsys):
+    arguments = write_batch(tmp_path, (7, "c"))
+    assert cli.main([*arguments, "--commit-message"]) == cli.EXIT_SUCCESS
+    printed = capsys.readouterr().out
+    assert printed.index("+++ ") < printed.index(". r Rename `f.a` -> `f.c`\n")
+    assert 'Refactor: rename python app.py:1:7 {"newName":"c"}\n' in printed
 
 
 def test_batch_with_a_bad_line_or_missing_file_is_an_error(tmp_path, capsys):

@@ -26,6 +26,7 @@ from riktigrefactor.explanations import UnknownCodeError, explain, text_of_expla
 from riktigrefactor.install_instructions import install_instructions_from
 from riktigrefactor.mcp_server import serve_standard_streams
 from riktigrefactor.protocol import (
+    ALLOW_CALLER_INFO_CHANGES_OPTION,
     Location,
     Reason,
     RefactoringWarning,
@@ -51,6 +52,8 @@ from riktigrefactor.workspace import Workspace
 EXIT_SUCCESS = 0
 EXIT_REFUSED = 1
 EXIT_ERROR = 2
+EXIT_COMMIT_FAILED = 3
+"""`--commit` applied the changes, but git made no commit."""
 
 _STACK_SIZE = 128 * 1024 * 1024
 _RECURSION_LIMIT = 100_000
@@ -164,6 +167,11 @@ def build_argument_parser() -> argparse.ArgumentParser:
         "--json",
         action="store_true",
         help="print the batch result as JSON instead of a diff",
+    )
+    batch_command.add_argument(
+        "--commit-message",
+        action="store_true",
+        help="print the generated commit message (it is in the JSON result as `commit`)",
     )
     batch_command.add_argument(
         "--commit",
@@ -294,7 +302,12 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     request = refactoring.request_from_arguments(location, arguments)
     result = refactoring.run(request, workspace)
     if isinstance(result, Success) and (arguments.commit_message or arguments.commit):
-        message = commit_message(refactoring.name, request, workspace, result)
+        given_options = request.to_json("")["options"]
+        if getattr(arguments, "allow_caller_info_changes", False):
+            given_options[ALLOW_CALLER_INFO_CHANGES_OPTION] = True
+        message = commit_message(
+            refactoring.name, request, workspace, result, given_options
+        )
         result = replace(result, commit=message)
     return original, workspace, result
 
@@ -351,6 +364,8 @@ def _main_batch(arguments: argparse.Namespace) -> int:
             best_effort=arguments.best_effort,
             allow_experimental=arguments.experimental,
         )
+        if not arguments.commit_message:
+            result = replace(result, commit=None)
     except RefusalError as error:
         _report_error_with_a_code(error, arguments)
         return EXIT_ERROR
@@ -378,6 +393,8 @@ def _main_batch(arguments: argparse.Namespace) -> int:
         sys.stdout.write(unified_diff(original_texts, new_texts))
         for warning in result.warnings:
             print(f"warning [{warning.code}]: {warning.message}", file=sys.stderr)
+    if not arguments.json and result.commit is not None:
+        print(result.commit.text, end="")
     if result.status == BatchStatus.SUCCESS:
         return EXIT_SUCCESS
     return EXIT_REFUSED
@@ -542,7 +559,7 @@ def _main(arguments: argparse.Namespace) -> int:
             except git_commit.CommitFailedError as error:
                 warning = RefactoringWarning("commit-failed", str(error))
                 result = replace(result, warnings=(*result.warnings, warning))
-                exit_code = EXIT_ERROR
+                exit_code = EXIT_COMMIT_FAILED
         if not arguments.json:
             print(f"applied changes to {len(new_texts)} file(s)")
     elif not arguments.json:

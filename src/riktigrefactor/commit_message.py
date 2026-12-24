@@ -9,7 +9,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from riktigrefactor.protocol import (
+    ADDITIONAL_OCCURRENCES_OPTION,
     EXPERIMENTAL_OPTION,
+    KEEP_OPTION,
     Location,
     RefusalError,
     RenameRequest,
@@ -49,10 +51,15 @@ class CommitMessage:
 
 
 def commit_message(
-    refactoring: str, request: Any, workspace: Workspace, result: Success
+    refactoring: str,
+    request: Any,
+    workspace: Workspace,
+    result: Success,
+    given_options: dict[str, Any] | None = None,
 ) -> CommitMessage:
+    """`given_options` are the protocol `options` as the request gave them, for the trailer."""
     options = allow_options_relied_on(refactoring, request, workspace, result)
-    applied = [AppliedAction(refactoring, request, options)]
+    applied = [AppliedAction(refactoring, request, options, given_options)]
     return batch_commit_message(applied, workspace, result.edits)
 
 
@@ -62,6 +69,8 @@ class AppliedAction:
     request: Any
     """With locations in the original files."""
     allow_options_relied_on: tuple[str, ...]
+    given_options: dict[str, Any] | None = None
+    """None when the request was not given as JSON options."""
 
 
 def batch_commit_message(
@@ -85,9 +94,7 @@ def batch_commit_message(
         subject = _SUBJECTS[action.refactoring](_Names(workspace, action.request))
     else:
         subject = f"{len(applied)} refactorings: {', '.join(titles)}"
-    trailer_lines = [
-        _trailer_line(action.refactoring, action.request) for action in applied
-    ]
+    trailer_lines = [_trailer_line(action, workspace) for action in applied]
     return CommitMessage(
         prefix + subject,
         body,
@@ -165,17 +172,43 @@ def _location_of(request: Any) -> tuple[Any, Any]:
     return request.start, request.end
 
 
-def _trailer_line(refactoring: str, request: Any) -> str:
+def _trailer_line(action: AppliedAction, workspace: Workspace) -> str:
+    request = action.request
     start, end = _location_of(request)
-    where = f"{request.file}:{start.line}:{start.column}"
+    where = f"{workspace.relative_path(request.file)}:{start.line}:{start.column}"
     if end != start:
         where += f"-{end.line}:{end.column}"
-    options = request.to_json("")["options"]
+    options = action.given_options
+    if options is None:
+        options = request.to_json("")["options"]
+    options = _with_relative_files(options, workspace)
     options.pop(EXPERIMENTAL_OPTION, None)  # it says nothing about the change
     details = ""
     if options:
-        details = " " + json.dumps(options, sort_keys=True, separators=(",", ":"))
-    return f"Refactor: {refactoring} python {where}{details}"
+        details = " " + json.dumps(
+            options, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        )
+    return f"Refactor: {action.refactoring} python {where}{details}"
+
+
+def _with_relative_files(
+    options: dict[str, Any], workspace: Workspace
+) -> dict[str, Any]:
+    """A copy of the options where the `file` of each location is relative to the workspace root."""
+
+    def relative(location: dict[str, Any]) -> dict[str, Any]:
+        if "file" not in location:
+            return location
+        return {**location, "file": workspace.relative_path(location["file"])}
+
+    result = dict(options)
+    if KEEP_OPTION in result:
+        result[KEEP_OPTION] = relative(result[KEEP_OPTION])
+    if ADDITIONAL_OCCURRENCES_OPTION in result:
+        result[ADDITIONAL_OCCURRENCES_OPTION] = [
+            relative(location) for location in result[ADDITIONAL_OCCURRENCES_OPTION]
+        ]
+    return result
 
 
 class _Names:
@@ -267,11 +300,10 @@ class _Names:
         request = with_further_locations_found(self.request, self.workspace)
         if request.keep is None:
             return request.keep_name
-        offset = self.workspace.file(request.keep.file).offset_of_position(
-            request.keep.start
-        )
+        file = self.workspace.file(request.keep.file)
+        offset = file.offset_of_position(request.keep.start)
         bindings = analyze_workspace(self.workspace)
-        return bindings.occurrences_at_cursor(request.keep.file, offset)[0].source_name
+        return bindings.occurrences_at_cursor(file.path, offset)[0].source_name
 
     def qualified_in(self, qualifier: str, name: str) -> str:
         return f"{qualifier}.{name}" if qualifier else name

@@ -35,10 +35,11 @@ The markers are removed from the file when the changes are previewed or applied.
   It also refuses with `uncommitted-changes` when another file that it reads, such as a Python file or `pyproject.toml`, has uncommitted changes, is not tracked, or is deleted: it checked the change with the files on disk, but the commit has the last committed ones.
   Files that git ignores, and files that it does not read, such as most text files, may have any state.
   It never amends, pushes, or skips hooks.
-  When the commit fails, for example because a hook rejects it, the changes stay applied: the result is a success with the warning `commit-failed`, which holds git's output, and the exit code is 2.
+  When the commit fails, for example because a hook rejects it, the changes stay applied: the result is a success with the warning `commit-failed`, which holds git's output, and the exit code is 3, which nothing else uses.
   `batch` refuses `--commit` with `commit-unsupported-for-batch`.
 
-The exit code is 0 on success, 1 when the refactoring is refused, and 2 on an error such as an unknown file, a file that does not parse, a file that cannot be written, a commit that failed after `--commit` applied the changes, or a failure of the tool itself.
+The exit code is 0 on success, 1 when the refactoring is refused, and 2 on an error such as an unknown file, a file that does not parse, a file that cannot be written, or a failure of the tool itself.
+It is 3 only when `--commit` applied the changes but git made no commit.
 A mistake in the request, such as a file that is not in the workspace, a position outside its file, or an option that the refactoring does not take, has no refusal code: the command says on stderr what to correct, also with `--json`.
 With `--json`, an error that has a [refusal code](../refusal-codes.md), such as `file-not-parseable` or `ambiguous-module-name`, is printed as a refused result with that code, and the exit code is still 2; this holds for `batch` too.
 `--apply` writes all the files or none: it checks every file before it writes any, and if a write fails, it puts back what it wrote and removes what it created.
@@ -151,7 +152,8 @@ Blank lines are skipped, and selection markers are not used.
 - By default the batch is atomic (`--atomic`): if any action is refused or conflicts with another, nothing is applied.
 - `--best-effort` applies the actions that succeed without conflict, and reports the rest.
 - `--apply` and `--json` work as for the other commands.
-- `--commit` is refused, but the JSON result has a commit message.
+- `--commit-message` also prints one commit message for all the edits, or with `--json` puts it in the result as `commit`.
+- `--commit` is refused.
 
 When two actions conflict, the later one in the actions file is usually refused, with the code `batch-edits-overlap` or `batch-semantic-conflict`, and names the lines it conflicts with.
 Renames are checked together, so a swap (`a→b` with `b→a`) or a rotation is accepted, and `a→c` with `b→c` in one scope is refused.
@@ -160,7 +162,7 @@ Because of that order, when two of them conflict only in meaning, the later one 
 
 The JSON result has an overall `status` (`success`, `partial` when `--best-effort` applies only some actions, or `refused` when nothing is applied), the `edits` to apply, relative to the original files, and `results`: one result per action, in order.
 Each result has the action's `line` in the file, its `refactoring`, and the protocol result: its own share of the edits, or its `reasons`, plus `conflictsWith` (the lines of the actions it conflicts with) for a conflict.
-Unless nothing is applied, `commit` is one commit message for all the edits, with a `Refactor:` trailer for each applied action.
+With `--commit-message`, unless nothing is applied, `commit` is one commit message for all the edits, with a `Refactor:` trailer for each applied action.
 In an atomic batch that is refused, the actions that would succeed still show their edits, but the overall `edits` are empty.
 
 The exit code is 0 when every action succeeds, 1 when any action is refused (even when `--best-effort` applied the others), and 2 when a line is not a request, the workspace cannot be loaded, a file cannot be written, or the tool itself fails.

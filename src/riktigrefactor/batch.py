@@ -96,6 +96,8 @@ class BatchAction:
     """Why the action's location cannot be found from its `selectionPattern` alone."""
     opts_in: bool = False
     """Whether the options have `experimental`, also when there is no request to hold it."""
+    options: dict[str, Any] | None = None
+    """The options as the request gave them."""
 
 
 @dataclass(frozen=True)
@@ -235,7 +237,7 @@ def action_from_json(
             check_locations_are_in_the_workspace(request, workspace)
     except (ValueError, RequestMistakeError) as error:
         raise fail(str(error)) from error
-    return BatchAction(line, refactoring, request, opts_in=opts_in)
+    return BatchAction(line, refactoring, request, opts_in=opts_in, options=options)
 
 
 def _options_taken_by(refactoring: str) -> set[str]:
@@ -911,6 +913,7 @@ class _Batch:
                         action.refactoring,
                         action.request,
                         self.allow_options_relied_on_by(index),
+                        action.options,
                     )
                     for index, action in enumerate(self.actions)
                     if index not in self.refusals

@@ -127,7 +127,13 @@ def commit_files(
         ("add", "--", *paths),
         ("commit", "--file=-", "--", *paths),
     ):
-        done = _git(repository_root, *command, standard_input=message)
+        # A hook may print anything, and it must not turn a failed commit into another error.
+        done = _git(
+            repository_root,
+            *command,
+            standard_input=message,
+            undecodable_output="replace",
+        )
         if done.returncode != 0:
             raise CommitFailedError(f"{done.stdout}{done.stderr}".strip())
 
@@ -152,7 +158,10 @@ def _paths_in(
 
 
 def _git(
-    directory: Path, *arguments: str, standard_input: str | None = None
+    directory: Path,
+    *arguments: str,
+    standard_input: str | None = None,
+    undecodable_output: str = "strict",
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", *arguments],  # noqa: S607
@@ -161,6 +170,7 @@ def _git(
         capture_output=True,
         text=True,
         encoding="utf-8",
+        errors=undecodable_output,
         check=False,
         env={**os.environ, "GIT_LITERAL_PATHSPECS": "1"},
     )

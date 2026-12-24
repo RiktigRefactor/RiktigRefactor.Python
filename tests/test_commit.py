@@ -12,6 +12,7 @@ import test_cases
 from inline_approval import verify_inline
 
 from riktigrefactor import cli, extract_object_from_arguments
+from riktigrefactor.batch import parse_actions, run_batch
 from riktigrefactor.commit_message import commit_message, title_of
 from riktigrefactor.protocol import Success
 from riktigrefactor.refactorings import REFACTORINGS
@@ -304,16 +305,45 @@ def test_commit_is_refused_with_batch(repository, capsys):
     assert "refused [commit-unsupported-for-batch]" in capsys.readouterr().err
 
 
-def test_a_failing_hook_leaves_the_edits_applied_and_warns(repository, capsys):
+def add_failing_pre_commit_hook(repository: Path, script: str) -> None:
     hook = repository / ".git" / "hooks" / "pre-commit"
     hook.parent.mkdir(exist_ok=True)
-    hook.write_text("#!/bin/sh\necho hook says no >&2\nexit 1\n", encoding="utf-8")
+    hook.write_bytes(f"#!/bin/sh\n{script} >&2\nexit 1\n".encode())
     hook.chmod(0o755)
+
+
+def test_hook_output_that_is_not_utf_8_is_still_a_failed_commit(repository, capsys):
+    add_failing_pre_commit_hook(repository, r"printf 'caf\351'")
 
     code = rename_count_to_n(repository, "--commit", "--json")
 
     result = json.loads(capsys.readouterr().out)
-    assert code == cli.EXIT_ERROR
+    assert code == 3
+    assert "caf\ufffd" in result["warnings"][0]["message"]
+
+
+def test_the_trailer_that_git_gets_has_non_ascii_letters_as_utf_8(repository):
+    cli.main(
+        ["rename", "--workspace", str(repository), "--new-name", "zähler", "--commit"]
+    )
+
+    committed = subprocess.run(
+        ["git", "log", "-1", "--format=%B"],  # noqa: S607
+        cwd=repository,
+        capture_output=True,
+        check=True,
+    ).stdout
+    trailer = 'Refactor: rename python order.py:3:9 {"newName":"zähler"}'
+    assert trailer.encode("utf-8") in committed.splitlines()
+
+
+def test_a_failing_hook_leaves_the_edits_applied_and_warns(repository, capsys):
+    add_failing_pre_commit_hook(repository, "echo hook says no")
+
+    code = rename_count_to_n(repository, "--commit", "--json")
+
+    result = json.loads(capsys.readouterr().out)
+    assert code == 3
     assert result["status"] == "success"
     assert [warning["code"] for warning in result["warnings"]] == ["commit-failed"]
     assert "hook says no" in result["warnings"][0]["message"]
@@ -409,3 +439,54 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
 )
 def test_the_body_names_the_refactoring_in_title_case(refactoring, title):
     assert title_of(refactoring) == title
+
+
+SIZES = """\
+def area(a, b):
+    return a * b
+
+
+def size(a, b):
+    return a * b
+
+
+x = size(2, 3)
+"""
+
+
+def test_the_trailer_has_each_flag_given_and_relative_files(tmp_path, capsys):
+    app = tmp_path / "app.py"
+    app.write_bytes(SIZES.encode())
+    command = ["replace-duplicate-function", "--experimental", "--commit-message"]
+    where = ["--workspace", str(tmp_path), "--file", str(app), "--at", "5:5"]
+
+    keep = ["--keep-at", "1:5", "--keep-file", str(app)]
+    cli.main([*command, *where, *keep, "--allow-caller-info-changes"])
+
+    assert (
+        "Refactor: replace-duplicate-function python app.py:5:5 "
+        '{"allowCallerInfoChanges":true,"keep":{"end":{"column":5,"line":1},"file":"app.py","start":{"column":5,"line":1}}}'
+    ) in capsys.readouterr().out.splitlines()
+
+
+def test_the_trailer_of_a_batch_has_the_options_as_given_with_relative_files(tmp_path):
+    (tmp_path / "app.py").write_bytes(SIZES.encode())
+    app = str(tmp_path / "app.py")
+    keep = {"file": app, "selectionPattern": r"def (area)\("}
+    action = {
+        "refactoring": "replace-duplicate-function",
+        "location": {"file": app, "start": {"line": 5, "column": 5}},
+        "options": {
+            "keep": keep,
+            "allowCallerInfoChanges": False,
+            "experimental": True,
+        },
+    }
+    workspace = Workspace.load(tmp_path)
+
+    result = run_batch(parse_actions(json.dumps(action), workspace), workspace)
+
+    assert result.commit.trailer.splitlines()[0] == (
+        "Refactor: replace-duplicate-function python app.py:5:5 "
+        r'{"allowCallerInfoChanges":false,"keep":{"file":"app.py","selectionPattern":"def (area)\\("}}'
+    )
