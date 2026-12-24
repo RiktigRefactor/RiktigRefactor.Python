@@ -11,9 +11,11 @@ A failure raises `RefusalError` with the code `internal-verification-failed` (a 
 from __future__ import annotations
 
 import warnings
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import accumulate
 
 from riktigrefactor.protocol import (
     RefusalCodes,
@@ -43,37 +45,31 @@ class OffsetShifter:
         self.spans = sorted(
             spans, key=lambda span: (span.start_offset, span.end_offset)
         )
+        # The spans do not overlap, so their ends are in order too.
+        self._ends = [span.end_offset for span in self.spans]
+        lengthened = (
+            len(span.new_text) - (span.end_offset - span.start_offset)
+            for span in self.spans
+        )
+        self._lengthened_before = [0, *accumulate(lengthened)]
 
     def shift(self, offset: int) -> int | None:
         """The offset after the edits, or None when the offset is inside or at the start of replaced text."""
-        delta = 0
-        for span in self.spans:
-            if span.end_offset <= offset:
-                delta += len(span.new_text) - (span.end_offset - span.start_offset)
-            elif span.start_offset <= offset:
-                return None
-            else:
-                break
-        return offset + delta
+        index = bisect_right(self._ends, offset)
+        if index < len(self.spans) and self.spans[index].start_offset <= offset:
+            return None
+        return offset + self._lengthened_before[index]
 
     def touching_span_index(self, start_offset: int, end_offset: int) -> int | None:
-        for index, span in enumerate(self.spans):
-            replaced = span.start_offset < end_offset and start_offset < span.end_offset
-            inserted_inside = (
-                span.start_offset == span.end_offset
-                and start_offset < span.start_offset < end_offset
-            )
-            if replaced or inserted_inside:
-                return index
+        """The first span that replaces some of the text, or inserts text inside it."""
+        index = bisect_right(self._ends, start_offset)
+        if index < len(self.spans) and self.spans[index].start_offset < end_offset:
+            return index
         return None
 
     def new_span_bounds(self, index: int) -> tuple[int, int]:
-        delta = sum(
-            len(s.new_text) - (s.end_offset - s.start_offset)
-            for s in self.spans[:index]
-        )
         span = self.spans[index]
-        new_start = span.start_offset + delta
+        new_start = span.start_offset + self._lengthened_before[index]
         return new_start, new_start + len(span.new_text)
 
 
@@ -328,13 +324,31 @@ def _compare_file(
             )
     if edited_regions_are_rewritten:
         return
-    for region_index, old_occurrences in old_in_region.items():
+    new_occurrences = sorted(
+        after.occurrences_in_file(path), key=lambda occurrence: occurrence.start_offset
+    )
+    new_starts = [occurrence.start_offset for occurrence in new_occurrences]
+    for index in [
+        *old_in_region,
+        *(i for i in range(len(shifter.spans)) if i not in old_in_region),
+    ]:
+        new_start, new_end = shifter.new_span_bounds(index)
+        new_in_region = [
+            occurrence
+            for occurrence in new_occurrences[
+                bisect_left(new_starts, new_start) : bisect_right(new_starts, new_end)
+            ]
+            if occurrence.end_offset <= new_end
+        ]
+        consumed.update(id(occurrence) for occurrence in new_in_region)
         _compare_region(
-            path, after, shifter, mapper, region_index, old_occurrences, consumed
+            path,
+            after,
+            mapper,
+            shifter.spans[index],
+            old_in_region.get(index, []),
+            new_in_region,
         )
-    for index, span in enumerate(shifter.spans):
-        if index not in old_in_region:
-            _compare_region(path, after, shifter, mapper, index, [], consumed)
     for new in after.occurrences_in_file(path):
         if id(new) not in consumed:
             raise _verification_failed(
@@ -345,24 +359,16 @@ def _compare_file(
 def _compare_region(
     path: str,
     after: WorkspaceBindings,
-    shifter: OffsetShifter,
     mapper: _Mapper,
-    region_index: int,
+    span: EditSpan,
     old_occurrences: list[Occurrence],
-    consumed: set[int],
+    new_occurrences: list[Occurrence],
 ) -> None:
-    new_start, new_end = shifter.new_span_bounds(region_index)
-    new_occurrences = [
-        o
-        for o in after.occurrences_in_file(path)
-        if new_start <= o.start_offset and o.end_offset <= new_end
-    ]
-    consumed.update(id(o) for o in new_occurrences)
     expected = Counter(mapper.fingerprint(o) for o in old_occurrences)
     actual = Counter(_fingerprint_of_new(after, o) for o in new_occurrences)
     if expected != actual:
         raise _verification_failed(
-            f"{path}: the names inside the edit at offset {shifter.spans[region_index].start_offset} "
+            f"{path}: the names inside the edit at offset {span.start_offset} "
             "do not bind to the same symbols after the edit."
         )
 
