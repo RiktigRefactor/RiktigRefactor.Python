@@ -1348,10 +1348,28 @@ def _all_calls_of_function_if_known(
             parent = context.parents.of(file, occurrence.node)
             if not (isinstance(parent, ast.Call) and parent.func is occurrence.node):
                 return why("it is used as a value", location)
+            looked_up = lookup_in_a_class_that_may_not_be_plain(
+                context, _occurrences_of_the_first_name(context, file, occurrence.node)
+            )
+            if looked_up is not None:
+                return why(
+                    "this class body looks a name up to call it, and the metaclass of the class may answer "
+                    "the name with something else",
+                    looked_up,
+                )
             calls.append((file, parent))
         else:
             return why("its name is used other than by calling it", location)
     return calls
+
+
+def _occurrences_of_the_first_name(
+    context: AnalyzedWorkspace, file: SourceFile, path: ast.AST
+) -> list[Occurrence]:
+    """The occurrences of `f` in `f`, or of `m` in `m.f`: the name that the scope looks up."""
+    while isinstance(path, ast.Attribute):
+        path = path.value
+    return context.bindings.module_of_file(file.path).occurrences_of_node(path)
 
 
 def _same_span_partners_or_alias_binding(
