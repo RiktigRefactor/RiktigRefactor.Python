@@ -175,7 +175,10 @@ def find_dynamic_access(
             yield DynamicAccess.FRAMES, description, file.location_of_node(node)
     if global_symbols:
         yield from _find_name_strings_given_to_the_runtime(
-            context, global_symbols, new_name
+            context,
+            global_symbols,
+            {symbol.module for symbol in symbols if not symbol.scope},
+            new_name,
         )
         for description, location in _find_replacements_of_module(
             context, global_modules
@@ -1150,8 +1153,10 @@ def _locals_of_scope_include(
 def _find_name_strings_given_to_the_runtime(
     context: AnalyzedWorkspace,
     global_symbols: list[Symbol],
+    modules: set[str],
     new_name: str | None = None,
 ) -> Iterator[tuple[DynamicAccess, str, Location | None]]:
+    """`modules` are those that have one of the names, also from a star import."""
     names = {symbol.name for symbol in global_symbols}
     if new_name is not None:
         names.add(new_name)
@@ -1180,7 +1185,7 @@ def _find_name_strings_given_to_the_runtime(
             if (
                 isinstance(node, ast.Attribute)
                 and node.attr == "__dict__"
-                and _is_module_name(context, module, node.value)
+                and _may_be_one_of_the_modules(context, file, node.value, modules)
                 and not _uses_no_member_named(context, file, node, names)
             ):
                 yield (
@@ -1203,7 +1208,7 @@ def _find_name_strings_given_to_the_runtime(
                 and isinstance(node.func, ast.Name)
                 and node.func.id in ("vars", "dir")
                 and len(node.args) == 1
-                and _is_module_name(context, module, node.args[0])
+                and _may_be_one_of_the_modules(context, file, node.args[0], modules)
                 and not _uses_no_member_named(context, file, node, names)
             ):
                 yield (
@@ -1276,24 +1281,20 @@ def _is_a_module_that_gives_no_other(module: str) -> bool:
     )
 
 
-def _is_module_name(context: AnalyzedWorkspace, module, node: ast.AST) -> bool:
-    if not isinstance(node, ast.Name):
-        return False
-    for occurrence in module.occurrences_of_node(node):
-        origins = context.bindings.possible_origins_of(occurrence.symbol)
-        if any(
-            o.name == ""
-            and (
-                o.kind is SymbolKind.MODULE
-                or (
-                    o.kind is SymbolKind.EXTERNAL
-                    and not _is_a_module_that_gives_no_other(o.module)
-                )
-            )
-            for o in origins
-        ):
-            return True
-    return False
+def _may_be_one_of_the_modules(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.expr, modules: set[str]
+) -> bool:
+    """Whether the name or dotted path may be one of the modules, or an unknown module that may lead to them."""
+    return any(
+        symbol.name == ""
+        and (
+            symbol.module in modules
+            if symbol.kind is SymbolKind.MODULE
+            else symbol.kind is SymbolKind.EXTERNAL
+            and not _is_a_module_that_gives_no_other(symbol.module)
+        )
+        for symbol in context.bindings.meanings.of_expression(file, node).possible
+    )
 
 
 def find_uses_of_the_spelling_outside_the_binding_model(
