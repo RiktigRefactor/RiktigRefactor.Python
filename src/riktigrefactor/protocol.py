@@ -787,6 +787,16 @@ class SemanticModelError(RefusalError):
         super().__init__(RefusalCodes.UNSUPPORTED_SCOPING, message, location)
 
 
+def nested_too_deeply(file: str) -> RefusalError:
+    """The refusal for a `RecursionError`, which is about the caller's stack, not about whether the code is valid."""
+    return RefusalError(
+        RefusalCodes.NESTED_TOO_DEEPLY,
+        f"{file} has code that is nested too deeply to analyze, such as an `if` statement with hundreds of `elif` "
+        "clauses.",
+        suggestion="Use the command line, or a higher sys.setrecursionlimit in a thread with a large stack.",
+    )
+
+
 def returning_refusals(
     refactoring: Callable[[Any, Any], Result],
 ) -> Callable[[Any, Any], Result]:
@@ -803,12 +813,7 @@ def returning_refusals(
         except RefusalError as refusal:
             return Refused(workspace.root_text, (refusal.to_reason(),))
         except RecursionError:
-            reason = Reason(
-                RefusalCodes.NESTED_TOO_DEEPLY,
-                "A file of the workspace has code that is nested too deeply to analyze, such as an `if` statement "
-                "with hundreds of `elif` clauses.",
-                suggestion="Use the command line, or a higher sys.setrecursionlimit in a thread with a large stack.",
-            )
+            reason = nested_too_deeply("A file of the workspace").to_reason()
             return Refused(workspace.root_text, (reason,))
 
     return run

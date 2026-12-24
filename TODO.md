@@ -6,6 +6,8 @@
 
 ## Remaining work
 
+- Extract Generator should refuse a selection whose only `yield` is inside a comprehension, which only Python 3.7 accepts; this is tested on syntax trees only, so add a case that runs on 3.7.
+- A library caller on Python 3.8 or older may miss a use of a name in a script without a suffix or shebang that is nested too deeply to parse, because `text_if_python_script` in `source_files.py` ignores it (from reading the code, not reproduced).
 - Performance benchmark (`perf/`): add the 100k project.
   Rename refuses a module-level name that many files use in every project of 15,000 lines or more that was tried, with up to 40 candidate names each (prompt_toolkit, pip, sqlfluff, LibCST, rich, black, jedi, scrapy, werkzeug, urllib3, click, starlette, isort and others).
   The reasons: `dynamic-access-possible` for `from m import *`, `inspect.getmembers`, `exec` and `getattr` anywhere in the workspace, even when only a test uses it; `binding-would-change` for a class body that looks the name up when the metaclass is not known, and for the builtin check; `runtime-protocol-name` for pytest.

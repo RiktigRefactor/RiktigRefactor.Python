@@ -22,6 +22,7 @@ from riktigrefactor.protocol import (
     RefusalError,
     SemanticModelError,
     TextEdit,
+    nested_too_deeply,
 )
 from riktigrefactor.semantics import (
     Occurrence,
@@ -263,6 +264,8 @@ def _reparse_and_compile(
     try:
         new_workspace = workspace.with_texts(new_texts)
     except RefusalError as error:
+        if error.code == RefusalCodes.NESTED_TOO_DEEPLY:
+            raise
         raise _verification_failed(
             f"The edited workspace does not parse: {error.message}"
         ) from error
@@ -271,10 +274,12 @@ def _reparse_and_compile(
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 compile(text, path, "exec", dont_inherit=True)
-        except (SyntaxError, ValueError, RecursionError) as error:
+        except (SyntaxError, ValueError) as error:
             raise _verification_failed(
                 f"{path} does not compile after the edits: {error}"
             ) from error
+        except RecursionError as error:
+            raise nested_too_deeply(path) from error
     return new_workspace
 
 
