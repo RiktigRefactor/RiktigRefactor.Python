@@ -46,12 +46,7 @@
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
   The first adversarial pass, by Claude Sonnet, found three gaps, now closed; repeat it until it finds nothing.
   It ran the results only on Python 3.15, and did not try stubs, `atexit`, `signal`, or pytest plugins.
-- Reorder Parameters refused all 419 places tried in toolz, idna, humanize, boltons and more-itertools on 2026-12-23, so it is of little use on real projects yet.
-  Nearly every refusal is for one use of `import *`, `exec`, `compile`, `sys.modules`, `import_module` or `__import__` somewhere in the project, often in a test or in another module, which blocks nearly every module-level function.
-  Other refactorings that must find every call share this.
-- Next: follow `from m import *` when `m` is certainly a module of the workspace, instead of refusing every function of `m` (`calls-not-traced` or `dynamic-access-possible`).
-  It blocked about 130 of the 300 or so functions tried in the five projects above: nearly all of more-itertools, and most of toolz, whose `__init__.py` files re-export their modules this way.
-  The names are those of a literal `__all__` that nothing else changes, or else the public globals of `m`; keep refusing when either can't be proven, such as a computed `__all__`, a module `__getattr__`, or a later binding that may hide a name.
-  Measure the five projects again afterwards, since a function can also be refused for another reason.
+- Refactorings that must find every call, such as Reorder Parameters and Replace Parameter with Value, still refuse most functions of a project where one place uses `globals()` with a computed name, `exec`, `sys.modules`, or `f_globals`, as in toolz, boltons and flask, or where a doctest names the function.
+  Of 52 functions sampled in six projects on 2026-12-24, with the parameters reversed, Reorder Parameters accepted 5 and refused 33 only because a parameter without a default would come after one with a default; sample orders that are valid to measure it better.
 - Update stub files (`.pyi`): Rename refuses a name that one may declare (`name-in-a-stub`), and could change it there.
   Refactorings that move a definition, remove it, or change its parameters do not look at stubs, and leave them out of date without a warning.

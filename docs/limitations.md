@@ -146,13 +146,14 @@ Files under other hidden directories, hidden files, and files under directories 
 - A global of a package's `__init__` whose old or new name is also a submodule of that package, or is imported from below it, is refused (`binding-would-change`), because importing the submodule binds the same attribute.
   Any entry of the package's directory with the name counts, also a directory that holds only data, and where any file of the workspace mentions `__path__`, which code can extend, every name counts.
 - The names of the strings given to `getattr`, `setattr`, `hasattr`, and `delattr` are checked against the new name too, since `hasattr(lib, "new")` would change its answer.
-- `__all__` is updated only when it is a list or tuple of plain string literals changed with `=`, `+=`, `.append`, and `.extend`.
+- `__all__` is updated only when it is a list or tuple of plain string literals changed with `=`, `+=`, `.append`, and `.extend`; where a star import of the workspace reads it, the rename is refused when other code may set or change it ([how](rename.md#star-imports)).
 
 ## Replace Parameter with Value
 
 - Only the files of the workspace are changed: a caller outside the workspace that passes the parameter would now fail.
 - The literal is created in the function's code instead of the caller's, so whether it is the same object as another equal literal (`is`, `id`) can differ; Python does not promise either way for immutable values.
-- The function's signature changes (`inspect.signature`, `__code__`, `__defaults__`, tracebacks), but the function is accepted only when nothing uses it other than by calling it.
+- The function's signature changes, in `inspect.signature`, `__code__`, `__defaults__`, `__annotations__`, and tracebacks.
+  A function that the program uses other than by calling it is refused, except in `inspect.signature(f)` and `f.__name__` (also `__qualname__`, `__module__`, and `__doc__`), so a program that counts the parameters of `inspect.signature(f)` sees one fewer.
 
 ## Extract Non-capturing Lambda / IIFE
 
