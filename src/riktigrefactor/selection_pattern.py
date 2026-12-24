@@ -7,13 +7,15 @@ from __future__ import annotations
 import bisect
 import re
 from collections.abc import Iterator
-from typing import Tuple
+from dataclasses import replace
+from typing import Any, Tuple
 
 from riktigrefactor.protocol import (
     CursorRequest,
     ExtractIifeRequest,
     ExtractMethodRequest,
     ExtractVariableRequest,
+    GivenLocation,
     Location,
     RefusalCodes,
     RefusalError,
@@ -93,6 +95,28 @@ def locate_by_pattern(
             _offset_before_newline_line_breaks(file.text, group_end)
         )
     return Location(file.path, start, end, selection_pattern)
+
+
+def with_further_locations_found(request: Any, workspace: Workspace) -> Any:
+    """The request where each further location that only has a pattern has the position that the pattern gives."""
+
+    def found(location: GivenLocation, is_range: bool) -> Location:
+        if isinstance(location, Location):
+            return location
+        return locate_by_pattern(
+            location.file, location.selection_pattern, is_range, workspace
+        )
+
+    changes: dict[str, Any] = {}
+    additional = getattr(request, "additional_occurrences", ())
+    if additional:
+        changes["additional_occurrences"] = tuple(
+            found(location, True) for location in additional
+        )
+    keep = getattr(request, "keep", None)
+    if keep is not None:
+        changes["keep"] = found(keep, False)
+    return replace(request, **changes) if changes else request
 
 
 def _check_group_is_the_whole_target(

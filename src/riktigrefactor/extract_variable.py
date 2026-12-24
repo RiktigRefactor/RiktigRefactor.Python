@@ -27,6 +27,7 @@ from riktigrefactor.new_local_name import (
     check_new_local_name,
 )
 from riktigrefactor.protocol import (
+    ADDITIONAL_OCCURRENCES_OPTION,
     ExtractVariableRequest,
     Location,
     RefactoringWarning,
@@ -41,12 +42,14 @@ from riktigrefactor.protocol import (
 from riktigrefactor.refactoring_descriptor import (
     OverRange,
     RefactoringDescriptor,
-    parse_range,
+    add_options_for_additional_occurrences,
+    additional_occurrences_from_command_line,
     required_name,
 )
 from riktigrefactor.selection_pattern import (
     check_location_pattern,
     check_selection_pattern,
+    with_further_locations_found,
 )
 from riktigrefactor.semantics import (
     Occurrence,
@@ -124,6 +127,7 @@ class _Selection:
 
 @experimental_refactoring
 def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> Result:
+    request = with_further_locations_found(request, workspace)
     check_selection_pattern(request, workspace)
     for location in request.additional_occurrences:
         check_location_pattern(location, workspace)
@@ -1060,11 +1064,9 @@ def _check_new_bindings(
 
 def _add_variable_options(command: argparse.ArgumentParser) -> None:
     command.add_argument("--new-name", required=True)
-    command.add_argument(
-        "--also",
-        action="append",
-        metavar="RANGE",
-        help="a later occurrence of the same literal or name to replace with the variable; may be repeated",
+    add_options_for_additional_occurrences(
+        command,
+        "a later occurrence of the same literal or name to replace with the variable; may be repeated",
     )
     command.add_argument(
         "--allow-fewer-evaluations",
@@ -1076,9 +1078,7 @@ def _add_variable_options(command: argparse.ArgumentParser) -> None:
 def _variable_request_from_command_line(
     location: Location, arguments: argparse.Namespace
 ) -> ExtractVariableRequest:
-    also = tuple(
-        Location(location.file, *parse_range(text)) for text in arguments.also or ()
-    )
+    also = additional_occurrences_from_command_line(location, arguments)
     return ExtractVariableRequest(
         location.file,
         location.start,
@@ -1102,7 +1102,9 @@ DESCRIPTOR = RefactoringDescriptor(
         location.end,
         required_name(options, "newName"),
         location.selection_pattern,
-        locations_from_json(options.get("additionalOccurrences", [])),
+        locations_from_json(
+            options.get(ADDITIONAL_OCCURRENCES_OPTION, []), location.file
+        ),
         allow_fewer_evaluations_from_options(options),
     ),
     add_command_line_options=_add_variable_options,

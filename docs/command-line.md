@@ -89,7 +89,22 @@ In a protocol request, leave out `start` and `end`:
 
 If the pattern matches nowhere, the refactoring is refused with `pattern-not-found`, and if it matches more than once, with `pattern-ambiguous`, which lists the places.
 In a batch, such a location is found in the files as they are before the batch, like every other location.
-Only the request's own location can be given this way so far; the locations in `additionalOccurrences` still need `start` and `end`.
+The locations in `keep` and `additionalOccurrences` can be given this way too.
+
+## Several locations
+
+Some refactorings take further locations, as the specification's [Several locations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/request-and-result-protocol.md#several-locations) describes:
+
+- `keep` of [Replace Duplicate Function](replace-duplicate-function.md), the function to keep: `--keep-at LINE:COLUMN`, `--keep-file FILE` (by default `--file`), and `--keep-selection-pattern REGEX`, which checks `--keep-at`, or gives the location without it.
+- `additionalOccurrences` of [Extract Constant](extract-constant.md) and [Extract Variable](extract-variable.md): `--also LINE:COLUMN-LINE:COLUMN` and `--also-selection-pattern REGEX`, which may both be repeated.
+
+In a request, each is an option whose value is a location, or a list of them; `file` may be left out, and is then the file of `location`:
+
+```json
+{"refactoring": "extract-constant", "location": {"file": "src/order.py", "selectionPattern": "price \\* (0\\.2)"}, "options": {"newName": "TAX_RATE", "additionalOccurrences": [{"selectionPattern": "shipping \\* (0\\.2)"}]}}
+```
+
+In a file with selection markers, a label before the marker gives one: `# keep: |area` or `# additionalOccurrences: [0.2]`.
 
 ## AI agents
 

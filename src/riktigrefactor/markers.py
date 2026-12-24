@@ -10,6 +10,10 @@ Multi-line selection, as whole lines between two marker lines:
     b = g(a)
     # ]
 The marker comment, and the whitespace before it, is removed; the marker lines are removed with their line breaks.
+A label gives a further location of the request, by the name of its option; it can come after another marker on a line:
+    def area(w, h):  # keep: |area
+    a = x + x        # [x]#1 # additionalOccurrences: [x]#2
+    # additionalOccurrences: [   (and `# additionalOccurrences: ]` after the last line)
 A multi-line selection runs from the start of its first line to the end of the text of its last line.
 """
 
@@ -18,16 +22,19 @@ from __future__ import annotations
 import io
 import re
 import tokenize
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from riktigrefactor.protocol import Position
+from riktigrefactor.protocol import ADDITIONAL_OCCURRENCES_OPTION, KEEP_OPTION, Position
 
 _LINE_WITH_BREAK = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")
 _RANGE_START_LINE = re.compile(r"^#\s*\[\s*$")
 _RANGE_END_LINE = re.compile(r"^#\s*\]\s*$")
 _QUOTED_SELECTION = re.compile(r"^#\s?\[(?P<text>.+)\](?:#(?P<occurrence>\d+))?\s*$")
 _CURSOR = re.compile(r"^#\s?\|(?P<text>.+?)(?:#(?P<occurrence>\d+))?\s*$")
-_POSSIBLE_MARKER = re.compile(r"#\s?[\[\]|]")
+_LABEL = rf"(?:{ADDITIONAL_OCCURRENCES_OPTION}|{KEEP_OPTION})"
+_LABELED = re.compile(rf"^#\s?(?P<label>{_LABEL}):\s*(?=[\[\]|])")
+_NEXT_MARKER = re.compile(rf"\s+(?=#\s?(?:{_LABEL}:\s*)?[\[|])")
+_POSSIBLE_MARKER = re.compile(rf"#\s?(?:{_LABEL}:\s*)?[\[\]|]")
 
 
 class MarkerError(ValueError):
@@ -106,13 +113,52 @@ def _nth_occurrence(code: str, quoted: str, occurrence: int, line_number: int) -
 
 def strip_markers(text: str) -> tuple[str, Selection | None]:
     """Returns the text without markers and the selection they mark (None if there are no markers)."""
+    marked = strip_all_markers(text)
+    return marked.text, marked.selection
+
+
+@dataclass
+class MarkedText:
+    text: str
+    """Without the markers."""
+    selection: Selection | None = None
+    """What the marker without a label marks."""
+    labeled: dict[str, list[Selection]] = field(default_factory=dict)
+    """What the other markers mark, by the option that is their label."""
+
+    def add(self, label: str | None, selection: Selection, line_number: int) -> None:
+        if label is not None:
+            self.labeled.setdefault(label, []).append(selection)
+        elif self.selection is None:
+            self.selection = selection
+        else:
+            raise MarkerError(f"line {line_number}: more than one selection")
+
+
+def _markers_in(comment: str) -> list[tuple[str | None, str]]:
+    """The label and the rest of each marker that the comment may be: only a label allows several of them."""
+    found = []
+    parts = [comment]
+    if any(_LABELED.match(part) for part in _NEXT_MARKER.split(comment)):
+        parts = _NEXT_MARKER.split(comment)
+    for part in parts:
+        label = _LABELED.match(part)
+        if label is None:
+            found.append((None, part))
+        else:
+            found.append((label.group("label"), f"#{part[label.end() :]}"))
+    return found
+
+
+def strip_all_markers(text: str) -> MarkedText:
     if not may_contain_markers(text):
-        return text, None
+        return MarkedText(text)
     comments = _comment_tokens_by_line(text)
     lines = _LINE_WITH_BREAK.findall(text)
     output_lines: list[str] = []
-    selection: Selection | None = None
-    range_start_line: int | None = None
+    marked = MarkedText("")
+    open_range: tuple[str | None, int] | None = None
+    """The label of a range start marker, and the line after it."""
     for line_number, line in enumerate(lines, start=1):
         comment = comments.get(line_number)
         if comment is None:
@@ -122,44 +168,53 @@ def strip_markers(text: str) -> tuple[str, Selection | None]:
         line_text = _text_without_line_break(line)
         line_break = line[len(line_text) :]
         is_comment_only = line_text.strip() == comment_text
-        if is_comment_only and _RANGE_START_LINE.match(comment_text):
-            if range_start_line is not None:
+        found = _markers_in(comment_text)
+        label, marker = found[0]
+        if is_comment_only and _RANGE_START_LINE.match(marker):
+            if open_range is not None:
                 raise MarkerError(f"line {line_number}: a second range start marker")
-            range_start_line = len(output_lines) + 1
+            open_range = label, len(output_lines) + 1
             continue
-        if is_comment_only and _RANGE_END_LINE.match(comment_text):
-            if range_start_line is None or len(output_lines) < range_start_line:
+        if is_comment_only and _RANGE_END_LINE.match(marker):
+            if (
+                open_range is None
+                or open_range[0] != label
+                or len(output_lines) < open_range[1]
+            ):
                 raise MarkerError(
                     f"line {line_number}: a range end marker without selected lines"
                 )
-            if selection is not None:
-                raise MarkerError(f"line {line_number}: more than one selection")
             last_line = _text_without_line_break(output_lines[-1])
             selection = Selection(
-                Position(range_start_line, 1),
+                Position(open_range[1], 1),
                 Position(len(output_lines), len(last_line) + 1),
             )
-            range_start_line = None
+            marked.add(label, selection, line_number)
+            open_range = None
             continue
-        quoted = _QUOTED_SELECTION.match(comment_text)
-        cursor = None if quoted else _CURSOR.match(comment_text)
-        found = quoted or cursor
-        if found is None:
+        matches = [
+            (label, _QUOTED_SELECTION.match(marker), _CURSOR.match(marker))
+            for label, marker in found
+        ]
+        if not all(quoted or cursor for _, quoted, cursor in matches):
             output_lines.append(line)
             continue
-        if selection is not None or range_start_line is not None:
+        if open_range is not None:
             raise MarkerError(f"line {line_number}: more than one selection")
         code = line_text[:column].rstrip()
-        occurrence = int(found.group("occurrence") or 1)
-        index = _nth_occurrence(code, found.group("text"), occurrence, line_number)
         output_line_number = len(output_lines) + 1
-        start = Position(output_line_number, index + 1)
-        if quoted:
-            end = Position(output_line_number, index + len(found.group("text")) + 1)
-        else:
+        for label, quoted, cursor in matches:
+            match = quoted or cursor
+            target = match.group("text")
+            occurrence = int(match.group("occurrence") or 1)
+            index = _nth_occurrence(code, target, occurrence, line_number)
+            start = Position(output_line_number, index + 1)
             end = start
-        selection = Selection(start, end)
+            if quoted:
+                end = Position(output_line_number, index + len(target) + 1)
+            marked.add(label, Selection(start, end), line_number)
         output_lines.append(code + line_break)
-    if range_start_line is not None:
+    if open_range is not None:
         raise MarkerError("a range start marker without an end marker")
-    return "".join(output_lines), selection
+    marked.text = "".join(output_lines)
+    return marked

@@ -20,6 +20,7 @@ from riktigrefactor.members_with_a_role import role_of_global
 from riktigrefactor.module_import_effects import names_of_submodules
 from riktigrefactor.names_in_strings import find_access_by_spelling
 from riktigrefactor.protocol import (
+    ADDITIONAL_OCCURRENCES_OPTION,
     ExtractConstantRequest,
     Location,
     RefusalCodes,
@@ -33,10 +34,14 @@ from riktigrefactor.protocol import (
 from riktigrefactor.refactoring_descriptor import (
     OverRange,
     RefactoringDescriptor,
-    parse_range,
+    add_options_for_additional_occurrences,
+    additional_occurrences_from_command_line,
     required_name,
 )
-from riktigrefactor.selection_pattern import check_location_pattern
+from riktigrefactor.selection_pattern import (
+    check_location_pattern,
+    with_further_locations_found,
+)
 from riktigrefactor.semantics import (
     OccurrenceRole,
     Symbol,
@@ -81,6 +86,7 @@ _TYPE_PARAMETER_NODES = tuple(
 
 @experimental_refactoring
 def extract_constant(request: ExtractConstantRequest, workspace: Workspace) -> Result:
+    request = with_further_locations_found(request, workspace)
     selected_location = Location(
         request.file, request.start, request.end, request.selection_pattern
     )
@@ -606,20 +612,16 @@ def _add_constant_options(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "--new-name", required=True, help="the name of the new constant"
     )
-    command.add_argument(
-        "--also",
-        action="append",
-        metavar="RANGE",
-        help="another literal in the same file, written the same, to replace with the constant; may be repeated",
+    add_options_for_additional_occurrences(
+        command,
+        "another literal in the same file, written the same, to replace with the constant; may be repeated",
     )
 
 
 def _constant_request_from_command_line(
     location: Location, arguments: argparse.Namespace
 ) -> ExtractConstantRequest:
-    also = tuple(
-        Location(location.file, *parse_range(text)) for text in arguments.also or ()
-    )
+    also = additional_occurrences_from_command_line(location, arguments)
     return ExtractConstantRequest(
         location.file,
         location.start,
@@ -641,7 +643,9 @@ DESCRIPTOR = RefactoringDescriptor(
         location.start,
         location.end,
         required_name(options, "newName"),
-        locations_from_json(options.get("additionalOccurrences", [])),
+        locations_from_json(
+            options.get(ADDITIONAL_OCCURRENCES_OPTION, []), location.file
+        ),
         location.selection_pattern,
     ),
     add_command_line_options=_add_constant_options,

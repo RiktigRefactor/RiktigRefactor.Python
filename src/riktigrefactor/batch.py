@@ -46,7 +46,10 @@ from riktigrefactor.rename import (
     plan_rename,
     verify_rename_plan,
 )
-from riktigrefactor.selection_pattern import locate_by_pattern
+from riktigrefactor.selection_pattern import (
+    locate_by_pattern,
+    with_further_locations_found,
+)
 from riktigrefactor.semantics import Symbol
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import EditSpan, Workspace, apply_spans
@@ -249,7 +252,7 @@ class _Replayed:
     """An action that is run again on the result of the actions before it."""
 
     locations: tuple[_Span, ...]
-    """The text of the request's location, then of its additional locations, in the snapshot."""
+    """The text of the request's location, then of its further locations, in the snapshot."""
     regions: tuple[_Span, ...]
     """The text that the action replaces when it runs alone on the snapshot."""
     warnings: tuple[RefactoringWarning, ...] = ()
@@ -381,6 +384,12 @@ class _Batch:
                 self.refused_alone_for_collision[index] = refusal
             self.rename_plans[index] = plan
             return
+        try:
+            request = with_further_locations_found(request, self.snapshot)
+        except RefusalError as refusal:
+            self.refusals[index] = _Refusal((refusal.to_reason(),))
+            return
+        self.actions[index] = replace(action, request=request)
         result = refactoring.run(request, self.snapshot)
         if isinstance(result, Refused):
             self.refusals[index] = _Refusal(result.reasons)
@@ -400,6 +409,8 @@ class _Batch:
             Location(request.file, start, end),
             *getattr(request, "additional_occurrences", ()),
         ]
+        if getattr(request, "keep", None) is not None:
+            locations.append(request.keep)
         self.replayed[index] = _Replayed(
             tuple(
                 self.span_between(location.file, location.start, location.end)
@@ -701,6 +712,8 @@ class _Batch:
             changes["position"] = first.start
         else:
             changes["start"], changes["end"] = first.start, first.end
+        if getattr(request, "keep", None) is not None:
+            changes["keep"] = additional.pop()
         if additional:
             changes["additional_occurrences"] = tuple(additional)
         return replace(request, **changes)

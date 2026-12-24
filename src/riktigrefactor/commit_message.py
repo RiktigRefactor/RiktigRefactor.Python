@@ -15,6 +15,7 @@ from riktigrefactor.protocol import (
     Success,
 )
 from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
+from riktigrefactor.selection_pattern import with_further_locations_found
 from riktigrefactor.semantics import (
     BINDING_ROLES,
     Occurrence,
@@ -215,6 +216,17 @@ class _Names:
         qualifier = self._qualifier(occurrence)
         return f"{qualifier}.{name}" if qualifier else name
 
+    def kept_name(self) -> str:
+        """The name of the function that Replace Duplicate Function keeps."""
+        request = with_further_locations_found(self.request, self.workspace)
+        if request.keep is None:
+            return request.keep_name
+        offset = self.workspace.file(request.keep.file).offset_of_position(
+            request.keep.start
+        )
+        bindings = analyze_workspace(self.workspace)
+        return bindings.occurrences_at_cursor(request.keep.file, offset)[0].source_name
+
     def qualified_in(self, qualifier: str, name: str) -> str:
         return f"{qualifier}.{name}" if qualifier else name
 
@@ -291,7 +303,7 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     "chain-exclusive-ifs": lambda n: f"Chain Exclusive Ifs{n.in_enclosing()}",
     "replace-duplicate-function": lambda n: (
         f"Replace `{n.symbol()}` with "
-        f"`{n.qualified_in(n.qualifier_of_symbol(), n.request.keep_name)}`"
+        f"`{n.qualified_in(n.qualifier_of_symbol(), n.kept_name())}`"
     ),
     "move-to-module": lambda n: f"Move `{n.symbol()}` to Module `{n.request.target}`",
     "extract-object-from-arguments": lambda n: (

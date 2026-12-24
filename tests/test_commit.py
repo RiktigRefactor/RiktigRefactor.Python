@@ -335,12 +335,15 @@ def subject_of_first_case(refactoring_name: str, tmp_path: Path) -> str:
     files, selection_file, selection = test_cases.strip_markers_from_files(
         test_cases.read_tree(case / "input")
     )
+    _, labeled = test_cases.strip_all_markers_from_files(
+        test_cases.read_tree(case / "input")
+    )
     test_cases.write_tree(tmp_path, files)
     workspace = Workspace.load(tmp_path)
     metadata = json.loads((case / "case.json").read_text(encoding="utf-8"))
     refactoring = test_cases.REFACTORINGS[refactoring_name]
     request = refactoring.make_request(
-        selection_file, selection, metadata.get("options", {})
+        selection_file, selection, {**metadata.get("options", {}), **labeled}
     )
     result = refactoring.run(request, workspace)
     assert isinstance(result, Success)

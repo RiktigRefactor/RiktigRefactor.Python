@@ -43,6 +43,8 @@ A case whose program behaves differently, or does not parse, on an older support
 Batch cases, under `tests/cases/batch/`, have no markers: their `actions.jsonl` holds one request per line, with locations in `input/`, and `refuse` is the code of the first refused action.
 Their naive implementation runs each action alone and applies the union of the edits that do not overlap.
 
+A marker with a label gives a [further location](command-line.md#several-locations): `# keep: |area` or `# additionalOccurrences: [60]`, also after another marker on the line.
+
 The selection is marked in the input with comments, which are removed before the refactoring runs:
 
 ```python

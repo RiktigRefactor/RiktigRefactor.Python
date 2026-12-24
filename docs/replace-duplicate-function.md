@@ -29,7 +29,7 @@ print(area(2, 3))
 
 ## Narrower than the specification
 
-- Both functions are module-level functions of the same file, and the one to keep is named with `keepName` rather than a location.
+- Both functions are module-level functions of the same file, so `keep` in another file is refused.
 - Their syntax trees are equal except for their own names, so parameters and locals must have the same names.
 - The kept function comes first, with only definitions that run nothing between the two.
 
@@ -44,5 +44,8 @@ A public duplicate gives the warning [`visible-outside-workspace`](limitations.m
 ## Command
 
 ```shell
-riktig-py replace-duplicate-function --experimental --workspace . --file src/shapes.py --at 5:5 --keep area
+riktig-py replace-duplicate-function --experimental --workspace . --file src/shapes.py --at 5:5 --keep-at 1:5
+riktig-py replace-duplicate-function --experimental --workspace . --file src/shapes.py --selection-pattern 'def (size)\(' --keep-selection-pattern 'def (area)\('
 ```
+
+The function to keep is a [further location](command-line.md#several-locations): `keep` in a protocol request.

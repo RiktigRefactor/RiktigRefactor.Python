@@ -192,16 +192,30 @@ _NO_SINGLE_LOCATION = (
 )
 
 
-def _marked_selections(
+def _marked_files(
     workspace: Workspace, file: str | None
-) -> list[tuple[str, str, markers.Selection]]:
-    """The path, the text without markers, and the selection of each file that has markers."""
+) -> dict[str, markers.MarkedText]:
+    """The files that have markers, by path."""
     candidates = [workspace.file(file).path] if file else list(workspace.files)
-    found = []
-    for path in candidates:
-        stripped, selection = markers.strip_markers(workspace.files[path].text)
-        if selection is not None:
-            found.append((path, stripped, selection))
+    marked = {
+        path: markers.strip_all_markers(workspace.files[path].text)
+        for path in candidates
+    }
+    return {
+        path: text for path, text in marked.items() if text.selection or text.labeled
+    }
+
+
+def _labeled_locations(
+    marked: dict[str, markers.MarkedText],
+) -> dict[str, list[Location]]:
+    found: dict[str, list[Location]] = {}
+    for path, text in marked.items():
+        for label, selections in text.labeled.items():
+            found.setdefault(label, []).extend(
+                Location(path, selection.start, selection.end)
+                for selection in selections
+            )
     return found
 
 
@@ -216,7 +230,9 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
         explicit = parse_position(arguments.at) if arguments.at else None
         selection_start = selection_end = explicit
     has_selection = selection_start is not None and selection_end is not None
-    marked = [] if has_selection else _marked_selections(original, arguments.file)
+    marked = {} if has_selection else _marked_files(original, arguments.file)
+    selected = [path for path, text in marked.items() if text.selection]
+    arguments.labeled_locations = _labeled_locations(marked) if selected else {}
     if has_selection:
         if not arguments.file:
             raise UsageError("--file is required with --at or --range.")
@@ -224,11 +240,14 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
         location = Location(
             file, selection_start, selection_end, arguments.selection_pattern
         )
-    elif marked:
-        if len(marked) != 1:
+    elif selected:
+        if len(selected) != 1:
             raise UsageError(_NO_SINGLE_LOCATION)
-        [(file, stripped, selection)] = marked
-        workspace = original.with_texts({file: stripped})
+        [file] = selected
+        selection = marked[file].selection
+        workspace = original.with_texts(
+            {path: text.text for path, text in marked.items()}
+        )
         location = Location(
             file, selection.start, selection.end, arguments.selection_pattern
         )

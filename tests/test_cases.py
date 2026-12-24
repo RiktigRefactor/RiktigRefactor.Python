@@ -55,7 +55,14 @@ from program_runner import ProgramOutcome, run_program
 
 from riktigrefactor import markers
 from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
-from riktigrefactor.protocol import Location, RefusalError, Refused, Result, Success
+from riktigrefactor.protocol import (
+    KEEP_OPTION,
+    Location,
+    RefusalError,
+    Refused,
+    Result,
+    Success,
+)
 from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
 from riktigrefactor.workspace import Workspace
 
@@ -164,18 +171,37 @@ def write_tree(directory: Path, files: dict[str, str]) -> None:
 def strip_markers_from_files(
     files: dict[str, str],
 ) -> tuple[dict[str, str], str, markers.Selection]:
+    stripped_files, _ = strip_all_markers_from_files(files)
+    found = [
+        (path, markers.strip_all_markers(text).selection)
+        for path, text in files.items()
+        if path.endswith((".py", ".pyw"))
+    ]
+    [(path, selection)] = [(path, found) for path, found in found if found is not None]
+    return stripped_files, path, selection
+
+
+def strip_all_markers_from_files(
+    files: dict[str, str],
+) -> tuple[dict[str, str], dict[str, Any]]:
+    """The files without markers, and the options that the labeled markers give."""
     stripped_files = {}
-    found: list[tuple[str, markers.Selection]] = []
+    options: dict[str, Any] = {}
     for path, text in files.items():
         if path.endswith((".py", ".pyw")):
-            text, selection = markers.strip_markers(text)
-            if selection is not None:
-                found.append((path, selection))
+            marked = markers.strip_all_markers(text)
+            text = marked.text
+            for label, selections in marked.labeled.items():
+                locations = [
+                    Location(path, selection.start, selection.end).to_json()
+                    for selection in selections
+                ]
+                if label == KEEP_OPTION:
+                    [options[label]] = locations
+                else:
+                    options.setdefault(label, []).extend(locations)
         stripped_files[path] = text
-    assert len(found) == 1, (
-        f"the input needs exactly one selection marker, found {len(found)}"
-    )
-    return stripped_files, found[0][0], found[0][1]
+    return stripped_files, options
 
 
 def run_input_program(
@@ -247,6 +273,7 @@ def test_case(case_directory: Path, tmp_path: Path) -> None:
         return
     refactoring = REFACTORINGS[case_directory.relative_to(CASES_ROOT).parts[0]]
     unmarked_files, selection_file, selection = strip_markers_from_files(input_files)
+    _, labeled_options = strip_all_markers_from_files(input_files)
     run_input_program(program_directory, unmarked_files, python_path)
     try:
         workspace = Workspace.load(program_directory)
@@ -254,7 +281,7 @@ def test_case(case_directory: Path, tmp_path: Path) -> None:
         assert error.code == metadata.get("refuse")
         return
     request = refactoring.make_request(
-        selection_file, selection, metadata.get("options", {})
+        selection_file, selection, {**metadata.get("options", {}), **labeled_options}
     )
     result = refactoring.run(request, workspace)
 

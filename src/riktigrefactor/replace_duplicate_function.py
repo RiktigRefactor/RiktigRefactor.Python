@@ -6,8 +6,10 @@ docs/replace-duplicate-function.md.
 
 from __future__ import annotations
 
+import argparse
 import ast
 import copy
+from typing import Any
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
@@ -20,6 +22,11 @@ from riktigrefactor.names_in_strings import (
     global_may_be_rebound,
 )
 from riktigrefactor.protocol import (
+    KEEP_NAME_OPTION,
+    KEEP_OPTION,
+    GivenLocation,
+    Location,
+    LocationToFind,
     RefusalCodes,
     RefusalError,
     ReplaceDuplicateFunctionRequest,
@@ -27,13 +34,20 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
     experimental_refactoring,
+    location_from_json,
 )
 from riktigrefactor.refactoring_descriptor import (
     AtCursor,
     RefactoringDescriptor,
+    UsageError,
+    parse_position,
     required_name,
 )
-from riktigrefactor.selection_pattern import check_selection_pattern
+from riktigrefactor.selection_pattern import (
+    check_location_pattern,
+    check_selection_pattern,
+    with_further_locations_found,
+)
 from riktigrefactor.semantics import (
     Occurrence,
     OccurrenceRole,
@@ -88,11 +102,12 @@ _ITSELF = "<the function itself>"
 def replace_duplicate_function(
     request: ReplaceDuplicateFunctionRequest, workspace: Workspace
 ) -> Result:
+    request = with_further_locations_found(request, workspace)
     check_selection_pattern(request, workspace)
     file = workspace.file(request.file)
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
     duplicate = _function_at(context, file, file.offset_of_position(request.position))
-    kept = _function_named(context, file, request.keep_name)
+    kept = _function_to_keep(context, file, request)
     if kept is duplicate:
         raise RefusalError(
             ReplaceDuplicateFunctionCodes.NOT_A_MODULE_FUNCTION,
@@ -154,6 +169,23 @@ def _function_at(context: AnalyzedWorkspace, file: SourceFile, offset: int):
     if not (symbol.is_module_global and symbol.module == file.module_key):
         raise _not_a_module_function(at_cursor[0].source_name)
     return _function_named(context, file, symbol.name)
+
+
+def _function_to_keep(
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    request: ReplaceDuplicateFunctionRequest,
+):
+    if request.keep is None:
+        return _function_named(context, file, request.keep_name)
+    check_location_pattern(request.keep, context.workspace)
+    if context.workspace.file(request.keep.file).path != file.path:
+        raise RefusalError(
+            ReplaceDuplicateFunctionCodes.NOT_A_MODULE_FUNCTION,
+            "The function to keep is in another file, which is not supported.",
+            request.keep,
+        )
+    return _function_at(context, file, file.offset_of_position(request.keep.start))
 
 
 def _function_named(context: AnalyzedWorkspace, file: SourceFile, name: str):
@@ -423,26 +455,78 @@ def _verify_result(
         )
 
 
+def _request_from_options(
+    location: Location, options: dict[str, Any]
+) -> ReplaceDuplicateFunctionRequest:
+    if (KEEP_OPTION in options) == (KEEP_NAME_OPTION in options):
+        raise ValueError(f'the option "{KEEP_OPTION}" is needed.')
+    keep, keep_name = None, None
+    if KEEP_OPTION in options:
+        keep = location_from_json(options[KEEP_OPTION], location.file, is_cursor=True)
+    else:
+        keep_name = required_name(options, KEEP_NAME_OPTION)
+    return ReplaceDuplicateFunctionRequest(
+        location.file,
+        location.start,
+        keep_name,
+        location.selection_pattern,
+        keep=keep,
+    )
+
+
+def _add_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--keep-at",
+        metavar="LINE:COLUMN",
+        help="the function to keep: a position on its name",
+    )
+    command.add_argument(
+        "--keep-file",
+        metavar="FILE",
+        help="the file of the function to keep (default: --file)",
+    )
+    command.add_argument(
+        "--keep-selection-pattern",
+        metavar="REGEX",
+        help="a regular expression that checks --keep-at, or gives the function to keep without it",
+    )
+    command.add_argument("--keep", help=argparse.SUPPRESS)  # an older form: its name
+
+
+def _request_from_command_line(
+    location: Location, arguments: argparse.Namespace
+) -> ReplaceDuplicateFunctionRequest:
+    file = arguments.keep_file or location.file
+    pattern = arguments.keep_selection_pattern
+    marked = arguments.labeled_locations.get(KEEP_OPTION, [])
+    given: list[GivenLocation] = list(marked)
+    if arguments.keep_at is not None:
+        position = parse_position(arguments.keep_at)
+        given.append(Location(file, position, position, pattern))
+    elif pattern is not None:
+        given.append(LocationToFind(file, pattern))
+    elif arguments.keep_file is not None:
+        raise UsageError("--keep-file needs --keep-at or --keep-selection-pattern.")
+    if len(given) + (arguments.keep is not None) != 1:
+        raise UsageError(
+            "Give the function to keep once, with --keep-at or --keep-selection-pattern."
+        )
+    return ReplaceDuplicateFunctionRequest(
+        location.file,
+        location.start,
+        arguments.keep,
+        location.selection_pattern,
+        keep=given[0] if given else None,
+    )
+
+
 DESCRIPTOR = RefactoringDescriptor(
     name="replace-duplicate-function",
     help="call an identical function instead of the one at the cursor, and delete it",
     location_kind=AtCursor(),
     request_class=ReplaceDuplicateFunctionRequest,
     run=replace_duplicate_function,
-    request_from_options=lambda location, options: ReplaceDuplicateFunctionRequest(
-        location.file,
-        location.start,
-        required_name(options, "keepName"),
-        location.selection_pattern,
-    ),
-    add_command_line_options=lambda command: command.add_argument(
-        "--keep",
-        required=True,
-        help="the name of the function to keep, in the same file",
-    ),
-    request_from_command_line=lambda location, arguments: (
-        ReplaceDuplicateFunctionRequest(
-            location.file, location.start, arguments.keep, location.selection_pattern
-        )
-    ),
+    request_from_options=_request_from_options,
+    add_command_line_options=_add_options,
+    request_from_command_line=_request_from_command_line,
 )

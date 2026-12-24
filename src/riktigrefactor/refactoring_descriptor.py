@@ -14,8 +14,11 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from riktigrefactor.protocol import (
+    ADDITIONAL_OCCURRENCES_OPTION,
     EXPERIMENTAL_OPTION,
+    GivenLocation,
     Location,
+    LocationToFind,
     Position,
     Reason,
     Result,
@@ -122,6 +125,31 @@ class RefactoringDescriptor:
         return self.request_class(
             location.file, location.start, location.selection_pattern
         )
+
+
+def add_options_for_additional_occurrences(
+    command: argparse.ArgumentParser, what: str
+) -> None:
+    command.add_argument("--also", action="append", metavar="RANGE", help=what)
+    command.add_argument(
+        "--also-selection-pattern",
+        action="append",
+        metavar="REGEX",
+        help="like --also, but given by a regular expression whose one group is the occurrence; may be repeated",
+    )
+
+
+def additional_occurrences_from_command_line(
+    location: Location, arguments: argparse.Namespace
+) -> tuple[GivenLocation, ...]:
+    return (
+        *(Location(location.file, *parse_range(text)) for text in arguments.also or ()),
+        *(
+            LocationToFind(location.file, pattern)
+            for pattern in arguments.also_selection_pattern or ()
+        ),
+        *arguments.labeled_locations.get(ADDITIONAL_OCCURRENCES_OPTION, ()),
+    )
 
 
 def required_name(options: dict[str, Any], option: str) -> str:

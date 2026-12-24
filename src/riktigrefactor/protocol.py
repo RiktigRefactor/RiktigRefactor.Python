@@ -70,6 +70,21 @@ class Location:
 
 
 @dataclass(frozen=True)
+class LocationToFind:
+    """A location that only its pattern gives: the pattern's one group is the target."""
+
+    file: str
+    selection_pattern: str
+
+    def to_json(self) -> dict[str, Any]:
+        return {"file": self.file, "selectionPattern": self.selection_pattern}
+
+
+GivenLocation = Union[Location, LocationToFind]
+"""A further location of a request; selection_pattern.with_further_locations_found finds those to find."""
+
+
+@dataclass(frozen=True)
 class TextEdit:
     file: str
     start: Position
@@ -597,25 +612,34 @@ class MoveToModuleRequest(_ExperimentalRequest):
         }
 
 
+KEEP_OPTION = "keep"
 KEEP_NAME_OPTION = "keepName"
+"""The older form of `keep`, for a function of the same file."""
 
 
 @dataclass(frozen=True)
 class ReplaceDuplicateFunctionRequest(_ExperimentalRequest):
     file: str
     position: Position
-    keep_name: str
+    keep_name: str | None = None
     selection_pattern: str | None = None
     experimental: bool = False
+    keep: GivenLocation | None = None
+    """The function to keep, instead of `keep_name`."""
 
     def _request_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {}
+        if self.keep is not None:
+            options[KEEP_OPTION] = self.keep.to_json()
+        if self.keep_name is not None:
+            options[KEEP_NAME_OPTION] = self.keep_name
         return {
             "refactoring": "replace-duplicate-function",
             "workspace": workspace,
             "location": Location(
                 self.file, self.position, self.position, self.selection_pattern
             ).to_json(),
-            "options": {KEEP_NAME_OPTION: self.keep_name},
+            "options": options,
         }
 
 
@@ -655,14 +679,14 @@ class ExtractConstantRequest(_ExperimentalRequest):
     start: Position
     end: Position
     new_name: str
-    additional_occurrences: tuple[Location, ...] = ()
+    additional_occurrences: tuple[GivenLocation, ...] = ()
     selection_pattern: str | None = None
     experimental: bool = False
 
     def _request_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {"newName": self.new_name}
         if self.additional_occurrences:
-            options["additionalOccurrences"] = [
+            options[ADDITIONAL_OCCURRENCES_OPTION] = [
                 location.to_json() for location in self.additional_occurrences
             ]
         return {
@@ -675,26 +699,39 @@ class ExtractConstantRequest(_ExperimentalRequest):
         }
 
 
-def locations_from_json(values: Any) -> tuple[Location, ...]:
-    """Reads a list of protocol locations; raises `ValueError` for anything else."""
+ADDITIONAL_OCCURRENCES_OPTION = "additionalOccurrences"
+
+
+def locations_from_json(values: Any, default_file: str) -> tuple[GivenLocation, ...]:
+    """Reads a list of protocol locations, whose files are `default_file` unless they say otherwise; raises
+    `ValueError` for anything else.
+    """
     if not isinstance(values, list):
         raise ValueError("a list of locations is expected.")
-    locations = []
-    for value in values:
-        try:
-            pattern = value.get("selectionPattern")
-            if pattern is not None and not isinstance(pattern, str):
-                raise TypeError
-            start = Position(int(value["start"]["line"]), int(value["start"]["column"]))
+    return tuple(location_from_json(value, default_file) for value in values)
+
+
+def location_from_json(
+    value: Any, default_file: str, *, is_cursor: bool = False
+) -> GivenLocation:
+    """Reads one protocol location, which may leave out `file`, and give only a `selectionPattern` for the rest."""
+    try:
+        file = value.get("file", default_file)
+        pattern = value.get("selectionPattern")
+        if not isinstance(file, str) or not isinstance(pattern, (str, type(None))):
+            raise TypeError
+        if pattern is not None and "start" not in value and "end" not in value:
+            return LocationToFind(file, pattern)
+        start = Position(int(value["start"]["line"]), int(value["start"]["column"]))
+        end = start
+        if not is_cursor:
             end = Position(int(value["end"]["line"]), int(value["end"]["column"]))
-            if not isinstance(value["file"], str):
-                raise TypeError
-            locations.append(Location(value["file"], start, end, pattern))
-        except (AttributeError, KeyError, TypeError, ValueError) as error:
-            raise ValueError(
-                f"{value!r} is not a location with file, start, and end."
-            ) from error
-    return tuple(locations)
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        parts = "a start" if is_cursor else "a start and an end"
+        raise ValueError(
+            f"{value!r} is not a location with {parts}, or with a selectionPattern."
+        ) from error
+    return Location(file, start, end, pattern)
 
 
 @dataclass(frozen=True)
@@ -704,14 +741,14 @@ class ExtractVariableRequest(_ExperimentalRequest):
     end: Position
     new_name: str
     selection_pattern: str | None = None
-    additional_occurrences: tuple[Location, ...] = ()
+    additional_occurrences: tuple[GivenLocation, ...] = ()
     allow_fewer_evaluations: bool = False
     experimental: bool = False
 
     def _request_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {"newName": self.new_name}
         if self.additional_occurrences:
-            options["additionalOccurrences"] = [
+            options[ADDITIONAL_OCCURRENCES_OPTION] = [
                 location.to_json() for location in self.additional_occurrences
             ]
         if self.allow_fewer_evaluations:

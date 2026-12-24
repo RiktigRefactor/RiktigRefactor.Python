@@ -971,7 +971,11 @@ def naive_replace_duplicate_function(
         if isinstance(node, ast.FunctionDef) and node.lineno == request.position.line
     )
     del lines[duplicate.lineno - 1 : duplicate.end_lineno]
-    return {file.path: "".join(lines).replace(duplicate.name, request.keep_name)}
+    kept_name = request.keep_name
+    if kept_name is None:
+        kept_line = file.text.splitlines()[request.keep.start.line - 1]
+        kept_name = re.match(r"\w+", kept_line[request.keep.start.column - 1 :]).group()
+    return {file.path: "".join(lines).replace(duplicate.name, kept_name)}
 
 
 def naive_move_to_module(
