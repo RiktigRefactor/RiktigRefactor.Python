@@ -1508,10 +1508,10 @@ class _WorkspaceAnalyzer:
                 self.alias_of[symbol] = targets.pop()
 
     def _global_may_be_rebound(self, symbol: Symbol) -> bool:
+        """As WorkspaceBindings.global_may_be_rebound_elsewhere, which says why."""
         return symbol.is_module_global and (
             symbol in self.rebound_globals
-            or "*" in self.modules_with_unknown_rebinding
-            or symbol.module in self.modules_with_unknown_rebinding
+            or self.meanings.may_be_set_from_outside(symbol)
         )
 
     def _modules_named_by(self, path: str, expression: ast.AST) -> set[str]:

@@ -479,7 +479,8 @@ def _star_imports_can_be_followed(
     It does when each star import that may bind the name certainly means one module, whose `__all__`, if it has one,
     can be read (`_dunder_all_edits` changes it, or refuses); when the new name is as public as the old one, and is no
     builtin; and when nothing in the workspace spells the new name, so that it hides nothing where it arrives, however
-    the modules import one another. Each of those modules must have the name from the star import alone.
+    the modules import one another. Each of those modules must have the name from the star import alone, and a module
+    that binds the name must not have it from a star import too.
     """
     bindings = context.bindings
     start = [symbol for symbol in symbols if symbol.is_module_global]
@@ -506,6 +507,10 @@ def _star_imports_can_be_followed(
         and bindings.workspace.files[use.file].module_key in involved
         and not is_of_one_module_of_the_workspace(bindings, use)
         for use in bindings.dynamic_name_uses()
+    ):
+        return False
+    if any(
+        bindings.meanings.of_symbol(symbol).certain not in origins for symbol in start
     ):
         return False
     return all(
@@ -1132,6 +1137,19 @@ def _check_parameter(
                     f"The function is called with ** unpacking, which may pass {occurrence.source_name} by keyword.",
                     file.location_of_node(call),
                 )
+            for keyword_argument in call.keywords:
+                resolved = {
+                    o.symbol
+                    for o in bindings.module_of_file(file.path).occurrences_of_node(
+                        keyword_argument
+                    )
+                }
+                if keyword_argument.arg == symbol.name and resolved != {symbol}:
+                    raise _refuse(
+                        RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
+                        f"This call passes {symbol.name}= by keyword, and the function that gets it may be another one.",
+                        file.location_of_node(call),
+                    )
     return warnings
 
 
