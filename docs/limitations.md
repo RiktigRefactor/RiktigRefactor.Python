@@ -95,6 +95,7 @@ Files under other hidden directories, hidden files, and files under directories 
 - Renaming a module-level name is refused when the workspace uses `sys.modules` at all, even where it cannot reach that module.
   `importlib.import_module` and `__import__` count only where they [may reach the name](#module-objects-from-strings).
   `importlib.reload`, `inspect.getmodule`, `pkgutil.resolve_name`, and `runpy` count like `import_module`.
+  A refactoring that has to find every call of a function, such as Replace Parameter with Value, is refused when the workspace uses `runpy.run_path` or `runpy.run_module` at all, since the program can call what they return without a name.
 - A module that is used as a value (`for m in [lib]`, `mock.patch.object(lib, ...)`), imported in a class body, or bound by only one of several imports is refused only where the workspace uses the old or new name on an object that the tool does not know, or as a string.
 - The names that unittest looks up are refused: `load_tests`, `setUpModule`, `tearDownModule`, and test methods.
 - The names that pytest looks up are refused in every file of every workspace, since pytest collects any file that its command line names, as `pytest checks.py` from a script outside the workspace does: tests, test classes, hooks, xunit-style setup, and the parameters of tests and hooks.

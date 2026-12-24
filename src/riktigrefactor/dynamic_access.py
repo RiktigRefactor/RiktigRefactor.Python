@@ -531,6 +531,14 @@ def _some_module_namespace_may_be_read_whole(context: AnalyzedWorkspace) -> bool
     return False
 
 
+def runpy_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
+    """Every read of `runpy.run_path` and `runpy.run_module`: they return the globals of the code that they run, which
+    the program can go through and call without spelling a name.
+    """
+    for function in ("run_path", "run_module"):
+        yield from _reads_of_module_member(context, "runpy", function)
+
+
 def sys_modules_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
     """Every read of `sys.modules`, however imported: a module object taken from it can reach any global by its name."""
     return _reads_of_module_member(context, "sys", "modules")

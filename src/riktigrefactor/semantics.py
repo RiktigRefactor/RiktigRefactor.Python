@@ -490,7 +490,16 @@ def attribute_names_spelled_by(node: ast.AST) -> tuple[str, ...]:
 
 
 def _spells_an_attribute_reaching_every_namespace(node: ast.AST) -> bool:
-    """A string such as `'f_globals'`, given to `getattr`, reaches namespaces as the attribute does."""
+    """A string such as `'f_globals'`, given to `getattr`, reaches namespaces as the attribute does.
+
+    So does the path of a namespace, such as `'lib.__dict__'`, given to `mock.patch.dict`.
+    """
+    if (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and node.value.endswith(".__dict__")
+    ):
+        return True
     return isinstance(node, ast.Constant) and any(
         name in _NAMESPACE_REACHING_ATTRIBUTES
         and name not in ("__dict__", "__globals__")
@@ -1500,6 +1509,8 @@ class _WorkspaceAnalyzer:
                     self.modules_with_unknown_rebinding.add("*")
                 elif isinstance(node, ast.Name):
                     self._note_name_rebinding(path, node, id(node) in attribute_bases)
+                elif isinstance(node, ast.Call):
+                    self._note_replaced_keywords(node)
                 elif isinstance(node, (ast.Import, ast.ImportFrom)):
                     imported = (
                         [alias.name for alias in node.names]
@@ -1509,6 +1520,24 @@ class _WorkspaceAnalyzer:
                     if "__main__" in imported:
                         self.modules_with_unknown_rebinding.add("*")
             self._note_namespace_imports(walker)
+
+    def _note_replaced_keywords(self, call: ast.Call) -> None:
+        """`mock.patch.multiple(target, name=...)` sets the globals of a module that a string, or `__name__`, may name.
+
+        The target is not followed: the names count as set in every module.
+        """
+        function = getattr(call.func, "attr", getattr(call.func, "id", None))
+        if function != "multiple":
+            return
+        for keyword in call.keywords:
+            if keyword.arg is None:
+                self.modules_with_unknown_rebinding.add("*")
+                continue
+            for file in self.workspace.files.values():
+                for kind in (SymbolKind.BINDING, SymbolKind.UNRESOLVED_NAME):
+                    self.rebound_globals.add(
+                        Symbol(kind, file.module_key, (), keyword.arg)
+                    )
 
     def _note_namespace_imports(self, walker: _FileScopeWalker) -> None:
         """`from lib import __dict__` (or `__setattr__`, `__dir__`, and the like) reaches the namespace of `lib`, as
