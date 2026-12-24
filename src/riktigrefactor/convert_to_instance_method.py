@@ -71,6 +71,7 @@ from riktigrefactor.source_statements import (
     string_continuation_lines,
 )
 from riktigrefactor.verification import verify_edits
+from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
 
 
@@ -157,7 +158,10 @@ def convert_to_instance_method(
     edits.sort(key=lambda edit: (edit.start.line, edit.start.column))
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     _verify_new_tree(new_workspace.file(file.path), file, function, class_node, calls)
-    return Success(workspace.root_text, tuple(edits), tuple(warnings))
+    moved = warnings_about(
+        context, symbol, f"would not find it: it is now a method of {class_node.name}"
+    )
+    return Success(workspace.root_text, tuple(edits), (*warnings, *moved))
 
 
 def _module_function_at(

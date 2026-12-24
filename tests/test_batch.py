@@ -247,7 +247,23 @@ def test_json_has_one_result_per_line_with_its_line_number():
               "newText": "c"
             }
           ],
-          "warnings": []
+          "warnings": [
+            {
+              "code": "visible-outside-workspace",
+              "message": "Code outside the workspace that uses main.f(a=...) would have to use the new name, c.",
+              "location": {
+                "file": "main.py",
+                "start": {
+                  "line": 1,
+                  "column": 7
+                },
+                "end": {
+                  "line": 1,
+                  "column": 8
+                }
+              }
+            }
+          ]
         },
         {
           "line": 3,

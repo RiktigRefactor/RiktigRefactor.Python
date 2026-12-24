@@ -63,6 +63,7 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.verification import verify_edits
+from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
 
 
@@ -101,7 +102,10 @@ def remove_unused_import(
     _verify_only_the_alias_is_gone(
         file, new_workspace.file(file.path), found, removes_the_block
     )
-    return Success(workspace.root_text, (edit,))
+    warnings = ()
+    if found.placement is _Placement.MODULE:
+        warnings = warnings_about(context, found.symbol, "would not find it")
+    return Success(workspace.root_text, (edit,), warnings)
 
 
 class _Placement(Enum):

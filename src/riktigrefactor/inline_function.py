@@ -60,6 +60,7 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import OffsetShifter, verify_edits
+from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
 
 
@@ -230,7 +231,10 @@ def inline_function(request: InlineFunctionRequest, workspace: Workspace) -> Res
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     for plan in plans:
         _verify_plan(workspace, new_workspace, edits, function, plan)
-    return Success(workspace.root_text, tuple(edits))
+    warnings = ()
+    if request.inline_all:
+        warnings = warnings_about(context, function.symbol, "would not find it")
+    return Success(workspace.root_text, tuple(edits), warnings)
 
 
 def _function_named_at(context: AnalyzedWorkspace, occurrence: Occurrence) -> _Function:

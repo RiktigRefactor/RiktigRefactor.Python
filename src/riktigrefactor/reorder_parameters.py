@@ -83,6 +83,7 @@ from riktigrefactor.semantics import (
 )
 from riktigrefactor.strict_zip import zip_strict
 from riktigrefactor.verification import verify_edits
+from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
 
 
@@ -243,7 +244,15 @@ def reorder_parameters(
     return Success(
         workspace.root_text,
         tuple(edits),
-        (*_warnings_of_calls(plans), *_other_warnings(function, lists)),
+        (
+            *_warnings_of_calls(plans),
+            *_warnings_of_comments(lists),
+            *warnings_about(
+                context,
+                function.symbol,
+                "would still pass its arguments in the old order",
+            ),
+        ),
     )
 
 
@@ -257,8 +266,8 @@ def _warnings_of_calls(plans: list[_CallPlan]) -> Iterator[RefactoringWarning]:
             )
 
 
-def _other_warnings(
-    function: _Function, lists: list[ReorderedList]
+def _warnings_of_comments(
+    lists: list[ReorderedList],
 ) -> Iterator[RefactoringWarning]:
     for one in lists:
         if one.comments_stay:
@@ -267,11 +276,6 @@ def _other_warnings(
                 "A comment here may be about an argument or a parameter that is now in another place.",
                 one.file.location_of_offsets(one.start, one.end),
             )
-    if function.symbol.is_module_global and not function.symbol.name.startswith("_"):
-        yield RefactoringWarning(
-            "function-may-be-used-outside-workspace",
-            f"{function.symbol.name} is public, so code outside the workspace may call it with the arguments in the old order.",
-        )
 
 
 # ---- the function ------------------------------------------------------------------------------------------

@@ -45,7 +45,6 @@ from riktigrefactor.names_in_strings import (
 )
 from riktigrefactor.protocol import (
     ExtractObjectFromArgumentsRequest,
-    RefactoringWarning,
     RefusalCodes,
     RefusalError,
     Result,
@@ -66,6 +65,7 @@ from riktigrefactor.semantics import (
 from riktigrefactor.source_files import parts_of
 from riktigrefactor.source_statements import newline_of, statement_fills_its_lines
 from riktigrefactor.verification import verify_edits
+from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
 
 
@@ -167,14 +167,9 @@ class _Grouping:
         self.dataclass_import_needed = not self._dataclass_is_already_imported()
         edits = self._edits()
         self._verify(edits)
-        warnings = ()
-        if not self.called_symbol.name.startswith("_"):
-            warnings = (
-                RefactoringWarning(
-                    "function-may-be-used-outside-workspace",
-                    f"{self.called_symbol.name} is public, so code outside the workspace may call it with the old parameters.",
-                ),
-            )
+        warnings = warnings_about(
+            self.context, self.symbol, "would pass the arguments that are now grouped"
+        )
         return Success(self.workspace.root_text, edits, warnings)
 
     def _function_at(

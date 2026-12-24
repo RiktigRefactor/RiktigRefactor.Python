@@ -34,6 +34,7 @@ from riktigrefactor.source_statements import (
     string_continuation_lines,
 )
 from riktigrefactor.verification import verify_edits
+from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
 
 
@@ -80,16 +81,17 @@ def replace_parameter_with_value(
             f"{description} may use the parameter {parameter_occurrence.source_name} by its spelling.",
             where,
         )
-    for occurrence in context.bindings.module_of_file(
-        function_file.path
-    ).occurrences_of_node(function):
-        if (
-            occurrence.role is OccurrenceRole.DEFINITION
-            and occurrence.symbol.is_module_global
-        ):
-            check_function_has_no_role(
-                context, occurrence.symbol, function_file.location_of_node(function)
-            )
+    function_symbol = next(
+        occurrence.symbol
+        for occurrence in context.bindings.module_of_file(
+            function_file.path
+        ).occurrences_of_node(function)
+        if occurrence.role is OccurrenceRole.DEFINITION
+    )
+    if function_symbol.is_module_global:
+        check_function_has_no_role(
+            context, function_symbol, function_file.location_of_node(function)
+        )
     calls = _every_call(context, function, function_file)
     arguments = [
         (call_file, call, _argument_for(call_file, function, parameter, call))
@@ -118,7 +120,12 @@ def replace_parameter_with_value(
     _verify_syntax_trees(
         workspace, new_workspace, edits, function, parameter, assignment_text, arguments
     )
-    return Success(workspace.root_text, tuple(edits))
+    warnings = warnings_about(
+        context,
+        function_symbol,
+        "would still pass the parameter that is gone",
+    )
+    return Success(workspace.root_text, tuple(edits), warnings)
 
 
 def _parameter_at(

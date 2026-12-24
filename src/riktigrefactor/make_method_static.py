@@ -50,6 +50,7 @@ from riktigrefactor.semantics import (
 )
 from riktigrefactor.source_statements import newline_of
 from riktigrefactor.verification import verify_edits
+from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
 
 PASS_OPTION = "pass"
@@ -148,7 +149,10 @@ def make_method_static(
         receiver_occurrences,
         receiver_name,
     )
-    return Success(workspace.root_text, tuple(edits), ())
+    warnings = warnings_about(
+        context, method_symbol, "would have to pass the object as the first argument"
+    )
+    return Success(workspace.root_text, tuple(edits), warnings)
 
 
 def _method_at(

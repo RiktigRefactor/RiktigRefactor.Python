@@ -100,6 +100,7 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.strict_zip import zip_strict
 from riktigrefactor.verification import verify_edits
+from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
 
 _STRING_WITH_SOURCE_TEXT_NODES = tuple(
@@ -365,7 +366,12 @@ class _Move:
         )
         self._check_import_changes_are_unobservable(new_workspace, imports_to_add)
         self._verify_new_trees(new_workspace, references, imports_to_add, target_class)
-        return Success(self.workspace.root_text, tuple(edits), tuple(self.warnings))
+        moved = warnings_about(
+            self.context,
+            member_symbol,
+            f"would not find it there: it is now in {self.request.target}",
+        )
+        return Success(self.workspace.root_text, tuple(edits), (*self.warnings, *moved))
 
     def _symbol_of_member(self) -> Symbol:
         module = self.context.bindings.module_of_file(self.source.path)

@@ -56,7 +56,7 @@ def test_the_documented_python_m_command_does_not_run_files_of_the_workspace(
         (tmp_path / f"{name}.py").write_text(
             "raise SystemExit('the workspace file ran')\n", encoding="utf-8"
         )
-    (tmp_path / "app.py").write_text("count = 1\nprint(count)\n", encoding="utf-8")
+    (tmp_path / "app.py").write_text("_count = 1\nprint(_count)\n", encoding="utf-8")
 
     completed = subprocess.run(
         [
@@ -366,7 +366,23 @@ def test_batch_json_prints_the_batch_result(tmp_path, capsys):
           "newText": "c"
         }
       ],
-      "warnings": [],
+      "warnings": [
+        {
+          "code": "visible-outside-workspace",
+          "message": "Code outside the workspace that uses app.f(a=...) would have to use the new name, c.",
+          "location": {
+            "file": "app.py",
+            "start": {
+              "line": 1,
+              "column": 7
+            },
+            "end": {
+              "line": 1,
+              "column": 8
+            }
+          }
+        }
+      ],
       "results": [
         {
           "line": 1,
@@ -398,7 +414,23 @@ def test_batch_json_prints_the_batch_result(tmp_path, capsys):
               "newText": "c"
             }
           ],
-          "warnings": []
+          "warnings": [
+            {
+              "code": "visible-outside-workspace",
+              "message": "Code outside the workspace that uses app.f(a=...) would have to use the new name, c.",
+              "location": {
+                "file": "app.py",
+                "start": {
+                  "line": 1,
+                  "column": 7
+                },
+                "end": {
+                  "line": 1,
+                  "column": 8
+                }
+              }
+            }
+          ]
         },
         {
           "line": 2,

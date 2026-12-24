@@ -64,7 +64,7 @@ def test_only_a_call_whose_order_of_evaluation_changes_has_a_warning():
     ] == [
         ("evaluation-order-changed", 6),
         ("evaluation-order-changed", 9),
-        ("function-may-be-used-outside-workspace", None),
+        ("visible-outside-workspace", 1),
     ]
 
 

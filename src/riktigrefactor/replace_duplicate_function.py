@@ -20,7 +20,6 @@ from riktigrefactor.names_in_strings import (
     global_may_be_rebound,
 )
 from riktigrefactor.protocol import (
-    RefactoringWarning,
     RefusalCodes,
     RefusalError,
     ReplaceDuplicateFunctionRequest,
@@ -47,6 +46,7 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
 )
 from riktigrefactor.verification import OffsetShifter, verify_edits
+from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
 
 
@@ -133,14 +133,9 @@ def replace_duplicate_function(
     _verify_result(
         workspace, new_workspace, file.path, edits, duplicate, kept_symbol, calls
     )
-    warnings = ()
-    if not duplicate.name.startswith("_"):
-        warnings = (
-            RefactoringWarning(
-                "duplicate-may-be-used-outside-workspace",
-                f"{duplicate.name} is public, so code outside the workspace may use it.",
-            ),
-        )
+    warnings = warnings_about(
+        context, duplicate_symbol, f"would have to use {kept.name}"
+    )
     return Success(workspace.root_text, edits, warnings)
 
 

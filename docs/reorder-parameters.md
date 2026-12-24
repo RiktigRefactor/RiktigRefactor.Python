@@ -100,7 +100,7 @@ Then it finds and binds every call again, and checks that each argument fills th
 ## Limitations
 
 - The workspace is taken to be the whole program.
-  A public function gets the warning `function-may-be-used-outside-workspace`, which matters here: a call from outside still runs, and passes the wrong values.
+  A public function gets the warning [`visible-outside-workspace`](limitations.md#visible-outside-the-workspace), which matters here: a call from outside still runs, and passes the wrong values.
 - What reads the signature is not found, such as `inspect.signature` on an object that `gc` gives.
 - When a call returns, CPython frees the values of parameters that nothing else uses in the order of the parameters, so the order of their `__del__` can change.
 - Descriptions of parameters in a docstring keep their order.

@@ -43,6 +43,15 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
 - With Python 3.6, how often the operands of `and` and `or` in a condition are tested for truth: an optimization of the bytecode applies only where the code around it is short enough, so any change of the length of a function can change it for an unrelated condition, which only a `__bool__` or `__len__` with an effect sees.
   With Python 3.5 the same happens only in code of 64 KB or more.
 
+## Visible outside the workspace
+
+The workspace is taken for the whole program, so callers outside it are not updated.
+A refactoring that renames, removes, or moves something that code outside the workspace could use, or changes its signature, reports the warning `visible-outside-workspace`; it never refuses for that.
+Code outside could use what a module's `__all__` lists, and what has no name on its path (package, module, class, own name) that starts with an underscore, other than a dunder name, also through a public module that imports it from a private one.
+A parameter counts like its function, unless it can only be passed by position.
+Variables of a function, and what a function defines, never count.
+A star import that makes a private module's name public is not followed.
+
 ## References outside the program
 
 References from outside the program are not checked or changed, such as developer scripts in any language (shell, PowerShell, batch, makefiles, Dockerfiles), CI workflows, the configuration of tools that are not part of Python or its packaging standards (such as pytest, tox, Ruff, and setuptools; the names that pytest finds tests and fixtures by are [refused](rename.md#what-is-refused) instead), team documentation such as a wiki, and local scripts that are not checked in.

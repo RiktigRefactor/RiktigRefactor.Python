@@ -69,6 +69,7 @@ from riktigrefactor.source_statements import (
     statement_start,
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace, module_name_for_path
 
 
@@ -193,15 +194,12 @@ class _Move:
         edits = self._edits(imports_to_rewrite, source_needs_import)
         self._check_import_changes_are_unobservable(edits)
         self._verify(edits)
-        warnings = list(self.warnings)
-        if not self.symbol.name.startswith("_"):
-            warnings.append(
-                RefactoringWarning(
-                    "function-may-be-used-outside-workspace",
-                    f"{self.symbol.name} is public, so code outside the workspace may import it from its old module.",
-                )
-            )
-        return Success(self.workspace.root_text, edits, tuple(warnings))
+        moved = warnings_about(
+            self.context,
+            self.symbol,
+            f"may not find it there: it is now in {self.target.module_name}",
+        )
+        return Success(self.workspace.root_text, edits, (*self.warnings, *moved))
 
     def _function_at(self, offset: int):
         at_cursor = self.bindings.occurrences_at_cursor(self.source.path, offset)

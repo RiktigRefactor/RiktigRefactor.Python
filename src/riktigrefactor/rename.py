@@ -24,6 +24,7 @@ from typing import Any
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain
+from riktigrefactor.closed_classes import symbol_of_class
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_dynamic_access,
@@ -103,6 +104,10 @@ from riktigrefactor.soft_keywords import SOFT_KEYWORDS
 from riktigrefactor.source_files import without_suffix
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.verification import verify_edits
+from riktigrefactor.visible_outside import (
+    warnings_about_attribute,
+    warnings_about_renaming,
+)
 from riktigrefactor.workspace import SourceFile, Workspace
 
 _BINDING_CHANGED_MARKERS = (
@@ -225,6 +230,11 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     if allowed:
         warnings.extend(_dynamic_access_warnings(context, symbols, new_name))
         warnings.extend(parameter_warnings)
+    warnings.extend(
+        warnings_about_renaming(
+            context, symbols, f"would have to use the new name, {new_name}"
+        )
+    )
     renamed_symbols = dict.fromkeys(symbols, new_name)
     return RenamePlan(
         tuple(sorted(edits, key=_edit_order)), renamed_symbols, tuple(warnings)
@@ -262,7 +272,16 @@ def _plan_instance_attribute_rename(
     return RenamePlan(
         tuple(sorted(edits, key=_edit_order)),
         {cursor.symbol: new_name},
-        (*uses.open_class_warnings, *warnings),
+        (
+            *uses.open_class_warnings,
+            *warnings,
+            *warnings_about_attribute(
+                context,
+                symbol_of_class(context, context.file(cursor.file), class_node),
+                cursor.symbol.name,
+                f"would have to use the new name, {new_name}",
+            ),
+        ),
         frozenset(
             (occurrence.file, occurrence.start_offset)
             for occurrence in uses.other_classes_occurrences

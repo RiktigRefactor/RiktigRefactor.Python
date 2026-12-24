@@ -39,7 +39,7 @@ For a duplicated block, extract each copy with [Extract Non-capturing Lambda / I
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 Decorators, annotations, defaults that are not constants, bodies that define functions, classes, lambdas or generators, logging, a duplicate used as a value or from another file, comments that would be lost, dynamic access to either name, and any attribute or string anywhere that is spelled like the duplicate.
-A public duplicate gives the warning `duplicate-may-be-used-outside-workspace`.
+A public duplicate gives the warning [`visible-outside-workspace`](limitations.md#visible-outside-the-workspace).
 
 ## Command
 
