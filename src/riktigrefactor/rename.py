@@ -27,6 +27,7 @@ from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_pl
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_dynamic_access,
+    runpy_reads,
     suggestion_to_allow,
 )
 from riktigrefactor.imports_of_another_file import ambiguous_imports, files_led_through
@@ -1307,6 +1308,11 @@ def _all_calls_of_function_if_known(
             return why(
                 "this import may reach it by another module name",
                 other.location_of_node(statement),
+            )
+        for occurrence in runpy_reads(context):
+            return why(
+                "runpy returns the globals of a module, which may be called without their names",
+                _location_of(bindings, occurrence),
             )
     if bindings.global_may_be_rebound_elsewhere(function_symbol):
         return why("its name may be rebound from elsewhere")

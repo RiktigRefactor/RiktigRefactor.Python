@@ -4,7 +4,8 @@ These are the ways in which the text of a program names something without the sy
 - a path to it, with any prefix and suffix: `"lib.describe"`, `"lib:describe"`, `"ext://lib.STREAM"`, f"{module}.describe";
 - a field of a format string: `"{0.total}"`, `"{module.VERSION}"`;
 - code in a string that a library runs: doctests, timeit, cProfile, `python -c`;
-- a keyword of a call that also gets the module: `mock.patch.multiple(lib, describe=...)`;
+- a keyword of a call that also gets the module: `mock.patch.multiple(lib, describe=...)`,
+  `mock.patch.multiple(__name__, describe=...)`, `mock.patch.dict("lib.__dict__", describe=...)`;
 - a Python script without a suffix, which is not among the files that the tool changes.
 """
 
@@ -383,6 +384,8 @@ class _Finder:
         """`mock.patch.multiple("lib", describe=...)`, `mock.patch.multiple(lib, describe=...)`, and the like."""
         keywords = {keyword.arg for keyword in call.keywords if keyword.arg is not None}
         strings = {argument.value for argument in _literal_strings(call.args)}
+        if self._names_member_of_a_namespace(file, call, keywords):
+            return True
         if (keywords | strings).isdisjoint(self.all_names):
             return False
         if any(
@@ -411,6 +414,40 @@ class _Finder:
         return any(
             unknown_keywords & self.names_by_module.get(module, set())
             for module in modules
+        )
+
+    def _names_member_of_a_namespace(
+        self, file: SourceFile, call: ast.Call, keywords: set[str]
+    ) -> bool:
+        """`patch.multiple(__name__, describe=...)`, `patch.multiple(target="lib", describe=...)`, and
+        `patch.dict("lib.__dict__", describe=...)` or `patch.dict("lib.__dict__", {"describe": ...})`.
+        """
+        given = [*call.args, *(keyword.value for keyword in call.keywords)]
+        inside = [node for argument in given for node in ast.walk(argument)]
+        strings = {node.value for node in _literal_strings(inside)}  # type: ignore[arg-type]
+        names = (keywords | strings) & self.all_names
+        if not names:
+            return False
+        modules: set[str] = set()
+        function = getattr(call.func, "attr", getattr(call.func, "id", None))
+        if function == "multiple":
+            for string in strings:
+                modules |= self.modules_by_name.get(string, set())
+        if any(string.endswith("__dict__") for string in strings):
+            for string in strings:
+                path, _, last = string.rpartition(".")
+                if last == "__dict__":
+                    modules |= self.modules_by_name.get(path, set())
+        reads_own_name = any(
+            isinstance(node, ast.Name) and node.id == "__name__" for node in inside
+        )
+        if reads_own_name and (
+            function == "multiple"
+            or any(string.endswith("__dict__") for string in strings)
+        ):
+            modules.add(file.module_key)
+        return any(
+            names & self.names_by_module.get(module, set()) for module in modules
         )
 
 
