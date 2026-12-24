@@ -8,7 +8,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from riktigrefactor.protocol import Success
+from riktigrefactor.protocol import Location, RefusalError, Success
+from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
 from riktigrefactor.semantics import (
     BINDING_ROLES,
     Occurrence,
@@ -20,7 +21,8 @@ from riktigrefactor.version import VERSION
 from riktigrefactor.workspace import Workspace
 
 TOOL_NAME = "riktig-py"
-PREFIX = ". r "
+PROVEN_PREFIX = ". r "
+PREFIX_WHEN_BEHAVIOR_MAY_CHANGE = "! r "
 
 
 @dataclass(frozen=True)
@@ -44,16 +46,54 @@ def commit_message(
     trailer_lines = _trailer_lines(refactoring, request, start, end)
     files = {edit.file for edit in result.edits}
     edits = len(result.edits)
-    body = (
-        f"Behavior-preserving {title_of(refactoring)} "
-        f"across {len(files)} file(s) ({edits} edit(s))."
-    )
-    subject = PREFIX + _SUBJECTS[refactoring](_Names(workspace, request))
+    prefix = PROVEN_PREFIX
+    body = f"{title_of(refactoring)} across {len(files)} file(s) ({edits} edit(s))."
+    options = _allow_options_relied_on(refactoring, request, workspace, result)
+    if options:
+        prefix = PREFIX_WHEN_BEHAVIOR_MAY_CHANGE
+        body += f"\nBehavior may change: relied on {', '.join(options)}."
+    else:
+        body = f"Behavior-preserving {body}"
+    subject = prefix + _SUBJECTS[refactoring](_Names(workspace, request))
     return CommitMessage(
         subject,
         body,
         "\n".join([*trailer_lines, f"Refactor-Tool: {TOOL_NAME} {VERSION}"]),
     )
+
+
+def _allow_options_relied_on(
+    refactoring: str, request: Any, workspace: Workspace, result: Success
+) -> list[str]:
+    """The `allow...` options without which the refactoring would be refused, or would make other edits.
+
+    Runs the refactoring again without each option, so that no refactoring has to report which options it used.
+    """
+    needed = dict(request.to_json("")["options"])
+    given = [name for name in needed if name.startswith("allow")]
+    for name in given:
+        without = {other: value for other, value in needed.items() if other != name}
+        if _makes_the_same_edits(refactoring, request, without, workspace, result):
+            needed = without
+    return [name for name in given if name in needed]
+
+
+def _makes_the_same_edits(
+    refactoring: str,
+    request: Any,
+    options: dict[str, Any],
+    workspace: Workspace,
+    result: Success,
+) -> bool:
+    descriptor = REFACTORINGS_BY_NAME[refactoring]
+    location = Location(request.file, *_location_of(request))
+    try:
+        other = descriptor.run(
+            descriptor.request_from_protocol(location, options), workspace
+        )
+    except RefusalError:
+        return False
+    return isinstance(other, Success) and other.edits == result.edits
 
 
 def title_of(refactoring: str) -> str:

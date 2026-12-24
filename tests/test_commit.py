@@ -109,6 +109,50 @@ def test_commit_message_works_where_only_the_package_files_are_installed(
     assert f"Refactor-Tool: riktig-py {VERSION}" in result.stdout
 
 
+OPEN_CLASS = (
+    "class C:\n    def __init__(self):\n        self.x = 1  # |x\n\n\nclasses = [C]\n"
+)
+
+
+def printed_commit_message(capsys) -> str:
+    printed = capsys.readouterr().out
+    return printed[printed.index(" r Rename ") - 1 :].replace(VERSION, "VERSION")
+
+
+def test_a_result_that_relies_on_an_allow_option_says_that_behavior_may_change(
+    tmp_path, capsys
+):
+    """
+    ! r Rename `C.x` -> `C.n`
+
+    Rename across 1 file(s) (1 edit(s)).
+    Behavior may change: relied on allowOpenClass.
+
+    Refactor: rename python order.py:3:14 {"allowOpenClass":true,"newName":"n"}
+    Refactor-Tool: riktig-py VERSION
+    """
+    (tmp_path / "order.py").write_bytes(OPEN_CLASS.encode())
+    rename_count_to_n(tmp_path, "--allow-open-class", "--commit-message")
+    verify_inline(printed_commit_message(capsys))
+
+
+def test_only_the_options_that_were_needed_are_named(tmp_path, capsys):
+    (tmp_path / "order.py").write_bytes(OPEN_CLASS.encode())
+    rename_count_to_n(
+        tmp_path, "--allow-open-class", "--allow-dynamic-access", "--commit-message"
+    )
+    assert "relied on allowOpenClass." in printed_commit_message(capsys)
+
+
+def test_an_allow_option_that_was_not_needed_keeps_the_proven_prefix(
+    repository, capsys
+):
+    rename_count_to_n(repository, "--allow-dynamic-access", "--commit-message")
+    message = printed_commit_message(capsys)
+    assert message.startswith(". r Rename")
+    assert "Behavior-preserving Rename" in message
+
+
 def test_the_json_result_has_the_commit_object(repository, capsys):
     rename_count_to_n(repository, "--commit-message", "--json")
     commit = json.loads(capsys.readouterr().out)["commit"]
@@ -234,7 +278,7 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     . r Move Statement into Branches in `fill_cost`
     . r Chain Exclusive Ifs in `pick`
     . r Replace `size` with `area`
-    . r Move `total` to Module `pricing`
+    ! r Move `total` to Module `pricing`
     . r Extract Object `QuoteLine` from Arguments of `quote`
     . r Inline Function `pair`
     . r Extract IIFE in `fetch_total`
