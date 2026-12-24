@@ -13,11 +13,6 @@ _A_VALUE = "The value does not depend on where or when it is evaluated, and eval
 ATTRIBUTE_VALUE_NODES: dict[str, str] = {
     "Constant": _A_VALUE,
     "Tuple": _A_VALUE,
-    "List": _A_VALUE
-    + " It is one object, as before; where the module may run twice, it is refused.",
-    "Set": _A_VALUE + " Only of constants and tuples, which can be hashed.",
-    "Dict": _A_VALUE
-    + " Only with keys that are constants and tuples, which can be hashed.",
     "UnaryOp": "Only the sign of a number.",
     "UAdd": "Only the sign of a number.",
     "USub": "Only the sign of a number.",
@@ -81,27 +76,16 @@ CLASS_BODY_STATEMENTS: dict[str, str] = {
 
 
 def unsupported_value(value: ast.expr) -> ast.AST | None:
-    """The first node of an attribute's value that is not a literal that can move."""
+    """The first node of an attribute's value that is not a constant, a signed number, or a tuple of these."""
     if type(value).__name__ not in ATTRIBUTE_VALUE_NODES:
         return value
     if isinstance(value, ast.Constant):
         return None
     if isinstance(value, ast.UnaryOp):
         return None if _is_signed_number(value) else value
-    if isinstance(value, (ast.Tuple, ast.List)):
+    if isinstance(value, ast.Tuple):
         return next(
             (bad for bad in map(unsupported_value, value.elts) if bad is not None),
-            None,
-        )
-    if isinstance(value, ast.Set):
-        return next(
-            (element for element in value.elts if not _is_hashable(element)), None
-        )
-    if isinstance(value, ast.Dict):
-        if any(key is None or not _is_hashable(key) for key in value.keys):
-            return value
-        return next(
-            (bad for bad in map(unsupported_value, value.values) if bad is not None),
             None,
         )
     return value
@@ -112,14 +96,6 @@ def _is_signed_number(value: ast.UnaryOp) -> bool:
         value.operand.value
     ) in (int, float, complex)
     return is_number and isinstance(value.op, (ast.USub, ast.UAdd))
-
-
-def _is_hashable(value: ast.expr) -> bool:
-    if isinstance(value, ast.Tuple):
-        return all(_is_hashable(element) for element in value.elts)
-    return isinstance(value, ast.Constant) or (
-        isinstance(value, ast.UnaryOp) and _is_signed_number(value)
-    )
 
 
 def unsupported_syntax_in_method(method: ast.AST) -> ast.AST | None:

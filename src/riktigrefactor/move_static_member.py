@@ -462,8 +462,8 @@ class _Move:
             if unsupported_value(member.value) is not None:
                 raise refuse(
                     MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
-                    "has a value that is not a literal, so moving it could change when it is evaluated or what its "
-                    "names mean",
+                    "has a value that is not a constant, a signed number, or a tuple of these; another value is evaluated "
+                    "when its class is created, which moving it could change",
                 )
             return
         is_plain_static = (
@@ -838,10 +838,6 @@ class _Move:
         ) and module_key in imported_module_keys(self.context)
         if not runs_twice or not isinstance(self.member, ast.Assign):
             return
-        is_mutable = any(
-            isinstance(node, (ast.List, ast.Set, ast.Dict))
-            for node in ast.walk(self.member.value)
-        )
         is_rebound = any(
             isinstance(attribute, ast.Attribute)
             and not isinstance(attribute.ctx, ast.Load)
@@ -849,7 +845,7 @@ class _Move:
                 self.context.parents.of(file, receiver) for file, receiver in references
             )
         )
-        if is_mutable or is_rebound:
+        if is_rebound:
             raise self.refuse(
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
                 f"{self.source.path} may run both as the script and as an imported module, so {self.name} can have two values "

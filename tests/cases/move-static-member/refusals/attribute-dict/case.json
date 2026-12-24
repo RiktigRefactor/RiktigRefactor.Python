@@ -2,8 +2,10 @@
   "options": {
     "target": "Pricing"
   },
+  "refuse": "member-not-movable",
   "spec": [
     "Python §8.8 Class definitions",
     "Python §6.3.1 Attribute references"
-  ]
+  ],
+  "notes": "Only a constant is certain to have the same value whenever its class is created."
 }

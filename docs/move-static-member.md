@@ -1,6 +1,6 @@
 # Move Static Member
 
-Moves a `@staticmethod` or a class attribute assigned once to a literal from one closed class to another, and rewrites each `Source.name` to `Target.name`.
+Moves a `@staticmethod` or a class attribute assigned once to a constant from one closed class to another, and rewrites each `Source.name` to `Target.name`.
 It follows the specification's [Move Static Member](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/move-static-member.md).
 
 ## Scope
@@ -62,7 +62,7 @@ Otherwise it goes after the docstring and `__future__` imports.
 
 Adding an import of a module that may run code is refused with `new-import-needed`, unless `allowImportChanges` allows it.
 A module is free of effects when it holds only undecorated definitions, constant assignments, and imports of such modules.
-The `@staticmethod` decorator counts as running code, so moving a static method into an existing module, or into a module that `createTarget` creates, needs `allowImportChanges`; moving a literal attribute into a module with no effects does not.
+The `@staticmethod` decorator counts as running code, so moving a static method into an existing module, or into a module that `createTarget` creates, needs `allowImportChanges`; moving a constant attribute into a module with no effects does not.
 The option does not lift the other refusals below.
 
 These are always refused:
@@ -112,13 +112,13 @@ This is the specification's [safety argument](https://github.com/RiktigRefactor/
 The member may be only one of these, and its syntax, its value, and the statements of both class bodies must be on an [allow-list](../src/riktigrefactor/move_static_member_allow_list.py), each with its reason:
 
 - a function decorated with only the builtin `@staticmethod`;
-- one `name = literal`, which is a constant, a signed number, or a tuple, list, set, or dict of them that can always be built.
+- one `name = constant`: a number, also with a sign, a string, bytes, `True`, `False`, `None`, `...`, or a tuple of these.
 
 1. *Same references.*
    Every use is `Source.name`, no subclass or instance can find another member, no library visibly gets either class or an object of it, and nothing rebinds or deletes either class, so each use found the member and still does.
    After the edit, the tool compares each name in the moved member with what it meant before, and checks that each rewritten use and each new import is the target class.
 1. *Same initialization.*
-   A literal can be evaluated at any time, and `staticmethod` only wraps the function.
+   A constant can be evaluated at any time, and `staticmethod` only wraps the function.
    A file gains an import only next to one that already runs the target module, or where running that module does nothing observable.
    A use that could run before the source class exists, which fails now and would not after the move, is refused.
 1. *Same role.*
@@ -137,7 +137,7 @@ In detail:
 - The target class does not read the name in its own scope: in its body, a decorator, a default, or an annotation, which Python evaluates when it is read.
 - A file gains an import of the target only when some other import, not a relative one, shows that the target's module name works.
 - No file that has either class under its name, or would import the target, has a star import that may bind that name: the module must be in the workspace and have no such global.
-- An attribute's value is a literal, so evaluating it later or in another class changes nothing.
+- An attribute's value is a constant, so evaluating it later or in another class changes nothing.
 - A static method has no annotation or non-constant default and does not use `super`, `__class__`, `global`, or private names; its other names mean the same in the target because both classes are at module level.
 - `staticmethod` is the builtin, and no code may use the name by its spelling, such as `getattr(Source, "name")`, or name the member or either class in a string, such as `mock.patch("lib.Source.name")`.
 - A method with no decorator is refused: it takes a receiver, so use [Make Method Static](make-method-static.md) first.
