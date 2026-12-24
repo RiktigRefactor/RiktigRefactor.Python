@@ -273,32 +273,98 @@ def test_an_experimental_refactoring_needs_the_option(workspace):
             },
             "selection-pattern-mismatch",
         ),
-        (
-            {"file": "../outside.py", "selectionPattern": "(result) ="},
-            "file-not-found",
-        ),
     ],
 )
 def test_a_wrong_location_is_refused(workspace, location, code):
-    outside = workspace.parent / "outside.py"
-    outside.write_bytes(PROGRAM.encode("utf-8"))
-
     result = structured(
         workspace, location=dict({"file": "main.py"}, **location), apply=True
     )
 
     assert [reason["code"] for reason in result["reasons"]] == [code]
+
+
+def assert_is_a_mistake(result, said):
+    assert result["isError"] is True
+    assert said in result["content"][0]["text"]
+    assert "structuredContent" not in result
+
+
+@pytest.mark.parametrize("is_absolute", [False, True])
+@pytest.mark.parametrize("in_a_batch", [False, True])
+def test_a_file_outside_the_workspace_is_a_mistake_not_a_refusal(
+    workspace, is_absolute, in_a_batch
+):
+    outside = workspace.parent / "outside.py"
+    outside.write_bytes(PROGRAM.encode("utf-8"))
+    file = str(outside) if is_absolute else "../outside.py"
+    location = {"file": file, "selectionPattern": "(result) ="}
+    options = {"newName": "product"}
+    if in_a_batch:
+        action = {"refactoring": "rename", "location": location, "options": options}
+        arguments = {"workspace": str(workspace), "actions": [action], "apply": True}
+        result = result_of(call(1, "batch", arguments))
+    else:
+        result = result_of(
+            call(1, "rename", rename(workspace, location=location, apply=True))
+        )
+
+    assert_is_a_mistake(result, "outside.py is not a Python file of the workspace")
     assert outside.read_bytes() == PROGRAM.encode("utf-8")
 
 
-def test_an_absolute_path_outside_the_workspace_is_refused(workspace):
+def test_a_position_outside_the_file_is_a_mistake_not_a_refusal(workspace):
+    location = {
+        "file": "main.py",
+        "selectionPattern": "result",
+        "start": {"line": 99, "column": 1},
+    }
+
+    result = result_of(call(1, "rename", rename(workspace, location=location)))
+
+    assert_is_a_mistake(result, "99:1 is not a position in main.py")
+
+
+def test_every_refactoring_but_rename_takes_allow_caller_info_changes(workspace):
+    offered = {
+        tool["name"]: "allowCallerInfoChanges"
+        in tool["inputSchema"]["properties"]["options"]["properties"]
+        for tool in mcp_tools.tool_definitions()
+        if "options" in tool["inputSchema"]["properties"]
+    }
+    assert [name for name, is_offered in offered.items() if not is_offered] == [
+        "rename"
+    ]
+    arguments = {
+        "workspace": str(workspace),
+        "location": {"file": "main.py", "selectionPattern": "(result) ="},
+        "options": {"experimental": True, "allowCallerInfoChanges": True},
+    }
+    result = result_of(call(1, "inline_variable", arguments))
+    assert result["structuredContent"]["status"] == "success"
+
+
+def test_without_the_opt_in_the_workspace_is_not_looked_for():
+    location = {"file": "main.py", "selectionPattern": "(result) ="}
+    arguments = {"workspace": "/no/such/directory", "location": location}
+
+    result = result_of(call(1, "inline_variable", arguments))
+
+    [reason] = result["structuredContent"]["reasons"]
+    assert reason["code"] == "experimental-refactoring"
+
+
+def test_apply_does_not_write_through_a_link_out_of_the_workspace(workspace):
     outside = workspace.parent / "outside.py"
     outside.write_bytes(PROGRAM.encode("utf-8"))
-    location = {"file": str(outside), "selectionPattern": "(result) ="}
+    (workspace / "main.py").unlink()
+    try:
+        (workspace / "main.py").symlink_to(outside)
+    except OSError:
+        pytest.skip("this system does not let the user make links")
 
-    result = structured(workspace, location=location, apply=True)
+    result = result_of(call(1, "rename", rename(workspace, apply=True)))
 
-    assert [reason["code"] for reason in result["reasons"]] == ["file-not-found"]
+    assert_is_a_mistake(result, "main.py is a link")
     assert outside.read_bytes() == PROGRAM.encode("utf-8")
 
 
@@ -472,7 +538,9 @@ def test_list_refactorings():
     result = result_of(call(1, "list_refactorings", {}))
 
     listed = result["structuredContent"]["refactorings"]
-    assert [one["name"] for one in listed] == [r.name for r in REFACTORINGS]
+    assert [one["name"] for one in listed] == [
+        r.name.replace("-", "_") for r in REFACTORINGS
+    ]
     assert listed[0] == {
         "name": "rename",
         "summary": TOOL_DESCRIPTIONS["rename"].does,

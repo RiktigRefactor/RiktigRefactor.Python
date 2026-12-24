@@ -14,6 +14,7 @@ from inline_approval import (
 
 from riktigrefactor import batch, cli
 from riktigrefactor.protocol import Position, Success, TextEdit
+from riktigrefactor.refactorings import REFACTORINGS
 from riktigrefactor.version import VERSION
 
 REPOSITORY = Path(__file__).parent.parent
@@ -184,7 +185,6 @@ def test_unknown_file_is_an_error_with_exit_code_2(project, capsys):
 @pytest.mark.parametrize(
     "file, other_file, code",
     [
-        ("nope.py", {}, "file-not-found"),
         ("app.py", {"broken.py": "def (\n"}, "file-not-parseable"),
         ("app.py", {"src/app.py": "x = 1\n"}, "ambiguous-module-name"),
     ],
@@ -201,6 +201,38 @@ def test_an_error_with_a_code_is_a_json_result_with_json(
     result = json.loads(capsys.readouterr().out)
     assert result["status"] == "refused"
     assert [reason["code"] for reason in result["reasons"]] == [code]
+
+
+@pytest.mark.parametrize(
+    "location, said",
+    [
+        (["--file", "nope.py", "--at", "1:1"], "nope.py is not a Python file"),
+        (["--file", "../outside.py", "--at", "1:1"], "outside.py is not a Python file"),
+        (["--file", "app.py", "--at", "99:1"], "99:1 is not a position in app.py"),
+        (["--file", "app.py", "--at", "1:99"], "1:99 is not a position in app.py"),
+    ],
+)
+def test_a_location_outside_the_workspace_is_a_mistake_not_a_refusal(
+    project, capsys, location, said
+):
+    (project.parent / "outside.py").write_text("x = 1\n", encoding="utf-8")
+    arguments = ["rename", "--workspace", str(project), *location, "--new-name", "n"]
+
+    exit_code = cli.main([*arguments, "--json"])
+
+    captured = capsys.readouterr()
+    assert (exit_code, captured.out) == (cli.EXIT_ERROR, "")
+    assert said in captured.err
+
+
+def test_every_refactoring_but_rename_takes_allow_caller_info_changes(capsys):
+    without = []
+    for refactoring in REFACTORINGS:
+        with pytest.raises(SystemExit):
+            cli.main([refactoring.name, "--help"])
+        if "--allow-caller-info-changes" not in capsys.readouterr().out:
+            without.append(refactoring.name)
+    assert without == ["rename"]
 
 
 def test_an_error_with_a_code_is_a_json_result_in_a_batch_with_json(project, capsys):
@@ -471,16 +503,20 @@ def test_batch_json_prints_the_batch_result(tmp_path, capsys):
             1
           ]
         }
-      ]
+      ],
+      "commit": {
+        "subject": ". r Rename `f.a` -> `f.c`",
+        "body": "Behavior-preserving Rename across 1 file(s) (2 edit(s)).",
+        "trailer": "Refactor: rename python app.py:1:7 {\\"newName\\":\\"c\\"}\\nRefactor-Tool: riktig-py VERSION"
+      }
     }
     """
     arguments = write_batch(tmp_path, (7, "c"), (10, "c"))
     assert cli.main([*arguments, "--best-effort", "--json"]) == cli.EXIT_REFUSED
     printed = json.loads(capsys.readouterr().out)
     printed.pop("workspaceRoot", None)
-    verify_inline(
-        with_the_error_wording_of_the_latest_python(json.dumps(printed, indent=2))
-    )
+    text = json.dumps(printed, indent=2).replace(VERSION, "VERSION")
+    verify_inline(with_the_error_wording_of_the_latest_python(text))
 
 
 def test_batch_with_a_bad_line_or_missing_file_is_an_error(tmp_path, capsys):

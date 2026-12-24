@@ -132,13 +132,11 @@ def test_without_a_workspace_the_workspace_and_git_checks_are_skipped(tmp_path):
     assert doctor.exit_code_for(report) == 0
 
 
-def test_a_workspace_that_does_not_exist_names_the_refusal_code(tmp_path):
+def test_a_workspace_that_does_not_exist_does_not_load(tmp_path):
     report = report_for(tmp_path, tmp_path / "missing")
     assert report["workspace"]["status"] == "failed"
-    assert report["workspace"]["refusalCode"] == "file-not-found"
-    assert "A refactoring would be refused with [file-not-found]." in text_of(
-        report, tmp_path
-    )
+    assert "refusalCode" not in report["workspace"]
+    assert "missing does not exist." in text_of(report, tmp_path)
     assert doctor.exit_code_for(report) == 1
 
 
@@ -304,7 +302,7 @@ def test_the_command_exits_with_1_when_the_workspace_does_not_load(
         ["--workspace", str(tmp_path / "missing")], capsys, monkeypatch, tmp_path
     )
     assert code == cli.EXIT_REFUSED
-    assert "[file-not-found]" in captured.out
+    assert "missing does not exist." in captured.out
 
 
 def test_json_prints_the_same_report(tmp_path, project, capsys, monkeypatch):

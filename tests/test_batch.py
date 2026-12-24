@@ -327,3 +327,66 @@ def test_a_request_for_another_workspace_is_an_error(tmp_path):
         parse_actions(json.dumps(request), workspace)
     same = {**rename(1, 7, "n"), "workspace": str(tmp_path)}
     assert len(parse_actions(json.dumps(same), workspace)) == 1
+
+
+def commit_of(requests, **options):
+    _, result = run(requests, **options)
+    return result.to_json().get("commit")
+
+
+def test_a_batch_has_one_commit_message_with_a_trailer_for_each_action():
+    commit = commit_of(
+        [rename(1, 7, "first"), extract((6, 12), (6, 17)), rename(5, 7, "left")]
+    )
+    assert commit["subject"] == ". r 3 refactorings: Rename, Extract IIFE"
+    assert commit["body"].startswith(
+        "Behavior-preserving Rename, Extract IIFE across 1 file(s)"
+    )
+    assert commit["trailer"].splitlines()[:-1] == [
+        'Refactor: rename python main.py:1:7 {"newName":"first"}',
+        "Refactor: extract-iife python main.py:6:12-6:17",
+        'Refactor: rename python main.py:5:7 {"newName":"left"}',
+    ]
+
+
+def test_the_commit_message_of_a_partial_batch_has_only_the_applied_actions():
+    requests = [rename(1, 7, "c"), rename(1, 10, "c")]
+    commit = commit_of(requests, best_effort=True)
+    assert commit["subject"] == ". r Rename `f.a` -> `f.c`"
+    assert commit["trailer"].count("Refactor:") == 1
+    assert commit_of(requests) is None
+
+
+def test_the_commit_message_of_a_batch_names_the_allow_options_that_it_relied_on():
+    text = "value = 1\nname = str()\nprint(globals().get(name))\n"
+    needed, not_needed = rename(1, 1, "first"), rename(1, 1, "second")
+    needed["options"]["allowDynamicAccess"] = True
+    commit = commit_of([needed], text=text)
+    assert commit["subject"] == "! r Rename `value` -> `first`"
+    assert "relied on allowDynamicAccess" in commit["body"]
+    not_needed["options"]["allowDynamicAccess"] = True
+    assert commit_of([not_needed], text="value = 1\n")["subject"].startswith(". r ")
+
+
+@pytest.mark.parametrize(
+    "request_json, said",
+    [
+        (rename(1, 7, "c", file="other.py"), "other.py is not a Python file"),
+        (rename(99, 1, "c"), "99:1 is not a position"),
+        (
+            {**rename(1, 7, "c"), "options": {"newName": "c", "force": True}},
+            'does not take the option "force"',
+        ),
+        (
+            {
+                **rename(1, 7, "c"),
+                "options": {"newName": "c", "allowCallerInfoChanges": True},
+            },
+            "does not take",
+        ),
+    ],
+)
+def test_a_request_that_cannot_be_acted_on_stops_the_batch(request_json, said):
+    workspace = Workspace.from_texts("/project", {"main.py": PROGRAM})
+    with pytest.raises(BatchRequestError, match=said):
+        parse_actions(json.dumps(request_json), workspace)

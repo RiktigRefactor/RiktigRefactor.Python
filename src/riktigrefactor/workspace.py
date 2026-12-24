@@ -10,6 +10,7 @@ import ast
 import bisect
 import contextlib
 import io
+import os
 import re
 import tokenize
 import warnings
@@ -26,6 +27,7 @@ from riktigrefactor.protocol import (
     Position,
     RefusalCodes,
     RefusalError,
+    RequestMistakeError,
     TextEdit,
     nested_too_deeply,
 )
@@ -47,6 +49,10 @@ from riktigrefactor.standard_modules import MODULES_FOUND_BEFORE_ANY_FILE
 
 _LINE_BREAK = re.compile(r"\r\n|\r|\n")
 _UTF8_BYTE_ORDER_MARK = "﻿"
+
+
+class CannotWriteError(OSError):
+    """A file that `Workspace.write_texts` must not write; nothing has been written."""
 
 
 @dataclass(frozen=True)
@@ -155,13 +161,13 @@ class SourceFile:
 
     def offset_of_position(self, position: Position) -> int:
         if not 1 <= position.line <= len(self._line_starts) or position.column < 1:
-            raise self._invalid_position(position)
+            raise self._position_outside_the_file(position)
         offset = self._line_starts[position.line - 1] + position.column - 1
         if offset > self.line_text_end_offset(position.line):
-            raise self._invalid_position(position)
+            raise self._position_outside_the_file(position)
         return offset
 
-    def _invalid_position(self, position: Position) -> RefusalError:
+    def _position_outside_the_file(self, position: Position) -> RequestMistakeError:
         line_count = len(self._line_starts)
         if 1 <= position.line <= line_count:
             length = self.line_text_end_offset(position.line) - self.line_start_offset(
@@ -172,9 +178,8 @@ class SourceFile:
             why = f"it has {line_count} lines"
         if re.search(r"\r(?!\n)", self.text):
             why += ", and a carriage return alone ends a line, as it does for Python"
-        return RefusalError(
-            RefusalCodes.INVALID_SELECTION,
-            f"{position.line}:{position.column} is not a position in {self.path}: {why}.",
+        return RequestMistakeError(
+            f"{position.line}:{position.column} is not a position in {self.path}: {why}."
         )
 
     def offset_of_ast_position(self, line: int, utf8_column: int) -> int:
@@ -308,6 +313,9 @@ class Workspace:
         self.build_files: list[BuildFile] = []
         """The build and task files, which can name a module and an object in it (see names_in_build_files.py)."""
         self.stub_files: list[StubFile] = []
+        self.contents_read: dict[str, bytes] = {}
+        """What each loaded file held when it was read, shared by the workspaces made from this one, so that
+        `write_texts` can tell whether the file has changed since."""
 
     @property
     def root_text(self) -> str:
@@ -317,14 +325,16 @@ class Workspace:
     def load(root: str | Path) -> Workspace:
         root_path = Path(root).resolve()
         if not root_path.is_dir():
-            raise RefusalError(
-                RefusalCodes.FILE_NOT_FOUND,
-                f"The workspace directory {root} does not exist.",
-            )
+            raise RequestMistakeError(f"The workspace directory {root} does not exist.")
+
+        contents_read: dict[str, bytes] = {}
 
         def read(path: Path) -> SourceFile:
             relative = path.relative_to(root_path).as_posix()
-            file = SourceFile(relative, *_decode_source(relative, path.read_bytes()))
+            contents_read[relative] = path.read_bytes()
+            file = SourceFile(
+                relative, *_decode_source(relative, contents_read[relative])
+            )
             file.check_compiles()
             return file
 
@@ -366,6 +376,7 @@ class Workspace:
             texts.setdefault(path, code)
         workspace = Workspace._with_module_names(root_path, files)
         workspace.scripts = texts
+        workspace.contents_read = contents_read
         workspace.directory_links = directory_links(root_path)
         workspace.files_changing_the_import_path = files_that_change_the_import_path(
             root_path
@@ -433,16 +444,14 @@ class Workspace:
         workspace.directories_given_to_pytest = self.directories_given_to_pytest
         workspace.build_files = self.build_files
         workspace.stub_files = self.stub_files
+        workspace.contents_read = self.contents_read
         return workspace
 
     def file(self, path: str) -> SourceFile:
         normalized = self.relative_path(path)
         source_file = self.files.get(normalized)
         if source_file is None:
-            raise RefusalError(
-                RefusalCodes.FILE_NOT_FOUND,
-                f"{path} is not a Python file of the workspace.",
-            )
+            raise RequestMistakeError(f"{path} is not a Python file of the workspace.")
         return source_file
 
     def relative_path(self, path: str | Path) -> str:
@@ -506,16 +515,16 @@ class Workspace:
         }
 
     def write_texts(self, texts: Mapping[str, str]) -> None:
-        """Writes all the files or none: it encodes every text and opens every file that exists for writing before it
-        writes any, and if a write fails, it puts back what it wrote and removes what it created.
+        """Writes all the files or none: it encodes every text and checks every file before it writes any, and if a write
+        fails, it puts back what it wrote and removes what it created.
+
+        Raises `CannotWriteError` for a file that is outside the workspace once links are followed, or that has changed
+        since it was read, and for a file to create that is there already.
         """
         contents = {
             self.root / path: self._encoded(path, text) for path, text in texts.items()
         }
-        originals = {
-            target: target.read_bytes() if target.exists() else None
-            for target in contents
-        }
+        originals = {self.root / path: self._content_to_replace(path) for path in texts}
         for target, original in originals.items():
             if original is not None:
                 with target.open("r+b"):
@@ -533,12 +542,37 @@ class Workspace:
                 created += reversed(missing)
                 written.append(target)
                 target.write_bytes(content)
+            for path in texts:
+                self.contents_read[path] = contents[self.root / path]
         except OSError as error:
             not_restored = self._restore(originals, written, created)
             if not_restored:
                 note = f"These files could not be restored: {', '.join(not_restored)}."
                 error.__notes__ = [*getattr(error, "__notes__", []), note]
             raise
+
+    def _content_to_replace(self, path: str) -> bytes | None:
+        """What the file holds now, or None for a file to create; raises `CannotWriteError` if it must not be written."""
+        target = self.root / path
+        root = self.root.resolve()
+        real_target = target.resolve()
+        if root not in real_target.parents:
+            raise CannotWriteError(
+                f"{path} is a link, or below one, to {real_target}, which is outside the workspace"
+            )
+        if path not in self.files:
+            if os.path.lexists(target):
+                raise CannotWriteError(f"{path} would be created, but it exists")
+            return None
+        read = self.contents_read.get(path)
+        if not target.exists():
+            if read is not None:
+                raise CannotWriteError(f"{path} was deleted after it was read")
+            return None
+        content = target.read_bytes()
+        if read is not None and content != read:
+            raise CannotWriteError(f"{path} has changed since it was read")
+        return content
 
     def _encoded(self, path: str, text: str) -> bytes:
         prefix = ""

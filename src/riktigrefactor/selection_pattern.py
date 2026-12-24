@@ -97,6 +97,23 @@ def locate_by_pattern(
     return Location(file.path, start, end, selection_pattern)
 
 
+def check_locations_are_in_the_workspace(request: Any, workspace: Workspace) -> None:
+    """Raises `RequestMistakeError` for a location, also a further one, in no file of the workspace or outside its file."""
+    keep = getattr(request, "keep", None)
+    further = [*getattr(request, "additional_occurrences", ())]
+    if keep is not None:
+        further.append(keep)
+    if hasattr(request, "position"):
+        start = end = request.position
+    else:
+        start, end = request.start, request.end
+    for location in (Location(request.file, start, end), *further):
+        file = workspace.file(location.file)
+        if isinstance(location, Location):
+            file.offset_of_position(location.start)
+            file.offset_of_position(location.end)
+
+
 def with_further_locations_found(request: Any, workspace: Workspace) -> Any:
     """The request where each further location that only has a pattern has the position that the pattern gives."""
 

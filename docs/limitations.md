@@ -68,7 +68,7 @@ A new function or constant with such a name, or a renamed one, can change what t
 ## Files that are not read
 
 The workspace is the `*.py` and `*.pyw` files under its root, with the suffix in any case, as Windows imports `mod.PY`.
-These are never read, even when the program puts them on `sys.path` or runs them, so a name in them is not changed and does not cause a refusal, and the files in them cannot be refactored (`file-not-found`); a directory counts by its name wherever it is, such as `lib/python3/site-packages` or `.git/hooks`:
+These are never read, even when the program puts them on `sys.path` or runs them, so a name in them is not changed and does not cause a refusal, and the files in them cannot be refactored; a directory counts by its name wherever it is, such as `lib/python3/site-packages` or `.git/hooks`:
 
 - virtual environments (directories with a `pyvenv.cfg`) and directories named `site-packages`: they hold installed packages, which are other people's code and copies of the program;
 - directories named `.tox` and `.nox`, which hold the virtual environments of test runners, and `.eggs`, which holds packages that setuptools fetched for a build;

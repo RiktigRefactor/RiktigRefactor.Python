@@ -29,7 +29,7 @@ The markers are removed from the file when the changes are previewed or applied.
 - `--commit-message` also prints the generated commit message, in [Arlo's Commit Notation](https://github.com/RefactoringCombos/ArlosCommitNotation) with the prefix `. r` (or `! r` when the change relies on an `--allow-...` option, which the message then names), a `Refactor:` trailer, and a `Refactor-Tool:` trailer (see the specification's [commits](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/commit-message-generation.md)).
   With `--json`, the result has it as `commit`: `subject`, `body`, and `trailer`.
   Names in the subject are qualified by the classes and functions that hold them, such as `Order.total.count`, not by the module.
-  The prefix cannot be turned off yet, and batch results have no message yet.
+  The prefix cannot be turned off yet.
 - `--commit` implies `--apply`, then commits with that message, staging and committing only the files the refactoring edited.
   Before it changes anything, it refuses with `not-a-git-repository`, or `uncommitted-changes` when a file it would edit has staged or unstaged changes, or is not tracked.
   It also refuses with `uncommitted-changes` when another file that it reads, such as a Python file or `pyproject.toml`, has uncommitted changes, is not tracked, or is deleted: it checked the change with the files on disk, but the commit has the last committed ones.
@@ -39,8 +39,10 @@ The markers are removed from the file when the changes are previewed or applied.
   `batch` refuses `--commit` with `commit-unsupported-for-batch`.
 
 The exit code is 0 on success, 1 when the refactoring is refused, and 2 on an error such as an unknown file, a file that does not parse, a file that cannot be written, a commit that failed after `--commit` applied the changes, or a failure of the tool itself.
-With `--json`, an error that has a [refusal code](../refusal-codes.md), such as `file-not-found`, `file-not-parseable`, or `ambiguous-module-name`, is printed as a refused result with that code, and the exit code is still 2; this holds for `batch` too.
-`--apply` writes all the files or none: it opens every file it changes for writing before it writes any, and if a write fails, it puts back what it wrote and removes what it created.
+A mistake in the request, such as a file that is not in the workspace, a position outside its file, or an option that the refactoring does not take, has no refusal code: the command says on stderr what to correct, also with `--json`.
+With `--json`, an error that has a [refusal code](../refusal-codes.md), such as `file-not-parseable` or `ambiguous-module-name`, is printed as a refused result with that code, and the exit code is still 2; this holds for `batch` too.
+`--apply` writes all the files or none: it checks every file before it writes any, and if a write fails, it puts back what it wrote and removes what it created.
+It writes nothing when a file cannot be written or has changed since it was read, when a file to create exists already, or when a link leads from the workspace to a file outside it.
 Each refusal has a code, listed in [refusal codes](../refusal-codes.md); see also [refusals and limitations](limitations.md).
 
 ## Experimental refactorings
@@ -149,6 +151,7 @@ Blank lines are skipped, and selection markers are not used.
 - By default the batch is atomic (`--atomic`): if any action is refused or conflicts with another, nothing is applied.
 - `--best-effort` applies the actions that succeed without conflict, and reports the rest.
 - `--apply` and `--json` work as for the other commands.
+- `--commit` is refused, but the JSON result has a commit message.
 
 When two actions conflict, the later one in the actions file is usually refused, with the code `batch-edits-overlap` or `batch-semantic-conflict`, and names the lines it conflicts with.
 Renames are checked together, so a swap (`a→b` with `b→a`) or a rotation is accepted, and `a→c` with `b→c` in one scope is refused.
@@ -157,6 +160,7 @@ Because of that order, when two of them conflict only in meaning, the later one 
 
 The JSON result has an overall `status` (`success`, `partial` when `--best-effort` applies only some actions, or `refused` when nothing is applied), the `edits` to apply, relative to the original files, and `results`: one result per action, in order.
 Each result has the action's `line` in the file, its `refactoring`, and the protocol result: its own share of the edits, or its `reasons`, plus `conflictsWith` (the lines of the actions it conflicts with) for a conflict.
+Unless nothing is applied, `commit` is one commit message for all the edits, with a `Refactor:` trailer for each applied action.
 In an atomic batch that is refused, the actions that would succeed still show their edits, but the overall `edits` are empty.
 
 The exit code is 0 when every action succeeds, 1 when any action is refused (even when `--best-effort` applied the others), and 2 when a line is not a request, the workspace cannot be loaded, a file cannot be written, or the tool itself fails.

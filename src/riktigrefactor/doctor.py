@@ -11,7 +11,7 @@ from typing import Any
 
 from riktigrefactor import git_commit, newer_version
 from riktigrefactor.newer_version import FetchDistTags
-from riktigrefactor.protocol import RefusalError
+from riktigrefactor.protocol import RefusalError, RequestMistakeError
 from riktigrefactor.refactorings import REFACTORINGS
 from riktigrefactor.report_issue import TOOL_NAME, operating_system, python_runtime
 from riktigrefactor.version import VERSION
@@ -54,6 +54,12 @@ def _workspace(workspace_argument: str | None, interpreter: str) -> dict[str, An
         return {"status": "skipped", "reason": "no --workspace"}
     try:
         workspace = Workspace.load(workspace_argument)
+    except RequestMistakeError as error:
+        return {
+            "status": "failed",
+            "path": workspace_argument,
+            "message": str(error),
+        }
     except RefusalError as error:
         return {
             "status": "failed",
@@ -166,10 +172,12 @@ def _describe_workspace(workspace: Mapping[str, Any]) -> str:
     if workspace["status"] == "skipped":
         return f"not checked ({workspace['reason']})"
     if workspace["status"] == "failed":
-        return (
-            f"{workspace['path']} does not load: {workspace['message']} "
-            f"A refactoring would be refused with [{workspace['refusalCode']}]."
-        )
+        described = f"{workspace['path']} does not load: {workspace['message']}"
+        if "refusalCode" in workspace:
+            described += (
+                f" A refactoring would be refused with [{workspace['refusalCode']}]."
+            )
+        return described
     return (
         f"{workspace['path']} loads with {workspace['loadedWith']}; "
         f"{workspace['files']} Python file(s)"

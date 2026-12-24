@@ -23,8 +23,18 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from riktigrefactor.commit_message import (
+    AppliedAction,
+    CommitMessage,
+    allow_options_of_a_rename_relied_on,
+    allow_options_relied_on,
+    batch_commit_message,
+)
 from riktigrefactor.protocol import (
+    ALLOW_CALLER_INFO_CHANGES_OPTION,
     EXPERIMENTAL_OPTION,
+    KEEP_NAME_OPTION,
+    KEEP_OPTION,
     Location,
     Position,
     Reason,
@@ -33,6 +43,7 @@ from riktigrefactor.protocol import (
     RefusalError,
     Refused,
     RenameRequest,
+    RequestMistakeError,
     Result,
     Success,
     TextEdit,
@@ -47,10 +58,12 @@ from riktigrefactor.rename import (
     verify_rename_plan,
 )
 from riktigrefactor.selection_pattern import (
+    check_locations_are_in_the_workspace,
     locate_by_pattern,
     with_further_locations_found,
 )
 from riktigrefactor.semantics import Symbol
+from riktigrefactor.tool_descriptions import TOOL_DESCRIPTIONS
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import EditSpan, Workspace, apply_spans
 
@@ -114,15 +127,20 @@ class BatchResult:
     """The edits to apply, relative to the snapshot; empty unless at least one action applies."""
     warnings: tuple[RefactoringWarning, ...]
     actions: tuple[ActionResult, ...]
+    commit: CommitMessage | None = None
+    """The message for the combined edits; None when nothing is applied."""
 
     def to_json(self) -> dict[str, Any]:
-        return {
+        result = {
             "status": self.status,
             "workspaceRoot": self.workspace_root,
             "edits": [edit.to_json() for edit in self.edits],
             "warnings": [warning.to_json() for warning in self.warnings],
             "results": [action.to_json() for action in self.actions],
         }
+        if self.commit is not None:
+            result["commit"] = self.commit.to_json()
+        return result
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -176,8 +194,15 @@ def action_from_json(
     if not isinstance(options, dict):
         raise fail('"options" is not an object.')
     descriptor = REFACTORINGS_BY_NAME[refactoring]
+    taken = _options_taken_by(refactoring)
+    for name in options:
+        if name not in taken:
+            raise fail(
+                f'{refactoring} does not take the option "{name}"; it takes {", ".join(sorted(taken))}.'
+            )
     try:
         opts_in = true_or_false_option(options, EXPERIMENTAL_OPTION)
+        true_or_false_option(options, ALLOW_CALLER_INFO_CHANGES_OPTION)
     except ValueError as error:
         raise fail(str(error)) from error
     if (
@@ -196,6 +221,8 @@ def action_from_json(
             )
         except RefusalError as refusal:
             return BatchAction(line, refactoring, None, refusal.to_reason(), opts_in)
+        except RequestMistakeError as error:
+            raise fail(str(error)) from error
     else:
         start = _position_from_json(location.get("start"), fail)
         end = start
@@ -204,9 +231,20 @@ def action_from_json(
         whole_location = Location(location["file"], start, end, selection_pattern)
     try:
         request = descriptor.request_from_protocol(whole_location, options)
-    except ValueError as error:
+        if workspace is not None:
+            check_locations_are_in_the_workspace(request, workspace)
+    except (ValueError, RequestMistakeError) as error:
         raise fail(str(error)) from error
     return BatchAction(line, refactoring, request, opts_in=opts_in)
+
+
+def _options_taken_by(refactoring: str) -> set[str]:
+    taken = {*TOOL_DESCRIPTIONS[refactoring].options, EXPERIMENTAL_OPTION}
+    if refactoring != "rename":
+        taken.add(ALLOW_CALLER_INFO_CHANGES_OPTION)
+    if KEEP_OPTION in taken:
+        taken.add(KEEP_NAME_OPTION)
+    return taken
 
 
 def _position_from_json(position_json: Any, fail) -> Position:
@@ -256,6 +294,8 @@ class _Replayed:
     regions: tuple[_Span, ...]
     """The text that the action replaces when it runs alone on the snapshot."""
     warnings: tuple[RefactoringWarning, ...] = ()
+    allow_options_relied_on: tuple[str, ...] = ()
+    """The `allow...` options that the action needs on the result of the actions before it."""
 
 
 @dataclass
@@ -750,6 +790,9 @@ class _Batch:
                 "The batch's edits do not reproduce the replayed action.",
             )
         self.replayed[index].warnings = result.warnings
+        self.replayed[index].allow_options_relied_on = allow_options_relied_on(
+            action.refactoring, request, current, result
+        )
         return current.with_texts(new_texts)
 
     def merged_with_applied(
@@ -860,4 +903,26 @@ class _Batch:
             warnings = tuple(
                 warning for action in succeeded for warning in action.result.warnings
             )  # type: ignore[union-attr]
-        return BatchResult(root, status, edits, warnings, tuple(results))
+        message = None
+        if status != BatchStatus.REFUSED and succeeded:
+            message = batch_commit_message(
+                [
+                    AppliedAction(
+                        action.refactoring,
+                        action.request,
+                        self.allow_options_relied_on_by(index),
+                    )
+                    for index, action in enumerate(self.actions)
+                    if index not in self.refusals
+                ],
+                self.snapshot,
+                edits,
+            )
+        return BatchResult(root, status, edits, warnings, tuple(results), message)
+
+    def allow_options_relied_on_by(self, index: int) -> tuple[str, ...]:
+        if index in self.replayed:
+            return self.replayed[index].allow_options_relied_on
+        return allow_options_of_a_rename_relied_on(
+            self.actions[index].request, self.snapshot, self.rename_plans[index]
+        )

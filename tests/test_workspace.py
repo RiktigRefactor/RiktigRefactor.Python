@@ -6,8 +6,13 @@ from pathlib import Path
 import pytest
 from inline_approval import verify_inline
 
-from riktigrefactor.protocol import Position, RefusalError, TextEdit
-from riktigrefactor.workspace import Workspace, module_name_for_path
+from riktigrefactor.protocol import (
+    Position,
+    RefusalError,
+    RequestMistakeError,
+    TextEdit,
+)
+from riktigrefactor.workspace import CannotWriteError, Workspace, module_name_for_path
 
 
 def make_workspace(tmp_path, files: dict[str, str | bytes]) -> Workspace:
@@ -178,13 +183,11 @@ def test_unsupported_encoding_is_refused(tmp_path):
 
 
 def test_missing_workspace_and_missing_file(tmp_path):
-    with pytest.raises(RefusalError) as refusal:
+    with pytest.raises(RequestMistakeError):
         Workspace.load(tmp_path / "nowhere")
-    assert refusal.value.code == "file-not-found"
     workspace = make_workspace(tmp_path, {"a.py": ""})
-    with pytest.raises(RefusalError) as refusal:
+    with pytest.raises(RequestMistakeError):
         workspace.file("b.py")
-    assert refusal.value.code == "file-not-found"
 
 
 def test_positions_count_unicode_scalar_values_not_utf16_units_or_bytes():
@@ -223,13 +226,12 @@ def test_form_feed_and_vertical_tab_do_not_end_lines():
     assert file.position_of_offset(text.index("b")) == Position(2, 1)
 
 
-def test_position_past_the_end_of_a_line_or_file_is_an_invalid_selection():
+def test_position_past_the_end_of_a_line_or_file_is_a_mistake():
     file = Workspace.from_texts("/w", {"a.py": "ab\ncd\n"}).file("a.py")
     assert file.offset_of_position(Position(1, 3)) == 2
     for position in [Position(1, 4), Position(4, 1), Position(0, 1), Position(1, 0)]:
-        with pytest.raises(RefusalError) as refusal:
+        with pytest.raises(RequestMistakeError):
             file.offset_of_position(position)
-        assert refusal.value.code == "invalid-selection"
 
 
 def test_apply_edits_replaces_text_and_keeps_everything_else_exactly():
@@ -270,13 +272,12 @@ def test_an_edit_at_the_start_of_a_file_that_does_not_exist_creates_it():
     assert workspace.apply_edits(edits) == {"pkg/b.py": "y = 2\n"}
 
 
-def test_an_edit_elsewhere_in_a_file_that_does_not_exist_is_refused():
+def test_an_edit_elsewhere_in_a_file_that_does_not_exist_is_an_error():
     workspace = Workspace.from_texts("/w", {"a.py": "x = 1\n"})
-    with pytest.raises(RefusalError) as refusal:
+    with pytest.raises(RequestMistakeError):
         workspace.apply_edits(
             [TextEdit("b.py", Position(2, 1), Position(2, 1), "y = 2\n")]
         )
-    assert refusal.value.code == "file-not-found"
 
 
 def test_write_texts_creates_a_new_file_and_its_directory(tmp_path):
@@ -336,3 +337,95 @@ def test_load_reads_a_directory_reached_through_a_link_once(tmp_path):
     workspace = Workspace.load(tmp_path)
     assert sorted(workspace.files) == ["pkg/__init__.py", "pkg/mod.py"]
     assert workspace.files["pkg/mod.py"].paths_through_links == ("pkg_link/mod.py",)
+
+
+def make_link(link, target):
+    try:
+        link.symlink_to(target, target_is_directory=target.is_dir())
+    except OSError:
+        pytest.skip("this system does not let the user make links")
+
+
+@pytest.fixture
+def root(tmp_path):
+    (tmp_path / "root").mkdir()
+    return tmp_path / "root"
+
+
+def assert_writes_nothing(workspace, texts, message):
+    before = {path: path.read_bytes() for path in files_below(workspace.root.parent)}
+    with pytest.raises(CannotWriteError, match=message):
+        workspace.write_texts(texts)
+    after = {path: path.read_bytes() for path in files_below(workspace.root.parent)}
+    assert after == before
+
+
+def files_below(directory):
+    return [path for path in directory.rglob("*") if path.is_file()]
+
+
+def test_a_file_that_links_out_of_the_workspace_is_not_written(tmp_path, root):
+    (tmp_path / "outside.py").write_bytes(b"x = 1\n")
+    make_link(root / "a.py", tmp_path / "outside.py")
+    workspace = make_workspace(root, {"b.py": "y = 1\n"})
+
+    texts = {"b.py": "y = 2\n", "a.py": "x = 2\n"}
+    assert_writes_nothing(workspace, texts, "a.py is a link")
+
+
+def test_no_file_is_created_below_a_link_out_of_the_workspace(tmp_path, root):
+    (tmp_path / "outside").mkdir()
+    make_link(root / "lib", tmp_path / "outside")
+    workspace = make_workspace(root, {"b.py": "y = 1\n"})
+
+    assert_writes_nothing(workspace, {"lib/new.py": "x = 1\n"}, "lib/new.py is a link")
+    assert list((tmp_path / "outside").iterdir()) == []
+
+
+def test_a_link_inside_the_workspace_is_written_through(root):
+    workspace = make_workspace(root, {"real/a.py": "x = 1\n"})
+    make_link(root / "b.py", root / "real" / "a.py")
+    workspace = Workspace.load(root)
+
+    workspace.write_texts({"b.py": "x = 2\n"})
+
+    assert (root / "real" / "a.py").read_bytes() == b"x = 2\n"
+
+
+def test_a_workspace_reached_through_a_link_is_written(tmp_path, root):
+    make_workspace(root, {"a.py": "x = 1\n"})
+    make_link(tmp_path / "link", root)
+
+    Workspace.load(tmp_path / "link").write_texts({"a.py": "x = 2\n"})
+
+    assert (root / "a.py").read_bytes() == b"x = 2\n"
+
+
+def test_a_file_that_changed_after_it_was_read_is_not_written(root):
+    workspace = make_workspace(root, {"a.py": "x = 1\n", "b.py": "y = 1\n"})
+    (root / "a.py").write_bytes(b"x = 1  # new\n")
+
+    texts = {"b.py": "y = 2\n", "a.py": "x = 2\n"}
+    assert_writes_nothing(workspace, texts, "a.py has changed")
+
+
+def test_a_file_that_was_deleted_after_it_was_read_is_not_written(root):
+    workspace = make_workspace(root, {"a.py": "x = 1\n", "b.py": "y = 1\n"})
+    (root / "a.py").unlink()
+
+    texts = {"b.py": "y = 2\n", "a.py": "x = 2\n"}
+    assert_writes_nothing(workspace, texts, "a.py was deleted")
+
+
+def test_a_file_to_create_that_exists_is_not_written(root):
+    workspace = make_workspace(root, {"a.py": "x = 1\n"})
+    (root / "b.py").write_bytes(b"y = 1\n")
+
+    assert_writes_nothing(workspace, {"b.py": "y = 2\n"}, "b.py would be created")
+
+
+def test_a_workspace_can_be_written_again_with_what_it_wrote(root):
+    workspace = make_workspace(root, {"a.py": "x = 1\n"})
+    workspace.write_texts({"a.py": "x = 2\n"})
+    workspace.with_texts({"a.py": "x = 2\n"}).write_texts({"a.py": "x = 3\n"})
+    assert (root / "a.py").read_bytes() == b"x = 3\n"

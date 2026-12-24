@@ -21,9 +21,11 @@ from riktigrefactor.batch import (
 from riktigrefactor.commit_message import commit_message
 from riktigrefactor.explanations import UnknownCodeError, explain
 from riktigrefactor.protocol import (
+    ALLOW_CALLER_INFO_CHANGES_OPTION,
     EXPERIMENTAL_OPTION,
     RefusalError,
     Refused,
+    RequestMistakeError,
     Success,
 )
 from riktigrefactor.refactoring_descriptor import OverRange
@@ -114,6 +116,11 @@ def _option_schema(name):
 def _options_schema(refactoring):
     described = TOOL_DESCRIPTIONS[refactoring]
     properties = {name: _option_schema(name) for name in described.options}
+    if refactoring != "rename":
+        properties[ALLOW_CALLER_INFO_CHANGES_OPTION] = {
+            "type": "boolean",
+            "description": "Accepted as in other languages; Python has no caller information, so it changes nothing.",
+        }
     properties[EXPERIMENTAL_OPTION] = {
         "type": "boolean",
         "description": "Run an experimental refactoring, which might change behavior in cases that nobody has found "
@@ -320,13 +327,13 @@ def _write(workspace, edits):
 
 
 def _run_refactoring(refactoring, arguments):
-    path = _existing_workspace(arguments["workspace"])
+    path = arguments["workspace"]
     options = arguments.get("options", {})
     if refactoring.is_experimental and not options.get(EXPERIMENTAL_OPTION):
-        # The library refuses this too; here it comes before the location is checked.
+        # The library refuses this too; here it comes before the workspace is looked for.
         reason = refactoring.experimental_refusal_reason()
         return Refused(str(Path(path).resolve()), (reason,))
-    workspace = Workspace.load(path)
+    workspace = Workspace.load(_existing_workspace(path))
     action = _action(1, refactoring.name, arguments["location"], options, workspace)
     if action.refusal is not None:
         return Refused(workspace.root_text, (action.refusal,))
@@ -373,7 +380,7 @@ def _list_refactorings():
     return {
         "refactorings": [
             {
-                "name": refactoring.name,
+                "name": tool_name(refactoring.name),
                 "summary": _summary_of(refactoring.name),
                 "location": "range"
                 if isinstance(refactoring.location_kind, OverRange)
@@ -411,7 +418,7 @@ def call_tool(name, arguments):
         raise UnknownToolError(f"Unknown tool: {name}")
     try:
         structured, is_error = _structured_result(name, arguments, schemas[name])
-    except _CallError as error:
+    except (_CallError, RequestMistakeError) as error:
         return _text_result(str(error), True)
     except RecursionError:
         return _text_result(

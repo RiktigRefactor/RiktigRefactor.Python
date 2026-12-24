@@ -10,12 +10,11 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | Code | Meaning |
 |---|---|
 | `no-symbol` | There is no symbol at the cursor. |
-| `invalid-selection` | The position or range is not in the file, or the selection is not one the refactoring accepts. |
+| `invalid-selection` | The selection is not one the refactoring accepts. |
 | `selection-pattern-mismatch` | The code at the location is not what `selectionPattern` describes. |
 | `invalid-selection-pattern` | `selectionPattern` is not a Python regular expression, or has more than one capturing group, or has none when it alone gives the location. |
 | `pattern-not-found` | A location given only by `selectionPattern` matches nowhere in its file. |
 | `pattern-ambiguous` | A location given only by `selectionPattern` matches more than once in its file. |
-| `file-not-found` | The file is not a Python file of the workspace, or the workspace directory does not exist. |
 | `file-not-parseable` | A file of the workspace does not parse, or parses but does not compile, such as a type parameter without a default after one with a default. |
 | `nested-too-deeply` | A file of the workspace has code that is nested too deeply to analyze, such as an `if` statement with hundreds of `elif` clauses. The command line analyzes much deeper code than a caller of the library, which has the recursion limit of its own thread. |
 | `unsupported-encoding` | A file of the workspace is not UTF-8, or a comment that names another encoding would become one of the first two lines, where Python takes it for a declaration. |

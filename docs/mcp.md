@@ -16,9 +16,9 @@ The specification's [MCP section](https://github.com/RiktigRefactor/riktigrefact
 - `location` needs `file` and `selectionPattern`; `start` and `end` may be left out.
 - An experimental refactoring needs `"options": {"experimental": true}`.
 - A refused call is a result with `isError: true` and the reasons.
+- `allowCallerInfoChanges` is accepted, as in the tools for other languages, and changes nothing: Python has no caller information.
 
 ## Differences from the command line
 
 - Selection markers in files are not read.
 - The older form `keepName` of `replace-duplicate-function` is not accepted; give `keep`.
-- A `batch` result has no commit message, as with `riktig-py batch`.

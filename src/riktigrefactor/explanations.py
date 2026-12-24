@@ -28,7 +28,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "invalid-selection": Explanation(
-        "The position or range is not in the file, or the selection is not one the refactoring accepts.",
+        "The selection is not one the refactoring accepts.",
         (
             "Check what the refactoring's location must cover (the whole expression, whole statements, or a name).",
             "Give a `selectionPattern` whose one group is the whole target, and leave out the line and column.",
@@ -60,13 +60,6 @@ EXPLANATIONS: dict[str, Explanation] = {
             "Add the code before or after the target to the pattern, outside the group, so that it matches once.",
         ),
         "# The pattern `total = (price)` matches twice:\ntotal = price\nsubtotal = price\n# Add context before the group: `^total = (price)`.\n",
-    ),
-    "file-not-found": Explanation(
-        "The file is not a Python file of the workspace, or the workspace directory does not exist.",
-        (
-            "Give `file` relative to the workspace root, or absolute inside it, and check that the workspace directory is right.",
-            "Only Python files of the workspace can be refactored.",
-        ),
     ),
     "file-not-parseable": Explanation(
         "A file of the workspace does not parse, or parses but does not compile, such as a type parameter without a default after one with a default.",

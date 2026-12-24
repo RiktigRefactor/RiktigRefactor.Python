@@ -6,7 +6,7 @@ import pytest
 
 from riktigrefactor import cli
 from riktigrefactor.batch import parse_actions, run_batch
-from riktigrefactor.protocol import Location, Position
+from riktigrefactor.protocol import Location, Position, RequestMistakeError
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.refactorings import REFACTORINGS, REFACTORINGS_BY_NAME
 from riktigrefactor.workspace import Workspace
@@ -63,7 +63,11 @@ def test_the_library_refuses_an_experimental_refactoring_without_the_option(
         request = refactoring.request_from_protocol(
             Location("app.py", start, start), {**options, **more_options}
         )
-        return [reason.code for reason in refactoring.run(request, workspace).reasons]
+        try:
+            result = refactoring.run(request, workspace)
+        except RequestMistakeError:
+            return ["position outside the file"]
+        return [reason.code for reason in result.reasons]
 
     opted_in = codes({"experimental": True})
     assert "experimental-refactoring" not in opted_in

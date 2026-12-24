@@ -23,7 +23,6 @@ class RefusalCodes:
     INTERNAL_VERIFICATION_FAILED = "internal-verification-failed"
     NO_SYMBOL = "no-symbol"
     INVALID_SELECTION = "invalid-selection"
-    FILE_NOT_FOUND = "file-not-found"
     FILE_NOT_PARSEABLE = "file-not-parseable"
     NESTED_TOO_DEEPLY = "nested-too-deeply"
     UNSUPPORTED_ENCODING = "unsupported-encoding"
@@ -277,6 +276,9 @@ class ExtractIifeRequest:
 
 
 EXPERIMENTAL_OPTION = "experimental"
+ALLOW_CALLER_INFO_CHANGES_OPTION = "allowCallerInfoChanges"
+"""Every refactoring but Rename takes it, and it changes nothing: Python has no caller information. Accepting it lets one
+request work with the tool of every language."""
 
 
 class _ExperimentalRequest:
@@ -847,6 +849,14 @@ class RefusalError(Exception):
 
     def to_reason(self) -> Reason:
         return Reason(self.code, self.message, self.location, self.suggestion)
+
+
+class RequestMistakeError(Exception):
+    """The request cannot be acted on, such as one for a file outside the workspace.
+
+    It is not a refusal, which says something about the code: the caller corrects the request, so no `Refused` result holds
+    it (see the specification's library-cli-mcp-and-editor-interfaces.md, "Mistakes in a request").
+    """
 
 
 class SemanticModelError(RefusalError):

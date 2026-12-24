@@ -32,6 +32,7 @@ from riktigrefactor.protocol import (
     RefusalCodes,
     RefusalError,
     Refused,
+    RequestMistakeError,
     Result,
     Success,
     to_json,
@@ -124,6 +125,12 @@ def build_argument_parser() -> argparse.ArgumentParser:
                 help="the cursor, LINE:COLUMN; omit it to use a marker in the file or --selection-pattern",
             )
         refactoring.add_command_line_options(command)
+        if refactoring.name != "rename":
+            command.add_argument(
+                "--allow-caller-info-changes",
+                action="store_true",
+                help="accepted as in the tools for other languages; Python has no caller information, so it changes nothing",
+            )
 
     batch_command = commands.add_parser(
         "batch", help="run several refactorings together, from a JSON Lines file"
@@ -347,7 +354,7 @@ def _main_batch(arguments: argparse.Namespace) -> int:
     except RefusalError as error:
         _report_error_with_a_code(error, arguments)
         return EXIT_ERROR
-    except (OSError, BatchRequestError) as error:
+    except (OSError, BatchRequestError, RequestMistakeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_ERROR
     if arguments.json:
@@ -503,10 +510,7 @@ def _main(arguments: argparse.Namespace) -> int:
     except RefusalError as error:
         _report_error_with_a_code(error, arguments)
         return EXIT_ERROR
-    except UsageError as error:
-        print(f"error: {error}", file=sys.stderr)
-        return EXIT_ERROR
-    except markers.MarkerError as error:
+    except (UsageError, RequestMistakeError, markers.MarkerError) as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_ERROR
     if not isinstance(result, Success):

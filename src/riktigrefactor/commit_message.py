@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -12,9 +12,12 @@ from riktigrefactor.protocol import (
     EXPERIMENTAL_OPTION,
     Location,
     RefusalError,
+    RenameRequest,
     Success,
+    TextEdit,
 )
 from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
+from riktigrefactor.rename import RenamePlan, plan_rename
 from riktigrefactor.selection_pattern import with_further_locations_found
 from riktigrefactor.semantics import (
     BINDING_ROLES,
@@ -48,58 +51,100 @@ class CommitMessage:
 def commit_message(
     refactoring: str, request: Any, workspace: Workspace, result: Success
 ) -> CommitMessage:
-    start, end = _location_of(request)
-    trailer_lines = _trailer_lines(refactoring, request, start, end)
-    files = {edit.file for edit in result.edits}
-    edits = len(result.edits)
+    options = allow_options_relied_on(refactoring, request, workspace, result)
+    applied = [AppliedAction(refactoring, request, options)]
+    return batch_commit_message(applied, workspace, result.edits)
+
+
+@dataclass(frozen=True)
+class AppliedAction:
+    refactoring: str
+    request: Any
+    """With locations in the original files."""
+    allow_options_relied_on: tuple[str, ...]
+
+
+def batch_commit_message(
+    applied: Sequence[AppliedAction], workspace: Workspace, edits: Sequence[TextEdit]
+) -> CommitMessage:
+    """One message for all the actions, with a `Refactor:` trailer for each; `edits` are their combined edits."""
+    titles = list(dict.fromkeys(title_of(action.refactoring) for action in applied))
+    files = {edit.file for edit in edits}
     prefix = PROVEN_PREFIX
-    body = f"{title_of(refactoring)} across {len(files)} file(s) ({edits} edit(s))."
-    options = _allow_options_relied_on(refactoring, request, workspace, result)
+    body = f"{', '.join(titles)} across {len(files)} file(s) ({len(edits)} edit(s))."
+    options = dict.fromkeys(
+        option for action in applied for option in action.allow_options_relied_on
+    )
     if options:
         prefix = PREFIX_WHEN_BEHAVIOR_MAY_CHANGE
         body += f"\nBehavior may change: relied on {', '.join(options)}."
     else:
         body = f"Behavior-preserving {body}"
-    subject = prefix + _SUBJECTS[refactoring](_Names(workspace, request))
+    if len(applied) == 1:
+        [action] = applied
+        subject = _SUBJECTS[action.refactoring](_Names(workspace, action.request))
+    else:
+        subject = f"{len(applied)} refactorings: {', '.join(titles)}"
+    trailer_lines = [
+        _trailer_line(action.refactoring, action.request) for action in applied
+    ]
     return CommitMessage(
-        subject,
+        prefix + subject,
         body,
         "\n".join([*trailer_lines, f"Refactor-Tool: {TOOL_NAME} {VERSION}"]),
     )
 
 
-def _allow_options_relied_on(
+def allow_options_relied_on(
     refactoring: str, request: Any, workspace: Workspace, result: Success
-) -> list[str]:
+) -> tuple[str, ...]:
     """The `allow...` options without which the refactoring would be refused, or would make other edits.
 
     Runs the refactoring again without each option, so that no refactoring has to report which options it used.
     """
+
+    def edits_of(other: Any) -> Sequence[TextEdit] | None:
+        found = REFACTORINGS_BY_NAME[refactoring].run(other, workspace)
+        return found.edits if isinstance(found, Success) else None
+
+    return _allow_options_needed(refactoring, request, edits_of, result.edits)
+
+
+def allow_options_of_a_rename_relied_on(
+    request: RenameRequest, workspace: Workspace, plan: RenamePlan
+) -> tuple[str, ...]:
+    """As `allow_options_relied_on`, for a rename of a batch, which may be refused alone, as those of a swap are: so this
+    compares only what it plans.
+    """
+    return _allow_options_needed(
+        "rename",
+        request,
+        lambda other: plan_rename(other, workspace).edits,
+        plan.edits,
+    )
+
+
+def _allow_options_needed(
+    refactoring: str,
+    request: Any,
+    edits_of: Callable[[Any], Sequence[TextEdit] | None],
+    edits: Sequence[TextEdit],
+) -> tuple[str, ...]:
+    location = Location(request.file, *_location_of(request))
     needed = dict(request.to_json("")["options"])
     given = [name for name in needed if name.startswith("allow")]
     for name in given:
         without = {other: value for other, value in needed.items() if other != name}
-        if _makes_the_same_edits(refactoring, request, without, workspace, result):
-            needed = without
-    return [name for name in given if name in needed]
-
-
-def _makes_the_same_edits(
-    refactoring: str,
-    request: Any,
-    options: dict[str, Any],
-    workspace: Workspace,
-    result: Success,
-) -> bool:
-    descriptor = REFACTORINGS_BY_NAME[refactoring]
-    location = Location(request.file, *_location_of(request))
-    try:
-        other = descriptor.run(
-            descriptor.request_from_protocol(location, options), workspace
+        other_request = REFACTORINGS_BY_NAME[refactoring].request_from_protocol(
+            location, without
         )
-    except RefusalError:
-        return False
-    return isinstance(other, Success) and other.edits == result.edits
+        try:
+            is_needed = edits_of(other_request) != edits
+        except RefusalError:
+            is_needed = True
+        if not is_needed:
+            needed = without
+    return tuple(name for name in given if name in needed)
 
 
 def title_of(refactoring: str) -> str:
@@ -120,7 +165,8 @@ def _location_of(request: Any) -> tuple[Any, Any]:
     return request.start, request.end
 
 
-def _trailer_lines(refactoring: str, request: Any, start: Any, end: Any) -> list[str]:
+def _trailer_line(refactoring: str, request: Any) -> str:
+    start, end = _location_of(request)
     where = f"{request.file}:{start.line}:{start.column}"
     if end != start:
         where += f"-{end.line}:{end.column}"
@@ -129,7 +175,7 @@ def _trailer_lines(refactoring: str, request: Any, start: Any, end: Any) -> list
     details = ""
     if options:
         details = " " + json.dumps(options, sort_keys=True, separators=(",", ":"))
-    return [f"Refactor: {refactoring} python {where}{details}"]
+    return f"Refactor: {refactoring} python {where}{details}"
 
 
 class _Names:
