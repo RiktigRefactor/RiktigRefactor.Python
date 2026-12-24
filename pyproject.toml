@@ -14,6 +14,7 @@ dependencies = []
 [project.optional-dependencies]
 dev = [
   "pytest",
+  "pytest-xdist",
   "approvaltests",
   "astunparse; python_version < '3.9'",
   "tomli; python_version < '3.11'",
