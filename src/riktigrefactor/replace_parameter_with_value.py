@@ -51,9 +51,10 @@ class ReplaceParameterWithValueCodes:
 
 _Codes = ReplaceParameterWithValueCodes
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
-_ONLY_A_COMMA = re.compile(r"[ \t\r\n]*,[ \t\r\n]*")
-_ONLY_WHITESPACE = re.compile(r"[ \t\r\n]*")
-_ONLY_A_COMMA_AND_THE_CLOSING_PARENTHESIS = re.compile(r"[ \t\r\n]*,?[ \t\r\n]*\)")
+_SPACE = r"(?:[ \t\r\n]|#[^\r\n]*[\r\n])*"
+_ONLY_A_COMMA = re.compile(rf"{_SPACE},{_SPACE}")
+_ONLY_WHITESPACE = re.compile(_SPACE)
+_ONLY_A_COMMA_AND_THE_CLOSING_PARENTHESIS = re.compile(rf"{_SPACE},?{_SPACE}\)")
 _NUMBER_TYPES = (int, float, complex)
 
 Span = Tuple[int, int]
@@ -341,7 +342,7 @@ def _edit_removing_parameter(
     if span is None:
         raise RefusalError(
             _Codes.PARAMETER_NOT_REMOVABLE,
-            "Removing the parameter would leave a lone * or /, or a comment or line continuation next to it.",
+            "Removing the parameter would leave a lone * or /, or a line continuation next to it.",
             file.location_of_node(parameter),
         )
     return workspace.edit(file.path, span[0], span[1], "")
@@ -368,7 +369,7 @@ def _edit_removing_argument(
     if span is None:
         raise RefusalError(
             _Codes.CALL_NOT_ANALYZABLE,
-            "The argument is in parentheses, or a comment or line continuation is next to it, so it cannot be removed "
+            "The argument is in parentheses, or a line continuation is next to it, so it cannot be removed "
             "cleanly.",
             file.location_of_node(argument),
         )

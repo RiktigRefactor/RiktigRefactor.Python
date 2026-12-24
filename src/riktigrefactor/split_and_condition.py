@@ -12,7 +12,6 @@ from riktigrefactor.if_headers import (
     and_operands,
     as_condition,
     colon_line,
-    comment_between,
     header_of,
     if_keyword_at,
     indentation_step,
@@ -43,7 +42,6 @@ class SplitAndConditionCodes:
     NOT_AN_AND_CONDITION = "not-an-and-condition"
     IF_HAS_ELSE = "if-has-else"
     LAYOUT_NOT_SUPPORTED = "if-layout-not-supported"
-    COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
     TRUTH_TEST_COUNT_CHANGES = "truth-test-count-changes"
 
 
@@ -100,12 +98,6 @@ def split_and_condition(
 def _split(file: SourceFile, header: IfHeader) -> tuple[str, int]:
     """The new text from the keyword to `end_offset`, and that offset."""
     statement = header.statement
-    if comment_between(file, header.keyword_offset, header.colon_offset):
-        raise RefusalError(
-            SplitAndConditionCodes.COMMENT_WOULD_BE_LOST,
-            "The condition has a comment, which splitting it would lose.",
-            file.location_of_node(statement),
-        )
     test = statement.test
     first, second = test.values[0], test.values[1]
     and_offset = offset_of_and_between(

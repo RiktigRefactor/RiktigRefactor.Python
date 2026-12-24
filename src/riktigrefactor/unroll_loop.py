@@ -58,8 +58,8 @@ LARGEST_SHARED_INT = 256
 
 _NESTED_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 _LOOP_NODES = (ast.For, ast.AsyncFor, ast.While)
-_HEADER_END = re.compile(r"[ \t]*:[ \t]*(?:\r\n|\r|\n|$)")
-_ELSE_LINE = re.compile(r"[ \t]*else[ \t]*:[ \t]*")
+_HEADER_END = re.compile(r"[ \t]*:[ \t]*(?:#[^\r\n]*)?(?:\r\n|\r|\n|$)")
+_ELSE_LINE = re.compile(r"[ \t]*else[ \t]*:[ \t]*(?:#[^\r\n]*)?")
 
 
 @dataclass(frozen=True)
@@ -363,9 +363,7 @@ def _loop_text(file: SourceFile, loop: ast.For, location: Location) -> _LoopText
     if _line_of(
         file, file.end_offset(loop.iter)
     ) != header_line or not _HEADER_END.fullmatch(header_rest):
-        raise refuse(
-            "The loop's header is not alone on one line ending in a colon, without a comment."
-        )
+        raise refuse("The loop's header is not alone on one line ending in a colon.")
     if _line_of(file, file.start_offset(loop.body[0])) == header_line:
         raise refuse("The body starts on the header's line.")
     indentation = _indentation_of(file, loop)
@@ -375,7 +373,7 @@ def _loop_text(file: SourceFile, loop: ast.For, location: Location) -> _LoopText
     if loop.orelse:
         else_line = _else_line(file, loop)
         if else_line is None:
-            raise refuse("The else clause is not alone on its line, without a comment.")
+            raise refuse("The else clause is not alone on its line.")
         body_last_line = else_line - 1
         else_body = _dedented_lines(
             file,

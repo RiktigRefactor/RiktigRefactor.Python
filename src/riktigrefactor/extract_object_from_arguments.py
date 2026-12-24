@@ -886,11 +886,6 @@ class _Grouping:
         start = file.start_offset(self.group[0])
         last_default = self._default_of(self.group[-1])
         end = file.end_offset(self.group[-1] if last_default is None else last_default)
-        if "#" in file.text[start:end]:
-            raise self.refuse(
-                ExtractObjectFromArgumentsCodes.PARAMETERS_NOT_GROUPABLE,
-                "A comment is among the grouped parameters.",
-            )
         edits.append(edit(file.path, start, end, self._annotated_parameter()))
         for read in self.reads:
             edits.append(

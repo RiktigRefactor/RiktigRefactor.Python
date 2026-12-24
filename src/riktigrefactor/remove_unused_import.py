@@ -800,8 +800,8 @@ def _edit_removing_alias(
                 raise layout("Without the import, its block would be empty.")
             removed, block = found.module_statement, file.tree.body
         start, end = lines_of_statement(file, removed)
-        if not statement_fills_its_lines(file, removed) or "#" in file.text[start:end]:
-            raise layout("The import shares its lines with other code or a comment.")
+        if not statement_fills_its_lines(file, removed):
+            raise layout("The import shares its lines with other code.")
         block_may_have_a_docstring = block is file.tree.body or (
             found.function is not None and block is found.function.body
         )
@@ -824,8 +824,8 @@ def _edit_removing_alias(
         )
     else:
         start, end = file.end_offset(statement.names[index - 1]), file.end_offset(alias)
-    if "#" in file.text[start:end] or "\\" in file.text[start:end]:
-        raise layout("Removing the name would remove a comment or a line continuation.")
+    if "\\" in file.text[start:end]:
+        raise layout("Removing the name would remove a line continuation.")
     return workspace.edit(file.path, start, end, ""), False
 
 

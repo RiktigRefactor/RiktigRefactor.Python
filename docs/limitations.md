@@ -52,6 +52,12 @@ A parameter counts like its function, unless it can only be passed by position.
 Variables of a function, and what a function defines, never count.
 A star import that makes a private module's name public is not followed.
 
+## Comments that are lost
+
+A refactoring never refuses because it would lose a comment or a docstring: it drops it, and reports the warning `comment-lost` where it was.
+A comment that moves with its code gives no warning.
+Make Method Static and Convert to Instance Method still refuse a call with a comment next to its receiver (`call-not-convertible`).
+
 ## References outside the program
 
 References from outside the program are not checked or changed, such as developer scripts in any language (shell, PowerShell, batch, makefiles, Dockerfiles), CI workflows, the configuration of tools that are not part of Python or its packaging standards (such as pytest, tox, Ruff, and setuptools; the names that pytest finds tests and fixtures by are [refused](rename.md#what-is-refused) instead), team documentation such as a wiki, and local scripts that are not checked in.
@@ -191,7 +197,6 @@ Files under other hidden directories, hidden files, and files under directories 
 
 - Only a condition made of literals of numbers, strings, bytes, and `None`, `not`, `and`, `or`, and comparisons between literals of the same kind; see [Simplify Constant Condition](simplify-constant-condition.md).
   A condition that a name decides, such as `if DEBUG:` with `DEBUG = False`, is refused.
-- A comment anywhere in the code that would be removed, even in the branch that never runs, makes it refuse.
 - The removed code can still be seen by introspection: a function's code object (`co_varnames`, `co_cellvars`, `co_freevars`, `co_consts`), a class's `__static_attributes__` (every `self.name = ...` in its methods, run or not), and line numbers change.
 - A comment line after the last statement of the branch that runs keeps its indentation, as it is not part of the statement.
 
@@ -252,7 +257,7 @@ Files under other hidden directories, hidden files, and files under directories 
 - Only calls in function bodies are inlined, and only one level: a recursive call stays a call.
 - The parameters and locals of the function become locals of the caller, so the objects they hold live until the caller returns or rebinds them, which can delay finalizers.
 - The traceback of an exception raised in the inlined code has one frame fewer; code elsewhere that inspects the stack (`traceback`, `inspect.stack`) is not checked, though frame access in the body is refused.
-- Comment lines above the first statement of the body and between its statements are copied, and so are comments inside the returned expression, but a comment on the `return` line is not; with `inlineAll`, such a comment, or a docstring, is refused rather than deleted with the `def`.
+- Comment lines above the first statement of the body and between its statements are copied, and so are comments inside the returned expression, but a comment on the `return` line is not; with `inlineAll`, such a comment, the comments right above the `def`, and its docstring are [dropped](#comments-that-are-lost).
 - A local that a `with` body assigns and that is used after the `with` is refused, since a context manager that swallows an exception can leave it unassigned.
 - Before Python 3.14, `inlineAll` refuses a `def` with annotations, because deleting it would stop them from being evaluated.
 

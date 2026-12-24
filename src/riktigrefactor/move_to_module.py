@@ -65,6 +65,7 @@ from riktigrefactor.source_files import (
 from riktigrefactor.source_statements import (
     lines_of_statement,
     newline_of,
+    start_including_comments_above,
     statement_fills_its_lines,
     statement_start,
 )
@@ -83,7 +84,6 @@ class MoveToModuleCodes:
     MODULE_NAME_TAKEN = "module-name-taken"
     FUNCTION_USED_AS_VALUE = "function-used-as-value"
     NEW_IMPORT_NEEDED = "new-import-needed"
-    COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
     DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
 
 
@@ -301,7 +301,7 @@ class _Move:
             )
         if not statement_fills_its_lines(self.source, function):
             raise self.refuse(
-                MoveToModuleCodes.COMMENT_WOULD_BE_LOST,
+                RefusalCodes.INVALID_SELECTION,
                 "The function shares its lines.",
             )
 
@@ -695,12 +695,7 @@ class _Move:
         source = self.source
         newline = newline_of(source.text)
         start, end = lines_of_statement(source, self.function)
-        line_before = source.text[:start].rstrip("\r\n").rpartition("\n")[2]
-        if line_before.startswith("#"):
-            raise self.refuse(
-                MoveToModuleCodes.COMMENT_WOULD_BE_LOST,
-                "A comment above the function would be left behind.",
-            )
+        start = start_including_comments_above(source, self.function)
         moved = source.text[start:end].rstrip("\r\n") + newline
         target_newline = newline_of(self.target.text)
         moved = moved.replace(newline, target_newline)
@@ -786,12 +781,10 @@ class _Move:
     ) -> TextEdit:
         newline = newline_of(file.text)
         start, end = statement_start(file, statement), file.end_offset(statement)
-        if "#" in file.text[start:end] or not statement_fills_its_lines(
-            file, statement
-        ):
+        if not statement_fills_its_lines(file, statement):
             raise self.refuse(
-                MoveToModuleCodes.COMMENT_WOULD_BE_LOST,
-                f"The import in {file.path} has a comment or shares its line.",
+                MoveToModuleCodes.NEW_IMPORT_NEEDED,
+                f"The import in {file.path} shares its line.",
             )
 
         new_import = f"from {self.target.module_name} import {_text_of_alias(alias)}"

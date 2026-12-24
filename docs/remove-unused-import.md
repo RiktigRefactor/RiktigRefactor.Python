@@ -73,7 +73,6 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - Another file imports the name, or `*`, from a module that may be this one when a directory above it is an import root, as pytest makes the directory of a test file: `tests/helpers.py` may be imported as `helpers`.
 - The only import of a third-party module, or of a workspace module that is not free of import effects.
 - Removing the import would leave its block empty, other than `if TYPE_CHECKING:`.
-- Removing the name would remove a comment.
 - Code may use the name by its spelling, as described below.
 
 Code outside the workspace that imports the name through this module is not seen.

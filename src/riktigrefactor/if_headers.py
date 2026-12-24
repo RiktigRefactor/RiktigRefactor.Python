@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 import copy
 import io
-import string
 import tokenize
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -22,6 +21,7 @@ from riktigrefactor.reindentation import (
 from riktigrefactor.source_statements import (
     continues_the_line_before,
     is_fully_parenthesized,
+    lines_with_endings,
 )
 from riktigrefactor.workspace import SourceFile
 
@@ -32,6 +32,16 @@ _PRECEDENCE_BELOW_AND_OPERAND = (
     newer_syntax.NamedExpr,
     ast.Yield,
     ast.YieldFrom,
+)
+
+
+_TOKENS_WITHOUT_MEANING = (
+    tokenize.COMMENT,
+    tokenize.NL,
+    tokenize.NEWLINE,
+    tokenize.INDENT,
+    tokenize.DEDENT,
+    tokenize.ENDMARKER,
 )
 
 
@@ -108,22 +118,33 @@ def _offset_of_colon_after(file: SourceFile, offset: int) -> int:
     raise LayoutError("The header has no colon.")
 
 
-def comment_between(file: SourceFile, start_offset: int, end_offset: int) -> bool:
-    return any(
-        start_offset
-        <= file.line_start_offset(token.start[0]) + token.start[1]
-        < end_offset
+def comments_between(file: SourceFile, start_offset: int, end_offset: int) -> list[str]:
+    return [
+        token.string
         for token in tokens_with_layout(file.text)
         if token.type == tokenize.COMMENT
-    )
+        and start_offset
+        <= file.line_start_offset(token.start[0]) + token.start[1]
+        < end_offset
+    ]
 
 
 def trimmed(text: str) -> str:
-    """The text of an operand without the whitespace and backslash line continuations around it.
-
-    A backslash at either end of an operand's surroundings can only be a line continuation.
-    """
-    return text.strip("\\" + string.whitespace)
+    """The text of an operand without the whitespace, line continuations, and comments around it."""
+    lines = lines_with_endings(f"({text}\n)")
+    line_starts = [0]
+    for line in lines:
+        line_starts.append(line_starts[-1] + len(line))
+    tokens = [
+        token
+        for token in tokens_with_layout("".join(lines))
+        if token.type not in _TOKENS_WITHOUT_MEANING
+    ][1:-1]
+    start_line, start_column = tokens[0].start
+    end_line, end_column = tokens[-1].end
+    start = line_starts[start_line - 1] + start_column
+    end = line_starts[end_line - 1] + end_column
+    return "".join(lines)[start:end]
 
 
 def as_and_operand(text: str, operand: ast.expr) -> str:
@@ -156,15 +177,6 @@ def end_line_of_body(file: SourceFile, header: IfHeader) -> int:
     return end_line
 
 
-def has_comment_below(file: SourceFile, end_line: int, outer: IfHeader) -> bool:
-    """Whether a comment line between `end_line` and the next statement is indented more than the outer header."""
-    outer_width = _width(outer.indentation)
-    return any(
-        _width(line[: line.index("#")]) > outer_width
-        for _, line in _comments_below(file, end_line)
-    )
-
-
 def _comments_below(file: SourceFile, first_line: int) -> Iterator[tuple[int, str]]:
     """The comment lines up to the next line that has something else, with their numbers."""
     rest = io.StringIO(file.text[end_of_lines(file, first_line) :], newline="")
@@ -174,10 +186,6 @@ def _comments_below(file: SourceFile, first_line: int) -> Iterator[tuple[int, st
             yield number, line
         elif text:
             return
-
-
-def _width(indentation: str) -> int:
-    return len(indentation.expandtabs(8))
 
 
 def _body_indentation(file: SourceFile, header: IfHeader) -> str:

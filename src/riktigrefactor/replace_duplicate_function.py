@@ -57,6 +57,7 @@ from riktigrefactor.semantics import (
 )
 from riktigrefactor.source_statements import (
     lines_of_statement,
+    start_including_comments_above,
     statement_fills_its_lines,
 )
 from riktigrefactor.verification import OffsetShifter, verify_edits
@@ -71,7 +72,6 @@ class ReplaceDuplicateFunctionCodes:
     FUNCTIONS_NOT_EQUIVALENT = "functions-not-equivalent"
     DUPLICATE_USED_OTHERWISE = "duplicate-used-otherwise"
     DEFINITION_ORDER_MATTERS = "definition-order-matters"
-    COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
     DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
 
 
@@ -385,16 +385,12 @@ def _calls_to_retarget(
 def _edit_removing_definition(
     workspace: Workspace, file: SourceFile, duplicate
 ) -> TextEdit:
-    start, end = lines_of_statement(file, duplicate)
-    line_before = file.text[:start].rstrip("\r\n").rpartition("\n")[2]
-    if (
-        not statement_fills_its_lines(file, duplicate)
-        or "#" in file.text[start:end]
-        or line_before.lstrip().startswith("#")
-    ):
+    _, end = lines_of_statement(file, duplicate)
+    start = start_including_comments_above(file, duplicate)
+    if not statement_fills_its_lines(file, duplicate):
         raise RefusalError(
-            ReplaceDuplicateFunctionCodes.COMMENT_WOULD_BE_LOST,
-            f"{duplicate.name} has a comment in it or above it (or a # in a string), or shares its line.",
+            RefusalCodes.INVALID_SELECTION,
+            f"{duplicate.name} shares its line.",
             file.location_of_node(duplicate),
         )
     following = file.text[end:]

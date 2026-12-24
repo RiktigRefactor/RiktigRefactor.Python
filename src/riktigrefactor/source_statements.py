@@ -11,6 +11,7 @@ from riktigrefactor import newer_syntax
 from riktigrefactor.protocol import RefusalCodes, RefusalError
 from riktigrefactor.workspace import SourceFile
 
+_ENCODING_DECLARATION = re.compile(r"[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+")
 _TRIVIA = re.compile(r"(?:\s|#[^\r\n]*)*")
 _NESTED_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 
@@ -39,7 +40,8 @@ def continues_the_line_before(file: SourceFile, line_start: int) -> bool:
 def start_including_comments_above(file: SourceFile, statement: ast.stmt) -> int:
     """The start of the statement's first line, or of the comment lines above it that are indented as it is.
 
-    A line that starts inside a string, such as the last line of a multi-line string, is not a comment.
+    A line that starts inside a string, such as the last line of a multi-line string, is not a comment, and neither is
+    a shebang or an encoding declaration, which are about the file.
     """
     start = statement_start(file, statement)
     line = file.position_of_offset(start).line
@@ -49,7 +51,10 @@ def start_including_comments_above(file: SourceFile, statement: ast.stmt) -> int
         previous = file.text[
             file.line_start_offset(line - 1) : file.line_start_offset(line)
         ]
-        if not previous.startswith(indented_comment):
+        is_about_the_file = line - 1 <= 2 and (
+            previous.startswith("#!") or _ENCODING_DECLARATION.match(previous)
+        )
+        if not previous.startswith(indented_comment) or is_about_the_file:
             break
         line -= 1
     return file.line_start_offset(line)

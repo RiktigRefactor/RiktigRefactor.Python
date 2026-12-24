@@ -14,13 +14,6 @@ def refusal_code(text: str) -> str:
     return result.reasons[0].code
 
 
-def test_a_comment_on_the_header_would_be_lost():
-    assert (
-        refusal_code("for i in range(2):  # two passes\n    print(i)\n")
-        == "loop-layout-not-supported"
-    )
-
-
 def test_the_pattern_names_the_for_keyword():
     workspace = Workspace.from_texts(
         ".", {"main.py": "for i in range(2):\n    print(i)\n"}

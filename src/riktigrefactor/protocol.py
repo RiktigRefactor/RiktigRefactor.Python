@@ -7,7 +7,7 @@ Every `file` is relative to the workspace root and uses "/" as the separator.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import wraps
 from typing import TYPE_CHECKING, Any, ClassVar, Union
 
@@ -893,7 +893,8 @@ def experimental_refactoring(
 def returning_refusals(
     refactoring: Callable[[Any, Any], Result],
 ) -> Callable[[Any, Any], Result]:
-    """Decorates `refactoring(request, workspace)` so that a raised `RefusalError` becomes a `Refused` result.
+    """Decorates `refactoring(request, workspace)` so that a raised `RefusalError` becomes a `Refused` result, and so that
+    a result has the warning `comment-lost` for each comment that it drops.
 
     So does a `RecursionError`: the analysis recurses for each level of the syntax tree, and an `elif` is one level below
     the clause before it.
@@ -901,12 +902,18 @@ def returning_refusals(
 
     @wraps(refactoring)
     def run(request: Any, workspace: Any) -> Result:
+        from riktigrefactor.lost_comments import warnings_about_lost_comments
+
         try:
-            return refactoring(request, workspace)
+            result = refactoring(request, workspace)
         except RefusalError as refusal:
             return Refused(workspace.root_text, (refusal.to_reason(),))
         except RecursionError:
             reason = nested_too_deeply("A file of the workspace").to_reason()
             return Refused(workspace.root_text, (reason,))
+        if not isinstance(result, Success):
+            return result
+        lost = warnings_about_lost_comments(workspace, result.edits)
+        return replace(result, warnings=(*result.warnings, *lost))
 
     return run

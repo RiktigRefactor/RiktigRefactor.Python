@@ -11,13 +11,13 @@ import ast
 import copy
 import io
 import keyword
-import tokenize
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.lost_comments import comment_lost
 from riktigrefactor.members_with_a_role import check_function_has_no_role
 from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
@@ -26,6 +26,7 @@ from riktigrefactor.names_in_strings import (
 from riktigrefactor.protocol import (
     InlineFunctionRequest,
     Location,
+    RefactoringWarning,
     RefusalCodes,
     RefusalError,
     Result,
@@ -55,6 +56,7 @@ from riktigrefactor.source_statements import (
     is_fully_parenthesized,
     lines_of_statement,
     newline_of,
+    start_including_comments_above,
     statement_fills_its_lines,
     string_continuation_lines,
 )
@@ -79,7 +81,6 @@ class InlineFunctionCodes:
     FUNCTION_USED_OTHERWISE = "function-used-otherwise"
     INVALID_LOCAL_NAME = "invalid-local-name"
     DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
-    COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
     TRUTH_TEST_COUNT_CHANGES = "truth-test-count-changes"
 
 
@@ -233,7 +234,10 @@ def inline_function(request: InlineFunctionRequest, workspace: Workspace) -> Res
         _verify_plan(workspace, new_workspace, edits, function, plan)
     warnings = ()
     if request.inline_all:
-        warnings = warnings_about(context, function.symbol, "would not find it")
+        warnings = (
+            *warnings_about(context, function.symbol, "would not find it"),
+            *_warning_about_the_docstring(function),
+        )
     return Success(workspace.root_text, tuple(edits), warnings)
 
 
@@ -1499,8 +1503,8 @@ def _edit_removing_definition(
             file.location_of_node(node),
             "Inline the calls one at a time, without inlineAll.",
         )
-    _check_no_comment_is_deleted_with_the_def(function)
-    start, end = lines_of_statement(file, node)
+    _, end = lines_of_statement(file, node)
+    start = start_including_comments_above(file, node)
     while end < len(file.text):
         line = file.position_of_offset(end).line
         next_start = (
@@ -1514,50 +1518,14 @@ def _edit_removing_definition(
     return context.workspace.edit(file.path, start, end, "")
 
 
-def _check_no_comment_is_deleted_with_the_def(function: _Function) -> None:
-    """Deleting the def must not delete a comment or docstring that inlining did not copy, nor leave a comment that
-    was above the def above the next statement, which it would seem to describe.
-    """
-    file, node = function.file, function.node
-    location = file.location_of_node(node)
-    suggestion = (
-        "Move or delete it first, or inline the calls one at a time, without inlineAll."
-    )
-    if len(node.body) > 1 and _is_string_statement(node.body[0]):
-        raise _refuse(
-            InlineFunctionCodes.COMMENT_WOULD_BE_LOST,
-            "Deleting the def would delete its docstring.",
-            location,
-            suggestion,
-        )
-    first_line = file.position_of_offset(file.start_offset(node)).line
-    if first_line > 1 and _is_comment_line(file, first_line - 1):
-        raise _refuse(
-            InlineFunctionCodes.COMMENT_WOULD_BE_LOST,
-            "A comment is right above the def, so after deleting the def it would describe the next statement.",
-            location,
-            suggestion,
-        )
-    start, end = lines_of_statement(file, node)
-    copied = [
-        (file.start_offset(function.returned), file.end_offset(function.returned))
-    ]
-    copied_statements = _copied_statements_range(function)
-    if copied_statements is not None:
-        copied.append(copied_statements)
-    for token in tokenize.generate_tokens(io.StringIO(file.text, newline="").readline):
-        if token.type != tokenize.COMMENT:
-            continue
-        offset = file.line_start_offset(token.start[0]) + token.start[1]
-        if start <= offset < end and not any(
-            copy_start <= offset < copy_end for copy_start, copy_end in copied
-        ):
-            raise _refuse(
-                InlineFunctionCodes.COMMENT_WOULD_BE_LOST,
-                "Deleting the def would delete a comment that inlining does not copy.",
-                file.location_of_offsets(offset, offset + len(token.string)),
-                suggestion,
-            )
+def _warning_about_the_docstring(
+    function: _Function,
+) -> tuple[RefactoringWarning, ...]:
+    first = function.node.body[0]
+    if not _is_string_statement(first):
+        return ()
+    what = f"The docstring of {function.node.name}"
+    return (comment_lost(what, function.file.location_of_node(first)),)
 
 
 def _is_literal(value: ast.expr) -> bool:

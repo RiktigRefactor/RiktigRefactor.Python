@@ -24,7 +24,7 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
-from riktigrefactor.source_statements import is_fully_parenthesized, lines_of_statement
+from riktigrefactor.source_statements import is_fully_parenthesized
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import Workspace
 
@@ -36,7 +36,6 @@ class ReturnFromEachBranchCodes:
     BRANCH_DOES_NOT_ASSIGN = "branch-does-not-assign"
     VARIABLE_USED_IN_NESTED_SCOPE = "variable-used-in-nested-scope"
     RETURN_INSIDE_TRY_OR_WITH = "return-inside-try-or-with"
-    COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
 
 
 _STATEMENTS_THAT_RUN_CODE_AFTER_RETURN = tuple(
@@ -204,13 +203,6 @@ def _check_nothing_runs_after_the_return(
 def _edit_removing_return(
     variable: LocalVariableAtCursor, return_statement: ast.Return
 ) -> TextEdit:
-    start, end = lines_of_statement(variable.file, return_statement)
-    if "#" in variable.file.text[start:end]:
-        raise RefusalError(
-            ReturnFromEachBranchCodes.COMMENT_WOULD_BE_LOST,
-            "The `return` statement has a comment, which removing it would lose.",
-            variable.file.location_of_node(return_statement),
-        )
     return edit_removing_statement(
         variable, return_statement, ReturnFromEachBranchCodes.NOT_RETURNED_AFTER_IF
     )

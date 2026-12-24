@@ -10,7 +10,6 @@ import copy
 import io
 import re
 import symtable
-import tokenize
 import types
 import warnings
 from collections.abc import Iterator
@@ -43,7 +42,6 @@ class SimplifyConstantConditionCodes:
     NOT_AN_IF_STATEMENT = "not-an-if-statement"
     CONDITION_NOT_CONSTANT = "condition-not-constant"
     CONDITION_RAISES = "condition-raises"
-    COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
     LAYOUT_NOT_SUPPORTED = "if-layout-not-supported"
     DROPPED_CODE_CHANGES_SCOPES = "dropped-code-changes-scopes"
     FUNCTION_KIND_WOULD_CHANGE = "function-kind-would-change"
@@ -103,7 +101,6 @@ def simplify_constant_condition(
         replacement = _if_replacement(
             file, statement, condition_is_true, _block_of(parent, statement)
         )
-    _check_no_comment_is_removed(file, replacement.removed_spans)
     edits = (
         workspace.edit(
             file.path, replacement.start, replacement.end, replacement.new_text
@@ -527,29 +524,6 @@ def _ending_like(file: SourceFile, end: int, text: str) -> str:
     if file.text[:end].endswith(("\n", "\r")):
         return text
     return text.rstrip("\r\n")
-
-
-def _check_no_comment_is_removed(
-    file: SourceFile, removed_spans: tuple[tuple[int, int], ...]
-) -> None:
-    try:
-        tokens = list(
-            tokenize.generate_tokens(io.StringIO(file.text, newline="").readline)
-        )
-    except (tokenize.TokenError, SyntaxError):
-        raise RefusalError(
-            RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized."
-        ) from None
-    for token in tokens:
-        if token.type != tokenize.COMMENT:
-            continue
-        offset = file.line_start_offset(token.start[0]) + token.start[1]
-        if any(start <= offset < end for start, end in removed_spans):
-            raise RefusalError(
-                SimplifyConstantConditionCodes.COMMENT_WOULD_BE_LOST,
-                "A comment is on a line that would be removed: the header, `else:`, or the branch that does not run.",
-                file.location_of_offsets(offset, offset + len(token.string)),
-            )
 
 
 def _scope_classification(symbol: symtable.Symbol) -> str:

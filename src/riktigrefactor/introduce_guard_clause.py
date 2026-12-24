@@ -170,10 +170,6 @@ class _IfRewrite:
         colon_line, colon_column = self._header_colon()
         self.header_last_line = colon_line
         self.header_comment = self._comment_after_header_colon(colon_line, colon_column)
-        self.comment_inside_condition = any(
-            (statement.lineno, 0) <= token.start < (colon_line, colon_column)
-            for token in self._tokens_of(tokenize.COMMENT)
-        )
         self.body_indentation = self._indentation_before(statement.body[0])
 
     def _refuse(self, message: str) -> RefusalError:
@@ -274,10 +270,6 @@ class _IfRewrite:
         return "".join(lines)
 
     def _header_with_negated_test(self) -> str:
-        if self.comment_inside_condition:
-            raise self._refuse(
-                "The condition has a comment, which negating it could lose."
-            )
         test = self.statement.test
         is_negated_already = isinstance(test, ast.UnaryOp) and isinstance(
             test.op, ast.Not

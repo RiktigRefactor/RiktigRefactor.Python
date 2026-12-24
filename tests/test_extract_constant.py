@@ -109,11 +109,13 @@ def test_the_command_applies_with_additional_occurrences(tmp_path, capsys):
     )
 
 
-def test_a_comment_after_a_carriage_return_alone_is_found():
+def test_a_comment_in_an_occurrence_after_a_carriage_return_alone_is_dropped():
     text = (
         'def a(key):\r    return {1: "x", 2: "y"}[key]\r'
         'def b(key):\n    return {\n        1: "x",  # one\n        2: "y",\n    }[key]\n'
     )
     also = [(Position(4, 12), Position(7, 6))]
     span = (Position(2, 12), Position(2, 28))
-    assert extract(text, *span, "LETTERS", also) == "comment-would-be-lost"
+    assert extract(text, *span, "LETTERS", also).endswith(
+        "def a(key):\r    return LETTERS[key]\rdef b(key):\n    return LETTERS[key]\n"
+    )

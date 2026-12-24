@@ -43,6 +43,7 @@ There both refactorings accept only operands for which a second test has no effe
 
 Each operand keeps its text, with its parentheses, and an operand that spans lines is put in parentheses.
 Parentheses around the whole condition are dropped.
+A comment inside an operand stays with it, and one around the `and` is dropped.
 A comment ending the `if` line ends the inner `if` line, right before the body as before.
 The body is indented one more step, the step by which the body was indented; lines that begin inside a string keep their text.
 Comment lines below the body that are indented as it is go with it.
@@ -54,7 +55,7 @@ The new syntax tree must be the old one with only the `if` replaced by the neste
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 With Python 3.5 and 3.6, an operand that may be tested twice is refused too (`truth-test-count-changes`), as described above.
-The condition is not an `and` (`not-an-and-condition`); the `if` has an `else` or `elif`, which both ifs would need (`if-has-else`); the condition has a comment inside it (`comment-would-be-lost`); or the body cannot be re-indented safely (`if-layout-not-supported`):
+The condition is not an `and` (`not-an-and-condition`); the `if` has an `else` or `elif`, which both ifs would need (`if-has-else`); or the body cannot be re-indented safely (`if-layout-not-supported`):
 
 - its indentation does not extend the header's, has a form feed, or mixes tabs and spaces in different ways;
 - a line that ends with a backslash comes right before the `if` or a statement of the body, whose indentation is then that of the line above;

@@ -44,14 +44,14 @@ def test_the_pattern_names_the_if_keyword():
     )
 
 
-def test_a_comment_on_the_header_would_be_lost():
-    assert simplified("if 1:  # always\n    print(1)\n") == "comment-would-be-lost"
+def test_a_comment_on_the_header_is_dropped():
+    assert simplified("if 1:  # always\n    print(1)\n") == "print(1)\n"
 
 
-def test_a_comment_between_the_dropped_body_and_else_would_be_lost():
+def test_a_comment_between_the_dropped_body_and_else_is_dropped():
     assert (
         simplified("if 0:\n    print(1)\n    # end\nelse:\n    print(2)\n")
-        == "comment-would-be-lost"
+        == "print(2)\n"
     )
 
 
@@ -83,10 +83,10 @@ def test_a_module_left_empty_has_no_pass():
     assert simplified("if 0:\n    print(1)\n") == ""
 
 
-def test_a_comment_after_lines_that_end_in_a_lone_carriage_return_would_be_lost():
+def test_a_comment_after_lines_that_end_in_a_lone_carriage_return_is_dropped():
     lines_that_end_in_a_carriage_return = "a = 1\rb = 2\rc = 3\rd = 4\r"
     text = lines_that_end_in_a_carriage_return + "if 0:\n    print(1)  # why\n"
-    assert simplified(text, line=5) == "comment-would-be-lost"
+    assert simplified(text, line=5) == lines_that_end_in_a_carriage_return
 
 
 def test_a_comment_that_stays_after_lines_that_end_in_a_lone_carriage_return():

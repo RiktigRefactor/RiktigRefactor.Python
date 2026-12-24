@@ -10,7 +10,6 @@ import ast
 import builtins
 import io
 import keyword
-import tokenize
 import unicodedata
 
 from riktigrefactor import newer_syntax, syntax_trees
@@ -67,7 +66,6 @@ class ExtractConstantCodes:
     OCCURRENCE_NOT_EQUAL = "occurrence-not-equal"
     LITERAL_POSITION_NOT_SUPPORTED = "literal-position-not-supported"
     MUTABLE_LITERAL_MAY_ESCAPE = "mutable-literal-may-escape"
-    COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
     INVALID_CONSTANT_NAME = "invalid-constant-name"
     CONSTANT_NAME_TAKEN = "constant-name-taken"
     DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
@@ -116,7 +114,6 @@ def extract_constant(request: ExtractConstantRequest, workspace: Workspace) -> R
         _check_position(file, parents, occurrence)
         if is_display:
             _check_use_cannot_change_or_reveal(file, parents, occurrence)
-    _check_no_comment_is_lost(file, occurrences[1:])
 
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
     constant = Symbol(SymbolKind.BINDING, file.module_key, (), request.new_name)
@@ -384,23 +381,6 @@ def _check_use_cannot_change_or_reveal(
             ".get(key, default) on a dict, or as the right operand of in or not in.",
             file.location_of_node(node),
         )
-
-
-def _check_no_comment_is_lost(file: SourceFile, replaced: list[ast.expr]) -> None:
-    comment_offsets = []
-    for token in tokenize.generate_tokens(io.StringIO(file.text, newline="").readline):
-        if token.type == tokenize.COMMENT:
-            comment_offsets.append(
-                file.line_start_offset(token.start[0]) + token.start[1]
-            )
-    for node in replaced:
-        start, end = file.start_offset(node), file.end_offset(node)
-        if any(start <= offset < end for offset in comment_offsets):
-            raise RefusalError(
-                ExtractConstantCodes.COMMENT_WOULD_BE_LOST,
-                "The additional occurrence contains a comment, which replacing it would delete.",
-                file.location_of_node(node),
-            )
 
 
 # ---- edits --------------------------------------------------------------------------------------------------

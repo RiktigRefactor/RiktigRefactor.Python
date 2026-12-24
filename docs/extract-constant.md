@@ -36,7 +36,7 @@ def running_score(points):
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
 - The selection is not one of those literals (`not-a-literal`).
-- An additional occurrence is not written the same as the selection (`1`, `1.0`, and `True` are equal but not the same), or contains a comment that replacing it would delete.
+- An additional occurrence is not written the same as the selection (`1`, `1.0`, and `True` are equal but not the same).
 - A display is used in any other way, such as returned, assigned, iterated, or changed (`mutable-literal-may-escape`).
 - An occurrence is somewhere a name would behave differently: a whole expression statement (such as a docstring), an f-string or template string, a match pattern, an annotation, a type alias or type parameter, part of a larger expression that CPython computes once when it compiles (such as `(1, 2)`, `-1`, or `'ab' * 2 + 'c'`), anything evaluated in a class body (including a method's defaults and decorators), or another file.
 - The name is not an identifier, is a keyword, is not NFKC-normalized, or starts with two underscores.

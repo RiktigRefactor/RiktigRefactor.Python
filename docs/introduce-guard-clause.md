@@ -62,7 +62,7 @@ A comment ending the `else:` line becomes a line of its own at the start of what
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
-No form applies, a condition that must be negated has a comment inside it, code follows the colon of the header or `else`, or a block starts on its header's line.
+No form applies, code follows the colon of the header or `else`, or a block starts on its header's line.
 
 With Python 3.5 and 3.6 only, a form that negates the condition is refused when the condition has `and` or `or` whose operands could be tested twice (`truth-test-count-changes`).
 These versions make a value of `a and b` in `not (a and b)` and test it again, which a `__bool__` with an effect sees.

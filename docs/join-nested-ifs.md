@@ -36,6 +36,7 @@ With Python 3.5 and 3.6, an operand that may be tested twice is refused (`truth-
 ## Layout
 
 The joined header is on the outer header's line, with the inner header's ending comment.
+Comments in the conditions stay; one after the outer header or between the headers is dropped.
 The inner body is indented as the inner `if` was indented, less the outer `if`'s indentation; lines that begin inside a string keep their text.
 Comment lines below the inner body that are indented as it is go with it.
 A body on the inner `if` line stays on the joined line.
@@ -44,7 +45,7 @@ Blank lines between the two headers are removed.
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
-The outer body is not only an `if` (`not-nested-ifs`); either `if` has an `else` or `elif` (`if-has-else`); a comment is in or after the outer header, between the headers, in the inner condition, or after the inner `if` in the body of the outer one (`comment-would-be-lost`); a backslash is between the headers, or the body cannot be re-indented safely, for the same reasons as in [Split And-Condition](split-and-condition.md#what-is-refused) (`if-layout-not-supported`).
+The outer body is not only an `if` (`not-nested-ifs`); either `if` has an `else` or `elif` (`if-has-else`); a backslash is between the headers, or the body cannot be re-indented safely, for the same reasons as in [Split And-Condition](split-and-condition.md#what-is-refused) (`if-layout-not-supported`).
 
 ## Command
 

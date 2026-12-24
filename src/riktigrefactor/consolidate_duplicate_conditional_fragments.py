@@ -49,7 +49,6 @@ class ConsolidateDuplicateConditionalFragmentsCodes:
 
     NOT_AN_IF_STATEMENT = "not-an-if-statement"
     BRANCHES_END_DIFFERENTLY = "branches-end-differently"
-    DUPLICATES_DIFFER_IN_TEXT = "duplicates-differ-in-text"
 
 
 @experimental_refactoring
@@ -72,7 +71,6 @@ def consolidate_duplicate_conditional_fragments(
     check_statement_can_move(context, file, duplicates[0])
     try:
         check_layout(file, if_statement, branches)
-        _check_duplicates_have_the_same_text(file, duplicates)
         edits = _edits(file, workspace, if_statement, branches)
     except LayoutError as error:
         raise RefusalError(
@@ -128,38 +126,11 @@ def _check_duplicates_are_the_same(
             )
 
 
-def _check_duplicates_have_the_same_text(
-    file: SourceFile, duplicates: list[ast.stmt]
-) -> None:
-    first_text = _text_without_indentation(file, duplicates[0])
-    for other in duplicates[1:]:
-        if _text_without_indentation(file, other) != first_text:
-            raise RefusalError(
-                ConsolidateDuplicateConditionalFragmentsCodes.DUPLICATES_DIFFER_IN_TEXT,
-                "The last statements of the branches differ in their comments or layout, which keeping one copy "
-                "would lose.",
-                file.location_of_node(other),
-            )
-
-
 def _line_range(file: SourceFile, statement: ast.stmt) -> tuple[int, int]:
     return (
         file.position_of_offset(statement_start(file, statement)).line,
         file.position_of_offset(file.end_offset(statement)).line,
     )
-
-
-def _text_without_indentation(file: SourceFile, statement: ast.stmt) -> str:
-    first_line, last_line = _line_range(file, statement)
-    text = reindented_lines(
-        file,
-        [statement],
-        first_line,
-        last_line + 1,
-        indentation_of(file, statement),
-        "",
-    )
-    return text.rstrip("\r\n")
 
 
 def _edits(

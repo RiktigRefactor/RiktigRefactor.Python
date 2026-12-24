@@ -43,7 +43,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
   Only `if`, `elif`, and `else` are followed: an `else` block that holds another `if` is refused, even when every one of its branches assigns.
 - A nested function, lambda, class, or comprehension uses the variable, so it could see the value after the return (`variable-used-in-nested-scope`).
 - The `if` statement is inside a `try` or `with` statement, whose finally clause or `__exit__` runs after the return (`return-inside-try-or-with`).
-- The `return name` line has a comment, which would be lost (`comment-would-be-lost`), or shares its line with another statement.
+- The `return name` line shares its line with another statement.
 - Code may use the variable by its spelling, such as `locals()` or a tracer that reads `frame.f_locals`.
 
 ## Command

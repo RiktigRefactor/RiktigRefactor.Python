@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import io
-import tokenize
 from dataclasses import dataclass, replace
 
 from riktigrefactor import newer_syntax, syntax_trees
@@ -82,7 +80,6 @@ class ExtractVariableCodes:
     OCCURRENCE_NOT_EQUAL = "occurrence-not-equal"
     OCCURRENCE_NOT_SUPPORTED = "occurrence-not-supported"
     EXPRESSION_NOT_STABLE = "expression-not-stable"
-    COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
     TRUTH_TEST_COUNT_CHANGES = "truth-test-count-changes"
 
 
@@ -593,7 +590,6 @@ def _additional_occurrences(
                 node,
             )
         _check_a_local_can_stand_there(occurrence, selection_function)
-        _check_no_comment_is_lost(occurrence)
         found.append(occurrence)
     return found[1:]
 
@@ -644,18 +640,6 @@ def _check_a_local_can_stand_there(
         if isinstance(parent, (*_NESTED_SCOPE_NODES, ast.ClassDef, *_FUNCTION_NODES)):
             raise not_supported("in a nested function, lambda, class, or comprehension")
         child, parent = parent, occurrence.parents.get(id(parent))
-
-
-def _check_no_comment_is_lost(occurrence: _Selection) -> None:
-    replaced_text = occurrence.file.text[occurrence.start : occurrence.end]
-    tokens = tokenize.generate_tokens(io.StringIO(f"({replaced_text})").readline)
-    if any(token.type == tokenize.COMMENT for token in tokens):
-        raise _refuse(
-            ExtractVariableCodes.COMMENT_WOULD_BE_LOST,
-            "The additional occurrence contains a comment, which replacing it would delete.",
-            occurrence.file,
-            occurrence.expression,
-        )
 
 
 def _one_value_can_serve_every_occurrence(

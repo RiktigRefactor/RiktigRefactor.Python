@@ -12,9 +12,8 @@ from riktigrefactor.if_headers import (
     and_operands,
     as_and_operand,
     colon_line,
-    comment_between,
+    comments_between,
     end_line_of_body,
-    has_comment_below,
     header_of,
     if_keyword_at,
     reindented_body,
@@ -30,6 +29,7 @@ from riktigrefactor.protocol import (
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.reindentation import LayoutError, end_of_lines
 from riktigrefactor.selection_pattern import check_selection_pattern
+from riktigrefactor.source_statements import is_trivia, newline_of
 from riktigrefactor.truth_tests import nesting_would_change_truth_tests
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -41,7 +41,6 @@ class JoinNestedIfsCodes:
     NOT_NESTED_IFS = "not-nested-ifs"
     IF_HAS_ELSE = "if-has-else"
     LAYOUT_NOT_SUPPORTED = "if-layout-not-supported"
-    COMMENT_WOULD_BE_LOST = "comment-would-be-lost"
     TRUTH_TEST_COUNT_CHANGES = "truth-test-count-changes"
 
 
@@ -100,17 +99,23 @@ def _joined(
 ) -> tuple[str, int]:
     """The new text from the outer keyword to `end_offset`, and that offset."""
     outer, inner = outer_header.statement, inner_header.statement
-    if comment_between(file, outer_header.keyword_offset, inner_header.colon_offset):
-        raise RefusalError(
-            JoinNestedIfsCodes.COMMENT_WOULD_BE_LOST,
-            "A comment is in or between the two headers, where joining them would lose it.",
-            file.location_of_node(outer),
-        )
-    if file.text[outer_header.end_offset : inner_header.keyword_offset].strip():
+    if not is_trivia(file.text[outer_header.end_offset : inner_header.keyword_offset]):
         raise LayoutError("A line continuation is between the two headers.")
     first = as_and_operand(_source_of(file, outer.test), outer.test)
     second = as_and_operand(_source_of(file, inner.test), inner.test)
-    new_header = f"{outer_header.keyword} {first} and {second}:"
+    condition = f"{first} and {second}"
+    before = comments_between(
+        file, outer_header.keyword_offset, file.start_offset(outer.test)
+    )
+    after = comments_between(
+        file, file.end_offset(inner.test), inner_header.colon_offset
+    )
+    if before or after:
+        newline = newline_of(file.text) + outer_header.indentation
+        above = "".join(f"  {comment}{newline}    " for comment in before)
+        below = f"{newline}    ".join(f"  {comment}" for comment in after)
+        condition = f"({above}{condition}{below}{newline if after else ''})"
+    new_header = f"{outer_header.keyword} {condition}:"
     inner_header_line = colon_line(file, inner_header)
     if inner.body[0].lineno == inner_header_line:
         end_line = inner.end_lineno + 1
@@ -123,12 +128,6 @@ def _joined(
         )
         body_start = file.line_start_offset(inner_header_line + 1)
         rest = file.text[inner_header.end_offset : body_start] + body
-    if has_comment_below(file, end_line, outer_header):
-        raise RefusalError(
-            JoinNestedIfsCodes.COMMENT_WOULD_BE_LOST,
-            "A comment is after the inner if in the body of the outer if, which goes away.",
-            file.location_of_node(outer),
-        )
     return new_header + rest, end_offset
 
 

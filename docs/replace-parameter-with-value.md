@@ -54,8 +54,8 @@ A literal that spans lines is put in parentheses.
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
 - The cursor is not on a parameter of a `def` (`not-a-parameter`).
-- The parameter cannot be removed cleanly (`parameter-not-removable`): see above, and also a removal that would leave a lone `*` or `/` (`def f(a, *, p)`), a comment or backslash next to the parameter, or a body on the `def` line.
-- A call cannot be found (`calls-not-traced`), or cannot be matched to the parameters, has the argument in parentheses, or has a comment next to it (`call-not-analyzable`).
+- The parameter cannot be removed cleanly (`parameter-not-removable`): see above, and also a removal that would leave a lone `*` or `/` (`def f(a, *, p)`), a backslash next to the parameter, or a body on the `def` line.
+- A call cannot be found (`calls-not-traced`), or cannot be matched to the parameters, or has the argument in parentheses or next to a backslash (`call-not-analyzable`).
 - A call passes something else, or nothing, or the function is never called (`argument-values-differ`).
   An argument that is a variable is refused even when it always holds the literal.
 - Code may use the parameter by its spelling, such as `locals()` in the body or frame access anywhere (`dynamic-access-possible`).

@@ -56,7 +56,6 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
   `match` statements are not supported: a `match` without a case that always matches can run no case.
 - The chain has no `else` (`if-has-no-else`): the statement would also run when no branch runs.
 - The branches do not all end with the same statement, or names in them bind to different symbols (`branches-end-differently`).
-- The copies differ in more than their indentation, such as a comment or spacing that keeping one copy would lose (`duplicates-differ-in-text`).
 - The statement has a `global` or `nonlocal` declaration, or is an annotated assignment outside a function (`statement-not-movable`).
 - The layout does not let the statement move (`if-layout-not-supported`):
   - a copy shares a line with the `if` header, `else:`, or another statement;
@@ -70,6 +69,7 @@ A statement that every branch starts with would run before the condition instead
 ## Layout
 
 The remaining copy is re-indented to the `if`'s indentation, except lines inside a multi-line string.
+The copies may differ in comments and spacing: the one of the last branch is kept.
 Comments on lines of their own after the last statement of the `else` branch stay where they are, after the moved statement.
 
 ## Command

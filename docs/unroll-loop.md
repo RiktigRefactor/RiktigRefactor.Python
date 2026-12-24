@@ -61,7 +61,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The target is not a single name, such as `for a, b in ...` (`loop-target-not-a-name`).
 - A `break` or `continue` belongs to this loop, including one in the `else` clause of a loop inside the body (`loop-break-or-continue`).
 - The loop has a `global` or `nonlocal` declaration, or, outside a function, an annotated assignment (`loop-body-not-supported`).
-- The layout: the loop shares a line, the header or the `else:` line has a comment or is not alone on one line, the body starts on the header's line, or the body's indentation does not extend the loop's (`loop-layout-not-supported`).
+- The layout: the loop shares a line, the header or the `else:` line is not alone on one line, the body starts on the header's line, or the body's indentation does not extend the loop's (`loop-layout-not-supported`).
 
 ## Command
 

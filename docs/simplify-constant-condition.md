@@ -59,7 +59,6 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
   - it has the only zero-argument `super()` or `__class__` of a class's methods, or the only annotation scope, so the class body would stop creating `__class__` or `__classdict__`, which a metaclass receives as `__classcell__` and `__classdictcell__` (`class-cell-would-change`).
   - it has an annotated assignment in a module or class body, whose presence alone sets up the annotations (`dropped-annotation`).
 - A string would become the first statement of a module, class, or function body, and so its docstring (`docstring-would-change`).
-- A comment is on a line that would be removed: the header, the `else:` line, or the branch that does not run (`comment-would-be-lost`).
 - A block starts on the line of its `if`, `elif`, or `else:`, or is not indented more than the statement (`if-layout-not-supported`).
 
 ## Command

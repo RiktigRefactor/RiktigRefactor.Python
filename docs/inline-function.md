@@ -63,7 +63,6 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - With `inlineAll`, the function is used other than by calling it in its own module, calls itself, or its module has `__all__` (`function-used-otherwise`); or its `def` evaluates a non-literal default, or annotations before Python 3.14 (`function-not-inlinable`).
 - A `newLocalNames` entry is not a local of the function, not an identifier, starts with `__`, renames a name bound other than by plain assignment, renames a name inside an f-string, or gives two locals the same name (`invalid-local-name`).
 - Code may use the function's name, or the caller's new locals, by spelling (`dynamic-access-possible`).
-- With `inlineAll`, deleting the `def` would delete its docstring, or a comment that inlining does not copy (on the `def` line, on the `return` line, or above a body that is only a `return`), or would leave a comment that is right above the `def` to describe the next statement (`comment-would-be-lost`).
 
 ## Command
 
