@@ -10,7 +10,6 @@
   Extract Method refuses `__closure__` (`dynamic-access-possible`), but neither finds a computed spelling of it.
 - Fix behavior changes in experimental refactorings; the finding IDs are in the [review of 2026-12-03](https://github.com/RiktigRefactor/RiktigRefactor.Spec/blob/main/reviews/2026-12-03.md).
   - PY-3: Extract Object from Arguments accepts an aliased `ClassVar`, and the result raises `TypeError`.
-  - PY-5: Extract Variable looks up `max` before the code that replaces it runs.
   - PY-7 (minor): Introduce Guard Clause copies a `return`, which changes the identity of a lambda's code object.
 - Performance benchmark (`perf/`): add the 100k project.
   Rename refuses a module-level name that many files use in every project of 15,000 lines or more that was tried, with up to 40 candidate names each (prompt_toolkit, pip, sqlfluff, LibCST, rich, black, jedi, scrapy, werkzeug, urllib3, click, starlette, isort and others).

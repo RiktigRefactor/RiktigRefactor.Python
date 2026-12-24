@@ -42,7 +42,7 @@ Stable means that evaluating it has no effect, cannot raise, and gives the same 
 - a lambda without default arguments: creating it runs no code, and it reads the variables it captures only when it is called;
 - a parameter, or a local assigned by an earlier `name = value` statement of a block that contains the statement, that is never deleted, bound by `except ... as`, or assigned by a nested function, nor by a `:=` in a generator expression that may exist by then, as in `later = (n := x for x in items)`, where `next(later)` assigns `n`;
 - a module global of the same file bound once, by a top-level `def`, `class`, import, or `name = value` before the function's top-level statement, that no `global` statement names and that nothing rebinds from outside (an attribute write, `setattr`, `globals()`, and the like);
-- a builtin that the module does not bind and that the workspace never replaces (no attribute assignment or deletion with its name, and no `setattr` or `delattr` anywhere).
+- a builtin that the module does not bind and that nothing in the workspace may replace: not by an attribute assignment, `setattr`, or `delattr`, nor through `builtins.__dict__`, a string that names it, such as the one `mock.patch` takes, or a name that code computes.
 
 For example, in `log("a") + log("b")`, extracting `log("b")` would call it first, so it is refused; in `describe(compute(x))`, `compute(x)` can be extracted when `describe` is a module function defined before.
 A method call such as `obj.method(f())` looks up `obj.method` before `f()` runs, so extracting `f()` is refused; extract the whole call instead.
