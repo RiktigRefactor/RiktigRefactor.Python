@@ -59,6 +59,10 @@
   It ran the results only on Python 3.15, and did not try stubs, `atexit`, `signal`, or pytest plugins.
 - Reorder Parameters refused all 419 places tried in toolz, idna, humanize, boltons and more-itertools on 2026-12-23, so it is of little use on real projects yet.
   Nearly every refusal is for one use of `import *`, `exec`, `compile`, `sys.modules`, `import_module` or `__import__` somewhere in the project, often in a test or in another module, which blocks nearly every module-level function.
-  Start with `from m import *` of a module of the workspace, whose names can be followed; other refactorings that must find every call share this.
+  Other refactorings that must find every call share this.
+- Next: follow `from m import *` when `m` is certainly a module of the workspace, instead of refusing every function of `m` (`calls-not-traced` or `dynamic-access-possible`).
+  It blocked about 130 of the 300 or so functions tried in the five projects above: nearly all of more-itertools, and most of toolz, whose `__init__.py` files re-export their modules this way.
+  The names are those of a literal `__all__` that nothing else changes, or else the public globals of `m`; keep refusing when either can't be proven, such as a computed `__all__`, a module `__getattr__`, or a later binding that may hide a name.
+  Measure the five projects again afterwards, since a function can also be refused for another reason.
 - Reorder Parameters refuses a function when unrelated code reads `__traceback__`, or calls `vars(args)` on an object that is not a module.
 - Extract Generator counts a `yield` in any part of a comprehension, so on Python 3.7 it may accept a selection that does not yield from the function (`_nodes_of_the_same_scope` in `extract_generator.py`; from reading the code, not run).
