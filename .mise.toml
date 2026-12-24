@@ -14,7 +14,7 @@ _.python.venv = { path = ".venv", create = true, uv_create_args = ["--seed"] }
 description = "Install the dev dependencies and run all tests"
 run = [
   "python -m pip install --quiet --editable \".[dev]\"",
-  "python -m pytest",
+  "python -m pytest -n auto",
 ]
 
 [tasks.tidy-code]
