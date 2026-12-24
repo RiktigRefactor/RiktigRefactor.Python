@@ -1,6 +1,6 @@
 # Updating dependencies
 
-Dependabot updates the Python packages that `pyproject.toml` pins, the .NET tools in `dotnet-tools.json`, and the GitHub Actions, and [a workflow](.github/workflows/dependabot-auto-merge.yml) merges its pull requests once every check has passed.
+Dependabot updates the Python packages that `pyproject.toml` pins, the .NET tools in `.config/dotnet-tools.json`, and the GitHub Actions, and [a workflow](.github/workflows/dependabot-auto-merge.yml) merges its pull requests once every check has passed.
 Everything else is updated by hand.
 
 - The tools in `.mise.toml`: change the version, run `mise lock <tool>`, and commit both files.

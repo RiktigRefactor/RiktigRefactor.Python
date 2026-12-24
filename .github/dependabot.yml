@@ -12,7 +12,7 @@ updates:
       - dependency-name: approvaltests
         versions: [">= 18, <= 21.1.3"]
 
-  # The .NET tools in dotnet-tools.json.
+  # The .NET tools in .config/dotnet-tools.json. Dependabot does not find the file at the root.
   - package-ecosystem: nuget
     directory: /
     schedule:
