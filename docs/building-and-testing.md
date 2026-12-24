@@ -17,6 +17,17 @@ To test the copy, run `python npm/older_python.py --with-tests <directory>`, and
 CI tests every push with Python 3.10 and later; the workflow [Older Python Versions](../.github/workflows/older-python-versions.yml) tests the older ones, up to 3.9, once a week and on demand (`gh workflow run older-python-versions.yml --ref <branch>`), so run it for a change that they may not support.
 Tests run the programs of the test cases with the same interpreter that runs pytest.
 
+## Publishing
+
+`./release` starts the publishing workflow on GitHub, which publishes what `main` on `origin` holds, not your local commits:
+
+```shell
+./release 1.2.3       # a release
+./release prerelease  # a prerelease, such as PyPI 0.1.0a9 and npm 0.1.0-main.9
+```
+
+It needs a GitHub login: run `mise exec -- gh auth login` once.
+
 ## Code smells
 
 `mise run habit-hooks` reports code smells with [Habit Hooks](https://github.com/habit-hooks/habit-hooks), configured in `.habit-hooks/config.toml`.

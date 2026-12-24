@@ -6,6 +6,7 @@ node = "26.15.1"
 "npm:markdownlint-cli2" = "0.25.0"
 uv = "0.14.0"
 "npm:jscpd" = "5.4.4"
+gh = "2.108.0"
 
 [env]
 _.python.venv = { path = ".venv", create = true, uv_create_args = ["--seed"] }
@@ -33,3 +34,7 @@ run = ["dotnet tool restore", "dotnet mdsnippets"]
 [tasks.habit-hooks]
 description = "Report code smells, with guidance for fixing each one"
 run = "uvx --from habit-hooks[python]==1.5.0 --with deptry==0.25.1 habit-hooks"
+
+[tasks.release]
+description = "Publish from main on origin: X.Y.Z or prerelease"
+run = "bash scripts/release.sh"

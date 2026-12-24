@@ -3,6 +3,7 @@ name: publish
 # Push to main -> builds the Python and npm packages, as workflow artifacts, and publishes nothing.
 # Manual dispatch without a version -> prerelease (GitHub prerelease + PyPI X.Y.ZaN + npm X.Y.Z-main.N under the "next" tag).
 # Manual dispatch with a version -> real release (PyPI X.Y.Z + npm X.Y.Z under "latest" + GitHub release).
+# `./release prerelease` and `./release X.Y.Z` start these dispatches.
 # Publishing to PyPI and making the GitHub release are skipped until repo variable PUBLISH_ENABLED=true (set after
 # PyPI trusted publishing is configured). Publishing to npm is skipped until NPM_PUBLISH_ENABLED=true (set after
 # npm trusted publishing is configured for this workflow).
