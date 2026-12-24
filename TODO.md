@@ -47,4 +47,7 @@
 - Locating by pattern for the locations in `additionalOccurrences` (in a batch) and `--also` (on the command line), which still need positions.
 - Extract Non-capturing Lambda / IIFE changes behavior when the program assigns `cell_contents` of a cell in `__closure__` of a function that the selection creates, and a closure made before the selection uses the same variable: the two no longer share the cell.
   Extract Method refuses `__closure__` (`dynamic-access-possible`), but neither finds a computed spelling of it.
+- Replace Parameter with Value changes behavior when a class body calls the function and `__prepare__` of the metaclass answers its name: the call loses an argument that the other function needs.
+  Reorder Parameters refuses this with `lookup_in_a_class_that_may_not_be_plain`; `_all_calls_of_function_if_known` in `rename.py`, which both use, could do so itself.
+- Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
 - Extract Generator counts a `yield` in any part of a comprehension, so on Python 3.7 it may accept a selection that does not yield from the function (`_nodes_of_the_same_scope` in `extract_generator.py`; from reading the code, not run).
