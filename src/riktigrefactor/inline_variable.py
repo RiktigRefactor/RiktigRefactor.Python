@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import ast
 
-from riktigrefactor import newer_syntax
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.constant_folding import would_be_inside_an_expression_python_folds
 from riktigrefactor.local_variables import (
     LocalVariableAtCursor,
@@ -213,21 +213,34 @@ def _value_text_for(
     is_attribute_base = isinstance(
         variable.context.parents.of(file, use.node), ast.Attribute
     )
-    spans_lines = "\n" in text or "\r" in text
+    breaks_the_line = not _is_the_same_without_parentheses(text, value)
     needs_parentheses_even_as_a_whole_value = isinstance(
         value, (newer_syntax.NamedExpr, ast.Yield, ast.YieldFrom)
     )
     if (
         replaces_a_whole_value
-        and not spans_lines
+        and not breaks_the_line
         and not needs_parentheses_even_as_a_whole_value
     ):
         return text
     if (
-        is_atom and not spans_lines and not (is_number and is_attribute_base)
+        is_atom and not breaks_the_line and not (is_number and is_attribute_base)
     ) or is_fully_parenthesized(text):
         return text
     return f"({text})"
+
+
+def _is_the_same_without_parentheses(text: str, value: ast.expr) -> bool:
+    """Whether the text is the value by itself: line breaks in it are all inside brackets or strings."""
+    if "\n" not in text and "\r" not in text:
+        return True
+    try:
+        [statement] = syntax_trees.parse(f"_ = {text}\n").body
+    except (SyntaxError, ValueError):
+        return False
+    return isinstance(statement, ast.Assign) and syntax_trees.dump(
+        statement.value
+    ) == syntax_trees.dump(value)
 
 
 DESCRIPTOR = RefactoringDescriptor(
