@@ -373,8 +373,10 @@ def text_if_python_script(path: Path, modules: set[str]) -> str | None:
         return None
     try:
         imports = imports_of(path.name, syntax_trees.parse(text))
-    except (SyntaxError, ValueError, RecursionError):
+    except (SyntaxError, ValueError):
         return None
+    except RecursionError:
+        return text  # nested too deeply to look, but Python may run it
     return None if modules.isdisjoint(imports.absolute) else text
 
 

@@ -179,6 +179,24 @@ def test_a_file_in_a_build_directory_that_is_nested_too_deeply_is_not_left_out(
     assert refusal.value.code == RefusalCodes.NESTED_TOO_DEEPLY
 
 
+def test_a_deeply_nested_script_without_a_suffix_is_searched_for_names(tmp_path):
+    """Before Python 3.9, the tool changes the syntax tree of the parser, which recurses."""
+    (tmp_path / "lib.py").write_text("def pick():\n    return 1\n", encoding="utf-8")
+    (tmp_path / "tool").write_text(
+        "import lib\n" + FUNCTION_WITH_MANY_ELIF_CLAUSES * 2 + "lib.pick()\n",
+        encoding="utf-8",
+    )
+    rename = REFACTORINGS_BY_NAME["rename"]
+    at_the_function = Location("lib.py", Position(1, 5), Position(1, 5))
+
+    result = rename.run(
+        rename.request_from_protocol(at_the_function, {"newName": "choose"}),
+        Workspace.load(tmp_path),
+    )
+
+    assert [reason.code for reason in result.reasons] == ["dynamic-access-possible"]
+
+
 def test_a_result_that_is_nested_too_deeply_is_not_reported_as_a_bug_of_the_tool(
     monkeypatch,
 ):
