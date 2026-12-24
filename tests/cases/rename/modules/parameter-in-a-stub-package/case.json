@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "length"
+  },
+  "refuse": "name-in-a-stub",
+  "spec": [
+    "Python feature: stub files"
+  ]
+}

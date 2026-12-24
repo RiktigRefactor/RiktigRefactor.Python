@@ -1,0 +1,3 @@
+total: int
+
+def double(number: int) -> int: ...

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "count"
+  },
+  "spec": [
+    "Python feature: stub files"
+  ],
+  "notes": "A stub does not declare local variables."
+}

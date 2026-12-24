@@ -7,7 +7,9 @@ import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
+from riktigrefactor import source_files
 from riktigrefactor.protocol import Reason, RefusalCodes
+from riktigrefactor.workspace import Workspace
 
 
 class CommitFailedError(Exception):
@@ -15,30 +17,103 @@ class CommitFailedError(Exception):
 
 
 def refusal_before_applying(
-    workspace_root: Path, files_to_edit: Sequence[str]
+    workspace: Workspace, files_to_edit: Sequence[str]
 ) -> Reason | None:
     """Why the refactoring must not be applied and committed, or None. `files_to_edit` are relative to the workspace."""
-    repository_root = git_repository_root(workspace_root)
+    repository_root = git_repository_root(workspace.root)
     if repository_root is None:
         return Reason(
             RefusalCodes.NOT_A_GIT_REPOSITORY,
-            f"{workspace_root} is not in a git repository, so --commit cannot commit.",
+            f"{workspace.root} is not in a git repository, so --commit cannot commit.",
         )
-    changed = _git(
+    changed = _status(
+        repository_root,
+        "--ignored",
+        "--",
+        *_paths_in(repository_root, workspace.root, files_to_edit),
+    )
+    if changed:
+        return _uncommitted_changes(
+            "A file that the refactoring would edit has uncommitted changes, so the commit would mix them in",
+            changed,
+        )
+    changed = [
+        (state, path)
+        for state, path in _status(
+            repository_root, "--", *_paths_in(repository_root, workspace.root, ["."])
+        )
+        if _is_read_by_the_tool(workspace, repository_root, state, path)
+    ]
+    if changed:
+        return _uncommitted_changes(
+            "Another file that the workspace is built from has uncommitted changes, which the check of the refactoring "
+            "relied on and the commit would not have",
+            changed,
+        )
+    return None
+
+
+def _uncommitted_changes(what: str, changed: list[tuple[str, str]]) -> Reason:
+    files = "\n".join(f"{state} {path}" for state, path in changed)
+    return Reason(
+        RefusalCodes.UNCOMMITTED_CHANGES,
+        f"{what}:\n{files}",
+        suggestion="Commit or stash those changes first.",
+    )
+
+
+def _status(repository_root: Path, *arguments: str) -> list[tuple[str, str]]:
+    """The two letters of `git status --porcelain` and the path, relative to the repository, of each changed file."""
+    done = _git(
         repository_root,
         "status",
         "--porcelain",
+        "-z",
+        "--no-renames",
         "--untracked-files=all",
-        "--",
-        *_paths_in(repository_root, workspace_root, files_to_edit),
-    ).stdout.strip()
-    if changed:
-        return Reason(
-            RefusalCodes.UNCOMMITTED_CHANGES,
-            f"A file that the refactoring would edit has uncommitted changes, so the commit would mix them in:\n{changed}",
-            suggestion="Commit or stash those changes first.",
-        )
-    return None
+        "--ignore-submodules=none",
+        *arguments,
+    )
+    if done.returncode != 0:
+        # Without the status, nothing shows that the files are committed.
+        return [("??", f"(git status failed: {done.stderr.strip()})")]
+    return [(entry[:2], entry[3:]) for entry in done.stdout.split("\0") if entry]
+
+
+def _is_read_by_the_tool(
+    workspace: Workspace, repository_root: Path, state: str, path: str
+) -> bool:
+    """Whether the version on disk, or the last committed one, is a file that the workspace is built from."""
+    on_disk = repository_root / path
+    try:
+        relative = on_disk.relative_to(workspace.root).as_posix()
+    except ValueError:
+        return True  # the workspace is in a submodule, or git gave no path
+    if on_disk.is_dir():  # a submodule, or another repository
+        return any(file.startswith(f"{relative}/") for file in workspace.files)
+    if relative in workspace.files:
+        return True
+    if on_disk.is_file() and source_files.is_read_besides_python_files(
+        relative, on_disk.read_bytes()
+    ):
+        return True
+    if state == "??":
+        return False
+    committed = _committed_content(repository_root, path)
+    return committed is not None and (
+        source_files.is_python_file_that_may_be_source(relative)
+        or source_files.is_read_besides_python_files(relative, committed)
+    )
+
+
+def _committed_content(repository_root: Path, path: str) -> bytes | None:
+    done = subprocess.run(
+        ["git", "cat-file", "blob", f"HEAD:{path}"],  # noqa: S607
+        cwd=repository_root,
+        capture_output=True,
+        check=False,
+    )
+    return done.stdout if done.returncode == 0 else None
 
 
 def commit_files(

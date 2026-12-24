@@ -1,0 +1,7 @@
+{
+  "refuse": "calls-not-traced",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.3.4 Preparing the class namespace"
+  ]
+}

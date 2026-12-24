@@ -17,7 +17,7 @@ import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor import syntax_trees
 from riktigrefactor.closed_classes import (
     class_whose_self_is,
     symbol_of_class,
@@ -29,6 +29,7 @@ from riktigrefactor.dynamic_access import (
     find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
 )
+from riktigrefactor.field_annotations import can_annotate_a_field
 from riktigrefactor.instance_attributes import find_dynamic_attribute_access
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
@@ -360,16 +361,15 @@ class _Grouping:
                     raise not_groupable(
                         f"The annotation of {parameter.arg} uses a name of the class body, or a private name that is mangled there."
                     )
-                has_effects = any(
-                    isinstance(n, (ast.Call, newer_syntax.NamedExpr, ast.Await))
-                    for n in ast.walk(parameter.annotation)
-                )
-                if has_effects or any(
+                if any(
                     _ANNOTATIONS_THAT_DATACLASS_TREATS_SPECIALLY.search(text)
                     for text in syntax_trees.spelled_in(parameter.annotation)
+                ) or not can_annotate_a_field(
+                    self.context, self.file, parameter.annotation
                 ):
                     raise not_groupable(
-                        f"The annotation of {parameter.arg} would behave differently on a field."
+                        f"The annotation of {parameter.arg} may behave differently on a field: accepted are classes, "
+                        "and types made only of classes, of the workspace and the standard library."
                     )
             elif self._module_binds("object") or "object" in self.names:
                 raise not_groupable(

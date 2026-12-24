@@ -21,7 +21,6 @@ from itertools import combinations
 from typing import Union
 
 from riktigrefactor import newer_syntax, syntax_trees
-from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.imports_of_another_file import ambiguous_imports, files_led_through
 from riktigrefactor.independent_expressions import IndependentExpressions
@@ -371,13 +370,6 @@ def _check_function(context: AnalyzedWorkspace, function: _Function) -> None:
     ]
     uses = context.bindings.occurrences_with_origin(symbol)
     names = {use.symbol for use in uses if use.symbol.kind is SymbolKind.BINDING}
-    lookup = lookup_in_a_class_that_may_not_be_plain(context, uses)
-    if lookup is not None:
-        raise RefusalError(
-            _Codes.CALLS_NOT_TRACED,
-            f"This class body looks {node.name} up, and the metaclass of the class may answer it with something else.",
-            lookup,
-        )
     for _, description, where in find_dynamic_access(context, [*names, *parameters]):
         raise RefusalError(
             _Codes.DYNAMIC_ACCESS_POSSIBLE,

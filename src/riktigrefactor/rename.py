@@ -46,6 +46,7 @@ from riktigrefactor.names_in_strings import (
     find_strings_naming_globals,
     texts_reaching_function,
 )
+from riktigrefactor.names_in_stubs import stub_declaring
 from riktigrefactor.names_of_test_frameworks import (
     PytestUse,
     gets_arguments_by_name,
@@ -185,6 +186,11 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
             module = context.workspace.modules.get(symbol.module)
             if module is not None:
                 _refuse_names_in_build_files(context, symbol.name, module)
+    for symbol in symbols:
+        if symbol.kind is SymbolKind.BINDING:
+            _refuse_names_in_stubs(
+                context, symbol, context.bindings.modules[symbol.module].file
+            )
     _refuse_dynamic_access(context, symbols, new_name, allowed)
     _refuse_names_of_test_frameworks(context, symbols, new_name)
     _refuse_submodule_name_clash(context, symbols, new_name)
@@ -235,6 +241,7 @@ def _plan_instance_attribute_rename(
     if cursor.source_name == new_name:
         return RenamePlan((), {}, ())
     _refuse_names_in_build_files(context, cursor.symbol.name, context.file(cursor.file))
+    _refuse_names_in_stubs(context, cursor.symbol, context.file(cursor.file))
     uses = uses_of_instance_attribute(
         context, class_node, cursor, new_name, request.allow_open_class
     )
@@ -603,6 +610,36 @@ def _refuse_names_in_build_files(
             RenameRefusalCodes.RUNTIME_PROTOCOL_NAME,
             f"{found.path} mentions {name} and its module, so it may name it, and the file does not change.",
             found.location_of(name),
+        )
+
+
+def _refuse_names_in_stubs(
+    context: AnalyzedWorkspace, symbol: Symbol, file: SourceFile
+) -> None:
+    if symbol.is_module_global or symbol.kind is SymbolKind.ATTRIBUTE:
+        is_visible = True
+    else:
+        # A stub has the parameters of the functions of a module and of its classes, and no other local names.
+        *around, function = symbol.scope
+        is_visible = function.kind in (ScopeKind.CLASS, ScopeKind.FUNCTION) and all(
+            key.kind in (ScopeKind.CLASS, ScopeKind.TYPE_PARAMETERS) for key in around
+        )
+        if function.kind is ScopeKind.FUNCTION:
+            is_visible = is_visible and any(
+                occurrence.role is OccurrenceRole.PARAMETER
+                for occurrence in context.bindings.binding_occurrences_of(symbol)
+            )
+    if not is_visible:
+        return
+    stub = stub_declaring(
+        context.workspace.stub_files, symbol.name, file.path, symbol.is_module_global
+    )
+    if stub is not None:
+        raise _refuse(
+            RenameRefusalCodes.NAME_IN_A_STUB,
+            f"The stub {stub.path} has the name {symbol.name}, and stubs are not changed, so it would declare a name "
+            "that no longer exists.",
+            stub.location_of(symbol.name),
         )
 
 
@@ -1348,10 +1385,28 @@ def _all_calls_of_function_if_known(
             parent = context.parents.of(file, occurrence.node)
             if not (isinstance(parent, ast.Call) and parent.func is occurrence.node):
                 return why("it is used as a value", location)
+            looked_up = lookup_in_a_class_that_may_not_be_plain(
+                context, _occurrences_of_the_first_name(context, file, occurrence.node)
+            )
+            if looked_up is not None:
+                return why(
+                    "this class body looks a name up to call it, and the metaclass of the class may answer "
+                    "the name with something else",
+                    looked_up,
+                )
             calls.append((file, parent))
         else:
             return why("its name is used other than by calling it", location)
     return calls
+
+
+def _occurrences_of_the_first_name(
+    context: AnalyzedWorkspace, file: SourceFile, path: ast.AST
+) -> list[Occurrence]:
+    """The occurrences of `f` in `f`, or of `m` in `m.f`: the name that the scope looks up."""
+    while isinstance(path, ast.Attribute):
+        path = path.value
+    return context.bindings.module_of_file(file.path).occurrences_of_node(path)
 
 
 def _same_span_partners_or_alias_binding(

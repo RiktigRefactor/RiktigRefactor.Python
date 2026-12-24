@@ -17,7 +17,9 @@ jobs:
         id: git-status
         run: echo "changed=$(git status --porcelain | wc -l)" >> "$GITHUB_OUTPUT"
       - name: Git Commit and Push
-        if: steps.git-status.outputs.changed != '0'
+        # Not on Dependabot branches: a commit pushed with GITHUB_TOKEN starts no checks,
+        # so the pull request would never merge. The run on main tidies it later.
+        if: steps.git-status.outputs.changed != '0' && !startsWith(github.ref_name, 'dependabot/')
         run: |
           git config user.name "Github Actions"
           git config user.email actions@github.com

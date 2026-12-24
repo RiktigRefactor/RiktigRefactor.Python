@@ -35,6 +35,7 @@ from riktigrefactor.extract_iife_allow_list import (
     unsupported_position_around,
     unsupported_syntax_in,
 )
+from riktigrefactor.frames_of_python import uses_of_cells
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
     names_of_submodules,
@@ -2152,6 +2153,7 @@ class Extraction:
             plan.parameters.append(symbol)
         self.check_parameters_capture_nothing(plan.parameters)
         self.check_enclosing_variables_cannot_change(plan.parameters)
+        self.check_no_code_reaches_the_cells_of([*plan.parameters, *plan.returned])
         if module_level:
             plan.returned.sort(key=lambda s: self.writes[s])
         else:
@@ -2272,6 +2274,31 @@ class Extraction:
             f"{self.spelling(symbol)} belongs to an enclosing function, which could assign it while the "
             "selection runs; passing it would keep the old value.",
         )
+
+    def check_no_code_reaches_the_cells_of(self, copied: list[Symbol]) -> None:
+        """A variable that a nested function uses is in a cell, which the functions using it share and code can write.
+
+        The generated function has a cell of its own for its copy, so a write to one cell would miss the other.
+        """
+        in_a_cell = [
+            symbol
+            for symbol in copied
+            if any(
+                self.is_closure_between(
+                    occurrence.scope, self.scope_by_path[symbol.scope]
+                )
+                for occurrence in self.bindings.occurrences_of(symbol)
+            )
+        ]
+        if not in_a_cell:
+            return
+        for file, node, attribute in uses_of_cells(self.workspace.files.values()):
+            raise RefusalError(
+                Codes.DYNAMIC_SCOPE_ACCESS,
+                f"{self.spelling(in_a_cell[0])} is in the cell of a closure, and {attribute} in {file.path} may write "
+                "it, which the copy in the new function would not see.",
+                file.location_of_node(node),
+            )
 
     def copies_read_the_values_the_selection_reads(
         self, changing: list[Symbol], parameters: list[Symbol]
@@ -3050,13 +3077,23 @@ class Extraction:
                     raise failed(
                         f"{occurrence.source_name} became a global lookup in the generated function."
                     )
+        text = new_file.text
+        parameters = tuple(symbol.name for symbol in plan.parameters)
+        if kind == "lambda":
+            # The symbol table gives only the line of a lambda, and others on the line may have the same parameters.
+            marker = "_marker"
+            while marker in text:
+                marker += "_"
+            after_keyword = offset + len("lambda")
+            comma = ", " if parameters else ""
+            text = f"{text[:after_keyword]} {marker}{comma}{text[after_keyword:]}"
+            parameters = (marker, *parameters)
         try:
-            table = symtable.symtable(new_file.text, new_file.path, "exec")
+            table = symtable.symtable(text, new_file.path, "exec")
         except SyntaxError as error:
             raise failed(
                 f"The symbol table of the edited file cannot be built: {error}"
             ) from error
-        parameters = tuple(symbol.name for symbol in plan.parameters)
         found = False
         stack = list(table.get_children())
         while stack:

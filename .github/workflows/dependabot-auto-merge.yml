@@ -40,4 +40,9 @@ jobs:
             echo "$unfinished_or_failed check(s) not passed yet; a later run will merge."
             exit 0
           fi
-          gh pr merge "$pr" --merge --match-head-commit "$HEAD_SHA"
+          # Retried because a merge fails when another one has just moved the base branch.
+          for attempt in 1 2 3; do
+            gh pr merge "$pr" --merge --match-head-commit "$HEAD_SHA" && exit 0
+            sleep 20
+          done
+          exit 1

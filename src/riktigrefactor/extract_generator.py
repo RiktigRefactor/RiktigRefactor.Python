@@ -32,6 +32,7 @@ class ExtractGeneratorCodes:
 _TRY_NODES = (ast.Try, *([ast.TryStar] if hasattr(ast, "TryStar") else []))
 _TRY_AND_WITH_NODES = (*_TRY_NODES, ast.With, ast.AsyncWith)
 _OWN_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+_COMPREHENSION_NODES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
 
 class _GeneratorExtraction(Extraction):
@@ -118,6 +119,10 @@ def _nodes_of_the_same_scope(node: ast.AST):
     if isinstance(node, _OWN_SCOPE_NODES):
         return
     yield node
+    if isinstance(node, _COMPREHENSION_NODES):
+        # The rest belongs to the comprehension, which Python 3.7 lets yield by itself.
+        yield from _nodes_of_the_same_scope(node.generators[0].iter)
+        return
     for child in ast.iter_child_nodes(node):
         yield from _nodes_of_the_same_scope(child)
 

@@ -19,6 +19,7 @@ from riktigrefactor.local_variables import (
     DYNAMIC_ACCESS_POSSIBLE,
     is_in_generator_expression,
 )
+from riktigrefactor.names_set_from_outside import why_name_may_not_be_the_builtin
 from riktigrefactor.new_local_name import (
     NewLocalNameCodes,
     check_name_is_unused_in_function,
@@ -798,7 +799,7 @@ class _Stability:
         if symbol.is_module_global and symbol.module == self.file.module_key:
             return self._is_global_bound_once_before_function(symbol)
         if symbol.kind is SymbolKind.BUILTIN:
-            return self._is_builtin_never_replaced(symbol)
+            return why_name_may_not_be_the_builtin(self.context, occurrence) is None
         return False
 
     def _is_local_assigned_before_statement(self, symbol: Symbol) -> bool:
@@ -885,30 +886,6 @@ class _Stability:
             i for i, s in enumerate(module_body) if s is function_statement
         )
         return binding_index < function_index
-
-    def _is_builtin_never_replaced(self, symbol: Symbol) -> bool:
-        module_global = Symbol(
-            SymbolKind.BINDING, self.file.module_key, (), symbol.name
-        )
-        if self.bindings.occurrences_of(
-            module_global
-        ) or self.bindings.global_may_be_rebound_elsewhere(module_global):
-            return False
-        for file in self.context.workspace.files.values():
-            for node in ast.walk(file.tree):
-                if (
-                    isinstance(node, ast.Attribute)
-                    and node.attr == symbol.name
-                    and not isinstance(node.ctx, ast.Load)
-                ):
-                    return False
-                if (
-                    isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Name)
-                    and node.func.id in ("setattr", "delattr")
-                ):
-                    return False
-        return True
 
 
 def _assigns_one_of(targets: list[ast.expr], target_node_ids: set[int]) -> bool:

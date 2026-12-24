@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §3.2.8.1 User-defined functions",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "No function uses a variable that the selection shares with the rest of the function, so none is in a cell."
+}

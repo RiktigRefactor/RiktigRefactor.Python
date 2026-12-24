@@ -18,6 +18,7 @@ from riktigrefactor import syntax_trees
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 
 PYTHON_SUFFIXES = (".py", ".pyw")
+STUB_SUFFIX = ".pyi"
 _TAG_OF_A_JUNCTION = 0xA0000003
 _DIRECTORIES_NEVER_READ = {
     "__pycache__",
@@ -313,6 +314,48 @@ def _names_pythonpath(path: Path) -> bool:
         )
     except OSError:
         return False
+
+
+def is_python_file_that_may_be_source(path: str) -> bool:
+    """Whether a Python file at the path, relative to the root, is source, or is source when connected with it."""
+    *directories, name = path.split("/")
+    return name[
+        name.rfind(".") :
+    ].lower() in PYTHON_SUFFIXES and _DIRECTORIES_NEVER_READ.isdisjoint(directories)
+
+
+def is_read_besides_python_files(path: str, content: bytes) -> bool:
+    """Whether the tool reads a file with the path, relative to the root, and the content, other than a Python file: a
+    build file, a stub, one that may change the import path, a script without a suffix, or a text file with doctests.
+    """
+    *directories, name = path.split("/")
+    if any(
+        directory.startswith(".") or directory in _DIRECTORIES_NEVER_READ
+        for directory in directories
+    ):
+        return False
+    suffix = Path(name).suffix.lower()
+    if suffix in PYTHON_SUFFIXES:
+        return False
+    if suffix in (".pth", STUB_SUFFIX) or is_read_for_names(name):
+        return True
+    if b"PYTHONPATH" in content and not _is_developer_script(Path(name)):
+        return True
+    if not suffix:
+        return _is_python_with_an_import(content)
+    return any(line.lstrip().startswith(b">>>") for line in content.splitlines())
+
+
+def _is_python_with_an_import(content: bytes) -> bool:
+    if content.startswith(b"#!"):
+        return b"python" in content.partition(b"\n")[0]
+    if b"import" not in content:
+        return False
+    try:
+        syntax_trees.parse(content.decode("utf-8"))
+    except (SyntaxError, ValueError, RecursionError):
+        return False
+    return True
 
 
 def text_if_python_script(path: Path, modules: set[str]) -> str | None:

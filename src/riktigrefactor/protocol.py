@@ -25,6 +25,7 @@ class RefusalCodes:
     INVALID_SELECTION = "invalid-selection"
     FILE_NOT_FOUND = "file-not-found"
     FILE_NOT_PARSEABLE = "file-not-parseable"
+    NESTED_TOO_DEEPLY = "nested-too-deeply"
     UNSUPPORTED_ENCODING = "unsupported-encoding"
     AMBIGUOUS_MODULE_NAME = "ambiguous-module-name"
     UNSUPPORTED_SCOPING = "unsupported-scoping"
@@ -789,7 +790,11 @@ class SemanticModelError(RefusalError):
 def returning_refusals(
     refactoring: Callable[[Any, Any], Result],
 ) -> Callable[[Any, Any], Result]:
-    """Decorates `refactoring(request, workspace)` so that a raised `RefusalError` becomes a `Refused` result."""
+    """Decorates `refactoring(request, workspace)` so that a raised `RefusalError` becomes a `Refused` result.
+
+    So does a `RecursionError`: the analysis recurses for each level of the syntax tree, and an `elif` is one level below
+    the clause before it.
+    """
 
     @wraps(refactoring)
     def run(request: Any, workspace: Any) -> Result:
@@ -797,5 +802,13 @@ def returning_refusals(
             return refactoring(request, workspace)
         except RefusalError as refusal:
             return Refused(workspace.root_text, (refusal.to_reason(),))
+        except RecursionError:
+            reason = Reason(
+                RefusalCodes.NESTED_TOO_DEEPLY,
+                "A file of the workspace has code that is nested too deeply to analyze, such as an `if` statement "
+                "with hundreds of `elif` clauses.",
+                suggestion="Use the command line, or a higher sys.setrecursionlimit in a thread with a large stack.",
+            )
+            return Refused(workspace.root_text, (reason,))
 
     return run

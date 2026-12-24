@@ -9,7 +9,7 @@ test checks that these sets hold all that it finds. A class counts with all of i
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from typing import TYPE_CHECKING
 
 from riktigrefactor.semantics import SymbolKind, attribute_names_spelled_by
@@ -71,6 +71,20 @@ FUNCTIONS_GIVING_FRAMES = frozenset(
 )
 """Functions and classes of the standard library, by their dotted paths."""
 _LAST_PARTS = {path.rpartition(".")[2] for path in FUNCTIONS_GIVING_FRAMES}
+
+
+_ATTRIBUTES_OF_CELLS = {"__closure__", "cell_contents"}
+
+
+def uses_of_cells(
+    files: Iterable[SourceFile],
+) -> Iterator[tuple[SourceFile, ast.AST, str]]:
+    """Each place that spells an attribute which gives the cells of a closure, or reads or writes one."""
+    for file in files:
+        for node in ast.walk(file.tree):
+            for attribute in attribute_names_spelled_by(node):
+                if attribute in _ATTRIBUTES_OF_CELLS:
+                    yield file, node, attribute
 
 
 def gives_frames(path: str) -> bool:

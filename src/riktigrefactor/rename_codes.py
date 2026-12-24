@@ -13,6 +13,7 @@ class RenameRefusalCodes:
     PARAMETER_KEYWORD_USE_POSSIBLE = "parameter-keyword-use-possible"
     DUNDER_ALL_NOT_ANALYZABLE = "dunder-all-not-analyzable"
     STRING_NAMES_SYMBOL = "string-names-symbol"
+    NAME_IN_A_STUB = "name-in-a-stub"
     SYNTAX_NOT_SUPPORTED = "syntax-not-supported"
 
 
