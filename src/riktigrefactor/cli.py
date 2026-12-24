@@ -26,6 +26,7 @@ from riktigrefactor.explanations import UnknownCodeError, explain, text_of_expla
 from riktigrefactor.install_instructions import install_instructions_from
 from riktigrefactor.mcp_server import serve_standard_streams
 from riktigrefactor.protocol import (
+    ALLOW_CALLER_INFO_CHANGES_OPTION,
     Location,
     Reason,
     RefactoringWarning,
@@ -301,7 +302,12 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     request = refactoring.request_from_arguments(location, arguments)
     result = refactoring.run(request, workspace)
     if isinstance(result, Success) and (arguments.commit_message or arguments.commit):
-        message = commit_message(refactoring.name, request, workspace, result)
+        given_options = request.to_json("")["options"]
+        if getattr(arguments, "allow_caller_info_changes", False):
+            given_options[ALLOW_CALLER_INFO_CHANGES_OPTION] = True
+        message = commit_message(
+            refactoring.name, request, workspace, result, given_options
+        )
         result = replace(result, commit=message)
     return original, workspace, result
 

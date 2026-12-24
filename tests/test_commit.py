@@ -12,6 +12,7 @@ import test_cases
 from inline_approval import verify_inline
 
 from riktigrefactor import cli, extract_object_from_arguments
+from riktigrefactor.batch import parse_actions, run_batch
 from riktigrefactor.commit_message import commit_message, title_of
 from riktigrefactor.protocol import Success
 from riktigrefactor.refactorings import REFACTORINGS
@@ -438,3 +439,54 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
 )
 def test_the_body_names_the_refactoring_in_title_case(refactoring, title):
     assert title_of(refactoring) == title
+
+
+SIZES = """\
+def area(a, b):
+    return a * b
+
+
+def size(a, b):
+    return a * b
+
+
+x = size(2, 3)
+"""
+
+
+def test_the_trailer_has_each_flag_given_and_relative_files(tmp_path, capsys):
+    app = tmp_path / "app.py"
+    app.write_bytes(SIZES.encode())
+    command = ["replace-duplicate-function", "--experimental", "--commit-message"]
+    where = ["--workspace", str(tmp_path), "--file", str(app), "--at", "5:5"]
+
+    keep = ["--keep-at", "1:5", "--keep-file", str(app)]
+    cli.main([*command, *where, *keep, "--allow-caller-info-changes"])
+
+    assert (
+        "Refactor: replace-duplicate-function python app.py:5:5 "
+        '{"allowCallerInfoChanges":true,"keep":{"end":{"column":5,"line":1},"file":"app.py","start":{"column":5,"line":1}}}'
+    ) in capsys.readouterr().out.splitlines()
+
+
+def test_the_trailer_of_a_batch_has_the_options_as_given_with_relative_files(tmp_path):
+    (tmp_path / "app.py").write_bytes(SIZES.encode())
+    app = str(tmp_path / "app.py")
+    keep = {"file": app, "selectionPattern": r"def (area)\("}
+    action = {
+        "refactoring": "replace-duplicate-function",
+        "location": {"file": app, "start": {"line": 5, "column": 5}},
+        "options": {
+            "keep": keep,
+            "allowCallerInfoChanges": False,
+            "experimental": True,
+        },
+    }
+    workspace = Workspace.load(tmp_path)
+
+    result = run_batch(parse_actions(json.dumps(action), workspace), workspace)
+
+    assert result.commit.trailer.splitlines()[0] == (
+        "Refactor: replace-duplicate-function python app.py:5:5 "
+        r'{"allowCallerInfoChanges":false,"keep":{"file":"app.py","selectionPattern":"def (area)\\("}}'
+    )

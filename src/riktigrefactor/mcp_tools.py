@@ -340,7 +340,9 @@ def _run_refactoring(refactoring, arguments):
     result = refactoring.run(action.request, workspace)
     if not isinstance(result, Success):
         return result
-    message = commit_message(refactoring.name, action.request, workspace, result)
+    message = commit_message(
+        refactoring.name, action.request, workspace, result, action.options
+    )
     if arguments.get("apply"):
         _write(workspace, result.edits)
     return replace(result, commit=message)
