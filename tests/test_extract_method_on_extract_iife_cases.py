@@ -35,6 +35,7 @@ REFUSED_ALTHOUGH_EXTRACT_IIFE_ACCEPTS = {
     "expression/module-level-expression": NO_FUNCTION,
     "expression/private-name-mangling": PRIVATE_NAME,
     "statements/cell-of-an-unrelated-closure-is-written": "dynamic-access-possible",
+    "statements/implicit-name-of-the-module": NO_FUNCTION,
     "statements/module-level-statements": NO_FUNCTION,
     "statements/module-variable-stays-a-module-attribute": NO_FUNCTION,
     "statements/return-of-a-class-with-private-names-in-a-method": PRIVATE_NAME,

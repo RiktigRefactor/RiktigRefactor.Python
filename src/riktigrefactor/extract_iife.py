@@ -3275,6 +3275,7 @@ class Extraction:
             self.is_statements
             and not symbol.scope
             and not self.scope.path
+            and bool(self.bindings.binding_occurrences_of(symbol))  # not `__name__`
             and self.is_ephemeral_module_name(symbol)
         )
 
