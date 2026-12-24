@@ -3077,13 +3077,23 @@ class Extraction:
                     raise failed(
                         f"{occurrence.source_name} became a global lookup in the generated function."
                     )
+        text = new_file.text
+        parameters = tuple(symbol.name for symbol in plan.parameters)
+        if kind == "lambda":
+            # The symbol table gives only the line of a lambda, and others on the line may have the same parameters.
+            marker = "_marker"
+            while marker in text:
+                marker += "_"
+            after_keyword = offset + len("lambda")
+            comma = ", " if parameters else ""
+            text = f"{text[:after_keyword]} {marker}{comma}{text[after_keyword:]}"
+            parameters = (marker, *parameters)
         try:
-            table = symtable.symtable(new_file.text, new_file.path, "exec")
+            table = symtable.symtable(text, new_file.path, "exec")
         except SyntaxError as error:
             raise failed(
                 f"The symbol table of the edited file cannot be built: {error}"
             ) from error
-        parameters = tuple(symbol.name for symbol in plan.parameters)
         found = False
         stack = list(table.get_children())
         while stack:
