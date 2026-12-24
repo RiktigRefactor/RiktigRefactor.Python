@@ -1,14 +1,25 @@
 """A caller of the library has Python's own recursion limit, which the command line raises (see cli.py)."""
 
+from __future__ import annotations
+
 import json
+import sys
 import textwrap
 
 import pytest
 from test_batch_refactorings import request
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.batch import parse_actions, run_batch
-from riktigrefactor.protocol import Location, Position, RefusalCodes, Success
+from riktigrefactor.protocol import (
+    Location,
+    Position,
+    RefusalCodes,
+    RefusalError,
+    Success,
+)
 from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
+from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import Workspace
 
 FUNCTION_WITH_MANY_ELIF_CLAUSES = (
@@ -72,9 +83,17 @@ PROGRAM_AND_POSITION = {
 }
 
 
-def workspace_with(function: str) -> Workspace:
+def workspace_unless_refused(function: str) -> Workspace | None:
+    """None when making the workspace refuses: before Python 3.9, the tool changes the syntax tree of the parser, which
+    recurses.
+    """
     text = textwrap.dedent(function) + FUNCTION_WITH_MANY_ELIF_CLAUSES
-    return Workspace.from_texts("/project", {"main.py": text})
+    try:
+        return Workspace.from_texts("/project", {"main.py": text})
+    except RefusalError as refusal:
+        assert refusal.code == RefusalCodes.NESTED_TOO_DEEPLY
+        assert sys.version_info < (3, 9)
+        return None
 
 
 @pytest.mark.parametrize("name", PROGRAM_AND_POSITION)
@@ -82,10 +101,11 @@ def test_works_or_refuses(name):
     function, position = PROGRAM_AND_POSITION[name]
     refactoring = REFACTORINGS_BY_NAME[name]
     location = Location("main.py", position, position)
+    workspace = workspace_unless_refused(function)
+    if workspace is None:
+        return
 
-    result = refactoring.run(
-        refactoring.request_from_protocol(location, {}), workspace_with(function)
-    )
+    result = refactoring.run(refactoring.request_from_protocol(location, {}), workspace)
 
     if not isinstance(result, Success):
         assert [reason.code for reason in result.reasons] == [
@@ -106,9 +126,11 @@ def test_a_batch_works_or_refuses():
         )
     )
 
-    result = run_batch(
-        actions, workspace_with(function), best_effort=True, allow_experimental=True
-    )
+    workspace = workspace_unless_refused(function)
+    if workspace is None:
+        return
+
+    result = run_batch(actions, workspace, best_effort=True, allow_experimental=True)
 
     reasons = [
         reason.code
@@ -117,3 +139,53 @@ def test_a_batch_works_or_refuses():
         for reason in action.result.reasons
     ]
     assert set(reasons) <= {RefusalCodes.NESTED_TOO_DEEPLY}
+
+
+def raise_recursion_error(*arguments, **options):
+    raise RecursionError("maximum recursion depth exceeded")
+
+
+def test_a_workspace_with_a_file_that_is_nested_too_deeply_to_parse_is_refused(
+    monkeypatch,
+):
+    """Before Python 3.9, the tool changes the syntax tree of the parser, which recurses."""
+    monkeypatch.setattr(syntax_trees, "parse", raise_recursion_error)
+
+    with pytest.raises(RefusalError) as refusal:
+        Workspace.from_texts("/project", {"main.py": "x = 1\n"})
+
+    assert refusal.value.code == RefusalCodes.NESTED_TOO_DEEPLY
+
+
+def test_a_file_in_a_build_directory_that_is_nested_too_deeply_is_not_left_out(
+    tmp_path, monkeypatch
+):
+    """Other such files that do not parse are skipped, because the program cannot import them; it can import this one."""
+    (tmp_path / "main.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "build").mkdir()
+    (tmp_path / "build" / "deep.py").write_text("import main\n", encoding="utf-8")
+    parse = syntax_trees.parse
+
+    def parse_all_but_the_deep_file(text, **options):
+        if options.get("filename") == "build/deep.py":
+            raise_recursion_error()
+        return parse(text, **options)
+
+    monkeypatch.setattr(syntax_trees, "parse", parse_all_but_the_deep_file)
+
+    with pytest.raises(RefusalError) as refusal:
+        Workspace.load(tmp_path)
+
+    assert refusal.value.code == RefusalCodes.NESTED_TOO_DEEPLY
+
+
+def test_a_result_that_is_nested_too_deeply_is_not_reported_as_a_bug_of_the_tool(
+    monkeypatch,
+):
+    workspace = Workspace.from_texts("/project", {"main.py": "x = 1\n"})
+    monkeypatch.setattr(syntax_trees, "parse", raise_recursion_error)
+
+    with pytest.raises(RefusalError) as refusal:
+        verify_edits(workspace, [workspace.edit("main.py", 0, 1, "y")])
+
+    assert refusal.value.code == RefusalCodes.NESTED_TOO_DEEPLY

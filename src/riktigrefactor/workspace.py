@@ -27,6 +27,7 @@ from riktigrefactor.protocol import (
     RefusalCodes,
     RefusalError,
     TextEdit,
+    nested_too_deeply,
 )
 from riktigrefactor.source_files import (
     connected_files,
@@ -93,6 +94,8 @@ class SourceFile:
             return syntax_trees.parse(self.text, filename=self.path)
         except (SyntaxError, ValueError) as error:
             raise self._not_parseable("does not parse", error) from error
+        except RecursionError as error:
+            raise nested_too_deeply(self.path) from error
 
     def check_compiles(self) -> None:
         """The parser takes some programs that only the compiler refuses, such as a type parameter without a default
@@ -107,8 +110,10 @@ class SourceFile:
                     "exec",
                     dont_inherit=True,
                 )
-        except (SyntaxError, ValueError, RecursionError) as error:
+        except (SyntaxError, ValueError) as error:
             raise self._not_parseable("does not compile", error) from error
+        except RecursionError as error:
+            raise nested_too_deeply(self.path) from error
 
     def _not_parseable(self, what: str, error: Exception) -> RefusalError:
         line = getattr(error, "lineno", None) or 1
@@ -315,7 +320,9 @@ class Workspace:
         for path, holder in held_back.items():
             try:
                 candidate = read(path)
-            except RefusalError:
+            except RefusalError as refusal:
+                if refusal.code == RefusalCodes.NESTED_TOO_DEEPLY:
+                    raise  # the program can import it
                 continue  # it is not for this version of Python, so the program cannot import it
             candidates[candidate.path] = candidate
             holders[candidate.path] = holder.relative_to(root_path).as_posix()
