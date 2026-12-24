@@ -6,11 +6,6 @@ updates:
       interval: weekly
     commit-message:
       prefix: "^ r "
-    ignore:
-      # approvaltests 18 to 21.1.3 need a newer Python than the older pins in pyproject.toml are for,
-      # and the newer pins already have the last version for their Python.
-      - dependency-name: approvaltests
-        versions: [">= 18, <= 21.1.3"]
 
   # The .NET tools in .config/dotnet-tools.json. Dependabot does not find the file at the root.
   - package-ecosystem: nuget
