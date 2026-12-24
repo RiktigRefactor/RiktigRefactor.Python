@@ -423,9 +423,11 @@ class Workspace:
             files[path].paths_through_links = paths_through_links(
                 path, self.directory_links
             )
-        workspace = Workspace(
-            self.root, files.values(), self.src_is_package, self.scripts
-        )
+        return self.with_files(files.values())
+
+    def with_files(self, files: Iterable[SourceFile]) -> Workspace:
+        """A workspace of these files, with the same other files, such as build files."""
+        workspace = Workspace(self.root, files, self.src_is_package, self.scripts)
         workspace.directory_links = self.directory_links
         workspace.files_changing_the_import_path = self.files_changing_the_import_path
         workspace.directories_given_to_pytest = self.directories_given_to_pytest

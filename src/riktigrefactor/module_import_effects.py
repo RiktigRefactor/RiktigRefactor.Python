@@ -9,6 +9,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import Union
 
+from riktigrefactor.implicit_submodules import submodule_that_the_program_may_miss
+from riktigrefactor.semantics import is_dunder_name, mangled_name
 from riktigrefactor.source_files import names_the_path_may_be_imported_as, parts_of
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -88,6 +90,21 @@ def module_imported_from(file: SourceFile, statement: ast.ImportFrom) -> str:
 
 
 def is_standard_module_without_effects(workspace: Workspace, module: str) -> bool:
+    return (
+        is_listed_standard_module(workspace, module)
+        and submodule_that_the_program_may_miss(workspace, module) is None
+    )
+
+
+def why_standard_module_may_have_effects(workspace: Workspace, module: str) -> str:
+    """For a module that is_standard_module_without_effects does not accept."""
+    if is_listed_standard_module(workspace, module):
+        missed = submodule_that_the_program_may_miss(workspace, module)
+        return f"importing {module} can load {missed}, which code reads without importing it"
+    return f"{module} is not a module that is known to be importable without effects"
+
+
+def is_listed_standard_module(workspace: Workspace, module: str) -> bool:
     top = module.partition(".")[0]
     is_shadowed = any(parts_of(path)[-1:] == (top,) for path in workspace.files)
     return (
@@ -208,14 +225,15 @@ class _ModuleNames:
 
     def __init__(self) -> None:
         self.bound: set[str] = set()
-        self.plain_classes: set[str] = set()
-        """Classes defined by a statement that the analysis accepted: their metaclass is `type`."""
+        self.plain_classes: dict[str, type] = {}
+        """Classes defined by a statement that the analysis accepted: their metaclass is `type`. Each has an empty
+        class with the same bases and slots, to see whether Python can create a subclass."""
         self.type_checking_names: set[str] = set()
         """Names bound to `typing.TYPE_CHECKING`, or to the `typing` module (as `typing`)."""
 
     def bind(self, name: str) -> None:
         self.bound.add(name)
-        self.plain_classes.discard(name)
+        self.plain_classes.pop(name, None)
         self.type_checking_names.discard(name)
 
 
@@ -267,7 +285,11 @@ class _FirstImportAnalysis:
             for statement in file.tree.body
         )
         for statement in statements:
+            bound_before = set(names.bound)
             reason = self._why_statement(file, statement, names, has_lazy_annotations)
+            for name in sorted(names.bound - bound_before):
+                if is_dunder_name(name) and name not in _DUNDER_NAMES_OF_A_PLAIN_MODULE:
+                    reason = reason or f"Python may read {name} of the module"
             if reason is not None:
                 return f"{reason} ({file.path}:{statement.lineno})"
         return None
@@ -290,11 +312,15 @@ class _FirstImportAnalysis:
             names.bind(statement.name)
             return reason
         if isinstance(statement, ast.ClassDef):
-            reason = _why_class_definition(statement, names, has_lazy_annotations)
+            created = _class_that_the_statement_creates(
+                statement, names, has_lazy_annotations
+            )
             names.bind(statement.name)
-            if reason is None and not _defines(statement, "__init_subclass__"):
-                names.plain_classes.add(statement.name)
-            return reason
+            if isinstance(created, str):
+                return created
+            if not _defines(statement, "__init_subclass__"):
+                names.plain_classes[statement.name] = created
+            return None
         if isinstance(statement, (ast.Assign, ast.AnnAssign)):
             reason = _why_assignment(statement, names, has_lazy_annotations)
             for target in _assignment_targets(statement):
@@ -314,7 +340,9 @@ class _FirstImportAnalysis:
                 return f"importing {alias.name} sets a submodule as an attribute, which other code may rely on"
             if not is_standard_module_without_effects(self.workspace, alias.name):
                 if alias.name not in self.workspace.modules:
-                    return f"{alias.name} is not a module that is known to be importable without effects"
+                    return why_standard_module_may_have_effects(
+                        self.workspace, alias.name
+                    )
                 reason = self.why_module_and_packages(alias.name)
                 if reason is not None:
                     return reason
@@ -354,7 +382,7 @@ class _FirstImportAnalysis:
                 if not is_always_defined_by(self.workspace.modules[module], alias.name):
                     return f"{module} may not define {alias.name}, so the import may raise ImportError"
         else:
-            return f"{module} is not a module that is known to be importable without effects"
+            return why_standard_module_may_have_effects(self.workspace, module)
         for alias in statement.names:
             bound = alias.asname or alias.name
             names.bind(bound)
@@ -413,6 +441,106 @@ def _why_function_definition(
     return None
 
 
+_DUNDER_NAMES_OF_A_PLAIN_MODULE = {
+    "__all__",
+    "__author__",
+    "__authors__",
+    "__build__",
+    "__contact__",
+    "__copyright__",
+    "__credits__",
+    "__date__",
+    "__description__",
+    "__dir__",
+    "__doc__",
+    "__email__",
+    "__getattr__",
+    "__license__",
+    "__maintainer__",
+    "__status__",
+    "__summary__",
+    "__title__",
+    "__uri__",
+    "__url__",
+    "__version__",
+    "__version_info__",
+}
+_DUNDER_NAMES_A_CLASS_MAY_ASSIGN = {
+    "__doc__",
+    "__hash__",
+    "__match_args__",
+    "__module__",
+    "__slots__",
+}
+"""Creating the class, or a subclass, does not call or check what the body assigns to them, but for the slots."""
+_DUNDER_NAMES_A_CLASS_MAY_NOT_DEFINE = {
+    "__annotate__",
+    "__annotate_func__",
+    "__annotations__",
+    "__classcell__",
+    "__classdict__",
+    "__classdictcell__",
+    "__conditional_annotations__",
+    "__firstlineno__",
+    "__qualname__",
+    "__slots__",
+    "__static_attributes__",
+}
+
+
+def _class_that_the_statement_creates(
+    class_definition: ast.ClassDef, names: _ModuleNames, has_lazy_annotations: bool
+) -> type | str:
+    """An empty class with the same bases, slots, and names, or why creating the class may run code or raise."""
+    reason = _why_class_definition(class_definition, names, has_lazy_annotations)
+    if reason is not None:
+        return reason
+    bases = tuple(
+        names.plain_classes.get(base.id, object)
+        for base in class_definition.bases
+        if isinstance(base, ast.Name)
+    )
+    namespace: dict[str, object] = {}
+    if class_definition.body and _is_string_statement(class_definition.body[0]):
+        namespace["__doc__"] = ""
+    for statement in class_definition.body:
+        bound = (
+            _assignment_targets(statement)
+            if isinstance(statement, (ast.Assign, ast.AnnAssign))
+            else [getattr(statement, "name", None)]
+        )
+        for name in bound:
+            if name == "__slots__":
+                slots = _slots(getattr(statement, "value", None))
+                if slots is None or name in namespace:
+                    return f"the slots of {class_definition.name} are not a list of plain names"
+                namespace[name] = slots
+            elif name is not None:
+                namespace[mangled_name(name, class_definition.name)] = None
+    try:
+        return type(class_definition.name, bases, namespace)
+    except (TypeError, ValueError) as error:
+        return f"Python may not be able to create {class_definition.name}: {error}"
+
+
+def _slots(value: ast.expr | None) -> tuple[str, ...] | None:
+    given = value.elts if isinstance(value, (ast.Tuple, ast.List)) else [value]
+    slots = [
+        element.value
+        for element in given
+        if isinstance(element, ast.Constant) and isinstance(element.value, str)
+    ]
+    is_plain = (
+        len(slots) == len(given) == len(set(slots))
+        and all(slot.isidentifier() for slot in slots)
+        and not any(
+            is_dunder_name(slot) and slot not in ("__dict__", "__weakref__")
+            for slot in slots
+        )
+    )
+    return tuple(slots) if is_plain else None
+
+
 def _why_class_definition(
     class_definition: ast.ClassDef, names: _ModuleNames, has_lazy_annotations: bool
 ) -> str | None:
@@ -436,7 +564,7 @@ def _why_class_definition(
             )
     class_names = _ModuleNames()
     class_names.bound = set(names.bound)
-    class_names.plain_classes = set(names.plain_classes)
+    class_names.plain_classes = dict(names.plain_classes)
     for statement in class_definition.body:
         if isinstance(statement, ast.Pass) or _is_string_statement(statement):
             continue
@@ -445,10 +573,17 @@ def _why_class_definition(
                 statement, class_names, has_lazy_annotations
             )
             class_names.bind(statement.name)
+            if statement.name in _DUNDER_NAMES_A_CLASS_MAY_NOT_DEFINE:
+                reason = f"Python reads {statement.name} when it creates {class_definition.name}"
         elif isinstance(statement, (ast.Assign, ast.AnnAssign)):
             reason = _why_assignment(statement, class_names, has_lazy_annotations)
             for target in _assignment_targets(statement):
                 class_names.bind(target)
+                if (
+                    is_dunder_name(target)
+                    and target not in _DUNDER_NAMES_A_CLASS_MAY_ASSIGN
+                ):
+                    reason = f"Python may call or check {target} when it creates {class_definition.name} or a subclass"
         else:
             reason = (
                 f"a statement in the body of {class_definition.name} may do something"

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "plugins"
+  },
+  "refuse": "new-import-needed",
+  "spec": [
+    "Python §3.3.3 Customizing class creation"
+  ],
+  "naiveShouldFail": true
+}

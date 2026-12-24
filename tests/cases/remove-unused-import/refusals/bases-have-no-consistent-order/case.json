@@ -1,0 +1,7 @@
+{
+  "refuse": "import-may-have-effects",
+  "spec": [
+    "Python §3.3.3.1 Metaclasses"
+  ],
+  "naiveShouldFail": true
+}

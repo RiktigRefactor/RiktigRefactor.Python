@@ -1,0 +1,7 @@
+{
+  "refuse": "import-may-have-effects",
+  "spec": [
+    "Python §5.4.2 Submodules"
+  ],
+  "notes": "The naive result fails on Python 3.12 and older, where importing collections does not load collections.abc."
+}

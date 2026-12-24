@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "limits.Limits"
+  },
+  "refuse": "new-import-needed",
+  "spec": [
+    "Python §3.3.2.4 __slots__"
+  ],
+  "naiveShouldFail": true
+}

@@ -28,11 +28,13 @@ from riktigrefactor.module_import_effects import (
     STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS,
     from_import_calls_getattr_of,
     is_always_defined_by,
+    is_listed_standard_module,
     is_standard_module_without_effects,
     module_imported_from,
     names_the_file_may_be_imported_as,
     type_checking_may_be_set,
     why_first_import_may_have_effects,
+    why_standard_module_may_have_effects,
 )
 from riktigrefactor.names_in_strings import find_access_by_spelling
 from riktigrefactor.names_of_test_frameworks import uses_pytest
@@ -154,11 +156,8 @@ def _without_excluded_files(
             RefusalCodes.INVALID_SELECTION,
             f"{target_path} is one of the excluded files.",
         )
-    kept = Workspace(
-        workspace.root,
-        [file for path, file in workspace.files.items() if not is_excluded(path)],
-        workspace.src_is_package,
-        workspace.scripts,
+    kept = workspace.with_files(
+        file for path, file in workspace.files.items() if not is_excluded(path)
     )
     for path, file in workspace.files.items():
         if is_excluded(path):
@@ -679,10 +678,12 @@ def _check_not_importing_is_unobservable(
                 f"{module} may not define {alias.name}, so the import may raise ImportError"
             )
         return
-    if not is_standard_module_without_effects(workspace, module):
-        raise _effects(
-            f"{module} is not a module that is known to be importable without effects"
-        )
+    if not (
+        is_listed_standard_module(workspace, module)
+        if module_stays_loaded
+        else is_standard_module_without_effects(workspace, module)
+    ):
+        raise _effects(why_standard_module_may_have_effects(workspace, module))
     if module in PLATFORM_DEPENDENT_MODULES:
         raise _effects(f"whether {module} has {alias.name} can depend on the platform")
     imported = importlib.import_module(module)
@@ -717,7 +718,8 @@ def _check_first_import_has_no_effects(
 ) -> None:
     first_time = f"importing {module} may be the first time it runs"
     if module not in context.workspace.modules:
-        raise _effects(f"{first_time}, which may do something")
+        why = why_standard_module_may_have_effects(context.workspace, module)
+        raise _effects(f"{first_time}, and {why}")
     reason = why_first_import_may_have_effects(context.workspace, module, file)
     if reason is not None:
         raise _effects(f"{first_time}, and {reason}")
