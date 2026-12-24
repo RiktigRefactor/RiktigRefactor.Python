@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "run"
+  },
+  "spec": [
+    "Python feature: Poetry scripts"
+  ],
+  "refuse": "runtime-protocol-name"
+}

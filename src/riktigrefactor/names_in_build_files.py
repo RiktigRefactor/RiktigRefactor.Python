@@ -3,7 +3,8 @@
 An installer writes a script for each entry point, as `pkg.cli:main` in `[project.scripts]` or `entry_points.txt`
 says, and `logging.config` makes the objects that a logging configuration names. A file that mentions both a name and
 the module that defines it (or the start of the module's dotted path) may name it. Of `pyproject.toml`, only the
-standard entry point tables count; configuration of other tools is not read.
+standard entry point tables and those of Poetry count, and of `setup.cfg` also the entry points of setuptools;
+configuration of other tools is not read.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import configparser
 import re
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -26,6 +28,8 @@ if TYPE_CHECKING:
     from riktigrefactor.workspace import SourceFile
 
 _ENTRY_POINT_TABLES = ("scripts", "gui-scripts", "entry-points")
+_ENTRY_POINT_TABLES_OF_POETRY = ("scripts", "plugins")
+_ENTRY_POINTS_OF_SETUPTOOLS = "options.entry_points"
 
 
 @dataclass(frozen=True)
@@ -83,20 +87,12 @@ def _words_that_may_name_objects(path: str, text: str) -> frozenset[str]:
     name = path.rpartition("/")[2]
     if name == "pyproject.toml":
         return _words_of_entry_point_tables(text)
+    if name == "setup.cfg":
+        return _words_of_a_logging_file(text) | _words_of_setuptools_entry_points(text)
     words = words_in_text(text)
     suffix = name[name.rindex(".") :].lower() if "." in name else ""
     if suffix in (".ini", ".cfg", ".conf"):
-        parser = configparser.ConfigParser()
-        try:
-            parser.read_string(text)
-        except configparser.Error:
-            return frozenset()  # fileConfig cannot read it either
-        return (
-            words
-            if _SECTIONS_OF_A_LOGGING_FILE_CONFIG
-            & {section.lower() for section in parser.sections()}
-            else frozenset()
-        )
+        return _words_of_a_logging_file(text)
     if suffix in (".json", ".yaml", ".yml", ".toml"):
         return (
             words
@@ -106,14 +102,58 @@ def _words_that_may_name_objects(path: str, text: str) -> frozenset[str]:
     return words
 
 
+def _words_of_a_logging_file(text: str) -> frozenset[str]:
+    parser = configparser.ConfigParser()
+    try:
+        parser.read_string(text)
+    except configparser.Error:
+        return frozenset()  # fileConfig cannot read it either
+    if _SECTIONS_OF_A_LOGGING_FILE_CONFIG.isdisjoint(
+        section.lower() for section in parser.sections()
+    ):
+        return frozenset()
+    return words_in_text(text)
+
+
+def _words_of_setuptools_entry_points(text: str) -> frozenset[str]:
+    """Of the objects that `[options.entry_points]` names, as `report = shop.cli:main` does, not of the scripts."""
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        parser.read_string(text)
+    except configparser.Error:
+        return frozenset()  # setuptools cannot read it either
+    if not parser.has_section(_ENTRY_POINTS_OF_SETUPTOOLS):
+        return frozenset()
+    return words_in_text(
+        "\n".join(
+            line.partition("=")[2]
+            for _, group in parser.items(_ENTRY_POINTS_OF_SETUPTOOLS)
+            for line in (group or "").splitlines()
+        )
+    )
+
+
 def _words_of_entry_point_tables(text: str) -> frozenset[str]:
     if sys.version_info < (3, 11):
         return words_that_entry_point_tables_may_hold(text)
     try:
-        project = tomllib.loads(text).get("project", {})
+        content = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
         return frozenset()  # an installer cannot read it either
-    return words_in_text(str([project.get(table) for table in _ENTRY_POINT_TABLES]))
+    project = content.get("project", {})
+    tables = [project.get(table) for table in _ENTRY_POINT_TABLES]
+    poetry = content.get("tool", {}).get("poetry", {})
+    tables += [poetry.get(table) for table in _ENTRY_POINT_TABLES_OF_POETRY]
+    return words_in_text("\n".join(_strings_in(tables)))
+
+
+def _strings_in(value: object) -> Iterator[str]:
+    """The strings in nested tables and arrays, not the keys: a key names a script, and not an object."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (dict, list)):
+        for inner in value.values() if isinstance(value, dict) else value:
+            yield from _strings_in(inner)
 
 
 def words_that_entry_point_tables_may_hold(text: str) -> frozenset[str]:
@@ -130,9 +170,15 @@ def words_that_entry_point_tables_may_hold(text: str) -> frozenset[str]:
         starts_a_table_or_a_part_of_an_array = line.lstrip().startswith("[")
         if starts_a_table_or_a_part_of_an_array:
             header = "".join(line.partition("#")[0].split())
-        if header.startswith(("[tool.", "[[tool.", "[tool]")):
-            continue
+            header = header.replace('"', "").replace("'", "")
         key = _BARE_KEY.match(line)
+        if header == "[tool.poetry]":
+            if key is None or key.group(1) in _ENTRY_POINT_TABLES_OF_POETRY:
+                kept.append(line)
+            continue
+        is_of_poetry = header.startswith(_HEADERS_OF_POETRY)
+        if not is_of_poetry and header.startswith(("[tool.", "[[tool.")):
+            continue
         if header == "[project]" and key and key.group(1) not in _ENTRY_POINT_TABLES:
             continue
         kept.append(line)
@@ -147,6 +193,9 @@ def _words_with_escapes(text: str) -> frozenset[str]:
 
 _ESCAPED_CHARACTER = re.compile(r"\\u([0-9A-Fa-f]{4})|\\U([0-9A-Fa-f]{8})")
 _BARE_KEY = re.compile(r"\s*([\w-]+)\s*=")
+_HEADERS_OF_POETRY = tuple(
+    f"[tool.poetry.{table}" for table in _ENTRY_POINT_TABLES_OF_POETRY
+)
 
 
 def _character(hexadecimal: str) -> str:

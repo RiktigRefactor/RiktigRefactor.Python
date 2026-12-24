@@ -43,7 +43,7 @@ A literal that spans lines is put in parentheses.
 
 ## What is accepted
 
-- A parameter of a function defined with `def` (also `async def`, generators, and nested functions) that has no default and no annotation, in a function without `*args` or `**kwargs`.
+- A parameter of a function defined with `def` (also `async def`, generators, and nested functions) that has no default, in a function without `*args` or `**kwargs`.
 - Every call of the function can be found: the same tracing that Rename uses for parameters, so the function is not a method, a lambda, or decorated, is bound once, is used only by calling it (by name, through `from m import f`, or as `m.f`), and is not reachable by its spelling.
 - Every call passes the parameter, by position or by keyword, the same literal: a string, bytes, number (including `-1`), `True`, `False`, `None`, or `...`, with the same type and value (`1`, `1.0`, and `True` differ).
   A literal is immutable and evaluating it does nothing, so evaluating it once per call in the body, instead of at the call, changes nothing else in the order or number of evaluations.

@@ -1,9 +1,5 @@
 # To do
 
-## Open decisions
-
-- Decide whether to refuse names that frameworks other than unittest and pytest look up in a module, which the eleventh adversarial pass found accepted: `setup`, `teardown`, `setUp`, `tearDown`, `setup_package`, `additional_tests`, `load_ipython_extension`, `unload_ipython_extension`, `includeme`, `upgrade`, `downgrade`, `register`, `unregister`, `plugin_loaded`, `classFactory`, `build_wheel`, `get_requires_for_build_wheel`, `load_configuration`, `plugin`, `application`, and `create_app` (see [references outside the program](docs/limitations.md#references-outside-the-program)).
-
 ## Remaining work
 
 - Performance benchmark (`perf/`): add the 100k project.
@@ -56,6 +52,5 @@
   It blocked about 130 of the 300 or so functions tried in the five projects above: nearly all of more-itertools, and most of toolz, whose `__init__.py` files re-export their modules this way.
   The names are those of a literal `__all__` that nothing else changes, or else the public globals of `m`; keep refusing when either can't be proven, such as a computed `__all__`, a module `__getattr__`, or a later binding that may hide a name.
   Measure the five projects again afterwards, since a function can also be refused for another reason.
-- Reorder Parameters refuses a function when unrelated code reads `__traceback__`, or calls `vars(args)` on an object that is not a module.
 - Update stub files (`.pyi`): Rename refuses a name that one may declare (`name-in-a-stub`), and could change it there.
   Refactorings that move a definition, remove it, or change its parameters do not look at stubs, and leave them out of date without a warning.

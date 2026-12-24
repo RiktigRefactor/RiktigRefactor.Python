@@ -374,16 +374,16 @@ class WorkspaceBindings:
     def global_may_be_rebound_elsewhere(self, symbol: Symbol) -> bool:
         """True when code outside the module's own statements may rebind this module global at run time.
 
-        That is an attribute write, `setattr`, or `delattr` on the module object, or reflection that can reach
-        the module's namespace (`globals()`, `__dict__`, `sys.modules`, `eval`, `exec`, frames, ...).
+        That is an attribute write, `setattr`, or `delattr` on the module object, a write into its namespace, or, where
+        code may get a module object or a namespace that it does not name (`sys.modules`, `exec`, frames, ...), any code
+        that sets the name on an unknown object. A name computed for such a module is a limitation. What code in a
+        string sets is not seen here; see names_in_strings.global_may_be_rebound.
         A function with such a global is not "singly defined": its calls may reach another callee.
         """
         if not symbol.is_module_global:
             return False
-        if symbol in self._rebound_globals:
-            return True
-        return self.any_module_may_be_changed() or self.module_object_may_be_changed(
-            symbol.module
+        return symbol in self._rebound_globals or self.meanings.may_be_set_from_outside(
+            symbol
         )
 
     def global_is_set_by_name_elsewhere(self, module_key: str, name: str) -> bool:
@@ -1508,10 +1508,10 @@ class _WorkspaceAnalyzer:
                 self.alias_of[symbol] = targets.pop()
 
     def _global_may_be_rebound(self, symbol: Symbol) -> bool:
+        """As WorkspaceBindings.global_may_be_rebound_elsewhere, which says why."""
         return symbol.is_module_global and (
             symbol in self.rebound_globals
-            or "*" in self.modules_with_unknown_rebinding
-            or symbol.module in self.modules_with_unknown_rebinding
+            or self.meanings.may_be_set_from_outside(symbol)
         )
 
     def _modules_named_by(self, path: str, expression: ast.AST) -> set[str]:

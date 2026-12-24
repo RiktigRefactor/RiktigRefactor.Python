@@ -12,7 +12,12 @@ import builtins
 import re
 from collections.abc import Iterator
 
-from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
+from riktigrefactor.dynamic_access import (
+    AnalyzedWorkspace,
+    code_in_a_string_may_spell,
+    import_of_the_namespace_of,
+    sys_modules_reads,
+)
 from riktigrefactor.imported_files import files_imported_by
 from riktigrefactor.imports_of_another_file import file_that_a_new_import_may_mean
 from riktigrefactor.module_import_effects import (
@@ -55,7 +60,22 @@ def may_be_a_builtin(context: AnalyzedWorkspace, name: str) -> bool:
 
 
 def code_may_set_builtin(context: AnalyzedWorkspace, name: str) -> bool:
-    """Code of the workspace may add, replace, or delete the builtin of this name."""
+    """Code of the workspace may add, replace, or delete the builtin of this name.
+
+    A name that Python does not have must be spelled by the code that adds it: as `builtins.name`, or in a string.
+    """
+    if (
+        not hasattr(builtins, name)
+        and name not in _BUILTINS_THAT_SITE_ADDS | _BUILTINS_THAT_GETTEXT_INSTALLS
+        and not code_in_a_string_may_spell(context, name)
+    ):
+        return any(
+            isinstance(parent, ast.Attribute)
+            and parent.attr == name
+            and not isinstance(parent.ctx, ast.Load)
+            for file, node in _uses_of_the_builtins_module(context)
+            for parent in (context.parents.of(file, node),)
+        )
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
             if isinstance(node, ast.Constant) and node.value in (
@@ -281,6 +301,24 @@ def why_global_may_be_set_from_outside(
                 location = other.location_of_node(node)
             if location is not None:
                 return f"this may set {name} on the module", location
+    return None
+
+
+def why_unspelled_global_may_be_set(
+    context: AnalyzedWorkspace, file: SourceFile, name: str
+) -> tuple[str, Location | None] | None:
+    """Code that may give the module a global whose name nothing in the workspace spells (see spelled_names.py): a star
+    import of a module that is not proven to lack the name, or code that computes names, such as
+    `globals().update(settings)`.
+    """
+    location = star_import_that_may_bind(context, file, name)
+    if location is not None:
+        return f"a star import may bind {name} as well", location
+    if file.module_key in context.bindings.meanings.modules_set_by_computed_names:
+        return "code sets globals of the module whose names it computes", None
+    location = import_of_the_namespace_of(context, file.module_key)
+    if location is not None:
+        return "code imports the namespace of the module", location
     return None
 
 

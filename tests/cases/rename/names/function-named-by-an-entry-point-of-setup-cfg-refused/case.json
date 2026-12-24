@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "run"
+  },
+  "spec": [
+    "Python feature: setuptools entry points"
+  ],
+  "refuse": "runtime-protocol-name"
+}

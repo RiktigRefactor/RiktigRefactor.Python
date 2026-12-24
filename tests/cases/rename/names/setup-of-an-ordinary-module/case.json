@@ -1,0 +1,8 @@
+{
+  "options": {
+    "newName": "configure"
+  },
+  "spec": [
+    "Python feature: Sphinx extension API"
+  ]
+}

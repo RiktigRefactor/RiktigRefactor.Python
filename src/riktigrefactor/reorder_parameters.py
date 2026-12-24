@@ -373,7 +373,9 @@ def _check_function(context: AnalyzedWorkspace, function: _Function) -> None:
     ]
     uses = context.bindings.occurrences_with_origin(symbol)
     names = {use.symbol for use in uses if use.symbol.kind is SymbolKind.BINDING}
-    for _, description, where in find_dynamic_access(context, [*names, *parameters]):
+    for _, description, where in find_dynamic_access(
+        context, [*names, *parameters], follows_star_imports=True
+    ):
         raise RefusalError(
             _Codes.DYNAMIC_ACCESS_POSSIBLE,
             f"{description} may use {node.name} by its spelling, or see the order of its parameters.",
@@ -480,7 +482,7 @@ def _check_global(
             f"{name} is a dunder name, which Python may look up and call.",
             location,
         )
-    role = role_of_a_module_global(name, context.workspace)
+    role = role_of_a_module_global(name, context.workspace, module.file)
     if role is not None:
         raise RefusalError(RefusalCodes.RUNTIME_PROTOCOL_NAME, f"{role}.", location)
     build_file = build_file_mentioning(

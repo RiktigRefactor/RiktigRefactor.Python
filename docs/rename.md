@@ -43,10 +43,10 @@ A refusal that an option would lift names it in its suggestion.
 | `allowLocalsAccess` | `locals()`, and `vars()` and `dir()` without arguments |
 | `allowGlobalsAccess` | `globals()`, `__globals__`, `f_globals` |
 | `allowEvalAccess` | `eval`, `exec`, `compile` |
-| `allowFramesAccess` | `sys._getframe`, `inspect.currentframe`, `sys._current_frames`, `f_locals`, `f_back`, and, for a variable or parameter, [what else can give a frame](#frames), a traceback, or the cells of a closure |
+| `allowFramesAccess` | `f_locals`, `__closure__`, and [what else reads the variables](#frames) of a frame or a closure |
 | `allowGetattrAccess` | `getattr`, `setattr`, `hasattr`, `delattr`, and for instance attributes `__getattribute__`, `__setattr__`, `__delattr__` |
 | `allowNamespaceDictAccess` | `__dict__`, `vars(x)`, and for instance attributes `__class__` |
-| `allowStarImportAccess` | `from m import *` |
+| `allowStarImportAccess` | `from m import *`, where it is not [followed](#star-imports) |
 | `allowKwargsAccess` | a `**` call that may pass a renamed parameter |
 | `allowMatchingStringsAccess` | a [path or code in a string](#names-in-strings) that names the old or new name; for instance attributes, any string or format field that does |
 | `allowMainImportAccess` | `import __main__` reaching the script that runs |
@@ -56,10 +56,21 @@ A refusal that an option would lift names it in its suggestion.
 `allowDynamicAccess` (`--allow-dynamic-access`) is all of them.
 On the command line each option has its own flag, such as `--allow-eval-access`.
 
+### Star imports
+
+A star import gives the importing module the name too, also through other star imports, and Rename changes the uses there and the names in each `__all__`.
+It does so only where that is certain; otherwise it refuses, unless `allowStarImportAccess` is given:
+
+- each star import of the modules involved means one module of the workspace;
+- the old and new names are both public or both start with an underscore, and neither is a builtin;
+- no file of the workspace has the new name as a word, so it cannot hide anything where it arrives;
+- no importing module binds the old name itself, has a submodule of that name, or defines `__getattr__`.
+
 ### Frames
 
 A frame gives the variables of its function by name (`f_locals`, `inspect.getargvalues`), a traceback gives frames, and `inspect.getclosurevars` gives the variables of a closure by name.
-So a rename of a variable or parameter, local or global, is refused (`dynamic-access-possible`) when the workspace uses anything that can give a frame, a traceback, or the cells of a closure: the attributes `__traceback__`, `__closure__`, `f_back`, `f_locals`, `tb_frame`, `tb_next`, `gi_frame`, `cr_frame`, and `ag_frame`, and functions and classes such as `inspect.stack`, `inspect.trace`, `inspect.getmembers`, `inspect.getclosurevars`, `sys.exc_info`, `sys.settrace`, `traceback.walk_stack`, `traceback.StackSummary`, `traceback.TracebackException`, and `gc.get_referrers`.
+So a rename of a variable or parameter, local or global, is refused (`dynamic-access-possible`) when the workspace uses anything that reads variables by name: the attributes `f_locals` and `__closure__`, `inspect.getargvalues`, `inspect.getclosurevars`, `inspect.getgeneratorlocals` and its relatives, and `capture_locals` of `traceback`.
+What only gives a frame or a traceback, such as `sys._getframe`, `f_back`, `__traceback__`, or `sys.settrace`, does not count: code of the workspace needs one of those to get a variable from it.
 The [list](../src/riktigrefactor/frames_of_python.py) holds all that a test finds in the running Python, by calling the functions of `gc`, `inspect`, `sys`, `threading`, `traceback`, `types`, and `warnings` with what ordinary code has, and by reading the attributes of exceptions, functions, generators, coroutines, frames, and tracebacks.
 A frame or traceback that reaches a library outside the standard library is not followed.
 

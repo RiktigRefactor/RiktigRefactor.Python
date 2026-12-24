@@ -1,0 +1,6 @@
+{
+  "spec": [
+    "Python §6.17 Evaluation order"
+  ],
+  "refuse": "value-not-inlinable"
+}

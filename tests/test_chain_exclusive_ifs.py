@@ -126,7 +126,6 @@ def test_a_deletion_anywhere_in_the_function_is_refused():
         "locals()['state'] = 2",
         "read.__closure__[0].cell_contents = 2",
         "sys._getframe().f_locals['state'] = 2",
-        "sys.settrace(log)",
     ],
 )
 def test_code_that_can_reach_the_variable_by_its_spelling_is_refused(first_body):

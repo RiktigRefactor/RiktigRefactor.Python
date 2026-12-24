@@ -1,5 +1,5 @@
 {
-  "refuse": "function-not-inlinable",
+  "refuse": "dynamic-access-possible",
   "options": {
     "inlineAll": true
   },

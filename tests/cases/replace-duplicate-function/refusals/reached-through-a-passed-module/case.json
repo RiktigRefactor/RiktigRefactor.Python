@@ -1,5 +1,5 @@
 {
-  "refuse": "not-a-module-function",
+  "refuse": "dynamic-access-possible",
   "naiveShouldFail": false,
   "options": {
     "keepName": "area"

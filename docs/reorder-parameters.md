@@ -84,7 +84,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 
 - The new order misses, repeats, or invents a name, changes nothing, or is not a valid declaration (`invalid-order`).
 - The cursor is not on a function that a `def` of the workspace defines (`not-a-function`).
-- A call may be missed (`calls-not-traced`): the function is a method (also `__init__`), decorated, bound more than once, used as a value (`map(f, ...)`, `functools.partial(f)`, `f.__defaults__`), imported by a star import, or looked up in a class whose metaclass may answer the name.
+- A call may be missed (`calls-not-traced`): the function is a method (also `__init__`), decorated, bound more than once, used as a value (`map(f, ...)`, `functools.partial(f)`, `f.__defaults__`), imported by a star import of a module outside the workspace, or looked up in a class whose metaclass may answer the name.
 - Code may name the function by its spelling, or see the order of its parameters (`calls-not-traced` or `dynamic-access-possible`): `locals()`, `vars()`, `dir()`, `eval`, `exec`, frames, `getattr`, `mock.patch`, doctests, a call in a string, or data for `pickle`.
 - A name of the function may mean something else when a call runs (`function-may-be-unbound`): a builtin of the same name while the global is unbound, or a module with `__getattr__`.
 - unittest, pytest, Python, or a build file may call the function by its name (`runtime-protocol-name`).

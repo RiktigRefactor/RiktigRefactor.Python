@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §4.2.6 Interaction with dynamic features",
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "Only f_locals gives the variables of a frame by their names; the number of the parameters is a documented limitation."
+}

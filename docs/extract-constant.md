@@ -24,7 +24,6 @@ def running_score(points):
 ## What is accepted
 
 - A literal: a number, string, bytes, `True`, `False`, `None`, `...`, a number with `-` or `+`, or a tuple of these.
-  CPython makes one object of equal literals in a file, so the constant is the same object the literal was.
 - A dict, list, or set display of those, only where no code can get hold of the one shared object: read with `[key]` (a dict or list), with `.get(key)` or `.get(key, default)` (a dict), or as the right operand of `in` or `not in`.
   Each of those gives back an immutable element, a copy (a list slice), or a `bool`.
 - The constant is defined after the module's docstring and the imports at its top, so it exists before any other code of the module runs; with no imports, before the first statement.
@@ -38,10 +37,11 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The selection is not one of those literals (`not-a-literal`).
 - An additional occurrence is not written the same as the selection (`1`, `1.0`, and `True` are equal but not the same).
 - A display is used in any other way, such as returned, assigned, iterated, or changed (`mutable-literal-may-escape`).
-- An occurrence is somewhere a name would behave differently: a whole expression statement (such as a docstring), an f-string or template string, a match pattern, an annotation, a type alias or type parameter, part of a larger expression that CPython computes once when it compiles (such as `(1, 2)`, `-1`, or `'ab' * 2 + 'c'`), anything evaluated in a class body (including a method's defaults and decorators), or another file.
+- An occurrence is somewhere a name would behave differently: a whole expression statement (such as a docstring), an f-string or template string, a match pattern, an annotation, a type alias or type parameter, anything evaluated in a class body (including a method's defaults and decorators), or another file.
 - The name is not an identifier, is a keyword, is not NFKC-normalized, or starts with two underscores.
 - The name is a builtin, a submodule (or any entry of the package's directory with the name, or any name where the workspace mentions `__path__`), or already used in the file or as an attribute of the module anywhere in the workspace, or unittest or pytest looks it up in a module (such as `pytestmark` or `load_tests`).
-- Code may list or use the module's names by spelling: `globals()`, `dir()`, `vars()`, `eval`, `exec`, `getattr` and its relatives with the name, `from module import *`, or frames.
+- The workspace has the name somewhere, also in a comment or a string, and code may use the module's names by spelling: `globals()`, `vars()`, `eval`, `exec`, `getattr` and its relatives with the name, `from module import *`, or frames.
+- Code gives the module globals whose names it computes, as `globals().update(settings)` does, or a star import of an unknown module may bind the name (`constant-name-taken`).
 
 ## Command
 

@@ -1,0 +1,12 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python feature: Alembic migrations"
+  ]
+}

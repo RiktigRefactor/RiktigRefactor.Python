@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "configure"
+  },
+  "spec": [
+    "Python feature: Sphinx extension API"
+  ],
+  "refuse": "runtime-protocol-name"
+}

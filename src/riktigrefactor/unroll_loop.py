@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, is_in_function
+from riktigrefactor.literals import is_immutable_literal
 from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.names_set_from_outside import why_name_may_not_be_the_builtin
 from riktigrefactor.protocol import (
@@ -52,9 +53,6 @@ class UnrollLoopCodes:
 
 
 MOST_ITERATIONS = 10
-SMALLEST_SHARED_INT = -5
-LARGEST_SHARED_INT = 256
-"""CPython has one object for each int in this range, so `is` sees the same objects when range's values become literals."""
 
 _NESTED_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 _LOOP_NODES = (ast.For, ast.AsyncFor, ast.While)
@@ -132,7 +130,7 @@ def _value_texts(
     """The source text of each value the loop variable takes, in order."""
     iterable = loop.iter
     if isinstance(iterable, (ast.Tuple, ast.List)) and all(
-        _is_immutable_constant(e) for e in iterable.elts
+        is_immutable_literal(e) for e in iterable.elts
     ):
         texts = [
             file.text[file.start_offset(e) : file.end_offset(e)] for e in iterable.elts
@@ -151,15 +149,6 @@ def _value_texts(
         values = range(*arguments)
         if len(values) > MOST_ITERATIONS:
             raise _iteration_count_refusal(file, iterable, len(values))
-        if any(
-            not SMALLEST_SHARED_INT <= value <= LARGEST_SHARED_INT for value in values
-        ):
-            raise RefusalError(
-                UnrollLoopCodes.ITERABLE_NOT_LITERAL,
-                f"A value of range is outside {SMALLEST_SHARED_INT} to {LARGEST_SHARED_INT}, so as a literal it could "
-                "be the same object as another equal literal, which `is` could see.",
-                file.location_of_node(iterable),
-            )
         _check_range_is_the_builtin(context, file, iterable.func)
         texts = [str(value) for value in values]
     else:
@@ -187,18 +176,6 @@ def _is_int_literal(node: ast.expr) -> bool:
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
         node = node.operand
     return isinstance(node, ast.Constant) and type(node.value) is int
-
-
-def _is_immutable_constant(node: ast.expr) -> bool:
-    if isinstance(node, ast.Tuple):
-        return all(_is_immutable_constant(element) for element in node.elts)
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-        return isinstance(node.operand, ast.Constant) and type(node.operand.value) in (
-            int,
-            float,
-            complex,
-        )
-    return isinstance(node, ast.Constant)
 
 
 def _is_range_of_int_literals(node: ast.expr) -> bool:

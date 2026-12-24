@@ -26,16 +26,16 @@ _PROGRAMS_NEEDING_ONE_ACCESS = {
         "def f():\n    x = 1\n    return vars()\n",
         Position(2, 5),
     ),
-    "globals": (DynamicAccess.GLOBALS, "x = 1\nglobals()\n", Position(1, 1)),
+    "globals": (DynamicAccess.GLOBALS, "x = 1\nprint(globals())\n", Position(1, 1)),
     "dunder-globals": (
         DynamicAccess.GLOBALS,
-        "x = 1\ndef f():\n    pass\nf.__globals__\n",
+        "x = 1\ndef f():\n    pass\nprint(f.__globals__)\n",
         Position(1, 1),
     ),
-    "eval": (DynamicAccess.EVAL, "x = 1\neval('1')\n", Position(1, 1)),
+    "eval": (DynamicAccess.EVAL, "x = 1\neval(str(1))\n", Position(1, 1)),
     "frames": (
         DynamicAccess.FRAMES,
-        "import sys\nx = 1\nsys._getframe()\n",
+        "import sys\nx = 1\nprint(sys._getframe().f_locals)\n",
         Position(2, 1),
     ),
     "getattr": (
@@ -45,7 +45,7 @@ _PROGRAMS_NEEDING_ONE_ACCESS = {
     ),
     "star-import": (
         DynamicAccess.STAR_IMPORT,
-        "x = 1\nfrom main import *\n",
+        "x = 1\nfrom main import *  # y\n",
         Position(1, 1),
     ),
     "kwargs": (

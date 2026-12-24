@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "doubled"
+  },
+  "spec": [
+    "Python §5.4.2 Submodules",
+    "Python §7.11 The import statement",
+    "Python §3.3.2.1 Customizing module attribute access"
+  ],
+  "notes": "A listing of the names of a module has one more entry, which is a documented limitation."
+}

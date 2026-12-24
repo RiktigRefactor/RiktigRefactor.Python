@@ -1,0 +1,8 @@
+{
+  "options": {
+    "newName": "compute_tax"
+  },
+  "spec": [
+    "Python §4.2.6 Interaction with dynamic features"
+  ]
+}

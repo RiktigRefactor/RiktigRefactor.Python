@@ -1,5 +1,5 @@
 {
-  "refuse": "class-not-closed",
+  "refuse": "member-not-movable",
   "options": {
     "target": "b.B"
   },

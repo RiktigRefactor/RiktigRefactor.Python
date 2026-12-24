@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "LIMIT"
+  },
+  "spec": [
+    "Python §4.2.6 Interaction with dynamic features"
+  ],
+  "notes": "A listing of the names of a module has one more entry, which is a documented limitation."
+}

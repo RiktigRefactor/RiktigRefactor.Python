@@ -91,7 +91,7 @@ class ConvertToInstanceMethodCodes:
 
 
 _ATTRIBUTES_REACHING_CLASS_OR_FUNCTION = {"__class__", "__func__", "__dict__"}
-_BUILTINS_REACHING_CLASS_OR_ATTRIBUTES = {"type", "dir"}
+_BUILTINS_REACHING_CLASS_OR_ATTRIBUTES = {"type"}
 _STRING_WITH_SOURCE_TEXT_NODES = tuple(
     getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name)
 )
@@ -464,7 +464,9 @@ def _check_class_is_closed(
 
     why = why_class_definition_is_not_closed(
         context, file, class_node
-    ) or why_a_class_may_have_unseen_subclasses(context)
+    ) or why_a_class_may_have_unseen_subclasses(
+        context, symbol_of_class(context, file, class_node)
+    )
     if why is not None:
         raise not_closed(why)
     warnings = []

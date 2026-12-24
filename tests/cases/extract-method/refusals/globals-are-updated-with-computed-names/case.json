@@ -1,0 +1,10 @@
+{
+  "refuse": "function-name-taken",
+  "options": {
+    "newName": "compute_tax"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.6 Interaction with dynamic features"
+  ]
+}

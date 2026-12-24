@@ -1,0 +1,6 @@
+{
+  "spec": [
+    "Python §6.6 Unary arithmetic and bitwise operations"
+  ],
+  "notes": "Whether equal literals are one object is a documented limitation."
+}

@@ -268,7 +268,9 @@ def _check_class_is_closed(
     location = file.location_of_node(class_node)
     why = why_class_definition_is_not_closed(
         context, file, class_node
-    ) or why_a_class_may_have_unseen_subclasses(context)
+    ) or why_a_class_may_have_unseen_subclasses(
+        context, symbol_of_class(context, file, class_node)
+    )
     where = location
     if why is None:
         for where in uses_of_class_other_than_calls(

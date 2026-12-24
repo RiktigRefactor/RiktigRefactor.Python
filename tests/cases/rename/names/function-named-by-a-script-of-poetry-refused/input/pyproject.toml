@@ -1,0 +1,5 @@
+[tool.poetry]
+name = "shop"
+
+[tool.poetry.scripts]
+shop = "main:main"

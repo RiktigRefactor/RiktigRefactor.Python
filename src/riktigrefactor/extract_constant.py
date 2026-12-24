@@ -13,12 +13,15 @@ import keyword
 import unicodedata
 
 from riktigrefactor import newer_syntax, syntax_trees
-from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.literals import is_immutable_literal
 from riktigrefactor.members_with_a_role import role_of_global
 from riktigrefactor.module_import_effects import names_of_submodules
 from riktigrefactor.names_in_strings import find_access_by_spelling
-from riktigrefactor.names_set_from_outside import why_new_global_is_used_elsewhere
+from riktigrefactor.names_set_from_outside import (
+    why_new_global_is_used_elsewhere,
+    why_unspelled_global_may_be_set,
+)
 from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
     ExtractConstantRequest,
@@ -56,6 +59,7 @@ from riktigrefactor.source_statements import (
     statement_start,
     string_continuation_lines,
 )
+from riktigrefactor.spelled_names import is_spelled_nowhere
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -119,12 +123,16 @@ def extract_constant(request: ExtractConstantRequest, workspace: Workspace) -> R
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
     constant = Symbol(SymbolKind.BINDING, file.module_key, (), request.new_name)
     _check_name_is_free(context, file, request.new_name, constant)
-    for _, description, where in find_access_by_spelling(context, [constant]):
-        raise RefusalError(
-            ExtractConstantCodes.DYNAMIC_ACCESS_POSSIBLE,
-            f"{description} may see or use the new module name {request.new_name} by its spelling.",
-            where,
-        )
+    if is_spelled_nowhere(workspace, request.new_name):
+        why = why_unspelled_global_may_be_set(context, file, request.new_name)
+        if why is not None:
+            raise RefusalError(
+                ExtractConstantCodes.CONSTANT_NAME_TAKEN,
+                f"{request.new_name} cannot be a new name of the module {file.module_key}: {why[0]}.",
+                why[1],
+            )
+    else:
+        _check_dynamic_access(context, constant)
 
     insertion = _definition_edit(workspace, file, request.new_name, selected)
     if any(
@@ -148,6 +156,15 @@ def extract_constant(request: ExtractConstantRequest, workspace: Workspace) -> R
         context, new_workspace, file, constant, selected, edits, replacements
     )
     return Success(workspace.root_text, tuple(edits))
+
+
+def _check_dynamic_access(context: AnalyzedWorkspace, constant: Symbol) -> None:
+    for _, description, where in find_access_by_spelling(context, [constant]):
+        raise RefusalError(
+            ExtractConstantCodes.DYNAMIC_ACCESS_POSSIBLE,
+            f"{description} may see or use the new module name {constant.name} by its spelling.",
+            where,
+        )
 
 
 # ---- names --------------------------------------------------------------------------------------------------
@@ -234,33 +251,18 @@ def _expression_at(file: SourceFile, location: Location, code: str) -> ast.expr:
     )
 
 
-def _is_immutable_literal(node: ast.AST) -> bool:
-    if isinstance(node, ast.Constant):
-        return True
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-        operand = node.operand
-        return isinstance(operand, ast.Constant) and type(operand.value) in (
-            int,
-            float,
-            complex,
-        )
-    if isinstance(node, ast.Tuple):
-        return all(_is_immutable_literal(element) for element in node.elts)
-    return False
-
-
 def _is_display_of_immutable_literals(node: ast.AST) -> bool:
     if isinstance(node, ast.Dict):
         return all(
-            key is not None and _is_immutable_literal(key) for key in node.keys
-        ) and all(_is_immutable_literal(value) for value in node.values)
+            key is not None and is_immutable_literal(key) for key in node.keys
+        ) and all(is_immutable_literal(value) for value in node.values)
     if isinstance(node, (ast.List, ast.Set)):
-        return all(_is_immutable_literal(element) for element in node.elts)
+        return all(is_immutable_literal(element) for element in node.elts)
     return False
 
 
 def _is_literal(node: ast.AST) -> bool:
-    return _is_immutable_literal(node) or _is_display_of_immutable_literals(node)
+    return is_immutable_literal(node) or _is_display_of_immutable_literals(node)
 
 
 def _additional_occurrences(
@@ -312,10 +314,6 @@ def _check_position(
     parent = parents.get(id(node))
     if isinstance(parent, ast.Expr):
         raise refuse("a whole expression statement, such as a docstring")
-    if is_inside_an_expression_python_folds(node, parents):
-        raise refuse(
-            "part of a larger expression made only of literals, which Python may compute once when it compiles"
-        )
     is_evaluated_in_a_function = False
     child = node
     while parent is not None:

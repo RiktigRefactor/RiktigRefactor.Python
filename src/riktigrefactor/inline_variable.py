@@ -8,7 +8,7 @@ from __future__ import annotations
 import ast
 
 from riktigrefactor import newer_syntax, syntax_trees
-from riktigrefactor.constant_folding import would_be_inside_an_expression_python_folds
+from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.local_variables import (
     LocalVariableAtCursor,
     assignment_to_only_this_name,
@@ -17,10 +17,12 @@ from riktigrefactor.local_variables import (
     local_variable_at,
 )
 from riktigrefactor.protocol import (
+    ExtractVariableRequest,
     InlineVariableRequest,
     RefusalError,
     Result,
     Success,
+    TextEdit,
     experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
@@ -54,20 +56,86 @@ def inline_variable(request: InlineVariableRequest, workspace: Workspace) -> Res
         variable, statement, uses
     )
     if not replaces_a_whole_value:
+        inlined = _inlined_where_extract_variable_would_undo_it(
+            variable, statement, uses
+        )
+        if inlined is not None:
+            return Success(workspace.root_text, inlined)
         _check_value(variable, statement.value, assigned, uses)
     _check_uses_follow_the_assignment(variable, statement, uses)
-    _check_no_use_becomes_part_of_a_constant(variable, statement.value, uses)
-    edits = [edit_removing_statement(variable, statement, code)]
+    edits = _edits(variable, statement, uses, replaces_a_whole_value)
+    verify_edits(workspace, edits, edited_regions_are_rewritten=True)
+    return Success(workspace.root_text, tuple(edits))
+
+
+def _edits(
+    variable: LocalVariableAtCursor,
+    statement: ast.Assign,
+    uses: list[Occurrence],
+    replaces_a_whole_value: bool,
+) -> list[TextEdit]:
+    edits = [
+        edit_removing_statement(
+            variable, statement, InlineVariableCodes.NOT_ASSIGNED_ONCE
+        )
+    ]
     for use in uses:
         replacement = _value_text_for(
             variable, statement.value, use, replaces_a_whole_value
         )
         edits.append(
-            workspace.edit(use.file, use.start_offset, use.end_offset, replacement)
+            variable.context.workspace.edit(
+                use.file, use.start_offset, use.end_offset, replacement
+            )
         )
-    edits.sort(key=lambda edit: (edit.start.line, edit.start.column))
-    verify_edits(workspace, edits, edited_regions_are_rewritten=True)
-    return Success(workspace.root_text, tuple(edits))
+    return sorted(edits, key=lambda edit: (edit.start.line, edit.start.column))
+
+
+def _inlined_where_extract_variable_would_undo_it(
+    variable: LocalVariableAtCursor, statement: ast.Assign, uses: list[Occurrence]
+) -> tuple[TextEdit, ...] | None:
+    """The edits when Extract Variable accepts the value in its new place, and gives the original program back.
+
+    Extract Variable proves that the program keeps its behavior when the value is evaluated before the statement, so the
+    two programs behave the same, in either direction.
+    """
+    block = block_containing(variable, statement)
+    following = block[block.index(statement) + 1 :][:1]
+    file = variable.file
+    if len(uses) != 1 or not any(
+        file.start_offset(next_statement)
+        <= uses[0].start_offset
+        < file.end_offset(next_statement)
+        for next_statement in following
+    ):
+        return None
+    workspace = variable.context.workspace
+    try:
+        edits = _edits(variable, statement, uses, replaces_a_whole_value=False)
+        inlined = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
+    except RefusalError:
+        return None
+    removal, replacement = workspace.edit_spans(edits)[file.path]
+    start = (
+        replacement.start_offset
+        + len(removal.new_text)
+        - (removal.end_offset - removal.start_offset)
+    )
+    inlined_file = inlined.file(file.path)
+    request = ExtractVariableRequest(
+        file.path,
+        inlined_file.position_of_offset(start),
+        inlined_file.position_of_offset(start + len(replacement.new_text)),
+        uses[0].source_name,
+        experimental=True,
+    )
+    result = extract_variable(request, inlined)
+    if not isinstance(result, Success):
+        return None
+    restored = inlined.with_texts(inlined.apply_edits(result.edits)).file(file.path)
+    if syntax_trees.dump(restored.tree) != syntax_trees.dump(file.tree):
+        return None
+    return tuple(edits)
 
 
 def _only_assignment_and_uses(
@@ -148,7 +216,8 @@ def _check_value(
         InlineVariableCodes.VALUE_NOT_INLINABLE,
         "The value is not a constant, or a parameter that is never rebound and is used only in the same scope, so "
         "evaluating it at each use might differ. Any value can be inlined into a single use that is all of "
-        "`return name` or `other = name` in the very next statement.",
+        "`return name` or `other = name` in the very next statement, and into a single use in the very next statement "
+        "where Extract Variable could take it out again.",
         variable.file.location_of_node(value),
     )
 
@@ -177,23 +246,6 @@ def _check_uses_follow_the_assignment(
                     location,
                 )
             node = variable.context.parents.of(file, node)
-
-
-def _check_no_use_becomes_part_of_a_constant(
-    variable: LocalVariableAtCursor, value: ast.expr, uses: list[Occurrence]
-) -> None:
-    """CPython computes `(1000, 2)` once and shares the tuple, where `(x, 2)` builds a new one each time."""
-    file = variable.file
-    for use in uses:
-        if would_be_inside_an_expression_python_folds(
-            use.node, value, lambda node: variable.context.parents.of(file, node)
-        ):
-            raise RefusalError(
-                InlineVariableCodes.USE_NOT_INLINABLE,
-                "With the value in place of this use, the expression around it would be made only of literals, "
-                "which Python may compute once when it compiles, so that every run gives the same object.",
-                file.location_of_offsets(use.start_offset, use.end_offset),
-            )
 
 
 def _value_text_for(

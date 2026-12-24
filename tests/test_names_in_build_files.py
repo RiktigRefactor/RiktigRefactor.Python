@@ -59,6 +59,32 @@ def test_configuration_of_other_tools_is_not_read(tmp_path: Path) -> None:
     assert mentioning(tmp_path, "VERSION", "app") is None
 
 
+def test_the_entry_points_of_setuptools_in_setup_cfg_are_read(tmp_path: Path) -> None:
+    (tmp_path / "setup.cfg").write_text(
+        "[metadata]\nname = pkg\ndescription = 100% other\n\n[options.entry_points]\nconsole_scripts =\n"
+        "    script = pkg.cli:main\n    second = pkg.cli:Tool.run [extra]\npkg.plugins = one = pkg.one:make\n",
+        encoding="utf-8",
+    )
+
+    for name in ("main", "Tool", "make"):
+        assert mentioning(tmp_path, name, "pkg.cli") == "setup.cfg"
+    for name in ("script", "second", "other", "name", "console_scripts"):
+        assert mentioning(tmp_path, name, "pkg.cli") is None
+
+
+def test_the_script_and_plugin_tables_of_poetry_are_read(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.poetry]\nname = "pkg"\ndescription = "other"\n[tool.poetry.scripts]\na = "pkg.cli:main"\n'
+        'b = { reference = "pkg.cli:second", type = "console" }\n'
+        '[tool.poetry.plugins."pkg.plugins"]\nc = "pkg.one:make"\n',
+        encoding="utf-8",
+    )
+
+    for name in ("main", "second", "make"):
+        assert mentioning(tmp_path, name, "pkg.cli") == "pyproject.toml"
+    assert mentioning(tmp_path, "other", "pkg.cli") is None
+
+
 def test_a_build_file_that_cannot_be_read_stops_the_tool(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -132,6 +158,12 @@ def test_developer_scripts_are_not_read(tmp_path: Path) -> None:
         ),
         ('[tool.poe.tasks]\nb = { script = "pkg.cli:main" }', False),
         ('[project]\nname = "main"', False),
+        ('[tool.poetry.scripts]\na = "pkg.cli:main"', True),
+        ('[tool."poetry".plugins."flask.commands"]\na = "pkg.cli:main"', True),
+        ('[tool.poetry]\nscripts = { a = "pkg.cli:main" }', True),
+        ('[tool.poetry]\nscripts.a = "pkg.cli:main"', True),
+        ('[tool.poetry]\nname = "main"', False),
+        ('[tool.poetry.dependencies]\nmain = "1"', False),
     ],
 )
 def test_without_a_toml_parser_all_that_may_be_an_entry_point_counts(
