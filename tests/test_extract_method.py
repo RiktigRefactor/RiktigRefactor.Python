@@ -10,7 +10,12 @@ from riktigrefactor import cli
 from riktigrefactor.batch import parse_actions, run_batch
 from riktigrefactor.commit_message import commit_message
 from riktigrefactor.extract_method import extract_method
-from riktigrefactor.protocol import ExtractMethodRequest, Position, Refused
+from riktigrefactor.protocol import (
+    ExtractMethodRequest,
+    Position,
+    Refused,
+    RequestMistakeError,
+)
 from riktigrefactor.workspace import Workspace
 
 PROGRAM = "def invoice(subtotal, rate):\n    tax = subtotal * rate\n    return subtotal + tax\n"
@@ -93,8 +98,9 @@ def test_a_position_past_a_carriage_return_says_that_it_ends_the_line():
     request = ExtractMethodRequest(
         "main.py", Position(1, 40), Position(1, 55), "compute_tax"
     )
-    result = extract_method(request, workspace)
-    assert result.reasons[0].message == (
+    with pytest.raises(RequestMistakeError) as mistake:
+        extract_method(request, workspace)
+    assert str(mistake.value) == (
         "1:40 is not a position in main.py: line 1 has 28 characters, "
         "and a carriage return alone ends a line, as it does for Python."
     )
