@@ -21,6 +21,7 @@ from riktigrefactor.batch import (
 )
 from riktigrefactor.commit_message import commit_message
 from riktigrefactor.diff import unified_diff
+from riktigrefactor.explanations import UnknownCodeError, explain, text_of_explanation
 from riktigrefactor.install_instructions import install_instructions_from
 from riktigrefactor.protocol import (
     Location,
@@ -161,6 +162,14 @@ def build_argument_parser() -> argparse.ArgumentParser:
         help="not supported: batch results cannot be committed yet",
     )
     add_experimental_argument(batch_command)
+    explain_command = commands.add_parser(
+        "explain-refusal",
+        help="say what a refusal or warning code means, and what to do next",
+    )
+    explain_command.add_argument("code", help="such as binding-would-change")
+    explain_command.add_argument(
+        "--json", action="store_true", help="print the explanation as JSON"
+    )
     commands.add_parser("skill", help="print the instructions for AI agents (SKILL.md)")
     commands.add_parser(
         "install",
@@ -413,9 +422,24 @@ def _main_reporting_failures(arguments: argparse.Namespace) -> int:
         return EXIT_ERROR
 
 
+def _main_explain(arguments: argparse.Namespace) -> int:
+    try:
+        explanation = explain(arguments.code)
+    except UnknownCodeError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    if arguments.json:
+        print(json.dumps(explanation, indent=2, ensure_ascii=False))
+    else:
+        sys.stdout.write(text_of_explanation(explanation))
+    return EXIT_SUCCESS
+
+
 def _main(arguments: argparse.Namespace) -> int:
     if arguments.command == "batch":
         return _main_batch(arguments)
+    if arguments.command == "explain-refusal":
+        return _main_explain(arguments)
     if arguments.command == "report-issue":
         sys.stdout.write(report_issue.current_draft_issue())
         return EXIT_SUCCESS

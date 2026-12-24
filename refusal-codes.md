@@ -1,7 +1,8 @@
 # Refusal codes
 
 The Python tool defines its own refusal codes; the [specification](https://github.com/RiktigRefactor/riktigrefactor.spec) does not list any, except `internal-verification-failed` and the two of locating by pattern, `pattern-not-found` and `pattern-ambiguous`.
-This file is the source of truth for them, and `src/riktigrefactor/protocol.py` defines the shared ones in code.
+This file and `src/riktigrefactor/explanations.py`, which `riktig-py explain-refusal` reads, list them, and a test checks that they agree;
+`src/riktigrefactor/protocol.py` defines the shared ones in code.
 Codes are stable, and messages may change.
 A new code is listed in the release notes.
 Refactorings add their own codes to the table, each prefixed with the refactoring's name in its meaning.
@@ -192,3 +193,20 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `batch-semantic-conflict` | Batch: the action is fine alone, but together with earlier actions of the batch it would change what a name refers to (such as `a→c` and `b→c` in one scope), or after their edits it refuses, its location has been replaced, or it would replace different text. |
 | `binding-cannot-be-followed` | Any refactoring: after the edits, a module or function would be a value that the tool does not follow, as `package` in `package.module.name` when it becomes the result of a call, or a function that is called with a keyword argument when it becomes a variable; so the tool could not check what `name`, or the keyword, refers to. |
 | `internal-verification-failed` | The tool's own check of its result failed. This is a bug in the tool; please report it. |
+
+## Warnings
+
+A result can have these warnings (the refactoring succeeds).
+| Code | Meaning |
+|---|---|
+| `comment-lost` | A comment in code that the edit replaces is dropped, because the new code has no place for it. The behavior is the same, but what the comment explained is gone. |
+| `visible-outside-workspace` | A declaration that is renamed, removed, moved, or given another signature can be used by code outside the workspace, which the tool cannot see or change, so that code may stop working. |
+| `custom-equality-assumed` | Chain Exclusive Ifs with `allowCustomEquality`: the variable is assumed to compare as the builtin types do; an `__eq__` of its own could make the chain behave differently. |
+| `fewer-evaluations` | Extract Variable with `allowFewerEvaluations`: the expression is evaluated once where it was evaluated at each occurrence, so the program can behave differently. |
+| `import-change` | Move to Module and Move Static Member with `allowImportChanges`: an import is added or dropped that can run a module's code at another time. |
+| `evaluation-order-changed` | Reorder Parameters with `allowEvaluationOrderChanges`: the arguments of a call are evaluated in another order, which can change behavior. |
+| `comment-not-moved` | Reorder Parameters: a comment may be about an argument or a parameter that is now in another place. |
+| `dynamic-access` | Rename with an `allow...Access` option: code may use the name by its spelling, so the rename can change what the program does. |
+| `open-class` | A class is used other than by calling it, and `allowOpenClass` accepted that, so the change can alter what the program does. |
+| `string-matches-name` | Rename: a string equals the old name, and strings are not changed; if the program looks the symbol up with it, the lookup fails. |
+| `commit-failed` | `--commit`: the changes are applied, but git did not commit them, for example because a hook rejected the commit. |

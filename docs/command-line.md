@@ -5,7 +5,7 @@ To run it from a clone instead, run `./build-and-test` once, then use `.venv/bin
 Without `-P`, Python looks for modules in the current directory first, so a file of the workspace named like a module of the standard library, such as `types.py`, would run in place of that module.
 `-P` needs Python 3.11 or later; with an earlier one, use the `riktig-py` of the clone.
 
-There is a command for each refactoring, plus `batch`, `skill`, `install`, `report-issue`, and `doctor`; `riktig-py --help` lists them, and each refactoring's page shows an example.
+There is a command for each refactoring, plus `batch`, `explain-refusal`, `skill`, `install`, `report-issue`, and `doctor`; `riktig-py --help` lists them, and each refactoring's page shows an example.
 
 ```shell
 riktig-py rename --workspace . --file src/order.py --at 12:5 --new-name count
@@ -110,6 +110,12 @@ In a file with selection markers, a label before the marker gives one: `# keep: 
 
 `riktig-py skill` prints instructions for AI agents ([SKILL.md](../src/riktigrefactor/SKILL.md)).
 `riktig-py install` prints instructions for an AI agent to install a `riktig-py` skill that runs `riktig-py skill`.
+
+## Explaining a refusal
+
+`riktig-py explain-refusal CODE` prints what a refusal or warning code means and what to do next, and `--json` gives it as JSON (`code`, `meaning`, `nextSteps`, and for some codes `example`).
+An unknown code is a usage error that lists the codes.
+The texts are in `src/riktigrefactor/explanations.py`, which [refusal-codes.md](../refusal-codes.md) matches.
 
 ## Reporting an issue
 

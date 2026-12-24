@@ -16,7 +16,7 @@ Read the specification's `README.md`, `correctness-and-refusal-principles.md`, a
   The command line, batch mode, and `tests/test_cases.py` read this list, so they need no other change.
 - [ ] `protocol.py`: the request class and any option parsing.
 - [ ] `__init__.py`: export the request like the others.
-- [ ] `refusal-codes.md`: every new code.
+- [ ] `explanations.py`: every new refusal or warning code, with its meaning and next steps, and the same row in `refusal-codes.md`.
 
 A request whose location is not `position`, or `start` and `end`, plus `additional_occurrences`, needs a change in `batch.py`.
 
