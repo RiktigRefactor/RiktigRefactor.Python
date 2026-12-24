@@ -39,6 +39,10 @@
   - Move Statement into Branches refuses a branch on its header's line that would get no copy (`if a: return None`), as the specification asks, although it does not change.
 - Extract Variable refuses a new name that the function already uses (`name-already-used`), so it cannot give each branch the same `cost = ...; res["cost"] = cost` that Consolidate Duplicate Conditional Fragments needs; the `lift-pass-cost` kata starts after that step.
   Allowing it where reusing the name provably cannot change what any read of it sees (such as an `UnboundLocalError` or an earlier value) would close the chain.
+- Prerelease versions become `-ci.N` instead of `-main.N` (npm packages, tags, and update checks); switch right after a version bump, because `-ci.9` sorts before `-main.8` of the same version.
+- Make Method Static and Convert to Instance Method refuse a call with a comment next to its receiver (`call-not-convertible`); keep the comment, or drop it with `comment-lost`.
+- Replace Duplicate Function keeps only a function of the same file (`keep` in another file is refused).
+- `visible-outside-workspace` does not follow a star import that makes a private module's name public.
 - Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship a self-contained binary or a zipapp with an embedded interpreter.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
