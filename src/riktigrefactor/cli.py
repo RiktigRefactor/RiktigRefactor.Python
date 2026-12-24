@@ -448,7 +448,7 @@ def _main(arguments: argparse.Namespace) -> int:
         path: original.files[path].text for path in new_texts if path in original.files
     }
     if arguments.commit:
-        reason = git_commit.refusal_before_applying(workspace.root, sorted(new_texts))
+        reason = git_commit.refusal_before_applying(workspace, sorted(new_texts))
         if reason is not None:
             _report_refusal(Refused(result.workspace_root, (reason,)), arguments.json)
             return EXIT_REFUSED

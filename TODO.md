@@ -8,7 +8,6 @@
 
 - Extract Non-capturing Lambda / IIFE changes behavior when the program assigns `cell_contents` of a cell in `__closure__` of a function that the selection creates, and a closure made before the selection uses the same variable: the two no longer share the cell.
   Extract Method refuses `__closure__` (`dynamic-access-possible`), but neither finds a computed spelling of it.
-- Refuse `--commit` when another source or build file of the workspace has uncommitted changes, as [the specification](https://github.com/RiktigRefactor/RiktigRefactor.Spec/blob/main/commit-message-generation.md#committing) requires; now it commits.
 - Fix behavior changes in experimental refactorings; the finding IDs are in the [review of 2026-12-03](https://github.com/RiktigRefactor/RiktigRefactor.Spec/blob/main/reviews/2026-12-03.md).
   - PY-3: Extract Object from Arguments accepts an aliased `ClassVar`, and the result raises `TypeError`.
   - PY-5: Extract Variable looks up `max` before the code that replaces it runs.

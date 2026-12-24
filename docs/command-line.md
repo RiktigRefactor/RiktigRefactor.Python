@@ -31,7 +31,9 @@ The markers are removed from the file when the changes are previewed or applied.
   Names in the subject are qualified by the classes and functions that hold them, such as `Order.total.count`, not by the module.
   The prefix cannot be turned off yet, and batch results have no message yet.
 - `--commit` implies `--apply`, then commits with that message, staging and committing only the files the refactoring edited.
-  Before it changes anything, it refuses with `not-a-git-repository`, or `uncommitted-changes` when a file it would edit has staged or unstaged changes (other files may have any state).
+  Before it changes anything, it refuses with `not-a-git-repository`, or `uncommitted-changes` when a file it would edit has staged or unstaged changes, or is not tracked.
+  It also refuses with `uncommitted-changes` when another file that it reads, such as a Python file or `pyproject.toml`, has uncommitted changes, is not tracked, or is deleted: it checked the change with the files on disk, but the commit has the last committed ones.
+  Files that git ignores, and files that it does not read, such as most text files, may have any state.
   It never amends, pushes, or skips hooks.
   When the commit fails, for example because a hook rejects it, the changes stay applied: the result is a success with the warning `commit-failed`, which holds git's output, and the exit code is 2.
   `batch` refuses `--commit` with `commit-unsupported-for-batch`.

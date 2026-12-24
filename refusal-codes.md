@@ -186,7 +186,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `dunder-all-not-analyzable` | Rename: the module's `__all__` is not a list or tuple of plain string literals changed with `=`, `+=`, `.append`, and `.extend`, so the strings that name the renamed name cannot be found. |
 | `string-names-symbol` | Split Variable: a read to rename is in an f-string `=` field or a template string. Rename: a string or template string that the program can observe as source text names the symbol: an f-string `=` field whose text cannot be copied safely, a template string interpolation, a string annotation, or a string that `typing` takes for a type (`Optional["Order"]`). |
 | `not-a-git-repository` | `--commit`: the workspace is not in a git repository. |
-| `uncommitted-changes` | `--commit`: a file that the refactoring would edit has staged or unstaged changes, so the commit would not hold only the refactoring. |
+| `uncommitted-changes` | `--commit`: a file that the refactoring would edit, or another source or build file of the workspace, has uncommitted changes, is not tracked, or is deleted. |
 | `commit-unsupported-for-batch` | `batch --commit`: batch results cannot be committed yet. |
 | `batch-edits-overlap` | Batch: the action edits text that an earlier action of the batch also edits (two renames of the same name, or one extraction inside another). A rename inside the text that another refactoring replaces is not an overlap. |
 | `batch-semantic-conflict` | Batch: the action is fine alone, but together with earlier actions of the batch it would change what a name refers to (such as `a→c` and `b→c` in one scope), or after their edits it refuses, its location has been replaced, or it would replace different text. |

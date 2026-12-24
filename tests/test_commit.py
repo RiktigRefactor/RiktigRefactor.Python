@@ -161,8 +161,8 @@ def test_the_json_result_has_the_commit_object(repository, capsys):
 
 
 def test_commit_commits_only_the_edited_file_with_the_message(repository):
-    (repository / "other.py").write_bytes(b"other = 2\n")
-    git(repository, "add", "other.py")
+    (repository / "staged.txt").write_text("x", encoding="utf-8")
+    git(repository, "add", "staged.txt")
     (repository / "unrelated.txt").write_text("x", encoding="utf-8")
 
     code = rename_count_to_n(repository, "--commit")
@@ -173,7 +173,9 @@ def test_commit_commits_only_the_edited_file_with_the_message(repository):
         ". r Rename `Order.total.count` -> `Order.total.n`"
     )
     assert "Refactor-Tool: riktig-py" in last_commit_message(repository)
-    assert git(repository, "status", "--porcelain") == "M  other.py\n?? unrelated.txt\n"
+    assert (
+        git(repository, "status", "--porcelain") == "A  staged.txt\n?? unrelated.txt\n"
+    )
 
 
 def test_commit_is_refused_when_an_edited_file_has_uncommitted_changes(
@@ -188,6 +190,92 @@ def test_commit_is_refused_when_an_edited_file_has_uncommitted_changes(
     assert "refused [uncommitted-changes]" in capsys.readouterr().err
     assert (repository / "order.py").read_text(encoding="utf-8") == dirty
     assert git(repository, "log", "--format=%s") == "first\n"
+
+
+def change(repository: Path) -> None:
+    (repository / "other.py").write_bytes(b"other = 2\n")
+
+
+def change_and_stage(repository: Path) -> None:
+    change(repository)
+    git(repository, "add", "other.py")
+
+
+def delete(repository: Path) -> None:
+    (repository / "other.py").unlink()
+
+
+def rename_to_a_text_file(repository: Path) -> None:
+    git(repository, "mv", "other.py", "other.txt")
+
+
+def add_a_source_file(repository: Path) -> None:
+    (repository / "new.py").write_bytes(b"new = 1\n")
+
+
+def add_a_build_file(repository: Path) -> None:
+    (repository / "pyproject.toml").write_bytes(b"[project]\n")
+
+
+def add_a_script_without_a_suffix(repository: Path) -> None:
+    (repository / "report").write_bytes(b"#!/usr/bin/env python3\nimport order\n")
+
+
+def remove_the_doctest_of_a_text_file(repository: Path) -> None:
+    (repository / "usage.txt").write_bytes(b">>> import order\n")
+    git(repository, "add", ".")
+    git(repository, "commit", "-q", "-m", "usage")
+    (repository / "usage.txt").write_bytes(b"Nothing.\n")
+
+
+@pytest.mark.parametrize(
+    "change_another_file",
+    [
+        change,
+        change_and_stage,
+        delete,
+        rename_to_a_text_file,
+        add_a_source_file,
+        add_a_build_file,
+        add_a_script_without_a_suffix,
+        remove_the_doctest_of_a_text_file,
+    ],
+)
+def test_commit_is_refused_when_another_source_or_build_file_is_not_committed(
+    repository, capsys, change_another_file
+):
+    change_another_file(repository)
+    commits = git(repository, "log", "--format=%s")
+
+    code = rename_count_to_n(repository, "--commit")
+
+    assert code == cli.EXIT_REFUSED
+    assert "refused [uncommitted-changes]" in capsys.readouterr().err
+    assert (repository / "order.py").read_text(encoding="utf-8") == ORDER
+    assert git(repository, "log", "--format=%s") == commits
+
+
+def test_files_that_git_ignores_or_the_workspace_does_not_read_do_not_stop_a_commit(
+    repository,
+):
+    (repository / ".gitignore").write_text("generated.py\n", encoding="utf-8")
+    git(repository, "add", ".gitignore")
+    git(repository, "commit", "-q", "-m", "ignore")
+    (repository / "generated.py").write_bytes(b"generated = 1\n")
+    (repository / ".hidden").mkdir()
+    (repository / ".hidden" / "tool.py").write_bytes(b"tool = 1\n")
+
+    assert rename_count_to_n(repository, "--commit") == cli.EXIT_SUCCESS
+
+
+def test_commit_is_refused_when_git_ignores_the_edited_file(repository, capsys):
+    git(repository, "rm", "-q", "--cached", "order.py")
+    (repository / ".gitignore").write_text("order.py\n", encoding="utf-8")
+    git(repository, "add", ".gitignore")
+    git(repository, "commit", "-q", "-m", "ignore")
+
+    assert rename_count_to_n(repository, "--commit") == cli.EXIT_REFUSED
+    assert "refused [uncommitted-changes]" in capsys.readouterr().err
 
 
 def test_commit_is_refused_outside_a_git_repository(tmp_path, capsys):
