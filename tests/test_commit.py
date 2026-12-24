@@ -304,6 +304,23 @@ def test_commit_is_refused_with_batch(repository, capsys):
     assert "refused [commit-unsupported-for-batch]" in capsys.readouterr().err
 
 
+def add_failing_pre_commit_hook(repository: Path, script: str) -> None:
+    hook = repository / ".git" / "hooks" / "pre-commit"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_bytes(f"#!/bin/sh\n{script} >&2\nexit 1\n".encode())
+    hook.chmod(0o755)
+
+
+def test_hook_output_that_is_not_utf_8_is_still_a_failed_commit(repository, capsys):
+    add_failing_pre_commit_hook(repository, r"printf 'caf\351'")
+
+    code = rename_count_to_n(repository, "--commit", "--json")
+
+    result = json.loads(capsys.readouterr().out)
+    assert code == 3
+    assert "caf\ufffd" in result["warnings"][0]["message"]
+
+
 def test_the_trailer_that_git_gets_has_non_ascii_letters_as_utf_8(repository):
     cli.main(
         ["rename", "--workspace", str(repository), "--new-name", "zähler", "--commit"]
@@ -320,10 +337,7 @@ def test_the_trailer_that_git_gets_has_non_ascii_letters_as_utf_8(repository):
 
 
 def test_a_failing_hook_leaves_the_edits_applied_and_warns(repository, capsys):
-    hook = repository / ".git" / "hooks" / "pre-commit"
-    hook.parent.mkdir(exist_ok=True)
-    hook.write_text("#!/bin/sh\necho hook says no >&2\nexit 1\n", encoding="utf-8")
-    hook.chmod(0o755)
+    add_failing_pre_commit_hook(repository, "echo hook says no")
 
     code = rename_count_to_n(repository, "--commit", "--json")
 
