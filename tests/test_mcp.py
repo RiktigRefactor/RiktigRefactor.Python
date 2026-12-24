@@ -476,6 +476,7 @@ def test_batch_applies_several_refactorings(workspace):
 
     assert result["isError"] is False
     assert [one["line"] for one in result["structuredContent"]["results"]] == [1, 2]
+    assert result["structuredContent"]["commit"]["subject"]
     text = (workspace / "main.py").read_bytes()
     assert b"product = length * height" in text
 

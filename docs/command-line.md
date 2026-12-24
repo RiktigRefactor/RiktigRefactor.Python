@@ -152,7 +152,8 @@ Blank lines are skipped, and selection markers are not used.
 - By default the batch is atomic (`--atomic`): if any action is refused or conflicts with another, nothing is applied.
 - `--best-effort` applies the actions that succeed without conflict, and reports the rest.
 - `--apply` and `--json` work as for the other commands.
-- `--commit` is refused, but the JSON result has a commit message.
+- `--commit-message` also prints one commit message for all the edits, or with `--json` puts it in the result as `commit`.
+- `--commit` is refused.
 
 When two actions conflict, the later one in the actions file is usually refused, with the code `batch-edits-overlap` or `batch-semantic-conflict`, and names the lines it conflicts with.
 Renames are checked together, so a swap (`a→b` with `b→a`) or a rotation is accepted, and `a→c` with `b→c` in one scope is refused.
@@ -161,7 +162,7 @@ Because of that order, when two of them conflict only in meaning, the later one 
 
 The JSON result has an overall `status` (`success`, `partial` when `--best-effort` applies only some actions, or `refused` when nothing is applied), the `edits` to apply, relative to the original files, and `results`: one result per action, in order.
 Each result has the action's `line` in the file, its `refactoring`, and the protocol result: its own share of the edits, or its `reasons`, plus `conflictsWith` (the lines of the actions it conflicts with) for a conflict.
-Unless nothing is applied, `commit` is one commit message for all the edits, with a `Refactor:` trailer for each applied action.
+With `--commit-message`, unless nothing is applied, `commit` is one commit message for all the edits, with a `Refactor:` trailer for each applied action.
 In an atomic batch that is refused, the actions that would succeed still show their edits, but the overall `edits` are empty.
 
 The exit code is 0 when every action succeeds, 1 when any action is refused (even when `--best-effort` applied the others), and 2 when a line is not a request, the workspace cannot be loaded, a file cannot be written, or the tool itself fails.

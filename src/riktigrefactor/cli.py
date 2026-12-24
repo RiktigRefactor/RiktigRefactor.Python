@@ -168,6 +168,11 @@ def build_argument_parser() -> argparse.ArgumentParser:
         help="print the batch result as JSON instead of a diff",
     )
     batch_command.add_argument(
+        "--commit-message",
+        action="store_true",
+        help="print the generated commit message (it is in the JSON result as `commit`)",
+    )
+    batch_command.add_argument(
         "--commit",
         action="store_true",
         help="not supported: batch results cannot be committed yet",
@@ -353,6 +358,8 @@ def _main_batch(arguments: argparse.Namespace) -> int:
             best_effort=arguments.best_effort,
             allow_experimental=arguments.experimental,
         )
+        if not arguments.commit_message:
+            result = replace(result, commit=None)
     except RefusalError as error:
         _report_error_with_a_code(error, arguments)
         return EXIT_ERROR
@@ -380,6 +387,8 @@ def _main_batch(arguments: argparse.Namespace) -> int:
         sys.stdout.write(unified_diff(original_texts, new_texts))
         for warning in result.warnings:
             print(f"warning [{warning.code}]: {warning.message}", file=sys.stderr)
+    if not arguments.json and result.commit is not None:
+        print(result.commit.text, end="")
     if result.status == BatchStatus.SUCCESS:
         return EXIT_SUCCESS
     return EXIT_REFUSED
