@@ -17,10 +17,15 @@ from riktigrefactor.semantics import (
     Occurrence,
     OccurrenceRole,
     Symbol,
+    SymbolKind,
     WorkspaceBindings,
 )
 from riktigrefactor.strict_zip import zip_strict
 
+_KINDS_OF_NAMES_IN_AN_UNKNOWN_OBJECT = {
+    SymbolKind.ATTRIBUTE,
+    SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE,
+}
 SymbolCheck = Callable[[Symbol, Symbol], bool]
 """Whether the symbol of the original, then of the moved code, are the same one after the intended mapping."""
 
@@ -97,6 +102,15 @@ class MovedCodeCheck:
             raise moved_code_changed(
                 f"{old.source_name} ({old.role.value}) became {new.source_name} ({new.role.value})."
             )
+        if (
+            old.symbol.kind not in _KINDS_OF_NAMES_IN_AN_UNKNOWN_OBJECT
+            and new.symbol.kind in _KINDS_OF_NAMES_IN_AN_UNKNOWN_OBJECT
+            and new.symbol.name == new.source_name  # so it is not a private name
+            and not new.alternatives
+        ):
+            # A function or package became a parameter, so what it is is not known any more. Its own name is compared
+            # too, so it is the same object, in which the same name is looked up.
+            return
         old_symbols = [old.symbol, *old.alternatives]
         new_symbols = [new.symbol, *new.alternatives]
         if new.symbol.scope and not new.alternatives:
