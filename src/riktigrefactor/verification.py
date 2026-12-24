@@ -264,7 +264,10 @@ def _reparse_and_compile(
     try:
         new_workspace = workspace.with_texts(new_texts)
     except RefusalError as error:
-        if error.code == RefusalCodes.NESTED_TOO_DEEPLY:
+        if error.code in (
+            RefusalCodes.NESTED_TOO_DEEPLY,
+            RefusalCodes.UNSUPPORTED_ENCODING,
+        ):
             raise
         raise _verification_failed(
             f"The edited workspace does not parse: {error.message}"

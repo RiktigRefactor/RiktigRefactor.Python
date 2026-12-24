@@ -17,7 +17,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `file-not-found` | The file is not a Python file of the workspace, or the workspace directory does not exist. |
 | `file-not-parseable` | A file of the workspace does not parse, or parses but does not compile, such as a type parameter without a default after one with a default. |
 | `nested-too-deeply` | A file of the workspace has code that is nested too deeply to analyze, such as an `if` statement with hundreds of `elif` clauses. The command line analyzes much deeper code than a caller of the library, which has the recursion limit of its own thread. |
-| `unsupported-encoding` | A file of the workspace is not UTF-8. |
+| `unsupported-encoding` | A file of the workspace is not UTF-8, or a comment that names another encoding would become one of the first two lines, where Python takes it for a declaration. |
 | `ambiguous-module-name` | Two files of the workspace have the same module name, such as `a.py` and `src/a.py`; or some files use the directory `src` as a package (`import src.a`) and others as an import root (`import a`). |
 | `unsupported-scoping` | The scope analysis cannot model a construct, or disagrees with CPython's symbol table. Extract Method: the selection uses a type parameter of the generic function or class around it, which the new function at module level could not see. |
 | `not-implemented` | The refactoring is not implemented yet. |

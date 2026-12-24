@@ -238,19 +238,31 @@ def module_name_for_path(
     return ".".join(module_parts), is_package_initializer
 
 
-def _decode_source(path: str, data: bytes) -> tuple[str, bool]:
+def _is_not_utf_8(path: str) -> RefusalError:
+    return RefusalError(
+        RefusalCodes.UNSUPPORTED_ENCODING, f"{path} is not valid UTF-8 source."
+    )
+
+
+def _check_declared_encoding(path: str, data: bytes) -> None:
+    """A comment on one of the first two lines can declare an encoding, also one that an edit moved there."""
     try:
         encoding, _ = tokenize.detect_encoding(io.BytesIO(data).readline)
-        text = data.decode("utf-8")
-    except (SyntaxError, UnicodeDecodeError) as error:
-        raise RefusalError(
-            RefusalCodes.UNSUPPORTED_ENCODING, f"{path} is not valid UTF-8 source."
-        ) from error
+    except SyntaxError as error:
+        raise _is_not_utf_8(path) from error
     if encoding not in ("utf-8", "utf-8-sig"):
         raise RefusalError(
             RefusalCodes.UNSUPPORTED_ENCODING,
-            f"{path} declares the encoding {encoding}.",
+            f"{path} declares the encoding {encoding}, or would after the edits.",
         )
+
+
+def _decode_source(path: str, data: bytes) -> tuple[str, bool]:
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise _is_not_utf_8(path) from error
+    _check_declared_encoding(path, data)
     has_byte_order_mark = text.startswith(_UTF8_BYTE_ORDER_MARK)
     if has_byte_order_mark:
         text = text[1:]
@@ -396,6 +408,7 @@ class Workspace:
         """A workspace where the given files (relative paths) have new text; other files are shared, not re-parsed."""
         files = dict(self.files)
         for path, text in texts.items():
+            _check_declared_encoding(path, text.encode("utf-8", "surrogatepass"))
             old = self.files.get(path)
             files[path] = SourceFile(
                 path, text, old.has_byte_order_mark if old else False
