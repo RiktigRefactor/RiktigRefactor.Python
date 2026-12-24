@@ -93,7 +93,7 @@ jobs:
           grep -Fx "VERSION = \"$version\"" src/riktigrefactor/version.py
           echo "DIST_TAG=$dist_tag" >> "$GITHUB_ENV"
       # Trusted publishing needs npm 11.5.1 or later.
-      - run: npm install --global npm@11
+      - run: npm install --global npm@12
       - run: npm publish --tag "$DIST_TAG"
 
   github-release:
