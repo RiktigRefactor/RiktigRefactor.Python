@@ -304,6 +304,21 @@ def test_commit_is_refused_with_batch(repository, capsys):
     assert "refused [commit-unsupported-for-batch]" in capsys.readouterr().err
 
 
+def test_the_trailer_that_git_gets_has_non_ascii_letters_as_utf_8(repository):
+    cli.main(
+        ["rename", "--workspace", str(repository), "--new-name", "zähler", "--commit"]
+    )
+
+    committed = subprocess.run(
+        ["git", "log", "-1", "--format=%B"],  # noqa: S607
+        cwd=repository,
+        capture_output=True,
+        check=True,
+    ).stdout
+    trailer = 'Refactor: rename python order.py:3:9 {"newName":"zähler"}'
+    assert trailer.encode("utf-8") in committed.splitlines()
+
+
 def test_a_failing_hook_leaves_the_edits_applied_and_warns(repository, capsys):
     hook = repository / ".git" / "hooks" / "pre-commit"
     hook.parent.mkdir(exist_ok=True)

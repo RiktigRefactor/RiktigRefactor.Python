@@ -174,7 +174,9 @@ def _trailer_line(refactoring: str, request: Any) -> str:
     options.pop(EXPERIMENTAL_OPTION, None)  # it says nothing about the change
     details = ""
     if options:
-        details = " " + json.dumps(options, sort_keys=True, separators=(",", ":"))
+        details = " " + json.dumps(
+            options, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        )
     return f"Refactor: {refactoring} python {where}{details}"
 
 
