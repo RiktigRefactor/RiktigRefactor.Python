@@ -1,0 +1,8 @@
+{
+  "refuse": "dynamic-scope-access",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.2.8.1 User-defined functions",
+    "Python §4.2.2 Resolution of names"
+  ]
+}
