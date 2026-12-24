@@ -72,13 +72,17 @@ def find_access_by_spelling(
     symbols: Iterable[Symbol],
     *,
     follows_star_imports: bool = False,
+    also_when_only_seen: bool = False,
 ) -> Iterator[tuple[DynamicAccess, str, Location | None]]:
     """What find_dynamic_access yields, and each text that names one of the module globals, such as the path that
     `mock.patch("lib.describe")` gets.
     """
     symbols = list(symbols)
     yield from find_dynamic_access(
-        context, symbols, follows_star_imports=follows_star_imports
+        context,
+        symbols,
+        follows_star_imports=follows_star_imports,
+        also_when_only_seen=also_when_only_seen,
     )
     for found in find_strings_naming_globals(context, symbols):
         yield DynamicAccess.MATCHING_STRINGS, found.description, found.location

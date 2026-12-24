@@ -134,7 +134,7 @@ Files under other hidden directories, hidden files, and files under directories 
   A string whose value is built at run time from parts that do not name it is not seen.
   Under `from __future__ import annotations` the annotations are code and are renamed, but `__annotations__` then holds the new spelling, and the names in `__type_params__`, `inspect.signature`, and `inspect.getmembers` change with the rename; the tool does not check for programs that read them.
 - Reflection that can reach the names of any module is refused for module-level names: `f_globals`, `__globals__`, `f_locals` and what else [reads the variables of a frame](rename.md#frames), also spelled in a string, as in `getattr(function, '__globals__')`, `builtins.globals` and the like, and `import __main__`.
-  A namespace counts where code takes values from it: not where only names are listed (`sorted(globals())`), or where the code spells another name (`globals()["OTHER"]`).
+  A namespace counts where code takes values from it: not where only names are listed (`sorted(globals())`), unless code also computes the name of a member of the module, or where the code spells another name (`globals()["OTHER"]`).
 - `eval`, `exec`, and `compile` count for a module-level name in the files that see the name or its module, and everywhere when a string of the workspace has the name as a word, or a file uses it without binding it.
   When the code is one string literal, only its words count, unless it finds names itself, as with `getattr` or `globals()`.
 - The namespace of a module of the standard library, such as `vars(operator)`, does not count, and neither does `vars(x)` for an object that is not known to be a module.

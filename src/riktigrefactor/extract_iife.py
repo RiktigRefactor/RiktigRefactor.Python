@@ -2751,7 +2751,7 @@ class Extraction:
                     f"{symbol.name} while the statements run.",
                 )
         for _, description, location in find_access_by_spelling(
-            context, module_globals
+            context, module_globals, also_when_only_seen=True
         ):
             if location is not None and self.runs_only_after_the_selection(location):
                 continue

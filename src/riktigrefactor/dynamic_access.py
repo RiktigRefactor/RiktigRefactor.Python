@@ -7,7 +7,8 @@ import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
-from riktigrefactor.frames_of_python import reads_of_variables
+from riktigrefactor import newer_syntax
+from riktigrefactor.frames_of_python import reads_of_variables, uses_of_frames
 from riktigrefactor.module_attributes import reading_it_lets_the_module_escape
 from riktigrefactor.name_locations import words_in_text
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
@@ -101,6 +102,7 @@ def find_dynamic_access(
     new_name: str | None = None,
     *,
     follows_star_imports: bool = False,
+    also_when_only_seen: bool = False,
 ) -> Iterator[tuple[DynamicAccess, str, Location | None]]:
     """Yields the kind, a description, and the location of each code that may use one of the symbols by its spelling.
 
@@ -108,8 +110,10 @@ def find_dynamic_access(
     find something else. Without it, the names that other modules import the symbols by count too.
     `follows_star_imports` is for a caller that finds every use of the symbols through the binding model, and keeps their
     names: then a star import of a module of the workspace hides none of them.
+    `also_when_only_seen` is for a caller that takes the globals away for a while, which any code that lists a namespace,
+    runs other code, or gets a frame can see without spelling their names.
     """
-    symbols = list(symbols)
+    symbols = [_as_a_global(symbol) for symbol in symbols]
     if new_name is None:
         symbols += _other_globals_that_may_be(context, symbols)
     global_symbols = [symbol for symbol in symbols if symbol.is_module_global]
@@ -136,15 +140,20 @@ def find_dynamic_access(
                     file.location_of_offsets(use.start_offset, use.end_offset),
                 )
     for builtin_name, occurrence in _dynamic_builtin_reads(context):
-        if _dynamic_builtin_may_use(
+        runs_code = builtin_name in _SCOPE_BASED_DYNAMIC_BUILTINS
+        if (
+            also_when_only_seen and runs_code and global_symbols
+        ) or _dynamic_builtin_may_use(
             context, builtin_name, occurrence, symbols, new_name
         ):
             file = context.file(occurrence.file)
-            is_listing = builtin_name not in _SCOPE_BASED_DYNAMIC_BUILTINS and len(
-                global_symbols
-            ) == len(symbols)
-            if is_listing and _uses_no_member_named(
-                context, file, _call_of(context, file, occurrence.node), spellings
+            is_listing = not runs_code and len(global_symbols) == len(symbols)
+            if (
+                not also_when_only_seen
+                and is_listing
+                and _uses_no_member_named(
+                    context, file, _call_of(context, file, occurrence.node), spellings
+                )
             ):
                 continue
             access = access_of_builtin(context, builtin_name, occurrence)
@@ -156,9 +165,9 @@ def find_dynamic_access(
                 ),
             )
     for file, node, attribute in _frame_introspections(context, bool(global_symbols)):
-        if attribute in _FRAME_ATTRIBUTES_REACHING_GLOBALS and _uses_no_member_named(
-            context, file, node, spellings
-        ):
+        if (
+            not also_when_only_seen and attribute in _FRAME_ATTRIBUTES_REACHING_GLOBALS
+        ) and _uses_no_member_named(context, file, node, spellings):
             continue
         if attribute in _FRAME_ATTRIBUTES_REACHING_GLOBALS:
             access = DynamicAccess.GLOBALS
@@ -170,7 +179,8 @@ def find_dynamic_access(
             file.location_of_node(node),
         )
     if any(symbol.kind is not SymbolKind.ATTRIBUTE for symbol in symbols):
-        for file, node, written in reads_of_variables(context):
+        find_frames = uses_of_frames if also_when_only_seen else reads_of_variables
+        for file, node, written in find_frames(context):
             description = f"{written} in {file.path}, which can read the variables of a frame or of a closure,"
             yield DynamicAccess.FRAMES, description, file.location_of_node(node)
     if global_symbols:
@@ -179,6 +189,7 @@ def find_dynamic_access(
             global_symbols,
             {symbol.module for symbol in symbols if not symbol.scope},
             new_name,
+            also_when_only_seen=also_when_only_seen,
         )
         for description, location in _find_replacements_of_module(
             context, global_modules
@@ -189,7 +200,8 @@ def find_dynamic_access(
         )
         for occurrence in sys_modules_reads(context):
             file = context.file(occurrence.file)
-            if not is_reachable_by_name and _only_looks_modules_up(
+            is_only_a_lookup = not also_when_only_seen and not is_reachable_by_name
+            if is_only_a_lookup and _only_looks_modules_up(
                 context, file, occurrence.node
             ):
                 continue
@@ -251,6 +263,13 @@ _ROLES_THAT_GET_A_FUNCTION = {
 }
 
 
+def _as_a_global(symbol: Symbol) -> Symbol:
+    """A name that a star import gives a module is in its namespace as a global is, so `globals()` there has it."""
+    if symbol.kind is SymbolKind.UNRESOLVED_NAME:
+        return Symbol(SymbolKind.BINDING, symbol.module, (), symbol.name)
+    return symbol
+
+
 def _other_globals_that_may_be(
     context: AnalyzedWorkspace, symbols: list[Symbol]
 ) -> list[Symbol]:
@@ -265,6 +284,23 @@ def _other_globals_that_may_be(
             for other in globals_given_by_star_imports(context.bindings, symbol):
                 found[other] = None
     return list(found)
+
+
+def _reads_of_computed_members(
+    context: AnalyzedWorkspace, modules: set[str]
+) -> Iterator[tuple[SourceFile, ast.Call]]:
+    """`getattr(lib, name)` on one of the modules, with a name that the code does not spell there."""
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id in _GETATTR_FAMILY
+                and len(node.args) > 1
+                and not isinstance(node.args[1], ast.Constant)
+                and _may_be_one_of_the_modules(context, file, node.args[0], modules)
+            ):
+                yield file, node
 
 
 def _call_of(context: AnalyzedWorkspace, file: SourceFile, node: ast.AST) -> ast.AST:
@@ -1019,7 +1055,7 @@ def _dynamic_builtin_may_use(
 
 _WORDS_OF_CODE_THAT_FINDS_NAMES = {
     "__builtins__", "__dict__", "__getattribute__", "__globals__", "__import__", "attrgetter", "builtins", "compile", "dir",
-    "eval", "exec", "f_globals", "f_locals", "getattr", "getmembers", "globals", "importlib", "inspect", "locals", "pkgutil",
+    "eval", "exec", "f_globals", "import", "f_locals", "getattr", "getmembers", "globals", "importlib", "inspect", "locals", "pkgutil",
     "runpy", "setattr", "delattr", "sys", "vars",
 }  # fmt: skip
 
@@ -1112,6 +1148,8 @@ def _names_that_strings_may_spell(context: AnalyzedWorkspace) -> set[str]:
     for file in context.workspace.files.values():
         about_dunder_all = {id(node) for node in _strings_about_dunder_all(file)}
         for node in ast.walk(file.tree):
+            if isinstance(node, newer_syntax.MatchClass):
+                names.update(node.kwd_attrs)
             if (
                 isinstance(node, ast.Constant)
                 and isinstance(node.value, (str, bytes))
@@ -1155,8 +1193,19 @@ def _find_name_strings_given_to_the_runtime(
     global_symbols: list[Symbol],
     modules: set[str],
     new_name: str | None = None,
+    *,
+    also_when_only_seen: bool = False,
 ) -> Iterator[tuple[DynamicAccess, str, Location | None]]:
     """`modules` are those that have one of the names, also from a star import."""
+    computed_reads = list(_reads_of_computed_members(context, modules))
+    if new_name is None:
+        for file, node in computed_reads:
+            yield (
+                DynamicAccess.GETATTR,
+                f"{file.text_of(node)} in {file.path}, which computes the name of a member,",
+                file.location_of_node(node),
+            )
+    a_listing_counts = also_when_only_seen or bool(computed_reads)
     names = {symbol.name for symbol in global_symbols}
     if new_name is not None:
         names.add(new_name)
@@ -1186,7 +1235,10 @@ def _find_name_strings_given_to_the_runtime(
                 isinstance(node, ast.Attribute)
                 and node.attr == "__dict__"
                 and _may_be_one_of_the_modules(context, file, node.value, modules)
-                and not _uses_no_member_named(context, file, node, names)
+                and (
+                    a_listing_counts
+                    or not _uses_no_member_named(context, file, node, names)
+                )
             ):
                 yield (
                     DynamicAccess.NAMESPACE_DICT,
@@ -1209,7 +1261,10 @@ def _find_name_strings_given_to_the_runtime(
                 and node.func.id in ("vars", "dir")
                 and len(node.args) == 1
                 and _may_be_one_of_the_modules(context, file, node.args[0], modules)
-                and not _uses_no_member_named(context, file, node, names)
+                and (
+                    a_listing_counts
+                    or not _uses_no_member_named(context, file, node, names)
+                )
             ):
                 yield (
                     DynamicAccess.NAMESPACE_DICT,
@@ -1322,6 +1377,11 @@ def find_uses_of_the_spelling_outside_the_binding_model(
             yield f"an attribute .{name} in {file.path}", location
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
+            if isinstance(node, newer_syntax.MatchClass) and name in node.kwd_attrs:
+                yield (
+                    f"the class pattern in {file.path} that reads .{name}",
+                    file.location_of_node(node),
+                )
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 if node.value == name or spells_in_a_format_field(node.value, {name}):
                     yield (
