@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
 import sys
@@ -410,7 +411,8 @@ def _with_a_deep_stack(run: Callable[[], int]) -> int:
 def _main_reporting_failures(arguments: argparse.Namespace) -> int:
     """Exit code 1 means refused, so a failure of the tool itself must not end with it, as an uncaught exception does."""
     try:
-        return _main(arguments)
+        exit_code = _main(arguments)
+        sys.stdout.flush()
     except RecursionError:
         print(
             "error: the code is nested too deeply for riktig-py to analyze.",
@@ -418,12 +420,33 @@ def _main_reporting_failures(arguments: argparse.Namespace) -> int:
         )
         return EXIT_ERROR
     except Exception as error:
+        if _is_from_a_closed_pipe(error):
+            _discard_further_output()
+            return EXIT_ERROR
         print(
             f"error: riktig-py failed unexpectedly: {type(error).__name__}: {error}",
             file=sys.stderr,
         )
         print(report_issue.crash_line(VERSION), file=sys.stderr)
         return EXIT_ERROR
+    return exit_code
+
+
+def _is_from_a_closed_pipe(error: Exception) -> bool:
+    """Windows reports EINVAL for a write to a closed pipe, and no file, as an error about a file would have."""
+    return isinstance(error, BrokenPipeError) or (
+        sys.platform == "win32"
+        and isinstance(error, OSError)
+        and error.errno == errno.EINVAL
+        and error.filename is None
+    )
+
+
+def _discard_further_output() -> None:
+    """The reader, such as `head`, closed the pipe; without this, Python reports the same error again as it exits."""
+    null = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(null, sys.stdout.fileno())
+    os.close(null)
 
 
 def _main_explain(arguments: argparse.Namespace) -> int:

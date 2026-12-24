@@ -149,6 +149,20 @@ def test_extract_iife_previews_and_applies(tmp_path, capsys):
     )
 
 
+def test_a_reader_that_closes_the_pipe_early_is_not_a_failure_of_the_tool(project):
+    process = subprocess.Popen(
+        [sys.executable, "-m", "riktigrefactor", "skill"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env={**os.environ, "PYTHONPATH": str(REPOSITORY / "src")},
+    )
+    process.stdout.close()
+    errors = process.stderr.read()
+    process.stderr.close()
+
+    assert (process.wait(), errors) == (cli.EXIT_ERROR, b"")
+
+
 def test_unknown_file_is_an_error_with_exit_code_2(project, capsys):
     code = cli.main(
         [
