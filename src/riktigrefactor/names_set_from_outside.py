@@ -14,6 +14,7 @@ from collections.abc import Iterator
 
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
+    code_in_a_string_may_spell,
     import_of_the_namespace_of,
     sys_modules_reads,
 )
@@ -59,7 +60,22 @@ def may_be_a_builtin(context: AnalyzedWorkspace, name: str) -> bool:
 
 
 def code_may_set_builtin(context: AnalyzedWorkspace, name: str) -> bool:
-    """Code of the workspace may add, replace, or delete the builtin of this name."""
+    """Code of the workspace may add, replace, or delete the builtin of this name.
+
+    A name that Python does not have must be spelled by the code that adds it: as `builtins.name`, or in a string.
+    """
+    if (
+        not hasattr(builtins, name)
+        and name not in _BUILTINS_THAT_SITE_ADDS | _BUILTINS_THAT_GETTEXT_INSTALLS
+        and not code_in_a_string_may_spell(context, name)
+    ):
+        return any(
+            isinstance(parent, ast.Attribute)
+            and parent.attr == name
+            and not isinstance(parent.ctx, ast.Load)
+            for file, node in _uses_of_the_builtins_module(context)
+            for parent in (context.parents.of(file, node),)
+        )
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
             if isinstance(node, ast.Constant) and node.value in (

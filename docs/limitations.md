@@ -134,6 +134,9 @@ Files under other hidden directories, hidden files, and files under directories 
 - Reflection that can reach the names of any module is refused for module-level names: `f_globals`, `__globals__`, `f_locals` and what else [reads the variables of a frame](rename.md#frames), also spelled in a string, as in `getattr(function, '__globals__')`, `builtins.globals` and the like, and `import __main__`.
   A namespace counts where code takes values from it: not where only names are listed (`sorted(globals())`), or where the code spells another name (`globals()["OTHER"]`).
 - `eval`, `exec`, and `compile` count for a module-level name in the files that see the name or its module, and everywhere when a string of the workspace has the name as a word, or a file uses it without binding it.
+  When the code is one string literal, only its words count, unless it finds names itself, as with `getattr` or `globals()`.
+- The namespace of a module of the standard library, such as `vars(operator)`, does not count, and neither does `vars(x)` for an object that is not known to be a module.
+- A name that Python does not have is taken for a builtin only where code adds it by spelling it, as `builtins.trace = ...` or in a string.
   Code that they get from outside the Python files, or that the program puts together from parts of the name, is a limitation.
   `locals()`, `vars()`, and `dir()` without arguments count as `locals()`, including inside comprehensions (which share the function's variables) and in nested functions that read the variable.
   The [dynamic access options](rename.md#dynamic-access-options) give up behavior preservation for the code they cover.

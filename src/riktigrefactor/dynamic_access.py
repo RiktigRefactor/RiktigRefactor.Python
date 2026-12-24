@@ -22,6 +22,7 @@ from riktigrefactor.semantics import (
     attribute_names_spelled_by,
     is_dunder_name,
 )
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.star_imports import (
     globals_given_by_star_imports,
     is_of_one_module_of_the_workspace,
@@ -135,7 +136,9 @@ def find_dynamic_access(
                     file.location_of_offsets(use.start_offset, use.end_offset),
                 )
     for builtin_name, occurrence in _dynamic_builtin_reads(context):
-        if _dynamic_builtin_may_use(context, builtin_name, occurrence, symbols):
+        if _dynamic_builtin_may_use(
+            context, builtin_name, occurrence, symbols, new_name
+        ):
             file = context.file(occurrence.file)
             is_listing = builtin_name not in _SCOPE_BASED_DYNAMIC_BUILTINS and len(
                 global_symbols
@@ -826,7 +829,7 @@ def access_of_builtin(
 
 
 def _dynamic_builtin_reads(context: AnalyzedWorkspace) -> list[tuple[str, Occurrence]]:
-    """Every read of eval, exec, compile, globals, locals, vars, or dir (`dir()` without arguments only), however spelled.
+    """Every read of eval, exec, compile, globals, locals, vars, or dir (`vars()` and `dir()` without arguments only), however spelled.
 
     That includes `builtins.eval`, `from builtins import eval`, and an alias: `g = globals`.
     """
@@ -855,7 +858,7 @@ def _dynamic_builtin_reads(context: AnalyzedWorkspace) -> list[tuple[str, Occurr
             context, occurrence
         ):
             continue
-        if name == "dir":
+        if name in ("dir", "vars"):
             file = context.file(occurrence.file)
             node = occurrence.node
             parent = context.parents.of(file, node)
@@ -975,9 +978,16 @@ def _dynamic_builtin_may_use(
     builtin_name: str,
     call_site: Occurrence,
     symbols: list[Symbol],
+    new_name: str | None = None,
 ) -> bool:
     call_scope_path = call_site.scope.path
     file = context.file(call_site.file)
+    if builtin_name in _SCOPE_BASED_DYNAMIC_BUILTINS:
+        words = _words_of_the_literal_code(context, file, call_site.node)
+        if words is not None and _WORDS_OF_CODE_THAT_FINDS_NAMES.isdisjoint(words):
+            names = {symbol.name for symbol in symbols} | {new_name}
+            if names.isdisjoint(words):
+                return False
     if builtin_name not in ("compile", "globals") and not is_called_directly(
         context, call_site
     ):
@@ -1002,6 +1012,26 @@ def _dynamic_builtin_may_use(
             if _locals_of_scope_include(context, call_site, symbol):
                 return True
     return False
+
+
+_WORDS_OF_CODE_THAT_FINDS_NAMES = {
+    "__builtins__", "__dict__", "__getattribute__", "__globals__", "__import__", "attrgetter", "builtins", "compile", "dir",
+    "eval", "exec", "f_globals", "f_locals", "getattr", "getmembers", "globals", "importlib", "inspect", "locals", "pkgutil",
+    "runpy", "setattr", "delattr", "sys", "vars",
+}  # fmt: skip
+
+
+def _words_of_the_literal_code(
+    context: AnalyzedWorkspace, file: SourceFile, function: ast.AST
+) -> frozenset[str] | None:
+    """The words of the code that `exec("...")` gets when it is one string literal."""
+    call = context.parents.of(file, function)
+    if not (isinstance(call, ast.Call) and call.func is function and call.args):
+        return None
+    code = call.args[0]
+    if not (isinstance(code, ast.Constant) and isinstance(code.value, str)):
+        return None
+    return words_in_text(code.value)
 
 
 def code_that_is_run_may_use(context: AnalyzedWorkspace, symbol: Symbol) -> bool:
@@ -1232,13 +1262,34 @@ def _is_workspace_class_name(context: AnalyzedWorkspace, module, node: ast.AST) 
     return False
 
 
+_STANDARD_MODULES_THAT_GIVE_OTHERS = {
+    "__main__", "builtins", "gc", "importlib", "inspect", "pkgutil", "pydoc", "runpy", "sys", "unittest",
+}  # fmt: skip
+
+
+def _is_a_module_that_gives_no_other(module: str) -> bool:
+    """A module of the standard library, such as `operator`, whose members lead to no global of the workspace."""
+    top = module.partition(".")[0]
+    return (
+        top in STANDARD_LIBRARY_MODULES
+        and top not in _STANDARD_MODULES_THAT_GIVE_OTHERS
+    )
+
+
 def _is_module_name(context: AnalyzedWorkspace, module, node: ast.AST) -> bool:
     if not isinstance(node, ast.Name):
         return False
     for occurrence in module.occurrences_of_node(node):
         origins = context.bindings.possible_origins_of(occurrence.symbol)
         if any(
-            o.kind in (SymbolKind.MODULE, SymbolKind.EXTERNAL) and o.name == ""
+            o.name == ""
+            and (
+                o.kind is SymbolKind.MODULE
+                or (
+                    o.kind is SymbolKind.EXTERNAL
+                    and not _is_a_module_that_gives_no_other(o.module)
+                )
+            )
             for o in origins
         ):
             return True
