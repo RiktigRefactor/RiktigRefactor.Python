@@ -6,6 +6,13 @@
 
 ## Remaining work
 
+- Extract Non-capturing Lambda / IIFE changes behavior when the program assigns `cell_contents` of a cell in `__closure__` of a function that the selection creates, and a closure made before the selection uses the same variable: the two no longer share the cell.
+  Extract Method refuses `__closure__` (`dynamic-access-possible`), but neither finds a computed spelling of it.
+- Refuse `--commit` when another source or build file of the workspace has uncommitted changes, as [the specification](https://github.com/RiktigRefactor/RiktigRefactor.Spec/blob/main/commit-message-generation.md#committing) requires; now it commits.
+- Fix behavior changes in experimental refactorings; the finding IDs are in the [review of 2026-12-03](https://github.com/RiktigRefactor/RiktigRefactor.Spec/blob/main/reviews/2026-12-03.md).
+  - PY-3: Extract Object from Arguments accepts an aliased `ClassVar`, and the result raises `TypeError`.
+  - PY-5: Extract Variable looks up `max` before the code that replaces it runs.
+  - PY-7 (minor): Introduce Guard Clause copies a `return`, which changes the identity of a lambda's code object.
 - Performance benchmark (`perf/`): add the 100k project.
   Rename refuses a module-level name that many files use in every project of 15,000 lines or more that was tried, with up to 40 candidate names each (prompt_toolkit, pip, sqlfluff, LibCST, rich, black, jedi, scrapy, werkzeug, urllib3, click, starlette, isort and others).
   The reasons: `dynamic-access-possible` for `from m import *`, `inspect.getmembers`, `exec` and `getattr` anywhere in the workspace, even when only a test uses it; `binding-would-change` for a class body that looks the name up when the metaclass is not known, and for the builtin check; `runtime-protocol-name` for pytest.
@@ -45,8 +52,6 @@
 - Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship a self-contained binary or a zipapp with an embedded interpreter.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
 - Locating by pattern for the locations in `additionalOccurrences` (in a batch) and `--also` (on the command line), which still need positions.
-- Extract Non-capturing Lambda / IIFE changes behavior when the program assigns `cell_contents` of a cell in `__closure__` of a function that the selection creates, and a closure made before the selection uses the same variable: the two no longer share the cell.
-  Extract Method refuses `__closure__` (`dynamic-access-possible`), but neither finds a computed spelling of it.
 - Replace Parameter with Value changes behavior when a class body calls the function and `__prepare__` of the metaclass answers its name: the call loses an argument that the other function needs.
   Reorder Parameters refuses this with `lookup_in_a_class_that_may_not_be_plain`; `_all_calls_of_function_if_known` in `rename.py`, which both use, could do so itself.
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
