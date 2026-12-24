@@ -26,7 +26,7 @@ from riktigrefactor.protocol import (
     Result,
     SplitVariableRequest,
     Success,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import (
     AtCursor,
@@ -67,7 +67,7 @@ _INTERPOLATION_NODES = tuple(
 )
 
 
-@returning_refusals
+@experimental_refactoring
 def split_variable(request: SplitVariableRequest, workspace: Workspace) -> Result:
     check_selection_pattern(request, workspace)
     code = SplitVariableCodes.NOT_A_SIMPLE_ASSIGNMENT

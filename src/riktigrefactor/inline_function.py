@@ -31,8 +31,8 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
+    experimental_refactoring,
     inline_function_options_from,
-    returning_refusals,
 )
 from riktigrefactor.refactoring_descriptor import (
     AtCursor,
@@ -185,7 +185,7 @@ class _CallPlan:
     replacement: str
 
 
-@returning_refusals
+@experimental_refactoring
 def inline_function(request: InlineFunctionRequest, workspace: Workspace) -> Result:
     check_selection_pattern(request, workspace)
     file = workspace.file(request.file)

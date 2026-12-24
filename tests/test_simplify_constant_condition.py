@@ -13,7 +13,10 @@ from riktigrefactor.workspace import Workspace
 def simplified(text: str, line: int = 1, column: int = 1) -> str:
     workspace = Workspace.from_texts(".", {"main.py": text})
     result = simplify_constant_condition(
-        SimplifyConstantConditionRequest("main.py", Position(line, column)), workspace
+        SimplifyConstantConditionRequest(
+            "main.py", Position(line, column), experimental=True
+        ),
+        workspace,
     )
     if isinstance(result, Refused):
         return result.reasons[0].code
@@ -23,11 +26,17 @@ def simplified(text: str, line: int = 1, column: int = 1) -> str:
 def test_the_pattern_names_the_if_keyword():
     workspace = Workspace.from_texts(".", {"main.py": "if 1 == 1:\n    print(1)\n"})
     matching = SimplifyConstantConditionRequest(
-        "main.py", Position(1, 1), selection_pattern=r"(if) 1 == 1"
+        "main.py",
+        Position(1, 1),
+        selection_pattern=r"(if) 1 == 1",
+        experimental=True,
     )
     assert isinstance(simplify_constant_condition(matching, workspace), Success)
     other = SimplifyConstantConditionRequest(
-        "main.py", Position(1, 1), selection_pattern="while"
+        "main.py",
+        Position(1, 1),
+        selection_pattern="while",
+        experimental=True,
     )
     assert (
         simplify_constant_condition(other, workspace).reasons[0].code

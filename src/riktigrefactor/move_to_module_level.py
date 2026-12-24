@@ -22,7 +22,7 @@ from riktigrefactor.protocol import (
     RefusalError,
     Result,
     Success,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -63,7 +63,7 @@ def _refuse(code: str, message: str, location: Location | None = None) -> Refusa
     return RefusalError(code, message, location)
 
 
-@returning_refusals
+@experimental_refactoring
 def move_to_module_level(
     request: MoveToModuleLevelRequest, workspace: Workspace
 ) -> Result:

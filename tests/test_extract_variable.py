@@ -45,6 +45,7 @@ def test_an_additional_occurrence_in_another_file_is_refused():
         additional_occurrences=(
             Location("other.py", Position(2, 12), Position(2, 13)),
         ),
+        experimental=True,
     )
     result = extract_variable(request, Workspace.from_texts("root", texts))
     assert result.reasons[0].code == "occurrence-not-supported"

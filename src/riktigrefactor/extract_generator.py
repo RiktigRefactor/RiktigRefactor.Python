@@ -12,7 +12,7 @@ from riktigrefactor.extract_iife import Extraction
 from riktigrefactor.protocol import (
     ExtractGeneratorRequest,
     Result,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -135,7 +135,7 @@ def _yields(statements: list[ast.stmt]) -> bool:
     )
 
 
-@returning_refusals
+@experimental_refactoring
 def extract_generator(request: ExtractGeneratorRequest, workspace: Workspace) -> Result:
     check_selection_pattern(request, workspace)
     extraction = _GeneratorExtraction(request, workspace)

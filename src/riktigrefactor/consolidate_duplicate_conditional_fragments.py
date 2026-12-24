@@ -29,7 +29,7 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.reindentation import LayoutError, indentation_of, reindented_lines
@@ -52,7 +52,7 @@ class ConsolidateDuplicateConditionalFragmentsCodes:
     DUPLICATES_DIFFER_IN_TEXT = "duplicates-differ-in-text"
 
 
-@returning_refusals
+@experimental_refactoring
 def consolidate_duplicate_conditional_fragments(
     request: ConsolidateDuplicateConditionalFragmentsRequest, workspace: Workspace
 ) -> Result:

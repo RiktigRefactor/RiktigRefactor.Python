@@ -1,4 +1,4 @@
-"""The command line and batch mode run an experimental refactoring only when the caller accepts that."""
+"""Every interface runs an experimental refactoring only when the caller opts in."""
 
 import json
 
@@ -6,8 +6,9 @@ import pytest
 
 from riktigrefactor import cli
 from riktigrefactor.batch import parse_actions, run_batch
+from riktigrefactor.protocol import Location, Position
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
-from riktigrefactor.refactorings import REFACTORINGS
+from riktigrefactor.refactorings import REFACTORINGS, REFACTORINGS_BY_NAME
 from riktigrefactor.workspace import Workspace
 
 PROGRAM = "def f(a, b):\n    return a * b + 1\n"
@@ -47,6 +48,52 @@ def test_only_the_four_hardened_refactorings_are_not_experimental():
         if not refactoring.is_experimental
     }
     assert stable == {"rename", "extract-iife", "move-static-member", "extract-method"}
+
+
+@pytest.mark.parametrize("refactoring", REFACTORINGS, ids=lambda r: r.name)
+def test_the_library_refuses_an_experimental_refactoring_without_the_option(
+    refactoring,
+):
+    start = Position(9, 9)  # not in the file, which only an accepted request finds out
+    names = ("newName", "receiver", "target", "typeName", "keepName")
+    options = {**dict.fromkeys(names, "x"), "parameters": ["a"]}
+    workspace = Workspace.from_texts("/project", {"app.py": PROGRAM})
+
+    def codes(more_options):
+        request = refactoring.request_from_protocol(
+            Location("app.py", start, start), {**options, **more_options}
+        )
+        return [reason.code for reason in refactoring.run(request, workspace).reasons]
+
+    opted_in = codes({"experimental": True})
+    assert "experimental-refactoring" not in opted_in
+    assert codes({"experimental": False}) == codes({})
+    if refactoring.is_experimental:
+        assert codes({}) == ["experimental-refactoring"]
+    else:
+        assert codes({}) == opted_in
+
+
+def test_the_option_is_true_or_false():
+    with pytest.raises(ValueError, match="experimental"):
+        REFACTORINGS_BY_NAME["rename"].request_from_protocol(
+            Location("app.py", Position(1, 5), Position(1, 5)),
+            {"newName": "g", "experimental": "yes"},
+        )
+
+
+def test_the_refusal_comes_before_the_workspace_is_read(project, capsys):
+    (project / "app.py").write_text("def f(:\n")
+    assert extract_variable(project) == cli.EXIT_REFUSED
+    assert "refused [experimental-refactoring]" in capsys.readouterr().err
+
+
+def test_the_request_as_json_has_the_option():
+    refactoring = REFACTORINGS_BY_NAME["remove-unused-import"]
+    location = Location("app.py", Position(1, 5), Position(1, 5))
+    options = {"exclude": ["build"], "experimental": True}
+    request = refactoring.request_from_protocol(location, options)
+    assert request.to_json("/project")["options"] == options
 
 
 def test_the_command_line_refuses_an_experimental_refactoring(project, capsys):
@@ -103,6 +150,30 @@ def test_a_batch_refuses_only_its_experimental_actions():
     assert extraction.reasons[0].code == "experimental-refactoring"
     assert extraction.reasons[0].location.start.line == 2
     assert rename.status == "success"
+
+
+def test_an_action_of_a_batch_can_opt_in_by_itself():
+    lines = batch_actions().replace(
+        '"newName": "product"', '"newName": "product", "experimental": true'
+    )
+    result = run_batch(
+        parse_actions(lines), Workspace.from_texts("/project", {"app.py": PROGRAM})
+    )
+    assert result.status == "success"
+
+
+@pytest.mark.parametrize("opts_in", [False, True])
+def test_a_batch_action_without_the_option_is_refused_before_its_pattern(opts_in):
+    action = {
+        "refactoring": "extract-variable",
+        "location": {"file": "app.py", "selectionPattern": "(nowhere)"},
+        "options": {"newName": "product", "experimental": opts_in},
+    }
+    workspace = Workspace.from_texts("/project", {"app.py": PROGRAM})
+    result = run_batch(parse_actions(json.dumps(action), workspace), workspace)
+    [reason] = result.actions[0].result.reasons
+    expected = "pattern-not-found" if opts_in else "experimental-refactoring"
+    assert reason.code == expected
 
 
 def test_the_experimental_flag_of_batch_runs_them(project):

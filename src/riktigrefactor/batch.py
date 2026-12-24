@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from riktigrefactor.protocol import (
+    EXPERIMENTAL_OPTION,
     Location,
     Position,
     Reason,
@@ -35,6 +36,7 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
+    true_or_false_option,
 )
 from riktigrefactor.refactoring_descriptor import OverRange
 from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
@@ -76,6 +78,8 @@ class BatchAction:
     """The refactoring's request; None for a refactoring that this tool does not implement, or when `refusal` is set."""
     refusal: Reason | None = None
     """Why the action's location cannot be found from its `selectionPattern` alone."""
+    opts_in: bool = False
+    """Whether the options have `experimental`, also when there is no request to hold it."""
 
 
 @dataclass(frozen=True)
@@ -169,6 +173,10 @@ def _action_from_json(
     if not isinstance(options, dict):
         raise fail('"options" is not an object.')
     descriptor = REFACTORINGS_BY_NAME[refactoring]
+    try:
+        opts_in = true_or_false_option(options, EXPERIMENTAL_OPTION)
+    except ValueError as error:
+        raise fail(str(error)) from error
     if (
         location.get("start") is None
         and location.get("end") is None
@@ -184,7 +192,7 @@ def _action_from_json(
                 location["file"], selection_pattern, is_range, workspace
             )
         except RefusalError as refusal:
-            return BatchAction(line, refactoring, None, refusal.to_reason())
+            return BatchAction(line, refactoring, None, refusal.to_reason(), opts_in)
     else:
         start = _position_from_json(location.get("start"), fail)
         end = start
@@ -195,7 +203,7 @@ def _action_from_json(
         request = descriptor.request_from_protocol(whole_location, options)
     except ValueError as error:
         raise fail(str(error)) from error
-    return BatchAction(line, refactoring, request)
+    return BatchAction(line, refactoring, request, opts_in=opts_in)
 
 
 def _position_from_json(position_json: Any, fail) -> Position:
@@ -279,7 +287,7 @@ def run_batch(
     """Runs the actions together on the workspace, which is not modified.
 
     Atomic by default: if any action is refused, the result has no edits. With `best_effort`, the edits of the actions
-    that succeed without conflict are kept. Experimental refactorings are refused without `allow_experimental`.
+    that succeed without conflict are kept. `allow_experimental` gives every action the option `experimental`.
     """
     return _Batch(actions, workspace, allow_experimental).run(best_effort)
 
@@ -334,21 +342,28 @@ class _Batch:
     # ---- 1. each action alone, on the snapshot ----
 
     def check_alone(self, index: int, action: BatchAction) -> None:
+        refactoring = REFACTORINGS_BY_NAME.get(action.refactoring)
+        if refactoring is not None and refactoring.is_experimental:
+            if self.allow_experimental and action.request is not None:
+                action = replace(action, request=refactoring.opted_in(action.request))
+                self.actions[index] = action
+            if not (
+                self.allow_experimental
+                or action.opts_in
+                or getattr(action.request, "experimental", False)
+            ):
+                reason = refactoring.experimental_refusal_reason(self.location(index))
+                self.refusals[index] = _Refusal((reason,))
+                return
         if action.refusal is not None:
             self.refusals[index] = _Refusal((action.refusal,))
             return
         request = action.request
-        if request is None:
+        if request is None or refactoring is None:
             self.refuse(
                 index,
                 RefusalCodes.NOT_IMPLEMENTED,
                 f"The refactoring {action.refactoring!r} is not implemented.",
-            )
-            return
-        refactoring = REFACTORINGS_BY_NAME[action.refactoring]
-        if refactoring.is_experimental and not self.allow_experimental:
-            self.refusals[index] = _Refusal(
-                (refactoring.experimental_refusal_reason(self.location(index)),)
             )
             return
         if isinstance(request, RenameRequest):

@@ -108,7 +108,8 @@ def _under_test(name: str) -> RefactoringUnderTest:
     refactoring = REFACTORINGS_BY_NAME[name]
     return RefactoringUnderTest(
         lambda file, selection, options: refactoring.request_from_protocol(
-            Location(file, selection.start, selection.end), options
+            Location(file, selection.start, selection.end),
+            {**options, "experimental": True},
         ),
         refactoring.run,
         NAIVE_IMPLEMENTATIONS[name],

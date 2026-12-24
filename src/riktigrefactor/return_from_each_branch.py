@@ -20,7 +20,7 @@ from riktigrefactor.protocol import (
     ReturnFromEachBranchRequest,
     Success,
     TextEdit,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -46,7 +46,7 @@ _STATEMENTS_THAT_RUN_CODE_AFTER_RETURN = tuple(
 )
 
 
-@returning_refusals
+@experimental_refactoring
 def return_from_each_branch(
     request: ReturnFromEachBranchRequest, workspace: Workspace
 ) -> Result:

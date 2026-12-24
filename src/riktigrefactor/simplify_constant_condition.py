@@ -23,7 +23,7 @@ from riktigrefactor.protocol import (
     Result,
     SimplifyConstantConditionRequest,
     Success,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -76,7 +76,7 @@ class _Replacement:
     removed_spans: tuple[tuple[int, int], ...]
 
 
-@returning_refusals
+@experimental_refactoring
 def simplify_constant_condition(
     request: SimplifyConstantConditionRequest, workspace: Workspace
 ) -> Result:

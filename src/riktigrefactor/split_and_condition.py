@@ -26,7 +26,7 @@ from riktigrefactor.protocol import (
     Result,
     SplitAndConditionRequest,
     Success,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.reindentation import LayoutError
@@ -47,7 +47,7 @@ class SplitAndConditionCodes:
     TRUTH_TEST_COUNT_CHANGES = "truth-test-count-changes"
 
 
-@returning_refusals
+@experimental_refactoring
 def split_and_condition(
     request: SplitAndConditionRequest, workspace: Workspace
 ) -> Result:

@@ -16,7 +16,7 @@ from riktigrefactor.protocol import (
     RemoveDeadAssignmentRequest,
     Result,
     Success,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -33,7 +33,7 @@ class RemoveDeadAssignmentCodes:
     VALUE_MAY_HAVE_EFFECTS = "value-may-have-effects"
 
 
-@returning_refusals
+@experimental_refactoring
 def remove_dead_assignment(
     request: RemoveDeadAssignmentRequest, workspace: Workspace
 ) -> Result:

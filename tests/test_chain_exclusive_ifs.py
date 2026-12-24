@@ -25,7 +25,10 @@ def chain(program: str, *, allow_custom_equality: bool = False):
     workspace = Workspace.from_texts(".", {"main.py": program})
     result = chain_exclusive_ifs(
         ChainExclusiveIfsRequest(
-            "main.py", Position(line, column), allow_custom_equality
+            "main.py",
+            Position(line, column),
+            allow_custom_equality,
+            experimental=True,
         ),
         workspace,
     )

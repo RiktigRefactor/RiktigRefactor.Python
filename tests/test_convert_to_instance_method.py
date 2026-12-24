@@ -47,14 +47,18 @@ def test_a_nested_function_in_a_method_becomes_a_method_by_moving_it_to_module_l
 ):
     workspace = Workspace.from_texts(tmp_path, {"main.py": NESTED_FUNCTION_IN_A_METHOD})
     moved = move_to_module_level(
-        MoveToModuleLevelRequest("main.py", Position(6, 13)), workspace
+        MoveToModuleLevelRequest("main.py", Position(6, 13), experimental=True),
+        workspace,
     )
     assert isinstance(moved, Success), moved
     workspace = Workspace.from_texts(tmp_path, workspace.apply_edits(moved.edits))
     assert workspace.files["main.py"].text.startswith("def tie_score(game):")
 
     converted = convert_to_instance_method(
-        ConvertToInstanceMethodRequest("main.py", Position(1, 5), "game"), workspace
+        ConvertToInstanceMethodRequest(
+            "main.py", Position(1, 5), "game", experimental=True
+        ),
+        workspace,
     )
     assert isinstance(converted, Success), converted
     result = workspace.apply_edits(converted.edits)["main.py"]

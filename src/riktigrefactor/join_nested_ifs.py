@@ -25,7 +25,7 @@ from riktigrefactor.protocol import (
     RefusalError,
     Result,
     Success,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.reindentation import LayoutError, end_of_lines
@@ -45,7 +45,7 @@ class JoinNestedIfsCodes:
     TRUTH_TEST_COUNT_CHANGES = "truth-test-count-changes"
 
 
-@returning_refusals
+@experimental_refactoring
 def join_nested_ifs(request: JoinNestedIfsRequest, workspace: Workspace) -> Result:
     check_selection_pattern(request, workspace)
     file = workspace.file(request.file)

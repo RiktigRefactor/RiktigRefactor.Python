@@ -31,7 +31,7 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.reindentation import (
@@ -59,7 +59,7 @@ class MoveStatementIntoBranchesCodes:
     NO_BRANCH_REACHES_THE_STATEMENT = "no-branch-reaches-the-statement"
 
 
-@returning_refusals
+@experimental_refactoring
 def move_statement_into_branches(
     request: MoveStatementIntoBranchesRequest, workspace: Workspace
 ) -> Result:

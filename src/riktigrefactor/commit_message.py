@@ -8,7 +8,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from riktigrefactor.protocol import Location, RefusalError, Success
+from riktigrefactor.protocol import (
+    EXPERIMENTAL_OPTION,
+    Location,
+    RefusalError,
+    Success,
+)
 from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
 from riktigrefactor.semantics import (
     BINDING_ROLES,
@@ -119,6 +124,7 @@ def _trailer_lines(refactoring: str, request: Any, start: Any, end: Any) -> list
     if end != start:
         where += f"-{end.line}:{end.column}"
     options = request.to_json("")["options"]
+    options.pop(EXPERIMENTAL_OPTION, None)  # it says nothing about the change
     details = ""
     if options:
         details = " " + json.dumps(options, sort_keys=True, separators=(",", ":"))

@@ -27,7 +27,7 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import (
     AtCursor,
@@ -84,7 +84,7 @@ _LOGGING_METHOD_NAMES = frozenset(
 _ITSELF = "<the function itself>"
 
 
-@returning_refusals
+@experimental_refactoring
 def replace_duplicate_function(
     request: ReplaceDuplicateFunctionRequest, workspace: Workspace
 ) -> Result:

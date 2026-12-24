@@ -26,7 +26,8 @@ The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAss
 `SplitVariableRequest(file, position, new_name)` goes with `riktigrefactor.split_variable.split_variable`.
 `InlineFunctionRequest` takes a cursor, and `inline_all` and `new_local_names`, for `riktigrefactor.inline_function.inline_function`.
 
-The functions run [experimental refactorings](command-line.md#experimental-refactorings) without asking: only the command line and `run_batch` refuse them.
+The request of an [experimental refactoring](command-line.md#experimental-refactorings) also takes `experimental`; without `experimental=True`, its function refuses with `experimental-refactoring`.
+`allow_experimental=True` of `run_batch` gives the option to every action.
 
 Every request also takes `selection_pattern`, which makes the refactoring refuse a location that holds [something else](command-line.md#checking-the-location).
 `riktigrefactor.selection_pattern.locate_by_pattern(file, selection_pattern, is_range, workspace)` finds a location from the pattern alone ([locating by pattern](command-line.md#locating-by-pattern)), or raises `RefusalError`.

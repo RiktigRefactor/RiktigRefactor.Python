@@ -42,7 +42,7 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
-    returning_refusals,
+    experimental_refactoring,
     true_or_false_option,
 )
 from riktigrefactor.refactoring_descriptor import (
@@ -116,7 +116,7 @@ _LOGGING_METHOD_NAMES = frozenset(
 )
 
 
-@returning_refusals
+@experimental_refactoring
 def move_to_module(request: MoveToModuleRequest, workspace: Workspace) -> Result:
     check_selection_pattern(request, workspace)
     return _Move(workspace, request).run()

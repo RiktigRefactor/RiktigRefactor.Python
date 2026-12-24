@@ -55,7 +55,10 @@ assert list(numbers([1, 2])) == [0, [1, 2]]
     workspace = Workspace.from_texts("/project", {"main.py": text})
 
     result = extract_generator(
-        ExtractGeneratorRequest("main.py", Position(3, 5), Position(3, 44)), workspace
+        ExtractGeneratorRequest(
+            "main.py", Position(3, 5), Position(3, 44), experimental=True
+        ),
+        workspace,
     )
 
     assert isinstance(result, Refused)

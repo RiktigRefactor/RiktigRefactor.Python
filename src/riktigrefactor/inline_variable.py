@@ -21,7 +21,7 @@ from riktigrefactor.protocol import (
     RefusalError,
     Result,
     Success,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -44,7 +44,7 @@ _STRING_WITH_SOURCE_TEXT_NODES = tuple(
 )
 
 
-@returning_refusals
+@experimental_refactoring
 def inline_variable(request: InlineVariableRequest, workspace: Workspace) -> Result:
     check_selection_pattern(request, workspace)
     code = InlineVariableCodes.NOT_ASSIGNED_ONCE

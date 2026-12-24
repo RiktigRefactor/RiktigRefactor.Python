@@ -260,16 +260,30 @@ class ExtractIifeRequest:
         }
 
 
+EXPERIMENTAL_OPTION = "experimental"
+
+
+class _ExperimentalRequest:
+    """A request for an experimental refactoring, which runs only when `experimental` is true."""
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        result = self._request_json(workspace)
+        if self.experimental:
+            result["options"] = {**result["options"], EXPERIMENTAL_OPTION: True}
+        return result
+
+
 @dataclass(frozen=True)
-class CursorRequest:
+class CursorRequest(_ExperimentalRequest):
     """A request that is only a refactoring and a cursor."""
 
     file: str
     position: Position
     selection_pattern: str | None = None
     refactoring: ClassVar[str]
+    experimental: bool = False
 
-    def to_json(self, workspace: str) -> dict[str, Any]:
+    def _request_json(self, workspace: str) -> dict[str, Any]:
         return {
             "refactoring": self.refactoring,
             "workspace": workspace,
@@ -342,13 +356,14 @@ def allow_custom_equality_from_options(options: dict[str, Any]) -> bool:
 
 
 @dataclass(frozen=True)
-class ChainExclusiveIfsRequest:
+class ChainExclusiveIfsRequest(_ExperimentalRequest):
     file: str
     position: Position
     allow_custom_equality: bool = False
     selection_pattern: str | None = None
+    experimental: bool = False
 
-    def to_json(self, workspace: str) -> dict[str, Any]:
+    def _request_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {}
         if self.allow_custom_equality:
             options[ALLOW_CUSTOM_EQUALITY_OPTION] = True
@@ -371,8 +386,8 @@ class RemoveUnusedImportRequest(CursorRequest):
     """Files and directories, relative to the workspace root, that the caller asserts are separate programs."""
     refactoring = "remove-unused-import"
 
-    def to_json(self, workspace: str) -> dict[str, Any]:
-        result = super().to_json(workspace)
+    def _request_json(self, workspace: str) -> dict[str, Any]:
+        result = super()._request_json(workspace)
         if self.excluded_paths:
             result["options"] = {EXCLUDE_OPTION: list(self.excluded_paths)}
         return result
@@ -389,14 +404,15 @@ def excluded_paths_from_options(options: dict[str, Any]) -> tuple[str, ...]:
 
 
 @dataclass(frozen=True)
-class ConvertToInstanceMethodRequest:
+class ConvertToInstanceMethodRequest(_ExperimentalRequest):
     file: str
     position: Position
     receiver: str
     allow_open_class: bool = False
     selection_pattern: str | None = None
+    experimental: bool = False
 
-    def to_json(self, workspace: str) -> dict[str, Any]:
+    def _request_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {"receiver": self.receiver}
         if self.allow_open_class:
             options[ALLOW_OPEN_CLASS_OPTION] = True
@@ -411,13 +427,14 @@ class ConvertToInstanceMethodRequest:
 
 
 @dataclass(frozen=True)
-class MakeMethodStaticRequest:
+class MakeMethodStaticRequest(_ExperimentalRequest):
     file: str
     position: Position
     receiver_name: str | None = None
     selection_pattern: str | None = None
+    experimental: bool = False
 
-    def to_json(self, workspace: str) -> dict[str, Any]:
+    def _request_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {}
         if self.receiver_name is not None:
             options["receiverName"] = self.receiver_name
@@ -460,15 +477,16 @@ class MoveStaticMemberRequest:
 
 
 @dataclass(frozen=True)
-class ExtractObjectFromArgumentsRequest:
+class ExtractObjectFromArgumentsRequest(_ExperimentalRequest):
     file: str
     position: Position
     parameters: tuple[str, ...]
     type_name: str
     parameter_name: str | None = None
     selection_pattern: str | None = None
+    experimental: bool = False
 
-    def to_json(self, workspace: str) -> dict[str, Any]:
+    def _request_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {
             "parameters": list(self.parameters),
             "typeName": self.type_name,
@@ -508,15 +526,16 @@ ALLOW_EVALUATION_ORDER_CHANGES_OPTION = "allowEvaluationOrderChanges"
 
 
 @dataclass(frozen=True)
-class ReorderParametersRequest:
+class ReorderParametersRequest(_ExperimentalRequest):
     file: str
     position: Position
     parameters: tuple[str, ...]
     """The names of all the parameters, in the new order."""
     allow_evaluation_order_changes: bool = False
     selection_pattern: str | None = None
+    experimental: bool = False
 
-    def to_json(self, workspace: str) -> dict[str, Any]:
+    def _request_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {PARAMETERS_OPTION: list(self.parameters)}
         if self.allow_evaluation_order_changes:
             options[ALLOW_EVALUATION_ORDER_CHANGES_OPTION] = True
@@ -553,15 +572,16 @@ def true_or_false_option(options: dict[str, Any], name: str) -> bool:
 
 
 @dataclass(frozen=True)
-class MoveToModuleRequest:
+class MoveToModuleRequest(_ExperimentalRequest):
     file: str
     position: Position
     target: str
     selection_pattern: str | None = None
     allow_import_changes: bool = False
     create_target: bool = False
+    experimental: bool = False
 
-    def to_json(self, workspace: str) -> dict[str, Any]:
+    def _request_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {"target": self.target}
         if self.allow_import_changes:
             options[ALLOW_IMPORT_CHANGES_OPTION] = True
@@ -581,13 +601,14 @@ KEEP_NAME_OPTION = "keepName"
 
 
 @dataclass(frozen=True)
-class ReplaceDuplicateFunctionRequest:
+class ReplaceDuplicateFunctionRequest(_ExperimentalRequest):
     file: str
     position: Position
     keep_name: str
     selection_pattern: str | None = None
+    experimental: bool = False
 
-    def to_json(self, workspace: str) -> dict[str, Any]:
+    def _request_json(self, workspace: str) -> dict[str, Any]:
         return {
             "refactoring": "replace-duplicate-function",
             "workspace": workspace,
@@ -599,9 +620,14 @@ class ReplaceDuplicateFunctionRequest:
 
 
 @dataclass(frozen=True)
-class ExtractGeneratorRequest(ExtractIifeRequest):
-    def to_json(self, workspace: str) -> dict[str, Any]:
-        return {**super().to_json(workspace), "refactoring": "extract-generator"}
+class ExtractGeneratorRequest(_ExperimentalRequest, ExtractIifeRequest):
+    experimental: bool = False
+
+    def _request_json(self, workspace: str) -> dict[str, Any]:
+        return {
+            **ExtractIifeRequest.to_json(self, workspace),
+            "refactoring": "extract-generator",
+        }
 
 
 @dataclass(frozen=True)
@@ -624,15 +650,16 @@ class ExtractMethodRequest:
 
 
 @dataclass(frozen=True)
-class ExtractConstantRequest:
+class ExtractConstantRequest(_ExperimentalRequest):
     file: str
     start: Position
     end: Position
     new_name: str
     additional_occurrences: tuple[Location, ...] = ()
     selection_pattern: str | None = None
+    experimental: bool = False
 
-    def to_json(self, workspace: str) -> dict[str, Any]:
+    def _request_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {"newName": self.new_name}
         if self.additional_occurrences:
             options["additionalOccurrences"] = [
@@ -671,7 +698,7 @@ def locations_from_json(values: Any) -> tuple[Location, ...]:
 
 
 @dataclass(frozen=True)
-class ExtractVariableRequest:
+class ExtractVariableRequest(_ExperimentalRequest):
     file: str
     start: Position
     end: Position
@@ -679,8 +706,9 @@ class ExtractVariableRequest:
     selection_pattern: str | None = None
     additional_occurrences: tuple[Location, ...] = ()
     allow_fewer_evaluations: bool = False
+    experimental: bool = False
 
-    def to_json(self, workspace: str) -> dict[str, Any]:
+    def _request_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {"newName": self.new_name}
         if self.additional_occurrences:
             options["additionalOccurrences"] = [
@@ -699,13 +727,14 @@ class ExtractVariableRequest:
 
 
 @dataclass(frozen=True)
-class SplitVariableRequest:
+class SplitVariableRequest(_ExperimentalRequest):
     file: str
     position: Position
     new_name: str
     selection_pattern: str | None = None
+    experimental: bool = False
 
-    def to_json(self, workspace: str) -> dict[str, Any]:
+    def _request_json(self, workspace: str) -> dict[str, Any]:
         return {
             "refactoring": "split-variable",
             "workspace": workspace,
@@ -721,15 +750,16 @@ NEW_LOCAL_NAMES_OPTION = "newLocalNames"
 
 
 @dataclass(frozen=True)
-class InlineFunctionRequest:
+class InlineFunctionRequest(_ExperimentalRequest):
     file: str
     position: Position
     inline_all: bool = False
     new_local_names: Mapping[str, str] = field(default_factory=dict)
     """The name in the caller of each parameter or local of the function that should not keep its own name."""
     selection_pattern: str | None = None
+    experimental: bool = False
 
-    def to_json(self, workspace: str) -> dict[str, Any]:
+    def _request_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {}
         if self.inline_all:
             options[INLINE_ALL_OPTION] = True
@@ -796,6 +826,31 @@ def nested_too_deeply(file: str) -> RefusalError:
         "clauses.",
         suggestion="Use the command line, or a higher sys.setrecursionlimit in a thread with a large stack.",
     )
+
+
+def experimental_reason(refactoring: str, location: Location | None = None) -> Reason:
+    return Reason(
+        RefusalCodes.EXPERIMENTAL_REFACTORING,
+        f"{refactoring} is experimental: it might change behavior in cases that nobody has found yet.",
+        location,
+        f"To run it anyway, set the option {EXPERIMENTAL_OPTION} (--experimental), and check its result.",
+    )
+
+
+def experimental_refactoring(
+    refactoring: Callable[[Any, Any], Result],
+) -> Callable[[Any, Any], Result]:
+    """Decorates `refactoring(request, workspace)` as returning_refusals does, and refuses it unless the request opts in."""
+    run_if_opted_in = returning_refusals(refactoring)
+
+    @wraps(refactoring)
+    def run(request: Any, workspace: Any) -> Result:
+        if not request.experimental:
+            name = request.to_json("")["refactoring"]
+            return Refused(workspace.root_text, (experimental_reason(name),))
+        return run_if_opted_in(request, workspace)
+
+    return run
 
 
 def returning_refusals(

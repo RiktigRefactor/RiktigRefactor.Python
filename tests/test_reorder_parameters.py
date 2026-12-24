@@ -35,7 +35,9 @@ COLLECTING = dedent("""\
 
 def reorder(program, *parameters, allow=False):
     return reorder_parameters(
-        ReorderParametersRequest("main.py", Position(1, 5), parameters, allow),
+        ReorderParametersRequest(
+            "main.py", Position(1, 5), parameters, allow, experimental=True
+        ),
         Workspace.from_texts("/project", {"main.py": program}),
     )
 
@@ -82,7 +84,9 @@ def test_the_option_does_not_lift_another_refusal():
 def test_a_method_is_refused_whatever_the_order():
     program = "class C:\n    def join(self, a, b):\n        return a, b\n"
     result = reorder_parameters(
-        ReorderParametersRequest("main.py", Position(2, 9), ("b", "a")),
+        ReorderParametersRequest(
+            "main.py", Position(2, 9), ("b", "a"), experimental=True
+        ),
         Workspace.from_texts("/project", {"main.py": program}),
     )
     assert [reason.code for reason in result.reasons] == ["calls-not-traced"]
@@ -127,7 +131,9 @@ def test_the_command_line_prints_every_blocking_call(collecting_project, capsys)
 
 
 def test_the_request_survives_the_protocol():
-    sent = ReorderParametersRequest("main.py", Position(1, 5), ("b", "a"), True)
+    sent = ReorderParametersRequest(
+        "main.py", Position(1, 5), ("b", "a"), True, experimental=True
+    )
     assert sent.to_json("/project") == {
         "refactoring": "reorder-parameters",
         "workspace": "/project",
@@ -136,7 +142,11 @@ def test_the_request_survives_the_protocol():
             "start": {"line": 1, "column": 5},
             "end": {"line": 1, "column": 5},
         },
-        "options": {"parameters": ["b", "a"], "allowEvaluationOrderChanges": True},
+        "options": {
+            "parameters": ["b", "a"],
+            "allowEvaluationOrderChanges": True,
+            "experimental": True,
+        },
     }
 
 

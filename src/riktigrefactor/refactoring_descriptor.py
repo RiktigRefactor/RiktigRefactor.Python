@@ -2,7 +2,7 @@
 
 Each refactoring module declares one `DESCRIPTOR`; riktigrefactor.refactorings lists them all.
 A refactoring is experimental until it meets "Experimental refactorings" in the specification's correctness-and-refusal-principles.md, and the
-command line and batch mode refuse it unless the caller accepts that; the refactoring functions themselves do not.
+refactoring function refuses a request without the option `experimental` (see protocol.experimental_refactoring).
 """
 
 from __future__ import annotations
@@ -10,10 +10,18 @@ from __future__ import annotations
 import argparse
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
-from riktigrefactor.protocol import Location, Position, Reason, RefusalCodes, Result
+from riktigrefactor.protocol import (
+    EXPERIMENTAL_OPTION,
+    Location,
+    Position,
+    Reason,
+    Result,
+    experimental_reason,
+    true_or_false_option,
+)
 from riktigrefactor.workspace import Workspace
 
 _POSITION = re.compile(r"^(\d+):(\d+)$")
@@ -82,24 +90,29 @@ class RefactoringDescriptor:
     is_experimental: bool = True
 
     def experimental_refusal_reason(self, location: Location | None = None) -> Reason:
-        return Reason(
-            RefusalCodes.EXPERIMENTAL_REFACTORING,
-            f"{self.name} is experimental: it might change behavior in cases that nobody has found yet.",
-            location,
-            "Pass --experimental to run it anyway, and check its result.",
-        )
+        return experimental_reason(self.name, location)
 
     def request_from_protocol(self, location: Location, options: dict[str, Any]) -> Any:
+        """Raises `ValueError` for a missing or malformed option."""
+        opts_in = true_or_false_option(options, EXPERIMENTAL_OPTION)
         if self.request_from_options is None:
-            return self._request_at(location)
-        return self.request_from_options(location, options)
+            request = self._request_at(location)
+        else:
+            request = self.request_from_options(location, options)
+        return self.opted_in(request) if opts_in else request
+
+    def opted_in(self, request: Any) -> Any:
+        """The request with the option `experimental`, which changes nothing for a refactoring that is not."""
+        return replace(request, experimental=True) if self.is_experimental else request
 
     def request_from_arguments(
         self, location: Location, arguments: argparse.Namespace
     ) -> Any:
         if self.request_from_command_line is None:
-            return self._request_at(location)
-        return self.request_from_command_line(location, arguments)
+            request = self._request_at(location)
+        else:
+            request = self.request_from_command_line(location, arguments)
+        return self.opted_in(request) if arguments.experimental else request
 
     def _request_at(self, location: Location) -> Any:
         if isinstance(self.location_kind, OverRange):

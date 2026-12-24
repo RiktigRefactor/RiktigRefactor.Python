@@ -23,7 +23,9 @@ def refactor(tmp_path):
     def run(refactoring, request_class, program: str):
         (tmp_path / "main.py").write_bytes(program.encode())
         workspace = Workspace.load(tmp_path)
-        result = refactoring(request_class("main.py", Position(1, 1)), workspace)
+        result = refactoring(
+            request_class("main.py", Position(1, 1), experimental=True), workspace
+        )
         if isinstance(result, Refused):
             return result.reasons[0].code
         assert isinstance(result, Success)

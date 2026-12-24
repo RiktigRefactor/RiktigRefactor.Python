@@ -21,7 +21,8 @@ from riktigrefactor.workspace import Workspace
 def restructured(text: str) -> str:
     workspace = Workspace.from_texts(".", {"main.py": text})
     result = introduce_guard_clause(
-        IntroduceGuardClauseRequest("main.py", Position(2, 5)), workspace
+        IntroduceGuardClauseRequest("main.py", Position(2, 5), experimental=True),
+        workspace,
     )
     assert isinstance(result, Success), result
     return workspace.apply_edits(result.edits)["main.py"]
@@ -92,7 +93,8 @@ def guard_in(condition: str) -> tuple[str, str]:
     line = program[: program.index("    if " + condition)].count("\n") + 1
     workspace = Workspace.from_texts(".", {"main.py": program})
     result = introduce_guard_clause(
-        IntroduceGuardClauseRequest("main.py", Position(line, 5)), workspace
+        IntroduceGuardClauseRequest("main.py", Position(line, 5), experimental=True),
+        workspace,
     )
     if isinstance(result, Refused):
         return program, result.reasons[0].code

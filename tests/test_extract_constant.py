@@ -19,7 +19,12 @@ def running_score(points):
 def extract(text, start, end, name, also=()):
     workspace = Workspace.from_texts("root", {"main.py": text})
     request = ExtractConstantRequest(
-        "main.py", start, end, name, tuple(Location("main.py", *span) for span in also)
+        "main.py",
+        start,
+        end,
+        name,
+        tuple(Location("main.py", *span) for span in also),
+        experimental=True,
     )
     result = extract_constant(request, workspace)
     if result.status != "success":

@@ -20,7 +20,7 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.rename import _all_calls_of_function_if_known, _WhyCallsAreNotTraced
@@ -58,7 +58,7 @@ _NUMBER_TYPES = (int, float, complex)
 Span = Tuple[int, int]
 
 
-@returning_refusals
+@experimental_refactoring
 def replace_parameter_with_value(
     request: ReplaceParameterWithValueRequest, workspace: Workspace
 ) -> Result:

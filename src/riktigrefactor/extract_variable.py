@@ -35,8 +35,8 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     allow_fewer_evaluations_from_options,
+    experimental_refactoring,
     locations_from_json,
-    returning_refusals,
 )
 from riktigrefactor.refactoring_descriptor import (
     OverRange,
@@ -122,7 +122,7 @@ class _Selection:
     expression: ast.expr
 
 
-@returning_refusals
+@experimental_refactoring
 def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> Result:
     check_selection_pattern(request, workspace)
     for location in request.additional_occurrences:

@@ -36,7 +36,7 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -88,7 +88,7 @@ def _snake_case(class_name: str) -> str:
     ).lower()
 
 
-@returning_refusals
+@experimental_refactoring
 def make_method_static(
     request: MakeMethodStaticRequest, workspace: Workspace
 ) -> Result:

@@ -208,12 +208,6 @@ def _marked_selections(
 def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     refactoring = REFACTORINGS_BY_NAME[arguments.command]
     original = Workspace.load(arguments.workspace)
-    if refactoring.is_experimental and not arguments.experimental:
-        return (
-            original,
-            original,
-            Refused(original.root_text, (refactoring.experimental_refusal_reason(),)),
-        )
     workspace = original
     if isinstance(refactoring.location_kind, OverRange):
         explicit_range = parse_range(arguments.range) if arguments.range else None
@@ -424,6 +418,13 @@ def _main(arguments: argparse.Namespace) -> int:
         skill = _packaged_skill()
         sys.stdout.write(install_instructions_from(skill))
         return EXIT_SUCCESS
+    refactoring = REFACTORINGS_BY_NAME[arguments.command]
+    if refactoring.is_experimental and not arguments.experimental:
+        # The library refuses this too; here it comes before the workspace is read.
+        root = str(Path(arguments.workspace).resolve())
+        reason = refactoring.experimental_refusal_reason()
+        _report_refusal(Refused(root, (reason,)), arguments.json)
+        return EXIT_REFUSED
     try:
         original, workspace, result = _run(arguments)
     except RefusalError as error:

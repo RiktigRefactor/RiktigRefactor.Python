@@ -20,7 +20,7 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     allow_custom_equality_from_options,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -78,7 +78,7 @@ class _Condition:
     value: object
 
 
-@returning_refusals
+@experimental_refactoring
 def chain_exclusive_ifs(
     request: ChainExclusiveIfsRequest, workspace: Workspace
 ) -> Result:

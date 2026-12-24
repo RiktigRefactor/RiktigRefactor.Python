@@ -105,7 +105,9 @@ def test_works_or_refuses(name):
     if workspace is None:
         return
 
-    result = refactoring.run(refactoring.request_from_protocol(location, {}), workspace)
+    result = refactoring.run(
+        refactoring.request_from_protocol(location, {"experimental": True}), workspace
+    )
 
     if not isinstance(result, Success):
         assert [reason.code for reason in result.reasons] == [

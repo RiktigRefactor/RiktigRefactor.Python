@@ -18,7 +18,7 @@ from riktigrefactor.protocol import (
     RefusalError,
     Result,
     Success,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -53,7 +53,7 @@ _EXPRESSIONS_NOT_NEEDING_PARENTHESES_AFTER_NOT = (
 )
 
 
-@returning_refusals
+@experimental_refactoring
 def introduce_guard_clause(
     request: IntroduceGuardClauseRequest, workspace: Workspace
 ) -> Result:

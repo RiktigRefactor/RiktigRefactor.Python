@@ -46,7 +46,7 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
     excluded_paths_from_options,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -80,7 +80,7 @@ class RemoveUnusedImportCodes:
 ImportStatement = Union[ast.Import, ast.ImportFrom]
 
 
-@returning_refusals
+@experimental_refactoring
 def remove_unused_import(
     request: RemoveUnusedImportRequest, workspace: Workspace
 ) -> Result:
@@ -880,13 +880,13 @@ DESCRIPTOR = RefactoringDescriptor(
         location.file,
         location.start,
         location.selection_pattern,
-        excluded_paths_from_options(options),
+        excluded_paths=excluded_paths_from_options(options),
     ),
     add_command_line_options=_add_remove_unused_import_options,
     request_from_command_line=lambda location, arguments: RemoveUnusedImportRequest(
         location.file,
         location.start,
         location.selection_pattern,
-        tuple(arguments.exclude),
+        excluded_paths=tuple(arguments.exclude),
     ),
 )

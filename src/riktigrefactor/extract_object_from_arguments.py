@@ -51,8 +51,8 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
+    experimental_refactoring,
     parameter_object_options_from,
-    returning_refusals,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -112,7 +112,7 @@ class _ImportToExtend:
     new_symbol: Symbol
 
 
-@returning_refusals
+@experimental_refactoring
 def extract_object_from_arguments(
     request: ExtractObjectFromArgumentsRequest, workspace: Workspace
 ) -> Result:

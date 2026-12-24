@@ -27,8 +27,8 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
+    experimental_refactoring,
     locations_from_json,
-    returning_refusals,
 )
 from riktigrefactor.refactoring_descriptor import (
     OverRange,
@@ -79,7 +79,7 @@ _TYPE_PARAMETER_NODES = tuple(
 )
 
 
-@returning_refusals
+@experimental_refactoring
 def extract_constant(request: ExtractConstantRequest, workspace: Workspace) -> Result:
     selected_location = Location(
         request.file, request.start, request.end, request.selection_pattern

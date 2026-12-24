@@ -21,7 +21,7 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     UnrollLoopRequest,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -70,7 +70,7 @@ class _LoopText:
     ends_with_line_break: bool
 
 
-@returning_refusals
+@experimental_refactoring
 def unroll_loop(request: UnrollLoopRequest, workspace: Workspace) -> Result:
     check_selection_pattern(request, workspace)
     file = workspace.file(request.file)

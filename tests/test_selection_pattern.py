@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import pytest
 from inline_approval import verify_inline
@@ -147,13 +148,16 @@ def test_a_bad_pattern_is_refused(pattern):
         (
             split_variable,
             lambda file, position, selection_pattern: SplitVariableRequest(
-                file, position, "renamed", selection_pattern
+                file, position, "renamed", selection_pattern, experimental=True
             ),
         ),
     ],
 )
 def test_every_cursor_refactoring_checks_the_pattern_first(refactoring, request_class):
-    request = request_class("main.py", Position(1, 1), selection_pattern="nothing")
+    request = replace(
+        request_class("main.py", Position(1, 1), selection_pattern="nothing"),
+        experimental=True,
+    )
     assert (
         refactoring(request, workspace_of()).reasons[0].code
         == "selection-pattern-mismatch"

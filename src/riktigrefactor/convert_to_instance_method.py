@@ -46,7 +46,7 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
     allow_open_class_from_options,
-    returning_refusals,
+    experimental_refactoring,
 )
 from riktigrefactor.refactoring_descriptor import (
     AtCursor,
@@ -116,7 +116,7 @@ class _ReceiverCall:
         self.class_node = class_node
 
 
-@returning_refusals
+@experimental_refactoring
 def convert_to_instance_method(
     request: ConvertToInstanceMethodRequest, workspace: Workspace
 ) -> Result:

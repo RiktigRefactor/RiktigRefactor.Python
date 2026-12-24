@@ -53,8 +53,8 @@ from riktigrefactor.protocol import (
     ReorderParametersRequest,
     Result,
     Success,
+    experimental_refactoring,
     parameters_in_new_order_from,
-    returning_refusals,
     true_or_false_option,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
@@ -193,7 +193,7 @@ class _CallPlan:
         return self.file.location_of_node(self.call)
 
 
-@returning_refusals
+@experimental_refactoring
 def reorder_parameters(
     request: ReorderParametersRequest, workspace: Workspace
 ) -> Result:
