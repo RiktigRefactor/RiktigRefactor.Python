@@ -27,5 +27,7 @@ jobs:
           # build-and-test installs the tools instead.
           install: false
           env: false
+      # Not in bash: on Windows, the .NET install script would use the tar of Git Bash, which reads "C:" as a host name.
+      - run: mise install dotnet
       - run: ./build-and-test
         shell: bash
