@@ -44,6 +44,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `frames_of_python.py`: what of Python can give a frame, a traceback, or the cells of a closure (derived by `tests/derived_frames.py`).
 - `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin.
 - `source_statements.py`: where statements are in source text.
+- `field_annotations.py`: whether a parameter's annotation can become the annotation of a dataclass field.
 - `independent_expressions.py`: whether two expressions can be evaluated in either order, and `reordered_lists.py`: arguments or parameters written in another order with their comments, both for Reorder Parameters.
 - `constant_folding.py`: whether CPython may compute an expression once, when it compiles, and share the object.
 - `truth_tests.py`: where CPython tests a condition such as `a and b` by jumping, so that moving it changes how often an operand is tested for truth.

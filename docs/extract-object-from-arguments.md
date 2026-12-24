@@ -34,6 +34,8 @@ print(quote("a", QuoteLine(2, 3)))
 
 The parameter name defaults to the type name in snake case.
 A parameter's annotation becomes the field's annotation.
+`@dataclass` evaluates it, also where Python did not evaluate that of the parameter, and `ClassVar`, `InitVar` and `KW_ONLY` mean something else than a field, under any name.
+So it is refused (`parameters-not-groupable`) unless it is made only of classes, types and type variables of the workspace and the standard library, such as `list[Order] | None`, and evaluating it runs no code of the program.
 
 A method of a class works the same way, with the new class declared above the class, when every use of an attribute with the method's name is a call `self.method(...)` in a method of that class.
 `__init__` works too, when its class is called only by name (`Order(...)`, in any file, as for a function), defines no `__new__`, and nothing uses `.__init__` other than `super().__init__` or uses `type` (or the `builtins` module), which could give the class to code that calls it without naming it.

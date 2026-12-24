@@ -1,0 +1,14 @@
+{
+  "minimumPythonVersion": "3.14",
+  "options": {
+    "parameters": [
+      "price",
+      "qty"
+    ],
+    "typeName": "QuoteLine"
+  },
+  "refuse": "parameters-not-groupable",
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}
