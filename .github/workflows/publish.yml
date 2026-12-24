@@ -1,6 +1,7 @@
 name: publish
 
-# Push to main -> prerelease (GitHub prerelease + PyPI X.Y.ZaN + npm X.Y.Z-main.N under the "next" tag).
+# Push to main -> builds the Python and npm packages, as workflow artifacts, and publishes nothing.
+# Manual dispatch without a version -> prerelease (GitHub prerelease + PyPI X.Y.ZaN + npm X.Y.Z-main.N under the "next" tag).
 # Manual dispatch with a version -> real release (PyPI X.Y.Z + npm X.Y.Z under "latest" + GitHub release).
 # Publishing to PyPI and making the GitHub release are skipped until repo variable PUBLISH_ENABLED=true (set after
 # PyPI trusted publishing is configured). Publishing to npm is skipped until NPM_PUBLISH_ENABLED=true (set after
@@ -56,7 +57,7 @@ jobs:
 
   pypi:
     needs: build
-    if: vars.PUBLISH_ENABLED == 'true'
+    if: github.event_name == 'workflow_dispatch' && vars.PUBLISH_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -70,8 +71,9 @@ jobs:
 
   npm:
     needs: build
-    if: vars.NPM_PUBLISH_ENABLED == 'true'
     runs-on: ubuntu-latest
+    env:
+      PUBLISH: ${{ github.event_name == 'workflow_dispatch' && vars.NPM_PUBLISH_ENABLED == 'true' }}
     permissions:
       contents: read
       id-token: write
@@ -92,13 +94,20 @@ jobs:
           sed -i "s/^VERSION = .*/VERSION = \"$version\"/" src/riktigrefactor/version.py
           grep -Fx "VERSION = \"$version\"" src/riktigrefactor/version.py
           echo "DIST_TAG=$dist_tag" >> "$GITHUB_ENV"
+      - run: mkdir -p dist && npm pack --pack-destination dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm
+          path: dist/*.tgz
       # Trusted publishing needs npm 11.5.1 or later.
-      - run: npm install --global npm@12
-      - run: npm publish --tag "$DIST_TAG"
+      - if: env.PUBLISH == 'true'
+        run: npm install --global npm@12
+      - if: env.PUBLISH == 'true'
+        run: npm publish --tag "$DIST_TAG"
 
   github-release:
     needs: [build, pypi]
-    if: vars.PUBLISH_ENABLED == 'true'
+    if: github.event_name == 'workflow_dispatch' && vars.PUBLISH_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
