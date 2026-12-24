@@ -41,6 +41,7 @@
 - Replace Duplicate Function keeps only a function of the same file (`keep` in another file is refused).
 - `visible-outside-workspace` does not follow a star import that makes a private module's name public.
 - Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship an executable with an embedded interpreter, which asks the project's own Python for what depends on its version, and refuses where that matters and it finds none.
+- Windows before Python 3.15: check that output with characters outside the code page, such as a non-ASCII name in a commit message, can be piped; if not, write standard output as UTF-8.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
   The first adversarial pass, by Claude Sonnet, found three gaps, now closed; repeat it until it finds nothing.
