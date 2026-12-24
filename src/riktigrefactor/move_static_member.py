@@ -321,6 +321,7 @@ class _Move:
         member_symbol = self._symbol_of_member()
         self._check_member_can_move(member_symbol)
         target_class = self._target_class()
+        self._check_strings_naming_the_classes(target_class)
         self._check_classes_are_closed(target_class)
         member = self.member
         if isinstance(member, _FUNCTION_NODES):
@@ -349,7 +350,6 @@ class _Move:
             self._check_target_body_does_not_read_the_name(target_class)
         references = self._references(target_class)
         check_dynamic_access(self.context, member_symbol, name)
-        self._check_strings_naming_the_classes(target_class)
         self._check_uses_have_the_source_class(references)
         self._check_no_star_import_binds_the_classes(references)
         self._check_no_metaclass_looks_up_the_classes(references)

@@ -100,7 +100,7 @@ def why_class_definition_is_not_closed(
     if len(
         context.bindings.binding_occurrences_of(class_symbol)
     ) != 1 or global_may_be_rebound(context, class_symbol):
-        return "is bound more than once"
+        return "is bound more than once, or may be replaced by other code"
     return None
 
 
