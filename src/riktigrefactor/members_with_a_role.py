@@ -7,7 +7,7 @@ code does although nothing in the workspace refers to the member. The specificat
 from __future__ import annotations
 
 import ast
-from typing import NamedTuple
+from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
@@ -24,7 +24,8 @@ from riktigrefactor.semantics import Symbol, is_dunder_name
 from riktigrefactor.workspace import SourceFile
 
 
-class Role(NamedTuple):
+@dataclass(frozen=True)
+class Role:
     why: str
     location: Location | None = None
 
