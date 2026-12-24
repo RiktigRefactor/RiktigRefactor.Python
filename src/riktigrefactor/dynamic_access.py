@@ -38,6 +38,7 @@ _FRAME_ATTRIBUTES_REACHING_ANY_LOCALS = {"f_locals"}
 _FRAME_ATTRIBUTES_REACHING_GLOBALS = {"f_globals", "__globals__"}
 _GETATTR_FAMILY = {"getattr", "setattr", "delattr", "hasattr"}
 _ATTRIBUTES_LISTING_A_NAMESPACE = frozenset({"__dict__", "__globals__", "f_globals"})
+_FUNCTIONS_GIVING_THE_MEMBERS = {"getmembers", "getmembers_static"}
 _FUNCTIONS_LISTING_A_NAMESPACE = frozenset(
     {"vars", "dir", "getmembers", "getmembers_static"}
 )
@@ -1243,6 +1244,18 @@ def _find_name_strings_given_to_the_runtime(
                 yield (
                     DynamicAccess.NAMESPACE_DICT,
                     f"the __dict__ of a module in {file.path}",
+                    file.location_of_node(node),
+                )
+            if (
+                isinstance(node, ast.Call)
+                and getattr(node.func, "id", getattr(node.func, "attr", None))
+                in _FUNCTIONS_GIVING_THE_MEMBERS
+                and node.args
+                and _may_be_one_of_the_modules(context, file, node.args[0], modules)
+            ):
+                yield (
+                    DynamicAccess.NAMESPACE_DICT,
+                    f"the members of a module in {file.path}",
                     file.location_of_node(node),
                 )
             if isinstance(node, ast.ImportFrom):
