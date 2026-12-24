@@ -1,10 +1,17 @@
 """Extract Generator: which selections yield from the function itself."""
 
 import ast
+import sys
 
 import pytest
 
-from riktigrefactor.extract_generator import _yields
+from riktigrefactor.extract_generator import (
+    ExtractGeneratorCodes,
+    _yields,
+    extract_generator,
+)
+from riktigrefactor.protocol import ExtractGeneratorRequest, Position, Refused
+from riktigrefactor.workspace import Workspace
 
 
 @pytest.mark.parametrize(
@@ -28,3 +35,28 @@ def test_a_yield_of_a_comprehension_is_not_one_of_the_function(
     evaluated by the function.
     """
     assert _yields(ast.parse(statement).body) == yields_from_the_function
+
+
+@pytest.mark.skipif(
+    sys.version_info >= (3, 8), reason="Python 3.8 has no `yield` in a comprehension"
+)
+def test_a_selection_whose_only_yield_is_in_a_comprehension_is_refused():
+    """The statement makes a generator, which `yield from` of the extracted function would not give."""
+    text = """\
+def numbers(items):
+    yield 0
+    made = [(yield item) for item in items]
+    yield list(made)
+
+
+assert list(numbers([1, 2])) == [0, [1, 2]]
+"""
+    exec(compile(text, "main.py", "exec"), {})
+    workspace = Workspace.from_texts("/project", {"main.py": text})
+
+    result = extract_generator(
+        ExtractGeneratorRequest("main.py", Position(3, 5), Position(3, 44)), workspace
+    )
+
+    assert isinstance(result, Refused)
+    assert result.reasons[0].code == ExtractGeneratorCodes.NO_YIELD_IN_SELECTION
