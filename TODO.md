@@ -40,6 +40,7 @@
 - Extract Variable refuses a new name that the function already uses (`name-already-used`), so it cannot give each branch the same `cost = ...; res["cost"] = cost` that Consolidate Duplicate Conditional Fragments needs; the `lift-pass-cost` kata starts after that step.
   Allowing it where reusing the name provably cannot change what any read of it sees (such as an `UnboundLocalError` or an earlier value) would close the chain.
 - Prerelease versions become `-ci.N` instead of `-main.N` (npm packages, tags, and update checks); switch right after a version bump, because `-ci.9` sorts before `-main.8` of the same version.
+- The weekly Older Python Versions workflow fails on the copy for 3.5 and 3.6: 10 tests expect success where these versions are refused (`truth-test-count-changes` for Split And-Condition and Join Nested Ifs, no `dataclasses` for Extract Object from Arguments). Give those tests the refusal as their expectation on these versions.
 - A batch result has no `commit` message, which the specification asks of batch mode and of the MCP tool `batch`.
 - Replace Duplicate Function keeps only a function of the same file (`keep` in another file is refused).
 - `visible-outside-workspace` does not follow a star import that makes a private module's name public.
