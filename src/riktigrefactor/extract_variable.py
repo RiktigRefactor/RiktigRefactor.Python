@@ -400,7 +400,15 @@ def _evaluated_before_in_expression(
         return _before(child, [parent.left, parent.right])
     if isinstance(
         parent,
-        (ast.UnaryOp, ast.Await, ast.Yield, ast.YieldFrom, ast.Starred, ast.keyword),
+        (
+            ast.UnaryOp,
+            ast.Await,
+            ast.Yield,
+            ast.YieldFrom,
+            ast.Starred,
+            ast.keyword,
+            ast.withitem,  # the `with` statement itself is refused
+        ),
     ):
         return []
     if isinstance(parent, ast.Attribute):
@@ -445,7 +453,7 @@ def _evaluated_before_in_expression(
         ExtractVariableCodes.EXPRESSION_NOT_EXTRACTABLE,
         f"The selection is inside {type(parent).__name__}, where the tool does not model when it is evaluated.",
         file,
-        parent,
+        parent if hasattr(parent, "lineno") else child,
     )
 
 
