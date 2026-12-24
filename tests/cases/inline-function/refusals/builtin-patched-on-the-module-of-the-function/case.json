@@ -1,0 +1,7 @@
+{
+  "refuse": "global-resolves-differently",
+  "spec": [
+    "Python §4.2.5 Builtins and restricted execution"
+  ],
+  "naiveShouldFail": true
+}

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "pricing"
+  },
+  "refuse": "body-depends-on-its-module",
+  "spec": [
+    "Python §4.2.5 Builtins and restricted execution"
+  ],
+  "naiveShouldFail": true
+}

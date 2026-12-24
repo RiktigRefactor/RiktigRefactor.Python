@@ -1,0 +1,8 @@
+{
+  "options": {
+    "target": "pricing"
+  },
+  "spec": [
+    "Python §4.2.5 Builtins and restricted execution"
+  ]
+}

@@ -18,6 +18,7 @@ from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.members_with_a_role import role_of_global
 from riktigrefactor.module_import_effects import names_of_submodules
 from riktigrefactor.names_in_strings import find_access_by_spelling
+from riktigrefactor.names_set_from_outside import why_new_global_is_used_elsewhere
 from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
     ExtractConstantRequest,
@@ -198,6 +199,9 @@ def _check_name_is_free(
     role = role_of_global(context, file, name)
     if role is not None:
         raise taken(role.why)
+    used = why_new_global_is_used_elsewhere(context, file, name)
+    if used is not None:
+        raise taken(used[0])
 
 
 # ---- the literal and its occurrences ------------------------------------------------------------------------

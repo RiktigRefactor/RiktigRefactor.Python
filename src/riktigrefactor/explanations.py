@@ -667,7 +667,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Give `newLocalNames` another name for the local.",),
     ),
     "global-resolves-differently": Explanation(
-        "Inline Function: a global or builtin the body uses would find something else at the call.",
+        'Inline Function: a global or builtin the body uses would find something else at the call, or code may set the builtin\'s name on one of the modules, as `mock.patch("shop.open")` does.',
         ("Keep the call, or rename the local of the caller that hides the name.",),
     ),
     "function-may-be-unbound": Explanation(
@@ -884,7 +884,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "body-depends-on-its-module": Explanation(
-        "Move to Module: the body uses a global that its module defines, or something that means something else, or records the module, in the target.",
+        'Move to Module: the body uses a global that its module defines, or something that means something else, or records the module, in the target; or a builtin whose name code may set on one of the modules, as `mock.patch("shop.open")` does.',
         ("Pass what the body uses as parameters first, or move it too.",),
     ),
     "new-import-needed": Explanation(

@@ -284,6 +284,85 @@ def why_global_may_be_set_from_outside(
     return None
 
 
+def why_new_global_is_used_elsewhere(
+    context: AnalyzedWorkspace, file: SourceFile, name: str
+) -> tuple[str, Location | None] | None:
+    """Code of another file that reads, sets, or imports the name on the module, which has no such global yet."""
+    found = {
+        Symbol(kind, file.module_key, (), name)
+        for kind in (SymbolKind.BINDING, SymbolKind.UNRESOLVED_NAME)
+    }
+    for occurrence in context.bindings.occurrences:
+        if occurrence.file != file.path and not found.isdisjoint(
+            (occurrence.symbol, *occurrence.alternatives)
+        ):
+            other = context.file(occurrence.file)
+            return (
+                f"{occurrence.file} uses {name} of the module",
+                other.location_of_offsets(
+                    occurrence.start_offset, occurrence.end_offset
+                ),
+            )
+    if context.bindings.global_is_set_by_name_elsewhere(file.module_key, name):
+        return f"other code sets {name} on the module", None
+    return None
+
+
+def why_builtin_may_be_hidden_in(
+    context: AnalyzedWorkspace, file: SourceFile, name: str
+) -> tuple[str, Location | None] | None:
+    """What may give the module a global of the builtin's name, which it does not bind in its own statements: a star
+    import, or code elsewhere, as `mock.patch("shop.open")` does. Code that moves out of the module, or into it, would
+    then look the name up in other globals.
+    """
+    bindings = context.bindings
+    star_import = star_import_that_may_bind(context, file, name)
+    if star_import is not None:
+        return f"a star import in {file.path} may bind it", star_import
+    for hiding in (name, "__builtins__"):
+        symbol = Symbol(SymbolKind.UNRESOLVED_NAME, file.module_key, (), hiding)
+        if (
+            hiding in bindings.module_of_file(file.path).module_level_names
+            or bindings.global_is_set_by_name_elsewhere(file.module_key, hiding)
+            or bindings.meanings.of_symbol(symbol).is_open
+        ):
+            return f"code may set {hiding} on the module", None
+        named = path_naming_global(context, symbol)
+        if named is not None:
+            return f"{named.description} may set {hiding} on the module", named.location
+    if bindings.module_object_may_be_changed(file.module_key):
+        for other in context.workspace.files.values():
+            for node in ast.walk(other.tree):
+                if isinstance(node, ast.Call) and _gives_a_computed_name(node):
+                    return (
+                        "code sets a name that it computes, which may be on the module",
+                        other.location_of_node(node),
+                    )
+    return None
+
+
+def _gives_a_computed_name(call: ast.Call) -> bool:
+    """`setattr(module, name, value)`, `monkeypatch.setattr(module, name, value)`, `mock.patch.object(module, name)`"""
+    function = getattr(call.func, "id", getattr(call.func, "attr", None))
+    if function not in _FUNCTIONS_THAT_SET_OR_DELETE and not (
+        function == "object" and isinstance(call.func, ast.Attribute)
+    ):
+        return False
+    on_itself = (
+        call.args
+        and isinstance(call.args[0], ast.Name)
+        and call.args[0].id in ("self", "cls")
+    )
+    return (
+        not on_itself
+        and len(call.args) > 1
+        and not (
+            isinstance(call.args[1], ast.Constant)
+            or (len(call.args) == 2 and isinstance(call.args[0], ast.Constant))
+        )
+    )
+
+
 def _sets_a_computed_name(node: ast.AST) -> bool:
     if not (
         isinstance(node, ast.Call)

@@ -34,6 +34,11 @@ from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
     global_may_be_rebound,
 )
+from riktigrefactor.names_set_from_outside import (
+    why_builtin_may_be_hidden_in,
+    why_global_may_be_set_from_outside,
+    why_new_global_is_used_elsewhere,
+)
 from riktigrefactor.protocol import (
     ALLOW_IMPORT_CHANGES_OPTION,
     CREATE_TARGET_OPTION,
@@ -363,6 +368,14 @@ class _Move:
                     raise depends(
                         f"uses {name}, which means something else in the other module"
                     )
+                for file in (self.source, self.target):
+                    hidden = why_builtin_may_be_hidden_in(self.context, file, name)
+                    if hidden is not None:
+                        raise RefusalError(
+                            MoveToModuleCodes.BODY_DEPENDS_ON_ITS_MODULE,
+                            f"The body uses the builtin {name}, which a global of {file.path} may hide: {hidden[0]}.",
+                            hidden[1] or self.location,
+                        )
                 continue
             if symbol.is_module_global and (
                 self._is_the_same_import_in_both(name)
@@ -383,6 +396,20 @@ class _Move:
                 "module would have to import this one"
             )
         statement, alias = found
+        imported = Symbol(SymbolKind.BINDING, self.source.module_key, (), name)
+        if self.bindings.meanings.of_symbol(imported).certain is None:
+            raise self.refuse(
+                MoveToModuleCodes.NEW_IMPORT_NEEDED,
+                f"The body uses {name}, and the import that binds it may mean another file in {self.target.path}.",
+            )
+        for file in (self.source, self.target):
+            set_elsewhere = why_global_may_be_set_from_outside(self.context, file, name)
+            if set_elsewhere is not None:
+                raise RefusalError(
+                    MoveToModuleCodes.BODY_DEPENDS_ON_ITS_MODULE,
+                    f"The body uses {name}, which may be something else in {file.path}: {set_elsewhere[0]}.",
+                    set_elsewhere[1] or self.location,
+                )
         if self.source.tree.body.index(statement) > self.source.tree.body.index(
             self.function
         ):
@@ -580,6 +607,7 @@ class _Move:
             used_there
             or self._target_binds(name)
             or self.bindings.occurrences_of(self.new_symbol)
+            or why_new_global_is_used_elsewhere(self.context, self.target, name)
             or hasattr(builtins, name)
             or f"{self.target.module_name}.{name}" in self.workspace.modules
             or name in names_of_submodules(self.workspace, self.target)

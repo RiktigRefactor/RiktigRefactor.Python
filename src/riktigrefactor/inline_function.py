@@ -24,6 +24,7 @@ from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
     global_may_be_rebound,
 )
+from riktigrefactor.names_set_from_outside import why_builtin_may_be_hidden_in
 from riktigrefactor.protocol import (
     InlineFunctionRequest,
     Location,
@@ -1306,6 +1307,14 @@ def _check_globals_resolve_the_same(
             is_shadowed = (
                 name in caller_module.module_level_names or caller_has_star_import
             )
+            for module_file in (function.file, file) if looks_up_builtins else ():
+                hidden = why_builtin_may_be_hidden_in(context, module_file, name)
+                if hidden is not None:
+                    raise _refuse(
+                        InlineFunctionCodes.GLOBAL_RESOLVES_DIFFERENTLY,
+                        f"The body uses {name}, which a global of {module_file.path} may hide: {hidden[0]}.",
+                        hidden[1] or where,
+                    )
             if not looks_up_builtins or is_dunder or is_shadowed:
                 raise _refuse(
                     InlineFunctionCodes.GLOBAL_RESOLVES_DIFFERENTLY,

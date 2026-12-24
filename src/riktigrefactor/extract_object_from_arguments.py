@@ -44,6 +44,7 @@ from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
     global_may_be_rebound,
 )
+from riktigrefactor.names_set_from_outside import why_new_global_is_used_elsewhere
 from riktigrefactor.protocol import (
     ExtractObjectFromArgumentsRequest,
     RefusalCodes,
@@ -434,6 +435,11 @@ class _Grouping:
         role = role_of_global(self.context, self.file, self.type_name)
         if role is not None:
             raise used(f"{self.type_name} has a role in a module: {role.why}.")
+        used_elsewhere = why_new_global_is_used_elsewhere(
+            self.context, self.file, self.type_name
+        )
+        if used_elsewhere is not None:
+            raise used(f"{used_elsewhere[0]}.")
         start, end = (
             self.file.start_offset(self.function),
             self.file.end_offset(self.function),
