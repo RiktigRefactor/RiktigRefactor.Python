@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.14"
+          python-version: "3.15"
       - run: python npm/older_python.py --with-tests copy
       # In an archive, because an artifact has no hidden files and no empty directories.
       - run: tar --create --file copy.tar --directory copy .
