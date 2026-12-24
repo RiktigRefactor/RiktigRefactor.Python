@@ -3,7 +3,7 @@ python = "latest"
 dotnet = "11.0.100"
 ruff = "0.17.8"
 node = "24.22.3"
-"npm:markdownlint-cli2" = "0.24.2"
+"npm:markdownlint-cli2" = "0.25.0"
 uv = "0.14.0"
 "npm:jscpd" = "5.4.4"
 
