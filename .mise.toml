@@ -1,6 +1,6 @@
 [tools]
 python = "latest"
-dotnet = "11.0.100"
+dotnet = "11.0.101"
 ruff = "0.17.8"
 node = "26.15.1"
 "npm:markdownlint-cli2" = "0.25.0"
