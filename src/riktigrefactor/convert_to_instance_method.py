@@ -22,6 +22,7 @@ from riktigrefactor.closed_classes import (
     class_whose_self_is,
     symbol_of_class,
     uses_of_class_other_than_calls,
+    why_a_class_may_have_unseen_subclasses,
     why_class_definition_is_not_closed,
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -461,7 +462,9 @@ def _check_class_is_closed(
             suggestion,
         )
 
-    why = why_class_definition_is_not_closed(context, file, class_node)
+    why = why_class_definition_is_not_closed(
+        context, file, class_node
+    ) or why_a_class_may_have_unseen_subclasses(context)
     if why is not None:
         raise not_closed(why)
     warnings = []

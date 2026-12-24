@@ -1,0 +1,7 @@
+{
+  "refuse": "class-not-closed",
+  "spec": [
+    "Python feature: type.__subclasses__"
+  ],
+  "naiveShouldFail": true
+}

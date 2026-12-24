@@ -1,0 +1,7 @@
+{
+  "refuse": "class-not-closed",
+  "spec": [
+    "Python feature: runpy.run_module"
+  ],
+  "naiveShouldFail": true
+}

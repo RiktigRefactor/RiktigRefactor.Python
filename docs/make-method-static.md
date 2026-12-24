@@ -47,7 +47,7 @@ The cursor is on the `def`, or on a `self.method` call of the method.
 `Class.m(self, args)` does what `self.m(args)` did only if `self` is an instance of exactly that class, so the tool proves that:
 
 - every use of the method name is a call `self.m(...)` in the file, where `self` is the first parameter, never rebound, of an undecorated method of the class, and the arguments bind without error and are not unpacked;
-- the class is closed, as for [Convert to Instance Method](convert-to-instance-method.md): defined once at module level with no base, keyword, or decorator, and used only by calling it, so no subclass can override the method;
+- the class is closed, as for [Convert to Instance Method](convert-to-instance-method.md): defined once at module level with no base, keyword, or decorator, and used only by calling it, so no subclass can override the method; and no code may reach it without its name, with `runpy`, a module loader such as `module_from_spec`, or `__subclasses__`;
 - the method is not used as a value, in the class body or as `self.m` without a call;
 - the name of the class is not bound in any scope around a call, by a type parameter either, and is not a private name such as `__Order`, which Python reads as another name inside a class; and `staticmethod` is the builtin;
 - no code in the workspace may use the name by its spelling, such as `getattr(obj, "m")`.

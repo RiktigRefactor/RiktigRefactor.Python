@@ -22,6 +22,7 @@ from riktigrefactor.closed_classes import (
     class_whose_self_is,
     symbol_of_class,
     uses_of_class_other_than_calls,
+    why_a_class_may_have_unseen_subclasses,
     why_class_definition_is_not_closed,
 )
 from riktigrefactor.dynamic_access import (
@@ -269,7 +270,9 @@ class _Grouping:
     def _check_method(self) -> None:
         """A method is called only as `self.method(...)` in its closed class, so those are all its calls."""
         class_node = self.class_node
-        why = why_class_definition_is_not_closed(self.context, self.file, class_node)
+        why = why_class_definition_is_not_closed(
+            self.context, self.file, class_node
+        ) or why_a_class_may_have_unseen_subclasses(self.context)
         if why is None:
             other_uses = uses_of_class_other_than_calls(
                 self.context, symbol_of_class(self.context, self.file, class_node)

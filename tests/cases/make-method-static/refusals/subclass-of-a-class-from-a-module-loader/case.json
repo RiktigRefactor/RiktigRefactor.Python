@@ -1,0 +1,7 @@
+{
+  "refuse": "class-not-closed",
+  "spec": [
+    "Python feature: importlib.util.module_from_spec"
+  ],
+  "naiveShouldFail": true
+}

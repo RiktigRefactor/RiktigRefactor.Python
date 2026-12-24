@@ -9,7 +9,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 
-from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.dynamic_access import AnalyzedWorkspace, reads_that_make_a_module
 from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import (
@@ -17,6 +17,7 @@ from riktigrefactor.semantics import (
     ScopeKind,
     Symbol,
     SymbolKind,
+    attribute_names_spelled_by,
     mangled_name,
 )
 from riktigrefactor.workspace import SourceFile
@@ -138,6 +139,28 @@ def why_class_definition_is_not_closed(
     ) != 1 or global_may_be_rebound(context, class_symbol):
         return "is bound more than once, or may be replaced by other code"
     return None
+
+
+def why_a_class_may_have_unseen_subclasses(context: AnalyzedWorkspace) -> str | None:
+    """`runpy.run_module("lib")["Order"]` and `module_from_spec(...)` give a class that no use of its name shows, and so
+    does `object.__subclasses__()`; a subclass of it can define the methods of the class again.
+    """
+    key = "why-a-class-may-have-unseen-subclasses"
+    if key not in context.cache:
+        found = None
+        for occurrence in reads_that_make_a_module(context):
+            found = f"may be reached by {occurrence.source_name} in {occurrence.file}"
+            break
+        else:
+            for file in context.workspace.files.values():
+                if any(
+                    "__subclasses__" in attribute_names_spelled_by(node)
+                    for node in ast.walk(file.tree)
+                ):
+                    found = f"may be reached by __subclasses__ in {file.path}"
+                    break
+        context.cache[key] = found
+    return context.cache[key]
 
 
 _ROLES_THAT_ONLY_NAME_IT = {

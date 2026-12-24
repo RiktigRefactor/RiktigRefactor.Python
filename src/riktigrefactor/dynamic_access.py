@@ -190,17 +190,23 @@ def find_dynamic_access(
                 f"a use of {function_name} in {file.path}",
                 location,
             )
-        for occurrence in context.bindings.occurrences:
-            if (
-                occurrence.role in _ROLES_THAT_GET_A_FUNCTION
-                and occurrence.source_name in _FUNCTIONS_MAKING_A_MODULE
-            ):
-                file = context.file(occurrence.file)
-                location = file.location_of_offsets(
-                    occurrence.start_offset, occurrence.end_offset
-                )
-                description = f"a use of {occurrence.source_name} in {file.path}, which can make a module from a file,"
-                yield DynamicAccess.IMPORT_MODULE, description, location
+        for occurrence in reads_that_make_a_module(context):
+            file = context.file(occurrence.file)
+            location = file.location_of_offsets(
+                occurrence.start_offset, occurrence.end_offset
+            )
+            description = f"a use of {occurrence.source_name} in {file.path}, which can make a module from a file,"
+            yield DynamicAccess.IMPORT_MODULE, description, location
+
+
+def reads_that_make_a_module(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
+    """Every read of a function that runs a file and gives its module or its globals."""
+    for occurrence in context.bindings.occurrences:
+        if (
+            occurrence.role in _ROLES_THAT_GET_A_FUNCTION
+            and occurrence.source_name in _FUNCTIONS_MAKING_A_MODULE
+        ):
+            yield occurrence
 
 
 _ROLES_THAT_GET_A_FUNCTION = {

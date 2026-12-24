@@ -19,6 +19,7 @@ from riktigrefactor.closed_classes import (
     class_whose_self_is,
     symbol_of_class,
     uses_of_class_other_than_calls,
+    why_a_class_may_have_unseen_subclasses,
     why_class_definition_is_not_closed,
     why_the_class_cannot_be_named_at,
 )
@@ -265,7 +266,9 @@ def _check_class_is_closed(
     context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
 ) -> None:
     location = file.location_of_node(class_node)
-    why = why_class_definition_is_not_closed(context, file, class_node)
+    why = why_class_definition_is_not_closed(
+        context, file, class_node
+    ) or why_a_class_may_have_unseen_subclasses(context)
     where = location
     if why is None:
         for where in uses_of_class_other_than_calls(
