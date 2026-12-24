@@ -57,5 +57,8 @@
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
   The first adversarial pass, by Claude Sonnet, found three gaps, now closed; repeat it until it finds nothing.
   It ran the results only on Python 3.15, and did not try stubs, `atexit`, `signal`, or pytest plugins.
+- Reorder Parameters refused all 419 places tried in toolz, idna, humanize, boltons and more-itertools on 2026-12-23, so it is of little use on real projects yet.
+  Nearly every refusal is for one use of `import *`, `exec`, `compile`, `sys.modules`, `import_module` or `__import__` somewhere in the project, often in a test or in another module, which blocks nearly every module-level function.
+  Start with `from m import *` of a module of the workspace, whose names can be followed; other refactorings that must find every call share this.
 - Reorder Parameters refuses a function when unrelated code reads `__traceback__`, or calls `vars(args)` on an object that is not a module.
 - Extract Generator counts a `yield` in any part of a comprehension, so on Python 3.7 it may accept a selection that does not yield from the function (`_nodes_of_the_same_scope` in `extract_generator.py`; from reading the code, not run).
