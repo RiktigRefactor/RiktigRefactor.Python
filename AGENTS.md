@@ -35,6 +35,9 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
   Every refactoring that adds, deletes, moves, or re-signs one asks it, or refuses such names in its own check.
 - `class_namespaces.py`: whether a class body looks names up in a plain dict, or a metaclass may answer them.
 - `module_window.py`: which code may use a name before the statement that defines it.
+- `import_roots.py`: which files an import can mean when Python does not import from the root, as in a script next to the file; `name_meanings.py` asks it about every import, so whoever asks what a name can be, or for every use of a symbol, sees those files too.
+- `imported_files.py`: which files of the workspace running a file imports.
+- `implicit_submodules.py`: submodules that importing a standard module loads in another package (derived by a test).
 - `imports_of_another_file.py`: imports that mean another file of the workspace when a script runs from its own directory, or after a change to the import path.
 - `import_path_changes.py`: code and files that change `sys.path`, and which other files a module name may then mean.
 - `objects_given_to_libraries.py`: whether the program visibly gives a class, or an object of it, to code outside the workspace.
@@ -47,7 +50,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `names_checked_by_types.py`: whether `isinstance`, a class pattern, or a mapping pattern of the workspace may look for a member by name.
 - `module_attributes.py`: which attributes of a module object reach its namespace, derived from the running Python.
 - `frames_of_python.py`: what of Python can give a frame, a traceback, or the cells of a closure (derived by `tests/derived_frames.py`).
-- `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin.
+- `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin; every refactoring that moves code to another module, or adds a global, asks it.
 - `source_statements.py`: where statements are in source text.
 - `field_annotations.py`: whether a parameter's annotation can become the annotation of a dataclass field.
 - `independent_expressions.py`: whether two expressions can be evaluated in either order, and `reordered_lists.py`: arguments or parameters written in another order with their comments, both for Reorder Parameters.
