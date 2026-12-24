@@ -920,8 +920,8 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Keep the parameter's name, or make the calls traceable first.",),
     ),
     "dunder-all-not-analyzable": Explanation(
-        "Rename: the module's `__all__` is not a list or tuple of plain string literals changed with `=`, `+=`, `.append`, and `.extend`, so the strings that name the renamed name cannot be found.",
-        ("Write `__all__` as a list of string literals first.",),
+        "Rename: the module's `__all__` is not a list or tuple of plain string literals changed with `=`, `+=`, `.append`, and `.extend`, or a star import reads it and other code may set or change it, so the strings that name the renamed name cannot be found.",
+        ("Write `__all__` as a list of string literals in the module itself first.",),
     ),
     "string-names-symbol": Explanation(
         'Split Variable: a read to rename is in an f-string `=` field or a template string. Rename: a string or template string that the program can observe as source text names the symbol: an f-string `=` field whose text cannot be copied safely, a template string interpolation, a string annotation, or a string that `typing` takes for a type (`Optional["Order"]`).',

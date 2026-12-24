@@ -420,16 +420,10 @@ class _MethodExtraction(Extraction):
             for identifier, node in _identifiers_in(file.tree)
             if identifier == "__all__"
         ]
-        mentioned_in_strings = any(
-            isinstance(node, ast.Constant)
-            and isinstance(node.value, str)
-            and "__all__" in node.value
-            for node in ast.walk(file.tree)
-        )
+        meanings = context.bindings.meanings
         if (
-            mentioned_in_strings
-            or why_global_may_be_set_from_outside(context, file, "__all__") is not None
-            or self.some_file_reaches_dunder_all_of_a_module()
+            why_global_may_be_set_from_outside(context, file, "__all__") is not None
+            or meanings.why_dunder_all_may_be_set_elsewhere(file.module_key) is not None
         ):
             return False
         if not spelled:
@@ -449,18 +443,6 @@ class _MethodExtraction(Extraction):
             ):
                 return name not in [element.value for element in statement.value.elts]
         return False
-
-    def some_file_reaches_dunder_all_of_a_module(self) -> bool:
-        """`lib.__all__.append(name)` and `from lib import __all__` give code the list itself, which it can change."""
-        return any(
-            (isinstance(node, ast.Attribute) and node.attr == "__all__")
-            or (
-                isinstance(node, ast.ImportFrom)
-                and any(alias.name == "__all__" for alias in node.names)
-            )
-            for other in self.workspace.files.values()
-            for node in ast.walk(other.tree)
-        )
 
     # ---- generating the text ----
 

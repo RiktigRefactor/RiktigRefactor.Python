@@ -15,6 +15,15 @@ if TYPE_CHECKING:
     from riktigrefactor.semantics import DynamicNameUse, WorkspaceBindings
 
 
+def modules_that_star_imports_mean(bindings: WorkspaceBindings) -> set[str]:
+    return {
+        module
+        for use in bindings.dynamic_name_uses()
+        if use.kind == "star-import"
+        for module in bindings.modules_of_star_import(use)
+    }
+
+
 def is_of_one_module_of_the_workspace(
     bindings: WorkspaceBindings, use: DynamicNameUse
 ) -> bool:

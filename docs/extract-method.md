@@ -91,7 +91,7 @@ The tool refuses rather than choose another name.
 A star import copies the names of a module that it finds when it runs, so a new name can appear in another module, or replace one there.
 
 - The module of the selection has `from other import *`: accepted only when `other` is a module of the workspace that the tool can see does not bind the name, and the import means that file: `other` is not a name of the standard library, which Python finds before an installed package or `src`, and no other file of the workspace has the name where the directory of a script or a change to the import path puts it first.
-- Another module has `from module import *`: accepted only when the star import leaves the name out, because the name starts with an underscore and the file does not mention `__all__`, or because the file assigns `__all__` once, a list or tuple of string literals that does not hold the name, and nothing else can set it.
+- Another module has `from module import *`: accepted only when the star import leaves the name out, because the name starts with an underscore and nothing gives the module an `__all__`, or because the file assigns `__all__` once, a list or tuple of string literals that does not hold the name, and [no other code can set or change it](rename.md#star-imports).
 
 ## Checks after the edit
 

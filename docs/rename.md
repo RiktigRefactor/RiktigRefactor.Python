@@ -66,6 +66,11 @@ It does so only where that is certain; otherwise it refuses, unless `allowStarIm
 - no file of the workspace has the new name as a word, so it cannot hide anything where it arrives;
 - no importing module binds the old name itself, has a submodule of that name, or defines `__getattr__`.
 
+Every string of the `__all__` of each module that a star import reads must be known too, or the rename is refused (`dunder-all-not-analyzable`).
+It is not known when anything but the statements of the module itself may set or change the list: `lib.__all__ = [...]` or `from lib import __all__` in any file, a use of `lib.__all__` that may keep the list, `globals()["__all__"]`, the word `__all__` in another string or a script, such as code for `exec`, or code that copies names that it computes into the module, as `vars(lib).update(vars(other))` does.
+Going through the list, comparing it, and copying it with a builtin such as `sorted` is accepted.
+[dunder_all.py](../src/riktigrefactor/dunder_all.py) decides this for every refactoring that follows star imports; those that keep the name find its uses whatever the list holds.
+
 ### Frames
 
 A frame gives the variables of its function by name (`f_locals`, `inspect.getargvalues`), a traceback gives frames, and `inspect.getclosurevars` gives the variables of a closure by name.
@@ -201,7 +206,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - A keyword argument whose callee cannot be determined (`keyword-callee-unknown`), and parameters that may be passed by keyword (`parameter-keyword-use-possible`).
 - A parameter of a method that Python calls with keywords that the program spells elsewhere (`parameter-keyword-use-possible`): `__init_subclass__` when the workspace creates a class with keywords other than by a class statement, as `type("C", (Base,), {}, flag=1)` and `types.new_class` do; `__new__` when the workspace has `__getnewargs_ex__`, `__reduce__`, `__reduce_ex__`, or `copyreg.__newobj_ex__`, whose keywords `copy` and `pickle` pass; and `__replace__`, which `copy.replace` calls with the keywords of its caller.
   These are derived from the running Python by `tests/test_protocols_calling_with_keywords.py`.
-- An `__all__` that is built in some other way (`dunder-all-not-analyzable`).
+- An `__all__` that is built in some other way, or that a star import reads and [other code may change](#star-imports) (`dunder-all-not-analyzable`).
 
 ## Command
 

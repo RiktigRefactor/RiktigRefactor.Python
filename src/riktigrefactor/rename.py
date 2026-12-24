@@ -108,6 +108,7 @@ from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.star_imports import (
     globals_given_by_star_imports,
     is_of_one_module_of_the_workspace,
+    modules_that_star_imports_mean,
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import (
@@ -237,7 +238,9 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
         for occurrence in occurrences
     ]
     edits.extend(_edits_for_observable_source_text(context, occurrences))
-    string_edits = _dunder_all_edits(context, symbols, new_name)
+    string_edits = _dunder_all_edits(
+        context, symbols, new_name, follows_star_imports=follows_star_imports
+    )
     edits.extend(string_edits.edits)
     _refuse_strings_that_may_be_types(
         context, symbols, new_name, string_edits.updated_spans
@@ -2127,15 +2130,37 @@ def _dunder_all_strings(
     return constants
 
 
+def _refuse_dunder_all_set_elsewhere(
+    context: AnalyzedWorkspace, module_key: str
+) -> None:
+    """A star import would fail when `__all__` keeps the old name in a string that is not found."""
+    found = context.bindings.meanings.why_dunder_all_may_be_set_elsewhere(module_key)
+    if found is not None:
+        why, location = found
+        raise _refuse(
+            RenameRefusalCodes.DUNDER_ALL_NOT_ANALYZABLE,
+            f"__all__ of {module_key}, which a star import reads, may hold names that its own statements do not "
+            f"show: {why}.",
+            location,
+        )
+
+
 def _is_name_of_a_module(symbol: Symbol) -> bool:
     """A global, or a name that a star import gives the module."""
     return symbol.is_module_global or symbol.kind is SymbolKind.UNRESOLVED_NAME
 
 
 def _dunder_all_edits(
-    context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str
+    context: AnalyzedWorkspace,
+    symbols: set[Symbol],
+    new_name: str,
+    *,
+    follows_star_imports: bool,
 ) -> _StringEdits:
     result = _StringEdits([], set())
+    star_imported: set[str] = set()
+    if follows_star_imports:
+        star_imported = modules_that_star_imports_mean(context.bindings)
     for module_key in sorted(
         {symbol.module for symbol in symbols if _is_name_of_a_module(symbol)}
     ):
@@ -2148,6 +2173,8 @@ def _dunder_all_edits(
             if _is_name_of_a_module(symbol) and symbol.module == module_key
         }
         file = module.file
+        if module_key in star_imported or file.module_name in star_imported:
+            _refuse_dunder_all_set_elsewhere(context, module_key)
         for constant in _dunder_all_strings(context, module_key):
             if constant.value not in names:
                 continue

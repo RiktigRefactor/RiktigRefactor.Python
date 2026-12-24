@@ -16,11 +16,13 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from riktigrefactor.dunder_all import DunderAllElsewhere
 from riktigrefactor.import_roots import ImportRoots, is_key_without_a_module_name
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile, Workspace
 
 if TYPE_CHECKING:
+    from riktigrefactor.protocol import Location
     from riktigrefactor.semantics import Occurrence, Symbol
 
 _STANDARD_MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED = {"antigravity", "this"}
@@ -119,6 +121,8 @@ class NameMeanings:
         self.names_given_to_calls: set[str] = set()
         self.modules_set_by_computed_names: set[str] = set()
         self._cache: dict[Symbol, Meaning] = {}
+        self._dunder_all_elsewhere: DunderAllElsewhere | None = None
+        self._is_finding_dunder_all = False
         self._loaded_cache: dict[str, dict[str, int]] = {}
         self._modules_loaded_anywhere = self._find_modules_loaded_anywhere()
         self._loads_modules_by_name = any(
@@ -169,6 +173,20 @@ class NameMeanings:
 
     def forget(self) -> None:
         self._cache.clear()
+        self._dunder_all_elsewhere = None
+
+    def why_dunder_all_may_be_set_elsewhere(
+        self, module: str
+    ) -> tuple[str, Location | None] | None:
+        """Code that may set or change the `__all__` of the module, besides its own statements that name it."""
+        if self._dunder_all_elsewhere is None:
+            if self._is_finding_dunder_all:  # to follow a name, this asks itself
+                return "it is not known yet", None
+            self._is_finding_dunder_all = True
+            self._dunder_all_elsewhere = DunderAllElsewhere(self)
+            self._is_finding_dunder_all = False
+            self._cache.clear()
+        return self._dunder_all_elsewhere.why_it_may_be_set(module)
 
     # ---- symbols ----
 
@@ -457,14 +475,14 @@ class NameMeanings:
             file is not None
             and name.startswith("_")
             and "__all__" not in file.module_level_names
+            and self.why_dunder_all_may_be_set_elsewhere(file.file.module_key) is None
         ):
             return NOTHING
         if symbol.kind == "unresolved-name":
-            if self.may_be_set_from_outside(symbol):
-                return UNKNOWN
+            found = UNKNOWN if self.may_be_set_from_outside(symbol) else NOTHING
             if file is None or symbol in seen:
-                return NOTHING
-            return self._given_by_star_imports(file, name, seen | {symbol})
+                return found
+            return found | self._given_by_star_imports(file, name, seen | {symbol})
         if symbol.kind == "module" and not self._may_be_loaded(symbol.module):
             if file is None or "__all__" not in file.module_level_names:
                 return NOTHING
