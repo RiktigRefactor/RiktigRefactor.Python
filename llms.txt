@@ -1,0 +1,17 @@
+# riktig-py
+
+> riktig-py refactors Python code (rename, extract, inline, move, and more) and preserves its behavior; it refuses when it cannot prove a change safe.
+
+Install it with `npm install -g riktig-py`; it needs Node.js 22 or later to install, and Python 3.5 or later to run.
+Run `riktig-py skill` for the instructions for AI agents that match the installed version.
+Start the MCP server with `riktig-py mcp` (stdio), for example `claude mcp add riktig-py -- riktig-py mcp`.
+
+## Docs
+
+- [SKILL.md](https://raw.githubusercontent.com/RiktigRefactor/RiktigRefactor.Python/main/src/riktigrefactor/SKILL.md): how to use the tool, for AI agents
+- [Command line](https://raw.githubusercontent.com/RiktigRefactor/RiktigRefactor.Python/main/docs/command-line.md): commands, options, and exit codes
+- [MCP server](https://raw.githubusercontent.com/RiktigRefactor/RiktigRefactor.Python/main/docs/mcp.md): the tools and protocol versions
+- [Refactorings](https://raw.githubusercontent.com/RiktigRefactor/RiktigRefactor.Python/main/README.md): what there is, and which are experimental
+- [Refusal codes](https://raw.githubusercontent.com/RiktigRefactor/RiktigRefactor.Python/main/refusal-codes.md): every refusal and warning code
+- [Limitations](https://raw.githubusercontent.com/RiktigRefactor/RiktigRefactor.Python/main/docs/limitations.md): refusals and what is out of scope
+- [When and why to refactor](https://raw.githubusercontent.com/RiktigRefactor/RiktigRefactor.Spec/main/refactorings/when-and-why.md): which refactoring to use

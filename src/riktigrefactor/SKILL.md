@@ -8,6 +8,26 @@ description: Use when renaming, extracting, inlining, or moving Python code. rik
 For the refactorings below, prefer this tool over editing by hand.
 Its output preserves behavior (unless you pass an `--allow-...` option or `--experimental`); a hand edit might not.
 
+## When to refactor
+
+Use the tool for every change that one of these refactorings covers, also when the edit looks easy: it needs no tests to show that nothing broke.
+Refactor for a reason (to make the next change easy, to make code testable, or to understand it), in small steps, and before changing behavior.
+When the user asked only for a fix or a feature, make only the refactorings that it needs, and say which.
+
+| You want to | Use |
+| --- | --- |
+| Say what something is | `rename`, `extract-variable`, `extract-constant` |
+| Shorten a long function | `extract-method`, after `split-variable` or `extract-iife` where it is refused |
+| Test one part of a function | `extract-method`, then `make-method-static` if it needs no object |
+| Put behavior where its data is | `make-method-static`, `move-static-member`, `convert-to-instance-method` |
+| Remove duplication | `replace-duplicate-function`, `consolidate-duplicate-conditional-fragments`, `extract-constant` |
+| Simplify a signature | `extract-object-from-arguments`, `replace-parameter-with-value`, `reorder-parameters` |
+| Untangle conditions | `split-and-condition`, `join-nested-ifs`, `chain-exclusive-ifs`, `return-from-each-branch` |
+| Specialize code for one case, then simplify it | `inline-function`, `unroll-loop`, `simplify-constant-condition` |
+| Remove a needless layer | `inline-function` |
+
+For when each one helps, and when to leave the code alone, see [When and why to refactor](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/when-and-why.md).
+
 ## Refactorings
 
 | Command | Location | What it does |
@@ -94,8 +114,14 @@ The exit code is 0 on success, 1 on a refusal, and 2 on an error.
 
 A refusal has a code, a message, usually a location, and sometimes a suggestion.
 Change the selection or the code as it says, then retry.
+`riktig-py explain-refusal CODE` says more about a refusal or warning code.
 Do not make the same change by hand to get around a refusal without telling the user that it is not verified.
 The `--allow-...` options of `rename` can change behavior; ask the user before using one.
+
+## MCP
+
+`riktig-py mcp` is an MCP server with the same refactorings as tools: `extract-method` is `extract_method`, and `--new-name` is `newName` in `options`.
+`location` takes `file` and `selectionPattern`, and `apply: true` writes the files; without it, the call is a preview.
 
 ## Batch
 

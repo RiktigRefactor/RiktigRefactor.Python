@@ -540,3 +540,30 @@ def test_the_tool_descriptions_have_the_words_of_the_skill():
     )
 
     assert SELECTION_PATTERN in re.sub(r"\n+", " ", skill)
+
+
+def test_the_skill_recommends_only_refactorings_that_the_tool_has():
+    skill = (REPOSITORY / "src" / "riktigrefactor" / "SKILL.md").read_text(
+        encoding="utf-8"
+    )
+    table = skill.split("| You want to | Use |")[1].split("\n\n")[0]
+
+    recommended = set(re.findall(r"`([a-z-]+)`", table))
+
+    assert recommended <= {r.name for r in REFACTORINGS}
+
+
+def test_llms_txt_links_to_files_that_exist():
+    text = (REPOSITORY / "llms.txt").read_text(encoding="utf-8")
+    ours = (
+        "https://raw.githubusercontent.com/RiktigRefactor/RiktigRefactor.Python/main/"
+    )
+
+    paths = [
+        link[len(ours) :]
+        for link in re.findall(r"\((\S+)\)", text)
+        if link.startswith(ours)
+    ]
+
+    assert paths
+    assert [path for path in paths if not (REPOSITORY / path).is_file()] == []

@@ -39,6 +39,25 @@ It parses your code with that Python, so use the version your project runs on.
 It supports versions of Python that are past their end of life on purpose.
 A project that is stuck on one needs tests before it can upgrade safely, and often needs refactoring before it can have tests.
 
+## Use it from an AI agent over MCP
+
+`riktig-py mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) server on stdin and stdout, so an agent can use the refactorings as tools.
+It needs no extra packages.
+To add it to Claude Code:
+
+```shell
+claude mcp add riktig-py -- riktig-py mcp
+```
+
+Other MCP clients usually take a configuration such as:
+
+```json
+{ "mcpServers": { "riktig-py": { "command": "riktig-py", "args": ["mcp"] } } }
+```
+
+There is a tool for each refactoring, such as `extract_method`, plus `batch`, `explain_refusal`, and `list_refactorings`.
+See [the MCP server](docs/mcp.md) for how the tools work.
+
 ## What it can do
 
 The tool has these refactorings, and Batch to run any of them together:
@@ -290,7 +309,7 @@ riktig-py rename --workspace . --file src/order.py --at 12:5 --new-name count
 riktig-py batch --workspace . actions.jsonl --apply
 ```
 
-See [the command line](docs/command-line.md) for the options and exit codes, [the library](docs/library.md) for using it from code, and [refusals and limitations](docs/limitations.md).
+See [the command line](docs/command-line.md) for the options and exit codes, [the MCP server](docs/mcp.md), [the library](docs/library.md) for using it from code, and [refusals and limitations](docs/limitations.md).
 
 ## Reporting issues
 

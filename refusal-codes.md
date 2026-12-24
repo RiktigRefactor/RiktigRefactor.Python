@@ -197,6 +197,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 ## Warnings
 
 A result can have these warnings (the refactoring succeeds).
+
 | Code | Meaning |
 |---|---|
 | `comment-lost` | A comment in code that the edit replaces is dropped, because the new code has no place for it. The behavior is the same, but what the comment explained is gone. |

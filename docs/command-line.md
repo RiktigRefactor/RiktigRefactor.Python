@@ -5,7 +5,7 @@ To run it from a clone instead, run `./build-and-test` once, then use `.venv/bin
 Without `-P`, Python looks for modules in the current directory first, so a file of the workspace named like a module of the standard library, such as `types.py`, would run in place of that module.
 `-P` needs Python 3.11 or later; with an earlier one, use the `riktig-py` of the clone.
 
-There is a command for each refactoring, plus `batch`, `explain-refusal`, `skill`, `install`, `report-issue`, and `doctor`; `riktig-py --help` lists them, and each refactoring's page shows an example.
+There is a command for each refactoring, plus `batch`, `explain-refusal`, `mcp` (the [MCP server](mcp.md)), `skill`, `install`, `report-issue`, and `doctor`; `riktig-py --help` lists them, and each refactoring's page shows an example.
 
 ```shell
 riktig-py rename --workspace . --file src/order.py --at 12:5 --new-name count
