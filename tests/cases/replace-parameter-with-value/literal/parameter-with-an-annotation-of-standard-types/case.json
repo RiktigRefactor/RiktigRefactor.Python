@@ -1,0 +1,7 @@
+{
+  "minimumPythonVersion": "3.10",
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §8.11 Annotations"
+  ]
+}

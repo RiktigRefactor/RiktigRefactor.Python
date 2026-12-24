@@ -12,6 +12,7 @@ from typing import Tuple
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
+from riktigrefactor.function_uses import annotation_only_reads_names
 from riktigrefactor.members_with_a_role import check_function_has_no_role
 from riktigrefactor.protocol import (
     RefusalCodes,
@@ -73,7 +74,7 @@ def replace_parameter_with_value(
     function = parameter_occurrence.scope.node
     parameter = parameter_occurrence.node
     function_file = context.file(parameter_occurrence.file)
-    _check_parameter_is_plain(function_file, function, parameter)
+    _check_parameter_is_plain(context, function_file, function, parameter)
     for _, description, where in find_dynamic_access(
         context, [parameter_occurrence.symbol]
     ):
@@ -169,7 +170,9 @@ def _default_of(function, parameter: ast.arg) -> ast.expr | None:
     return arguments.kw_defaults[index]
 
 
-def _check_parameter_is_plain(file: SourceFile, function, parameter: ast.arg) -> None:
+def _check_parameter_is_plain(
+    context: AnalyzedWorkspace, file: SourceFile, function, parameter: ast.arg
+) -> None:
     arguments = function.args
     location = file.location_of_node(parameter)
 
@@ -182,9 +185,11 @@ def _check_parameter_is_plain(file: SourceFile, function, parameter: ast.arg) ->
         raise refuse(
             "The function has *args or **kwargs, which a call may fill in ways the tool does not follow."
         )
-    if parameter.annotation is not None:
+    if parameter.annotation is not None and not annotation_only_reads_names(
+        context, file, parameter.annotation
+    ):
         raise refuse(
-            "The parameter has an annotation, which is evaluated or stored where the function is defined."
+            "The parameter has an annotation, and evaluating it where the function is defined may run other code."
         )
     if _default_of(function, parameter) is not None:
         raise refuse("The parameter has a default value, so a call may leave it out.")
