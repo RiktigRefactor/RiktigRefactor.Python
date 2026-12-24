@@ -1,0 +1,8 @@
+{
+  "refuse": "call-not-convertible",
+  "spec": [
+    "Python §8.10 Type parameter lists"
+  ],
+  "naiveShouldFail": true,
+  "minimumPythonVersion": "3.12"
+}

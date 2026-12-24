@@ -72,6 +72,7 @@ These are always refused:
 - A target module that defines `__getattr__`, a lazy import of either module or that binds either class, and a file that names `__lazy_modules__` or `sys.set_lazy_imports`.
 - A new import of a submodule, such as `shop.pricing`, that would bind `pricing` in `shop` where `shop/__init__.py` uses that name for something else, or where a star import of `shop` would then take it.
 - An attribute that can change, where the source module may run both as the script and as an imported module.
+- A target class with a private name, such as `__Limits`, for a use inside a class, where Python reads another name (`reference-not-movable`).
 - `module-may-have-another-name`: a file may import either module by another name, or an import may mean either module or another file of the same name, which is next to a script or in a directory that a change to the import path may put first.
 - A use before the target class is defined in the target file.
 - A file that already uses the target class's name for something else, or on whose module other code sets that name or looks for it with `hasattr` and the like.

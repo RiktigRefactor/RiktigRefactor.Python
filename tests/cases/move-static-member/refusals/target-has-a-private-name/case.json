@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "__Limits"
+  },
+  "refuse": "reference-not-movable",
+  "spec": [
+    "Python §6.2.1.1 Private name mangling"
+  ],
+  "naiveShouldFail": true
+}

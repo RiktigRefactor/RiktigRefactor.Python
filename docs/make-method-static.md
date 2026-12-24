@@ -49,7 +49,7 @@ The cursor is on the `def`, or on a `self.method` call of the method.
 - every use of the method name is a call `self.m(...)` in the file, where `self` is the first parameter, never rebound, of an undecorated method of the class, and the arguments bind without error and are not unpacked;
 - the class is closed, as for [Convert to Instance Method](convert-to-instance-method.md): defined once at module level with no base, keyword, or decorator, and used only by calling it, so no subclass can override the method;
 - the method is not used as a value, in the class body or as `self.m` without a call;
-- the name of the class is not bound in any scope around a call, and `staticmethod` is the builtin;
+- the name of the class is not bound in any scope around a call, by a type parameter either, and is not a private name such as `__Order`, which Python reads as another name inside a class; and `staticmethod` is the builtin;
 - no code in the workspace may use the name by its spelling, such as `getattr(obj, "m")`.
 
 ## What is refused
@@ -59,7 +59,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The cursor is not on a method defined once in a class at the top level of the file; the method has a decorator, is a special method (`__len__`), or has no first positional parameter; or the class body uses its name (`not-an-instance-method`).
 - The body uses `super` or `__class__` (`method-uses-class-context`).
 - The new receiver name is not an identifier, the method already uses it, or the receiver is used inside an f-string or template string, which can show its source text (`receiver-name-taken`).
-- A use of the method is not a call on `self` in the file of the class, unpacks `*` or `**`, would raise `TypeError`, passes a keyword named like the receiver, is in a scope that hides the class name, has parentheses around its first argument, or has a comment or line break before the name of the method (`call-not-convertible`).
+- A use of the method is not a call on `self` in the file of the class, unpacks `*` or `**`, would raise `TypeError`, passes a keyword named like the receiver, is in a scope that hides the class name, is in a class whose own name starts with two underscores, has parentheses around its first argument, or has a comment or line break before the name of the method (`call-not-convertible`).
 - The class is not closed (`class-not-closed`).
 - `staticmethod` might not be the builtin, because the module or class binds it or has a star import (`staticmethod-not-builtin`).
 - Code may use the name by its spelling (`dynamic-access-possible`).

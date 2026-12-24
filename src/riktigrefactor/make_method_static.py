@@ -20,6 +20,7 @@ from riktigrefactor.closed_classes import (
     symbol_of_class,
     uses_of_class_other_than_calls,
     why_class_definition_is_not_closed,
+    why_the_class_cannot_be_named_at,
 )
 from riktigrefactor.convert_to_instance_method import (
     call_binds_without_error,
@@ -415,21 +416,14 @@ def _calls_of_method(
 def _check_call_can_name_the_class(
     context, file: SourceFile, call: ast.Call, class_node: ast.ClassDef, not_convertible
 ) -> None:
-    module = context.bindings.module_of_file(file.path)
+    why = why_the_class_cannot_be_named_at(context, file, call, class_node.name)
+    if why is not None:
+        raise not_convertible(why)
     node = context.parents.of(file, call)
     while node is not None:
         if isinstance(node, _STRING_WITH_SOURCE_TEXT_NODES):
             raise not_convertible(
                 "is inside an f-string or template string, which can show its source text"
-            )
-        scope = module.scope_of(node)
-        if (
-            scope is not None
-            and node is not file.tree
-            and class_node.name in scope.bound_names
-        ):
-            raise not_convertible(
-                f"is in a scope that binds {class_node.name}, which would hide the class"
             )
         node = context.parents.of(file, node)
     after_function = file.text[file.end_offset(call.func) : file.end_offset(call)]

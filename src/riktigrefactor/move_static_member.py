@@ -23,6 +23,7 @@ from riktigrefactor.class_namespaces import (
 from riktigrefactor.closed_classes import (
     symbol_of_class,
     why_class_definition_is_not_closed,
+    why_the_class_cannot_be_named_at,
 )
 from riktigrefactor.convert_to_instance_method import check_dynamic_access
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
@@ -997,23 +998,15 @@ class _Move:
                 if use_file.start_offset(receiver) < use_file.end_offset(target_class):
                     raise not_movable(f"is before {target_class.name} is defined")
             node = self.context.parents.of(use_file, occurrence.node)
-            module = module_of(use_file.path)
+            why = why_the_class_cannot_be_named_at(
+                self.context, use_file, occurrence.node, self.target_class_name
+            )
+            if why is not None:
+                raise not_movable(why)
             while node is not None:
                 if isinstance(node, _STRING_WITH_SOURCE_TEXT_NODES):
                     raise not_movable(
                         "is inside an f-string or template string, which can show its source text"
-                    )
-                scope = module.scope_of(node)
-                type_parameters = {
-                    parameter.name for parameter in getattr(node, "type_params", [])
-                }
-                if self.target_class_name in type_parameters or (
-                    scope is not None
-                    and node is not use_file.tree
-                    and self.target_class_name in scope.bound_names
-                ):
-                    raise not_movable(
-                        f"is in a scope that binds {self.target_class_name}, which would hide the target"
                     )
                 node = self.context.parents.of(use_file, node)
             references.append((use_file, receiver))

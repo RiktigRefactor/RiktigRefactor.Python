@@ -12,7 +12,13 @@ from collections.abc import Iterator
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.protocol import Location
-from riktigrefactor.semantics import OccurrenceRole, ScopeKind, Symbol, SymbolKind
+from riktigrefactor.semantics import (
+    OccurrenceRole,
+    ScopeKind,
+    Symbol,
+    SymbolKind,
+    mangled_name,
+)
 from riktigrefactor.workspace import SourceFile
 
 METHODS_RECEIVING_THE_CLASS = {"__new__", "__init_subclass__", "__class_getitem__"}
@@ -60,6 +66,36 @@ def class_whose_self_is(
     ):
         return None
     return class_node
+
+
+def why_the_class_cannot_be_named_at(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST, class_name: str
+) -> str | None:
+    """Why code that takes the place of the node cannot reach a class of the module by its name."""
+    module = context.bindings.module_of_file(file.path)
+    around = context.parents.of(file, node)
+    innermost_class = None
+    while around is not None and around is not file.tree:
+        scope = module.scope_of(around)
+        type_parameters = {
+            parameter.name for parameter in getattr(around, "type_params", None) or []
+        }
+        if class_name in type_parameters or (
+            scope is not None and class_name in scope.bound_names
+        ):
+            return f"is in a scope that binds {class_name}, which would hide the class"
+        if innermost_class is None and isinstance(around, ast.ClassDef):
+            innermost_class = around
+        around = context.parents.of(file, around)
+    if (
+        innermost_class is not None
+        and mangled_name(class_name, innermost_class.name) != class_name
+    ):
+        return (
+            f"is in the class {innermost_class.name}, where Python reads the private name {class_name} as "
+            f"{mangled_name(class_name, innermost_class.name)}"
+        )
+    return None
 
 
 def symbol_of_class(
