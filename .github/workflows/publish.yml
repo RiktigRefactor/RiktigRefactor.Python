@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - name: Compute version
         id: ver
         env:
@@ -77,7 +77,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
       - name: Set version
         env:
           V: ${{ needs.build.outputs.version }}
@@ -93,7 +93,7 @@ jobs:
           grep -Fx "VERSION = \"$version\"" src/riktigrefactor/version.py
           echo "DIST_TAG=$dist_tag" >> "$GITHUB_ENV"
       # Trusted publishing needs npm 11.5.1 or later.
-      - run: npm install --global npm@11
+      - run: npm install --global npm@12
       - run: npm publish --tag "$DIST_TAG"
 
   github-release:

@@ -30,7 +30,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       # As the task build-and-test in .mise.toml does.
       - run: python -m pip install --editable ".[dev]"
       - run: python -m pytest
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.14"
+          python-version: "3.15"
       - run: python npm/older_python.py --with-tests copy
       # In an archive, because an artifact has no hidden files and no empty directories.
       - run: tar --create --file copy.tar --directory copy .
@@ -71,7 +71,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - run: python -m pip install astunparse pytest ${{ matrix.python == '3.5' && 'toml' || 'tomli' }}
       # Their pip cannot install a package that only has a pyproject.toml, so that it is editable.
       - run: python -c "import os, site; open(os.path.join(site.getsitepackages()[-1], 'riktigrefactor.pth'), 'w').write(os.path.abspath('src'))"
