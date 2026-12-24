@@ -58,8 +58,8 @@ RECEIVER_NAME_OPTION = "receiverName"
 _STRING_WITH_SOURCE_TEXT_NODES = tuple(
     getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name)
 )
-_OPENING_PARENTHESIS_AND_SPACE = re.compile(r"\(([ \t\r\n\f]*)")
-_EMPTY_ARGUMENT_LIST = re.compile(r"\([ \t\r\n\f]*\)")
+_OPENING_PARENTHESIS_AND_SPACE = re.compile(r"\(((?:[ \t\r\n\f]|#[^\r\n]*[\r\n])*)")
+_EMPTY_ARGUMENT_LIST = re.compile(r"\((?:[ \t\r\n\f]|#[^\r\n]*[\r\n])*\)")
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
@@ -438,11 +438,9 @@ def _check_call_can_name_the_class(
         first = min(file.start_offset(argument) for argument in following)
         opening = file.text[file.end_offset(call.func) : first]
         if not _OPENING_PARENTHESIS_AND_SPACE.fullmatch(opening):
-            raise not_convertible(
-                "has a comment or parentheses before its first argument"
-            )
+            raise not_convertible("has parentheses around its first argument")
     elif not _EMPTY_ARGUMENT_LIST.fullmatch(after_function):
-        raise not_convertible("has a comment in its empty argument list")
+        raise not_convertible("has something else in its empty argument list")
     if file.text[file.start_offset(call.func.value) : file.end_offset(call.func)] != (
         file.text[file.start_offset(call.func.value) : file.end_offset(call.func.value)]
         + "."

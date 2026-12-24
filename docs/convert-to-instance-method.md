@@ -51,7 +51,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The cursor is not on a function defined once with `def` at the top level of the file (`not-a-module-function`); `async def` is not supported.
 - The receiver is not the first positional parameter, or has a default (`receiver-not-first-parameter`).
 - The definition would behave differently in a class body: a decorator, annotation, type parameter, non-constant default, private name (`__x`, which the class mangles), `super`, or `__class__` (`definition-changes-in-class`).
-- A use of the function is not a call in the same file that passes `self` of a method of one class as its first positional argument; or it unpacks `*` or `**`; or it would raise `TypeError` on binding its arguments (the message names the function); or it is inside an f-string or template string; or it has a comment or parentheses around the receiver (`call-not-convertible`).
+- A use of the function is not a call in the same file that passes `self` of a method of one class as its first positional argument; or it unpacks `*` or `**`; or it would raise `TypeError` on binding its arguments (the message names the function); or it is inside an f-string or template string; or it has parentheses around the receiver (`call-not-convertible`).
   The function must be called at least once, since the calls name the class.
 - The function is defined after the class, so a method could run before the function exists (`function-defined-after-class`).
 - The class is not closed, as above (`class-not-closed`).

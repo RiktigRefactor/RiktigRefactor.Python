@@ -59,7 +59,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The cursor is not on a method defined once in a class at the top level of the file; the method has a decorator, is a special method (`__len__`), or has no first positional parameter; or the class body uses its name (`not-an-instance-method`).
 - The body uses `super` or `__class__` (`method-uses-class-context`).
 - The new receiver name is not an identifier, the method already uses it, or the receiver is used inside an f-string or template string, which can show its source text (`receiver-name-taken`).
-- A use of the method is not a call on `self` in the file of the class, unpacks `*` or `**`, would raise `TypeError`, passes a keyword named like the receiver, is in a scope that hides the class name, or has a comment or parentheses next to the receiver (`call-not-convertible`).
+- A use of the method is not a call on `self` in the file of the class, unpacks `*` or `**`, would raise `TypeError`, passes a keyword named like the receiver, is in a scope that hides the class name, has parentheses around its first argument, or has a comment or line break before the name of the method (`call-not-convertible`).
 - The class is not closed (`class-not-closed`).
 - `staticmethod` might not be the builtin, because the module or class binds it or has a star import (`staticmethod-not-builtin`).
 - Code may use the name by its spelling (`dynamic-access-possible`).

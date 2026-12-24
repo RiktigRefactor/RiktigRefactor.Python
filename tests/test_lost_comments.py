@@ -125,6 +125,8 @@ def test_a_comment_on_a_rewritten_import_is_lost():
     [
         ("remove-unused-import", "import json  # noqa\nx = 1\n", (1, 8), {}, "x = 1\n", [1]),
         ("remove-unused-import", "from json import (dump,  # a\n                  dumps)\ndumps(1)\n", (1, 19), {}, "from json import (dumps)\ndumps(1)\n", [1]),
+        ("make-method-static", "class C:\n    def f(self, a=1):\n        return a\n\n    def g(self):\n        return self.f(  # one\n            1) + self.f(  # two\n        )\n", (2, 9), {"receiverName": "self"}, "class C:\n    @staticmethod\n    def f(self, a=1):\n        return a\n\n    def g(self):\n        return C.f(self,  # one\n            1) + C.f(self)\n", [7]),
+        ("convert-to-instance-method", "def f(c, a):\n    return a\n\n\nclass C:\n    def g(self):\n        return f(  # one\n            self,  # two\n            1)\n", (1, 5), {"receiver": "c"}, "class C:\n    def g(self):\n        return self.f(  # one\n            1)\n\n    def f(c, a):\n        return a\n", [8]),
         ("remove-dead-assignment", "def f():\n    a = 1  # why\n    return 2\n", (2, 5), {}, "def f():\n    return 2\n", [2]),
         ("unroll-loop", "for i in range(1):  # once\n    print(i)\n", (1, 1), {}, "i = 0\nprint(i)\n", [1]),
         ("replace-parameter-with-value", "def f(a,  # one\n      b):\n    return a + b\n\n\nf(1,  # uno\n  2)\n", (1, 7), {}, "def f(b):\n    a = 1\n    return a + b\n\n\nf(2)\n", [1, 6]),

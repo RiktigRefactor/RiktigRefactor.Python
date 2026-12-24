@@ -56,7 +56,7 @@ A star import that makes a private module's name public is not followed.
 
 A refactoring never refuses because it would lose a comment or a docstring: it drops it, and reports the warning `comment-lost` where it was.
 A comment that moves with its code gives no warning.
-Make Method Static and Convert to Instance Method still refuse a call with a comment next to its receiver (`call-not-convertible`).
+Make Method Static still refuses a call with a comment or line break between `self` and the name of the method (`call-not-convertible`).
 
 ## References outside the program
 

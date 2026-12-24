@@ -93,9 +93,13 @@ _BUILTINS_REACHING_CLASS_OR_ATTRIBUTES = {"type", "dir"}
 _STRING_WITH_SOURCE_TEXT_NODES = tuple(
     getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name)
 )
-_OPENING_PARENTHESIS = re.compile(r"\(\s*")
-_COMMA_BETWEEN_ARGUMENTS = re.compile(r"\s*,\s*")
-_OPTIONAL_COMMA_BEFORE_CLOSING = re.compile(r"\s*(?:,\s*)?")
+_OPENING_PARENTHESIS = re.compile(r"\((?:[ \t\r\n\f]|#[^\r\n]*[\r\n])*")
+_COMMA_BETWEEN_ARGUMENTS = re.compile(
+    r"(?:[ \t\r\n\f]|#[^\r\n]*[\r\n])*,(?:[ \t\r\n\f]|#[^\r\n]*[\r\n])*"
+)
+_OPTIONAL_COMMA_BEFORE_CLOSING = re.compile(
+    r"(?:[ \t\r\n\f]|#[^\r\n]*[\r\n])*(?:,(?:[ \t\r\n\f]|#[^\r\n]*[\r\n])*)?"
+)
 _ENCODING_DECLARATION = re.compile(r"^[ \t\f]*#.*?coding[:=]")
 
 
@@ -384,9 +388,7 @@ def _receiver_call(
     if not _OPENING_PARENTHESIS.fullmatch(
         text_before_receiver
     ) or not _receiver_is_followed_by_comma_or_closing(file, call):
-        raise not_convertible(
-            "has a comment or parentheses around its receiver argument"
-        )
+        raise not_convertible("has parentheses around its receiver argument")
     return _ReceiverCall(call, class_node)
 
 
