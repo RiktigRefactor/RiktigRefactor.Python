@@ -1,9 +1,0 @@
-{
-  "options": {
-    "newName": "includeme"
-  },
-  "spec": [
-    "Python feature: Pyramid includeme"
-  ],
-  "refuse": "runtime-protocol-name"
-}

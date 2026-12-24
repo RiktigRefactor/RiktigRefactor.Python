@@ -720,7 +720,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "runtime-protocol-name": Explanation(
-        "Rename: the old or the new name is a dunder name (`__x__`), which Python looks up by spelling; or a name that unittest, pytest, or another framework finds by its spelling, such as a fixture, a test that would stop or start to be found, or `setUpModule`. Convert to Instance Method, Extract Object from Arguments, Inline Function with `inlineAll`, Make Method Static, Reorder Parameters, Replace Duplicate Function, and Replace Parameter with Value: Python, its standard library, unittest, pytest, or something that a build file configures may call the function or method by its name, such as `write` of an object that `print` gets.",
+        "Rename: the old or the new name is a dunder name (`__x__`), which Python looks up by spelling; or a name that unittest or pytest finds by its spelling, such as a fixture, a test that would stop or start to be found, or `setUpModule`. Convert to Instance Method, Extract Object from Arguments, Inline Function with `inlineAll`, Make Method Static, Reorder Parameters, Replace Duplicate Function, and Replace Parameter with Value: Python, its standard library, unittest, pytest, or something that a build file configures may call the function or method by its name, such as `write` of an object that `print` gets.",
         (
             "Keep the name; Python or a test framework finds it by its spelling.",
             "Choose another new name if that one is the problem.",

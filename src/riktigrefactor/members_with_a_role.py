@@ -1,4 +1,4 @@
-"""Whether Python, its standard library, or a framework uses a global or a method because of its name.
+"""Whether Python, its standard library, unittest, or pytest uses a global or a method because of its name.
 
 A refactoring that adds or deletes such a member, or gives it another name, signature, or place, can change what that
 code does although nothing in the workspace refers to the member. The specification calls these members with a role.
@@ -47,7 +47,7 @@ def role_of_global(
     """What a function, class, or other global of the file with this name does, or would do, because of its name."""
     if is_dunder_name(name):
         return Role("Python may look up a dunder name")
-    why = role_of_a_module_global(name, context.workspace, file)
+    why = role_of_a_module_global(name, context.workspace)
     if why is not None:
         return Role(why)
     return _role_in_a_build_file(context, file, name)

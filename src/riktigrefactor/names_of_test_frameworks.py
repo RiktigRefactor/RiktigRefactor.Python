@@ -14,11 +14,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from riktigrefactor.names_of_frameworks import framework_name_role
 from riktigrefactor.source_files import files_under
 
 if TYPE_CHECKING:
-    from riktigrefactor.workspace import SourceFile, Workspace
+    from riktigrefactor.workspace import Workspace
 
 _MODULE_NAMES = frozenset(["load_tests", "setUpModule", "tearDownModule"])
 _PYTEST_MODULE_NAMES = frozenset(
@@ -42,19 +41,14 @@ _SPELLS_PYTEST = re.compile(r"(?<!\w)_?pytest")
 _OPTIONS_THAT_CHANGE_COLLECTED_NAMES = re.compile(r"python_functions|python_classes")
 
 
-def role_of_a_module_global(
-    name: str, workspace: Workspace, file: SourceFile
-) -> str | None:
-    """Why unittest, pytest, or another framework would use a global of the file because of its name alone."""
+def role_of_a_module_global(name: str, workspace: Workspace) -> str | None:
+    """Why unittest or pytest would use a global of a module because of its name alone."""
     role = module_name_role(name)
     if role is not None:
         return f"unittest finds a function of a module by its name, {role}"
     role = pytest_name_role(name, uses_pytest(workspace).collected_names_are_configured)
     if role is not None:
         return f"pytest finds a global of a module by its name, {role}"
-    role = framework_name_role(name, file)
-    if role is not None:
-        return f"a framework may find a global of a module by its name, {role}"
     return None
 
 

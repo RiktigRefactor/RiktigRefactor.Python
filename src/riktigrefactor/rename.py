@@ -51,7 +51,6 @@ from riktigrefactor.names_in_strings import (
     texts_reaching_function,
 )
 from riktigrefactor.names_in_stubs import stub_declaring
-from riktigrefactor.names_of_frameworks import framework_name_role
 from riktigrefactor.names_of_test_frameworks import (
     PytestUse,
     gets_arguments_by_name,
@@ -778,17 +777,6 @@ def _refuse_names_of_test_frameworks(
                 f"unittest finds {symbol.name if old_role else new_name} by its name.",
                 _location_of(context.bindings, occurrence),
             )
-    for symbol in symbols:
-        module = context.bindings.modules.get(symbol.module)
-        if module is None or not _is_name_of_a_module(symbol):
-            continue
-        for name in (symbol.name, new_name):
-            role = framework_name_role(name, module.file)
-            if role is not None:
-                raise _refuse(
-                    RefusalCodes.RUNTIME_PROTOCOL_NAME,
-                    f"A framework may find {name} in {module.file.path} by its name, {role}.",
-                )
     _refuse_names_that_pytest_looks_up(
         context, symbols, new_name, uses_pytest(context.workspace)
     )

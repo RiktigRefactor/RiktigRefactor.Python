@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "configure"
+  },
+  "spec": [
+    "Python feature: Sphinx extension API"
+  ],
+  "notes": "Of the names that frameworks look up, only those of unittest and pytest are refused; the others are a documented limitation."
+}
