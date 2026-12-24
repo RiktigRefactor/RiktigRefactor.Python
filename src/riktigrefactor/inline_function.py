@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
 from riktigrefactor.lost_comments import comment_lost
 from riktigrefactor.members_with_a_role import check_function_has_no_role
 from riktigrefactor.names_in_strings import (
@@ -417,6 +418,7 @@ def _every_call(context: AnalyzedWorkspace, function: _Function) -> list[Occurre
                 function.file.location_of_offsets(use.start_offset, use.end_offset),
                 "Inline the calls one at a time, without inlineAll.",
             )
+    check_no_import_only_may_mean(context, function.symbol)
     calls = []
     for occurrence in context.bindings.occurrences_with_origin(function.symbol):
         if (

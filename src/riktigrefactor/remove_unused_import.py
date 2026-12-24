@@ -320,8 +320,8 @@ def _check_nothing_uses_the_name(
     if len(context.bindings.occurrences_of(symbol)) != 1:
         raise used("the module uses or binds the name elsewhere")
     for occurrence in context.bindings.occurrences:
-        if occurrence.file != file.path and symbol in context.bindings.alias_chain(
-            occurrence.symbol
+        if occurrence.file != file.path and context.bindings.may_use(
+            occurrence, symbol
         ):
             raise used(f"{occurrence.file} uses it through this module")
     code_that_may_spell_it: ast.AST = file.tree

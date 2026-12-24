@@ -31,6 +31,7 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.source_files import (
     connected_files,
+    directories_given_to_pytest,
     directory_links,
     doctests_of_text_files,
     evidence_about_src,
@@ -302,6 +303,8 @@ class Workspace:
         self.directory_links: list[tuple[str, str]] = []
         self.files_changing_the_import_path: list[str] = []
         """Files other than Python code that may put directories on `sys.path` (see source_files.py)."""
+        self.directories_given_to_pytest: list[tuple[str, tuple[str, ...]]] = []
+        """Each configuration file with `pythonpath`, and a directory that it names, relative to the root."""
         self.build_files: list[BuildFile] = []
         """The build and task files, which can name a module and an object in it (see names_in_build_files.py)."""
         self.stub_files: list[StubFile] = []
@@ -367,6 +370,7 @@ class Workspace:
         workspace.files_changing_the_import_path = files_that_change_the_import_path(
             root_path
         )
+        workspace.directories_given_to_pytest = directories_given_to_pytest(root_path)
         workspace.build_files = build_files_in(root_path)
         workspace.stub_files = stub_files_in(root_path)
         for file in files:
@@ -424,6 +428,7 @@ class Workspace:
         )
         workspace.directory_links = self.directory_links
         workspace.files_changing_the_import_path = self.files_changing_the_import_path
+        workspace.directories_given_to_pytest = self.directories_given_to_pytest
         workspace.build_files = self.build_files
         workspace.stub_files = self.stub_files
         return workspace

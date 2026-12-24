@@ -13,9 +13,11 @@ from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.frames_of_python import dotted_path_of
+from riktigrefactor.import_roots import DirectoriesOnThePath
 from riktigrefactor.module_import_effects import names_the_file_may_be_imported_as
+from riktigrefactor.semantics import WorkspaceBindings
 from riktigrefactor.source_files import Parts, parts_of
-from riktigrefactor.workspace import SourceFile
+from riktigrefactor.workspace import SourceFile, Workspace
 
 LISTS_OF_THE_IMPORT_SYSTEM = {
     "sys.path",
@@ -80,11 +82,28 @@ class OtherFileOfAModule:
     change: ImportPathChange
 
 
+def directories_on_the_path(
+    workspace: Workspace, bindings: WorkspaceBindings
+) -> DirectoriesOnThePath:
+    changes = changes_to_the_import_path(AnalyzedWorkspace(workspace, bindings))
+    known = {change.directory for change in changes if change.directory is not None}
+    return DirectoriesOnThePath(
+        known, any(change.directory is None for change in changes)
+    )
+
+
 def changes_to_the_import_path(context: AnalyzedWorkspace) -> list[ImportPathChange]:
     if "import-path-changes" not in context.cache:
         changes = [
             ImportPathChange(f"{path} may put directories on the import path", None)
             for path in context.workspace.files_changing_the_import_path
+        ]
+        changes += [
+            ImportPathChange(
+                f"{path} makes pytest put {'/'.join(directory) or 'the root'} on the import path",
+                directory,
+            )
+            for path, directory in context.workspace.directories_given_to_pytest
         ]
         for file in context.workspace.files.values():
             changes += [

@@ -386,7 +386,9 @@ class _MethodExtraction(Extraction):
         if self.star_import_leaves_out_the_name():
             return
         for use in context.bindings.dynamic_name_uses():
-            if use.kind == "star-import" and use.detail == file.module_key:
+            if use.kind == "star-import" and (
+                file.module_key in self.context.bindings.modules_of_star_import(use)
+            ):
                 raise RefusalError(
                     ExtractMethodCodes.STAR_IMPORT_MAY_BIND_FUNCTION_NAME,
                     f"This star import would bind {name} in {use.file} as well.",

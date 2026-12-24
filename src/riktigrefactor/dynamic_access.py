@@ -109,7 +109,10 @@ def find_dynamic_access(
         file = context.file(use.file)
         if use.kind == "star-import":
             if global_symbols and (
-                use.detail in global_modules or file.module_key in global_modules
+                file.module_key in global_modules
+                or not global_modules.isdisjoint(
+                    context.bindings.modules_of_star_import(use)
+                )
             ):
                 yield (
                     DynamicAccess.STAR_IMPORT,
@@ -403,25 +406,24 @@ def _star_imports_binding_one_of(
 ) -> Iterator[tuple[str, Location]]:
     """`from pkg import *` where a global of `pkg` is the module, which the importing file then has by that name."""
     for use in context.bindings.dynamic_name_uses():
-        imported = (
-            context.workspace.modules.get(use.detail)
-            if use.kind == "star-import"
-            else None
-        )
-        if imported is None:
+        if use.kind != "star-import":
             continue
-        names = context.bindings.modules[imported.module_key].module_level_names
+        imported = context.bindings.modules_of_star_import(use)
+        files = [context.bindings.meanings.file_of_module(m) for m in imported]
         bound = [
             origin
-            for name in names
+            for file in files
+            if file is not None
+            for name in context.bindings.modules[file.module_key].module_level_names
             for origin in context.bindings.possible_origins_of(
-                Symbol(SymbolKind.BINDING, imported.module_key, (), name)
+                Symbol(SymbolKind.BINDING, file.module_key, (), name)
             )
         ]
         bound += [
             Symbol(SymbolKind.MODULE, m, (), "")
             for m in modules
-            if m.startswith(f"{use.detail}.")
+            for package in imported
+            if m.startswith(f"{package}.")
         ]
         if any(_is_module_or_its_package(origin, modules) for origin in bound):
             location = context.file(use.file).location_of_offsets(

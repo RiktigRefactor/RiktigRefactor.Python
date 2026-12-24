@@ -20,6 +20,8 @@ from riktigrefactor.dynamic_access import (
     find_uses_of_the_spelling_outside_the_binding_model,
     sys_modules_reads,
 )
+from riktigrefactor.imported_files import files_imported_by, modules_named_by
+from riktigrefactor.imports_of_another_file import why_a_new_import_may_fail
 from riktigrefactor.members_with_a_role import role_of_global
 from riktigrefactor.module_import_effects import (
     from_import_calls_getattr_of,
@@ -162,7 +164,6 @@ class _Move:
         self._check_definition()
         self._check_body()
         self._check_name_is_free_in_target()
-        imports_to_rewrite, source_needs_import = self._check_references()
         for file in (self.source, self.target):
             for other, statement in imports_that_may_reach_by_another_module_name(
                 self.workspace, file, self.symbol.name
@@ -173,6 +174,7 @@ class _Move:
                     "directory above it is an import root, which Move to Module cannot follow.",
                     other.location_of_node(statement),
                 )
+        imports_to_rewrite, source_needs_import = self._check_references()
         self._check_imports_to_copy()
         for symbol in (self.symbol, self.new_symbol):
             for _, description, where in find_access_by_spelling(
@@ -258,7 +260,7 @@ class _Move:
         self.files_that_must_not_be_imported |= {
             occurrence.file
             for occurrence in self.bindings.occurrences
-            if self.symbol in self.bindings.alias_chain(occurrence.symbol)
+            if self.bindings.may_use(occurrence, self.symbol)
         }
         reached = self._files_imported_by(target)
         if reached & self.files_that_must_not_be_imported:
@@ -602,11 +604,7 @@ class _Move:
         definition_start = self.source.start_offset(self.function)
         definition_end = self.source.end_offset(self.function)
         for occurrence in self.bindings.occurrences:
-            candidates = (occurrence.symbol, *occurrence.alternatives)
-            if not any(
-                self.symbol in self.bindings.alias_chain(candidate)
-                for candidate in candidates
-            ):
+            if not self.bindings.may_use(occurrence, self.symbol):
                 continue
             file = self.context.file(occurrence.file)
             if occurrence.node is self.function:
@@ -654,11 +652,19 @@ class _Move:
     def _check_already_imports_target(
         self, file: SourceFile, statements_before: list[ast.stmt]
     ) -> None:
-        if not any(
+        is_imported_already = any(
             self.target.module_name in modules_named_by(file, statement)
             and isinstance(statement, (ast.Import, ast.ImportFrom))
             for statement in statements_before
-        ):
+        )
+        why = why_a_new_import_may_fail(
+            self.context, file, self.target, is_imported_already
+        )
+        if why is not None:
+            raise RefusalError(
+                RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME, why, self.location
+            )
+        if not is_imported_already:
             self.import_changes.append(
                 (
                     file.path,
@@ -924,23 +930,6 @@ class _Move:
         return meanings
 
 
-def files_imported_by(workspace: Workspace, file: SourceFile) -> set[str]:
-    """The paths of the workspace files that running the file imports, directly or through other imports."""
-    reached: set[str] = set()
-    pending = [file]
-    while pending:
-        current = pending.pop()
-        for node in ast.walk(current.tree):
-            for module in modules_named_by(current, node):
-                parts = module.split(".")
-                for length in range(1, len(parts) + 1):
-                    imported = workspace.modules.get(".".join(parts[:length]))
-                    if imported is not None and imported.path not in reached:
-                        reached.add(imported.path)
-                        pending.append(imported)
-    return reached
-
-
 def path_of_new_module(workspace: Workspace, source: SourceFile, name: str) -> str:
     """The file of the module that createTarget makes, next to the source; refuses one that may change other imports."""
 
@@ -1018,20 +1007,6 @@ def is_docstring(statement: ast.stmt) -> bool:
         and isinstance(statement.value, ast.Constant)
         and isinstance(statement.value.value, str)
     )
-
-
-def modules_named_by(file: SourceFile, node: ast.AST) -> list[str]:
-    if isinstance(node, ast.Import):
-        return [alias.name for alias in node.names]
-    if not isinstance(node, ast.ImportFrom):
-        return []
-    module = node.module or ""
-    if node.level:
-        base = file.containing_package_name
-        for _ in range(node.level - 1):
-            base = base.rpartition(".")[0]
-        module = ".".join(part for part in (base, node.module) if part)
-    return [module, *(f"{module}.{alias.name}" for alias in node.names)]
 
 
 def _add_move_options(command: argparse.ArgumentParser) -> None:

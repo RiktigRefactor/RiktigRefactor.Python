@@ -1,0 +1,11 @@
+{
+  "options": {
+    "receiver": "order"
+  },
+  "refuse": "module-may-have-another-name",
+  "spec": [
+    "Python §7.11 The import statement",
+    "Python §5.5 The Path Based Finder"
+  ],
+  "naiveShouldFail": true
+}

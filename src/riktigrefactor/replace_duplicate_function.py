@@ -16,6 +16,7 @@ from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_uses_of_the_spelling_outside_the_binding_model,
 )
+from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
 from riktigrefactor.members_with_a_role import check_function_has_no_role
 from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
@@ -120,6 +121,7 @@ def replace_duplicate_function(
         context, duplicate_symbol, file.location_of_node(duplicate)
     )
     kept_symbol = Symbol(SymbolKind.BINDING, file.module_key, (), kept.name)
+    check_no_import_only_may_mean(context, duplicate_symbol)
     calls = _calls_to_retarget(context, file, duplicate, duplicate_symbol)
     for symbol in (duplicate_symbol, kept_symbol):
         for _, description, where in find_access_by_spelling(context, [symbol]):
@@ -360,11 +362,9 @@ def _calls_to_retarget(
     start, end = file.start_offset(duplicate), file.end_offset(duplicate)
     calls = []
     for occurrence in context.bindings.occurrences:
-        uses_duplicate = any(
-            symbol in context.bindings.alias_chain(candidate)
-            for candidate in (occurrence.symbol, *occurrence.alternatives)
-        )
-        if not uses_duplicate or occurrence.node is duplicate:
+        if occurrence.node is duplicate or not context.bindings.may_use(
+            occurrence, symbol
+        ):
             continue
         if occurrence.file != file.path:
             raise used(occurrence, "is used from another file")

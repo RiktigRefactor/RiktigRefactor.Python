@@ -7,6 +7,7 @@ program. So a file in one is source when the rest of the program imports it, or 
 from __future__ import annotations
 
 import ast
+import re
 import stat
 import sys
 from collections.abc import Iterable, Iterator, Mapping
@@ -229,6 +230,53 @@ def files_that_change_the_import_path(root: Path) -> list[str]:
         if entry.suffix == ".pth"
         or (not _is_developer_script(entry) and _names_pythonpath(entry))
     )
+
+
+_PYTEST_CONFIGURATION_FILES = {
+    ".pytest.ini",
+    ".pytest.toml",
+    "pyproject.toml",
+    "pytest.ini",
+    "pytest.toml",
+    "setup.cfg",
+    "tox.ini",
+}
+_PYTHONPATH_OF_PYTEST = re.compile(
+    r"^[ \t]*pythonpath[ \t]*=[ \t]*(\[[^\]]*\]|[^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*)",
+    re.MULTILINE,
+)
+
+
+def directories_given_to_pytest(root: Path) -> list[tuple[str, Parts]]:
+    """Each configuration file that may set `pythonpath` for pytest, and each directory it names, relative to the root.
+
+    The section is not looked at, and a directory outside the root is left out.
+    """
+    found = []
+    for entry in files_under(root):
+        if entry.name not in _PYTEST_CONFIGURATION_FILES:
+            continue
+        text = entry.read_bytes().decode("utf-8", "replace")
+        for value in _PYTHONPATH_OF_PYTEST.findall(text):
+            for given in re.findall(r"""[^\s"',\[\]]+""", value):
+                directory = _parts_below(root, entry.parent, given)
+                if directory is not None:
+                    found.append((entry.relative_to(root).as_posix(), directory))
+    return sorted(set(found))
+
+
+def _parts_below(root: Path, directory: Path, given: str) -> Parts | None:
+    parts = list(directory.relative_to(root).parts)
+    if given.startswith("/"):
+        return None
+    for part in given.replace("\\", "/").split("/"):
+        if part == "..":
+            if not parts:
+                return None
+            parts.pop()
+        elif part not in ("", "."):
+            parts.append(part)
+    return tuple(parts)
 
 
 def build_files(root: Path) -> list[str]:

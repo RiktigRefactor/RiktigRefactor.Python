@@ -114,7 +114,10 @@ _ROLES_THAT_ONLY_NAME_IT = {
 def uses_of_class_other_than_calls(
     context: AnalyzedWorkspace, class_symbol: Symbol
 ) -> Iterator[Location]:
-    """Where the class is used other than by calling it, such as a base class or a value."""
+    """Where the class is used other than by calling it, such as a base class or a value.
+
+    A call of what may or may not be the class, as through an import that depends on the import root, is a call too.
+    """
     for occurrence in context.bindings.occurrences_with_origin(class_symbol):
         is_attribute_of_class = (
             occurrence.role is OccurrenceRole.IMPORT_BINDING
@@ -127,10 +130,10 @@ def uses_of_class_other_than_calls(
         is_call = isinstance(parent, ast.Call) and parent.func is occurrence.node
         if (
             is_call
-            and context.bindings.meanings.of_expression(
+            and class_symbol
+            in context.bindings.meanings.of_expression(
                 use_file, occurrence.node
-            ).certain
-            == class_symbol
+            ).possible
         ):
             continue
         yield use_file.location_of_offsets(

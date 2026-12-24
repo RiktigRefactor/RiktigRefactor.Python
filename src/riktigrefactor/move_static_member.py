@@ -26,10 +26,12 @@ from riktigrefactor.closed_classes import (
 )
 from riktigrefactor.convert_to_instance_method import check_dynamic_access
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
+from riktigrefactor.imported_files import files_imported_by
 from riktigrefactor.imports_of_another_file import (
     ambiguous_imports,
-    file_that_a_new_import_may_mean,
+    check_no_import_only_may_mean,
     files_led_through,
+    why_a_new_import_may_fail,
 )
 from riktigrefactor.make_method_static import check_staticmethod_is_the_builtin
 from riktigrefactor.module_import_effects import (
@@ -45,11 +47,7 @@ from riktigrefactor.move_static_member_allow_list import (
     unsupported_syntax_in_method,
     unsupported_value,
 )
-from riktigrefactor.move_to_module import (
-    files_imported_by,
-    is_docstring,
-    path_of_new_module,
-)
+from riktigrefactor.move_to_module import is_docstring, path_of_new_module
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
@@ -91,7 +89,6 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
-from riktigrefactor.source_files import imports_of, parts_of
 from riktigrefactor.source_statements import (
     lines_of_statement,
     newline_of,
@@ -980,6 +977,7 @@ class _Move:
                         use_file, receiver
                     ).possible
                 ):
+                    check_no_import_only_may_mean(self.context, source_class)
                     raise _refuse(
                         MoveStaticMemberCodes.CLASS_NOT_CLOSED,
                         f"{receiver.id} may be the class {self.source_class.name} or something else: an import, an assignment, "
@@ -1203,20 +1201,9 @@ class _Move:
 
     def _check_module_name_of_target_works(self, file: SourceFile) -> None:
         """Some import shows that the directory we take for the import root is one; relative imports do not show it."""
-        found = file_that_a_new_import_may_mean(self.context, file, self.target)
-        if found is not None:
-            other, when = found
-            raise self.refuse(
-                RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
-                f"{file.path} would import {self.target_module_name}, which means {other.path} {when}.",
-            )
-        if self.is_shown_to_be_importable(self.target):
-            return
-        raise self.refuse(
-            RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
-            f"{file.path} would import {self.target_module_name}, but no file shows that {self.target.path} can be imported "
-            "by that name; its import root may be another directory.",
-        )
+        why = why_a_new_import_may_fail(self.context, file, self.target)
+        if why is not None:
+            raise self.refuse(RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME, why)
 
     def _check_import_does_not_bind_over_a_package_global(
         self, file: SourceFile, first_use: int
@@ -1268,29 +1255,6 @@ class _Move:
                 for node in ast.walk(statement)
             ):
                 return False
-        return False
-
-    def is_shown_to_be_importable(self, target: SourceFile) -> bool:
-        def root_and_package(file: SourceFile) -> tuple[str, str]:
-            name = file.module_name or ""
-            length = len(parts_of(file.path)) - name.count(".") - 1
-            return "/".join(parts_of(file.path)[:length]), name.partition(".")[
-                0
-            ] if "." in name else ""
-
-        root, package = root_and_package(target)
-        for file in self.workspace.files.values():
-            for name in imports_of(file.path, file.tree).absolute:
-                imported = self.workspace.modules.get(name)
-                if imported is None:
-                    continue
-                imported_root, imported_package = root_and_package(imported)
-                if imported_root == root and package in (
-                    "",
-                    imported_package,
-                    imported.module_name,
-                ):
-                    return True
         return False
 
     def _check_no_star_import_of(self, file: SourceFile, name: str) -> None:

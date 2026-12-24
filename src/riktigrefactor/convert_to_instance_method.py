@@ -25,6 +25,7 @@ from riktigrefactor.closed_classes import (
     why_class_definition_is_not_closed,
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
 from riktigrefactor.instance_attributes import find_dynamic_attribute_access
 from riktigrefactor.members_with_a_role import (
     check_function_has_no_role,
@@ -134,6 +135,7 @@ def convert_to_instance_method(
     location = file.location_of_node(function)
     _check_receiver_is_first_parameter(function, request.receiver, location)
     _check_definition_behaves_the_same_in_a_class(file, function, location)
+    check_no_import_only_may_mean(context, symbol)
     calls = _calls_passing_self(context, file, function, symbol, location)
     class_node = calls[0].class_node
     warnings = _check_class_is_closed(

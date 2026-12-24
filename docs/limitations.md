@@ -373,9 +373,15 @@ This applies to every refactoring that checks for code using a module-level name
 - Code nested too deeply for the interpreter that runs the tool is an error, and nothing is changed.
   Python 3.12 and 3.13 allow about 3,000 levels on Windows and 10,000 on Linux, and an expression such as `a + b + c` nests one level for each `+`; later versions allow more.
 - Imports are resolved from the workspace's paths alone: an installed package that shadows a workspace module, or a directory outside the workspace that PYTHONPATH names, is not seen.
-  A script's own directory is: where two files have one module name below different directories, and a script next to one of them runs an import of that name, Rename and Move Static Member refuse (`module-may-have-another-name`).
+  An import by a name that means nothing from the root, such as `import prices` for `app/prices.py`, may mean every file with that name below any directory, as it does in a script next to the file, or in a test with `app` on its path.
+  Every refactoring then counts it as a use that it cannot change, and that may set a name of the module, subclass its classes, or give their objects to a library.
+  Where the name already means a file at the root, or a module of Python, an import may mean another file too only when something in the workspace puts that file first: a script next to it that runs the import, or a change to the import path.
+  A file with a relative import directly in the module is not taken for a script, since Python can run it only as part of its package.
   So are changes to the import path in the workspace: code that changes `sys.path`, `sys.meta_path` or `sys.path_hooks` in any way but reading it, calls of `site` that add directories, `.pth` files, and any file that names PYTHONPATH, other than a [developer script](#references-outside-the-program).
   Where a module name involved may then mean another file of the workspace, the two refactorings refuse (`module-may-have-another-name`).
+  The setting `pythonpath` of pytest, in `pyproject.toml`, `pytest.ini`, `tox.ini` or `setup.cfg`, counts as putting its directories first.
+  A change to an unknown directory is not taken to hide a module of Python, such as `logging` behind `app/logging.py`.
   Only `sys.path.insert` or `sys.path.append` of a directory computed from `__file__` with `os.path` and literals is resolved to that directory; any other change may put any directory of the workspace first.
-- Move Static Member adds an import of a module only when some file imports, not relatively, from the same import root and package, which shows that the name works.
+- Move Static Member and Move to Module add an import of a module only when some file imports, not relatively, from the same import root and package, which shows that the name works, or, for Move to Module, when both files are in one directory that is not a package.
+  They do not add one to a file of a package that may run as a script and imports nothing from its package, since the import root of a script is its own directory.
 - Source files must be UTF-8.

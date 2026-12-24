@@ -16,6 +16,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from riktigrefactor.import_roots import ImportRoots, is_key_without_a_module_name
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -67,6 +68,7 @@ class ImportedName:
     member: str | None
     is_whole_path: bool
     """False for `import a.b`, which binds `a`."""
+    is_relative: bool = False
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,7 @@ class StarImport:
     start_offset: int
     end_offset: int
     module: str
+    is_relative: bool = False
 
 
 @dataclass
@@ -96,8 +99,10 @@ class NameMeanings:
         occurrences_of_node: Callable[[str, ast.AST], list[Occurrence]],
         make_symbol: Callable[[str, str, str], Symbol],
         binding_roles: frozenset,
+        roots: ImportRoots,
     ) -> None:
         self.workspace = workspace
+        self.roots = roots
         self.files = files
         self.known_module_names = known_module_names
         self.imports_of_symbol = imports_of_symbol
@@ -207,7 +212,7 @@ class NameMeanings:
             return found or itself
         if not self._is_bound_after_star_imports(file, symbol, bindings):
             found |= self._given_by_star_imports(file, symbol.name, seen)
-        submodule = f"{file.file.module_name}.{symbol.name}"
+        submodule = f"{file.file.module_key}.{symbol.name}"
         is_submodule = symbol.name in file.submodules and self._may_be_loaded(submodule)
         if is_submodule and not self._submodule_is_hidden(
             file, symbol, imports, bindings
@@ -216,8 +221,21 @@ class NameMeanings:
         return found or itself
 
     def _module(self, name: str) -> Meaning:
-        kind = "module" if name in self.known_module_names else "external"
+        kind = "module" if self._is_of_the_workspace(name) else "external"
         return Meaning(frozenset({self.make_symbol(kind, name, "")}))
+
+    def _is_of_the_workspace(self, module: str) -> bool:
+        return module in self.known_module_names or is_key_without_a_module_name(module)
+
+    def _submodule(self, module: str, name: str) -> str | None:
+        submodule = f"{module}.{name}"
+        if submodule in self.known_module_names:
+            return submodule
+        return (
+            self.roots.submodule(module, name)
+            if is_key_without_a_module_name(module)
+            else None
+        )
 
     def _submodule_is_hidden(
         self,
@@ -239,23 +257,26 @@ class NameMeanings:
 
     def _of_import(self, imported: ImportedName, seen: frozenset[Symbol]) -> Meaning:
         if imported.member is not None:
-            return self._of_member(
-                imported.module,
-                imported.member,
-                imported.file,
-                imported.start_offset,
-                seen,
-            )
+            found = NOTHING
+            for module in self._modules_meant(
+                imported.file, imported.module, imported.is_relative
+            ):
+                found |= self._of_member(
+                    module, imported.member, imported.file, imported.start_offset, seen
+                )
+            return found
         first, *rest = (
             imported.module.split(".") if imported.is_whole_path else [imported.module]
         )
-        found = self._module(first)
+        found = NOTHING
+        for module in self._modules_meant(imported.file, first, False):
+            found |= self._module(module)
         for name in rest:  # `import a.b as c` reads the attribute `b` of `a`
             reached = NOTHING
-            for module in found.possible:
-                if module.kind in ("module", "external") and not module.name:
+            for symbol in found.possible:
+                if symbol.kind in ("module", "external") and not symbol.name:
                     reached |= self._of_member(
-                        module.module, name, imported.file, None, seen
+                        symbol.module, name, imported.file, None, seen
                     )
                 else:
                     reached |= UNKNOWN
@@ -264,14 +285,24 @@ class NameMeanings:
             return self._module(imported.module)
         return found
 
+    def _modules_meant(
+        self, importer: SourceFile, module: str, is_relative: bool
+    ) -> list[str]:
+        """The module of the name, and each other one that the import can mean when it runs with another import root."""
+        return [
+            module,
+            *sorted(self.roots.other_modules(importer, module, is_relative)),
+        ]
+
     def member_symbol(self, module: str, name: str) -> Symbol:
         """The symbol that `module.name` reads, before it is followed."""
         file = self._module_file(module)
         if file is not None and name in file.module_level_names:
             return self.make_symbol("binding", file.file.module_key, name)
-        if f"{module}.{name}" in self.known_module_names:
-            return self.make_symbol("module", f"{module}.{name}", "")
-        if module in self.known_module_names:
+        submodule = self._submodule(module, name)
+        if submodule is not None:
+            return self.make_symbol("module", submodule, "")
+        if self._is_of_the_workspace(module):
             return self.make_symbol(
                 "unresolved-name",
                 file.file.module_key if file is not None else module,
@@ -286,7 +317,11 @@ class NameMeanings:
 
     def _module_file(self, module: str) -> NamesOfFile | None:
         file = self.workspace.modules.get(module)
-        return None if file is None else self.files[file.module_key]
+        return self.files.get(module if file is None else file.module_key)
+
+    def file_of_module(self, module: str) -> SourceFile | None:
+        found = self._module_file(module)
+        return None if found is None else found.file
 
     def of_expression(self, file: SourceFile, node: ast.AST) -> Meaning:
         """What a name or a dotted path is; anything else is unknown."""
@@ -332,12 +367,12 @@ class NameMeanings:
         symbol = self.member_symbol(module, name)
         if file is None:
             return Meaning(frozenset({symbol}))
-        submodule = f"{module}.{name}"
+        submodule = self._submodule(module, name)
         if symbol.kind == "binding" and not (
-            file.file is reader and submodule in self.known_module_names
+            file.file is reader and submodule is not None
         ):
             return self._of_symbol(symbol, seen)
-        if submodule not in self.known_module_names:
+        if submodule is None:
             found = self._of_symbol(symbol, seen)
             return found | UNKNOWN if self._has_getattr(file, reader, offset) else found
         found = self._module(submodule) | self._given_by_star_imports(file, name, seen)
@@ -400,13 +435,14 @@ class NameMeanings:
     ) -> Meaning:
         found = NOTHING
         for star in file.star_imports:
-            found |= self._public_member(star.module, name, file.file, seen)
+            for module in self._modules_meant(file.file, star.module, star.is_relative):
+                found |= self._public_member(module, name, file.file, seen)
         return found
 
     def _public_member(
         self, module: str, name: str, reader: SourceFile, seen: frozenset[Symbol]
     ) -> Meaning:
-        if module not in self.known_module_names:
+        if not self._is_of_the_workspace(module):
             names = _public_names_of_standard_module(module)
             if names is None:
                 return UNKNOWN

@@ -293,7 +293,8 @@ def _check_module_name_is_free(
         raise taken("it is, or may be, the name of a submodule")
     for use in context.bindings.dynamic_name_uses():
         if use.kind == "star-import" and (
-            use.file == file.path or use.detail == file.module_key
+            use.file == file.path
+            or file.module_key in context.bindings.modules_of_star_import(use)
         ):
             raise taken("a star import involves this module")
 

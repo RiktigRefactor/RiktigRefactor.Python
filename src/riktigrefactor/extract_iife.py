@@ -2756,6 +2756,15 @@ class Extraction:
         if self.cannot_run_code():
             return
         context = self.context
+        for symbol in module_globals:
+            for other, statement in imports_that_may_reach_by_another_module_name(
+                self.workspace, self.file, symbol.name
+            ):
+                raise self.refuse(
+                    RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
+                    f"{other.path}:{statement.lineno} may import {self.file.path} by another name, so it could read "
+                    f"{symbol.name} while the statements run.",
+                )
         for _, description, location in find_access_by_spelling(
             context, module_globals
         ):
@@ -2772,23 +2781,8 @@ class Extraction:
                 "the statements run.",
             )
         for symbol in module_globals:
-            for other, statement in imports_that_may_reach_by_another_module_name(
-                self.workspace, self.file, symbol.name
-            ):
-                raise self.refuse(
-                    RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
-                    f"{other.path}:{statement.lineno} may import {self.file.path} by another name, so it could read "
-                    f"{symbol.name} while the statements run.",
-                )
-            possible_uses = {
-                id(occurrence)
-                for occurrence in self.bindings.occurrences_with_origin(symbol)
-            }
             for occurrence in self.bindings.occurrences:
-                uses_symbol = id(occurrence) in possible_uses or any(
-                    symbol in self.bindings.alias_chain(candidate)
-                    for candidate in (occurrence.symbol, *occurrence.alternatives)
-                )
+                uses_symbol = self.bindings.may_use(occurrence, symbol)
                 is_by_attribute = (
                     occurrence.symbol == symbol
                     and occurrence.role in _ROLES_THROUGH_A_MODULE

@@ -197,13 +197,13 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
             _refuse_names_in_stubs(
                 context, symbol, context.bindings.modules[symbol.module].file
             )
+    _refuse_imports_by_another_module_name(context, symbols)
+    _refuse_imports_that_may_mean_another_file(context, symbols, occurrences)
     _refuse_dynamic_access(context, symbols, new_name, allowed)
     _refuse_names_of_test_frameworks(context, symbols, new_name)
     _refuse_submodule_name_clash(context, symbols, new_name)
     if DynamicAccess.MAIN_IMPORT not in allowed:
         _refuse_main_module_reach(context, symbols)
-    _refuse_imports_by_another_module_name(context, symbols)
-    _refuse_imports_that_may_mean_another_file(context, symbols, occurrences)
     _refuse_string_annotations(context, symbols, new_name)
     parameter_warnings = [
         warning
@@ -542,9 +542,11 @@ def _refuse_ambiguous_class_lookups(
     context: AnalyzedWorkspace, symbols: set[Symbol]
 ) -> None:
     for occurrence in context.bindings.occurrences:
-        if occurrence.symbol.kind is not SymbolKind.ATTRIBUTE and any(
-            a in symbols for a in occurrence.alternatives
+        if occurrence.symbol.kind is SymbolKind.ATTRIBUTE or (
+            occurrence.role is OccurrenceRole.IMPORT_SOURCE_NAME
         ):
+            continue  # see _refuse_imports_by_another_module_name
+        if any(a in symbols for a in occurrence.alternatives):
             raise _refuse(
                 RenameRefusalCodes.BINDING_WOULD_CHANGE,
                 f"{occurrence.source_name} here is looked up in a class namespace first and falls back to the name "

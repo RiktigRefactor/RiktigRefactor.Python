@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from riktigrefactor import name_locations, newer_syntax
+from riktigrefactor.import_roots import ImportRoots
 from riktigrefactor.module_attributes import (
     attributes_reaching_the_namespace,
     reading_it_lets_the_module_escape,
@@ -230,6 +231,8 @@ class DynamicNameUse:
     """One of: `star-import`, `dunder-all`, `dynamic-builtin` (detail = the builtin's name), `dunder-dict`,
     `keyword-unpacking-call` (detail = the callee's source text)."""
     detail: str = ""
+    is_relative: bool = False
+    """For a star import: it starts with a dot in the source."""
 
 
 @dataclass
@@ -331,6 +334,21 @@ class WorkspaceBindings:
             if origin in (o.symbol, *o.alternatives) or self._may_be(o, origin)
         ]
 
+    def may_use(self, occurrence: Occurrence, symbol: Symbol) -> bool:
+        """The name is or can be the symbol, or it is read through an import that the symbol is."""
+        return any(
+            symbol in self.alias_chain(candidate)
+            for candidate in (occurrence.symbol, *occurrence.alternatives)
+        ) or self._may_be(occurrence, symbol)
+
+    def modules_of_star_import(self, use: DynamicNameUse) -> set[str]:
+        """The modules that `from m import *` can mean."""
+        importer = self.workspace.files[use.file]
+        return {
+            use.detail,
+            *self.meanings.roots.other_modules(importer, use.detail, use.is_relative),
+        }
+
     def _may_be(self, occurrence: Occurrence, origin: Symbol) -> bool:
         if (
             occurrence.symbol.kind is SymbolKind.BUILTIN
@@ -404,7 +422,15 @@ def _follow_aliases(alias_of: dict[Symbol, Symbol], symbol: Symbol) -> Symbol:
 def analyze_workspace(workspace: Workspace) -> WorkspaceBindings:
     cached = workspace.analysis_cache.get("bindings")
     if cached is None:
-        cached = _WorkspaceAnalyzer(workspace).analyze()
+        roots = ImportRoots(workspace)
+        cached = _WorkspaceAnalyzer(workspace, roots).analyze()
+        if roots.asks_which_file_comes_first:
+            from riktigrefactor.import_path_changes import directories_on_the_path
+
+            directories = directories_on_the_path(workspace, cached)
+            if directories.known or directories.others_may_be_added:
+                roots = ImportRoots(workspace, directories)
+                cached = _WorkspaceAnalyzer(workspace, roots).analyze()
         workspace.analysis_cache["bindings"] = cached
     return cached
 
@@ -527,6 +553,7 @@ class _ImportAliasSpec:
     module: str
     member: str | None
     """None when the alias binds a module."""
+    is_relative: bool = False
 
 
 class _FileScopeWalker(ast.NodeVisitor):
@@ -806,7 +833,12 @@ class _FileScopeWalker(ast.NodeVisitor):
             if alias.name == "*":
                 self.dynamic_name_uses.append(
                     DynamicNameUse(
-                        self.file.path, span_start, span_end, "star-import", module
+                        self.file.path,
+                        span_start,
+                        span_end,
+                        "star-import",
+                        module,
+                        node.level > 0,
                     )
                 )
                 continue
@@ -818,7 +850,7 @@ class _FileScopeWalker(ast.NodeVisitor):
                 first,
                 alias,
                 "import-source",
-                detail=(module, alias.name),
+                detail=(module, alias.name, node.level > 0),
                 name=alias.name,
             )
             if as_span is not None:
@@ -833,7 +865,9 @@ class _FileScopeWalker(ast.NodeVisitor):
                 pending = self._add(
                     OccurrenceRole.IMPORT_BINDING, first, alias, "bind", name=alias.name
                 )
-            self.import_aliases.append(_ImportAliasSpec(pending, module, alias.name))
+            self.import_aliases.append(
+                _ImportAliasSpec(pending, module, alias.name, node.level > 0)
+            )
 
     def _imported_module_name(self, node: ast.ImportFrom) -> str:
         if node.level == 0:
@@ -1205,8 +1239,9 @@ class _FileResolver:
 
 
 class _WorkspaceAnalyzer:
-    def __init__(self, workspace: Workspace) -> None:
+    def __init__(self, workspace: Workspace, roots: ImportRoots) -> None:
         self.workspace = workspace
+        self.roots = roots
         self.walkers: dict[str, _FileScopeWalker] = {}
         self.resolvers: dict[str, _FileResolver] = {}
         self.known_module_names: set[str] = set()
@@ -1435,6 +1470,7 @@ class _WorkspaceAnalyzer:
                     spec.module,
                     spec.member,
                     is_whole_path,
+                    spec.is_relative,
                 )
                 self.imports_of_symbol.setdefault(symbol, []).append(imported)
             stars = [u for u in walker.dynamic_name_uses if u.kind == "star-import"]
@@ -1442,7 +1478,9 @@ class _WorkspaceAnalyzer:
                 file,
                 self.resolvers[path].module_level_names,
                 [
-                    StarImport(use.start_offset, use.end_offset, use.detail)
+                    StarImport(
+                        use.start_offset, use.end_offset, use.detail, use.is_relative
+                    )
                     for use in stars
                 ],
                 self.resolvers[path].submodules,
@@ -1456,6 +1494,7 @@ class _WorkspaceAnalyzer:
             lambda path, node: self.occurrences_by_node_id[path].get(id(node), []),
             lambda kind, module, name: Symbol(SymbolKind(kind), module, (), name),
             BINDING_ROLES,
+            self.roots,
         )
 
     def _compute_aliases(self) -> None:
@@ -1566,10 +1605,12 @@ class _WorkspaceAnalyzer:
                 member = self.member_of_module(module, node.attr)
                 if member.kind is SymbolKind.BINDING:
                     self.rebound_globals.add(member)
-                elif module in self.workspace.modules:
-                    key = self.workspace.modules[module].module_key
+                file = self.meanings.file_of_module(module)
+                if member.kind is not SymbolKind.BINDING and file is not None:
                     self.rebound_globals.add(
-                        Symbol(SymbolKind.UNRESOLVED_NAME, key, (), node.attr)
+                        Symbol(
+                            SymbolKind.UNRESOLVED_NAME, file.module_key, (), node.attr
+                        )
                     )
         if node.attr in _NAMESPACE_REACHING_ATTRIBUTES:
             if modules and node.attr in ("__dict__", "__globals__"):
@@ -1623,9 +1664,15 @@ class _WorkspaceAnalyzer:
 
     def _resolve_deferred(self, path: str, pending: _Pending) -> Occurrence:
         if pending.resolution == "import-source":
-            module, name = pending.detail
+            module, name, is_relative = pending.detail
+            others = self.roots.other_modules(
+                self.workspace.files[path], module, is_relative
+            )
             return self._occurrence(
-                path, pending, self._imported_member(path, module, name), ()
+                path,
+                pending,
+                self._imported_member(path, module, name),
+                tuple(self.member_of_module(other, name) for other in sorted(others)),
             )
         if pending.resolution == "attribute":
             return self._occurrence(

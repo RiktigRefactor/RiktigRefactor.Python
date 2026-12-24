@@ -29,6 +29,7 @@ from riktigrefactor.dynamic_access import (
     find_uses_of_the_spelling_outside_the_binding_model,
 )
 from riktigrefactor.field_annotations import can_annotate_a_field
+from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
 from riktigrefactor.instance_attributes import find_dynamic_attribute_access
 from riktigrefactor.members_with_a_role import (
     check_function_has_no_role,
@@ -559,11 +560,9 @@ class _Grouping:
         """Each call of the function (or, for `__init__`, of its class) by a name it is bound to, or as `m.name(...)`;
         plans the imports to extend.
         """
+        check_no_import_only_may_mean(self.context, self.called_symbol)
         for occurrence in self.bindings.occurrences:
-            candidates = (occurrence.symbol, *occurrence.alternatives)
-            if not any(
-                self.called_symbol in self.bindings.alias_chain(c) for c in candidates
-            ):
+            if not self.bindings.may_use(occurrence, self.called_symbol):
                 continue
             if occurrence.node is self.function or occurrence.node is self.class_node:
                 continue

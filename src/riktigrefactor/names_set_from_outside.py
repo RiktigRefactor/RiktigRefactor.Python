@@ -13,12 +13,12 @@ import re
 from collections.abc import Iterator
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
+from riktigrefactor.imported_files import files_imported_by
 from riktigrefactor.imports_of_another_file import file_that_a_new_import_may_mean
 from riktigrefactor.module_import_effects import (
     names_of_submodules,
 )
 from riktigrefactor.module_window import code_that_may_use_before
-from riktigrefactor.move_to_module import files_imported_by
 from riktigrefactor.names_in_strings import global_may_be_rebound, path_naming_global
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind
