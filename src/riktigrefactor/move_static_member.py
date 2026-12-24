@@ -1645,7 +1645,8 @@ def _add_options(command: argparse.ArgumentParser) -> None:
 
 
 def _nodes_in_the_scope_of(class_node: ast.ClassDef) -> Iterator[ast.AST]:
-    """The nodes of the class body, and of what it evaluates in its scope, such as decorators and defaults, but not the
+    """The nodes of the class body, and of what it evaluates in its scope, such as decorators, defaults and
+    the bounds of type parameters, but not the
     bodies of functions and classes in it, which have scopes of their own.
     """
     pending: list[ast.AST] = list(class_node.body)
@@ -1658,6 +1659,7 @@ def _nodes_in_the_scope_of(class_node: ast.ClassDef) -> Iterator[ast.AST]:
                 default for default in node.args.kw_defaults if default is not None
             )
             if not isinstance(node, ast.Lambda):
+                pending.extend(getattr(node, "type_params", ()))
                 pending.extend(node.decorator_list)
                 pending.extend(
                     argument.annotation
@@ -1666,6 +1668,7 @@ def _nodes_in_the_scope_of(class_node: ast.ClassDef) -> Iterator[ast.AST]:
                 )
                 pending.extend([node.returns] if node.returns else [])
         elif isinstance(node, ast.ClassDef):
+            pending.extend(getattr(node, "type_params", ()))
             pending.extend([*node.decorator_list, *node.bases, *node.keywords])
         else:
             pending.extend(ast.iter_child_nodes(node))

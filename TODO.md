@@ -31,7 +31,6 @@
   - Move Static Member refuses a member that shares its line with another.
   - Rename warns about, and for attributes refuses, any string literal that equals the name, also where nothing looks a name up with it.
   - Move Static Member refuses when `type` is used anywhere in the workspace, and when another class body binds the member's name.
-  - Move Static Member reports `internal-verification-failed` when the target class body reads a global with the member's name.
   - Rename refuses attributes other than `self.name` of a closed class, and every `__private` name.
   - Extract Non-capturing Lambda / IIFE takes a local type alias for possibly unbound, and refuses assignments in the body of a `with` statement over a plain lock, such as two statements in `with lock:`; only a call of the builtin `open` is known not to suppress an exception.
   - Extract Non-capturing Lambda / IIFE refuses to assign a variable of the function again when a type alias or the body of a generic class uses it, even when that cannot run during the selection.

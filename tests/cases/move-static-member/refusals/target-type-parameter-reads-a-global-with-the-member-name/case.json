@@ -1,0 +1,11 @@
+{
+  "minimumPythonVersion": "3.12",
+  "options": {
+    "target": "Pricing"
+  },
+  "refuse": "member-name-taken",
+  "spec": [
+    "Python §8.10.1 Generic functions",
+    "Python §4.2.3 Annotation scopes"
+  ]
+}
