@@ -1,6 +1,6 @@
 {
   "options": {
-    "name": "VOWELS",
+    "newName": "VOWELS",
     "additionalOccurrences": [
       {
         "file": "main.py",

@@ -1,7 +1,7 @@
 {
   "refuse": "comment-would-be-lost",
   "options": {
-    "name": "LETTERS",
+    "newName": "LETTERS",
     "additionalOccurrences": [
       {
         "file": "main.py",

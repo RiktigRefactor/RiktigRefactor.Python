@@ -1,7 +1,7 @@
 {
   "refuse": "literal-position-not-supported",
   "options": {
-    "name": "THOUSAND"
+    "newName": "THOUSAND"
   },
   "naiveShouldFail": true,
   "spec": [

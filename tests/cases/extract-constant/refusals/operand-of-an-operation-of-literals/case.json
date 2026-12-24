@@ -1,7 +1,7 @@
 {
   "refuse": "literal-position-not-supported",
   "options": {
-    "name": "SUFFIX"
+    "newName": "SUFFIX"
   },
   "naiveShouldFail": true,
   "spec": [

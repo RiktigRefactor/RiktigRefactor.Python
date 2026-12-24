@@ -1,7 +1,7 @@
 {
   "refuse": "mutable-literal-may-escape",
   "options": {
-    "name": "DEFAULTS"
+    "newName": "DEFAULTS"
   },
   "naiveShouldFail": true,
   "spec": [

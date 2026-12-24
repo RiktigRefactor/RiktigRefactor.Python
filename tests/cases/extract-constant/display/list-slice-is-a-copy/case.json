@@ -1,6 +1,6 @@
 {
   "options": {
-    "name": "LETTERS"
+    "newName": "LETTERS"
   },
   "spec": [
     "Python §6.2.5.1 List displays",

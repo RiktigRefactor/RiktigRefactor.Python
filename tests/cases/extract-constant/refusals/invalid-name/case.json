@@ -1,7 +1,7 @@
 {
   "refuse": "invalid-constant-name",
   "options": {
-    "name": "class"
+    "newName": "class"
   },
   "spec": [
     "Python §2.3.1 Keywords"

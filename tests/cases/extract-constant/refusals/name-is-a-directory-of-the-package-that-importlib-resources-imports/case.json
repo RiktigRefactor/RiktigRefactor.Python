@@ -1,7 +1,7 @@
 {
   "refuse": "constant-name-taken",
   "options": {
-    "name": "templates"
+    "newName": "templates"
   },
   "naiveShouldFail": true,
   "spec": [

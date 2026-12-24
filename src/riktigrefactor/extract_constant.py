@@ -86,7 +86,7 @@ def extract_constant(request: ExtractConstantRequest, workspace: Workspace) -> R
     )
     for location in (selected_location, *request.additional_occurrences):
         check_location_pattern(location, workspace)
-    _check_constant_name(request.name)
+    _check_constant_name(request.new_name)
     file = workspace.file(request.file)
     parents = parent_map(file.tree)
     selected = _expression_at(
@@ -113,16 +113,16 @@ def extract_constant(request: ExtractConstantRequest, workspace: Workspace) -> R
     _check_no_comment_is_lost(file, occurrences[1:])
 
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
-    constant = Symbol(SymbolKind.BINDING, file.module_key, (), request.name)
-    _check_name_is_free(context, file, request.name, constant)
+    constant = Symbol(SymbolKind.BINDING, file.module_key, (), request.new_name)
+    _check_name_is_free(context, file, request.new_name, constant)
     for _, description, where in find_access_by_spelling(context, [constant]):
         raise RefusalError(
             ExtractConstantCodes.DYNAMIC_ACCESS_POSSIBLE,
-            f"{description} may see or use the new module name {request.name} by its spelling.",
+            f"{description} may see or use the new module name {request.new_name} by its spelling.",
             where,
         )
 
-    insertion = _definition_edit(workspace, file, request.name, selected)
+    insertion = _definition_edit(workspace, file, request.new_name, selected)
     if any(
         file.start_offset(occurrence) < file.offset_of_position(insertion.start)
         for occurrence in occurrences
@@ -132,7 +132,7 @@ def extract_constant(request: ExtractConstantRequest, workspace: Workspace) -> R
             "A literal is before the place where the constant would be defined.",
         )
     replacements = [
-        _replacement_edit(workspace, file, request.name, occurrence)
+        _replacement_edit(workspace, file, request.new_name, occurrence)
         for occurrence in occurrences
     ]
     edits = sorted(
@@ -603,7 +603,9 @@ def _span_after_edits(
 
 
 def _add_constant_options(command: argparse.ArgumentParser) -> None:
-    command.add_argument("--name", required=True, help="the name of the new constant")
+    command.add_argument(
+        "--new-name", required=True, help="the name of the new constant"
+    )
     command.add_argument(
         "--also",
         action="append",
@@ -622,7 +624,7 @@ def _constant_request_from_command_line(
         location.file,
         location.start,
         location.end,
-        arguments.name,
+        arguments.new_name,
         also,
         location.selection_pattern,
     )
@@ -638,7 +640,7 @@ DESCRIPTOR = RefactoringDescriptor(
         location.file,
         location.start,
         location.end,
-        required_name(options, "name"),
+        required_name(options, "newName"),
         locations_from_json(options.get("additionalOccurrences", [])),
         location.selection_pattern,
     ),

@@ -1,7 +1,7 @@
 {
   "refuse": "mutable-literal-may-escape",
   "options": {
-    "name": "COUNTS"
+    "newName": "COUNTS"
   },
   "spec": [
     "Python §7.2.1 Augmented assignment statements",

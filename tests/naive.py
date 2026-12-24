@@ -782,9 +782,10 @@ def naive_extract_constant(
     ]
     text = file.text
     for start, end in sorted(spans, reverse=True):
-        text = text[:start] + request.name + text[end:]
+        text = text[:start] + request.new_name + text[end:]
     return {
-        file.path: f"{request.name} = {file.text[selected[0] : selected[1]]}\n" + text
+        file.path: f"{request.new_name} = {file.text[selected[0] : selected[1]]}\n"
+        + text
     }
 
 

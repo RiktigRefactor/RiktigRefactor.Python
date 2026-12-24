@@ -1,6 +1,6 @@
 {
   "options": {
-    "name": "MINIMUM"
+    "newName": "MINIMUM"
   },
   "naiveShouldFail": true,
   "spec": [

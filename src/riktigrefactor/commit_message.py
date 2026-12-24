@@ -297,7 +297,7 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
         f"Extract Method `{n.request.new_name}` from `{n.enclosing()}`"
     ),
     "extract-generator": lambda n: f"Extract Generator{n.in_enclosing()}",
-    "extract-constant": lambda n: f"Extract Constant `{n.request.name}`",
+    "extract-constant": lambda n: f"Extract Constant `{n.request.new_name}`",
     "extract-variable": lambda n: (
         f"Extract Variable `{n.request.new_name}`{n.in_enclosing()}"
     ),

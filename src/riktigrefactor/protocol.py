@@ -628,12 +628,12 @@ class ExtractConstantRequest:
     file: str
     start: Position
     end: Position
-    name: str
+    new_name: str
     additional_occurrences: tuple[Location, ...] = ()
     selection_pattern: str | None = None
 
     def to_json(self, workspace: str) -> dict[str, Any]:
-        options: dict[str, Any] = {"name": self.name}
+        options: dict[str, Any] = {"newName": self.new_name}
         if self.additional_occurrences:
             options["additionalOccurrences"] = [
                 location.to_json() for location in self.additional_occurrences

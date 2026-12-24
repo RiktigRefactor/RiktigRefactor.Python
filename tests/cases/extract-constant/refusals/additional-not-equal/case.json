@@ -1,7 +1,7 @@
 {
   "refuse": "occurrence-not-equal",
   "options": {
-    "name": "ONE",
+    "newName": "ONE",
     "additionalOccurrences": [
       {
         "file": "main.py",

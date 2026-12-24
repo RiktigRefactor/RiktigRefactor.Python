@@ -1,7 +1,7 @@
 {
   "refuse": "dynamic-access-possible",
   "options": {
-    "name": "LIMIT"
+    "newName": "LIMIT"
   },
   "naiveShouldFail": true,
   "spec": [

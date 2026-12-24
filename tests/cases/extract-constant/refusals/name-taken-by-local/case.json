@@ -1,7 +1,7 @@
 {
   "refuse": "constant-name-taken",
   "options": {
-    "name": "LIMIT"
+    "newName": "LIMIT"
   },
   "naiveShouldFail": true,
   "spec": [

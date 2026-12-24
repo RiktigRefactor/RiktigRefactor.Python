@@ -1,6 +1,6 @@
 {
   "options": {
-    "name": "DEUCE",
+    "newName": "DEUCE",
     "additionalOccurrences": [
       {
         "file": "main.py",

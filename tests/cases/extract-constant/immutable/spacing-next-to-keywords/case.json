@@ -1,6 +1,6 @@
 {
   "options": {
-    "name": "YES"
+    "newName": "YES"
   },
   "naiveShouldFail": true,
   "spec": [

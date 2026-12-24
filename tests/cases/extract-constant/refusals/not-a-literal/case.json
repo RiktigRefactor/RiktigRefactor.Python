@@ -1,7 +1,7 @@
 {
   "refuse": "not-a-literal",
   "options": {
-    "name": "GREETING"
+    "newName": "GREETING"
   },
   "spec": [
     "Python §6.7 Binary arithmetic operations"

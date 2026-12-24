@@ -1,6 +1,6 @@
 {
   "options": {
-    "name": "POINT_NAMES"
+    "newName": "POINT_NAMES"
   },
   "spec": [
     "Python §6.2.5.4 Dictionary displays",

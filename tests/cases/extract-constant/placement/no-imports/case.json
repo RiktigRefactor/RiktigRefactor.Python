@@ -1,6 +1,6 @@
 {
   "options": {
-    "name": "KNOWN_SIZES"
+    "newName": "KNOWN_SIZES"
   },
   "spec": [
     "Python §6.2.5.3 Tuple displays",

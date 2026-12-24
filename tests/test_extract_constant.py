@@ -91,7 +91,7 @@ def test_the_command_applies_with_additional_occurrences(tmp_path, capsys):
             "2:12-2:13",
             "--selection-pattern",
             "7",
-            "--name",
+            "--new-name",
             "SEVEN",
             "--also",
             "6:12-6:13",

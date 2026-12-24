@@ -1,7 +1,7 @@
 {
   "refuse": "literal-position-not-supported",
   "options": {
-    "name": "LIMIT"
+    "newName": "LIMIT"
   },
   "naiveShouldFail": true,
   "spec": [

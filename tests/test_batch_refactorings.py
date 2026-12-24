@@ -94,8 +94,8 @@ def test_two_constants_inserted_at_the_same_place_both_apply():
     result, new_program = run_and_execute(
         TWO_FUNCTIONS,
         [
-            request("extract-constant", (7, 16), (7, 17), name="FACTOR"),
-            request("extract-constant", (7, 20), (7, 21), name="OFFSET"),
+            request("extract-constant", (7, 16), (7, 17), newName="FACTOR"),
+            request("extract-constant", (7, 20), (7, 21), newName="OFFSET"),
         ],
     )
     assert statuses(result) == ["success", "success"]
