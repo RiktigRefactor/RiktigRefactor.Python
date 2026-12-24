@@ -35,6 +35,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `import_path_changes.py`: code and files that change `sys.path`, and which other files a module name may then mean.
 - `objects_given_to_libraries.py`: whether the program visibly gives a class, or an object of it, to code outside the workspace.
 - `names_in_build_files.py`: the words of `pyproject.toml`, `setup.cfg`, `setup.py`, `tox.ini`, and the files that `setup.cfg` reads, which may name a module and an object in it.
+- `names_in_stubs.py`: stub files (`.pyi`), which may declare a name that Rename would change.
 - `outside_callers.py`: whether code outside the workspace, or a protocol of Python such as `__getnewargs_ex__` or a class created by `type(...)`, may call a function or method, and so pass its parameters by keyword.
 - `names_looked_up.py`: the names that Python and the standard library look up on objects that they get.
   `tests/test_names_looked_up.py` derives them from the running Python; when a new version makes it fail, run it with `RIKTIG_WRITE_EXPECTED=1` and read the difference.

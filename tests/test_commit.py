@@ -217,6 +217,10 @@ def add_a_build_file(repository: Path) -> None:
     (repository / "pyproject.toml").write_bytes(b"[project]\n")
 
 
+def add_a_stub(repository: Path) -> None:
+    (repository / "other.pyi").write_bytes(b"other: int\n")
+
+
 def add_a_script_without_a_suffix(repository: Path) -> None:
     (repository / "report").write_bytes(b"#!/usr/bin/env python3\nimport order\n")
 
@@ -237,6 +241,7 @@ def remove_the_doctest_of_a_text_file(repository: Path) -> None:
         rename_to_a_text_file,
         add_a_source_file,
         add_a_build_file,
+        add_a_stub,
         add_a_script_without_a_suffix,
         remove_the_doctest_of_a_text_file,
     ],

@@ -20,6 +20,7 @@ from typing import Any
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.names_in_build_files import BuildFile, build_files_in
+from riktigrefactor.names_in_stubs import StubFile, stub_files_in
 from riktigrefactor.protocol import (
     Location,
     Position,
@@ -286,6 +287,7 @@ class Workspace:
         """Files other than Python code that may put directories on `sys.path` (see source_files.py)."""
         self.build_files: list[BuildFile] = []
         """The build and task files, which can name a module and an object in it (see names_in_build_files.py)."""
+        self.stub_files: list[StubFile] = []
 
     @property
     def root_text(self) -> str:
@@ -347,6 +349,7 @@ class Workspace:
             root_path
         )
         workspace.build_files = build_files_in(root_path)
+        workspace.stub_files = stub_files_in(root_path)
         for file in files:
             file.paths_through_links = paths_through_links(
                 file.path, workspace.directory_links
@@ -402,6 +405,7 @@ class Workspace:
         workspace.directory_links = self.directory_links
         workspace.files_changing_the_import_path = self.files_changing_the_import_path
         workspace.build_files = self.build_files
+        workspace.stub_files = self.stub_files
         return workspace
 
     def file(self, path: str) -> SourceFile:

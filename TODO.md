@@ -53,3 +53,5 @@
   The names are those of a literal `__all__` that nothing else changes, or else the public globals of `m`; keep refusing when either can't be proven, such as a computed `__all__`, a module `__getattr__`, or a later binding that may hide a name.
   Measure the five projects again afterwards, since a function can also be refused for another reason.
 - Reorder Parameters refuses a function when unrelated code reads `__traceback__`, or calls `vars(args)` on an object that is not a module.
+- Update stub files (`.pyi`): Rename refuses a name that one may declare (`name-in-a-stub`), and could change it there.
+  Refactorings that move a definition, remove it, or change its parameters do not look at stubs, and leave them out of date without a warning.
