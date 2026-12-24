@@ -1,0 +1,14 @@
+{
+  "options": {
+    "parameters": [
+      "qty",
+      "price"
+    ]
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §7.11 The import statement"
+  ],
+  "notes": "Some calls use another name of the function."
+}

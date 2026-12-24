@@ -42,6 +42,7 @@ from riktigrefactor.protocol import (
     RemoveDeadAssignmentRequest,
     RemoveUnusedImportRequest,
     RenameRequest,
+    ReorderParametersRequest,
     ReplaceDuplicateFunctionRequest,
     ReplaceParameterWithValueRequest,
     ReturnFromEachBranchRequest,
@@ -458,6 +459,59 @@ def naive_replace_parameter_with_value(
                 text = text[:start] + replacement + text[end:]
             changed[path] = text
     return changed
+
+
+def naive_reorder_parameters(
+    workspace: Workspace, request: ReorderParametersRequest
+) -> dict[str, str]:
+    """Sorts the parameters of every function with the name at the cursor, and the positional arguments of every call
+    by that name, into the new order, checking nothing."""
+    file = workspace.file(request.file)
+    cursor = file.offset_of_position(request.position)
+    name = re.match(r"\w+", file.text[cursor:]).group()
+    functions = [
+        node
+        for other in workspace.files.values()
+        for node in ast.walk(other.tree)
+        if getattr(node, "name", None) == name and hasattr(node, "args")
+    ]
+    arguments = functions[0].args
+    old_order = [p.arg for p in [*arguments.posonlyargs, *arguments.args]]
+    place = {name: index for index, name in enumerate(request.parameters)}.get
+
+    class Rewrite(ast.NodeTransformer):
+        def visit_FunctionDef(self, node):
+            self.generic_visit(node)
+            if node.name == name:
+                parameters = node.args
+                positional = [*parameters.posonlyargs, *parameters.args]
+                without_default = len(positional) - len(parameters.defaults)
+                defaults = dict(zip(positional[without_default:], parameters.defaults))
+                for group in (parameters.posonlyargs, parameters.args):
+                    group.sort(key=lambda p: place(p.arg, -1))
+                parameters.defaults = [
+                    defaults[p]
+                    for p in [*parameters.posonlyargs, *parameters.args]
+                    if p in defaults
+                ]
+            return node
+
+        visit_AsyncFunctionDef = visit_FunctionDef
+
+        def visit_Call(self, node):
+            self.generic_visit(node)
+            if name in (getattr(node.func, "id", None), getattr(node.func, "attr", 0)):
+                count = len(old_order)
+                passed = sorted(
+                    zip(old_order, node.args), key=lambda pair: place(pair[0], -1)
+                )
+                node.args = [argument for _, argument in passed] + node.args[count:]
+            return node
+
+    return {
+        path: unparse(Rewrite().visit(syntax_trees.parse(other.text)))
+        for path, other in workspace.files.items()
+    }
 
 
 def _naive_offset(text: str, line: int, column: int) -> int:

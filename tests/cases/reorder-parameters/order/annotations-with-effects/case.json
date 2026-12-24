@@ -1,0 +1,14 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "evaluation-order",
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §8.11 Annotations"
+  ],
+  "notes": "Python 3.14 evaluates annotations only when something asks for them."
+}

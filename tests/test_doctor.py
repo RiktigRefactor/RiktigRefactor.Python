@@ -87,6 +87,7 @@ def test_a_good_workspace_in_a_git_repository(tmp_path, project):
       remove-dead-assignment [experimental]
       return-from-each-branch [experimental]
       replace-parameter-with-value [experimental]
+      reorder-parameters [experimental]
       unroll-loop [experimental]
       simplify-constant-condition [experimental]
       remove-unused-import [experimental]

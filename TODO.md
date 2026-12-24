@@ -52,4 +52,10 @@
 - Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship a self-contained binary or a zipapp with an embedded interpreter.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
 - Locating by pattern for the locations in `additionalOccurrences` (in a batch) and `--also` (on the command line), which still need positions.
+- Replace Parameter with Value changes behavior when a class body calls the function and `__prepare__` of the metaclass answers its name: the call loses an argument that the other function needs.
+  Reorder Parameters refuses this with `lookup_in_a_class_that_may_not_be_plain`; `_all_calls_of_function_if_known` in `rename.py`, which both use, could do so itself.
+- Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
+  The first adversarial pass, by Claude Sonnet, found three gaps, now closed; repeat it until it finds nothing.
+  It ran the results only on Python 3.15, and did not try stubs, `atexit`, `signal`, or pytest plugins.
+- Reorder Parameters refuses a function when unrelated code reads `__traceback__`, or calls `vars(args)` on an object that is not a module.
 - Extract Generator counts a `yield` in any part of a comprehension, so on Python 3.7 it may accept a selection that does not yield from the function (`_nodes_of_the_same_scope` in `extract_generator.py`; from reading the code, not run).

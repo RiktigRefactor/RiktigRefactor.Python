@@ -1,0 +1,14 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "call-not-analyzable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.11 Annotations"
+  ],
+  "minimumPythonVersion": "3.7"
+}

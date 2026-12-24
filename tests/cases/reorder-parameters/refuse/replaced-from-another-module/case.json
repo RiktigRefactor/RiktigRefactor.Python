@@ -1,0 +1,14 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "calls-not-traced",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names",
+    "Python §7.11 The import statement"
+  ]
+}

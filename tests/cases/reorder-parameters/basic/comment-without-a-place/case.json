@@ -1,0 +1,16 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "warnings": [
+    "comment-not-moved"
+  ],
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §2.1.3 Comments"
+  ],
+  "notes": "Neither place of the first line has room for two comments."
+}

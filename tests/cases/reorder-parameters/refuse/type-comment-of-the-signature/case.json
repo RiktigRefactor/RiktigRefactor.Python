@@ -1,0 +1,12 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "function-not-reorderable",
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

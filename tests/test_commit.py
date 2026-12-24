@@ -268,6 +268,7 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     . r Remove Dead Assignment `points` in `score`
     . r Return from Each Branch in `endgame_score`
     . r Replace Parameter `factor` of `scaled` with Value
+    . r Reorder Parameters of `total`
     . r Unroll Loop in `first_multiples`
     . r Simplify Constant Condition in `fetch`
     . r Remove Unused Import `dumps`
@@ -306,6 +307,7 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
         ("join-nested-ifs", "Join Nested Ifs"),
         ("move-statement-into-branches", "Move Statement into Branches"),
         ("replace-parameter-with-value", "Replace Parameter with Value"),
+        ("reorder-parameters", "Reorder Parameters"),
         ("extract-object-from-arguments", "Extract Object from Arguments"),
     ],
 )

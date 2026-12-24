@@ -1,0 +1,13 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "function-may-be-unbound",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.5 Builtins and restricted execution"
+  ]
+}

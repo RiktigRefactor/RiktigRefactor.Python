@@ -53,6 +53,7 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Extract Object from Arguments](docs/extract-object-from-arguments.md) | 🟡 |
 | [Replace Duplicate Method (Python: function)](docs/replace-duplicate-function.md) | 🟡 |
 | [Replace Parameter with Value](docs/replace-parameter-with-value.md) | 🟡 |
+| [Reorder Parameters](docs/reorder-parameters.md) | 🟡 |
 | [Return from Each Branch](docs/return-from-each-branch.md) | 🟡 |
 | [Unroll Loop](docs/unroll-loop.md) | 🟡 |
 | [Simplify Constant Condition](docs/simplify-constant-condition.md) | 🟡 |
@@ -167,6 +168,11 @@ See [docs/return-from-each-branch.md](docs/return-from-each-branch.md).
 
 When every call passes the same literal for a parameter, assigns it in the body and drops the parameter and the arguments.
 See [docs/replace-parameter-with-value.md](docs/replace-parameter-with-value.md).
+
+### Reorder Parameters
+
+Changes the order of a function's parameters and updates every call, by position where the order of evaluation cannot matter and by keyword elsewhere.
+See [docs/reorder-parameters.md](docs/reorder-parameters.md).
 
 ### Unroll Loop
 

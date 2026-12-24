@@ -1,0 +1,11 @@
+{
+  "options": {
+    "parameters": [
+      "b"
+    ]
+  },
+  "refuse": "invalid-order",
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

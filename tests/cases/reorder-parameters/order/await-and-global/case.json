@@ -1,0 +1,13 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.4 Await expression",
+    "Python §6.16 Evaluation order"
+  ]
+}

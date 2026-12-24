@@ -1,0 +1,14 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "calls-not-traced",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.6 Interaction with dynamic features"
+  ],
+  "notes": "The fake keeps its order of parameters, and gets the arguments of the call."
+}

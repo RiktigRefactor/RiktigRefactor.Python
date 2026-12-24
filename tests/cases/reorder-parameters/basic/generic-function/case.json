@@ -1,0 +1,13 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §8.10 Type parameter lists"
+  ],
+  "minimumPythonVersion": "3.12"
+}
