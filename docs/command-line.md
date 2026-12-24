@@ -35,10 +35,11 @@ The markers are removed from the file when the changes are previewed or applied.
   It also refuses with `uncommitted-changes` when another file that it reads, such as a Python file or `pyproject.toml`, has uncommitted changes, is not tracked, or is deleted: it checked the change with the files on disk, but the commit has the last committed ones.
   Files that git ignores, and files that it does not read, such as most text files, may have any state.
   It never amends, pushes, or skips hooks.
-  When the commit fails, for example because a hook rejects it, the changes stay applied: the result is a success with the warning `commit-failed`, which holds git's output, and the exit code is 2.
+  When the commit fails, for example because a hook rejects it, the changes stay applied: the result is a success with the warning `commit-failed`, which holds git's output, and the exit code is 3, which nothing else uses.
   `batch` refuses `--commit` with `commit-unsupported-for-batch`.
 
-The exit code is 0 on success, 1 when the refactoring is refused, and 2 on an error such as an unknown file, a file that does not parse, a file that cannot be written, a commit that failed after `--commit` applied the changes, or a failure of the tool itself.
+The exit code is 0 on success, 1 when the refactoring is refused, and 2 on an error such as an unknown file, a file that does not parse, a file that cannot be written, or a failure of the tool itself.
+It is 3 only when `--commit` applied the changes but git made no commit.
 A mistake in the request, such as a file that is not in the workspace, a position outside its file, or an option that the refactoring does not take, has no refusal code: the command says on stderr what to correct, also with `--json`.
 With `--json`, an error that has a [refusal code](../refusal-codes.md), such as `file-not-parseable` or `ambiguous-module-name`, is printed as a refused result with that code, and the exit code is still 2; this holds for `batch` too.
 `--apply` writes all the files or none: it checks every file before it writes any, and if a write fails, it puts back what it wrote and removes what it created.

@@ -328,7 +328,7 @@ def test_a_failing_hook_leaves_the_edits_applied_and_warns(repository, capsys):
     code = rename_count_to_n(repository, "--commit", "--json")
 
     result = json.loads(capsys.readouterr().out)
-    assert code == cli.EXIT_ERROR
+    assert code == 3
     assert result["status"] == "success"
     assert [warning["code"] for warning in result["warnings"]] == ["commit-failed"]
     assert "hook says no" in result["warnings"][0]["message"]

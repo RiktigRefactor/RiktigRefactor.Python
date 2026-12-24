@@ -110,7 +110,7 @@ The regex is Python `re`; `.` also matches line breaks, which are matched as `\n
 
 By default the command prints a diff and writes nothing; `--apply` writes the files, and `--json` prints the result as JSON.
 `--commit-message` also gives the generated commit message (`commit` in the JSON), and `--commit` applies the changes and commits only the edited files with that message; it refuses when an edited file, or another source or build file, already has uncommitted changes.
-The exit code is 0 on success, 1 on a refusal, and 2 on an error.
+The exit code is 0 on success, 1 on a refusal, 2 on an error, and 3 when `--commit` applied the changes but git made no commit.
 
 A refusal has a code, a message, usually a location, and sometimes a suggestion.
 Change the selection or the code as it says, then retry.

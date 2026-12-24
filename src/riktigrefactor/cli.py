@@ -51,6 +51,8 @@ from riktigrefactor.workspace import Workspace
 EXIT_SUCCESS = 0
 EXIT_REFUSED = 1
 EXIT_ERROR = 2
+EXIT_COMMIT_FAILED = 3
+"""`--commit` applied the changes, but git made no commit."""
 
 _STACK_SIZE = 128 * 1024 * 1024
 _RECURSION_LIMIT = 100_000
@@ -542,7 +544,7 @@ def _main(arguments: argparse.Namespace) -> int:
             except git_commit.CommitFailedError as error:
                 warning = RefactoringWarning("commit-failed", str(error))
                 result = replace(result, warnings=(*result.warnings, warning))
-                exit_code = EXIT_ERROR
+                exit_code = EXIT_COMMIT_FAILED
         if not arguments.json:
             print(f"applied changes to {len(new_texts)} file(s)")
     elif not arguments.json:
