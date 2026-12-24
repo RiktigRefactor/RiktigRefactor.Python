@@ -1,4 +1,4 @@
-"""Simplify constant condition: the selectionPattern, and layouts a test case cannot show (its marker is a comment)."""
+"""Simplify Constant Condition: the selectionPattern, and layouts a test case cannot show (its marker is a comment)."""
 
 from riktigrefactor.protocol import (
     Position,

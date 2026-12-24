@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §6.2.9 Yield expressions"
+  ],
+  "notes": "The value of the `return` is the value of `yield from`."
+}

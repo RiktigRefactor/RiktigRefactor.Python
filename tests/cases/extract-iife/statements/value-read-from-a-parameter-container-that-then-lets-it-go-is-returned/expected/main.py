@@ -6,7 +6,7 @@ class Res:
         self.n = n
 
     def __del__(self):
-        log.append(f"free {self.n}")
+        log.append("free %d" % self.n)
 
 
 def f(box):

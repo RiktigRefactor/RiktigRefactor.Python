@@ -8,8 +8,8 @@ class Foo:  # |Foo
 type Alias = "Foo"
 
 
-def f(x: Alias):
+def f(x: Alias.__value__):
     pass
 
 
-assert typing.evaluate_forward_ref(typing.ForwardRef(Alias.__value__, module=__name__)) is Foo
+assert typing.get_type_hints(f) == {"x": Foo}

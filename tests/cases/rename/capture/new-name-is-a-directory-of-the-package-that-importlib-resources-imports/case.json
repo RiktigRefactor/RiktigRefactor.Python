@@ -8,5 +8,6 @@
     "Python §5.4.2 Submodules",
     "Python §5.2.2 Namespace packages"
   ],
-  "notes": "resources.files imports shop.templates, a namespace package of data files, which binds the attribute templates of shop over the renamed function."
+  "notes": "resources.files imports shop.templates, a namespace package of data files, which binds the attribute templates of shop over the renamed function.",
+  "minimumPythonVersion": "3.10"
 }

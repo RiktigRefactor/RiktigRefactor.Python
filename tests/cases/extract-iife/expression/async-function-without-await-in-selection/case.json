@@ -1,3 +1,4 @@
 {
-  "spec": ["Python §8.9 Coroutines", "Python §6.14 Lambdas"]
+  "spec": ["Python §8.9 Coroutines", "Python §6.14 Lambdas"],
+  "minimumPythonVersion": "3.7"
 }

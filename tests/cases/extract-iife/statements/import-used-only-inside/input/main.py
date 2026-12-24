@@ -2,7 +2,7 @@ def root(n):
     # [
     import math
 
-    r = math.isqrt(n)
+    r = math.sqrt(n)
     # ]
     return r
 

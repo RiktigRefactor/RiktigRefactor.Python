@@ -1,4 +1,4 @@
-# Return from each branch
+# Return from Each Branch
 
 Replaces `name = value` at the end of each branch of an `if` statement with `return value`, when the statement right after the `if` is `return name`, and deletes that `return`.
 The cursor can be on the name in `return name` or on the target of one of the last assignments.
@@ -31,7 +31,7 @@ def score(self):
         return running_score(self, result)
 ```
 
-Earlier assignments, such as `result = ""`, stay; [Inline Variable](inline-variable.md) or [Remove dead assignment](remove-dead-assignment.md) can remove them next.
+Earlier assignments, such as `result = ""`, stay; [Inline Variable](inline-variable.md) or [Remove Dead Assignment](remove-dead-assignment.md) can remove them next.
 A `yield` value is parenthesized: `return (yield x)`.
 
 ## What is refused

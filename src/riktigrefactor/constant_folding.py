@@ -5,10 +5,14 @@ each run build a new one. Which expressions CPython folds changes between versio
 when it is made only of what some version may fold, or when the running Python compiles it to one constant.
 """
 
+from __future__ import annotations
+
 import ast
 import copy
 import dis
 from collections.abc import Callable
+
+from riktigrefactor import syntax_trees
 
 _OPERATIONS_PYTHON_MAY_FOLD = (
     ast.Tuple,
@@ -108,11 +112,14 @@ def _instructions_around(index: ast.expr) -> list[str]:
     """The instructions of `async def _(): _[index]`; an async function accepts `await` and `yield` in the index."""
     function = ast.AsyncFunctionDef(
         name="_",
-        args=ast.arguments(),
+        args=ast.arguments(
+            posonlyargs=[], args=[], kwonlyargs=[], kw_defaults=[], defaults=[]
+        ),
+        decorator_list=[],
         body=[ast.Expr(ast.Subscript(ast.Name("_", ast.Load()), index, ast.Load()))],
     )
-    module = ast.fix_missing_locations(ast.Module(body=[function]))
-    code = compile(module, "<constant folding>", "exec")
+    module = ast.fix_missing_locations(ast.Module(body=[function], type_ignores=[]))
+    code = compile(syntax_trees.compilable(module), "<constant folding>", "exec")
     function_code = next(c for c in code.co_consts if hasattr(c, "co_code"))
     return [
         _kind_of(instruction.opname)

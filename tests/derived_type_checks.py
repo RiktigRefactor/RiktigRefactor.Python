@@ -3,6 +3,8 @@
 It imports all of the standard library that can be imported here, so tests run it in a process of its own.
 """
 
+from __future__ import annotations
+
 import contextlib
 import importlib
 import io
@@ -13,6 +15,8 @@ import typing
 import warnings
 from collections.abc import Iterator
 from types import ModuleType
+
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 
 _MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED = {
     "__main__",
@@ -59,7 +63,7 @@ class RecordingClass:
 
 def modules() -> Iterator[ModuleType]:
     for name in sorted(
-        sys.stdlib_module_names - _MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED
+        STANDARD_LIBRARY_MODULES - _MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED
     ):
         with contextlib.suppress(Exception):
             module = importlib.import_module(name)
@@ -74,9 +78,26 @@ def modules() -> Iterator[ModuleType]:
                         yield importlib.import_module(found.name)
 
 
+def members_of_protocol(kind: type) -> set[str] | None:
+    """None when the class is not a protocol."""
+    if sys.version_info >= (3, 13):
+        return (
+            set(typing.get_protocol_members(kind)) if typing.is_protocol(kind) else None
+        )
+    base_name = "Protocol" if sys.version_info >= (3, 8) else "_Protocol"
+    if not getattr(kind, "_is_protocol", False) or kind is getattr(typing, base_name):
+        return None
+    if sys.version_info < (3, 8):
+        return set(kind._get_protocol_attrs())
+    if sys.version_info >= (3, 12):
+        return set(kind.__protocol_attrs__)
+    return set(typing._get_protocol_attrs(kind))
+
+
 def names_checked_by(kind: type) -> set[str]:
-    if typing.is_protocol(kind):
-        return set(typing.get_protocol_members(kind))
+    members = members_of_protocol(kind)
+    if members is not None:
+        return members
     names: set[str] = set()
     hook = vars(kind).get("__subclasshook__")
     if isinstance(hook, classmethod):
@@ -86,10 +107,8 @@ def names_checked_by(kind: type) -> set[str]:
 
 def main() -> None:
     warnings.simplefilter("ignore")
-    with (
-        contextlib.redirect_stdout(io.StringIO()),
-        contextlib.redirect_stderr(io.StringIO()),
-    ):
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
         classes = {
             (name, value)
             for module in modules()

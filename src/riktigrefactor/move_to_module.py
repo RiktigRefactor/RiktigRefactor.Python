@@ -1,18 +1,20 @@
-"""Move to module: moves a module-level function into another existing module and updates the imports of it and in it.
+"""Move to Module: moves a module-level function into another existing module and updates the imports of it and in it.
 
 The specification's refactorings/move-static-member.md, narrowed to module-level functions; see docs/move-to-module.md.
 A file gains an import of a module that it does not already import, or stops importing one, only when that cannot do
 anything observable.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import builtins
 import importlib.util
 import keyword
-import sys
 import warnings as python_warnings
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_dynamic_access,
@@ -62,11 +64,12 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
     statement_start,
 )
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile, Workspace, module_name_for_path
 
 
 class MoveToModuleCodes:
-    """The refusal codes of Move to module (see refusal-codes.md)."""
+    """The refusal codes of Move to Module (see refusal-codes.md)."""
 
     NOT_A_MODULE_FUNCTION = "not-a-module-function"
     TARGET_NOT_USABLE = "target-module-not-usable"
@@ -162,7 +165,7 @@ class _Move:
                 raise RefusalError(
                     RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
                     f"This import may reach {self.symbol.name} of {file.path} by a shorter module name, as when a "
-                    "directory above it is an import root, which Move to module cannot follow.",
+                    "directory above it is an import root, which Move to Module cannot follow.",
                     other.location_of_node(statement),
                 )
         self._check_imports_to_copy()
@@ -484,7 +487,7 @@ class _Move:
             if reached & (self.files_that_must_not_be_imported | {self.target.path}):
                 raise self.refuse(
                     MoveToModuleCodes.TARGET_NOT_USABLE,
-                    f"The other module would need `{ast.unparse(copied)}`, which imports, perhaps indirectly, a module "
+                    f"The other module would need `{_text_of_import(copied)}`, which imports, perhaps indirectly, a module "
                     "that uses the function or the other module: an import cycle.",
                 )
             self._check_import_is_unobservable(self.target, copied)
@@ -500,7 +503,7 @@ class _Move:
                 break
         if reason is not None:
             self._allow_or_refuse_import_change(
-                f"{file.path} would need `{ast.unparse(statement)}`, which may be the first import of a module: {reason}."
+                f"{file.path} would need `{_text_of_import(statement)}`, which may be the first import of a module: {reason}."
             )
 
     def _check_import_changes_are_unobservable(
@@ -713,7 +716,7 @@ class _Move:
         """Appends the function, and puts the imports to copy after the target's docstring and leading imports."""
         target = self.target
         imports = "".join(
-            ast.unparse(self._copied_import(statement, aliases)) + newline
+            _text_of_import(self._copied_import(statement, aliases)) + newline
             for statement, aliases in sorted(
                 self.imports_to_copy.values(), key=lambda found: found[0].lineno
             )
@@ -780,11 +783,8 @@ class _Move:
                 f"The import in {file.path} has a comment or shares its line.",
             )
 
-        def written(name: ast.alias) -> str:
-            return name.name if name.asname is None else f"{name.name} as {name.asname}"
-
-        new_import = f"from {self.target.module_name} import {written(alias)}"
-        others = [written(name) for name in statement.names if name is not alias]
+        new_import = f"from {self.target.module_name} import {_text_of_alias(alias)}"
+        others = [_text_of_alias(name) for name in statement.names if name is not alias]
         if others:
             old_module = "." * statement.level + (statement.module or "")
             new_import = (
@@ -809,7 +809,7 @@ class _Move:
                     raise failed(f"{path} does not compile: {error}") from error
         new_bindings = analyze_workspace(new_workspace)
         moved = new_workspace.file(self.target.path).tree.body[-1]
-        if ast.dump(moved) != ast.dump(self.function):
+        if syntax_trees.dump(moved) != syntax_trees.dump(self.function):
             raise failed("The moved function changed.")
         names_after = self._meanings_inside(
             new_bindings, new_workspace.file(self.target.path), moved
@@ -971,7 +971,7 @@ def path_of_new_module(workspace: Workspace, source: SourceFile, name: str) -> s
         )
     for other_name in names_the_path_may_be_imported_as(path):
         if "." not in other_name and (
-            other_name in sys.stdlib_module_names or _is_installed(other_name)
+            other_name in STANDARD_LIBRARY_MODULES or _is_installed(other_name)
         ):
             raise unusable(
                 f"it may be imported as {other_name}, which would hide the module of that name"
@@ -1070,3 +1070,14 @@ DESCRIPTOR = RefactoringDescriptor(
         arguments.create_target,
     ),
 )
+
+
+def _text_of_alias(alias: ast.alias) -> str:
+    return alias.name if alias.asname is None else f"{alias.name} as {alias.asname}"
+
+
+def _text_of_import(statement: ast.Import | ast.ImportFrom) -> str:
+    names = ", ".join(_text_of_alias(alias) for alias in statement.names)
+    if isinstance(statement, ast.Import):
+        return f"import {names}"
+    return f"from {'.' * statement.level}{statement.module or ''} import {names}"

@@ -1,4 +1,4 @@
-# Introduce guard clause
+# Introduce Guard Clause
 
 Replaces a nested conditional with a guard clause.
 The specification has no page for this refactoring yet.
@@ -63,6 +63,10 @@ A comment ending the `else:` line becomes a line of its own at the start of what
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 No form applies, a condition that must be negated has a comment inside it, code follows the colon of the header or `else`, or a block starts on its header's line.
+
+With Python 3.5 and 3.6 only, a form that negates the condition is refused when the condition has `and` or `or` whose operands could be tested twice (`truth-test-count-changes`).
+These versions make a value of `a and b` in `not (a and b)` and test it again, which a `__bool__` with an effect sees.
+Operands that are a `not`, `is`, `in`, or a constant can be tested twice without effect; the last operand can be any expression that is not itself such a condition (see [Split And-Condition](split-and-condition.md#why-it-preserves-behavior)).
 
 ## Command
 

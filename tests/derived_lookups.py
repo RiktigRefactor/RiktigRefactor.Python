@@ -6,6 +6,8 @@ Two independent ways, whose results are joined:
 - It is run with an object that records what is looked up on it. That is the only way for what is written in C.
 """
 
+from __future__ import annotations
+
 import ast
 import builtins
 import collections
@@ -20,6 +22,10 @@ import itertools
 import types
 from collections.abc import Callable, Iterator
 from pathlib import Path
+
+from unparsing import unparse
+
+from riktigrefactor import newer_syntax, syntax_trees
 
 ANY_NAME = "*"
 """Stands for what cannot be established: the object leaves what is followed, or a computed name is looked up."""
@@ -89,8 +95,16 @@ _COMPUTED_NAMES_THAT_ARE_KNOWN = {
     "dataclasses._asdict_inner": "The names are the fields of the class of the object, which is then a dataclass.",
     "dataclasses._astuple_inner": "As _asdict_inner.",
     "dataclasses._replace": "As _asdict_inner.",
+    "dataclasses.replace": "As _asdict_inner; before Python 3.13 it does the work of _replace.",
     "functools.update_wrapper": "The names are WRAPPER_ASSIGNMENTS and WRAPPER_UPDATES, which are all special.",
 }
+
+_FUNCTIONS_RUNNING_ONLY_TO_DECORATE_A_CLASS = {
+    "dataclasses._hash_set_none",
+    "dataclasses._hash_add",
+    "dataclasses._hash_exception",
+}
+"""They are stored in a table, but no function that gets an object calls them."""
 
 
 def is_special(name: str) -> bool:
@@ -154,7 +168,7 @@ class _Module:
                 self.bound[owner].add(child.id)
             self._read(child, inner_owner, inner_holder)
 
-    @functools.cache
+    @functools.lru_cache(maxsize=None)
     def used_as_values(self) -> list[ast.expr]:
         """Functions that the module stores, such as `dispatch[int] = _copy_immutable`, or puts in a display."""
         stored: list[ast.expr] = []
@@ -175,6 +189,7 @@ class _Module:
             if isinstance(n, ast.Name)
             and n.id in self.functions
             and n.id not in self.imports
+            and f"{self.name}.{n.id}" not in _FUNCTIONS_RUNNING_ONLY_TO_DECORATE_A_CLASS
         ]
 
     def _read_import(self, node: ast.Import | ast.ImportFrom) -> None:
@@ -201,28 +216,31 @@ class _Module:
                 self.imports[alias.asname or alias.name] = (base, alias.name)
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def _is_package(name: str) -> bool:
     spec = importlib.util.find_spec(name)
     return spec is not None and spec.submodule_search_locations is not None
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def module_named(name: str) -> _Module | None:
     """The module read from its source; None when it is written in C or does not exist here."""
     try:
         spec = importlib.util.find_spec(name)
     except (ImportError, ValueError):
         return None
-    if spec is None or not spec.origin or not spec.origin.endswith(".py"):
-        source = Path(ast.__file__).parent / (
-            name.replace(".", "/") + ".py"
-        )  # a frozen module, such as os
-        if not source.exists():
+    if spec is None:
+        return None
+    if not spec.origin or not spec.origin.endswith(".py"):
+        # a frozen module, such as os; the spec of os.path has the name posixpath or ntpath
+        path = Path(ast.__file__).parent / spec.name.replace(".", "/")
+        sources = [path.with_name(f"{path.name}.py"), path / "__init__.py"]
+        source = next((s for s in sources if s.exists()), None)
+        if source is None:
             return None
     else:
         source = Path(spec.origin)
-    tree = ast.parse(source.read_bytes())
+    tree = syntax_trees.parse(source.read_bytes())
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             _tell_apart_rebound_parameters(node)
@@ -237,7 +255,9 @@ def _tell_apart_rebound_parameters(
     What is looked up on `s` after that is not looked up on the object that the function gets, unless the value holds it.
     """
     if any(
-        isinstance(node, (*_FUNCTIONS, *_COMPREHENSIONS, ast.ClassDef, ast.Match))
+        isinstance(
+            node, (*_FUNCTIONS, *_COMPREHENSIONS, ast.ClassDef, newer_syntax.Match)
+        )
         for statement in function.body
         for node in ast.walk(statement)
     ):
@@ -262,12 +282,16 @@ def _tell_apart_rebound_parameters(
 def _is_replaced_by_a_class_in_c(module: _Module, name: str) -> bool:
     """Whether the class statement is a fallback that does not run, such as the one of functools.partial.
 
-    Python keeps `__firstlineno__` in every class that a class statement makes.
+    A class that a class statement makes has functions, or `__firstlineno__` from Python 3.13.
     """
     if name not in module.imports or name not in module.classes:
         return False
     kind = getattr(importlib.import_module(module.name), name, None)
-    return isinstance(kind, type) and "__firstlineno__" not in vars(kind)
+    return (
+        isinstance(kind, type)
+        and "__firstlineno__" not in vars(kind)
+        and not any(isinstance(v, types.FunctionType) for v in vars(kind).values())
+    )
 
 
 class Flow:
@@ -349,7 +373,12 @@ class Flow:
     def member(
         self, module_name: str, name: str, depth: int = 0
     ) -> tuple[list[tuple[_Module, ast.AST]], list[str]]:
-        """What a name of a module is: functions and classes with source, and paths of those in C."""
+        """What a name of a module is: functions and classes with source, and paths of those in C.
+
+        A function of `re` counts as one in C: it handles its patterns by the same names as the object that it gets.
+        """
+        if module_name == "re":
+            return [], [f"re.{name}"]
         key = (module_name, name, depth)
         if key not in self.members:
             self.members[key] = self.read_member(module_name, name, depth)
@@ -433,13 +462,12 @@ class Flow:
             if _exists(path):
                 return self.member(path, node.attr, depth)
         if isinstance(node, ast.Call):
-            match node:
-                case ast.Call(
-                    func=ast.Name("getattr"), args=[value, ast.Constant(str(name)), *_]
-                ):
-                    # What it gives is the attribute, and not getattr itself.
-                    attribute = ast.Attribute(value, name, ast.Load())
-                    return self.find(module, attribute, function, depth)
+            is_getattr = isinstance(node.func, ast.Name) and node.func.id == "getattr"
+            name = node.args[1] if is_getattr and len(node.args) > 1 else None
+            if isinstance(name, ast.Constant) and isinstance(name.value, str):
+                # What it gives is the attribute, and not getattr itself.
+                attribute = ast.Attribute(node.args[0], name.value, ast.Load())
+                return self.find(module, attribute, function, depth)
             return self.find(module, node.func, function, depth)
         return [], []
 
@@ -454,15 +482,15 @@ class Flow:
         ]
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def _exists(path: str) -> bool:
     try:
         return importlib.util.find_spec(path) is not None
-    except (ImportError, ValueError):
+    except (AttributeError, ImportError, ValueError):  # AttributeError before 3.7
         return False
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def _has(module_name: str, name: str) -> bool:
     try:
         return hasattr(importlib.import_module(module_name), name)
@@ -471,7 +499,7 @@ def _has(module_name: str, name: str) -> bool:
 
 
 class _Place:
-    def __init__(self, body: "_Body", node: ast.AST) -> None:
+    def __init__(self, body: _Body, node: ast.AST) -> None:
         self.body, self.node = body, node
 
     def __str__(self) -> str:
@@ -495,11 +523,11 @@ class _Body:
         for statement in self.function.body:
             self.statement(statement)
 
-    def at(self, node: ast.AST) -> "_Place":
+    def at(self, node: ast.AST) -> _Place:
         return _Place(self, node)
 
     def text_of(self, node: ast.AST) -> str:
-        return f"{self.module.name}.{getattr(self.function, 'name', '<lambda>')}:{getattr(node, 'lineno', 0)} {ast.unparse(node)[:80]}"
+        return f"{self.module.name}.{getattr(self.function, 'name', '<lambda>')}:{getattr(node, 'lineno', 0)} {unparse(node)[:80]}"
 
     # ---- statements ----
 
@@ -557,11 +585,11 @@ class _Body:
                     node.exc
                 )  # what an exception holds is printed, or reaches the workspace again
             return
-        elif isinstance(node, ast.Match):
+        elif isinstance(node, newer_syntax.Match):
             if self.value(node.subject):
                 for case in node.cases:
                     for pattern in ast.walk(case.pattern):
-                        if isinstance(pattern, ast.MatchClass):
+                        if isinstance(pattern, newer_syntax.MatchClass):
                             for name in pattern.kwd_attrs:
                                 self.flow.look_up(name, self.at(node))
                         name = getattr(pattern, "name", None) or getattr(
@@ -570,7 +598,9 @@ class _Body:
                         if isinstance(name, str):
                             self.flow.add(self.flow.variables, (self.function, name))
         for child in ast.iter_child_nodes(node):
-            if isinstance(child, (ast.stmt, ast.ExceptHandler, ast.match_case)):
+            if isinstance(
+                child, (ast.stmt, ast.ExceptHandler, newer_syntax.match_case)
+            ):
                 self.statement(child)
             elif isinstance(child, ast.expr) and not isinstance(
                 node, (ast.For, ast.AsyncFor)
@@ -601,9 +631,7 @@ class _Body:
         if isinstance(node, ast.Tuple):
             return all(self.is_type_without_a_hook(element) for element in node.elts)
         try:
-            kind = eval(
-                ast.unparse(node), vars(importlib.import_module(self.module.name))
-            )
+            kind = eval(unparse(node), vars(importlib.import_module(self.module.name)))
         except Exception:
             return False
         kinds = kind if isinstance(kind, tuple) else (kind,)
@@ -732,7 +760,7 @@ class _Body:
             return any(results) and isinstance(
                 node.op, (ast.Add, ast.BitOr, ast.Mult, ast.BitAnd, ast.Sub)
             )
-        if isinstance(node, ast.NamedExpr):
+        if isinstance(node, newer_syntax.NamedExpr):
             result = self.value(node.value)
             if result:
                 self.store(node.target)
@@ -829,7 +857,7 @@ class _Body:
             return result or bool(given)
         self.value(function)
         if given:
-            self.call_of_unknown(call, ast.unparse(function))
+            self.call_of_unknown(call, unparse(function))
         return bool(given)
 
     def functions(self, node: ast.expr) -> list[tuple[_Module, ast.AST]]:
@@ -926,7 +954,7 @@ class _Body:
         flow = self.flow
         if not given:
             return False
-        name = path.removeprefix("builtins.")
+        name = path.rpartition("builtins.")[2]
         if path.startswith("builtins."):
             if (
                 name in ("getattr", "hasattr", "setattr", "delattr")
@@ -1045,7 +1073,7 @@ class Recorder:
             object.__getattribute__(self, "_denied"),
         )
 
-    def __iter__(self) -> "Recorder":
+    def __iter__(self) -> Recorder:
         return self
 
     def __next__(self) -> object:
@@ -1082,7 +1110,7 @@ class Recorder:
     def __lt__(self, other: object) -> bool:
         return True
 
-    def __enter__(self) -> "Recorder":
+    def __enter__(self) -> Recorder:
         return self
 
     def __exit__(self, *_: object) -> None: ...
@@ -1140,10 +1168,8 @@ def _argument_lists(
 
 @contextlib.contextmanager
 def _no_output() -> Iterator[None]:
-    with (
-        contextlib.redirect_stdout(io.StringIO()),
-        contextlib.redirect_stderr(io.StringIO()),
-    ):
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
         yield
 
 
@@ -1200,7 +1226,7 @@ _NEVER_RUN = {
 }  # fmt: skip
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def looked_up_when_run(path: str) -> frozenset[str]:
     if path in _NEVER_RUN:
         return frozenset({ANY_NAME})
@@ -1225,7 +1251,7 @@ _TYPES_LIKE_BUILTIN_ONES = (
 )  # fmt: skip
 
 
-@functools.cache
+@functools.lru_cache(maxsize=None)
 def looked_up_by_methods_of(
     types_made: tuple[Callable[[], object], ...],
 ) -> dict[str, set[str]]:

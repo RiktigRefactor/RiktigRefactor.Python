@@ -4,7 +4,11 @@ The command line, batch mode, the tests, and RiktigRefactor.FuzzTesting read thi
 its module's `DESCRIPTOR` and an entry here.
 """
 
+from __future__ import annotations
+
 from riktigrefactor import (
+    chain_exclusive_ifs,
+    consolidate_duplicate_conditional_fragments,
     convert_to_instance_method,
     extract_constant,
     extract_generator,
@@ -15,17 +19,21 @@ from riktigrefactor import (
     inline_function,
     inline_variable,
     introduce_guard_clause,
+    join_nested_ifs,
     make_method_static,
+    move_statement_into_branches,
     move_static_member,
     move_to_module,
     move_to_module_level,
     remove_dead_assignment,
     remove_unused_import,
     rename,
+    reorder_parameters,
     replace_duplicate_function,
     replace_parameter_with_value,
     return_from_each_branch,
     simplify_constant_condition,
+    split_and_condition,
     split_variable,
     unroll_loop,
 )
@@ -40,10 +48,16 @@ REFACTORINGS: tuple[RefactoringDescriptor, ...] = (
     remove_dead_assignment.DESCRIPTOR,
     return_from_each_branch.DESCRIPTOR,
     replace_parameter_with_value.DESCRIPTOR,
+    reorder_parameters.DESCRIPTOR,
     unroll_loop.DESCRIPTOR,
     simplify_constant_condition.DESCRIPTOR,
     remove_unused_import.DESCRIPTOR,
     introduce_guard_clause.DESCRIPTOR,
+    split_and_condition.DESCRIPTOR,
+    join_nested_ifs.DESCRIPTOR,
+    consolidate_duplicate_conditional_fragments.DESCRIPTOR,
+    move_statement_into_branches.DESCRIPTOR,
+    chain_exclusive_ifs.DESCRIPTOR,
     replace_duplicate_function.DESCRIPTOR,
     move_to_module.DESCRIPTOR,
     extract_object_from_arguments.DESCRIPTOR,

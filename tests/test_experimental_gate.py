@@ -16,7 +16,7 @@ EXTRACTED = "def f(a, b):\n    product = a * b\n    return product + 1\n"
 
 @pytest.fixture
 def project(tmp_path):
-    (tmp_path / "app.py").write_text(PROGRAM, encoding="utf-8", newline="")
+    (tmp_path / "app.py").write_bytes(PROGRAM.encode())
     return tmp_path
 
 

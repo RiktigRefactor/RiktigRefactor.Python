@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §7.6 The return statement"
+  ],
+  "notes": "A jump that every branch ends with does the same after the if."
+}

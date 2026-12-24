@@ -6,5 +6,6 @@
   "spec": [
     "Python feature: pytest test discovery"
   ],
-  "notes": "pytest collects the test functions of the files that its command line names; in another module, test_price would not run, and pytest finds no tests."
+  "notes": "pytest collects the test functions of the files that its command line names; in another module, test_price would not run, and pytest finds no tests.",
+  "minimumPythonVersion": "3.7"
 }

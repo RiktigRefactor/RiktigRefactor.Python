@@ -4,5 +4,6 @@
   "spec": [
     "Python §7.2.2 Annotated assignment statements",
     "Python §8.11 Annotations"
-  ]
+  ],
+  "minimumPythonVersion": "3.6"
 }

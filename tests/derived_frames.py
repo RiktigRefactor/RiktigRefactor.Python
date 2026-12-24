@@ -5,6 +5,8 @@ generators, coroutines, frames, and tracebacks), and the functions and classes o
 It calls those functions with frames, tracebacks, functions and the like, so tests run it in a process of its own.
 """
 
+from __future__ import annotations
+
 import asyncio
 import contextlib
 import gc
@@ -18,13 +20,21 @@ from collections.abc import Callable, Iterator, Mapping
 _MODULES = ["gc", "inspect", "sys", "threading", "traceback", "types", "warnings"]
 _PREFIXES_OF_FUNCTIONS_NOT_CALLED = (
     "_clear", "_enable", "activate", "add", "breakpoint", "call_tracing", "deactivate", "del", "dump", "enable", "exit",
-    "interrupt", "register", "remote", "set", "_set", "start", "unregister", "excepthook", "unraisablehook", "displayhook",
+    "interrupt", "register", "remote", "set", "_set", "shutdown", "start", "unregister", "excepthook", "unraisablehook", "displayhook",
     "_exit", "cancel", "disable", "freeze", "unfreeze", "_dump",
 )  # fmt: skip
 """Functions that change the process, which are not called; those that set a function that Python calls with frames are
 called with one that records what it gets."""
 _PROBE_GLOBAL = object()
 _PROBE_CELL = object()
+
+
+def _cell() -> object:
+    held = 1
+    return (lambda: held).__closure__[0]
+
+
+_CELL_TYPE = type(_cell())
 _NAMES = {"_probe_local": "locals", "_probe_cell": "locals", "_PROBE_GLOBAL": "globals"}
 
 
@@ -42,7 +52,7 @@ def _reached(value: object, depth: int = 0, seen: set[int] | None = None) -> str
     seen.add(id(value))
     if isinstance(value, (types.FrameType, types.TracebackType)):
         return "locals"
-    if isinstance(value, types.CellType):
+    if isinstance(value, _CELL_TYPE):
         with contextlib.suppress(ValueError):  # an empty cell
             return "locals" if value.cell_contents is _PROBE_CELL else None
         return None
@@ -70,6 +80,14 @@ def _reached(value: object, depth: int = 0, seen: set[int] | None = None) -> str
     return "locals" if "locals" in found else next(iter(found), None)
 
 
+def _asynchronous_generators() -> list[object]:
+    if sys.version_info < (3, 6):
+        return []
+    # Python 3.5 cannot parse it.
+    exec("async def _generator(_probe_local):\n    yield _probe_local", globals())
+    return [globals()["_generator"](41)]
+
+
 def _probe(function: Callable[..., object]) -> str | None:
     """What the function gives when it is called with what ordinary code has: no frame or traceback."""
     _probe_local = 41
@@ -89,9 +107,6 @@ def _probe(function: Callable[..., object]) -> str | None:
     async def coroutine() -> int:
         return _probe_local
 
-    async def asynchronous_generator() -> object:
-        yield _probe_local
-
     started = generator()
     next(started)
     waiting = coroutine()
@@ -102,7 +117,7 @@ def _probe(function: Callable[..., object]) -> str | None:
         (inner,),
         (started,),
         (waiting,),
-        (asynchronous_generator(),),
+        *((generator,) for generator in _asynchronous_generators()),
         (0,),
         (1,),
         (None,),
@@ -110,11 +125,9 @@ def _probe(function: Callable[..., object]) -> str | None:
         for keywords in ({}, {"capture_locals": True}):
             for is_handling in (False, True):
                 try:
-                    with (
-                        warnings.catch_warnings(),
-                        contextlib.redirect_stderr(None),
-                        contextlib.redirect_stdout(None),
-                    ):
+                    with warnings.catch_warnings(), contextlib.redirect_stderr(
+                        None
+                    ), contextlib.redirect_stdout(None):
                         warnings.simplefilter("ignore")
                         result = (
                             _call_while_handling(error, function, arguments, keywords)
@@ -209,9 +222,6 @@ def attributes() -> dict[str, str]:
         await asyncio.sleep(0)
         return _probe_local
 
-    async def asynchronous_generator() -> object:
-        yield _probe_local
-
     def fail() -> None:
         raise ValueError(_probe_local)
 
@@ -226,7 +236,7 @@ def attributes() -> dict[str, str]:
         inner,
         generator(),
         coroutine(),
-        asynchronous_generator(),
+        *_asynchronous_generators(),
         inner.__code__,
     ]
     found = {}
@@ -248,7 +258,7 @@ def _reached_directly(value: object) -> str | None:
     if (
         isinstance(value, tuple)
         and value
-        and all(isinstance(item, types.CellType) for item in value)
+        and all(isinstance(item, _CELL_TYPE) for item in value)
     ):
         return "locals"
     if isinstance(value, Mapping):

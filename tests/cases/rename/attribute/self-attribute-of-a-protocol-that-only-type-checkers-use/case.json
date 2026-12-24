@@ -4,5 +4,6 @@
   },
   "spec": [
     "Python feature: typing.Protocol"
-  ]
+  ],
+  "minimumPythonVersion": "3.8"
 }

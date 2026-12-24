@@ -10,12 +10,12 @@ def test_the_app_can_start_and_prints_help():
     exit code 0
 
     usage: riktig-py [-h]
-                     {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue,doctor} ...
+                     {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,reorder-parameters,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue,doctor} ...
 
     Seriously safe refactorings for Python.
 
     positional arguments:
-      {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue,doctor}
+      {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,reorder-parameters,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,skill,install,report-issue,doctor}
         rename              rename a symbol and its references
         move-to-module-level
                             move a nested function that captures nothing to module
@@ -36,6 +36,8 @@ def test_the_app_can_start_and_prints_help():
         replace-parameter-with-value
                             drop a parameter that every call passes the same
                             literal, assigning it in the body [experimental]
+        reorder-parameters  change the order of a function's parameters and update
+                            every call [experimental]
         unroll-loop         replace a small for loop over literal values with a
                             copy of its body per value [experimental]
         simplify-constant-condition
@@ -46,6 +48,20 @@ def test_the_app_can_start_and_prints_help():
                             [experimental]
         introduce-guard-clause
                             un-nest an if by leaving early [experimental]
+        split-and-condition
+                            split `if a and b:` into `if a:` with `if b:` inside
+                            it [experimental]
+        join-nested-ifs     join `if a:` whose body is only `if b:` into `if a and
+                            b:` [experimental]
+        consolidate-duplicate-conditional-fragments
+                            move the statement that every branch of an if ends
+                            with to after the if [experimental]
+        move-statement-into-branches
+                            move the statement after an if to the end of each
+                            branch [experimental]
+        chain-exclusive-ifs
+                            join an if statement with the next one into an if/elif
+                            chain when at most one can be true [experimental]
         replace-duplicate-function
                             call an identical function instead of the one at the
                             cursor, and delete it [experimental]
@@ -93,6 +109,8 @@ def test_the_app_can_start_and_prints_help():
         encoding="utf-8",
         env={**os.environ, "COLUMNS": "80"},
     )
-    verify_inline(
-        f"exit code {help_run.returncode}\n\n{help_run.stdout}{help_run.stderr}"
-    )
+    # Before Python 3.13, argparse puts the last "..." of the usage on a line of its own.
+    printed = help_run.stdout.replace("\n                 ...\n", " ...\n")
+    if sys.version_info < (3, 10):
+        printed = printed.replace("\noptional arguments:\n", "\noptions:\n")
+    verify_inline(f"exit code {help_run.returncode}\n\n{printed}{help_run.stderr}")

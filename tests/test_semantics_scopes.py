@@ -291,6 +291,9 @@ def test_comprehension_in_class_body_does_not_see_class_names_but_first_iterable
     assert is_module_global(inside.symbol, "names")
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 8), reason="assignment expressions are new in Python 3.8"
+)
 def test_walrus_in_comprehension_binds_the_enclosing_function():
     bindings = analyze_source(
         """
@@ -304,6 +307,9 @@ def test_walrus_in_comprehension_binds_the_enclosing_function():
     assert symbol_of(bindings, "y", 2) == walrus_target.symbol
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 8), reason="assignment expressions are new in Python 3.8"
+)
 def test_walrus_in_nested_comprehensions_binds_the_nearest_non_comprehension_scope():
     bindings = analyze_source(
         """
@@ -316,6 +322,9 @@ def test_walrus_in_nested_comprehensions_binds_the_nearest_non_comprehension_sco
     assert occurrences_named(bindings, "z", Role.READ)[0].symbol == walrus_target.symbol
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 8), reason="assignment expressions are new in Python 3.8"
+)
 def test_walrus_at_module_level_in_comprehension_binds_module_symbol():
     bindings = analyze_source("values = [(w := v) for v in range(2)]\nprint(w)\n")
     assert is_module_global(occurrences_named(bindings, "w", Role.WRITE)[0].symbol, "w")
@@ -345,6 +354,9 @@ def test_lambda_default_is_evaluated_in_the_enclosing_scope():
     assert is_module_global(default.symbol, "n")
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="type parameters are new in Python 3.12"
+)
 def test_type_parameters_of_generic_function_are_visible_in_annotations_and_body():
     bindings = analyze_source(
         """
@@ -360,6 +372,9 @@ def test_type_parameters_of_generic_function_are_visible_in_annotations_and_body
     assert all(use.symbol == parameter.symbol for use in uses)
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="type parameters are new in Python 3.12"
+)
 def test_generic_class_type_parameters_are_visible_in_bases_and_methods():
     bindings = analyze_source(
         """
@@ -374,6 +389,9 @@ def test_generic_class_type_parameters_are_visible_in_bases_and_methods():
     )
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="type parameters are new in Python 3.12"
+)
 def test_type_alias_value_sees_its_type_parameters_and_module_names():
     bindings = analyze_source(
         """
@@ -391,6 +409,9 @@ def test_type_alias_value_sees_its_type_parameters_and_module_names():
     )
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="type parameters are new in Python 3.12"
+)
 def test_type_parameter_does_not_leak_into_the_enclosing_scope():
     bindings = analyze_source(
         """
@@ -402,6 +423,9 @@ def test_type_parameter_does_not_leak_into_the_enclosing_scope():
     assert is_module_global(occurrences_named(bindings, "T", Role.READ)[-1].symbol, "T")
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="type parameters are new in Python 3.12"
+)
 def test_generic_method_annotation_can_see_class_namespace():
     bindings = analyze_source(
         """
@@ -414,6 +438,9 @@ def test_generic_method_annotation_can_see_class_namespace():
     assert scope_kinds(alias_use.symbol) == ("class",)
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 10), reason="the match statement is new in Python 3.10"
+)
 def test_match_captures_bind_in_the_enclosing_scope():
     bindings = analyze_source(
         """
@@ -462,6 +489,7 @@ def test_del_makes_the_name_local():
     )
 
 
+@pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
 def test_annotation_without_value_makes_the_name_local():
     bindings = analyze_source(
         """
@@ -531,6 +559,7 @@ def test_dunder_names_are_not_mangled():
     assert symbol_of(bindings, "__init__").name == "__init__"
 
 
+@pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
 def test_async_constructs():
     bindings = analyze_source(
         """
@@ -573,6 +602,9 @@ def test_global_and_nonlocal_declarations_are_occurrences_with_exact_spans():
     assert texts
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="type parameters are new in Python 3.12"
+)
 def test_every_occurrence_span_holds_its_source_name():
     bindings = analyze_source(
         """

@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §7.2 Assignment statements"
+  ],
+  "notes": "The Lift Pass shape: after Extract Variable in each branch, consolidating leaves the if assigning only cost, so Extract IIFE can return it."
+}

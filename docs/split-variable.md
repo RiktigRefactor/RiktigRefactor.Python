@@ -58,6 +58,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The assignment is in the body of a loop (`assignment-in-loop`).
 - A nested scope uses the variable (`variable-used-in-nested-scope`).
 - The variable is assigned another way or deleted before the next assignment (`variable-changed-before-next-assignment`).
+  A generator expression that is created before the next assignment and assigns it with `:=` counts, as in `later = (n := x for x in items)`: `next(later)` assigns `n` at any time.
 - The value might reach a read that would keep the old name (`value-may-reach-other-uses`).
 - The assignment is the variable's only binding and the variable has other uses, which would then find a global or builtin (`variable-would-stop-being-local`).
 - A renamed read is in an f-string `=` field or a template string, which show its source text (`string-names-symbol`).

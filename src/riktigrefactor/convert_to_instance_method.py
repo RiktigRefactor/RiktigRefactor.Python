@@ -1,18 +1,23 @@
-"""Convert to instance method: turns a module-level function into a method of the class whose `self` every call passes.
+"""Convert to Instance Method: turns a module-level function into a method of the class whose `self` every call passes.
 
-See docs/convert-to-instance-method.md. It is the inverse of Move to module level, for a function that takes the
+See docs/convert-to-instance-method.md. It is the inverse of Move to Module Level, for a function that takes the
 receiver as its first parameter: `f(self, a)` in a method of `C` becomes `self.f(a)`, and `def f` moves to the end of
 `C`'s body.
 """
+
+from __future__ import annotations
 
 import argparse
 import ast
 import copy
 import io
 import re
+import sys
 import tokenize
 import unicodedata
+from collections.abc import Iterator
 
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.closed_classes import (
     class_whose_self_is,
     symbol_of_class,
@@ -61,7 +66,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ConvertToInstanceMethodCodes:
-    """The refusal codes of Convert to instance method (see refusal-codes.md)."""
+    """The refusal codes of Convert to Instance Method (see refusal-codes.md)."""
 
     NOT_A_MODULE_FUNCTION = "not-a-module-function"
     RECEIVER_NOT_FIRST_PARAMETER = "receiver-not-first-parameter"
@@ -216,20 +221,9 @@ def _check_definition_behaves_the_same_in_a_class(
             "The function does not fill its own lines.",
             location,
         )
-    start, end = statement_start(file, function), file.end_offset(function)
-    first_line = file.position_of_offset(start).line
-    for token in tokenize.generate_tokens(
-        io.StringIO(file.text[start:end], newline="").readline
-    ):
-        if token.type != tokenize.NAME:
-            continue
-        name = unicodedata.normalize("NFKC", token.string)
+    for name, start, end in _names_spelled_in(file, function):
         is_private = name.startswith("__") and not name.endswith("__")
         if is_private or name in ("super", "__class__"):
-            token_line, token_column = token.start
-            token_start = (
-                file.line_start_offset(first_line + token_line - 1) + token_column
-            )
             why = "a private name, which the class would mangle"
             if not is_private:
                 why = (
@@ -237,9 +231,44 @@ def _check_definition_behaves_the_same_in_a_class(
                 )
             raise _refuse(
                 ConvertToInstanceMethodCodes.DEFINITION_CHANGES_IN_CLASS,
-                f"The function uses {token.string}: {why}.",
-                file.location_of_offsets(token_start, token_start + len(token.string)),
+                f"The function uses {file.text[start:end]}: {why}.",
+                file.location_of_offsets(start, end),
             )
+
+
+def _names_spelled_in(
+    file: SourceFile, function: ast.FunctionDef
+) -> Iterator[tuple[str, int, int]]:
+    """Each name in the source text of the function, normalized, with where it starts and ends."""
+    start, end = statement_start(file, function), file.end_offset(function)
+    first_line = file.position_of_offset(start).line
+    for token in tokenize.generate_tokens(
+        io.StringIO(file.text[start:end], newline="").readline
+    ):
+        if token.type == tokenize.NAME:
+            line, column = token.start
+            token_start = file.line_start_offset(first_line + line - 1) + column
+            yield (
+                unicodedata.normalize("NFKC", token.string),
+                token_start,
+                token_start + len(token.string),
+            )
+    if sys.version_info < (3, 12):
+        yield from _names_spelled_in_f_strings(file, function)
+
+
+def _names_spelled_in_f_strings(
+    file: SourceFile, function: ast.FunctionDef
+) -> Iterator[tuple[str, int, int]]:
+    """Before Python 3.12, an f-string is one token. The place is that of the expression that holds the name."""
+    for string in ast.walk(function):
+        if not isinstance(string, ast.JoinedStr):
+            continue
+        for node in ast.walk(string):
+            for field in ("id", "attr", "arg"):
+                name = getattr(node, field, None)
+                if isinstance(name, str):
+                    yield name, file.start_offset(node), file.end_offset(node)
 
 
 def _calls_passing_self(
@@ -467,7 +496,7 @@ def _check_method_name_is_free(
             )
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            if isinstance(node, ast.MatchClass) and name in node.kwd_attrs:
+            if isinstance(node, newer_syntax.MatchClass) and name in node.kwd_attrs:
                 raise taken(
                     "a class pattern matches an attribute with the name",
                     file.location_of_node(node),
@@ -621,7 +650,7 @@ def _verify_new_tree(
             value=copied_call.args[0], attr=function.name, ctx=ast.Load()
         )
         copied_call.args = copied_call.args[1:]
-    if ast.dump(expected) != ast.dump(new_file.tree):
+    if syntax_trees.dump(expected) != syntax_trees.dump(new_file.tree):
         raise _refuse(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             "The converted program is not the expected one.",

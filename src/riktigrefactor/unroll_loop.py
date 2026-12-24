@@ -1,14 +1,17 @@
-"""Unroll loop: replaces a small `for` loop over literal values with one copy of its body per value.
+"""Unroll Loop: replaces a small `for` loop over literal values with one copy of its body per value.
 
 See docs/unroll-loop.md.
 """
+
+from __future__ import annotations
 
 import ast
 import io
 import re
 from dataclasses import dataclass
 
-from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor.dynamic_access import AnalyzedWorkspace, is_in_function
 from riktigrefactor.names_set_from_outside import why_name_may_not_be_the_builtin
 from riktigrefactor.protocol import (
     Location,
@@ -27,6 +30,7 @@ from riktigrefactor.source_statements import (
     newline_of,
     statement_fills_its_lines,
     statement_start,
+    statements_in_the_same_scope,
     string_continuation_lines,
 )
 from riktigrefactor.verification import verify_edits
@@ -34,7 +38,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class UnrollLoopCodes:
-    """The refusal codes of Unroll loop (see refusal-codes.md)."""
+    """The refusal codes of Unroll Loop (see refusal-codes.md)."""
 
     NOT_A_FOR_LOOP = "not-a-for-loop"
     ITERABLE_NOT_LITERAL = "loop-iterable-not-literal"
@@ -133,7 +137,10 @@ def _value_texts(
             file.text[file.start_offset(e) : file.end_offset(e)] for e in iterable.elts
         ]
     elif _is_range_of_int_literals(iterable):
-        arguments = [ast.literal_eval(argument) for argument in iterable.args]
+        arguments = [
+            ast.literal_eval(syntax_trees.compilable(argument))
+            for argument in iterable.args
+        ]
         if len(arguments) == 3 and arguments[2] == 0:
             raise RefusalError(
                 UnrollLoopCodes.ITERABLE_NOT_LITERAL,
@@ -170,7 +177,7 @@ def _iteration_count_refusal(
 ) -> RefusalError:
     return RefusalError(
         UnrollLoopCodes.ITERATION_COUNT,
-        f"The loop runs {count} times; Unroll loop accepts 1 to {MOST_ITERATIONS}.",
+        f"The loop runs {count} times; Unroll Loop accepts 1 to {MOST_ITERATIONS}.",
         file.location_of_node(iterable),
     )
 
@@ -289,7 +296,9 @@ def _statements_run_by_this_loop(statements: list[ast.stmt]) -> list[ast.stmt]:
         for _, value in ast.iter_fields(statement):
             if isinstance(value, list):
                 blocks = [value]
-                if value and isinstance(value[0], (ast.ExceptHandler, ast.match_case)):
+                if value and isinstance(
+                    value[0], (ast.ExceptHandler, newer_syntax.match_case)
+                ):
                     blocks = [handler.body for handler in value]
                 for block in blocks:
                     found.extend(
@@ -297,20 +306,6 @@ def _statements_run_by_this_loop(statements: list[ast.stmt]) -> list[ast.stmt]:
                             [s for s in block if isinstance(s, ast.stmt)]
                         )
                     )
-    return found
-
-
-def _statements_in_the_same_scope(statements: list[ast.stmt]) -> list[ast.stmt]:
-    found = []
-    for statement in statements:
-        found.append(statement)
-        if isinstance(statement, _NESTED_SCOPE_NODES):
-            continue
-        for node in ast.iter_child_nodes(statement):
-            if isinstance(node, ast.stmt):
-                found.extend(_statements_in_the_same_scope([node]))
-            elif isinstance(node, (ast.ExceptHandler, ast.match_case)):
-                found.extend(_statements_in_the_same_scope(node.body))
     return found
 
 
@@ -323,33 +318,20 @@ def _check_body(context: AnalyzedWorkspace, file: SourceFile, loop: ast.For) -> 
                 f"The body has a {keyword} for this loop, which has no meaning without the loop.",
                 file.location_of_node(statement),
             )
-    is_in_function = _is_in_function(context, file, loop)
-    for statement in _statements_in_the_same_scope([*loop.body, *loop.orelse]):
+    annotations_are_recorded = not is_in_function(context, file, loop)
+    for statement in statements_in_the_same_scope([*loop.body, *loop.orelse]):
         if isinstance(statement, (ast.Global, ast.Nonlocal)):
             raise RefusalError(
                 UnrollLoopCodes.BODY_NOT_SUPPORTED,
                 "The loop has a global or nonlocal declaration, which cannot be repeated after the name is used.",
                 file.location_of_node(statement),
             )
-        if isinstance(statement, ast.AnnAssign) and not is_in_function:
+        if isinstance(statement, ast.AnnAssign) and annotations_are_recorded:
             raise RefusalError(
                 UnrollLoopCodes.BODY_NOT_SUPPORTED,
                 "The loop has an annotated assignment outside a function, where the annotation is recorded.",
                 file.location_of_node(statement),
             )
-
-
-def _is_in_function(
-    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
-) -> bool:
-    parent = context.parents.of(file, node)
-    while parent is not None:
-        if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            return True
-        if isinstance(parent, ast.ClassDef):
-            return False
-        parent = context.parents.of(file, parent)
-    return False
 
 
 def _line_of(file: SourceFile, offset: int) -> int:
@@ -511,11 +493,13 @@ def _verify_unrolled_statements(
     position = next(i for i, item in enumerate(old_block) if item is loop)
     expected = list(old_block[:position])
     for value_text in value_texts:
-        expected.append(ast.parse(f"{target_text} = {value_text}").body[0])
+        expected.append(syntax_trees.parse(f"{target_text} = {value_text}").body[0])
         expected.extend(loop.body)
     expected.extend(loop.orelse)
     expected.extend(old_block[position + 1 :])
-    if [ast.dump(s) for s in new_block] != [ast.dump(s) for s in expected]:
+    if [syntax_trees.dump(s) for s in new_block] != [
+        syntax_trees.dump(s) for s in expected
+    ]:
         raise failed("the statements that replace it are not the body once per value.")
 
 

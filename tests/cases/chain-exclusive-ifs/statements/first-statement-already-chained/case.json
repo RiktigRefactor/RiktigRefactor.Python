@@ -1,0 +1,8 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.1 Value comparisons",
+    "Python §7.2 Assignment statements"
+  ],
+  "notes": "The third statement joins a chain made by an earlier step; the fourth stays apart."
+}

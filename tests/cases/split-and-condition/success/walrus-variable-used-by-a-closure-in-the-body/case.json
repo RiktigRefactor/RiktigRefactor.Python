@@ -1,0 +1,9 @@
+{
+  "minimumPythonVersion": "3.8",
+  "notes": "An `if` is no scope, so the closures share the variables in both forms.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a76.12 Assignment expressions",
+    "Python \u00a74.2.2 Resolution of names"
+  ]
+}

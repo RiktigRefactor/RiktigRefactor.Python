@@ -7,5 +7,6 @@
   "spec": [
     "Python §6.3.1 Attribute references",
     "Python feature: python -c"
-  ]
+  ],
+  "minimumPythonVersion": "3.7"
 }

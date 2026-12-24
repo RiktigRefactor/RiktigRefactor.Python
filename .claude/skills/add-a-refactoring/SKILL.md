@@ -5,7 +5,7 @@ description: Use whenever adding a new refactoring to riktig-py, to find every p
 
 # Add a refactoring
 
-Read the specification's `README.md`, `principles.md`, and the refactoring's page first.
+Read the specification's `README.md`, `correctness-and-refusal-principles.md`, and the refactoring's page first.
 
 ## Code
 

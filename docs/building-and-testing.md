@@ -10,7 +10,11 @@ Mise provides Python and creates a virtual environment in `.venv`, so nothing el
 `build-and-test` installs the package, pytest, and ApprovalTests into the virtual environment and runs every test; `build-and-test.cmd` does the same on Windows through Git for Windows' Bash.
 Without Mise, in a virtual environment: `python -m pip install -e ".[dev]"` and `python -m pytest`.
 
-The tool needs Python 3.13 or later and has no run-time dependencies: it uses only `ast` and `symtable` from the standard library.
+The tool needs Python 3.7 or later and has no run-time dependencies: it uses only `ast` and `symtable` from the standard library.
+The npm package also runs with Python 3.5 and 3.6: [older_python.py](../npm/older_python.py) makes a copy of the code for it, without postponed annotations, f-strings and dataclasses, and with dictionaries that keep their order.
+It stops with an error when the code uses something of `dataclasses` that the copy has no replacement for; other newer parts of the standard library are found only by the tests, so use [older_python_support.py](../npm/older_python_support.py) for them.
+To test the copy, run `python npm/older_python.py --with-tests <directory>`, and then pytest in that directory with Python 3.5 or 3.6.
+CI tests every push with the Python versions that Mise installs; the workflow [Older Python Versions](../.github/workflows/older-python-versions.yml) tests the older ones once a week and on demand (`gh workflow run older-python-versions.yml --ref <branch>`), so run it for a change that they may not support.
 Tests run the programs of the test cases with the same interpreter that runs pytest.
 
 ## Code smells
@@ -28,12 +32,13 @@ The test cases below do not use ApprovalTests; their format is the specification
 
 ## Test cases
 
-Test cases live in `tests/cases/<refactoring>/<group>/<case>/`, in the [format defined by the specification](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-format.md): a `case.json`, an `input/` directory, and an `expected/` directory unless the case expects a refusal.
+Test cases live in `tests/cases/<refactoring>/<group>/<case>/`, in the [format defined by the specification](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-case-format.md): a `case.json`, an `input/` directory, and an `expected/` directory unless the case expects a refusal.
 The program's entry point is `main.py` in `input/` and in `expected/`, and each must exit with status 0.
 Printing is not an assertion: the runner does not compare what the two programs print, so each input must `assert` something about the refactored code that fails if the refactoring changes its behavior (a trace log asserted as a whole for order, direct assertions for identity and timing).
 Programs run with `python -s -B main.py` in a temporary copy of the directory, so sibling modules can be imported; a case can list extra import roots, relative to the directory, in `"pythonPath"` (for example `["src"]`).
 
-`case.json` fields: `options` (such as `{"newName": "count"}`), `refuse` (the expected refusal code), `naiveShouldFail`, `warnings`, `spec`, and `notes`.
+`case.json` fields: `options` (such as `{"newName": "count"}`), `refuse` (the expected refusal code), `naiveShouldFail`, `warnings`, `spec`, `notes`, and `minimumPythonVersion`.
+A case whose program behaves differently, or does not parse, on an older supported Python has a `minimumPythonVersion` (such as `"3.14"`), and is skipped before that version; prefer a program that works on every supported version.
 
 Batch cases, under `tests/cases/batch/`, have no markers: their `actions.jsonl` holds one request per line, with locations in `input/`, and `refuse` is the code of the first refused action.
 Their naive implementation runs each action alone and applies the union of the edits that do not overlap.
@@ -57,7 +62,7 @@ Edge cases must fail under the deliberately naive implementation of the refactor
 ### Citing the language specification
 
 Python's specification is the [Language Reference](https://docs.python.org/3/reference/).
-Following the [specification's citation table](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-format.md#citations), every test case lists, in its `spec` field, sections of the Language Reference, written as `Python §<number> <title>` with the number and title as on the page for the latest Python version, for example `Python §4.2.2 Resolution of names`.
+Following the [specification's citation table](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-case-format.md#citations), every test case lists, in its `spec` field, sections of the Language Reference, written as `Python §<number> <title>` with the number and title as on the page for the latest Python version, for example `Python §4.2.2 Resolution of names`.
 For a feature that has no section of its own, such as a PEP that the reference describes only in passing, write `Python feature: <name>`, for example `Python feature: PEP 695 type parameter scopes`.
 The runner rejects any other form.
 

@@ -1,5 +1,7 @@
 """Tests of the case runner itself, using a small fake rename (the real refactorings come later)."""
 
+from __future__ import annotations
+
 import json
 import re
 from pathlib import Path
@@ -53,7 +55,7 @@ def make_case(
 ) -> Path:
     case = root / "rename" / "group" / name
     (case / "input").mkdir(parents=True)
-    (case / "input" / "main.py").write_text(program, encoding="utf-8", newline="")
+    (case / "input" / "main.py").write_bytes(program.encode())
     metadata = {
         "options": {"newName": "amount"},
         "spec": ["Python §4.2.2 Resolution of names"],
@@ -62,9 +64,7 @@ def make_case(
     (case / "case.json").write_text(json.dumps(metadata), encoding="utf-8")
     if expected is not None:
         (case / "expected").mkdir()
-        (case / "expected" / "main.py").write_text(
-            expected, encoding="utf-8", newline=""
-        )
+        (case / "expected" / "main.py").write_bytes(expected.encode())
     return case
 
 
@@ -154,3 +154,19 @@ def test_refusal_case_checks_the_code(cases_root, tmp_path, monkeypatch):
     wrong = make_case(cases_root, "wrong-code", PROGRAM, {"refuse": "something-else"})
     with pytest.raises(AssertionError):
         test_cases.test_case(wrong, tmp_path / "run2")
+
+
+def test_case_that_needs_a_later_python_is_skipped(cases_root, tmp_path):
+    case = make_case(
+        cases_root, "later", PROGRAM, {"minimumPythonVersion": "3.999"}, RENAMED
+    )
+    with pytest.raises(pytest.skip.Exception, match="needs Python 3.999"):
+        test_cases.test_case(case, tmp_path / "run")
+
+
+def test_case_that_needs_an_earlier_python_runs(cases_root, tmp_path):
+    case = make_case(
+        cases_root, "earlier", PROGRAM, {"minimumPythonVersion": "3.10"}, "wrong"
+    )
+    with pytest.raises(AssertionError, match="differs from expected"):
+        test_cases.test_case(case, tmp_path / "run")

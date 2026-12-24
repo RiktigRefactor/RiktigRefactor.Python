@@ -1,0 +1,25 @@
+{
+  "options": {
+    "newName": "m",
+    "additionalOccurrences": [
+      {
+        "file": "main.py",
+        "start": {
+          "line": 6,
+          "column": 19
+        },
+        "end": {
+          "line": 6,
+          "column": 20
+        }
+      }
+    ]
+  },
+  "refuse": "expression-not-stable",
+  "minimumPythonVersion": "3.8",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python \u00a76.12 Assignment expressions",
+    "Python \u00a76.2.8 Generator expressions"
+  ]
+}

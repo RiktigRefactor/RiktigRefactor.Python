@@ -1,0 +1,7 @@
+{
+  "minimumPythonVersion": "3.7",
+  "notes": "The syntax tree is the same as for an `elif`.",
+  "spec": [
+    "Python \u00a78.1 The if statement"
+  ]
+}

@@ -10,14 +10,19 @@ checks with its own binding model and with CPython's `symtable` that the generat
 The tool refuses whenever it cannot prove that behavior is preserved; docs/extract-iife.md lists the reasons.
 """
 
+from __future__ import annotations
+
 import ast
 import bisect
 import builtins
 import re
 import symtable
+import sys
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from typing import FrozenSet, Union
 
+from riktigrefactor import newer_syntax
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -74,6 +79,7 @@ from riktigrefactor.source_statements import (
     statement_start,
     string_continuation_lines,
 )
+from riktigrefactor.strict_zip import zip_strict
 from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import OffsetShifter, symbols_after_edits, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -84,6 +90,7 @@ class Codes:
 
     UNSUPPORTED_POSITION = "unsupported-position"
     NON_LOCAL_CONTROL_FLOW = "non-local-control-flow"
+    UNREACHABLE_CODE_IN_SELECTION = "unreachable-code-in-selection"
     YIELD_IN_SELECTION = "yield-in-selection"
     AWAIT_IN_SELECTION = "await-in-selection"
     SUPER_OR_CLASS_CELL = "super-or-class-cell"
@@ -436,7 +443,7 @@ def scope_node_of(
         parent = parents.get(id(child))
         if parent is None:
             return child
-        if isinstance(parent, ast.pattern) or (
+        if isinstance(parent, newer_syntax.pattern) or (
             _OPAQUE_STRING_NODES and isinstance(parent, _OPAQUE_STRING_NODES)
         ):
             raise _refuse(
@@ -511,7 +518,7 @@ def owner_node_of_statement(parents: dict[int, ast.AST], statement: ast.AST) -> 
 # Definite assignment
 # --------------------------------------------------------------------------------------------------------------------
 
-State = frozenset[Symbol] | None
+State = Union[FrozenSet[Symbol], None]
 """The symbols that are definitely assigned; None means the point is unreachable (everything holds vacuously)."""
 
 
@@ -704,7 +711,7 @@ class _Flow:
             return None if after is None else after - self.deleted_in(statement.body)
         if hasattr(statement, "handlers"):
             return self._try(statement, state)
-        if hasattr(ast, "Match") and isinstance(statement, ast.Match):
+        if isinstance(statement, newer_syntax.Match):
             return self._match(statement, state)
         return self._simple(statement, self._expressions_of(statement, state))
 
@@ -734,7 +741,7 @@ class _Flow:
         if isinstance(node, ast.Name):
             self.reads([node], state)
             return state
-        if isinstance(node, ast.NamedExpr):
+        if isinstance(node, newer_syntax.NamedExpr):
             return self._union(
                 self.expression(node.value, state), self.target_symbols(node.target)
             )
@@ -899,7 +906,7 @@ class _Flow:
                 matched = self.condition(case.guard, matched)[0]
             ends.append(self.block(case.body, matched))
             if (
-                isinstance(case.pattern, ast.MatchAs)
+                isinstance(case.pattern, newer_syntax.MatchAs)
                 and case.pattern.pattern is None
                 and case.guard is None
             ):
@@ -959,6 +966,7 @@ class Plan:
 class Extraction:
     ACCEPTS_BODIES_OF_GENERIC_DEFINITIONS = False
     """Whether the selection may be in the body of a generic function or class, when it uses none of its type parameters."""
+    ACCEPTS_RETURN_AT_THE_END_OF_THE_FUNCTION = True
 
     def __init__(self, request: ExtractIifeRequest, workspace: Workspace) -> None:
         self.workspace = workspace
@@ -970,6 +978,8 @@ class Extraction:
         self.end = self.selection.end
         self.region_end = self.end
         self.is_statements = self.selection.expression is None
+        self.returns_from_the_function = False
+        """Whether the selection has a `return` of the function around it, and so ends that function on every path."""
         self.bindings: WorkspaceBindings = analyze_workspace(workspace)
         self.context = AnalyzedWorkspace(workspace, self.bindings)
         self.module: ModuleBindings = self.bindings.modules[self.file.module_key]
@@ -1343,9 +1353,8 @@ class Extraction:
                 )
         if not nested:
             if isinstance(node, ast.Return):
-                raise self.refuse(
-                    Codes.NON_LOCAL_CONTROL_FLOW, "The selection contains return."
-                )
+                self.check_selection_ends_the_function()
+                self.returns_from_the_function = True
             if isinstance(node, (ast.Break, ast.Continue)) and loop_depth == 0:
                 raise self.refuse(
                     Codes.NON_LOCAL_CONTROL_FLOW,
@@ -1418,6 +1427,29 @@ class Extraction:
             node = parent
         return False
 
+    def check_selection_ends_the_function(self) -> None:
+        """After the end of the function's body nothing runs, so `return f(...)` there does what the selection's `return` did.
+
+        Falling off the end of the new function returns None, as falling off the end of this one does.
+        """
+        if (
+            self.ACCEPTS_RETURN_AT_THE_END_OF_THE_FUNCTION
+            and isinstance(self.scope_node, _FUNCTION_NODES)
+            and self.selection.statements[-1] is self.scope_node.body[-1]
+        ):
+            return
+        raise self.refuse(
+            Codes.NON_LOCAL_CONTROL_FLOW,
+            "The selection contains return, and code of the function may run after the selection.",
+        )
+
+    def is_in_an_async_generator(self) -> bool:
+        return isinstance(self.scope_node, ast.AsyncFunctionDef) and any(
+            isinstance(node, ast.Yield)
+            for statement in self.scope_node.body
+            for node in _nodes_that_run_in_the_same_function(statement)
+        )
+
     def check_yield(self) -> None:
         raise self.refuse(Codes.YIELD_IN_SELECTION, "The selection contains yield.")
 
@@ -1453,11 +1485,7 @@ class Extraction:
                 and not _never_suppresses(self.context, self.module, node)
             ):
                 self.try_like_ancestor = True
-            if (
-                hasattr(ast, "match_case")
-                and isinstance(node, ast.match_case)
-                and child is node.guard
-            ):
+            if isinstance(node, newer_syntax.match_case) and child is node.guard:
                 span = (
                     self.file.start_offset(node.pattern),
                     self.file.end_offset(node.pattern),
@@ -1543,7 +1571,7 @@ class Extraction:
                     if isinstance(earlier, (ast.keyword, ast.Starred))
                     else earlier
                 )
-                if isinstance(value, ast.NamedExpr):
+                if isinstance(value, newer_syntax.NamedExpr):
                     for occurrence in self.module.occurrences_of_node(value.target):
                         if occurrence.role in _WRITE_ROLES:
                             self.walrus_bound_before.add(occurrence.symbol)
@@ -1719,6 +1747,8 @@ class Extraction:
         self.kept: set[Symbol] = set()
         if self.scope.kind is ScopeKind.MODULE or not self.is_statements:
             return  # every variable is returned, or a lambda cannot assign
+        if self.returns_from_the_function:
+            return  # the variables end with the function, as before
         candidates: list[Symbol] = []
         for occurrence in self.index.within(self.start, self.end):
             symbol = occurrence.symbol
@@ -2080,8 +2110,11 @@ class Extraction:
             exposed = set(flow.exposed)
             must_assign = frozenset(self.writes) if end_state is None else end_state
             self.check_bare_annotations()
+            self.check_reads_are_reachable(exposed)
             for symbol in self.writes:
-                if module_level or self.live_after(symbol):
+                if self.returns_from_the_function:
+                    self.check_no_closure_observes(symbol)
+                elif module_level or self.live_after(symbol):
                     self.check_returnable(symbol)
                     plan.returned.append(symbol)
             if plan.returned and self.try_like_ancestor and self.writes_can_be_lost():
@@ -2124,6 +2157,24 @@ class Extraction:
         else:
             plan.returned.sort(key=lambda s: self.first_seen.get(s, 0))
         return plan
+
+    def check_reads_are_reachable(self, exposed: set[Symbol]) -> None:
+        """A variable that only code after a `return` or `raise` reads is not passed, so that code would mean another one."""
+        for symbol, offset in self.reads.items():
+            if (
+                symbol.scope == self.scope.path
+                and symbol not in exposed
+                and symbol not in self.writes
+            ):
+                location = self.file.location_of_offsets(
+                    offset, offset + len(self.spelling(symbol))
+                )
+                raise RefusalError(
+                    Codes.UNREACHABLE_CODE_IN_SELECTION,
+                    f"Only code that never runs reads {self.spelling(symbol)} here.",
+                    location,
+                    "Remove the unreachable code first.",
+                )
 
     def check_bare_annotations(self) -> None:
         """`x: int` makes `x` a local variable of the function, which it must stay when nothing else does that."""
@@ -2403,7 +2454,7 @@ class Extraction:
     def _assignment_is_last_step(self, statement: ast.stmt) -> bool:
         def has_walrus(node: ast.AST | None) -> bool:
             return node is not None and any(
-                isinstance(n, ast.NamedExpr) for n in ast.walk(node)
+                isinstance(n, newer_syntax.NamedExpr) for n in ast.walk(node)
             )
 
         if isinstance(statement, ast.Assign):
@@ -2640,7 +2691,6 @@ class Extraction:
         return True
 
     def check_returnable(self, symbol: Symbol) -> None:
-        owner = self.scope_by_path[symbol.scope]
         for occurrence in self.index.within(self.start, self.end):
             if (
                 occurrence.symbol == symbol
@@ -2653,6 +2703,10 @@ class Extraction:
                 )
         if self.cannot_run_code():
             return
+        self.check_no_closure_observes(symbol)
+
+    def check_no_closure_observes(self, symbol: Symbol) -> None:
+        owner = self.scope_by_path[symbol.scope]
         for occurrence in self.bindings.occurrences_of(symbol):
             if self.inside(occurrence.start_offset) or not self.is_closure_between(
                 occurrence.scope, owner
@@ -2838,9 +2892,9 @@ class Extraction:
         tail = ""
         if plan.returned:
             tail += f"{newline}{prefix}{unit}return {returned}"
-        call = self.call_of_generated_function(name, arguments)
-        if plan.returned:
-            call = f"{returned} = {call}"
+        call = self.calling_statement(
+            plan, self.call_of_generated_function(name, arguments)
+        )
         tail += f"{newline}{prefix}{call}"
         return header + "".join(pieces) + tail, 0, "def", name
 
@@ -2887,6 +2941,18 @@ class Extraction:
                 "Another statement follows the selection on its last line.",
             )
         return prefix
+
+    def calling_statement(self, plan: Plan, call: str) -> str:
+        if plan.returned:
+            returned = ", ".join(self.spelling(symbol) for symbol in plan.returned)
+            return f"{returned} = {call}"
+        if self.passes_the_result_on():
+            return f"return {call}"
+        return call
+
+    def passes_the_result_on(self) -> bool:
+        """An async generator cannot return a value, not even None; the call is its last statement, so it ends there anyway."""
+        return self.returns_from_the_function and not self.is_in_an_async_generator()
 
     def call_of_generated_function(self, name: str, arguments: str) -> str:
         return f"{name}({arguments})"
@@ -3001,7 +3067,7 @@ class Extraction:
                 continue
             if (
                 current.get_lineno() != generated.lineno
-                or tuple(current.get_parameters()) != parameters
+                or _parameters_of(current) != parameters
             ):
                 continue
             found = True
@@ -3010,9 +3076,9 @@ class Extraction:
                     f"The generated function has free variables: {', '.join(current.get_frees())}."
                 )
             for symbol in current.get_symbols():
-                if symbol.is_nonlocal() or symbol.is_declared_global():
+                if symbol.is_declared_global():
                     raise failed(
-                        f"The generated function declares {symbol.get_name()} global or nonlocal."
+                        f"The generated function declares {symbol.get_name()} global."
                     )
         if not found:
             raise failed(
@@ -3044,7 +3110,7 @@ class Extraction:
             else [generated.body]
         )
         old_roots = self.selected_roots()
-        for old_root, new_root in zip(old_roots, generated_body, strict=False):
+        for old_root, new_root in zip(old_roots, generated_body):
             check.compare(old_root, new_root)
         added = generated_body[len(old_roots) :]
         if isinstance(generated, ast.Lambda):
@@ -3157,8 +3223,8 @@ class Extraction:
             raise moved_code_changed(
                 "the generated function has other parameters or arguments."
             )
-        for parameter, argument, symbol in zip(
-            generated_arguments, call.args, plan.parameters, strict=True
+        for parameter, argument, symbol in zip_strict(
+            generated_arguments, call.args, plan.parameters
         ):
             check.accept_generated(parameter, OccurrenceRole.PARAMETER, inner(symbol))
             check.accept_generated(
@@ -3210,14 +3276,17 @@ class Extraction:
                 )
             returned_names = names_in(added[0].value)
             [target] = calling_statement.targets  # type: ignore[attr-defined]
-            for name, target_name, symbol in zip(
-                returned_names, names_in(target), plan.returned, strict=True
+            for name, target_name, symbol in zip_strict(
+                returned_names, names_in(target), plan.returned
             ):
                 check.accept_generated(name, OccurrenceRole.READ, inner(symbol))
                 check.accept_generated(
                     target_name, OccurrenceRole.WRITE, self.symbol_after_edits(symbol)
                 )
-        elif added or not isinstance(calling_statement, ast.Expr):
+        elif added or not isinstance(
+            calling_statement,
+            ast.Return if self.passes_the_result_on() else ast.Expr,
+        ):
             raise moved_code_changed(
                 "the generated function has more statements than the selection."
             )
@@ -3238,3 +3307,30 @@ DESCRIPTOR = RefactoringDescriptor(
     request_class=ExtractIifeRequest,
     run=extract_iife,
 )
+
+
+def _nodes_that_run_in_the_same_function(node: ast.AST) -> Iterable[ast.AST]:
+    """Without the bodies of nested functions and classes, but with their decorators, bases, and default values.
+
+    Of a comprehension, only its first iterable: up to Python 3.7, a `yield` in the rest makes the comprehension a generator,
+    not the function.
+    """
+    yield node
+    if isinstance(node, _COMPREHENSION_NODES):
+        yield from _nodes_that_run_in_the_same_function(node.generators[0].iter)
+        return
+    if isinstance(node, (*_FUNCTION_NODES, ast.ClassDef, ast.Lambda)):
+        body = node.body if isinstance(node.body, list) else [node.body]
+    else:
+        body = []
+    for child in ast.iter_child_nodes(node):
+        if not any(child is statement for statement in body):
+            yield from _nodes_that_run_in_the_same_function(child)
+
+
+def _parameters_of(function: symtable.Function) -> tuple[str, ...]:
+    if sys.version_info < (3, 6):  # get_parameters has another order
+        return tuple(
+            name for name in function._table.varnames[: len(function.get_parameters())]
+        )
+    return tuple(function.get_parameters())

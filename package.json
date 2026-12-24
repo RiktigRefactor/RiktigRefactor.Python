@@ -1,7 +1,7 @@
 {
   "name": "riktig-py",
   "version": "0.2.1",
-  "description": "Behavior-preserving refactorings for Python, built for AI agents. Refuses when it cannot prove a change is safe. Needs Python 3.13 or later.",
+  "description": "Behavior-preserving refactorings for Python, built for AI agents. Refuses when it cannot prove a change is safe. Needs Python 3.5 or later.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -14,9 +14,13 @@
   "files": [
     "npm/riktig-py.js",
     "npm/newer-version.js",
+    "older-python/riktigrefactor/*.py",
     "src/riktigrefactor/*.py",
     "src/riktigrefactor/SKILL.md"
   ],
+  "scripts": {
+    "prepack": "python npm/older_python.py"
+  },
   "engines": {
     "node": ">=22"
   }

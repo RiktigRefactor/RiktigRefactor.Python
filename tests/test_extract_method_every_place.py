@@ -7,11 +7,15 @@ up to three statements of one block there, tried in an order that a fixed seed c
 `RIKTIG_EVERY_PLACE_RUNS` (default 10) accepted places run per case.
 """
 
+from __future__ import annotations
+
 import ast
 import json
 import os
 import random
+import re
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -22,7 +26,7 @@ from riktigrefactor.extract_method import extract_method
 from riktigrefactor.protocol import ExtractMethodRequest, RefusalError, Refused
 from riktigrefactor.workspace import SourceFile, Workspace
 
-pytestmark = pytest.mark.skipif(
+tries_every_place = pytest.mark.skipif(
     os.environ.get("RIKTIG_EVERY_PLACE") != "1",
     reason="set RIKTIG_EVERY_PLACE=1 to try Extract Method on every place",
 )
@@ -57,7 +61,7 @@ def places(file: SourceFile) -> Iterator[tuple[int, int]]:
     """The start and end offsets of each expression and each run of statements inside a function or a lambda."""
     for function in ast.walk(file.tree):
         if not isinstance(
-            function, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
+            function, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
         ):
             continue
         for node in ast.walk(function):
@@ -74,10 +78,54 @@ def places(file: SourceFile) -> Iterator[tuple[int, int]]:
                         yield file.start_offset(block[first]), file.end_offset(last)
 
 
+def qualified_name_of_function_around(file: SourceFile, start: int, end: int) -> str:
+    names = []
+    for node in ast.walk(file.tree):  # an outer node comes before the nodes in it
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            and file.start_offset(node) < start
+            and end <= file.end_offset(node)
+        ):
+            names.append(node.name)
+            if not isinstance(node, ast.ClassDef):
+                names.append("<locals>")
+    return ".".join(names[:-1])
+
+
 def behavior(outcome: ProgramOutcome) -> tuple:
     return outcome.exit_code, outcome.standard_output, outcome.exceptions
 
 
+def behavior_with_definitions_named_as_before(
+    outcome: ProgramOutcome, original_function: str
+) -> tuple:
+    """A documented limitation: a function or class that the selection defines has the new function in its `__qualname__`.
+
+    Only that prefix is put back, so every other difference, also in the rest of a qualified name, still shows.
+    """
+    return behavior(
+        replace(
+            outcome,
+            standard_output=with_definitions_named_as_before(
+                outcome.standard_output, original_function
+            ),
+            exceptions=tuple(
+                with_definitions_named_as_before(exception, original_function)
+                for exception in outcome.exceptions
+            ),
+        )
+    )
+
+
+def with_definitions_named_as_before(text: str, original_function: str) -> str:
+    return re.sub(
+        rf"(?<![\w.]){NEW_NAME}\.<locals>\.",
+        lambda _: f"{original_function}.<locals>.",
+        text,
+    )
+
+
+@tries_every_place
 @pytest.mark.parametrize("case_directory", cases(), ids=case_id)
 def test_extract_method_keeps_the_behavior_at_every_place(
     case_directory: Path, tmp_path: Path
@@ -120,8 +168,52 @@ def test_extract_method_keeps_the_behavior_at_every_place(
             continue
         runs += 1
         write_tree(program_directory, {**files, **workspace.apply_edits(result.edits)})
-        after = behavior(run_program(program_directory, python_path))
+        after = behavior_with_definitions_named_as_before(
+            run_program(program_directory, python_path),
+            qualified_name_of_function_around(file, start, end),
+        )
         if after != before:
             problems.append(f"{place} changed the behavior from {before} to {after}")
         write_tree(program_directory, files)
     assert not problems, "\n".join(problems)
+
+
+def test_only_the_prefix_of_a_qualified_name_may_differ():
+    before = ProgramOutcome(
+        "Shop.make.<locals>.step 1\n", 1, ("TypeError: Shop.make.<locals>.step() x",)
+    )
+    renamed = replace(
+        before,
+        standard_output=f"{NEW_NAME}.<locals>.step 1\n",
+        exceptions=(f"TypeError: {NEW_NAME}.<locals>.step() x",),
+    )
+
+    def seen(outcome: ProgramOutcome) -> tuple:
+        return behavior_with_definitions_named_as_before(outcome, "Shop.make")
+
+    assert seen(renamed) == behavior(before)
+    for different in (
+        replace(renamed, standard_output=f"{NEW_NAME}.<locals>.step 2\n"),
+        replace(renamed, standard_output=f"{NEW_NAME}.<locals>.other 1\n"),
+        replace(renamed, standard_output=f"{NEW_NAME} 1\n"),
+        replace(renamed, standard_output=f"other.{NEW_NAME}.<locals>.step 1\n"),
+        replace(renamed, exit_code=0),
+        replace(renamed, exceptions=()),
+    ):
+        assert seen(different) != behavior(before)
+
+
+def test_the_function_around_a_place_has_its_qualified_name():
+    text = "class Shop:\n    def make(self):\n        def step(): pass\n        return step\n"
+    file = Workspace.from_texts(".", {"main.py": text}).file("main.py")
+    inner = text.index("def step")
+
+    assert (
+        qualified_name_of_function_around(file, inner, inner + len("def step(): pass"))
+        == "Shop.make"
+    )
+    in_step = text.index("pass")
+    assert (
+        qualified_name_of_function_around(file, in_step, in_step + len("pass"))
+        == "Shop.make.<locals>.step"
+    )

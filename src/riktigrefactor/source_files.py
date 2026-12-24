@@ -4,13 +4,21 @@ Directories such as `build` and hidden ones mostly hold copies and other people'
 program. So a file in one is source when the rest of the program imports it, or when it imports the rest of the program.
 """
 
+from __future__ import annotations
+
 import ast
+import stat
 import sys
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Tuple
+
+from riktigrefactor import syntax_trees
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 
 PYTHON_SUFFIXES = (".py", ".pyw")
+_TAG_OF_A_JUNCTION = 0xA0000003
 _DIRECTORIES_NEVER_READ = {
     "__pycache__",
     "site-packages",
@@ -30,7 +38,7 @@ _DIRECTORIES_NEVER_READ = {
 _DIRECTORIES_READ_WHEN_CONNECTED = {"build", "dist", "node_modules"}
 _FUNCTIONS_IMPORTING_BY_NAME = {"import_module", "__import__"}
 
-Parts = tuple[str, ...]
+Parts = Tuple[str, ...]
 
 
 def without_suffix(path: str) -> str:
@@ -90,7 +98,37 @@ def python_files(root: Path) -> tuple[list[Path], dict[Path, Path]]:
 
 def is_link(path: Path) -> bool:
     """A symbolic link, or a junction of Windows, which Python follows as it follows a symbolic link."""
-    return path.is_symlink() or path.is_junction()
+    return path.is_symlink() or _is_junction(path)
+
+
+def _is_junction(path: Path) -> bool:
+    if sys.version_info >= (3, 12):
+        return path.is_junction()
+    if sys.platform != "win32":
+        return False
+    try:
+        return _reparse_tag(path) == _TAG_OF_A_JUNCTION
+    except (OSError, ValueError):
+        return False
+
+
+def _reparse_tag(path: Path) -> int:
+    if sys.version_info >= (3, 8):
+        return path.lstat().st_reparse_tag
+    if not path.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        return 0
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.FindFirstFileW.restype = wintypes.HANDLE
+    kernel.FindClose.argtypes = [wintypes.HANDLE]
+    found = wintypes.WIN32_FIND_DATAW()
+    handle = kernel.FindFirstFileW(str(path), ctypes.byref(found))
+    if handle == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    kernel.FindClose(handle)
+    return found.dwReserved0
 
 
 def directory_links(root: Path) -> list[tuple[str, str]]:
@@ -113,10 +151,10 @@ def directory_links(root: Path) -> list[tuple[str, str]]:
                 continue
             link = entry.relative_to(root).as_posix()
             target = entry.resolve()
-            if target.is_relative_to(root):
+            if root in (target, *target.parents):
                 relative = target.relative_to(root).as_posix()
                 links.append((link, "" if relative == "." else relative))
-            elif root.is_relative_to(target):
+            elif target in root.parents:
                 links.append((f"{link}/{root.relative_to(target).as_posix()}", ""))
     return sorted(links)
 
@@ -291,7 +329,7 @@ def text_if_python_script(path: Path, modules: set[str]) -> str | None:
     if "import" not in text:
         return None
     try:
-        imports = imports_of(path.name, ast.parse(text))
+        imports = imports_of(path.name, syntax_trees.parse(text))
     except (SyntaxError, ValueError, RecursionError):
         return None
     return None if modules.isdisjoint(imports.absolute) else text
@@ -390,7 +428,7 @@ def connected_files(
             return True
         return any(
             name in names
-            and name.partition(".")[0] not in sys.stdlib_module_names
+            and name.partition(".")[0] not in STANDARD_LIBRARY_MODULES
             and not is_in_own_directory(path, name.partition(".")[0])
             for name in imports.absolute
         )
@@ -405,7 +443,7 @@ def connected_files(
         wanted_names = {
             name
             for name in wanted_names
-            if name.partition(".")[0] not in sys.stdlib_module_names
+            if name.partition(".")[0] not in STANDARD_LIBRARY_MODULES
         }
         wanted_places = {place for imports in pending for place in imports.relative}
         added = [
@@ -464,7 +502,7 @@ def evidence_about_src(source: Mapping[str, ast.Module]) -> EvidenceAboutSrc:
                 and (top,) not in places
                 and not is_next_to_the_file
             ):
-                if top not in sys.stdlib_module_names:
+                if top not in STANDARD_LIBRARY_MODULES:
                     of_import_root = of_import_root or path
     return EvidenceAboutSrc(of_package, of_import_root)
 

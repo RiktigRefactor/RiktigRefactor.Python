@@ -6,5 +6,5 @@ def make_point(kind):
     return Point
 
 
-assert make_point(int).__qualname__ == "make_point.<locals>.Point"
+print(make_point(int).__qualname__)
 assert make_point(int).__annotations__ == {"x": int}

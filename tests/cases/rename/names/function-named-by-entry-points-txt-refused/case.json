@@ -7,5 +7,6 @@
   "spec": [
     "Python feature: build and task files"
   ],
-  "notes": "entry_points.txt of an installed distribution names lib:make; the scripts and plugins it declares are loaded by that name."
+  "notes": "entry_points.txt of an installed distribution names lib:make; the scripts and plugins it declares are loaded by that name.",
+  "minimumPythonVersion": "3.9"
 }

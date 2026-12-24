@@ -6,6 +6,8 @@ A change is resolved only when its directory is known exactly: `__file__`'s dire
 Any other change may put any directory first, so every module name that more than one file may have is ambiguous.
 """
 
+from __future__ import annotations
+
 import ast
 from dataclasses import dataclass
 
@@ -88,7 +90,8 @@ def changes_to_the_import_path(context: AnalyzedWorkspace) -> list[ImportPathCha
             changes += [
                 change
                 for node in ast.walk(file.tree)
-                if (change := _change_by(context, file, node)) is not None
+                for change in [_change_by(context, file, node)]
+                if change is not None
             ]
         context.cache["import-path-changes"] = changes
     return context.cache["import-path-changes"]
@@ -141,22 +144,20 @@ def _change_by(
 
 def _only_reads(context: AnalyzedWorkspace, file: SourceFile, node: ast.expr) -> bool:
     parent = context.parents.of(file, node)
-    match parent:
-        case ast.Subscript(value=value, ctx=ast.Load()) if value is node:
-            return True
-        case ast.Compare() | ast.Expr():
-            return True
-        case ast.For(iter=iterated) | ast.comprehension(iter=iterated) if (
-            iterated is node
-        ):
-            return True
-        case ast.Attribute(attr=attr) if attr in _METHODS_THAT_ONLY_READ:
-            return True
-        case ast.Call(func=ast.Name(id=function), args=args) if (
-            function in _FUNCTIONS_THAT_ONLY_READ and node in args
-        ):
-            return True
-    return False
+    if isinstance(parent, ast.Subscript):
+        return parent.value is node and isinstance(parent.ctx, ast.Load)
+    if isinstance(parent, (ast.Compare, ast.Expr)):
+        return True
+    if isinstance(parent, (ast.For, ast.comprehension)):
+        return parent.iter is node
+    if isinstance(parent, ast.Attribute):
+        return parent.attr in _METHODS_THAT_ONLY_READ
+    return (
+        isinstance(parent, ast.Call)
+        and isinstance(parent.func, ast.Name)
+        and parent.func.id in _FUNCTIONS_THAT_ONLY_READ
+        and node in parent.args
+    )
 
 
 def _directory_put_on_the_path(

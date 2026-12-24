@@ -1,0 +1,13 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "spec": [
+    "Python §2.4.3 f-strings",
+    "Python §8.7 Function definitions"
+  ],
+  "minimumPythonVersion": "3.6"
+}

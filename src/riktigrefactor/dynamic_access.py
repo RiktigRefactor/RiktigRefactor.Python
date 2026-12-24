@@ -1,5 +1,7 @@
 """Finds code that may use a name by its spelling at run time, which no refactoring can follow."""
 
+from __future__ import annotations
+
 import ast
 import re
 from collections.abc import Iterable, Iterator
@@ -81,6 +83,17 @@ class AnalyzedWorkspace:
         return self.workspace.files[path]
 
 
+def is_in_function(context: AnalyzedWorkspace, file: SourceFile, node: ast.AST) -> bool:
+    parent = context.parents.of(file, node)
+    while parent is not None:
+        if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return True
+        if isinstance(parent, ast.ClassDef):
+            return False
+        parent = context.parents.of(file, parent)
+    return False
+
+
 def find_dynamic_access(
     context: AnalyzedWorkspace, symbols: Iterable[Symbol], new_name: str | None = None
 ) -> Iterator[tuple[DynamicAccess, str, Location | None]]:
@@ -153,7 +166,7 @@ def find_dynamic_access(
             context, global_modules, names
         ):
             file = context.file(occurrence.file)
-            description = f"{ast.unparse(occurrence.node)} in {file.path}, which may or may not be a name of the module,"
+            description = f"{file.text_of(occurrence.node)} in {file.path}, which may or may not be a name of the module,"
             location = file.location_of_offsets(
                 occurrence.start_offset, occurrence.end_offset
             )
@@ -516,6 +529,14 @@ def _some_module_namespace_may_be_read_whole(context: AnalyzedWorkspace) -> bool
             ):
                 return True
     return False
+
+
+def runpy_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
+    """Every read of `runpy.run_path` and `runpy.run_module`: they return the globals of the code that they run, which
+    the program can go through and call without spelling a name.
+    """
+    for function in ("run_path", "run_module"):
+        yield from _reads_of_module_member(context, "runpy", function)
 
 
 def sys_modules_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:

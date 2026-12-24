@@ -1,4 +1,4 @@
-"""`--commit-message` and `--commit` (the specification's commits.md)."""
+"""`--commit-message` and `--commit` (the specification's commit-message-generation.md)."""
 
 import json
 import os
@@ -11,8 +11,8 @@ import pytest
 import test_cases
 from inline_approval import verify_inline
 
-from riktigrefactor import cli
-from riktigrefactor.commit_message import commit_message
+from riktigrefactor import cli, extract_object_from_arguments
+from riktigrefactor.commit_message import commit_message, title_of
 from riktigrefactor.protocol import Success
 from riktigrefactor.refactorings import REFACTORINGS
 from riktigrefactor.version import VERSION
@@ -42,11 +42,12 @@ def git(repository: Path, *arguments: str) -> str:
 
 @pytest.fixture
 def repository(tmp_path):
-    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "symbolic-ref", "HEAD", "refs/heads/main")
     git(tmp_path, "config", "user.name", "Test")
     git(tmp_path, "config", "user.email", "test@example.com")
-    (tmp_path / "order.py").write_text(ORDER, encoding="utf-8", newline="")
-    (tmp_path / "other.py").write_text("other = 1\n", encoding="utf-8", newline="")
+    (tmp_path / "order.py").write_bytes(ORDER.encode())
+    (tmp_path / "other.py").write_bytes(b"other = 1\n")
     git(tmp_path, "add", ".")
     git(tmp_path, "commit", "-q", "-m", "first")
     return tmp_path
@@ -68,9 +69,9 @@ def committed_files(repository: Path) -> str:
 
 def test_commit_message_is_printed_after_the_diff(repository, capsys):
     """
-    . r rename `Order.total.count` -> `Order.total.n`
+    . r Rename `Order.total.count` -> `Order.total.n`
 
-    Behavior-preserving rename across 1 file(s) (2 edit(s)).
+    Behavior-preserving Rename across 1 file(s) (2 edit(s)).
 
     Refactor: rename python order.py:3:9 {"newName":"n"}
     Refactor-Tool: riktig-py VERSION
@@ -86,11 +87,15 @@ def test_commit_message_works_where_only_the_package_files_are_installed(
     """npm installs the source files without the metadata that pip writes."""
     installed = tmp_path_factory.mktemp("installed")
     shutil.copytree(
-        Path(cli.__file__).parent,
-        installed / "riktigrefactor",
+        str(Path(cli.__file__).parent),
+        str(installed / "riktigrefactor"),
         ignore=shutil.ignore_patterns("__pycache__"),
     )
-    command = [sys.executable, "-S", "-P", "-m", "riktigrefactor", "rename"]
+    without_the_current_directory = ["-P"] if sys.version_info >= (3, 11) else []
+    command = [
+        *(sys.executable, "-S", *without_the_current_directory),
+        *("-m", "riktigrefactor", "rename"),
+    ]
     result = subprocess.run(
         [*command, "--new-name", "n", "--commit-message"],
         cwd=repository,
@@ -104,15 +109,59 @@ def test_commit_message_works_where_only_the_package_files_are_installed(
     assert f"Refactor-Tool: riktig-py {VERSION}" in result.stdout
 
 
+OPEN_CLASS = (
+    "class C:\n    def __init__(self):\n        self.x = 1  # |x\n\n\nclasses = [C]\n"
+)
+
+
+def printed_commit_message(capsys) -> str:
+    printed = capsys.readouterr().out
+    return printed[printed.index(" r Rename ") - 1 :].replace(VERSION, "VERSION")
+
+
+def test_a_result_that_relies_on_an_allow_option_says_that_behavior_may_change(
+    tmp_path, capsys
+):
+    """
+    ! r Rename `C.x` -> `C.n`
+
+    Rename across 1 file(s) (1 edit(s)).
+    Behavior may change: relied on allowOpenClass.
+
+    Refactor: rename python order.py:3:14 {"allowOpenClass":true,"newName":"n"}
+    Refactor-Tool: riktig-py VERSION
+    """
+    (tmp_path / "order.py").write_bytes(OPEN_CLASS.encode())
+    rename_count_to_n(tmp_path, "--allow-open-class", "--commit-message")
+    verify_inline(printed_commit_message(capsys))
+
+
+def test_only_the_options_that_were_needed_are_named(tmp_path, capsys):
+    (tmp_path / "order.py").write_bytes(OPEN_CLASS.encode())
+    rename_count_to_n(
+        tmp_path, "--allow-open-class", "--allow-dynamic-access", "--commit-message"
+    )
+    assert "relied on allowOpenClass." in printed_commit_message(capsys)
+
+
+def test_an_allow_option_that_was_not_needed_keeps_the_proven_prefix(
+    repository, capsys
+):
+    rename_count_to_n(repository, "--allow-dynamic-access", "--commit-message")
+    message = printed_commit_message(capsys)
+    assert message.startswith(". r Rename")
+    assert "Behavior-preserving Rename" in message
+
+
 def test_the_json_result_has_the_commit_object(repository, capsys):
     rename_count_to_n(repository, "--commit-message", "--json")
     commit = json.loads(capsys.readouterr().out)["commit"]
     assert sorted(commit) == ["body", "subject", "trailer"]
-    assert commit["subject"] == ". r rename `Order.total.count` -> `Order.total.n`"
+    assert commit["subject"] == ". r Rename `Order.total.count` -> `Order.total.n`"
 
 
 def test_commit_commits_only_the_edited_file_with_the_message(repository):
-    (repository / "other.py").write_text("other = 2\n", encoding="utf-8", newline="")
+    (repository / "other.py").write_bytes(b"other = 2\n")
     git(repository, "add", "other.py")
     (repository / "unrelated.txt").write_text("x", encoding="utf-8")
 
@@ -121,7 +170,7 @@ def test_commit_commits_only_the_edited_file_with_the_message(repository):
     assert code == cli.EXIT_SUCCESS
     assert committed_files(repository) == "order.py"
     assert last_commit_message(repository).splitlines()[0] == (
-        ". r rename `Order.total.count` -> `Order.total.n`"
+        ". r Rename `Order.total.count` -> `Order.total.n`"
     )
     assert "Refactor-Tool: riktig-py" in last_commit_message(repository)
     assert git(repository, "status", "--porcelain") == "M  other.py\n?? unrelated.txt\n"
@@ -131,7 +180,7 @@ def test_commit_is_refused_when_an_edited_file_has_uncommitted_changes(
     repository, capsys
 ):
     dirty = ORDER + "# dirty\n"
-    (repository / "order.py").write_text(dirty, encoding="utf-8", newline="")
+    (repository / "order.py").write_bytes(dirty.encode())
 
     code = rename_count_to_n(repository, "--commit")
 
@@ -142,7 +191,7 @@ def test_commit_is_refused_when_an_edited_file_has_uncommitted_changes(
 
 
 def test_commit_is_refused_outside_a_git_repository(tmp_path, capsys):
-    (tmp_path / "order.py").write_text(ORDER, encoding="utf-8", newline="")
+    (tmp_path / "order.py").write_bytes(ORDER.encode())
 
     code = rename_count_to_n(tmp_path, "--commit")
 
@@ -205,34 +254,62 @@ def subject_of_first_case(refactoring_name: str, tmp_path: Path) -> str:
     return commit_message(refactoring_name, request, workspace, result).subject
 
 
-def test_every_refactoring_has_a_subject(tmp_path):
+@pytest.mark.skipif(
+    sys.version_info < (3, 7),
+    reason="some of the first cases need Python 3.7",
+)
+def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     """
-    . r rename `Game.p1points` -> `Game.player1_points`
-    . r move `run._double` to module level
-    . r inline variable `compute.base`
-    . r split variable `second` from `greet.name`
-    . r make instance `total` on `order`
-    . r remove dead assignment `score.points`
-    . r return from each branch in `endgame_score`
-    . r replace parameter `factor` of `scaled` with value
-    . r unroll loop in `first_multiples`
-    . r simplify constant condition in `fetch`
-    . r remove unused import `dumps`
-    . r introduce guard clause in `half`
-    . r replace `size` with `area`
-    . r move `total` to module `pricing`
-    . r extract object `QuoteLine` from arguments of `quote`
-    . r inline function `pair`
-    . r extract iife in `fetch_total`
-    . r extract method `extracted` from `fetch_total`
-    . r extract generator in `numbers`
-    . r extract constant `TIE_NAMES`
-    . r extract variable `count` in `describe`
-    . r make static `Order.total`
-    . r move `Order.LIMIT` -> `pricing.Pricing.LIMIT`
+    . r Rename `Game.p1points` -> `Game.player1_points`
+    . r Move `run._double` to Module Level
+    . r Inline Variable `base` in `compute`
+    . r Split Variable `second` from `greet.name`
+    . r Make Instance `total` on `order`
+    . r Remove Dead Assignment `points` in `score`
+    . r Return from Each Branch in `endgame_score`
+    . r Replace Parameter `factor` of `scaled` with Value
+    . r Reorder Parameters of `total`
+    . r Unroll Loop in `first_multiples`
+    . r Simplify Constant Condition in `fetch`
+    . r Remove Unused Import `dumps`
+    . r Introduce Guard Clause in `half`
+    . r Split And-Condition in `check`
+    . r Join Nested Ifs in `run`
+    . r Consolidate Duplicate Conditional Fragments in `record`
+    . r Move Statement into Branches in `fill_cost`
+    . r Chain Exclusive Ifs in `pick`
+    . r Replace `size` with `area`
+    ! r Move `total` to Module `pricing`
+    . r Extract Object `QuoteLine` from Arguments of `quote`
+    . r Inline Function `pair`
+    . r Extract IIFE in `fetch_total`
+    . r Extract Method `extracted` from `fetch_total`
+    . r Extract Generator in `numbers`
+    . r Extract Constant `TIE_NAMES`
+    . r Extract Variable `count` in `describe`
+    . r Make Static `Order.total`
+    . r Move `Order.LIMIT` -> `pricing.Pricing.LIMIT`
     """
+    monkeypatch.setattr(extract_object_from_arguments, "PYTHON_HAS_DATACLASSES", True)
     subjects = [
         subject_of_first_case(refactoring.name, tmp_path / refactoring.name)
         for refactoring in REFACTORINGS
     ]
     verify_inline("\n".join(subjects))
+
+
+@pytest.mark.parametrize(
+    ("refactoring", "title"),
+    [
+        ("extract-iife", "Extract IIFE"),
+        ("move-to-module-level", "Move to Module Level"),
+        ("split-and-condition", "Split And-Condition"),
+        ("join-nested-ifs", "Join Nested Ifs"),
+        ("move-statement-into-branches", "Move Statement into Branches"),
+        ("replace-parameter-with-value", "Replace Parameter with Value"),
+        ("reorder-parameters", "Reorder Parameters"),
+        ("extract-object-from-arguments", "Extract Object from Arguments"),
+    ],
+)
+def test_the_body_names_the_refactoring_in_title_case(refactoring, title):
+    assert title_of(refactoring) == title

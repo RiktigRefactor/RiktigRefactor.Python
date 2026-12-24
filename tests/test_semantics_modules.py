@@ -1,5 +1,7 @@
 """Cross-module bindings, aliases, attribute access on modules, keyword arguments, and dynamic name uses."""
 
+import sys
+
 import pytest
 from inline_approval import verify_inline
 from semantics_helpers import (
@@ -251,6 +253,9 @@ def test_keyword_of_decorated_or_reassigned_function_is_unknown():
     assert kinds == [SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE] * 2
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 8), reason="positional-only parameters are new in Python 3.8"
+)
 def test_positional_only_parameter_is_not_matched_by_keyword():
     bindings = analyze_source(
         """

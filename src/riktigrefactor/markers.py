@@ -1,4 +1,4 @@
-"""Python selection markers of the test format (see the specification's test-format.md).
+"""Python selection markers of the test format (see the specification's test-case-format.md).
 
 Single-line selection, as a trailing comment that quotes the selected text:
     total = price * qty + shipping  # [price * qty]
@@ -12,6 +12,8 @@ Multi-line selection, as whole lines between two marker lines:
 The marker comment, and the whitespace before it, is removed; the marker lines are removed with their line breaks.
 A multi-line selection runs from the start of its first line to the end of the text of its last line.
 """
+
+from __future__ import annotations
 
 import io
 import re

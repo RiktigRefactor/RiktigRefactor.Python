@@ -5,7 +5,13 @@ import sys
 
 import pytest
 from inline_approval import verify_inline
-from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
+from syntax_tree_classes import (
+    MATCH_NODES,
+    NODES_NEW_IN_PYTHON_3_6,
+    NODES_NEW_IN_PYTHON_3_8,
+    concrete_node_classes,
+    names_of_concrete_node_classes,
+)
 
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.extract_iife_allow_list import (
@@ -54,9 +60,19 @@ def test_the_nodes_that_no_selection_may_contain():
 def test_every_entry_of_the_allow_lists_is_a_real_node_or_field():
     known = {c.__name__: c for c in concrete_node_classes()}
     of_later_versions = {"TemplateStr", "Interpolation"}
+    if sys.version_info < (3, 11):
+        of_later_versions.add("TryStar")
+    if sys.version_info < (3, 10):
+        of_later_versions |= MATCH_NODES
+    if sys.version_info < (3, 8):
+        of_later_versions |= NODES_NEW_IN_PYTHON_3_8
+    if sys.version_info < (3, 6):
+        of_later_versions |= NODES_NEW_IN_PYTHON_3_6
     assert set(SELECTED_NODES) - set(known) <= of_later_versions
     for position in ENCLOSING_POSITIONS:
         class_name, field = position.split(".")
+        if class_name in of_later_versions - set(known):
+            continue
         assert field in known[class_name]._fields, position
 
 
@@ -74,7 +90,7 @@ def test_a_position_that_a_later_python_adds_is_refused():
         _fields = ("condition",)
 
     name = ast.Name("a", ast.Load())
-    tree = ast.Module([NewStatement(condition=name)], [])
+    tree = ast.Module(body=[NewStatement(condition=name)], type_ignores=[])
     assert (
         unsupported_position_around(parent_map(tree), name) == "NewStatement.condition"
     )

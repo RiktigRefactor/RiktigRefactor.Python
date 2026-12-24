@@ -10,7 +10,7 @@ def test_inline_function_takes_inline_all_and_new_local_names(tmp_path, capsys):
         "def run(number):\n"
         "    return double(number + 1)\n"
     )
-    (tmp_path / "app.py").write_text(source, encoding="utf-8", newline="")
+    (tmp_path / "app.py").write_bytes(source.encode())
     arguments = [
         "inline-function",
         "--workspace",
@@ -37,9 +37,7 @@ def test_inline_function_takes_inline_all_and_new_local_names(tmp_path, capsys):
 
 
 def test_a_new_local_name_without_equals_is_a_usage_error(tmp_path, capsys):
-    (tmp_path / "app.py").write_text(
-        "def f():\n    return 1\n", encoding="utf-8", newline=""
-    )
+    (tmp_path / "app.py").write_bytes(b"def f():\n    return 1\n")
     arguments = [
         "inline-function",
         "--workspace",

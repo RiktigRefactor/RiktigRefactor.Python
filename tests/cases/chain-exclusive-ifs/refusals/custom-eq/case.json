@@ -1,0 +1,10 @@
+{
+  "refuse": "equality-not-proven",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.1 Value comparisons",
+    "Python §3.3.1 Basic customization"
+  ],
+  "notes": "allowCustomEquality would chain this and change behavior."
+}

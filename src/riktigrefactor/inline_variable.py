@@ -3,8 +3,11 @@
 See docs/inline-variable.md.
 """
 
+from __future__ import annotations
+
 import ast
 
+from riktigrefactor import newer_syntax
 from riktigrefactor.constant_folding import would_be_inside_an_expression_python_folds
 from riktigrefactor.local_variables import (
     LocalVariableAtCursor,
@@ -212,7 +215,7 @@ def _value_text_for(
     )
     spans_lines = "\n" in text or "\r" in text
     needs_parentheses_even_as_a_whole_value = isinstance(
-        value, (ast.NamedExpr, ast.Yield, ast.YieldFrom)
+        value, (newer_syntax.NamedExpr, ast.Yield, ast.YieldFrom)
     )
     if (
         replaces_a_whole_value

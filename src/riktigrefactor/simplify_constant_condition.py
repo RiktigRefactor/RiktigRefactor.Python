@@ -1,7 +1,9 @@
-"""Simplify constant condition: replaces an `if` or `elif` whose condition literals alone decide with the branch that runs.
+"""Simplify Constant Condition: replaces an `if` or `elif` whose condition literals alone decide with the branch that runs.
 
 See docs/simplify-constant-condition.md.
 """
+
+from __future__ import annotations
 
 import ast
 import copy
@@ -14,6 +16,7 @@ import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.protocol import (
     RefusalCodes,
     RefusalError,
@@ -35,7 +38,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class SimplifyConstantConditionCodes:
-    """The refusal codes of Simplify constant condition (see refusal-codes.md)."""
+    """The refusal codes of Simplify Constant Condition (see refusal-codes.md)."""
 
     NOT_AN_IF_STATEMENT = "not-an-if-statement"
     CONDITION_NOT_CONSTANT = "condition-not-constant"
@@ -110,7 +113,9 @@ def simplify_constant_condition(
     _check_scopes_stay(file, new_text, dropped)
     _check_enclosing_code_stays(file, parents, statement, new_text)
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
-    if ast.dump(new_workspace.file(file.path).tree) != ast.dump(expected_tree):
+    if syntax_trees.dump(new_workspace.file(file.path).tree) != syntax_trees.dump(
+        expected_tree
+    ):
         raise RefusalError(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             "The simplified code is not the original with the if statement replaced by the branch that runs.",
@@ -195,7 +200,10 @@ def _constant_truth_value(file: SourceFile, test: ast.expr) -> bool:
         with warnings.catch_warnings():
             warnings.simplefilter("error")
             value = eval(
-                compile(ast.Expression(test), file.path, "eval"), {"__builtins__": {}}
+                compile(
+                    syntax_trees.compilable(ast.Expression(test)), file.path, "eval"
+                ),
+                {"__builtins__": {}},
             )
             return bool(value)
     except Exception as error:

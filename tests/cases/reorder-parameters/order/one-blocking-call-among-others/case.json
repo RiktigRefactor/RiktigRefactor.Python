@@ -1,0 +1,15 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "evaluation-order",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §6.16 Evaluation order"
+  ],
+  "minimumPythonVersion": "3.8"
+}

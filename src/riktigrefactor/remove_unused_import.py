@@ -1,7 +1,9 @@
-"""Remove unused import: deletes an import of a name that nothing uses, when not importing it cannot be observed.
+"""Remove Unused Import: deletes an import of a name that nothing uses, when not importing it cannot be observed.
 
 See docs/remove-unused-import.md.
 """
+
+from __future__ import annotations
 
 import argparse
 import ast
@@ -12,7 +14,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import Enum
 from types import ModuleType
+from typing import Union
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_dynamic_access,
@@ -59,7 +63,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class RemoveUnusedImportCodes:
-    """The refusal codes of Remove unused import (see refusal-codes.md)."""
+    """The refusal codes of Remove Unused Import (see refusal-codes.md)."""
 
     NOT_A_MODULE_LEVEL_IMPORT = "not-a-module-level-import"
     IMPORT_IS_USED = "import-is-used"
@@ -69,7 +73,7 @@ class RemoveUnusedImportCodes:
     EXCLUDED_FILE_IMPORTS_WORKSPACE = "excluded-file-imports-workspace"
 
 
-ImportStatement = ast.Import | ast.ImportFrom
+ImportStatement = Union[ast.Import, ast.ImportFrom]
 
 
 @returning_refusals
@@ -408,7 +412,7 @@ def _runs_only_code_that_cannot_reach(call: ast.Call, name: str) -> bool:
     ):
         return False
     try:
-        tree = ast.parse(code.value)
+        tree = syntax_trees.parse(code.value)
     except (SyntaxError, ValueError):
         return True
     spelling = re.compile(rf"\b{re.escape(name)}\b")
@@ -774,7 +778,7 @@ def _verify_only_the_alias_is_gone(
         block.remove(copy_of[id(found.statement)])
     else:
         copy_of[id(found.statement)].names.remove(copy_of[id(found.alias)])
-    if ast.dump(expected) != ast.dump(new.tree):
+    if syntax_trees.dump(expected) != syntax_trees.dump(new.tree):
         raise RefusalError(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED, "More than the import changed."
         )

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "renamed"
+  },
+  "spec": [
+    "Python §2.4.3 f-strings"
+  ],
+  "notes": "Before Python 3.10.6, ast gives wrong positions for these names, so the tool corrects them.",
+  "minimumPythonVersion": "3.6"
+}

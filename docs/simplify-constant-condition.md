@@ -1,8 +1,8 @@
-# Simplify constant condition
+# Simplify Constant Condition
 
 Replaces an `if` statement whose condition literals alone decide with the branch that runs.
 The cursor is on the header of the `if` statement or of one `elif` clause, such as on `if` or `elif`.
-It is the step after [Unroll loop](unroll-loop.md), which leaves `if player_number == 1:` for each copy, and after the loop variable is inlined.
+It is the step after [Unroll Loop](unroll-loop.md), which leaves `if player_number == 1:` for each copy, and after the loop variable is inlined.
 See the [specification's page](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/simplify-constant-condition.md).
 
 ## Before

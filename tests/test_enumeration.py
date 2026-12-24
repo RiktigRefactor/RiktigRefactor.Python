@@ -5,6 +5,8 @@ The programs are in tests/enumeration: each file, and each directory with a main
 Each run tries a sample that is chosen with a fixed seed. `RIKTIG_ENUMERATE_ALL=1` tries everything, which takes a few minutes.
 """
 
+from __future__ import annotations
+
 import ast
 import contextlib
 import importlib.abc
@@ -12,6 +14,7 @@ import importlib.util
 import io
 import os
 import random
+import re
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -19,6 +22,10 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from enumeration_in_older_syntax import (
+    VERSIONS_WITH_SOMETHING_NEW,
+    without_what_is_new_in,
+)
 
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.protocol import ExtractIifeRequest, Position, RenameRequest, Success
@@ -34,11 +41,19 @@ MOST_LOOP_ITERATIONS = 20_000
 
 def read_program(path: Path) -> dict[str, str]:
     if path.is_file():
-        return {"main.py": path.read_text(encoding="utf-8")}
-    return {
-        file.relative_to(path).as_posix(): file.read_text(encoding="utf-8")
-        for file in sorted(path.rglob("*.py"))
-    }
+        texts = {"main.py": path.read_text(encoding="utf-8")}
+    else:
+        texts = {
+            file.relative_to(path).as_posix(): file.read_text(encoding="utf-8")
+            for file in sorted(path.rglob("*.py"))
+        }
+    for version in VERSIONS_WITH_SOMETHING_NEW:
+        if sys.version_info < version:
+            texts = {
+                file: without_what_is_new_in(version, text)
+                for file, text in texts.items()
+            }
+    return texts
 
 
 PROGRAMS = sorted(
@@ -56,8 +71,8 @@ class ModulesOfTheProgram(importlib.abc.MetaPathFinder, importlib.abc.Loader):
     def __init__(self, texts: dict[str, str]) -> None:
         self.texts = {}
         for path, text in texts.items():
-            name = path.removesuffix(".py").replace("/", ".")
-            self.texts[name.removesuffix(".__init__")] = (
+            name = path[: -len(".py")].replace("/", ".")
+            self.texts[re.sub(r"\.__init__$", "", name)] = (
                 text,
                 name.endswith(".__init__"),
             )
@@ -77,8 +92,40 @@ class ModulesOfTheProgram(importlib.abc.MetaPathFinder, importlib.abc.Loader):
 
 
 @contextlib.contextmanager
+def _loops_end_by_tracing() -> Iterator[None]:
+    """Python 3.11 has no sys.monitoring. A jump backward runs a line that is not after the line before it."""
+    iterations = 0
+
+    def trace_of_a_new_frame(frame, event, argument):
+        line_before = frame.f_lineno
+
+        def trace(frame, event, argument):
+            nonlocal iterations, line_before
+            if event == "line":
+                if frame.f_lineno <= line_before:
+                    iterations += 1
+                    if iterations > MOST_LOOP_ITERATIONS:
+                        raise EndlessLoop
+                line_before = frame.f_lineno
+            return trace
+
+        return trace
+
+    trace_before = sys.gettrace()
+    sys.settrace(trace_of_a_new_frame)
+    try:
+        yield
+    finally:
+        sys.settrace(trace_before)
+
+
+@contextlib.contextmanager
 def loops_end() -> Iterator[None]:
     """A refactoring that loses an assignment can make a loop endless."""
+    if sys.version_info < (3, 12):
+        with _loops_end_by_tracing():
+            yield
+        return
     monitoring = sys.monitoring
     iterations = 0
 
@@ -100,22 +147,24 @@ def loops_end() -> Iterator[None]:
         monitoring.free_tool_id(tool)
 
 
+_ENDED_BY = "ended by "
+
+
 def run_in_process(texts: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> str:
     """What the program prints, and the exception that ends it."""
     finder = ModulesOfTheProgram(texts)
     output = io.StringIO()
     main = ModuleType("__main__")
-    with (
-        monkeypatch.context() as patch,
-        contextlib.redirect_stdout(output),
-        loops_end(),
-    ):
+    with monkeypatch.context() as patch, contextlib.redirect_stdout(
+        output
+    ), loops_end():
         patch.setitem(sys.modules, "__main__", main)
         patch.setattr(sys, "meta_path", [finder, *sys.meta_path])
         try:
-            exec(compile(texts["main.py"], "main.py", "exec"), main.__dict__)
+            code = compile(texts["main.py"], "main.py", "exec", dont_inherit=True)
+            exec(code, main.__dict__)
         except (Exception, EndlessLoop) as error:
-            print(f"{type(error).__name__}: {error}", file=output)
+            print(f"{_ENDED_BY}{type(error).__name__}: {error}", file=output)
         finally:
             for name in finder.texts:
                 sys.modules.pop(name, None)
@@ -226,6 +275,31 @@ def attempts_on(workspace: Workspace) -> list[Attempt]:
     ]
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 10), reason="the match statement is new in Python 3.10"
+)
+def test_the_programs_for_older_versions_print_the_same(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    changed = {version: set() for version in VERSIONS_WITH_SOMETHING_NEW}
+    for path in PROGRAMS:
+        texts = read_program(path)
+        expected = run_in_process(texts, monkeypatch)
+        for version in VERSIONS_WITH_SOMETHING_NEW:
+            older = {f: without_what_is_new_in(version, t) for f, t in texts.items()}
+            if older != texts:
+                changed[version].add(path.stem)
+                assert run_in_process(older, monkeypatch) == expected
+            texts = older
+    assert changed == {
+        (3, 10): {"accounts", "filled", "names", "orders", "script"},
+        (3, 9): {"script", "spelled"},
+        (3, 8): {"accounts", "loops", "orders", "script"},
+        (3, 7): {"loops", "names", "orders"},
+        (3, 6): {"filled", "names", "orders", "script", "spelled"},
+    }
+
+
 @pytest.mark.parametrize("path", PROGRAMS, ids=lambda path: path.stem)
 def test_accepted_refactorings_print_the_same(
     path: Path, monkeypatch: pytest.MonkeyPatch
@@ -233,6 +307,7 @@ def test_accepted_refactorings_print_the_same(
     texts = read_program(path)
     workspace = Workspace.from_texts("/project", texts)
     expected = run_in_process(texts, monkeypatch)
+    assert _ENDED_BY not in expected
     accepted = 0
     problems = []
     for attempt in attempts_on(workspace):

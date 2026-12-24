@@ -1,3 +1,4 @@
+import sys
 import textwrap
 
 import pytest
@@ -22,7 +23,12 @@ def first_import_has_effects(**modules: str) -> bool:
         "LIMIT = -1\nNAMES = [1, 2.5, {'a': (3, None)}, {4}]\nALIAS = NAMES\n",
         "def f(x: int | None = None, *args: tuple[int, ...], **kwargs: dict[str, list[int]]) -> 'Later':\n    pass\n",
         "from __future__ import annotations\n\ndef f(x: Later) -> Later:\n    pass\n",
-        "class Base:\n    size: int = 0\n\n    def area(self) -> int:\n        return 0\n\nclass Square(Base):\n    pass\n",
+        pytest.param(
+            "class Base:\n    size: int = 0\n\n    def area(self) -> int:\n        return 0\n\nclass Square(Base):\n    pass\n",
+            marks=pytest.mark.skipif(
+                sys.version_info < (3, 6), reason="new in Python 3.6"
+            ),
+        ),
         "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    import missing\n",
         "import typing\n\nif typing.TYPE_CHECKING:\n    import missing\nelse:\n    LIMIT = 1\n",
         "import other\nfrom other import VALUE\n",

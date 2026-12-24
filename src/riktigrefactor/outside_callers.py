@@ -13,12 +13,16 @@ with `action(option_strings=..., dest=...)`. So a parameter cannot be renamed wh
   `__getnewargs_ex__`, and `__replace__` for `copy.replace`.
 """
 
+from __future__ import annotations
+
 import ast
 import copy
 import copyreg
 import inspect
 import types
+from typing import Union
 
+from riktigrefactor import newer_syntax
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_looked_up import METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER
@@ -30,10 +34,10 @@ from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
 
-_Function = ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
+_Function = Union[ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda]
 _CONSTRUCTORS = ("__init__", "__new__")
 _NODES_WITH_THE_VALUE_OF_A_PART = (
-    ast.Tuple, ast.List, ast.Set, ast.Dict, ast.Starred, ast.BoolOp, ast.IfExp, ast.NamedExpr, ast.Await,
+    ast.Tuple, ast.List, ast.Set, ast.Dict, ast.Starred, ast.BoolOp, ast.IfExp, newer_syntax.NamedExpr, ast.Await,
 )  # fmt: skip
 STANDARD_DECORATORS_THAT_ADD_NO_CALLER = {
     "abc.abstractmethod", "contextlib.asynccontextmanager", "contextlib.contextmanager", "dataclasses.dataclass",
@@ -111,7 +115,7 @@ def _protocol_calling_with_keywords(
             ):
                 if _creates_a_class_with_keywords(context, file, node):
                     return (
-                        f"{_text(node)} creates a class with keywords, which go to {method}",
+                        f"{file.text_of(node)} creates a class with keywords, which go to {method}",
                         file.location_of_node(node),
                     )
             if method == "__new__":
@@ -193,7 +197,7 @@ def _base_from_outside_with(
         if classes is None or any(
             name in vars(kind) for c in classes for kind in c.__mro__
         ):
-            return _text(base)
+            return file.text_of(base)
     return None
 
 
@@ -244,7 +248,7 @@ class _Search:
                 decorator,
             ):
                 self.found = (
-                    f"{_text(decorator)}, which decorates it",
+                    f"{file.text_of(decorator)}, which decorates it",
                     file.location_of_node(decorator),
                 )
 
@@ -297,7 +301,7 @@ class _Search:
                 self.follow_argument(file, call, parent)
         elif isinstance(parent, _NODES_WITH_THE_VALUE_OF_A_PART):
             if not (isinstance(parent, ast.IfExp) and node is parent.test):
-                if isinstance(parent, ast.NamedExpr):
+                if isinstance(parent, newer_syntax.NamedExpr):
                     self.follow_store(file, parent.target)
                 self.follow(file, parent)
         elif isinstance(parent, (ast.Assign, ast.AnnAssign)) and parent.value is node:
@@ -320,7 +324,7 @@ class _Search:
         elif isinstance(target, (ast.Attribute, ast.Subscript)):
             if self.is_from_outside(file, target.value):
                 self.found = (
-                    f"{_text(target.value)}, which is not from the workspace, gets it",
+                    f"{file.text_of(target.value)}, which is not from the workspace, gets it",
                     file.location_of_node(target),
                 )
             elif isinstance(target, ast.Attribute):
@@ -336,7 +340,7 @@ class _Search:
             return
         if self.is_outside_callee(file, call.func, call):
             self.found = (
-                f"{_text(call.func)}, which is not from the workspace, gets it",
+                f"{file.text_of(call.func)}, which is not from the workspace, gets it",
                 file.location_of_node(call),
             )
             return
@@ -385,7 +389,7 @@ class _Search:
                 self.follow_symbol(occurrence.symbol)
         else:
             self.found = (
-                f"{_text(container)}, which is not followed, gets it",
+                f"{file.text_of(container)}, which is not followed, gets it",
                 file.location_of_node(container),
             )
 
@@ -452,8 +456,3 @@ class _Search:
                 or origin.module not in self.bindings.modules
             )
         )
-
-
-def _text(node: ast.AST) -> str:
-    text = ast.unparse(node)
-    return text if len(text) <= 60 else f"{text[:57]}..."

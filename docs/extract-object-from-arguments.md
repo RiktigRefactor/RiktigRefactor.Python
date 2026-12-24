@@ -1,7 +1,7 @@
-# Extract object from arguments
+# Extract Object from Arguments
 
 Groups parameters into a new frozen dataclass, declared above the function (Introduce Parameter Object).
-It is a narrow version of the specification's [Extract object from arguments](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/extract-object-from-arguments.md).
+It is a narrow version of the specification's [Extract Object from Arguments](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/extract-object-from-arguments.md).
 
 ## Before
 

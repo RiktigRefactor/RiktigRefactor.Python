@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §8.7 Function definitions"
+  ],
+  "notes": "Every path returns or raises, so the call becomes `return _extracted1(...)`."
+}

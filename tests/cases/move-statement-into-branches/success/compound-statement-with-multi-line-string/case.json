@@ -1,0 +1,9 @@
+{
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §8.3 The for statement",
+    "Python §2.4.1 String and Bytes literals"
+  ],
+  "notes": "The lines inside the string are not re-indented."
+}

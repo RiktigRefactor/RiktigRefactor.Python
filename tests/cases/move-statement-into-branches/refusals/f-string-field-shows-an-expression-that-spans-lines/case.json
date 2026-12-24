@@ -1,0 +1,8 @@
+{
+  "refuse": "if-layout-not-supported",
+  "minimumPythonVersion": "3.8",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a72.5.7 f-strings"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "options": {
+    "parameters": [
+      "limit",
+      "value"
+    ]
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.16 Evaluation order"
+  ],
+  "notes": "The other argument sets LIMIT through mock, so the arguments keep their order."
+}

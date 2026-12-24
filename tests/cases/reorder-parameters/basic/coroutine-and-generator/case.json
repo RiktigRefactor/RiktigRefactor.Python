@@ -1,0 +1,12 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "spec": [
+    "Python §8.9 Coroutines",
+    "Python §6.3.4 Calls"
+  ]
+}

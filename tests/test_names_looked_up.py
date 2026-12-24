@@ -4,6 +4,8 @@ A new version of Python that looks up more makes these tests fail. Run them with
 tables, and read the difference: a name that is looked up can no longer be renamed or moved on an object that the call gets.
 """
 
+from __future__ import annotations
+
 import asyncio
 import collections
 import collections.abc
@@ -22,7 +24,7 @@ import typing
 import unittest
 import unittest.mock
 import weakref
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Coroutine, Iterator
 from pathlib import Path
 
 import pytest
@@ -46,6 +48,7 @@ from riktigrefactor.names_looked_up import (
     NAMES_LOOKED_UP_BY_METHODS,
     NAMES_THE_LANGUAGE_LOOKS_UP,
 )
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 
@@ -66,7 +69,7 @@ _ONLY_RUN = {
 _CLASSES_OF_CONTAINERS = [
     list, dict, set, collections.deque, collections.Counter, collections.OrderedDict,
     collections.ChainMap, collections.UserDict, collections.UserList, queue.Queue,
-    queue.SimpleQueue, asyncio.Queue, weakref.WeakValueDictionary, weakref.WeakKeyDictionary, weakref.WeakSet,
+    *([queue.SimpleQueue] if sys.version_info >= (3, 7) else []), asyncio.Queue, weakref.WeakValueDictionary, weakref.WeakKeyDictionary, weakref.WeakSet,
 ]  # fmt: skip
 
 
@@ -75,11 +78,18 @@ def _public_callables(path: str) -> Iterator[tuple[str, str]]:
     try:
         module = importlib.import_module(path)
     except ImportError:
-        yield module_name, name
+        if module_name:  # Python 3.6 has no module dataclasses
+            yield module_name, name
         return
-    for name in getattr(module, "__all__", None) or [
+    public = getattr(module, "__all__", None) or [
         n for n in dir(module) if not n.startswith("_")
-    ]:
+    ]
+    trusted = {  # ntpath.__all__ of Python 3.12 lacks isdevdrive
+        known.rpartition(".")[2]
+        for known in NAMES_LOOKED_UP_BY_CALLS
+        if known.rpartition(".")[0] == path
+    }
+    for name in sorted({*public, *trusted}):
         if callable(getattr(module, name, None)) and not isinstance(
             getattr(module, name), typing.TypeVar
         ):
@@ -127,7 +137,17 @@ def _in_a_loop(use: Callable) -> Callable:
         with contextlib.suppress(Exception):
             await use(argument)
 
-    return lambda argument: asyncio.run(run(argument))
+    return lambda argument: _run_in_a_loop(run(argument))
+
+
+def _run_in_a_loop(coroutine: Coroutine) -> None:
+    if sys.version_info >= (3, 7):
+        asyncio.run(coroutine)
+        return
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    loop.run_until_complete(coroutine)
+    loop.close()
 
 
 _USES_OF_ASYNCIO = {
@@ -190,9 +210,7 @@ def _check_table(
         entries = {**table, **missing}
         lines = [f'    "{path}": "{names}",' for path, names in sorted(entries.items())]
         new_text = f"{table_name}: dict[str, str] = {{\n" + "\n".join(lines)
-        source.write_text(
-            text[:start] + new_text + text[end:], encoding="utf-8", newline="\n"
-        )
+        source.write_bytes((text[:start] + new_text + text[end:]).encode())
     assert missing == {}, f"{table_name} does not have these"
 
 
@@ -221,15 +239,20 @@ def test_every_call_that_is_trusted_is_derived() -> None:
         for length in range(1, path.count(".") + 2)
     }
     trusted = {p for p in NAMES_LOOKED_UP_BY_CALLS if not _is_missing_here(p)}
-    assert trusted - prefixes == _TRUSTED_WITHOUT_A_DERIVATION
+    without_a_derivation = {
+        p for p in _TRUSTED_WITHOUT_A_DERIVATION if not _is_missing_here(p)
+    }
+    assert trusted - prefixes == without_a_derivation
 
 
 def _is_missing_here(path: str) -> bool:
     """Whether this Python has the module but not the function, such as heapq.heappop_max before 3.14."""
     module_name, _, name = path.rpartition(".")
-    return module_name in sys.stdlib_module_names and not hasattr(
-        importlib.import_module(module_name), name
-    )
+    if module_name.partition(".")[0] not in STANDARD_LIBRARY_MODULES:
+        return False
+    if module_name == "dataclasses" and sys.version_info < (3, 7):
+        return True
+    return not hasattr(importlib.import_module(module_name), name)
 
 
 _TRUSTED_WITHOUT_A_DERIVATION = {
@@ -302,21 +325,31 @@ def test_the_language_and_builtins_look_up_only_the_names_in_the_table() -> None
     assert {"keys", "write", "flush", "send", "throw", "close"} <= looked_up
 
 
-@pytest.mark.parametrize(
-    "decorate_and_call",
+_NEW_IN_PYTHON_3_8 = (
     [
-        lambda make: functools.cache(make)(),
-        lambda make: functools.lru_cache(maxsize=2)(make)(),
-        lambda make: functools.wraps(make)(lambda: make())(),
-        lambda make: functools.singledispatch(lambda argument: make())(1),
         lambda make: (
             _with_member(functools.cached_property(lambda self: make())).member
         ),
+        lambda make: typing.final(make),
+    ]
+    if sys.version_info >= (3, 8)
+    else []
+)
+
+
+@pytest.mark.parametrize(
+    "decorate_and_call",
+    [
+        lambda make: functools.lru_cache(maxsize=None)(make)(),
+        lambda make: functools.lru_cache(maxsize=2)(make)(),
+        lambda make: functools.wraps(make)(lambda: make())(),
+        lambda make: functools.singledispatch(lambda argument: make())(1),
         lambda make: _with_member(
             functools.partialmethod(lambda self: make())
         ).member(),
-        lambda make: typing.final(typing.overload(make)),
+        lambda make: typing.overload(make),
         lambda make: next(contextlib.contextmanager(lambda: (yield make()))().gen),
+        *_NEW_IN_PYTHON_3_8,
     ],
 )
 def test_decorators_look_up_nothing_on_what_the_function_returns(
@@ -409,7 +442,7 @@ def test_the_source_is_read_for_what_can_run(
         source += "\nfrom _functools import partial\n"
     module_name = f"read_by_the_derivation_{name}"
     (tmp_path / f"{module_name}.py").write_text(source, encoding="utf-8")
-    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.syspath_prepend(str(tmp_path))
     names, why_any = looked_up_by_source(module_name, name)
     assert (names, why_any) == (expected, [])
 
@@ -426,7 +459,9 @@ def _with_member(member: object) -> typing.Any:
     sorted(names_looked_up.BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES),
 )
 def test_base_classes_look_up_nothing_on_what_a_subclass_keeps(path: str) -> None:
-    base = getattr(unittest, path.removeprefix("unittest."))
+    if path == "unittest.IsolatedAsyncioTestCase" and sys.version_info < (3, 8):
+        pytest.skip(f"{path} is new in Python 3.8")
+    base = getattr(unittest, path.rpartition(".")[2])
     looked_up: set[str] = set()
     for name in [
         "order",
@@ -467,7 +502,7 @@ def test_abstract_classes_and_protocols_look_for_only_the_names_in_the_table() -
         if not set(names) <= set(NAMES_CHECKED_BY_TYPES.get(kind, "").split())
     }  # fmt: skip
     assert missing == {}, "NAMES_CHECKED_BY_TYPES does not have these"
-    assert derived["names"]["AsyncGenerator"] == ["aclose", "asend", "athrow"]
+    assert derived["names"]["Generator"] == ["close", "send", "throw"]
     assert set(derived["metaclasses"]) <= _METACLASSES_THAT_ANSWER_ISINSTANCE
 
 
@@ -475,6 +510,9 @@ _METACLASSES_THAT_ANSWER_ISINSTANCE = {
     "ast._ABC", "_py_abc.ABCMeta", "abc.ABCMeta", "builtins.type", "collections.abc._DeprecateByteStringMeta", "types.UnionType", "types.GenericAlias",
     "typing._AnyMeta", "typing._BaseGenericAlias", "typing._CallableGenericAlias", "typing._DeprecatedGenericAlias", "typing._SpecialForm", "typing._GenericAlias", "typing._ProtocolMeta",
     "typing._SpecialGenericAlias", "typing._TypedDictMeta", "typing._UnionGenericAlias", "typing._UnionGenericAliasMeta",
+    # before Python 3.7:
+    "typing.AnyMeta", "typing.CallableMeta", "typing.UnionMeta", "typing._FrozenSetMeta",
+    "typing.GenericMeta", "typing.TupleMeta", "typing.TypeVar", "typing._Any", "typing._ForwardRef", "typing._NoReturn", "typing._TypeAlias", "typing._Union",
 }  # fmt: skip
 """ABCMeta asks `__subclasshook__`, _ProtocolMeta looks for the members, and the others look for none.
 
@@ -492,6 +530,9 @@ ast._ABC, which Python has before 3.14, looks for `value` only on an `ast.Consta
         "str(a)",
         "{'a': [x]} | [x]",
     ],
+)
+@pytest.mark.skipif(
+    sys.version_info < (3, 10), reason="the match statement is new in Python 3.10"
 )
 @pytest.mark.parametrize(
     "kind",

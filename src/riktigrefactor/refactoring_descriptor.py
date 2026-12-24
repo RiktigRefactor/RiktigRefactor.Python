@@ -1,9 +1,11 @@
 """What the command line, batch mode, and the tests need to know about one refactoring.
 
 Each refactoring module declares one `DESCRIPTOR`; riktigrefactor.refactorings lists them all.
-A refactoring is experimental until it meets "Experimental refactorings" in the specification's principles.md, and the
+A refactoring is experimental until it meets "Experimental refactorings" in the specification's correctness-and-refusal-principles.md, and the
 command line and batch mode refuse it unless the caller accepts that; the refactoring functions themselves do not.
 """
+
+from __future__ import annotations
 
 import argparse
 import re

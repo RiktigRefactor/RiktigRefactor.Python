@@ -1,0 +1,15 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a",
+      "c",
+      "others"
+    ]
+  },
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §8.7 Function definitions"
+  ],
+  "minimumPythonVersion": "3.8"
+}

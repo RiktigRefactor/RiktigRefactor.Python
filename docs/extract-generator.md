@@ -1,4 +1,4 @@
-# Extract generator
+# Extract Generator
 
 Moves whole statements that `yield` into a nested generator function, and replaces them with `yield from`.
 The specification has no page for this refactoring yet.
@@ -31,6 +31,7 @@ Variables are passed and returned as by [Extract Non-capturing Lambda / IIFE](ex
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
 - The selection is not whole statements of a function defined with `def`, or does not yield.
+- The selection contains a `return` of the function, also at the end of the function, where Extract Non-capturing Lambda / IIFE accepts it.
 - The selection is inside a `try` or `with`, which could see `StopIteration` turned into `RuntimeError` in a different place, or lost assignments.
 - The selection uses a variable of an enclosing function, which could be assigned while the generator is suspended.
 - A `with`, or an `except` that is not limited to builtin subclasses of `Exception`, surrounds a selected `yield`: it could swallow `GeneratorExit`, after which `yield from` raises it again.

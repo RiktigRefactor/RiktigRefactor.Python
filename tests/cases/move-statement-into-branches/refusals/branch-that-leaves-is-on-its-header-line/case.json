@@ -1,0 +1,8 @@
+{
+  "refuse": "if-layout-not-supported",
+  "notes": "The branch gets no copy, but the specification refuses every branch on its header's line.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a78 Compound statements"
+  ]
+}

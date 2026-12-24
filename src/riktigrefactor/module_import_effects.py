@@ -1,16 +1,19 @@
 """Which imports can be left out without anyone noticing: modules whose first import does nothing observable."""
 
+from __future__ import annotations
+
 import ast
 import importlib
-import sys
 from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
+from typing import Union
 
 from riktigrefactor.source_files import names_the_path_may_be_imported_as, parts_of
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile, Workspace
 
-ImportStatement = ast.Import | ast.ImportFrom
+ImportStatement = Union[ast.Import, ast.ImportFrom]
 
 STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS = frozenset(
     [
@@ -89,7 +92,7 @@ def is_standard_module_without_effects(workspace: Workspace, module: str) -> boo
     is_shadowed = any(parts_of(path)[-1:] == (top,) for path in workspace.files)
     return (
         module in STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS
-        and top in sys.stdlib_module_names
+        and top in STANDARD_LIBRARY_MODULES
         and not is_shadowed
     )
 
@@ -395,7 +398,7 @@ def _why_class_definition(
     if (
         class_definition.decorator_list
         or class_definition.keywords
-        or class_definition.type_params
+        or getattr(class_definition, "type_params", None)
     ):
         return f"the decorator, keyword, or type parameter of {class_definition.name} may run code"
     for base in class_definition.bases:

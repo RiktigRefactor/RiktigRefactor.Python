@@ -10,5 +10,6 @@
     "Python §8.7 Function definitions",
     "Python §8.8 Class definitions",
     "Python §3.3.1 Basic customization"
-  ]
+  ],
+  "minimumPythonVersion": "3.7"
 }

@@ -5,12 +5,16 @@ Python section): the selection, its preconditions, and its data flow are those o
 place of the function changes, so this module adds what the name and the new place need; see docs/extract-method.md.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
+import copy
 import keyword
 import re
 import unicodedata
 
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.dynamic_access import (
     find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
@@ -59,6 +63,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
+from riktigrefactor.soft_keywords import SOFT_KEYWORDS
 from riktigrefactor.source_statements import (
     continues_the_line_before,
     is_fully_parenthesized,
@@ -101,7 +106,7 @@ def _check_function_name(name: str) -> None:
 
     if not isinstance(name, str) or not name.isidentifier():
         raise invalid("is not a valid identifier")
-    if keyword.iskeyword(name) or keyword.issoftkeyword(name):
+    if keyword.iskeyword(name) or name in SOFT_KEYWORDS:
         raise invalid("is a keyword")
     if unicodedata.normalize("NFKC", name) != name:
         raise invalid(
@@ -154,7 +159,7 @@ def _names_spelled_in_code(text: str) -> set[str]:
     if not re.search(r"[^\W\d]", text) or len(text) > 2000:
         return set()
     try:
-        tree = ast.parse(text.strip(), mode="eval")
+        tree = syntax_trees.parse(text.strip(), mode="eval")
     except (SyntaxError, ValueError):
         return set()
     spelled = {identifier for identifier, _ in _identifiers_in(tree)}
@@ -510,7 +515,7 @@ class _MethodExtraction(Extraction):
             body = self.text[self.start : self.end]
             spans_lines = "\n" in body or "\r" in body
             if (
-                spans_lines or isinstance(expression, ast.NamedExpr)
+                spans_lines or isinstance(expression, newer_syntax.NamedExpr)
             ) and not is_fully_parenthesized(body):
                 body = f"({body})"
             parent = self.parents.get(id(expression))
@@ -546,8 +551,7 @@ class _MethodExtraction(Extraction):
         if plan.returned:
             returned = ", ".join(self.spelling(symbol) for symbol in plan.returned)
             definition += f"{newline}{unit}return {returned}"
-            call = f"{returned} = {call}"
-        return definition, call
+        return definition, self.calling_statement(plan, call)
 
     def rewrite(self, plan: Plan) -> Result:
         self.check_no_string_becomes_the_docstring()
@@ -625,7 +629,7 @@ class _MethodExtraction(Extraction):
         if self.is_statements:
             if len(generated.body) < len(old_roots):
                 raise moved_code_changed("the new function has fewer statements.")
-            for old_root, new_root in zip(old_roots, generated.body, strict=False):
+            for old_root, new_root in zip(old_roots, generated.body):
                 check.compare(old_root, new_root)
             call = self.verify_names_passed_back(
                 check, call_site, generated.body[len(old_roots) :], plan, inner
@@ -668,14 +672,14 @@ class _MethodExtraction(Extraction):
                     return old_roots if is_statements else old_roots[0]
                 return self.generic_visit(node)
 
-        tree = ast.parse(new_file.text)
+        tree = copy.deepcopy(new_file.tree)
         tree.body = [
             statement
             for statement in tree.body
             if _position(statement) != _position(generated)
         ]
         restored = SelectionForCall().visit(tree)
-        if ast.dump(restored) != ast.dump(self.file.tree):
+        if syntax_trees.dump(restored) != syntax_trees.dump(self.file.tree):
             raise moved_code_changed(
                 "the module is not the same as before once the call is read as the selection."
             )

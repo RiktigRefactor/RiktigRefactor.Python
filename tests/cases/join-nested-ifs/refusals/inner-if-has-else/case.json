@@ -1,0 +1,8 @@
+{
+  "refuse": "if-has-else",
+  "naiveShouldFail": true,
+  "notes": "The else would belong to the joined if and also run when the outer condition is false.",
+  "spec": [
+    "Python \u00a78.1 The if statement"
+  ]
+}

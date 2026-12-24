@@ -1,6 +1,6 @@
 This repo implements the Python side of RiktigRefactor.
 The specification is the source of truth: <https://github.com/RiktigRefactor/riktigrefactor.spec>
-Read its `README.md`, `principles.md`, and the page for the refactoring you are changing before you change behavior.
+Read its `README.md`, `correctness-and-refusal-principles.md`, and the page for the refactoring you are changing before you change behavior.
 Soundness comes before completeness: refusing is always acceptable, and wrong output never is.
 
 When asked to "build" or "test", run `./build-and-test`.
@@ -44,11 +44,15 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `frames_of_python.py`: what of Python can give a frame, a traceback, or the cells of a closure (derived by `tests/derived_frames.py`).
 - `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin.
 - `source_statements.py`: where statements are in source text.
+- `independent_expressions.py`: whether two expressions can be evaluated in either order, and `reordered_lists.py`: arguments or parameters written in another order with their comments, both for Reorder Parameters.
 - `constant_folding.py`: whether CPython may compute an expression once, when it compiles, and share the object.
 - `truth_tests.py`: where CPython tests a condition such as `a and b` by jumping, so that moving it changes how often an operand is tested for truth.
 - `refactorings.py`: the list of every refactoring, which the command line, batch mode, the tests, and the fuzzer read.
   Each refactoring is in the module of its name, such as `rename.py` or `extract_iife.py`, which ends with its `DESCRIPTOR` (see `refactoring_descriptor.py`).
-  `instance_attributes.py` holds Rename of `self.name`, `local_variables.py` serves Remove dead assignment, `module_import_effects.py` (which modules import without effects) serves Remove unused import, `closed_classes.py` (classes whose instances the whole workspace shows) serves Convert to instance method, and `new_local_name.py` (checks of a new local's name) serves Extract Variable and Split Variable.
+  `instance_attributes.py` holds Rename of `self.name`, `local_variables.py` serves Remove Dead Assignment, `module_import_effects.py` (which modules import without effects) serves Remove Unused Import, `closed_classes.py` (classes whose instances the whole workspace shows) serves Convert to Instance Method, and `new_local_name.py` (checks of a new local's name) serves Extract Variable and Split Variable.
+- `reindentation.py`: re-indenting the lines of statements, or refusing where that could change them.
+- `if_headers.py`: the text of `if` and `elif` headers and their bodies, for Split And-Condition and Join Nested Ifs.
+- `if_chains.py`: the branches of an `if`/`elif`/`else` chain, and what may move into or out of them, for Consolidate Duplicate Conditional Fragments and Move Statement into Branches (Chain Exclusive Ifs uses `is_elif`).
 - `batch.py`: batch mode, which runs refactorings together.
 - `cli.py`: the `riktig-py` command; `markers.py`: test selection markers; `diff.py`: unified diffs.
 
@@ -59,12 +63,12 @@ Decisions already made:
 - Extract Non-capturing Lambda / IIFE generates a lambda or nested function that captures nothing from enclosing function scopes: every local it reads is a parameter, and every local it writes that is read afterwards is returned and assigned back.
   Module globals and builtins are looked up by name, unless a local shadows them.
   The generated function must have no free variables (verify with `symtable`).
-- The target is the latest Python (3.15 now); the code must work on 3.13 and later.
+- The target is the latest Python (3.15 now); the code must work on 3.7 and later, and a copy that `npm/older_python.py` makes must work on 3.5 and 3.6.
 - The PyPI package is `riktigrefactor`, the import is `riktigrefactor`, and the command is `riktig-py`.
 
 ## Test cases
 
-Cases are directories under `tests/cases/<refactoring>/<group>/<case>/`, in the [specification's test format](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-format.md).
+Cases are directories under `tests/cases/<refactoring>/<group>/<case>/`, in the [specification's test format](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-case-format.md).
 Each holds a `case.json`, an `input/` directory, and an `expected/` directory unless a refusal is expected.
 The program's entry point is `main.py`; every input and expected file set is a complete program that raises (an `assert`) if its behavior is wrong.
 The selection is marked with a trailing comment: `# [text]` (or `# [text]#2` for the second occurrence), `# |name` for a cursor, or whole lines between `# [` and `# ]` lines.

@@ -1,7 +1,9 @@
-"""Extract generator: moves statements that yield into a nested generator function, called with `yield from`.
+"""Extract Generator: moves statements that yield into a nested generator function, called with `yield from`.
 
 It is Extract Non-capturing Lambda / IIFE for statements, which also accepts `yield`; see docs/extract-generator.md.
 """
+
+from __future__ import annotations
 
 import ast
 import builtins
@@ -19,7 +21,7 @@ from riktigrefactor.workspace import Workspace
 
 
 class ExtractGeneratorCodes:
-    """The refusal codes of Extract generator, besides those of Extract Non-capturing Lambda / IIFE (see refusal-codes.md)."""
+    """The refusal codes of Extract Generator, besides those of Extract Non-capturing Lambda / IIFE (see refusal-codes.md)."""
 
     NOT_STATEMENTS_OF_A_GENERATOR = "not-statements-of-a-generator"
     NO_YIELD_IN_SELECTION = "no-yield-in-selection"
@@ -27,12 +29,14 @@ class ExtractGeneratorCodes:
     ENCLOSING_VARIABLE_COULD_CHANGE = "enclosing-variable-could-change"
 
 
-_TRY_NODES = (ast.Try, ast.TryStar)
+_TRY_NODES = (ast.Try, *([ast.TryStar] if hasattr(ast, "TryStar") else []))
 _TRY_AND_WITH_NODES = (*_TRY_NODES, ast.With, ast.AsyncWith)
 _OWN_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 
 
 class _GeneratorExtraction(Extraction):
+    ACCEPTS_RETURN_AT_THE_END_OF_THE_FUNCTION = False
+
     def check_yield(self) -> None:
         pass
 

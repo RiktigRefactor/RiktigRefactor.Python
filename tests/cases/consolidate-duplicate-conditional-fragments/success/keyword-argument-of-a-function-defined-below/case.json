@@ -1,0 +1,7 @@
+{
+  "notes": "The keyword binds to a parameter in a scope that the edit moves.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a76.3.4 Calls"
+  ]
+}

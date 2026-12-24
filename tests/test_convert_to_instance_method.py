@@ -1,4 +1,4 @@
-"""Convert to instance method composed with Move to module level, and its command."""
+"""Convert to Instance Method composed with Move to Module Level, and its command."""
 
 from program_runner import run_program
 
@@ -59,13 +59,13 @@ def test_a_nested_function_in_a_method_becomes_a_method_by_moving_it_to_module_l
     assert isinstance(converted, Success), converted
     result = workspace.apply_edits(converted.edits)["main.py"]
     assert result == NESTED_FUNCTION_AS_A_METHOD
-    (tmp_path / "main.py").write_text(result, encoding="utf-8", newline="")
+    (tmp_path / "main.py").write_bytes(result.encode())
     assert run_program(tmp_path).passed
 
 
 def test_the_command_takes_the_receiver(tmp_path, capsys):
     program = "def label(game):\n    return 1\n\n\nclass Game:\n    def show(self):\n        return label(self)\n"
-    (tmp_path / "app.py").write_text(program, encoding="utf-8", newline="")
+    (tmp_path / "app.py").write_bytes(program.encode())
     arguments = [
         "convert-to-instance-method",
         "--workspace",

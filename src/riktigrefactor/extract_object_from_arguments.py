@@ -1,12 +1,15 @@
-"""Extract object from arguments (Introduce Parameter Object): groups parameters into a new frozen dataclass.
+"""Extract Object from Arguments (Introduce Parameter Object): groups parameters into a new frozen dataclass.
 
 The specification's refactorings/extract-object-from-arguments.md, narrowed; see docs/extract-object-from-arguments.md.
 """
+
+from __future__ import annotations
 
 import argparse
 import ast
 import builtins
 import copy
+import importlib.util
 import inspect
 import keyword
 import re
@@ -14,6 +17,7 @@ import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.closed_classes import (
     class_whose_self_is,
     symbol_of_class,
@@ -56,7 +60,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ExtractObjectFromArgumentsCodes:
-    """The refusal codes of Extract object from arguments (see refusal-codes.md)."""
+    """The refusal codes of Extract Object from Arguments (see refusal-codes.md)."""
 
     NOT_A_MODULE_FUNCTION = "not-a-module-function"
     CLASS_NOT_CLOSED = "class-not-closed"
@@ -66,6 +70,9 @@ class ExtractObjectFromArgumentsCodes:
     NAME_ALREADY_USED = "name-already-used"
     DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
 
+
+PYTHON_HAS_DATACLASSES = importlib.util.find_spec("dataclasses") is not None
+"""Python 3.6 has them only when the package `dataclasses` is installed."""
 
 _OPAQUE_STRING_NODES = tuple(
     getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name)
@@ -353,13 +360,13 @@ class _Grouping:
                     raise not_groupable(
                         f"The annotation of {parameter.arg} uses a name of the class body, or a private name that is mangled there."
                     )
-                text = ast.unparse(parameter.annotation)
                 has_effects = any(
-                    isinstance(n, (ast.Call, ast.NamedExpr, ast.Await))
+                    isinstance(n, (ast.Call, newer_syntax.NamedExpr, ast.Await))
                     for n in ast.walk(parameter.annotation)
                 )
-                if has_effects or _ANNOTATIONS_THAT_DATACLASS_TREATS_SPECIALLY.search(
-                    text
+                if has_effects or any(
+                    _ANNOTATIONS_THAT_DATACLASS_TREATS_SPECIALLY.search(text)
+                    for text in syntax_trees.spelled_in(parameter.annotation)
                 ):
                     raise not_groupable(
                         f"The annotation of {parameter.arg} would behave differently on a field."
@@ -724,7 +731,7 @@ class _Grouping:
                     raise RefusalError(
                         RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
                         f"This import may reach {name} of {file.path} by a shorter module name, as when a directory "
-                        "above it is an import root, which Extract object from arguments cannot follow.",
+                        "above it is an import root, which Extract Object from Arguments cannot follow.",
                         other.location_of_node(statement),
                     )
         new_symbol = Symbol(
@@ -783,6 +790,7 @@ class _Grouping:
                 o.source_name == "dataclass"
                 for o in self.bindings.occurrences_in_file(self.file.path)
             ):
+                self._check_python_has_dataclasses()
                 return False
             for statement in self.file.tree.body[
                 : self.file.tree.body.index(self.statement_to_precede)
@@ -799,6 +807,13 @@ class _Grouping:
             ExtractObjectFromArgumentsCodes.NAME_ALREADY_USED,
             "`dataclass` or `dataclasses` means something else here.",
         )
+
+    def _check_python_has_dataclasses(self) -> None:
+        if not PYTHON_HAS_DATACLASSES:
+            raise self.refuse(
+                ExtractObjectFromArgumentsCodes.PARAMETERS_NOT_GROUPABLE,
+                "The new type is a dataclass, which this Python does not have: dataclasses are new in Python 3.7.",
+            )
 
     def _class_text(self) -> str:
         lines = ["@dataclass(frozen=True)", f"class {self.type_name}:"]
@@ -906,9 +921,9 @@ class _Grouping:
             ) from error
         edited_paths = {edit.file for edit in edits}
         for path in edited_paths:
-            if ast.dump(self._expected_tree(self.workspace.file(path))) != ast.dump(
-                new_workspace.file(path).tree
-            ):
+            if syntax_trees.dump(
+                self._expected_tree(self.workspace.file(path))
+            ) != syntax_trees.dump(new_workspace.file(path).tree):
                 raise self.refuse(
                     ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
                     f"The text of {path} cannot be rewritten, perhaps because of parentheses around an argument.",
@@ -998,7 +1013,7 @@ class _Grouping:
                 isinstance(node, ast.ImportFrom)
                 and (position(node), node.end_col_offset) in extended
             ):
-                node.names.append(ast.alias(self.type_name))
+                node.names.append(ast.alias(self.type_name, None))
         if file is not self.file:
             return Rewrite().visit(expected)
         index = self.file.tree.body.index(self.statement_to_precede)
@@ -1023,7 +1038,7 @@ class _Grouping:
             for i, default in enumerate(defaults)
             if first_with_default + i not in grouped_defaults
         ]
-        new_class = ast.parse(self._class_text().replace("\r\n", "\n")).body
+        new_class = syntax_trees.parse(self._class_text().replace("\r\n", "\n")).body
         expected.body[index:index] = new_class
         if self.dataclass_import_needed:
             imports = [
@@ -1032,7 +1047,9 @@ class _Grouping:
                 if isinstance(s, (ast.Import, ast.ImportFrom))
             ]
             at = imports[-1] + 1 if imports else index
-            expected.body[at:at] = ast.parse("from dataclasses import dataclass").body
+            expected.body[at:at] = syntax_trees.parse(
+                "from dataclasses import dataclass"
+            ).body
         return expected
 
 

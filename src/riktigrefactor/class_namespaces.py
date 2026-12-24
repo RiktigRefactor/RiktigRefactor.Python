@@ -4,9 +4,10 @@ A metaclass can have `__prepare__`, which makes the mapping that the class body 
 by its spelling, also one that would otherwise be found outside the class.
 """
 
+from __future__ import annotations
+
 import ast
 import importlib
-import sys
 from collections.abc import Iterable
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -19,6 +20,7 @@ from riktigrefactor.semantics import (
     Symbol,
     SymbolKind,
 )
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile
 
 _STANDARD_MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED = {"antigravity", "this"}
@@ -219,7 +221,7 @@ def standard_object(origin: Symbol) -> object | None:
         return None
     top = module.partition(".")[0]
     if (
-        top not in sys.stdlib_module_names
+        top not in STANDARD_LIBRARY_MODULES
         or top in _STANDARD_MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED
     ):
         return None

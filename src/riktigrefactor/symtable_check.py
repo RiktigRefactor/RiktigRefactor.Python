@@ -5,10 +5,13 @@ as local, global, or free must be classified the same way by `symtable`.
 Comprehension scopes are not compared: since Python 3.12 they are inlined into their parent's table.
 """
 
+from __future__ import annotations
+
 import symtable
 from dataclasses import dataclass
 
 from riktigrefactor.protocol import SemanticModelError
+from riktigrefactor.strict_zip import zip_strict
 
 _COMPREHENSION_TABLE_NAMES = {"listcomp", "setcomp", "dictcomp", "genexp"}
 _INTERNAL_NAME_PREFIXES = (".",)
@@ -84,7 +87,7 @@ def check_against_symtable(path: str, text: str, summaries: list[ScopeSummary]) 
         tables = tables_by_key.get(key, [])
         if len(tables) != len(group):
             continue
-        for summary, table in zip(group, tables, strict=True):
+        for summary, table in zip_strict(group, tables):
             _compare(path, summary, table)
 
 

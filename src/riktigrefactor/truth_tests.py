@@ -7,9 +7,12 @@ conditional expression around either.
 """
 
 import ast
-from collections.abc import Callable
+import sys
+from typing import Callable, Union
 
-ParentOf = Callable[[ast.AST], ast.AST | None]
+from riktigrefactor import newer_syntax
+
+ParentOf = Callable[[ast.AST], Union[ast.AST, None]]
 
 
 def is_compiled_to_jumps_when_tested(node: ast.AST) -> bool:
@@ -44,7 +47,7 @@ def may_be_tested_by_jumps(node: ast.AST, parent_of: ParentOf) -> bool:
         return parent.test is node or may_be_tested_by_jumps(parent, parent_of)
     if isinstance(parent, ast.comprehension):
         return any(condition is node for condition in parent.ifs)
-    if isinstance(parent, ast.match_case):
+    if isinstance(parent, newer_syntax.match_case):
         return parent.guard is node
     if isinstance(parent, ast.BoolOp):
         return True
@@ -59,4 +62,57 @@ def truth_tests_would_change(
     """
     return is_compiled_to_jumps_when_tested(value) and may_be_tested_by_jumps(
         place, parent_of
+    )
+
+
+def nesting_would_change_truth_tests(operands: "list[ast.expr]") -> bool:
+    """Whether `if a and b:` and `if a:` with `if b:` inside it may test an operand a different number of times.
+
+    Since Python 3.7, the compiler jumps on each operand in both. Before that, it makes a value of `a and b` and tests
+    it again, unless an optimization of the bytecode finds that it can jump, which depends on how long the code is. To
+    test a bool or a constant again has no effect.
+    """
+    if sys.version_info >= (3, 7):
+        return False
+    *others, last = operands
+    return not (
+        all(_is_bool_or_constant(operand) for operand in others)
+        and (_is_bool_or_constant(last) or not _has_a_value_tested_again(last))
+    )
+
+
+def negating_would_change_truth_tests(condition: ast.expr) -> bool:
+    """Whether `if condition:` and `if not condition:` may test an operand a different number of times.
+
+    Before Python 3.7, `not` keeps the compiler from jumping on the operands of `and` and `or`, also in a branch of a
+    conditional expression: it tests the value that they give once more.
+    """
+    if sys.version_info >= (3, 7):
+        return False
+    if isinstance(condition, ast.BoolOp):
+        return nesting_would_change_truth_tests(condition.values)
+    if isinstance(condition, ast.Compare):
+        return False
+    return _has_a_value_tested_again(condition) and is_compiled_to_jumps_when_tested(
+        condition
+    )
+
+
+def _is_bool_or_constant(node: ast.expr) -> bool:
+    if isinstance(node, ast.Constant):
+        return True
+    if isinstance(node, ast.BoolOp):
+        return all(_is_bool_or_constant(value) for value in node.values)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        return not _has_a_value_tested_again(node.operand)
+    return (
+        isinstance(node, ast.Compare)
+        and len(node.ops) == 1
+        and isinstance(node.ops[0], (ast.Is, ast.IsNot, ast.In, ast.NotIn))
+    )
+
+
+def _has_a_value_tested_again(node: ast.expr) -> bool:
+    return not _is_bool_or_constant(node) and (
+        isinstance(node, ast.IfExp) or is_compiled_to_jumps_when_tested(node)
     )

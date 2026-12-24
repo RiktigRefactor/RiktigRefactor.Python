@@ -3,6 +3,8 @@
 See docs/extract-constant.md.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import builtins
@@ -11,6 +13,7 @@ import keyword
 import tokenize
 import unicodedata
 
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.module_import_effects import names_of_submodules
@@ -259,7 +262,7 @@ def _additional_occurrences(
     locations: tuple[Location, ...],
 ) -> list[ast.expr]:
     found: list[ast.expr] = []
-    written = ast.dump(selected)
+    written = syntax_trees.dump(selected)
     for location in locations:
         if workspace.file(location.file).path != file.path:
             raise RefusalError(
@@ -269,7 +272,7 @@ def _additional_occurrences(
                 location,
             )
         node = _expression_at(file, location, ExtractConstantCodes.OCCURRENCE_NOT_EQUAL)
-        if ast.dump(node) != written:
+        if syntax_trees.dump(node) != written:
             raise RefusalError(
                 ExtractConstantCodes.OCCURRENCE_NOT_EQUAL,
                 "The additional occurrence is not a literal written the same as the selection, so it may be a "
@@ -310,7 +313,7 @@ def _check_position(
     while parent is not None:
         if isinstance(parent, _STRING_WITH_SOURCE_TEXT_NODES):
             raise refuse("in an f-string or template string")
-        if isinstance(parent, ast.pattern):
+        if isinstance(parent, newer_syntax.pattern):
             raise refuse("in a match pattern")
         if isinstance(parent, _TYPE_PARAMETER_NODES):
             raise refuse("in a type alias or type parameter")
@@ -521,7 +524,9 @@ def _verify_constant(
         and isinstance(statement.targets[0], ast.Name)
         and statement.targets[0].id == constant.name
     ]
-    if len(definitions) != 1 or ast.dump(definitions[0].value) != ast.dump(selected):
+    if len(definitions) != 1 or syntax_trees.dump(
+        definitions[0].value
+    ) != syntax_trees.dump(selected):
         raise failed(
             "the constant is not defined once, at module level, as the selected literal"
         )
@@ -549,9 +554,9 @@ def _verify_constant(
         for o in after.occurrences_in_file(file.path)
     ):
         raise failed("the constant's name means something else somewhere in the file")
-    if ast.dump(
+    if syntax_trees.dump(
         _with_literal_for_name(new_file.text, constant.name, selected)
-    ) != ast.dump(file.tree):
+    ) != syntax_trees.dump(file.tree):
         raise failed(
             "the module is not the same as before, once the constant's name is read as the literal"
         )
@@ -569,7 +574,7 @@ def _with_literal_for_name(text: str, name: str, literal: ast.expr) -> ast.Modul
                 return literal
             return node
 
-    tree = ast.parse(text)
+    tree = syntax_trees.parse(text)
     tree.body = [
         statement
         for statement in tree.body

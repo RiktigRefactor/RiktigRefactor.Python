@@ -6,6 +6,8 @@ with what ordinary code has (exceptions, functions, generators, coroutines) and 
 test checks that these sets hold all that it finds. A class counts with all of its methods.
 """
 
+from __future__ import annotations
+
 import ast
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
@@ -48,6 +50,7 @@ FUNCTIONS_GIVING_FRAMES = frozenset(
         "inspect.getouterframes",
         "inspect.stack",
         "inspect.trace",
+        "sys._current_exceptions",
         "sys._current_frames",
         "sys._getframe",
         "sys._setprofileallthreads",
@@ -79,7 +82,7 @@ def gives_frames(path: str) -> bool:
 
 
 def uses_of_frames(
-    context: "AnalyzedWorkspace",
+    context: AnalyzedWorkspace,
 ) -> Iterator[tuple[SourceFile, ast.AST, str]]:
     """Each attribute, name, or import in the workspace that can give a frame, a traceback, or the cells of a closure,
     with how it is written.
@@ -111,7 +114,7 @@ def _spelled(node: ast.Name | ast.Attribute) -> str:
 
 
 def dotted_path_of(
-    context: "AnalyzedWorkspace", file: SourceFile, node: ast.expr
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.expr
 ) -> str | None:
     """The dotted path of what the name or attribute certainly is, in a module outside the workspace."""
     if not isinstance(node, (ast.Name, ast.Attribute)):

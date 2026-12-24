@@ -1,0 +1,10 @@
+{
+  "minimumPythonVersion": "3.10",
+  "refuse": "if-layout-not-supported",
+  "notes": "Without the statement, the backslash would join the next line.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a72.1.5 Explicit line joining",
+    "Python \u00a72.1.8 Indentation"
+  ]
+}

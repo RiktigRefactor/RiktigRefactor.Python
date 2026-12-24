@@ -1,8 +1,8 @@
-import tomllib
 from pathlib import Path
 
 import pytest
 from inline_approval import verify_inline
+from toml_reader import loads
 
 from riktigrefactor import cli, report_issue
 from riktigrefactor.version import VERSION
@@ -66,5 +66,5 @@ def test_help_lists_report_issue(capsys):
 
 
 def test_the_version_is_the_one_in_pyproject():
-    pyproject = tomllib.loads((REPOSITORY / "pyproject.toml").read_text("utf-8"))
+    pyproject = loads((REPOSITORY / "pyproject.toml").read_text("utf-8"))
     assert pyproject["project"]["version"] == VERSION

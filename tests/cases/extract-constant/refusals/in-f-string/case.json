@@ -8,5 +8,6 @@
     "Python §2.5.7 f-strings",
     "Python feature: f-string = specifier"
   ],
-  "notes": "The = specifier shows the source text of the expression."
+  "notes": "The = specifier shows the source text of the expression.",
+  "minimumPythonVersion": "3.8"
 }

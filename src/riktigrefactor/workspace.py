@@ -4,6 +4,8 @@ Offsets are indexes into `SourceFile.text` (Unicode scalar values).
 `ast` columns are UTF-8 byte offsets; `SourceFile.offset_of_ast_position` converts them.
 """
 
+from __future__ import annotations
+
 import ast
 import bisect
 import contextlib
@@ -16,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.names_in_build_files import BuildFile, build_files_in
 from riktigrefactor.protocol import (
     Location,
@@ -86,7 +89,7 @@ class SourceFile:
 
     def _parse(self) -> ast.Module:
         try:
-            return ast.parse(self.text, filename=self.path, type_comments=False)
+            return syntax_trees.parse(self.text, filename=self.path)
         except (SyntaxError, ValueError) as error:
             raise self._not_parseable("does not parse", error) from error
 
@@ -97,7 +100,12 @@ class SourceFile:
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                compile(self.tree, self.path, "exec", dont_inherit=True)
+                compile(
+                    syntax_trees.compilable(self.tree),
+                    self.path,
+                    "exec",
+                    dont_inherit=True,
+                )
         except (SyntaxError, ValueError, RecursionError) as error:
             raise self._not_parseable("does not compile", error) from error
 
@@ -183,6 +191,12 @@ class SourceFile:
 
     def end_offset(self, node: Any) -> int:
         return self.offset_of_ast_position(node.end_lineno, node.end_col_offset)
+
+    def text_of(self, node: Any) -> str:
+        """For messages: the source text on one line, shortened when it is long."""
+        text = self.text[self.start_offset(node) : self.end_offset(node)]
+        text = " ".join(text.split())
+        return text if len(text) <= 60 else f"{text[:57]}..."
 
     def location_of_offsets(self, start_offset: int, end_offset: int) -> Location:
         return Location(
@@ -278,7 +292,7 @@ class Workspace:
         return str(self.root)
 
     @staticmethod
-    def load(root: str | Path) -> "Workspace":
+    def load(root: str | Path) -> Workspace:
         root_path = Path(root).resolve()
         if not root_path.is_dir():
             raise RefusalError(
@@ -340,7 +354,7 @@ class Workspace:
         return workspace
 
     @staticmethod
-    def _with_module_names(root: Path, files: list[SourceFile]) -> "Workspace":
+    def _with_module_names(root: Path, files: list[SourceFile]) -> Workspace:
         src_is_package = False
         if any(file.path.startswith("src/") for file in files):
             evidence = evidence_about_src({file.path: file.tree for file in files})
@@ -363,12 +377,12 @@ class Workspace:
         return Workspace(root, files, src_is_package)
 
     @staticmethod
-    def from_texts(root: str | Path, texts: Mapping[str, str]) -> "Workspace":
+    def from_texts(root: str | Path, texts: Mapping[str, str]) -> Workspace:
         return Workspace._with_module_names(
             Path(root), [SourceFile(path, text) for path, text in texts.items()]
         )
 
-    def with_texts(self, texts: Mapping[str, str]) -> "Workspace":
+    def with_texts(self, texts: Mapping[str, str]) -> Workspace:
         """A workspace where the given files (relative paths) have new text; other files are shared, not re-parsed."""
         files = dict(self.files)
         for path, text in texts.items():
@@ -491,9 +505,8 @@ class Workspace:
         except OSError as error:
             not_restored = self._restore(originals, written, created)
             if not_restored:
-                error.add_note(
-                    f"These files could not be restored: {', '.join(not_restored)}."
-                )
+                note = f"These files could not be restored: {', '.join(not_restored)}."
+                error.__notes__ = [*getattr(error, "__notes__", []), note]
             raise
 
     def _encoded(self, path: str, text: str) -> bytes:
@@ -513,7 +526,8 @@ class Workspace:
             original = originals[target]
             try:
                 if original is None:
-                    target.unlink(missing_ok=True)
+                    with contextlib.suppress(FileNotFoundError):
+                        target.unlink()
                 else:
                     target.write_bytes(original)
             except OSError:

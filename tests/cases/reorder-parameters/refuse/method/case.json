@@ -1,0 +1,12 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "calls-not-traced",
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ]
+}

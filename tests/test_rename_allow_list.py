@@ -1,9 +1,16 @@
 """Rename accepts only names, uses of names, and syntax that its allow-list has a reason for."""
 
 import ast
+import sys
 
 import pytest
-from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
+from syntax_tree_classes import (
+    MATCH_NODES,
+    NODES_NEW_IN_PYTHON_3_6,
+    NODES_NEW_IN_PYTHON_3_8,
+    concrete_node_classes,
+    names_of_concrete_node_classes,
+)
 
 from riktigrefactor.markers import strip_markers
 from riktigrefactor.protocol import Refused, RenameRequest
@@ -19,6 +26,16 @@ from riktigrefactor.semantics import OccurrenceRole, ScopeKind
 from riktigrefactor.workspace import Workspace
 
 OF_LATER_VERSIONS = {"TemplateStr", "Interpolation"}
+if sys.version_info < (3, 12):
+    OF_LATER_VERSIONS |= {"ParamSpec", "TypeAlias", "TypeVar", "TypeVarTuple"}
+if sys.version_info < (3, 11):
+    OF_LATER_VERSIONS |= {"TryStar"}
+if sys.version_info < (3, 10):
+    OF_LATER_VERSIONS |= MATCH_NODES
+if sys.version_info < (3, 8):
+    OF_LATER_VERSIONS |= NODES_NEW_IN_PYTHON_3_8
+if sys.version_info < (3, 6):
+    OF_LATER_VERSIONS |= NODES_NEW_IN_PYTHON_3_6
 
 
 def test_every_node_class_of_the_running_python_is_listed_once():
@@ -28,6 +45,9 @@ def test_every_node_class_of_the_running_python_is_listed_once():
     assert not set(SYNTAX_THAT_SPELLS_NAMES) & SYNTAX_WITHOUT_NAMES_OF_ITS_OWN
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 13), reason="the types of fields are new in Python 3.13"
+)
 def test_the_nodes_that_hold_identifiers_are_those_listed():
     holds_text_that_is_not_a_name = {"type_comment", "kind", "tag"}
     holding_identifiers = {

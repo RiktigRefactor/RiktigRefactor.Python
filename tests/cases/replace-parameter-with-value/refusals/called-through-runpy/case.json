@@ -1,0 +1,8 @@
+{
+  "refuse": "calls-not-traced",
+  "spec": [
+    "Python §8.7 Function definitions"
+  ],
+  "notes": "run_path returns the globals, and the function is called without its name.",
+  "naiveShouldFail": true
+}

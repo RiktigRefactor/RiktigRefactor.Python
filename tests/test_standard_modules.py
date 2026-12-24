@@ -9,7 +9,8 @@ _PRINT_MODULES = """
 import site
 import sys
 import _imp
-found = {*sys.builtin_module_names, *sys.modules, *_imp._frozen_module_names()}
+frozen = _imp._frozen_module_names() if hasattr(_imp, "_frozen_module_names") else []
+found = {*sys.builtin_module_names, *sys.modules, *frozen}
 print(" ".join(sorted({name.partition(".")[0] for name in found} - {"__main__"})))
 """
 

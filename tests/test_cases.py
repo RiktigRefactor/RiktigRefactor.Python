@@ -1,4 +1,4 @@
-"""Runs the test cases under tests/cases (the specification's test-format.md).
+"""Runs the test cases under tests/cases (the specification's test-case-format.md).
 
 For each case: (1) the input program passes; (2) the refactoring gives the expected outcome;
 (3) its output equals expected/ exactly; (4) the output program passes, and prints, exits, and fails as the input does.
@@ -6,10 +6,13 @@ Cases under tests/cases/batch have no markers: their actions.jsonl holds the req
 `RIKTIG_WRITE_EXPECTED=1` writes expected/ from the actual output; review it before keeping it.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import re
 import shutil
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +21,8 @@ from typing import Any
 import pytest
 from naive import (
     naive_batch,
+    naive_chain_exclusive_ifs,
+    naive_consolidate_duplicate_conditional_fragments,
     naive_convert_to_instance_method,
     naive_extract_constant,
     naive_extract_generator,
@@ -28,17 +33,21 @@ from naive import (
     naive_inline_function,
     naive_inline_variable,
     naive_introduce_guard_clause,
+    naive_join_nested_ifs,
     naive_make_method_static,
+    naive_move_statement_into_branches,
     naive_move_static_member,
     naive_move_to_module,
     naive_move_to_module_level,
     naive_remove_dead_assignment,
     naive_remove_unused_import,
     naive_rename,
+    naive_reorder_parameters,
     naive_replace_duplicate_function,
     naive_replace_parameter_with_value,
     naive_return_from_each_branch,
     naive_simplify_constant_condition,
+    naive_split_and_condition,
     naive_split_variable,
     naive_unroll_loop,
 )
@@ -75,8 +84,14 @@ NAIVE_IMPLEMENTATIONS: dict[str, Callable[[Workspace, Any], dict[str, str]]] = {
     "split-variable": naive_split_variable,
     "return-from-each-branch": naive_return_from_each_branch,
     "replace-parameter-with-value": naive_replace_parameter_with_value,
+    "reorder-parameters": naive_reorder_parameters,
     "remove-unused-import": naive_remove_unused_import,
     "introduce-guard-clause": naive_introduce_guard_clause,
+    "split-and-condition": naive_split_and_condition,
+    "join-nested-ifs": naive_join_nested_ifs,
+    "consolidate-duplicate-conditional-fragments": naive_consolidate_duplicate_conditional_fragments,
+    "move-statement-into-branches": naive_move_statement_into_branches,
+    "chain-exclusive-ifs": naive_chain_exclusive_ifs,
     "replace-duplicate-function": naive_replace_duplicate_function,
     "move-to-module": naive_move_to_module,
     "unroll-loop": naive_unroll_loop,
@@ -137,7 +152,7 @@ def read_tree(directory: Path) -> dict[str, str]:
 
 def write_tree(directory: Path, files: dict[str, str]) -> None:
     if directory.exists():
-        shutil.rmtree(directory)
+        shutil.rmtree(str(directory))
     directory.mkdir(parents=True)
     for relative, text in files.items():
         target = directory / relative
@@ -185,6 +200,13 @@ def check_refactored_program_passes(
 BATCH = "batch"
 
 
+def skip_unless_python_is_new_enough(metadata: dict[str, Any]) -> None:
+    minimum = metadata.get("minimumPythonVersion", "3.0")
+    major, minor = minimum.split(".")
+    if sys.version_info < (int(major), int(minor)):
+        pytest.skip(f"the case needs Python {minimum}")
+
+
 def check_metadata(metadata: dict[str, Any], case_directory: Path) -> None:
     refactoring = case_directory.relative_to(CASES_ROOT).parts[0]
     assert refactoring in REFACTORINGS or refactoring == BATCH, (
@@ -212,6 +234,7 @@ def check_metadata(metadata: dict[str, Any], case_directory: Path) -> None:
 def test_case(case_directory: Path, tmp_path: Path) -> None:
     metadata = json.loads((case_directory / "case.json").read_text(encoding="utf-8"))
     check_metadata(metadata, case_directory)
+    skip_unless_python_is_new_enough(metadata)
     python_path = metadata.get("pythonPath", [])
 
     input_files = read_tree(case_directory / "input")

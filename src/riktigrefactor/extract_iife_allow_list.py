@@ -5,6 +5,8 @@ since some classes do not exist in every supported version. extract_iife.py narr
 example, a `return` that would leave the generated function instead of the function that holds the selection.
 """
 
+from __future__ import annotations
+
 import ast
 
 

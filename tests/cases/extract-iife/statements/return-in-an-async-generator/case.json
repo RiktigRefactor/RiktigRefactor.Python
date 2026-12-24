@@ -1,0 +1,9 @@
+{
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §6.2.9.4 Asynchronous generator-iterator methods"
+  ],
+  "notes": "An async generator cannot return a value, so the call is a statement of its own, and the last one.",
+  "minimumPythonVersion": "3.7"
+}

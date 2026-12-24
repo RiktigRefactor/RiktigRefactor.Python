@@ -4,15 +4,21 @@ See docs/extract-variable.md. The expression's evaluation moves to the new state
 statement evaluates before it, so the tool refuses unless that cannot be observed.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import io
 import tokenize
 from dataclasses import dataclass, replace
 
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
-from riktigrefactor.local_variables import DYNAMIC_ACCESS_POSSIBLE
+from riktigrefactor.local_variables import (
+    DYNAMIC_ACCESS_POSSIBLE,
+    is_in_generator_expression,
+)
 from riktigrefactor.new_local_name import (
     NewLocalNameCodes,
     check_name_is_unused_in_function,
@@ -153,7 +159,7 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
     stability = _Stability(context, file, parents, function_scope, statement)
     for earlier in evaluated_before:
         for node in ast.walk(earlier):
-            if isinstance(node, ast.NamedExpr):
+            if isinstance(node, newer_syntax.NamedExpr):
                 raise _refuse(
                     ExtractVariableCodes.EVALUATION_ORDER_CHANGES,
                     "This assignment with := is evaluated before the selection in its statement, and the selection "
@@ -280,7 +286,7 @@ def _check_expression_can_stand_alone(file: SourceFile, expression: ast.expr) ->
             expression,
         )
     for node in ast.walk(expression):
-        if isinstance(node, ast.NamedExpr):
+        if isinstance(node, newer_syntax.NamedExpr):
             raise _refuse(
                 ExtractVariableCodes.EXPRESSION_NOT_EXTRACTABLE,
                 "The selection assigns a variable with :=, which could change what is evaluated before it.",
@@ -370,7 +376,7 @@ def _evaluated_before_in_expression(
             f"The selection {why}, so it is not always evaluated exactly once; a variable assigned before the "
             "statement would evaluate it every time.",
             file,
-            parent,
+            parent if hasattr(parent, "lineno") else child,
         )
 
     if isinstance(parent, ast.BoolOp):
@@ -552,7 +558,7 @@ def _additional_occurrences(
         )
         occurrence = _locate_expression(request, workspace)
         node = occurrence.expression
-        if ast.dump(node) != ast.dump(selection.expression):
+        if syntax_trees.dump(node) != syntax_trees.dump(selection.expression):
             raise _refuse(
                 ExtractVariableCodes.OCCURRENCE_NOT_EQUAL,
                 "The additional occurrence is not written the same as the selection.",
@@ -617,7 +623,7 @@ def _check_a_local_can_stand_there(
     while parent is not None and not isinstance(parent, ast.Module):
         if isinstance(parent, _SOURCE_TEXT_STRING_NODES):
             raise not_supported("in an f-string or template string")
-        if isinstance(parent, ast.pattern):
+        if isinstance(parent, newer_syntax.pattern):
             raise not_supported("in a match pattern")
         if isinstance(parent, ast.AnnAssign) and parent.annotation is child:
             raise not_supported("in an annotation")
@@ -647,7 +653,7 @@ def _check_no_comment_is_lost(occurrence: _Selection) -> None:
 
 
 def _one_value_can_serve_every_occurrence(
-    stability: "_Stability", expression: ast.expr
+    stability: _Stability, expression: ast.expr
 ) -> bool:
     """Whether each occurrence would have got the same value, and the same object, as the one evaluation gives."""
     if isinstance(expression, ast.Name):
@@ -658,7 +664,7 @@ def _one_value_can_serve_every_occurrence(
 
 
 def _check_fewer_evaluations_are_allowed(
-    stability: "_Stability", selection: _Selection, is_allowed: bool
+    stability: _Stability, selection: _Selection, is_allowed: bool
 ) -> None:
     """Even when allowed, a local that the function assigns again would leave a later occurrence with an old value."""
     reads_a_reassigned_local = any(
@@ -760,7 +766,27 @@ class _Stability:
             o.role not in (OccurrenceRole.READ, OccurrenceRole.PARAMETER)
             and o.start_offset >= statement_offset
             for o in self.bindings.occurrences_of(symbol)
+        ) or self._may_a_generator_expression_assign(symbol)
+
+    def _may_a_generator_expression_assign(self, symbol: Symbol) -> bool:
+        """Whether a `:=` in a generator expression that may exist when the statement runs assigns the local."""
+        statement_end = self.file.end_offset(self.statement)
+        return any(
+            o.role is OccurrenceRole.WRITE
+            and is_in_generator_expression(
+                o.node, lambda node: self.parents.get(id(node))
+            )
+            and (o.start_offset < statement_end or self._is_in_loop())
+            for o in self.bindings.occurrences_of(symbol)
         )
+
+    def _is_in_loop(self) -> bool:
+        node: ast.AST = self.statement
+        while node is not self.function_scope.node:
+            if isinstance(node, (ast.For, ast.AsyncFor, ast.While)):
+                return True
+            node = self.parents[id(node)]
+        return False
 
     def _is_stable_name(self, occurrence: Occurrence) -> bool:
         symbol = occurrence.symbol
@@ -776,6 +802,8 @@ class _Stability:
         return False
 
     def _is_local_assigned_before_statement(self, symbol: Symbol) -> bool:
+        if self._may_a_generator_expression_assign(symbol):
+            return False
         occurrences = self.bindings.occurrences_of(symbol)
         for occurrence in occurrences:
             if occurrence.role in (OccurrenceRole.DELETE, OccurrenceRole.EXCEPT_NAME):

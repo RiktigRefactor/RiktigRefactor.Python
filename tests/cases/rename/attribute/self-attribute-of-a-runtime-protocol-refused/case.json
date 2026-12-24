@@ -6,5 +6,6 @@
   "spec": [
     "Python feature: typing.runtime_checkable",
     "Python §3.3.4 Customizing instance and subclass checks"
-  ]
+  ],
+  "minimumPythonVersion": "3.8"
 }

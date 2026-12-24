@@ -4,6 +4,9 @@ tests/test_names_looked_up.py derives the tables from the running Python, by rea
 with an object that records what is looked up on it.
 """
 
+from __future__ import annotations
+
+import sys
 from collections.abc import Iterable
 
 NAMES_THE_LANGUAGE_LOOKS_UP = frozenset(
@@ -21,6 +24,7 @@ NAMES_THE_LANGUAGE_LOOKS_UP = frozenset(
         "tell",
         "throw",
         "write",
+        *(["items"] if sys.version_info < (3, 6) else []),
     ]
 )
 """What the syntax, the builtins, and the methods of builtin types look up: those of mappings in `**x`, `{**x}`, and
@@ -41,6 +45,8 @@ NAMES_CHECKED_BY_TYPES: dict[str, str] = {
     "SimplePath": "exists joinpath parent read_bytes read_text",
     "Traversable": "is_dir is_file iterdir joinpath name open read_bytes read_text",
     "Writer": "write",
+    "_CoroutineABC": "close send throw",
+    "_G_base": "close send throw",
     "_PathParser": "altsep normcase sep split splitext",
     "_Readable": "read",
 }
@@ -97,7 +103,7 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "dataclasses.asdict": "_field_type append get items name update values",
     "dataclasses.astuple": "_field_type append get name update values",
     "dataclasses.fields": "_field_type values",
-    "dataclasses.replace": "_field_type default init name values",
+    "dataclasses.replace": "_field_type default init name pop startswith values",
     "datetime": "",
     "decimal.Decimal": "",
     "enum": "",
@@ -109,7 +115,7 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "enum.pickle_by_enum_name": "_name_",
     "enum.pickle_by_global_name": "name",
     "functools": "",
-    "functools.partialmethod": "clear extend get items update",
+    "functools.partialmethod": "append args clear copy extend func get items keywords pop remove update",
     "functools.total_ordering": "*",
     "functools.update_wrapper": "clear get update",
     "functools.wraps": "clear get update",
@@ -117,6 +123,7 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "hashlib": "",
     "hashlib.file_digest": "getbuffer readable update",
     "hashlib.new": "get",
+    "hashlib.pbkdf2_hmac": "block_size copy digest digest_size get items to_bytes translate update",
     "heapq": "",
     "heapq.heappop": "pop",
     "heapq.heappop_max": "pop",
@@ -136,7 +143,38 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "os.fsencode": "",
     "os.fspath": "",
     "os.path": "",
-    "os.path.samestat": "st_ino",
+    "os.path.abspath": "add append endswith find lower lstrip pop replace rstrip split st_mode startswith upper",
+    "os.path.basename": "add append endswith find lower lstrip replace rfind rstrip split st_mode startswith upper",
+    "os.path.commonpath": "add append endswith find lower lstrip replace rstrip split st_mode startswith upper",
+    "os.path.dirname": "add append endswith find lower lstrip replace rfind rstrip split st_mode startswith upper",
+    "os.path.expanduser": "add append endswith find lower lstrip pw_dir replace rstrip split st_mode startswith upper",
+    "os.path.expandvars": "add append endswith find group index lastindex lower lstrip replace rstrip span split st_mode startswith upper",
+    "os.path.getatime": "st_atime",
+    "os.path.getctime": "st_ctime",
+    "os.path.getmtime": "st_mtime",
+    "os.path.getsize": "st_size",
+    "os.path.isabs": "add append endswith find lower lstrip replace rstrip split st_mode startswith",
+    "os.path.isdevdrive": "add append find lower replace rstrip split startswith upper",
+    "os.path.isdir": "st_mode",
+    "os.path.isfile": "st_mode",
+    "os.path.isjunction": "add append endswith find lower replace rstrip split st_reparse_tag startswith upper",
+    "os.path.islink": "add append endswith find lower lstrip replace rstrip split st_mode startswith upper",
+    "os.path.ismount": "add append casefold endswith extend find lower lstrip partition pop replace rfind rindex rstrip split st_dev st_ino st_mode startswith upper",
+    "os.path.isreserved": "add append find intersection lower partition replace rstrip split startswith upper",
+    "os.path.join": "add append endswith find lower lstrip replace rstrip split st_mode startswith upper",
+    "os.path.lexists": "add append endswith find lower lstrip replace rstrip split st_mode startswith upper",
+    "os.path.normcase": "lower replace",
+    "os.path.normpath": "add append endswith find lower lstrip pop replace rstrip split st_mode startswith upper",
+    "os.path.realpath": "add append endswith extend find lower lstrip partition pop replace rfind rindex rstrip split st_mode startswith upper",
+    "os.path.relpath": "add append endswith find lower lstrip pop replace rstrip split st_mode startswith upper",
+    "os.path.samefile": "st_dev st_ino",
+    "os.path.sameopenfile": "st_dev st_ino",
+    "os.path.samestat": "st_dev st_ino",
+    "os.path.split": "add append endswith find lower lstrip replace rfind rstrip split st_mode startswith upper",
+    "os.path.splitdrive": "find replace upper",
+    "os.path.splitext": "endswith rfind startswith",
+    "os.path.splitroot": "find replace upper",
+    "os.path.splitunc": "append closed endswith find get get_source lower lstrip mode read1 readable readlines replace seekable split st_mtime st_size startswith strip writable",
     "pathlib": "",
     "pprint": "",
     "pprint.PrettyPrinter": "append",
@@ -158,14 +196,14 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "re.error": "count",
     "reprlib.repr": "",
     "string": "",
-    "string.capwords": "join split",
+    "string.capwords": "capitalize join split",
     "struct": "",
     "sys.getrefcount": "",
     "sys.getsizeof": "",
     "textwrap": "",
     "textwrap.dedent": "isspace split",
     "textwrap.fill": "expandtabs translate",
-    "textwrap.indent": "isspace splitlines",
+    "textwrap.indent": "isspace splitlines strip",
     "textwrap.shorten": "split strip",
     "textwrap.wrap": "expandtabs translate",
     "time": "",
@@ -176,6 +214,7 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "types.new_class": "pop",
     "types.prepare_class": "pop",
     "typing": "",
+    "typing.GenericMeta": "update",
     "typing.OrderedDict": "items",
     "typing_extensions": "",
     "uuid": "",
@@ -186,6 +225,16 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "weakref.WeakKeyDictionary": "items",
     "weakref.WeakValueDictionary": "items",
 }
+if sys.version_info < (3, 6):
+    # Later versions look up much less, so these would only make the tool refuse more there.
+    NAMES_LOOKED_UP_BY_CALLS.update(
+        {
+            "functools.partial": "args copy func keywords update",
+            "functools.wraps": "clear copy get items update",
+            "glob": "replace rfind",
+            "os.path.splitunc": "append args closed copy endswith find func get get_source keywords lower lstrip mode read1 readable readlines replace seekable split st_mtime st_size startswith strip update writable",
+        }
+    )
 """For functions, classes, and whole modules, beside the names that the language looks up; the longest path counts."""
 
 BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES = frozenset(
@@ -194,11 +243,14 @@ BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES = frozenset(
 """They use what a test keeps in `self.order`, if at all, only as the language does."""
 
 NAMES_LOOKED_UP_BY_METHODS: dict[str, str] = {
+    "assertDictContainsSubset": "items",
     "assertEndsWith": "endswith",
     "assertNotEndsWith": "endswith",
     "assertNotRegex": "end pattern search start",
+    "assertNotRegexpMatches": "end pattern search start",
     "assertNotStartsWith": "startswith",
     "assertRegex": "search",
+    "assertRegexpMatches": "search",
     "assertSetEqual": "difference",
     "assertStartsWith": "startswith",
     "update": "items",

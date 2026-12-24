@@ -1,0 +1,9 @@
+{
+  "refuse": "if-has-else",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.1 Value comparisons"
+  ],
+  "notes": "The else runs after the first branch in the original, and would not in the chain."
+}

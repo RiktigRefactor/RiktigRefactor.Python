@@ -1,0 +1,13 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "call-not-analyzable",
+  "spec": [
+    "Python §2.4.3 f-strings"
+  ],
+  "minimumPythonVersion": "3.8"
+}

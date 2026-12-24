@@ -1,0 +1,12 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "no-symbol",
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ]
+}

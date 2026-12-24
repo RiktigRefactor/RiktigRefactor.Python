@@ -25,7 +25,10 @@ def test_the_lists_are_those_that_the_import_system_reads() -> None:
 
 
 def test_the_functions_of_site_that_only_read_exist() -> None:
-    assert all(
-        inspect.isfunction(getattr(site, name, None))
+    new_in_python_3_13 = {"gethistoryfile"}
+    missing = {
+        name
         for name in FUNCTIONS_OF_SITE_THAT_ONLY_READ
-    )
+        if not inspect.isfunction(getattr(site, name, None))
+    }
+    assert missing <= (new_in_python_3_13 if sys.version_info < (3, 13) else set())

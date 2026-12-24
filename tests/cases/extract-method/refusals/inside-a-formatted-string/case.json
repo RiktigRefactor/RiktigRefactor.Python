@@ -6,5 +6,6 @@
   "naiveShouldFail": true,
   "spec": [
     "Python §6.2.3 Literals"
-  ]
+  ],
+  "minimumPythonVersion": "3.8"
 }

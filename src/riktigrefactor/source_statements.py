@@ -1,14 +1,18 @@
 """Where statements are in source text, for refactorings that move or remove them."""
 
+from __future__ import annotations
+
 import ast
 import io
 import re
 import tokenize
 
+from riktigrefactor import newer_syntax
 from riktigrefactor.protocol import RefusalCodes, RefusalError
 from riktigrefactor.workspace import SourceFile
 
 _TRIVIA = re.compile(r"(?:\s|#[^\r\n]*)*")
+_NESTED_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 
 
 def is_trivia(text: str) -> bool:
@@ -139,3 +143,18 @@ def string_continuation_lines(text: str) -> set[int]:
             RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized."
         ) from None
     return lines
+
+
+def statements_in_the_same_scope(statements: list[ast.stmt]) -> list[ast.stmt]:
+    """The statements and those in their blocks, without the bodies of nested functions and classes."""
+    found = []
+    for statement in statements:
+        found.append(statement)
+        if isinstance(statement, _NESTED_SCOPE_NODES):
+            continue
+        for node in ast.iter_child_nodes(statement):
+            if isinstance(node, ast.stmt):
+                found.extend(statements_in_the_same_scope([node]))
+            elif isinstance(node, (ast.ExceptHandler, newer_syntax.match_case)):
+                found.extend(statements_in_the_same_scope(node.body))
+    return found

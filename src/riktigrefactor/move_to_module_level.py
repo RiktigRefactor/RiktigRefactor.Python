@@ -1,13 +1,16 @@
-"""Move to module level: moves a nested function that captures nothing out of its enclosing function.
+"""Move to Module Level: moves a nested function that captures nothing out of its enclosing function.
 
 See docs/move-to-module-level.md.
 """
+
+from __future__ import annotations
 
 import ast
 import builtins
 import io
 import re
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.module_import_effects import names_of_submodules
 from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
@@ -42,7 +45,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class MoveToModuleLevelCodes:
-    """The refusal codes of Move to module level (see refusal-codes.md)."""
+    """The refusal codes of Move to Module Level (see refusal-codes.md)."""
 
     NOT_A_NESTED_FUNCTION = "not-a-nested-function"
     FUNCTION_CAPTURES_VARIABLE = "function-captures-variable"
@@ -340,7 +343,7 @@ def _verify_moved_function(
         for node in new_workspace.file(path).tree.body
         if isinstance(node, _FUNCTION_NODES) and node.name == function.name
     ]
-    if len(moved) != 1 or ast.dump(moved[0]) != ast.dump(function):
+    if len(moved) != 1 or syntax_trees.dump(moved[0]) != syntax_trees.dump(function):
         raise _refuse(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED, "The moved function changed."
         )

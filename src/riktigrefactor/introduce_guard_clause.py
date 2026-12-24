@@ -1,7 +1,9 @@
-"""Introduce guard clause: un-nests an `if` by leaving early, with `return`, `continue`, or the jump a branch already ends with or that follows it.
+"""Introduce Guard Clause: un-nests an `if` by leaving early, with `return`, `continue`, or the jump a branch already ends with or that follows it.
 
 See docs/introduce-guard-clause.md.
 """
+
+from __future__ import annotations
 
 import ast
 import copy
@@ -9,6 +11,7 @@ import io
 import re
 import tokenize
 
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.protocol import (
     IntroduceGuardClauseRequest,
     RefusalCodes,
@@ -25,16 +28,18 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
     string_continuation_lines,
 )
+from riktigrefactor.truth_tests import negating_would_change_truth_tests
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class IntroduceGuardClauseCodes:
-    """The refusal codes of Introduce guard clause (see refusal-codes.md)."""
+    """The refusal codes of Introduce Guard Clause (see refusal-codes.md)."""
 
     NOT_AN_IF_STATEMENT = "not-an-if-statement"
     NOTHING_TO_LEAVE_EARLY = "no-early-exit-possible"
     LAYOUT_NOT_SUPPORTED = "if-layout-not-supported"
+    TRUTH_TEST_COUNT_CHANGES = "truth-test-count-changes"
 
 
 _JUMPS = (ast.Return, ast.Raise, ast.Continue, ast.Break)
@@ -75,8 +80,10 @@ def introduce_guard_clause(
         )
     start = file.line_start_offset(rewrite.first_line)
     end = rewrite.start_of_line(statement.end_lineno + 1)
-    if not file.text[start:end].endswith(("\n", "\r")):
-        new_text = new_text.removesuffix(rewrite.newline)
+    if not file.text[start:end].endswith(("\n", "\r")) and new_text.endswith(
+        rewrite.newline
+    ):
+        new_text = new_text[: -len(rewrite.newline)]
     edit = workspace.edit(file.path, start, end, new_text)
     new_workspace = verify_edits(workspace, (edit,), edited_regions_are_rewritten=True)
     _verify_syntax_tree(file, new_workspace.file(file.path), statement, replacements)
@@ -98,7 +105,7 @@ def _if_statement_at(file: SourceFile, offset: int) -> ast.If:
 
 
 def _guarded_without_else(
-    rewrite: "_IfRewrite", parents: dict[int, ast.AST]
+    rewrite: _IfRewrite, parents: dict[int, ast.AST]
 ) -> tuple[str, list[ast.stmt]]:
     statement = rewrite.statement
     parent = parents[id(statement)]
@@ -272,9 +279,19 @@ class _IfRewrite:
                 "The condition has a comment, which negating it could lose."
             )
         test = self.statement.test
-        if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        is_negated_already = isinstance(test, ast.UnaryOp) and isinstance(
+            test.op, ast.Not
+        )
+        negated = test.operand if is_negated_already else test
+        if negating_would_change_truth_tests(negated):
+            raise RefusalError(
+                IntroduceGuardClauseCodes.TRUTH_TEST_COUNT_CHANGES,
+                "Python before 3.7 may test an operand of the negated condition for truth a different number of times.",
+                self.file.location_of_node(test),
+            )
+        if is_negated_already:
             condition = self._source_of(test.operand)
-            if "\n" in condition or isinstance(test.operand, ast.NamedExpr):
+            if "\n" in condition or isinstance(test.operand, newer_syntax.NamedExpr):
                 condition = f"({condition})"
         else:
             condition = self._source_of(test)
@@ -382,7 +399,7 @@ def _verify_syntax_tree(
             return self.generic_visit(node)
 
     expected = Restructure().visit(copy.deepcopy(old.tree))
-    if ast.dump(expected) != ast.dump(new.tree):
+    if syntax_trees.dump(expected) != syntax_trees.dump(new.tree):
         raise RefusalError(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             "The restructured statements are not as intended.",

@@ -1,9 +1,11 @@
-"""Move static member: moves a `@staticmethod` or a literal class attribute from one closed class to another.
+"""Move Static Member: moves a `@staticmethod` or a literal class attribute from one closed class to another.
 
 See docs/move-static-member.md. Every use of the member must be `Source.name`, which becomes `Target.name`.
 The target class may be in another module of the workspace, or one that createTarget makes; then each file that uses the
 member imports the target class, which is an import change (see allowImportChanges).
 """
+
+from __future__ import annotations
 
 import argparse
 import ast
@@ -13,6 +15,7 @@ import unicodedata
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.class_namespaces import (
     lookup_in_a_class_that_may_not_be_plain,
     origin_of_expression,
@@ -95,6 +98,7 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
     statement_start,
 )
+from riktigrefactor.strict_zip import zip_strict
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -113,7 +117,7 @@ _KINDS_OF_NAME_THAT_STAY_VALID_IN_ANOTHER_MODULE = {
 
 
 class MoveStaticMemberCodes:
-    """The refusal codes of Move static member (see refusal-codes.md)."""
+    """The refusal codes of Move Static Member (see refusal-codes.md)."""
 
     NOT_A_STATIC_MEMBER = "not-a-static-member"
     TARGET_NOT_USABLE = "target-not-usable"
@@ -317,7 +321,8 @@ class _Move:
         self._check_member_can_move(member_symbol)
         target_class = self._target_class()
         self._check_classes_are_closed(target_class)
-        if isinstance(member := self.member, _FUNCTION_NODES):
+        member = self.member
+        if isinstance(member, _FUNCTION_NODES):
             check_staticmethod_is_the_builtin(
                 self.context, self.source, self.source_class, self.location
             )
@@ -465,7 +470,7 @@ class _Move:
             raise refuse(
                 MoveStaticMemberCodes.NOT_A_STATIC_MEMBER,
                 "is not decorated with only @staticmethod; a method with no decorator takes its receiver and is not "
-                "static, so use Make method static first",
+                "static, so use Make Method Static first",
             )
         arguments = member.args
         all_arguments = [
@@ -515,7 +520,7 @@ class _Move:
         if unsupported is not None:
             raise refuse(
                 MoveStaticMemberCodes.SYNTAX_NOT_SUPPORTED,
-                f"contains {type(unsupported).__name__}, which Move static member does not support",
+                f"contains {type(unsupported).__name__}, which Move Static Member does not support",
             )
 
     def _check_module_means_the_same_to(self, method: ast.AST) -> None:
@@ -832,11 +837,11 @@ class _Move:
             for node in ast.walk(self.member.value)
         )
         is_rebound = any(
-            isinstance(
-                attribute := self.context.parents.of(file, receiver), ast.Attribute
-            )
+            isinstance(attribute, ast.Attribute)
             and not isinstance(attribute.ctx, ast.Load)
-            for file, receiver in references
+            for attribute in (
+                self.context.parents.of(file, receiver) for file, receiver in references
+            )
         )
         if is_mutable or is_rebound:
             raise self.refuse(
@@ -890,7 +895,7 @@ class _Move:
                 )
                 raise self.refuse(
                     MoveStaticMemberCodes.SYNTAX_NOT_SUPPORTED,
-                    f"{class_node.name} has {what}, which Move static member does not support.",
+                    f"{class_node.name} has {what}, which Move Static Member does not support.",
                     file.location_of_node(unsupported),
                 )
 
@@ -909,7 +914,10 @@ class _Move:
                     )
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
-                if isinstance(node, ast.MatchClass) and self.name in node.kwd_attrs:
+                if (
+                    isinstance(node, newer_syntax.MatchClass)
+                    and self.name in node.kwd_attrs
+                ):
                     raise self.refuse(
                         MoveStaticMemberCodes.MEMBER_NAME_TAKEN,
                         f"A class pattern matches an attribute named {self.name}.",
@@ -1076,7 +1084,7 @@ class _Move:
                 raise self.refuse(
                     RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
                     f"This import may reach {class_name} of {file.path} by a shorter module name, as when a directory "
-                    "above it is an import root, which Move static member cannot follow.",
+                    "above it is an import root, which Move Static Member cannot follow.",
                     other.location_of_node(statement),
                 )
 
@@ -1160,7 +1168,7 @@ class _Move:
             self._check_no_star_import_of(file, self.target_class_name)
             self._check_module_name_of_target_works(file)
             self._check_import_does_not_bind_over_a_package_global(file, first_use)
-            statement = ast.parse(
+            statement = syntax_trees.parse(
                 f"from {self.target_module_name} import {self.target_class_name}"
             ).body[0]
             existing = self._import_of_target_module_before(file, first_use)
@@ -1506,7 +1514,9 @@ class _Move:
         moved = source_map[id(self.member)]
         source_map[id(self.source_class)].body.remove(moved)
         if target_class is None:
-            expected_new = ast.parse(f"class {self.target_class_name}:\n    pass\n")
+            expected_new = syntax_trees.parse(
+                f"class {self.target_class_name}:\n    pass\n"
+            )
             expected_new.body[0].body = [moved]
             copies[self.target.path] = (expected_new, {})
         else:
@@ -1521,16 +1531,13 @@ class _Move:
         new_node_of: dict[int, ast.AST] = {}
         for path, (tree, _) in copies.items():
             new_tree = new_workspace.file(path).tree
-            if ast.dump(tree) != ast.dump(new_tree):
+            if syntax_trees.dump(tree) != syntax_trees.dump(new_tree):
                 raise self.refuse(
                     RefusalCodes.INTERNAL_VERIFICATION_FAILED,
                     f"{path} is not the expected program.",
                 )
             new_node_of.update(
-                {
-                    id(a): b
-                    for a, b in zip(ast.walk(tree), ast.walk(new_tree), strict=True)
-                }
+                {id(a): b for a, b in zip_strict(ast.walk(tree), ast.walk(new_tree))}
             )
 
         def new_node(file: SourceFile, node: ast.AST) -> ast.AST:

@@ -1,5 +1,7 @@
 """The `riktig-py` command line (see docs/command-line.md)."""
 
+from __future__ import annotations
+
 import argparse
 import json
 import os
@@ -7,7 +9,6 @@ import sys
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from importlib import resources
 from pathlib import Path
 
 from riktigrefactor import doctor, git_commit, markers, newer_version, report_issue
@@ -57,7 +58,8 @@ def build_argument_parser() -> argparse.ArgumentParser:
         description="Seriously safe refactorings for Python.",
         epilog="AI agents: run `riktig-py skill` before using this tool.",
     )
-    commands = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(dest="command")
+    commands.required = True
 
     def add_experimental_argument(command: argparse.ArgumentParser) -> None:
         command.add_argument(
@@ -219,14 +221,16 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     else:
         explicit = parse_position(arguments.at) if arguments.at else None
         selection_start = selection_end = explicit
-    if selection_start is not None and selection_end is not None:
+    has_selection = selection_start is not None and selection_end is not None
+    marked = [] if has_selection else _marked_selections(original, arguments.file)
+    if has_selection:
         if not arguments.file:
             raise UsageError("--file is required with --at or --range.")
         file = original.file(arguments.file).path
         location = Location(
             file, selection_start, selection_end, arguments.selection_pattern
         )
-    elif marked := _marked_selections(original, arguments.file):
+    elif marked:
         if len(marked) != 1:
             raise UsageError(_NO_SINGLE_LOCATION)
         [(file, stripped, selection)] = marked
@@ -414,18 +418,10 @@ def _main(arguments: argparse.Namespace) -> int:
         sys.stdout.write(doctor.render(report, arguments.json))
         return doctor.exit_code_for(report)
     if arguments.command == "skill":
-        sys.stdout.write(
-            resources.files("riktigrefactor")
-            .joinpath("SKILL.md")
-            .read_text(encoding="utf-8")
-        )
+        sys.stdout.write(_packaged_skill())
         return EXIT_SUCCESS
     if arguments.command == "install":
-        skill = (
-            resources.files("riktigrefactor")
-            .joinpath("SKILL.md")
-            .read_text(encoding="utf-8")
-        )
+        skill = _packaged_skill()
         sys.stdout.write(install_instructions_from(skill))
         return EXIT_SUCCESS
     try:
@@ -507,6 +503,10 @@ def _report_refusal(result: Refused, as_json: bool) -> None:
         print(json.dumps(to_json(result), indent=2, ensure_ascii=False))
     else:
         print(_describe_refusal(result), file=sys.stderr)
+
+
+def _packaged_skill() -> str:
+    return Path(__file__).with_name("SKILL.md").read_text(encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -1,12 +1,16 @@
-"""Replace parameter with value: when every call passes the same literal, assigns it in the body and drops the parameter.
+"""Replace Parameter with Value: when every call passes the same literal, assigns it in the body and drops the parameter.
 
 See docs/replace-parameter-with-value.md.
 """
 
+from __future__ import annotations
+
 import ast
 import copy
 import re
+from typing import Tuple
 
+from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.protocol import (
     RefusalCodes,
@@ -33,7 +37,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ReplaceParameterWithValueCodes:
-    """The refusal codes of Replace parameter with value (see refusal-codes.md)."""
+    """The refusal codes of Replace Parameter with Value (see refusal-codes.md)."""
 
     NOT_A_PARAMETER = "not-a-parameter"
     PARAMETER_NOT_REMOVABLE = "parameter-not-removable"
@@ -50,7 +54,7 @@ _ONLY_WHITESPACE = re.compile(r"[ \t\r\n]*")
 _ONLY_A_COMMA_AND_THE_CLOSING_PARENTHESIS = re.compile(r"[ \t\r\n]*,?[ \t\r\n]*\)")
 _NUMBER_TYPES = (int, float, complex)
 
-Span = tuple[int, int]
+Span = Tuple[int, int]
 
 
 @returning_refusals
@@ -263,7 +267,7 @@ def _the_one_literal(
                 "This argument is not a literal such as a string, number, True, False, or None.",
                 file.location_of_node(value),
             )
-        if ast.dump(value) != ast.dump(first_value):
+        if syntax_trees.dump(value) != syntax_trees.dump(first_value):
             raise RefusalError(
                 _Codes.ARGUMENT_VALUES_DIFFER,
                 "This argument is not the same literal that the other calls pass.",
@@ -453,7 +457,7 @@ def _verify_syntax_trees(
         del new_arguments.kwonlyargs[index]
         del new_arguments.kw_defaults[index]
     position = 1 if _docstring_of(function) is not None else 0
-    new_function.body.insert(position, ast.parse(assignment_text).body[0])
+    new_function.body.insert(position, syntax_trees.parse(assignment_text).body[0])
     for call_file, call, argument in arguments:
         new_call = copies[call_file.path][id(call)]
         new_argument = copies[call_file.path][id(argument)]
@@ -462,7 +466,7 @@ def _verify_syntax_trees(
         else:
             new_call.args.remove(new_argument)
     for path, tree in expected.items():
-        if ast.dump(tree) != ast.dump(new_workspace.file(path).tree):
+        if syntax_trees.dump(tree) != syntax_trees.dump(new_workspace.file(path).tree):
             raise RefusalError(
                 RefusalCodes.INTERNAL_VERIFICATION_FAILED,
                 f"{path} changed in a way other than removing the parameter and its arguments.",

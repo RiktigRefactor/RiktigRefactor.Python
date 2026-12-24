@@ -3,6 +3,7 @@
 Install it with `npm install -g riktig-py`; see [Install](../README.md#install) for how it finds a Python.
 To run it from a clone instead, run `./build-and-test` once, then use `.venv/bin/riktig-py` (`.venv/Scripts/riktig-py` on Windows) or `python -P -m riktigrefactor` in place of `riktig-py`.
 Without `-P`, Python looks for modules in the current directory first, so a file of the workspace named like a module of the standard library, such as `types.py`, would run in place of that module.
+`-P` needs Python 3.11 or later; with an earlier one, use the `riktig-py` of the clone.
 
 There is a command for each refactoring, plus `batch`, `skill`, `install`, `report-issue`, and `doctor`; `riktig-py --help` lists them, and each refactoring's page shows an example.
 
@@ -25,7 +26,7 @@ The markers are removed from the file when the changes are previewed or applied.
 - By default the command previews the changes as a unified diff.
 - `--apply` writes the changes to disk.
 - `--json` prints the result using the shared protocol, without the diff.
-- `--commit-message` also prints the generated commit message, in [Arlo's Commit Notation](https://github.com/RefactoringCombos/ArlosCommitNotation) with the prefix `. r`, a `Refactor:` trailer, and a `Refactor-Tool:` trailer (see the specification's [commits](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/commits.md)).
+- `--commit-message` also prints the generated commit message, in [Arlo's Commit Notation](https://github.com/RefactoringCombos/ArlosCommitNotation) with the prefix `. r` (or `! r` when the change relies on an `--allow-...` option, which the message then names), a `Refactor:` trailer, and a `Refactor-Tool:` trailer (see the specification's [commits](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/commit-message-generation.md)).
   With `--json`, the result has it as `commit`: `subject`, `body`, and `trailer`.
   Names in the subject are qualified by the classes and functions that hold them, such as `Order.total.count`, not by the module.
   The prefix cannot be turned off yet, and batch results have no message yet.
@@ -42,15 +43,15 @@ Each refusal has a code, listed in [refusal codes](../refusal-codes.md); see als
 
 ## Experimental refactorings
 
-Every refactoring is experimental except Rename, Extract Non-capturing Lambda / IIFE, Move static member, and Extract Method; `riktig-py --help` marks the others `[experimental]`.
-An experimental refactoring does not yet meet the specification's [Experimental refactorings](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/principles.md#experimental-refactorings), so it might change behavior in cases that nobody has found yet.
+Every refactoring is experimental except Rename, Extract Non-capturing Lambda / IIFE, Move Static Member, and Extract Method; `riktig-py --help` marks the others `[experimental]`.
+An experimental refactoring does not yet meet the specification's [Experimental refactorings](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#experimental-refactorings), so it might change behavior in cases that nobody has found yet.
 
 `--experimental` runs it; without the option, the command refuses with the code `experimental-refactoring`.
 `batch` takes the option too, for all its actions; without it, only the experimental actions are refused.
 
 ## Checking the location
 
-`--selection-pattern` takes a regular expression for the code you mean to change, and the command refuses if the location holds something else, as the specification's [Checking the location](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/protocol.md#checking-the-location) describes.
+`--selection-pattern` takes a regular expression for the code you mean to change, and the command refuses if the location holds something else, as the specification's [Checking the location](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/request-and-result-protocol.md#checking-the-location) describes.
 In a protocol request it is `selectionPattern`, inside `location`.
 
 ```shell
@@ -103,12 +104,12 @@ When riktig-py crashes, it ends its error output with how to run this command.
 It reports the tool, operating system, and Python; whether npm has a newer version (it waits for the registry, and reports an error instead of staying silent; it is skipped when `CI`, `NO_UPDATE_NOTIFIER`, or `RIKTIG_NO_UPDATE_CHECK` is set, or for a build from source); whether the workspace loads, and with which Python, or the refusal code a refactoring would get; each refactoring, with `[experimental]` marked; whether `git` is on the path and the workspace is in a repository, which `--commit` needs; and, under Claude Code (`CLAUDECODE=1`), whether `.claude/skills/riktig-py/SKILL.md` is in the current directory or a parent up to the git root, or in `CLAUDE_CONFIG_DIR` or `~/.claude`.
 Without `--workspace` it skips the workspace and git checks.
 It exits with 1 when the workspace does not load, and with 0 otherwise.
-See the specification's [Doctor](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/interfaces.md#doctor).
+See the specification's [Doctor](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/library-cli-mcp-and-editor-interfaces.md#doctor).
 
 ## Batch
 
-`batch` runs several refactorings together, following the specification's [batch mode](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/protocol.md#batch-mode).
-The file holds JSON Lines: one [protocol](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/protocol.md) request per line, such as:
+`batch` runs several refactorings together, following the specification's [batch mode](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/request-and-result-protocol.md#batch-mode).
+The file holds JSON Lines: one [protocol](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/request-and-result-protocol.md) request per line, such as:
 
 ```json
 {"refactoring": "rename", "location": {"file": "src/order.py", "start": {"line": 12, "column": 5}, "end": {"line": 12, "column": 5}}, "options": {"newName": "count"}}

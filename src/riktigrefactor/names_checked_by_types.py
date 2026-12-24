@@ -4,10 +4,13 @@
 runtime-checkable protocol, answer by the names of the members. A mapping pattern calls `get`.
 """
 
+from __future__ import annotations
+
 import ast
 import re
 from typing import TYPE_CHECKING
 
+from riktigrefactor import newer_syntax
 from riktigrefactor.names_looked_up import (
     NAMES_A_MAPPING_PATTERN_LOOKS_UP,
     NAMES_CHECKED_BY_TYPES,
@@ -19,7 +22,7 @@ if TYPE_CHECKING:
 
 
 def type_or_pattern_looking_for(
-    context: "AnalyzedWorkspace", names: set[str]
+    context: AnalyzedWorkspace, names: set[str]
 ) -> tuple[str, Location] | None:
     """What in the workspace may look for one of the names on an object, as "isinstance with AsyncGenerator", and where."""
     types = {
@@ -32,7 +35,7 @@ def type_or_pattern_looking_for(
         mapping_names = set()
     for file in context.workspace.files.values() if types or mapping_names else ():
         for node in ast.walk(file.tree):
-            if mapping_names and isinstance(node, ast.MatchMapping):
+            if mapping_names and isinstance(node, newer_syntax.MatchMapping):
                 return "a mapping pattern", file.location_of_node(node)
             for name in _names_spelled_by(node) & types:
                 return (
@@ -47,7 +50,7 @@ def type_or_pattern_looking_for(
     )
 
 
-def _may_register_a_class(context: "AnalyzedWorkspace") -> bool:
+def _may_register_a_class(context: AnalyzedWorkspace) -> bool:
     """A class without a base class is a mapping only when it is registered as one."""
     files = context.workspace.files.values()
     return any(
@@ -75,7 +78,7 @@ def _names_spelled_by(node: ast.AST) -> set[str]:
 
 
 def runtime_protocol_declaring(
-    context: "AnalyzedWorkspace", names: set[str]
+    context: AnalyzedWorkspace, names: set[str]
 ) -> Location | None:
     """A class that may be a runtime-checkable Protocol and declares one of the names, such as `label: str`."""
     files = context.workspace.files.values()

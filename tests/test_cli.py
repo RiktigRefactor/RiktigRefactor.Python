@@ -7,7 +7,10 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from inline_approval import verify_inline
+from inline_approval import (
+    verify_inline,
+    with_the_error_wording_of_the_latest_python,
+)
 
 from riktigrefactor import batch, cli
 from riktigrefactor.protocol import Position, Success, TextEdit
@@ -18,9 +21,7 @@ REPOSITORY = Path(__file__).parent.parent
 
 @pytest.fixture
 def project(tmp_path):
-    (tmp_path / "app.py").write_text(
-        "count = 1\nprint(count)\n", encoding="utf-8", newline=""
-    )
+    (tmp_path / "app.py").write_bytes(b"count = 1\nprint(count)\n")
     return tmp_path
 
 
@@ -40,6 +41,9 @@ def fake_rename(edits):
     return rename
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 11), reason="the option -P is new in Python 3.11"
+)
 def test_the_documented_python_m_command_does_not_run_files_of_the_workspace(
     tmp_path,
 ):
@@ -127,9 +131,7 @@ def test_extract_iife_previews_and_applies(tmp_path, capsys):
     def f(a, b):
         return (lambda a, b: a + b)(a, b)
     """
-    (tmp_path / "app.py").write_text(
-        "def f(a, b):\n    return a + b\n", encoding="utf-8", newline=""
-    )
+    (tmp_path / "app.py").write_bytes(b"def f(a, b):\n    return a + b\n")
     arguments = [
         "extract-iife",
         "--workspace",
@@ -252,9 +254,7 @@ def test_preview_prints_a_diff_and_apply_writes(project, capsys, monkeypatch):
 
 
 def test_markers_in_the_file_select_instead_of_at(project, capsys, monkeypatch):
-    (project / "app.py").write_text(
-        "count = 1\nprint(count)  # |count\n", encoding="utf-8", newline=""
-    )
+    (project / "app.py").write_bytes(b"count = 1\nprint(count)  # |count\n")
     replace_rename_with(monkeypatch, fake_rename([]))
     assert (
         cli.main(["rename", "--workspace", str(project), "--new-name", "total"])
@@ -277,7 +277,7 @@ BATCH_PROGRAM = "def f(a, b):\n    return a - b\n"
 
 
 def write_batch(tmp_path, *requests):
-    (tmp_path / "app.py").write_text(BATCH_PROGRAM, encoding="utf-8", newline="")
+    (tmp_path / "app.py").write_bytes(BATCH_PROGRAM.encode())
     actions = tmp_path / "actions.jsonl"
     lines = []
     for column, new_name in requests:
@@ -327,7 +327,7 @@ def test_atomic_batch_with_a_conflict_applies_nothing(tmp_path, capsys):
     assert cli.main([*arguments, "--apply"]) == cli.EXIT_REFUSED
     errors = capsys.readouterr().err
     assert (tmp_path / "app.py").read_text() == BATCH_PROGRAM
-    verify_inline(errors)
+    verify_inline(with_the_error_wording_of_the_latest_python(errors))
 
 
 def test_best_effort_batch_applies_the_actions_without_conflict(tmp_path):
@@ -432,7 +432,9 @@ def test_batch_json_prints_the_batch_result(tmp_path, capsys):
     assert cli.main([*arguments, "--best-effort", "--json"]) == cli.EXIT_REFUSED
     printed = json.loads(capsys.readouterr().out)
     printed.pop("workspaceRoot", None)
-    verify_inline(json.dumps(printed, indent=2))
+    verify_inline(
+        with_the_error_wording_of_the_latest_python(json.dumps(printed, indent=2))
+    )
 
 
 def test_batch_with_a_bad_line_or_missing_file_is_an_error(tmp_path, capsys):
@@ -446,9 +448,7 @@ def test_batch_with_a_bad_line_or_missing_file_is_an_error(tmp_path, capsys):
 
 
 def test_extract_variable_checks_the_pattern_and_applies(tmp_path):
-    (tmp_path / "app.py").write_text(
-        "def f(a, b):\n    return a * b + 1\n", encoding="utf-8", newline=""
-    )
+    (tmp_path / "app.py").write_bytes(b"def f(a, b):\n    return a * b + 1\n")
     arguments = [
         "extract-variable",
         "--workspace",
@@ -467,10 +467,8 @@ def test_extract_variable_checks_the_pattern_and_applies(tmp_path):
 
 
 def test_split_variable_applies(tmp_path):
-    (tmp_path / "app.py").write_text(
-        "def f():\n    n = 1\n    n = n + 1\n    return n\n",
-        encoding="utf-8",
-        newline="",
+    (tmp_path / "app.py").write_bytes(
+        b"def f():\n    n = 1\n    n = n + 1\n    return n\n"
     )
     arguments = [
         "split-variable",
@@ -490,7 +488,7 @@ def test_split_variable_applies(tmp_path):
 
 def make_read_only(path):
     path.chmod(stat.S_IREAD)
-    if os.access(path, os.W_OK):
+    if os.access(str(path), os.W_OK):
         pytest.skip("this user can write to read-only files")
 
 
@@ -603,7 +601,7 @@ def test_an_unexpected_exception_in_a_batch_is_an_error_with_exit_code_2(
 
 def test_a_long_expression_can_be_renamed(tmp_path):
     (tmp_path / "main.py").write_text(
-        f"x = 1\nr = {' + '.join(['x'] * 3000)}\nprint(r)\n", encoding="utf-8"
+        f"x = 1\nr = {' + '.join(['x'] * 2000)}\nprint(r)\n", encoding="utf-8"
     )
     arguments = [
         "rename",

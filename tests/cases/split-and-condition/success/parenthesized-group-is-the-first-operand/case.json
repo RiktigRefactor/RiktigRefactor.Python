@@ -1,0 +1,9 @@
+{
+  "minimumPythonVersion": "3.7",
+  "naiveShouldFail": true,
+  "notes": "The operands are `(a and b)` and `c`; the first keeps its parentheses.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a76.11 Boolean operations"
+  ]
+}

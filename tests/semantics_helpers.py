@@ -1,5 +1,7 @@
 """Helpers for tests of the binding model."""
 
+from __future__ import annotations
+
 import textwrap
 
 from riktigrefactor.semantics import (

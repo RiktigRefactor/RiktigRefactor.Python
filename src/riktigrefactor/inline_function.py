@@ -4,6 +4,8 @@ The arguments are assigned to the parameters, which become locals of the caller,
 the call's statement was, and the returned expression takes the call's place. See docs/inline-function.md.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import copy
@@ -14,6 +16,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.protocol import (
     InlineFunctionRequest,
@@ -1412,7 +1415,7 @@ def _is_comment_line(file: SourceFile, line: int) -> bool:
 def _assignment_value_text(file: SourceFile, value: ast.expr) -> str:
     text = file.text[file.start_offset(value) : file.end_offset(value)]
     needs_parentheses = isinstance(
-        value, (ast.NamedExpr, ast.Yield, ast.YieldFrom, ast.GeneratorExp)
+        value, (newer_syntax.NamedExpr, ast.Yield, ast.YieldFrom, ast.GeneratorExp)
     ) or _spans_lines(text)
     if needs_parentheses and not is_fully_parenthesized(text):
         return f"({text})"
@@ -1440,7 +1443,11 @@ def _replacement_text(
         is_tuple_in_if = isinstance(returned, ast.Tuple) and isinstance(
             statement, ast.If
         )
-        if isinstance(returned, ast.NamedExpr) or is_tuple_in_if or _spans_lines(text):
+        if (
+            isinstance(returned, newer_syntax.NamedExpr)
+            or is_tuple_in_if
+            or _spans_lines(text)
+        ):
             return f"({text})"
         return text
     is_atom = isinstance(
@@ -1756,10 +1763,14 @@ def _statements_ending_with(
 def _head_dump(statement: ast.stmt) -> str:
     """The parts of a statement that inlining writes; the bodies of if and for statements are checked elsewhere."""
     if isinstance(statement, ast.If):
-        return "If " + ast.dump(statement.test)
+        return "If " + syntax_trees.dump(statement.test)
     if isinstance(statement, ast.For):
-        return "For " + ast.dump(statement.target) + ast.dump(statement.iter)
-    return ast.dump(statement)
+        return (
+            "For "
+            + syntax_trees.dump(statement.target)
+            + syntax_trees.dump(statement.iter)
+        )
+    return syntax_trees.dump(statement)
 
 
 def _add_inline_function_options(command: argparse.ArgumentParser) -> None:

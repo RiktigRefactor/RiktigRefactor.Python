@@ -5,15 +5,22 @@ fails (or does not compile). Each function returns the new text of every file it
 relative to the workspace root, or raises `NotImplementedError` until its agent fills it in.
 """
 
+from __future__ import annotations
+
 import ast
 import io
 import re
 import tokenize
 
+from unparsing import source_segment, unparse
+
+from riktigrefactor import syntax_trees
 from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.extract_method import extract_method
 from riktigrefactor.protocol import (
+    ChainExclusiveIfsRequest,
+    ConsolidateDuplicateConditionalFragmentsRequest,
     ConvertToInstanceMethodRequest,
     ExtractConstantRequest,
     ExtractGeneratorRequest,
@@ -24,7 +31,9 @@ from riktigrefactor.protocol import (
     InlineFunctionRequest,
     InlineVariableRequest,
     IntroduceGuardClauseRequest,
+    JoinNestedIfsRequest,
     MakeMethodStaticRequest,
+    MoveStatementIntoBranchesRequest,
     MoveStaticMemberRequest,
     MoveToModuleLevelRequest,
     MoveToModuleRequest,
@@ -33,10 +42,12 @@ from riktigrefactor.protocol import (
     RemoveDeadAssignmentRequest,
     RemoveUnusedImportRequest,
     RenameRequest,
+    ReorderParametersRequest,
     ReplaceDuplicateFunctionRequest,
     ReplaceParameterWithValueRequest,
     ReturnFromEachBranchRequest,
     SimplifyConstantConditionRequest,
+    SplitAndConditionRequest,
     SplitVariableRequest,
     Success,
     TextEdit,
@@ -86,13 +97,29 @@ def _one_based(token_start: tuple[int, int]) -> tuple[int, int]:
     return token_start[0], token_start[1] + 1
 
 
+def _naive_call_statement(selection, enclosing: ast.AST, call: str) -> str:
+    """Returns the call when the selection holds a `return` and ends the body of its function, in any kind of function."""
+    ends_the_function = (
+        isinstance(enclosing, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and bool(selection.statements)
+        and selection.statements[-1] is enclosing.body[-1]
+    )
+    has_return = any(
+        isinstance(node, ast.Return)
+        for statement in selection.statements
+        for node in ast.walk(statement)
+    )
+    return f"return {call}" if ends_the_function and has_return else call
+
+
 def naive_extract_iife(
     workspace: Workspace, request: ExtractIifeRequest
 ) -> dict[str, str]:
     """Wraps the selection in a lambda or def that is passed every local it reads, returns nothing, and checks nothing.
 
     An expression becomes `(lambda a, b: <expr>)(a, b)` and statements become `def _extracted1(a, b): ...` followed by
-    `_extracted1(a, b)`: reads are passed, but writes are lost, and no precondition is checked.
+    `_extracted1(a, b)`, or by `return _extracted1(a, b)` when they hold a `return` at the end of the function: reads
+    are passed, but writes are lost, and no precondition is checked.
     """
     selection = locate_selection(request, workspace)
     text = selection.file.text
@@ -134,7 +161,8 @@ def naive_extract_iife(
     body = first + "".join(
         "\n" + ("    " + line if line.strip() else line) for line in rest
     )
-    replacement = f"def _extracted1({arguments}):\n{prefix}    {body}\n{prefix}_extracted1({arguments})"
+    call = _naive_call_statement(selection, enclosing, f"_extracted1({arguments})")
+    replacement = f"def _extracted1({arguments}):\n{prefix}    {body}\n{prefix}{call}"
     return {path: text[: selection.start] + replacement + text[selection.end :]}
 
 
@@ -185,11 +213,13 @@ def naive_extract_method(
     else:
         prefix = text[text.rfind("\n", 0, selection.start) + 1 : selection.start]
         body = "\n".join(
-            "    " + line.removeprefix(prefix)
+            "    " + (line[len(prefix) :] if line.startswith(prefix) else line)
             for line in (prefix + selected).split("\n")
         )
     definition = f"\n\ndef {request.new_name}({arguments}):\n{body}\n"
-    call = f"{request.new_name}({arguments})"
+    call = _naive_call_statement(
+        selection, enclosing, f"{request.new_name}({arguments})"
+    )
     return {
         file.path: text[: selection.start]
         + call
@@ -277,7 +307,7 @@ def naive_inline_variable(
         if isinstance(node, ast.Assign) and node.lineno == request.position.line
     )
     name = assignment.targets[0].id
-    value = ast.get_source_segment(file.text, assignment.value)
+    value = source_segment(file.text, assignment.value)
     lines = file.text.splitlines(keepends=True)
     loads = [
         n
@@ -408,8 +438,9 @@ def naive_replace_parameter_with_value(
             else:
                 continue
             if value is None:
-                value = ast.get_source_segment(
-                    other_file.text, getattr(argument, "value", argument)
+                value = source_segment(
+                    other_file.text,
+                    argument.value if isinstance(argument, ast.keyword) else argument,
                 )
             edits[path].append(
                 _naive_deletion(other_file.text, [*call.args, *call.keywords], argument)
@@ -428,6 +459,59 @@ def naive_replace_parameter_with_value(
                 text = text[:start] + replacement + text[end:]
             changed[path] = text
     return changed
+
+
+def naive_reorder_parameters(
+    workspace: Workspace, request: ReorderParametersRequest
+) -> dict[str, str]:
+    """Sorts the parameters of every function with the name at the cursor, and the positional arguments of every call
+    by that name, into the new order, checking nothing."""
+    file = workspace.file(request.file)
+    cursor = file.offset_of_position(request.position)
+    name = re.match(r"\w+", file.text[cursor:]).group()
+    functions = [
+        node
+        for other in workspace.files.values()
+        for node in ast.walk(other.tree)
+        if getattr(node, "name", None) == name and hasattr(node, "args")
+    ]
+    arguments = functions[0].args
+    old_order = [p.arg for p in [*arguments.posonlyargs, *arguments.args]]
+    place = {name: index for index, name in enumerate(request.parameters)}.get
+
+    class Rewrite(ast.NodeTransformer):
+        def visit_FunctionDef(self, node):
+            self.generic_visit(node)
+            if node.name == name:
+                parameters = node.args
+                positional = [*parameters.posonlyargs, *parameters.args]
+                without_default = len(positional) - len(parameters.defaults)
+                defaults = dict(zip(positional[without_default:], parameters.defaults))
+                for group in (parameters.posonlyargs, parameters.args):
+                    group.sort(key=lambda p: place(p.arg, -1))
+                parameters.defaults = [
+                    defaults[p]
+                    for p in [*parameters.posonlyargs, *parameters.args]
+                    if p in defaults
+                ]
+            return node
+
+        visit_AsyncFunctionDef = visit_FunctionDef
+
+        def visit_Call(self, node):
+            self.generic_visit(node)
+            if name in (getattr(node.func, "id", None), getattr(node.func, "attr", 0)):
+                count = len(old_order)
+                passed = sorted(
+                    zip(old_order, node.args), key=lambda pair: place(pair[0], -1)
+                )
+                node.args = [argument for _, argument in passed] + node.args[count:]
+            return node
+
+    return {
+        path: unparse(Rewrite().visit(syntax_trees.parse(other.text)))
+        for path, other in workspace.files.items()
+    }
 
 
 def _naive_offset(text: str, line: int, column: int) -> int:
@@ -472,9 +556,7 @@ def naive_unroll_loop(
         if isinstance(node, ast.For) and node.lineno == request.position.line
     )
     values = list(
-        eval(
-            ast.get_source_segment(file.text, loop.iter), {"__builtins__": __builtins__}
-        )
+        eval(source_segment(file.text, loop.iter), {"__builtins__": __builtins__})
     )
     lines = file.text.splitlines(keepends=True)
     body_lines = lines[loop.body[0].lineno - 1 : loop.body[-1].end_lineno]
@@ -519,9 +601,9 @@ def naive_convert_to_instance_method(
         and node.args
     ]
     for call in sorted(calls, key=lambda c: (c.lineno, c.col_offset), reverse=True):
-        first = ast.get_source_segment(file.text, call.args[0])
+        first = source_segment(file.text, call.args[0])
         rest = ", ".join(
-            ast.get_source_segment(file.text, argument)
+            source_segment(file.text, argument)
             for argument in [*call.args[1:], *call.keywords]
         )
         line = lines[call.lineno - 1]
@@ -586,7 +668,7 @@ def naive_make_method_static(
             and isinstance(node.func, ast.Attribute)
             and node.func.attr == name
         ):
-            receiver_text = ast.get_source_segment(file.text, node.func.value)
+            receiver_text = source_segment(file.text, node.func.value)
             arguments = [*node.args, *node.keywords]
             if arguments:
                 first = min(file.start_offset(argument) for argument in arguments)
@@ -733,18 +815,18 @@ def naive_inline_function(
     indentation = call_line[: len(call_line) - len(call_line.lstrip())]
     parameters = [a.arg for a in function.args.args]
     inserted = [
-        f"{indentation}{parameter} = {ast.get_source_segment(file.text, argument)}\n"
+        f"{indentation}{parameter} = {source_segment(file.text, argument)}\n"
         for parameter, argument in zip(parameters, call.args)
     ]
     inserted += [
-        f"{indentation}{keyword.arg} = {ast.get_source_segment(file.text, keyword.value)}\n"
+        f"{indentation}{keyword.arg} = {source_segment(file.text, keyword.value)}\n"
         for keyword in call.keywords
     ]
     *statements, returned = function.body
     for statement in statements:
         for line in function_lines[statement.lineno - 1 : statement.end_lineno]:
             inserted.append(indentation + line[function.body[0].col_offset :])
-    returned_text = ast.get_source_segment(function_file.text, returned.value)
+    returned_text = source_segment(function_file.text, returned.value)
     lines[call.lineno - 1] = (
         call_line[: call.col_offset] + returned_text + call_line[call.end_col_offset :]
     )
@@ -767,7 +849,7 @@ def naive_simplify_constant_condition(
         if isinstance(node, ast.If) and node.lineno == request.position.line
     )
     condition = eval(
-        ast.get_source_segment(file.text, statement.test),
+        source_segment(file.text, statement.test),
         {"__builtins__": __builtins__},
     )
     branch = statement.body if condition else statement.orelse
@@ -842,7 +924,7 @@ def naive_introduce_guard_clause(
         for node in ast.walk(file.tree)
         if isinstance(node, ast.If) and node.lineno == request.position.line
     )
-    condition = ast.get_source_segment(file.text, statement.test)
+    condition = source_segment(file.text, statement.test)
     indentation = " " * statement.col_offset
     body = [
         line.replace("    ", "", 1)
@@ -920,7 +1002,7 @@ def naive_extract_object_from_arguments(
 ) -> dict[str, str]:
     """Groups the arguments at the position of the first grouped parameter in every call, in parameter order."""
     file = workspace.file(request.file)
-    tree = ast.parse(file.text)
+    tree = syntax_trees.parse(file.text)
     function = next(
         n
         for n in tree.body
@@ -934,11 +1016,12 @@ def naive_extract_object_from_arguments(
         def visit_Call(self, node):
             self.generic_visit(node)
             if isinstance(node.func, ast.Name) and node.func.id == function.name:
-                passed = dict(zip(names, node.args)) | {
-                    k.arg: k.value for k in node.keywords
+                passed = {
+                    **dict(zip(names, node.args)),
+                    **{k.arg: k.value for k in node.keywords},
                 }
                 built = ast.Call(
-                    ast.Name(request.type_name),
+                    ast.Name(request.type_name, ast.Load()),
                     [passed[n] for n in request.parameters],
                     [],
                 )
@@ -949,12 +1032,152 @@ def naive_extract_object_from_arguments(
 
         def visit_Name(self, node):
             if node.id in request.parameters and isinstance(node.ctx, ast.Load):
-                return ast.Name(f"grouped.{node.id}")
+                return ast.Name(f"grouped.{node.id}", node.ctx)
             return node
 
     function.body = [Rewrite().visit(statement) for statement in function.body]
     tree = Rewrite().visit(tree)
-    function.args.args[first : first + count] = [ast.arg("grouped")]
+    function.args.args[first : first + count] = [ast.arg("grouped", None)]
     fields = "".join(f"    {name}: object\n" for name in request.parameters)
     declaration = f"from dataclasses import dataclass\n@dataclass\nclass {request.type_name}:\n{fields}"
-    return {file.path: declaration + ast.unparse(tree)}
+    return {file.path: declaration + unparse(tree)}
+
+
+def naive_split_and_condition(
+    workspace: Workspace, request: SplitAndConditionRequest
+) -> dict[str, str]:
+    """Splits the header line at the first ` and ` in its text and indents the rest of the statement, else and all."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    statement = next(
+        node
+        for node in ast.walk(file.tree)
+        if isinstance(node, ast.If) and node.lineno == request.position.line
+    )
+    header = lines[statement.lineno - 1]
+    indentation = header[: len(header) - len(header.lstrip())]
+    first, rest = header.strip()[len("if ") : -len(":")].split(" and ", 1)
+    headers = [f"{indentation}if {first}:\n", f"{indentation}    if {rest}:\n"]
+    body = ["    " + line for line in lines[statement.lineno : statement.end_lineno]]
+    return {
+        file.path: "".join(
+            lines[: statement.lineno - 1]
+            + headers
+            + body
+            + lines[statement.end_lineno :]
+        )
+    }
+
+
+def naive_join_nested_ifs(
+    workspace: Workspace, request: JoinNestedIfsRequest
+) -> dict[str, str]:
+    """Writes `if A and B:` from the two conditions' text and dedents everything after the inner header."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    outer = next(
+        node
+        for node in ast.walk(file.tree)
+        if isinstance(node, ast.If) and node.lineno == request.position.line
+    )
+    inner = outer.body[0]
+    indentation = " " * outer.col_offset
+    first = source_segment(file.text, outer.test)
+    second = source_segment(file.text, inner.test)
+    header = f"{indentation}if {first} and {second}:\n"
+    body = [
+        line.replace("    ", "", 1) for line in lines[inner.lineno : outer.end_lineno]
+    ]
+    return {
+        file.path: "".join(
+            lines[: outer.lineno - 1] + [header] + body + lines[outer.end_lineno :]
+        )
+    }
+
+
+def naive_consolidate_duplicate_conditional_fragments(
+    workspace: Workspace, request: ConsolidateDuplicateConditionalFragmentsRequest
+) -> dict[str, str]:
+    """Deletes the last statement of each branch and puts the first one, dedented by four spaces, after the `if`.
+
+    It checks nothing: not that there is an `else`, nor that the statements are the same.
+    """
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    statement = next(
+        node
+        for node in ast.walk(file.tree)
+        if isinstance(node, ast.If) and node.lineno == request.position.line
+    )
+    ends = _ends_of_branches(statement)
+    deleted = {
+        number for end in ends for number in range(end.lineno, end.end_lineno + 1)
+    }
+    moved = [
+        line[4:] if line.startswith("    ") else line
+        for line in lines[ends[0].lineno - 1 : ends[0].end_lineno]
+    ]
+    new_lines = []
+    for number, line in enumerate(lines, 1):
+        if number not in deleted:
+            new_lines.append(line)
+        if number == statement.end_lineno:
+            new_lines.extend(moved)
+    return {file.path: "".join(new_lines)}
+
+
+def naive_move_statement_into_branches(
+    workspace: Workspace, request: MoveStatementIntoBranchesRequest
+) -> dict[str, str]:
+    """Copies the statement on the cursor's line, indented by four spaces, after the last statement of each branch of
+    the `if` before it, and deletes it; it checks nothing, not even that there is an `else`."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    for parent in ast.walk(file.tree):
+        for block in (
+            value for _, value in ast.iter_fields(parent) if isinstance(value, list)
+        ):
+            for previous, statement in zip(block, block[1:]):
+                if (
+                    isinstance(previous, ast.If)
+                    and statement.lineno == request.position.line
+                ):
+                    moved = [
+                        "    " + line
+                        for line in lines[statement.lineno - 1 : statement.end_lineno]
+                    ]
+                    after = {end.end_lineno for end in _ends_of_branches(previous)}
+                    new_lines = []
+                    for number, line in enumerate(lines, 1):
+                        if not statement.lineno <= number <= statement.end_lineno:
+                            new_lines.append(line)
+                        if number in after:
+                            new_lines.extend(moved)
+                    return {file.path: "".join(new_lines)}
+    raise NotImplementedError("no statement after an `if` on the cursor's line")
+
+
+def naive_chain_exclusive_ifs(
+    workspace: Workspace, request: ChainExclusiveIfsRequest
+) -> dict[str, str]:
+    """Writes `elif` for the `if` of the next `if` statement in the text after the cursor's line, checking nothing.
+
+    It does not check that the conditions are exclusive, that the bodies keep the variable, that there is no `else`,
+    or that the next `if` in the text is the next statement of the same block.
+    """
+    file = workspace.file(request.file)
+    following = sorted(
+        (
+            node
+            for node in ast.walk(file.tree)
+            if isinstance(node, ast.If) and node.lineno > request.position.line
+        ),
+        key=lambda node: (node.lineno, node.col_offset),
+    )
+    statement = following[0]
+    lines = file.text.splitlines(keepends=True)
+    line = lines[statement.lineno - 1]
+    lines[statement.lineno - 1] = (
+        line[: statement.col_offset] + "el" + line[statement.col_offset :]
+    )
+    return {file.path: "".join(lines)}

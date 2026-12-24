@@ -1,0 +1,13 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "call-not-analyzable",
+  "spec": [
+    "Python feature: PEP 750 template strings"
+  ],
+  "minimumPythonVersion": "3.14"
+}

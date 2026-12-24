@@ -1,0 +1,181 @@
+AsyncFunctionDef: async def five(six, seven: int = 8, *nine, ten=(11), **twelve) -> "thirteen": async with (one) as two, three: await four(x for x in (one)) async for one, in two: yield return (yield from (one)), [*two, 3]
+ClassDef: class Six((Seven), metaclass=Eight): nine = 10; eleven = (12, 13);
+If: if (one).two[3](4)(five=6): pass elif not (one or two) and three: del (one, two), three else: raise (One) from two
+Try: try: assert (one), "two" \ 'three' except (One, Two) as three: one += - (2) ** 3 * four - 5 except Six: pass finally: print("""one é two"""); é = b"1" if (one) else ...
+While: while one < (two) <= three: one: int = (two) else: global five; break
+Expr: lambda: (one, *two), lambda three, *four, five=6, **seven: {8, 9}
+Expr: {(one): two for one, two in three if four if five for six in (seven)}, {one: (two), **three}
+Expr: [(one) for one in two], {one for one in two}, (one for one in two), (), [], {}, ((one)), one[:, ::two], one[::]
+AsyncWith: async with (one) as two, three: await four(x for x in (one))
+AsyncFor: async for one, in two: yield
+Return: return (yield from (one)), [*two, 3]
+Call: one.two(three)
+Name: four
+Constant: "thirteen"
+Name: Seven
+keyword: metaclass=Eight
+Assign: nine = 10
+Assign: eleven = (12, 13)
+Call: (one).two[3](4)(five=6)
+Pass: pass
+If: elif not (one or two) and three: del (one, two), three else: raise (One) from two
+Assert: assert (one), "two" \ 'three'
+ExceptHandler: except (One, Two) as three: one += - (2) ** 3 * four - 5
+ExceptHandler: except Six: pass
+Expr: print("""one é two""")
+Assign: é = b"1" if (one) else ...
+Compare: one < (two) <= three
+AnnAssign: one: int = (two)
+Global: global five
+Break: break
+Tuple: lambda: (one, *two), lambda three, *four, five=6, **seven: {8, 9}
+Tuple: {(one): two for one, two in three if four if five for six in (seven)}, {one: (two), **three}
+Tuple: [(one) for one in two], {one for one in two}, (one for one in two), (), [], {}, ((one)), one[:, ::two], one[::]
+arg: six
+arg: seven: int
+arg: nine
+arg: ten
+Constant: 11
+arg: twelve
+Constant: 8
+Expr: await four(x for x in (one))
+Tuple: one,
+Name: two
+Expr: yield
+Tuple: (yield from (one)), [*two, 3]
+Attribute: one.two
+Name: three
+Name: Eight
+Name: nine
+Constant: 10
+Name: eleven
+Tuple: (12, 13)
+Call: (one).two[3](4)
+keyword: five=6
+BoolOp: not (one or two) and three
+Delete: del (one, two), three
+Raise: raise (One) from two
+Name: one
+Constant: "two" \ 'three'
+Tuple: (One, Two)
+AugAssign: one += - (2) ** 3 * four - 5
+Name: Six
+Pass: pass
+Call: print("""one é two""")
+Name: é
+IfExp: b"1" if (one) else ...
+Name: one
+Name: two
+Name: three
+Name: one
+Name: int
+Name: two
+Lambda: lambda: (one, *two)
+Lambda: lambda three, *four, five=6, **seven: {8, 9}
+DictComp: {(one): two for one, two in three if four if five for six in (seven)}
+Dict: {one: (two), **three}
+ListComp: [(one) for one in two]
+SetComp: {one for one in two}
+GeneratorExp: (one for one in two)
+Tuple: ()
+List: []
+Dict: {}
+Name: one
+Subscript: one[:, ::two]
+Subscript: one[::]
+Name: int
+Name: one
+Name: two
+Name: three
+Await: await four(x for x in (one))
+Name: one
+Yield: yield
+YieldFrom: yield from (one)
+List: [*two, 3]
+Name: one
+Constant: 12
+Constant: 13
+Subscript: (one).two[3]
+Constant: 4
+Constant: 6
+UnaryOp: not (one or two)
+Name: three
+Tuple: (one, two)
+Name: three
+Name: One
+Name: two
+Name: One
+Name: Two
+Name: one
+BinOp: - (2) ** 3 * four - 5
+Name: print
+Constant: """one é two"""
+Name: one
+Constant: b"1"
+Constant: ...
+Tuple: (one, *two)
+Set: {8, 9}
+Name: one
+Name: two
+Name: one
+Name: two
+Name: three
+Name: one
+Name: one
+Name: one
+Name: one
+Tuple: :, ::two
+Name: one
+Slice: ::
+Call: four(x for x in (one))
+Name: one
+Starred: *two
+Constant: 3
+Attribute: (one).two
+Constant: 3
+BoolOp: one or two
+Name: one
+Name: two
+BinOp: - (2) ** 3 * four
+Constant: 5
+Name: one
+Starred: *two
+arg: three
+arg: four
+arg: five
+Constant: 6
+arg: seven
+Constant: 8
+Constant: 9
+Tuple: one, two
+Name: three
+Name: four
+Name: five
+Name: six
+Name: seven
+Name: one
+Name: two
+Name: one
+Name: two
+Name: one
+Name: two
+Slice: :
+Slice: ::two
+Name: four
+GeneratorExp: (x for x in (one))
+Name: two
+Name: one
+Name: one
+Name: two
+UnaryOp: - (2) ** 3
+Name: four
+Name: two
+Name: one
+Name: two
+Name: two
+Name: x
+BinOp: (2) ** 3
+Name: x
+Name: one
+Constant: 2
+Constant: 3

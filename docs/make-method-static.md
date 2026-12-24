@@ -1,9 +1,9 @@
-# Make method static
+# Make Method Static
 
 Turns an undecorated method of a closed class into a `@staticmethod` that takes its receiver as an ordinary first parameter.
 The receiver is renamed, and each call `self.m(args)` becomes `Class.m(self, args)`.
-It is the inverse of [Convert to instance method](convert-to-instance-method.md), and follows the specification's [Make method static](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/make-method-static.md).
-Follow it with [Move to module](move-to-module.md) or Move to module level to take the function out of the class.
+It is the inverse of [Convert to Instance Method](convert-to-instance-method.md), and follows the specification's [Make Method Static](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/make-method-static.md).
+Follow it with [Move to Module](move-to-module.md) or Move to Module Level to take the function out of the class.
 
 ## Before
 
@@ -47,7 +47,7 @@ The cursor is on the `def`, or on a `self.method` call of the method.
 `Class.m(self, args)` does what `self.m(args)` did only if `self` is an instance of exactly that class, so the tool proves that:
 
 - every use of the method name is a call `self.m(...)` in the file, where `self` is the first parameter, never rebound, of an undecorated method of the class, and the arguments bind without error and are not unpacked;
-- the class is closed, as for [Convert to instance method](convert-to-instance-method.md): defined once at module level with no base, keyword, or decorator, and used only by calling it, so no subclass can override the method;
+- the class is closed, as for [Convert to Instance Method](convert-to-instance-method.md): defined once at module level with no base, keyword, or decorator, and used only by calling it, so no subclass can override the method;
 - the method is not used as a value, in the class body or as `self.m` without a call;
 - the name of the class is not bound in any scope around a call, and `staticmethod` is the builtin;
 - no code in the workspace may use the name by its spelling, such as `getattr(obj, "m")`.

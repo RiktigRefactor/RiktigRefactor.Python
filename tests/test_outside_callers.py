@@ -4,20 +4,27 @@ Each one is taken from the running Python, given a function that records how it 
 it: every call that reaches the function must be one that the program made itself, or one without keywords.
 """
 
+from __future__ import annotations
+
 import asyncio
 import importlib
+import sys
 from collections.abc import Callable
+from typing import Any, Dict, Tuple
 
 import pytest
 
 from riktigrefactor.outside_callers import STANDARD_DECORATORS_THAT_ADD_NO_CALLER
 
-Call = tuple[tuple[object, ...], dict[str, object]]
+Call = Tuple[Tuple[object, ...], Dict[str, object]]
 
 
 def _decorator(path: str) -> Callable:
     module, _, name = path.rpartition(".")
-    return getattr(importlib.import_module(module), name)
+    decorator = getattr(importlib.import_module(module), name)
+    if path == "functools.lru_cache" and sys.version_info < (3, 8):
+        return decorator()
+    return decorator
 
 
 def _recorder(calls: list[Call]) -> Callable:
@@ -56,10 +63,15 @@ def _calls_of_an_async_context_manager(
     decorate: Callable,
 ) -> tuple[list[Call], list[Call]]:
     calls: list[Call] = []
-
-    async def generator(*args: object, **kwargs: object):
-        calls.append((args, kwargs))
-        yield
+    names: dict[str, Any] = {"calls": calls}
+    # Python 3.5 cannot parse an asynchronous generator.
+    exec(
+        "async def generator(*args, **kwargs):\n"
+        "    calls.append((args, kwargs))\n"
+        "    yield",
+        names,
+    )
+    generator = names["generator"]
 
     async def use() -> None:
         async with decorate(generator)(1, size=2):
@@ -142,12 +154,25 @@ _EXERCISES: dict[str, Callable[[Callable], tuple[list[Call], list[Call]]]] = {
 }
 
 
+_NEW_IN = {
+    "contextlib.asynccontextmanager": (3, 7),
+    "dataclasses.dataclass": (3, 7),
+    "functools.cached_property": (3, 8),
+    "functools.singledispatchmethod": (3, 8),
+    "typing.final": (3, 8),
+    "functools.cache": (3, 9),
+    "typing.override": (3, 12),
+}
+
+
 def test_every_trusted_decorator_is_exercised() -> None:
     assert set(_EXERCISES) == STANDARD_DECORATORS_THAT_ADD_NO_CALLER
 
 
 @pytest.mark.parametrize("path", sorted(STANDARD_DECORATORS_THAT_ADD_NO_CALLER))
 def test_the_decorator_calls_only_with_the_arguments_of_the_program(path: str) -> None:
+    if sys.version_info < _NEW_IN.get(path, (3, 0)):
+        pytest.skip(f"{path} is new in Python {_NEW_IN[path]}")
     calls, allowed = _EXERCISES[path](_decorator(path))
 
     assert all(call in allowed or not call[1] for call in calls), calls

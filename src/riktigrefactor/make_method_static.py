@@ -1,8 +1,10 @@
-"""Make method static: turns an instance method of a closed class into a `@staticmethod` that takes its receiver.
+"""Make Method Static: turns an instance method of a closed class into a `@staticmethod` that takes its receiver.
 
 See docs/make-method-static.md. `def total(self, qty)` becomes `@staticmethod def total(order, qty)`, and each call
-`self.total(3)` in a method of the class becomes `Order.total(self, 3)`. It is the inverse of Convert to instance method.
+`self.total(3)` in a method of the class becomes `Order.total(self, 3)`. It is the inverse of Convert to Instance Method.
 """
+
+from __future__ import annotations
 
 import argparse
 import ast
@@ -11,6 +13,7 @@ import keyword
 import re
 import unicodedata
 
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.closed_classes import (
     METHODS_RECEIVING_THE_CLASS,
     class_whose_self_is,
@@ -59,7 +62,7 @@ _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 class MakeMethodStaticCodes:
-    """The refusal codes of Make method static (see refusal-codes.md)."""
+    """The refusal codes of Make Method Static (see refusal-codes.md)."""
 
     NOT_AN_INSTANCE_METHOD = "not-an-instance-method"
     RECEIVER_NAME_TAKEN = "receiver-name-taken"
@@ -326,10 +329,11 @@ def _new_receiver_name(
         elif isinstance(node, ast.alias):
             used = [(node.asname or node.name).split(".")[0]]
         elif (isinstance(node, ast.ExceptHandler) and node.name) or (
-            isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name
+            isinstance(node, (newer_syntax.MatchAs, newer_syntax.MatchStar))
+            and node.name
         ):
             used = [node.name]
-        elif isinstance(node, ast.MatchMapping) and node.rest:
+        elif isinstance(node, newer_syntax.MatchMapping) and node.rest:
             used = [node.rest]
         if any(unicodedata.normalize("NFKC", u) == name for u in used):
             raise taken("the method already uses that name")
@@ -554,7 +558,7 @@ def _verify_new_tree(
             ctx=ast.Load(),
         )
         copied_call.args = [receiver, *copied_call.args]
-    if ast.dump(expected) != ast.dump(new_file.tree):
+    if syntax_trees.dump(expected) != syntax_trees.dump(new_file.tree):
         raise _refuse(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             "The changed program is not the expected one.",

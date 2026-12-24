@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs riktig-py with a Python 3.13 or later found on this machine.
+// Runs riktig-py with a Python 3.5 or later found on this machine.
 "use strict";
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -8,7 +8,10 @@ const { startCheckingForNewerVersion } = require("./newer-version.js");
 const { version } = require("../package.json");
 
 const sourceDirectory = path.join(__dirname, "..", "src");
-const minimumPythonVersion = [3, 13];
+// Made by older_python.py, which npm runs before it packs the package.
+const sourceDirectoryForOlderPython = path.join(__dirname, "..", "older-python");
+const minimumPythonVersion = [3, 5, 0];
+const firstVersionThatRunsTheSource = [3, 7, 0];
 const exitError = 2;
 
 function pythonCommandsToTry() {
@@ -29,25 +32,25 @@ function pythonCommandsToTry() {
 function versionOf([program, ...programArguments]) {
     const result = spawnSync(
         program,
-        [...programArguments, "-c", "import sys; print(*sys.version_info[:2])"],
+        [...programArguments, "-c", "import sys; print(*sys.version_info[:3])"],
         { encoding: "utf8" },
     );
     if (result.status !== 0) return undefined;
-    const match = /^(\d+) (\d+)\s*$/.exec(result.stdout);
+    const match = /^(\d+) (\d+) (\d+)\s*$/.exec(result.stdout);
     if (!match) return undefined;
-    return [Number(match[1]), Number(match[2])];
+    return match.slice(1).map(Number);
 }
 
-function isNewEnough([major, minor]) {
-    const [minimumMajor, minimumMinor] = minimumPythonVersion;
-    return major > minimumMajor || (major === minimumMajor && minor >= minimumMinor);
+function isAtLeast(version, minimum) {
+    const firstDifference = version.findIndex((part, index) => part !== minimum[index]);
+    return firstDifference === -1 || version[firstDifference] > minimum[firstDifference];
 }
 
 function findPython() {
     const tried = [];
     for (const command of pythonCommandsToTry()) {
         const version = versionOf(command);
-        if (version && isNewEnough(version)) return { command };
+        if (version && isAtLeast(version, minimumPythonVersion)) return { command, version };
         let found = "not found";
         if (version) found = `Python ${version.join(".")}`;
         tried.push(`  ${command.join(" ")}: ${found}`);
@@ -71,7 +74,7 @@ async function main(argumentsForTool) {
     const python = findPython();
     if (!python.command) {
         process.stderr.write(
-            `riktig-py needs Python ${minimumPythonVersion.join(".")} or later, and found none:\n` +
+            `riktig-py needs Python ${minimumPythonVersion.slice(0, 2).join(".")} or later, and found none:\n` +
                 `${python.tried.join("\n")}\n` +
                 "Install it from https://www.python.org/downloads/, or set RIKTIG_PYTHON to its path.\n",
         );
@@ -86,7 +89,7 @@ async function main(argumentsForTool) {
         "-I",
         "-c",
         startTool,
-        sourceDirectory,
+        isAtLeast(python.version, firstVersionThatRunsTheSource) ? sourceDirectory : sourceDirectoryForOlderPython,
         ...argumentsForTool,
     ]);
     tellAboutNewerVersion();

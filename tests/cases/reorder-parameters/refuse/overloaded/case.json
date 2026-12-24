@@ -1,0 +1,12 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "calls-not-traced",
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

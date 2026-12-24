@@ -6,5 +6,6 @@
   "spec": [
     "Python §4.2.6 Interaction with dynamic features"
   ],
-  "naiveShouldFail": true
+  "naiveShouldFail": true,
+  "minimumPythonVersion": "3.9"
 }

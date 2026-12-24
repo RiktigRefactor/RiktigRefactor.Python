@@ -10,21 +10,24 @@ See docs/rename.md. The steps follow the specification's algorithm:
   4. Edit every occurrence (and the matching strings of `__all__`), then run the re-binding check.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import functools
 import keyword
 import re
-import sys
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_dynamic_access,
+    runpy_reads,
     suggestion_to_allow,
 )
 from riktigrefactor.imports_of_another_file import ambiguous_imports, files_led_through
@@ -93,7 +96,9 @@ from riktigrefactor.semantics import (
     WorkspaceBindings,
     analyze_workspace,
 )
+from riktigrefactor.soft_keywords import SOFT_KEYWORDS
 from riktigrefactor.source_files import without_suffix
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -280,12 +285,12 @@ def verify_rename_plan(workspace: Workspace, plan: RenamePlan) -> None:
                 RenameRefusalCodes.BINDING_WOULD_CHANGE,
                 f"After the rename, a name would refer to something else: {error.message}",
             ) from error
-        if "does not compile" in error.message and new_name not in keyword.softkwlist:
+        if "does not compile" in error.message and new_name not in SOFT_KEYWORDS:
             raise _refuse(
                 RenameRefusalCodes.BINDING_WOULD_CHANGE,
                 f"The renamed program would not compile, because the new name collides with another name: {error.message}",
             ) from error
-        if new_name in keyword.softkwlist and (
+        if new_name in SOFT_KEYWORDS and (
             "parse" in error.message or "compile" in error.message
         ):
             raise _refuse(
@@ -710,7 +715,7 @@ def _is_proven_not_a_fixture(
             continue
         if (
             origin.kind is SymbolKind.EXTERNAL
-            and (origin.module or "").partition(".")[0] in sys.stdlib_module_names
+            and (origin.module or "").partition(".")[0] in STANDARD_LIBRARY_MODULES
         ):
             continue
         if (
@@ -1304,6 +1309,11 @@ def _all_calls_of_function_if_known(
                 "this import may reach it by another module name",
                 other.location_of_node(statement),
             )
+        for occurrence in runpy_reads(context):
+            return why(
+                "runpy returns the globals of a module, which may be called without their names",
+                _location_of(bindings, occurrence),
+            )
     if bindings.global_may_be_rebound_elsewhere(function_symbol):
         return why("its name may be rebound from elsewhere")
     calls: list[tuple[SourceFile, ast.Call]] = []
@@ -1445,6 +1455,14 @@ def end_of_closing_parentheses_and_comments(text: str, position: int) -> int:
     return position
 
 
+def _opening_brace_of_field(text: str, start_of_value: int) -> int:
+    """Before Python 3.12, the position of a field in the syntax tree is that of the whole f-string."""
+    position = start_of_value - 1
+    while text[position].isspace() or text[position] == "(":
+        position -= 1
+    return position
+
+
 def _debug_field_edits(
     context: AnalyzedWorkspace,
     file: SourceFile,
@@ -1454,7 +1472,7 @@ def _debug_field_edits(
     renamed_inside,
 ) -> list[TextEdit]:
     text = file.text
-    brace = file.start_offset(field_node)
+    brace = _opening_brace_of_field(text, file.start_offset(field_node.value))
     position = end_of_closing_parentheses_and_comments(
         text, file.end_offset(field_node.value)
     )
@@ -1576,7 +1594,7 @@ def names_in_expression(text: str) -> set[str]:
     if not re.search(r"[^\W\d]", text) or len(text) > 2000:
         return set()
     try:
-        tree = ast.parse(text.strip(), mode="eval")
+        tree = syntax_trees.parse(text.strip(), mode="eval")
     except (SyntaxError, ValueError):
         return set()
     return {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
@@ -1640,7 +1658,7 @@ def _symbols_given_the_value(
     if isinstance(parent, ast.Assign) and parent.value is value:
         targets = parent.targets
     elif (
-        isinstance(parent, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr))
+        isinstance(parent, (ast.AnnAssign, ast.AugAssign, newer_syntax.NamedExpr))
         and parent.value is value
     ):
         targets = [parent.target]
@@ -1718,7 +1736,7 @@ def _is_in_a_type_position(
             return True
         if isinstance(parent, ast.AnnAssign) and parent.annotation is child:
             return True
-        if isinstance(
+        if hasattr(ast, "TypeAlias") and isinstance(
             parent, (ast.TypeAlias, ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)
         ):
             return True

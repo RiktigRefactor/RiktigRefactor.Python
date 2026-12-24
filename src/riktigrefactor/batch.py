@@ -1,4 +1,4 @@
-"""Batch mode: several refactorings applied together (the specification's protocol.md, "Batch mode").
+"""Batch mode: several refactorings applied together (the specification's request-and-result-protocol.md, "Batch mode").
 
 Every action's location refers to the original files (snapshot semantics), and the tool maps it through the edits of
 the other actions. Renames are planned and verified jointly; every other refactoring is run again on the result of the
@@ -13,6 +13,8 @@ actions before it, so batch mode needs no code for a new refactoring (see refact
      mapped location, with all its checks and its own verification; one that refuses there conflicts with them.
 When two actions conflict, the later one is refused, and its reasons name the lines it conflicts with.
 """
+
+from __future__ import annotations
 
 import json
 from collections import Counter
@@ -216,14 +218,14 @@ class _Span:
     start: int
     end: int
 
-    def intersects(self, other: "_Span") -> bool:
+    def intersects(self, other: _Span) -> bool:
         return (
             self.file == other.file
             and self.start < other.end
             and other.start < self.end
         )
 
-    def contains(self, other: "_Span") -> bool:
+    def contains(self, other: _Span) -> bool:
         return (
             self.file == other.file
             and self.start <= other.start

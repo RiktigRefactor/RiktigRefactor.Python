@@ -1,0 +1,13 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "calls-not-traced",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls"
+  ]
+}

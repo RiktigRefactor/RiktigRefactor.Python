@@ -1,4 +1,4 @@
-"""Verification after transformation (the specification's principles.md, "Verification after transformation").
+"""Verification after transformation (the specification's correctness-and-refusal-principles.md, "Verification after transformation").
 
 `verify_edits` checks, for a refactoring's edits:
   1. every edited file parses and `compile()`s;
@@ -7,6 +7,8 @@
      (accounting for `renamed_symbols`), and no new occurrence appears.
 A failure raises `RefusalError` with the code `internal-verification-failed` (a bug in the refactoring).
 """
+
+from __future__ import annotations
 
 import warnings
 from collections import Counter

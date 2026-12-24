@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §7.6 The return statement"
+  ],
+  "notes": "A branch that can leave before its last statement still skips it after consolidating: the if is left the same way."
+}

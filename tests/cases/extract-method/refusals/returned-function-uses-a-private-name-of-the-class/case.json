@@ -1,0 +1,11 @@
+{
+  "refuse": "private-name-in-class",
+  "options": {
+    "newName": "extracted"
+  },
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §6.2.2 Identifiers (Names)"
+  ],
+  "notes": "Outside the class, `__balance` would not be mangled."
+}

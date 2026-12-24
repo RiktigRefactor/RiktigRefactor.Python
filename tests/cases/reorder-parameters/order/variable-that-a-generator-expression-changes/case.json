@@ -1,0 +1,14 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.12 Assignment expressions",
+    "Python §6.2.8 Generator expressions"
+  ],
+  "minimumPythonVersion": "3.8"
+}

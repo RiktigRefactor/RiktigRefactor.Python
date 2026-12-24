@@ -1,0 +1,9 @@
+{
+  "refuse": "non-local-control-flow",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §8.3 The for statement"
+  ],
+  "notes": "The selection ends the text of the function, but the loop runs on after it."
+}

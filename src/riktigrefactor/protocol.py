@@ -1,14 +1,17 @@
-"""Request and result types of the RiktigRefactor protocol (see the specification's protocol.md).
+"""Request and result types of the RiktigRefactor protocol (see the specification's request-and-result-protocol.md).
 
 Lines and columns are 1-based; columns count Unicode scalar values (Python `str` indexes).
 Every `file` is relative to the workspace root and uses "/" as the separator.
 """
 
+from __future__ import annotations
+
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from enum import StrEnum
 from functools import wraps
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Union
+
+from riktigrefactor.string_enum import StrEnum
 
 if TYPE_CHECKING:
     from riktigrefactor.commit_message import CommitMessage
@@ -114,7 +117,7 @@ class Success:
     workspace_root: str
     edits: tuple[TextEdit, ...]
     warnings: tuple[RefactoringWarning, ...] = ()
-    commit: "CommitMessage | None" = None
+    commit: CommitMessage | None = None
     status: str = field(default="success", init=False)
 
     def to_json(self) -> dict[str, Any]:
@@ -143,7 +146,7 @@ class Refused:
         }
 
 
-Result = Success | Refused
+Result = Union[Success, Refused]
 
 
 def to_json(result: Result) -> dict[str, Any]:
@@ -307,6 +310,56 @@ class SimplifyConstantConditionRequest(CursorRequest):
     refactoring = "simplify-constant-condition"
 
 
+class SplitAndConditionRequest(CursorRequest):
+    refactoring = "split-and-condition"
+
+
+class JoinNestedIfsRequest(CursorRequest):
+    refactoring = "join-nested-ifs"
+
+
+class ConsolidateDuplicateConditionalFragmentsRequest(CursorRequest):
+    refactoring = "consolidate-duplicate-conditional-fragments"
+
+
+class MoveStatementIntoBranchesRequest(CursorRequest):
+    refactoring = "move-statement-into-branches"
+
+
+ALLOW_CUSTOM_EQUALITY_OPTION = "allowCustomEquality"
+
+
+def allow_custom_equality_from_options(options: dict[str, Any]) -> bool:
+    """Raises `ValueError` for an option that is not true or false."""
+    allow_custom_equality = options.get(ALLOW_CUSTOM_EQUALITY_OPTION, False)
+    if not isinstance(allow_custom_equality, bool):
+        raise ValueError(
+            f'the option "{ALLOW_CUSTOM_EQUALITY_OPTION}" is true or false.'
+        )
+    return allow_custom_equality
+
+
+@dataclass(frozen=True)
+class ChainExclusiveIfsRequest:
+    file: str
+    position: Position
+    allow_custom_equality: bool = False
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {}
+        if self.allow_custom_equality:
+            options[ALLOW_CUSTOM_EQUALITY_OPTION] = True
+        return {
+            "refactoring": "chain-exclusive-ifs",
+            "workspace": workspace,
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
+            "options": options,
+        }
+
+
 EXCLUDE_OPTION = "exclude"
 
 
@@ -446,6 +499,43 @@ def parameter_object_options_from(
     ):
         raise ValueError('the options "typeName" and "parameterName" are names.')
     return tuple(parameters), type_name, parameter_name
+
+
+PARAMETERS_OPTION = "parameters"
+ALLOW_EVALUATION_ORDER_CHANGES_OPTION = "allowEvaluationOrderChanges"
+
+
+@dataclass(frozen=True)
+class ReorderParametersRequest:
+    file: str
+    position: Position
+    parameters: tuple[str, ...]
+    """The names of all the parameters, in the new order."""
+    allow_evaluation_order_changes: bool = False
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {PARAMETERS_OPTION: list(self.parameters)}
+        if self.allow_evaluation_order_changes:
+            options[ALLOW_EVALUATION_ORDER_CHANGES_OPTION] = True
+        return {
+            "refactoring": "reorder-parameters",
+            "workspace": workspace,
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
+            "options": options,
+        }
+
+
+def parameters_in_new_order_from(options: dict[str, Any]) -> tuple[str, ...]:
+    """Raises `ValueError` for an option that is not a list of names."""
+    parameters = options.get(PARAMETERS_OPTION)
+    if not isinstance(parameters, list) or not all(
+        isinstance(name, str) for name in parameters
+    ):
+        raise ValueError(f'the option "{PARAMETERS_OPTION}" is a list of names.')
+    return tuple(parameters)
 
 
 ALLOW_IMPORT_CHANGES_OPTION = "allowImportChanges"

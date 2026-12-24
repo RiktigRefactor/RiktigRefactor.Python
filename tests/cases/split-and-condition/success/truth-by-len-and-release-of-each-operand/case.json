@@ -1,0 +1,9 @@
+{
+  "minimumPythonVersion": "3.7",
+  "notes": "CPython tests the truth of each operand once, and releases its value before it evaluates the next, also for operands of `or`, `not`, and a chained comparison.",
+  "spec": [
+    "Python \u00a78.1 The if statement",
+    "Python \u00a76.11 Boolean operations",
+    "Python \u00a73.3.1 Basic customization"
+  ]
+}

@@ -1,4 +1,6 @@
-"""The suggested commit message of a refactoring (the specification's commits.md), in Arlo's Commit Notation."""
+"""The suggested commit message of a refactoring (the specification's commit-message-generation.md), in Arlo's Commit Notation."""
+
+from __future__ import annotations
 
 import ast
 import json
@@ -6,7 +8,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from riktigrefactor.protocol import Success
+from riktigrefactor.protocol import Location, RefusalError, Success
+from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
 from riktigrefactor.semantics import (
     BINDING_ROLES,
     Occurrence,
@@ -18,7 +21,8 @@ from riktigrefactor.version import VERSION
 from riktigrefactor.workspace import Workspace
 
 TOOL_NAME = "riktig-py"
-PREFIX = ". r "
+PROVEN_PREFIX = ". r "
+PREFIX_WHEN_BEHAVIOR_MAY_CHANGE = "! r "
 
 
 @dataclass(frozen=True)
@@ -42,15 +46,65 @@ def commit_message(
     trailer_lines = _trailer_lines(refactoring, request, start, end)
     files = {edit.file for edit in result.edits}
     edits = len(result.edits)
-    body = (
-        f"Behavior-preserving {refactoring.replace('-', ' ')} "
-        f"across {len(files)} file(s) ({edits} edit(s))."
-    )
-    subject = PREFIX + _SUBJECTS[refactoring](_Names(workspace, request))
+    prefix = PROVEN_PREFIX
+    body = f"{title_of(refactoring)} across {len(files)} file(s) ({edits} edit(s))."
+    options = _allow_options_relied_on(refactoring, request, workspace, result)
+    if options:
+        prefix = PREFIX_WHEN_BEHAVIOR_MAY_CHANGE
+        body += f"\nBehavior may change: relied on {', '.join(options)}."
+    else:
+        body = f"Behavior-preserving {body}"
+    subject = prefix + _SUBJECTS[refactoring](_Names(workspace, request))
     return CommitMessage(
         subject,
         body,
         "\n".join([*trailer_lines, f"Refactor-Tool: {TOOL_NAME} {VERSION}"]),
+    )
+
+
+def _allow_options_relied_on(
+    refactoring: str, request: Any, workspace: Workspace, result: Success
+) -> list[str]:
+    """The `allow...` options without which the refactoring would be refused, or would make other edits.
+
+    Runs the refactoring again without each option, so that no refactoring has to report which options it used.
+    """
+    needed = dict(request.to_json("")["options"])
+    given = [name for name in needed if name.startswith("allow")]
+    for name in given:
+        without = {other: value for other, value in needed.items() if other != name}
+        if _makes_the_same_edits(refactoring, request, without, workspace, result):
+            needed = without
+    return [name for name in given if name in needed]
+
+
+def _makes_the_same_edits(
+    refactoring: str,
+    request: Any,
+    options: dict[str, Any],
+    workspace: Workspace,
+    result: Success,
+) -> bool:
+    descriptor = REFACTORINGS_BY_NAME[refactoring]
+    location = Location(request.file, *_location_of(request))
+    try:
+        other = descriptor.run(
+            descriptor.request_from_protocol(location, options), workspace
+        )
+    except RefusalError:
+        return False
+    return isinstance(other, Success) and other.edits == result.edits
+
+
+def title_of(refactoring: str) -> str:
+    """The refactoring's name as the documentation writes it, such as `Replace Parameter with Value`."""
+    if refactoring == "extract-iife":
+        return "Extract IIFE"
+    if refactoring == "split-and-condition":
+        return "Split And-Condition"
+    return " ".join(
+        word if word in {"from", "into", "to", "with"} else word.capitalize()
+        for word in refactoring.split("-")
     )
 
 
@@ -86,11 +140,24 @@ class _Names:
         occurrence = self._definition_of_symbol_at_cursor()
         return self._qualified(occurrence.symbol.name, occurrence)
 
+    def symbol_where_it_is_defined(self) -> str:
+        """As `symbol`, but for a name that an import binds, the name of what it imports."""
+        bindings = analyze_workspace(self.workspace)
+        occurrence = self._definition_of_symbol_at_cursor()
+        origin = bindings.origin_of(occurrence.symbol)
+        definitions = bindings.binding_occurrences_of(origin)
+        return self._qualified(origin.name, definitions[0])
+
     def symbol_spelling(self) -> str:
         return self._definition_of_symbol_at_cursor().source_name
 
     def qualifier_of_symbol(self) -> str:
         return self._qualifier(self._definition_of_symbol_at_cursor())
+
+    def local_in_its_scope(self) -> str:
+        """The variable at the cursor and the function that holds it; the variable alone at module level."""
+        scope = self.qualifier_of_symbol()
+        return f"`{self.symbol_spelling()}`" + (f" in `{scope}`" if scope else "")
 
     def enclosing(self) -> str:
         """The qualified name of the function or class that holds the selection; empty at module level."""
@@ -156,7 +223,8 @@ class _Names:
                 if _contains(source, child, offset):
                     node = child
                     if isinstance(
-                        child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
+                        child,
+                        (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef),
                     ):
                         definitions.append(child)
                     break
@@ -176,52 +244,66 @@ def _qualified_rename(names: _Names) -> str:
     qualifier = names.qualifier_of_symbol()
     old = names.qualified_in(qualifier, names.symbol_spelling())
     new = names.qualified_in(qualifier, names.request.new_name)
-    return f"rename `{old}` -> `{new}`"
+    return f"Rename `{old}` -> `{new}`"
 
 
 _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     "rename": _qualified_rename,
-    "move-to-module-level": lambda n: f"move `{n.symbol()}` to module level",
-    "inline-variable": lambda n: f"inline variable `{n.symbol()}`",
+    "move-to-module-level": lambda n: f"Move `{n.symbol()}` to Module Level",
+    "inline-variable": lambda n: f"Inline Variable {n.local_in_its_scope()}",
     "split-variable": lambda n: (
-        f"split variable `{n.request.new_name}` from `{n.symbol()}`"
+        f"Split Variable `{n.request.new_name}` from `{n.symbol()}`"
     ),
     "convert-to-instance-method": lambda n: (
-        f"make instance `{n.symbol()}` on `{n.request.receiver}`"
+        f"Make Instance `{n.symbol()}` on `{n.request.receiver}`"
     ),
-    "remove-dead-assignment": lambda n: f"remove dead assignment `{n.symbol()}`",
-    "return-from-each-branch": lambda n: f"return from each branch{n.in_enclosing()}",
+    "remove-dead-assignment": lambda n: (
+        f"Remove Dead Assignment {n.local_in_its_scope()}"
+    ),
+    "return-from-each-branch": lambda n: f"Return from Each Branch{n.in_enclosing()}",
     "replace-parameter-with-value": lambda n: (
-        f"replace parameter `{n.symbol_spelling()}` of "
-        f"`{n.qualifier_of_symbol()}` with value"
+        f"Replace Parameter `{n.symbol_spelling()}` of "
+        f"`{n.qualifier_of_symbol()}` with Value"
     ),
-    "unroll-loop": lambda n: f"unroll loop{n.in_enclosing()}",
+    "reorder-parameters": lambda n: (
+        f"Reorder Parameters of `{n.symbol_where_it_is_defined()}`"
+    ),
+    "unroll-loop": lambda n: f"Unroll Loop{n.in_enclosing()}",
     "simplify-constant-condition": lambda n: (
-        f"simplify constant condition{n.in_enclosing()}"
+        f"Simplify Constant Condition{n.in_enclosing()}"
     ),
-    "remove-unused-import": lambda n: f"remove unused import `{n.symbol_spelling()}`",
-    "introduce-guard-clause": lambda n: f"introduce guard clause{n.in_enclosing()}",
+    "remove-unused-import": lambda n: f"Remove Unused Import `{n.symbol_spelling()}`",
+    "introduce-guard-clause": lambda n: f"Introduce Guard Clause{n.in_enclosing()}",
+    "split-and-condition": lambda n: f"Split And-Condition{n.in_enclosing()}",
+    "join-nested-ifs": lambda n: f"Join Nested Ifs{n.in_enclosing()}",
+    "consolidate-duplicate-conditional-fragments": lambda n: (
+        f"Consolidate Duplicate Conditional Fragments{n.in_enclosing()}"
+    ),
+    "move-statement-into-branches": lambda n: (
+        f"Move Statement into Branches{n.in_enclosing()}"
+    ),
+    "chain-exclusive-ifs": lambda n: f"Chain Exclusive Ifs{n.in_enclosing()}",
     "replace-duplicate-function": lambda n: (
-        f"replace `{n.symbol()}` with "
+        f"Replace `{n.symbol()}` with "
         f"`{n.qualified_in(n.qualifier_of_symbol(), n.request.keep_name)}`"
     ),
-    "move-to-module": lambda n: f"move `{n.symbol()}` to module `{n.request.target}`",
+    "move-to-module": lambda n: f"Move `{n.symbol()}` to Module `{n.request.target}`",
     "extract-object-from-arguments": lambda n: (
-        f"extract object `{n.request.type_name}` from arguments of `{n.symbol()}`"
+        f"Extract Object `{n.request.type_name}` from Arguments of `{n.symbol()}`"
     ),
-    "inline-function": lambda n: f"inline function `{n.symbol()}`",
-    "extract-iife": lambda n: f"extract iife{n.in_enclosing()}",
+    "inline-function": lambda n: f"Inline Function `{n.symbol()}`",
+    "extract-iife": lambda n: f"Extract IIFE{n.in_enclosing()}",
     "extract-method": lambda n: (
-        f"extract method `{n.request.new_name}` from `{n.enclosing()}`"
+        f"Extract Method `{n.request.new_name}` from `{n.enclosing()}`"
     ),
-    "extract-generator": lambda n: f"extract generator{n.in_enclosing()}",
-    "extract-constant": lambda n: f"extract constant `{n.request.name}`",
+    "extract-generator": lambda n: f"Extract Generator{n.in_enclosing()}",
+    "extract-constant": lambda n: f"Extract Constant `{n.request.name}`",
     "extract-variable": lambda n: (
-        f"extract variable `{n.request.new_name}`{n.in_enclosing()}"
+        f"Extract Variable `{n.request.new_name}`{n.in_enclosing()}"
     ),
-    "make-method-static": lambda n: f"make static `{n.symbol()}`",
+    "make-method-static": lambda n: f"Make Static `{n.symbol()}`",
     "move-static-member": lambda n: (
-        f"move `{n.symbol()}` -> "
+        f"Move `{n.symbol()}` -> "
         f"`{n.qualified_in(n.request.target, n.symbol_spelling())}`"
     ),
 }

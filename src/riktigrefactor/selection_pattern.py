@@ -1,10 +1,13 @@
-"""Checks a location against its `selectionPattern` (the specification's protocol.md, "Checking the location"), and
+"""Checks a location against its `selectionPattern` (the specification's request-and-result-protocol.md, "Checking the location"), and
 finds a location from a `selectionPattern` alone ("Locating by pattern").
 """
+
+from __future__ import annotations
 
 import bisect
 import re
 from collections.abc import Iterator
+from typing import Tuple
 
 from riktigrefactor.protocol import (
     CursorRequest,
@@ -22,7 +25,7 @@ _LINE_BREAK = re.compile(r"\r\n|\r")
 _MOST_PLACES_LISTED = 10
 _LONGEST_SELECTION_QUOTED = 200
 
-Span = tuple[int, int]
+Span = Tuple[int, int]
 
 
 def check_selection_pattern(

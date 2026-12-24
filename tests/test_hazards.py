@@ -1,5 +1,7 @@
 """docs/hazards.md and docs/extract-method.md answer every hazard for every refactoring that is not experimental, with test cases that exist."""
 
+from __future__ import annotations
+
 import re
 from pathlib import Path
 
@@ -43,7 +45,7 @@ def problems_in_rows(rows: list[list[str]], columns: list[str]) -> list[str]:
     for hazard, cells in answers.items():
         if len(cells) != len(columns):
             problems.append(f"{hazard} has {len(cells)} answers")
-        for refactoring, cell in zip(columns, cells, strict=False):
+        for refactoring, cell in zip(columns, cells):
             problems.extend(
                 f"{hazard}, {refactoring}: {problem}"
                 for problem in problems_in_answer(refactoring, cell)
@@ -56,9 +58,7 @@ def problems_in_answer(refactoring: str, cell: str) -> list[str]:
     if answer is None:
         return ["no answer"]
     links = LINK.findall(cell)
-    cases = [
-        link.removeprefix("../") for link in links if link.startswith("../tests/cases/")
-    ]
+    cases = [link[len("../") :] for link in links if link.startswith("../tests/cases/")]
     problems = [
         f"{case} does not exist"
         for case in cases
@@ -118,7 +118,7 @@ def test_the_columns_and_tables_are_the_refactorings_that_are_not_experimental()
     [
         (lambda text: re.sub(r"\n\| \[H-7\].*", "", text), "H-7 has no row"),
         (
-            lambda text: text.replace(" | Move static member |", " |"),
+            lambda text: text.replace(" | Move Static Member |", " |"),
             "the columns are ['rename', 'extract-iife']",
         ),
         (

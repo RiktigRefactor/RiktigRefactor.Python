@@ -1,7 +1,7 @@
-# Move to module
+# Move to Module
 
 Moves a module-level function to another module, which it can create, and updates the imports of it and in it.
-It is a narrow version of the specification's [Move static member](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/move-static-member.md).
+It is a narrow version of the specification's [Move Static Member](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/move-static-member.md).
 
 ## Before
 

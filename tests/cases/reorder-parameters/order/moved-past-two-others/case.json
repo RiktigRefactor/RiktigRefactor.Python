@@ -1,0 +1,14 @@
+{
+  "options": {
+    "parameters": [
+      "c",
+      "a",
+      "b"
+    ]
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §6.16 Evaluation order"
+  ]
+}

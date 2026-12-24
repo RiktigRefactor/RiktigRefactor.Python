@@ -31,6 +31,8 @@ Known limits (also in docs/limitations.md)
     `from __future__ import annotations`.
 """
 
+from __future__ import annotations
+
 import ast
 import builtins
 import functools
@@ -38,10 +40,9 @@ import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from enum import StrEnum
 from typing import Any
 
-from riktigrefactor import name_locations
+from riktigrefactor import name_locations, newer_syntax
 from riktigrefactor.module_attributes import (
     attributes_reaching_the_namespace,
     reading_it_lets_the_module_escape,
@@ -58,6 +59,7 @@ from riktigrefactor.names_set_by_spelling import (
     names_that_code_sets_by_name,
 )
 from riktigrefactor.protocol import SemanticModelError
+from riktigrefactor.string_enum import StrEnum
 from riktigrefactor.symtable_check import ScopeSummary, check_against_symtable
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -124,7 +126,7 @@ class Symbol:
     def is_module_global(self) -> bool:
         return self.kind is SymbolKind.BINDING and not self.scope
 
-    def with_name(self, name: str) -> "Symbol":
+    def with_name(self, name: str) -> Symbol:
         return Symbol(self.kind, self.module, self.scope, name)
 
 
@@ -174,11 +176,11 @@ BINDING_ROLES = frozenset(
 class Scope:
     kind: ScopeKind
     node: ast.AST
-    parent: "Scope | None"
+    parent: Scope | None
     key: ScopeKey | None
     display_name: str
     mangling_class: str | None
-    children: list["Scope"] = field(default_factory=list)
+    children: list[Scope] = field(default_factory=list)
     bound_names: set[str] = field(default_factory=set)
     explicitly_global: set[str] = field(default_factory=set)
     explicitly_nonlocal: set[str] = field(default_factory=set)
@@ -192,7 +194,7 @@ class Scope:
         assert self.key is not None
         return self.parent.path + (self.key,)
 
-    def enclosing_scopes(self) -> Iterator["Scope"]:
+    def enclosing_scopes(self) -> Iterator[Scope]:
         scope = self.parent
         while scope is not None:
             yield scope
@@ -488,7 +490,16 @@ def attribute_names_spelled_by(node: ast.AST) -> tuple[str, ...]:
 
 
 def _spells_an_attribute_reaching_every_namespace(node: ast.AST) -> bool:
-    """A string such as `'f_globals'`, given to `getattr`, reaches namespaces as the attribute does."""
+    """A string such as `'f_globals'`, given to `getattr`, reaches namespaces as the attribute does.
+
+    So does the path of a namespace, such as `'lib.__dict__'`, given to `mock.patch.dict`.
+    """
+    if (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and node.value.endswith(".__dict__")
+    ):
+        return True
     return isinstance(node, ast.Constant) and any(
         name in _NAMESPACE_REACHING_ATTRIBUTES
         and name not in ("__dict__", "__globals__")
@@ -640,7 +651,7 @@ class _FileScopeWalker(ast.NodeVisitor):
         else:
             self._add(OccurrenceRole.DELETE, span, node, "bind")
 
-    def visit_NamedExpr(self, node: ast.NamedExpr) -> None:
+    def visit_NamedExpr(self, node: ast.expr) -> None:
         self.visit(node.value)
         self._add(
             OccurrenceRole.WRITE,
@@ -851,7 +862,7 @@ class _FileScopeWalker(ast.NodeVisitor):
             self._add(OccurrenceRole.EXCEPT_NAME, span, node, "bind", name=node.name)
         self._visit_all(node.body)
 
-    def visit_MatchAs(self, node: ast.MatchAs) -> None:
+    def visit_MatchAs(self, node: newer_syntax.MatchAs) -> None:
         if node.pattern is not None:
             self.visit(node.pattern)
         if node.name is not None:
@@ -860,14 +871,14 @@ class _FileScopeWalker(ast.NodeVisitor):
             )
             self._add(OccurrenceRole.MATCH_CAPTURE, span, node, "bind", name=node.name)
 
-    def visit_MatchStar(self, node: ast.MatchStar) -> None:
+    def visit_MatchStar(self, node: newer_syntax.MatchStar) -> None:
         if node.name is not None:
             span = self._locate(
                 name_locations.identifier_before, self.file.end_offset(node), node.name
             )
             self._add(OccurrenceRole.MATCH_CAPTURE, span, node, "bind", name=node.name)
 
-    def visit_MatchMapping(self, node: ast.MatchMapping) -> None:
+    def visit_MatchMapping(self, node: newer_syntax.MatchMapping) -> None:
         self._visit_all(node.keys)
         self._visit_all(node.patterns)
         if node.rest is not None:
@@ -1307,7 +1318,7 @@ class _WorkspaceAnalyzer:
             return frozenset()
         prefix = f"{file.module_name}."
         below = (
-            name.removeprefix(prefix)
+            name[len(prefix) :]
             for name in self.known_module_names
             if name.startswith(prefix)
         )
@@ -1498,6 +1509,8 @@ class _WorkspaceAnalyzer:
                     self.modules_with_unknown_rebinding.add("*")
                 elif isinstance(node, ast.Name):
                     self._note_name_rebinding(path, node, id(node) in attribute_bases)
+                elif isinstance(node, ast.Call):
+                    self._note_replaced_keywords(node)
                 elif isinstance(node, (ast.Import, ast.ImportFrom)):
                     imported = (
                         [alias.name for alias in node.names]
@@ -1508,7 +1521,25 @@ class _WorkspaceAnalyzer:
                         self.modules_with_unknown_rebinding.add("*")
             self._note_namespace_imports(walker)
 
-    def _note_namespace_imports(self, walker: "_FileScopeWalker") -> None:
+    def _note_replaced_keywords(self, call: ast.Call) -> None:
+        """`mock.patch.multiple(target, name=...)` sets the globals of a module that a string, or `__name__`, may name.
+
+        The target is not followed: the names count as set in every module.
+        """
+        function = getattr(call.func, "attr", getattr(call.func, "id", None))
+        if function != "multiple":
+            return
+        for keyword in call.keywords:
+            if keyword.arg is None:
+                self.modules_with_unknown_rebinding.add("*")
+                continue
+            for file in self.workspace.files.values():
+                for kind in (SymbolKind.BINDING, SymbolKind.UNRESOLVED_NAME):
+                    self.rebound_globals.add(
+                        Symbol(kind, file.module_key, (), keyword.arg)
+                    )
+
+    def _note_namespace_imports(self, walker: _FileScopeWalker) -> None:
         """`from lib import __dict__` (or `__setattr__`, `__dir__`, and the like) reaches the namespace of `lib`, as
         `lib.__dict__` does; so does `from . import __dict__` in a package, and the same import in `lib` itself.
         """

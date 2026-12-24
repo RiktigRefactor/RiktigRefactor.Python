@@ -35,6 +35,28 @@ def step(a, b):
     return a, b
 ```
 
+Statements that hold a `return` are accepted when they are the end of the function's body, and the call is returned:
+
+```python
+# Before
+def shipping(weight, zones):
+    base = weight * 2
+    for zone in zones:
+        if zone > base:
+            return zone
+    return base
+
+# After
+def shipping(weight, zones):
+    base = weight * 2
+    def _extracted1(zones, base):
+        for zone in zones:
+            if zone > base:
+                return zone
+        return base
+    return _extracted1(zones, base)
+```
+
 ## What is passed and returned
 
 - The parameters are the variables of enclosing functions that the selection reads, in order of first appearance: locals, parameters, variables of enclosing functions, comprehension variables, and (in a class body) class-level names, because a lambda or nested function cannot see them.
@@ -45,6 +67,10 @@ def step(a, b):
 - A variable that the selection assigns only on some paths is also passed in, so that it keeps its old value on the others.
 - Statements at the top level of a module return and re-assign every variable they bind, even one that nothing else reads, because module variables are attributes of the module that other code can see (`getattr`, `vars`, star imports, code outside the workspace).
   They are supported when no function or other module uses such a variable, and no file uses `__main__`, unless the statements only copy constants and names into plain names, which cannot run other code.
+- Statements with a `return` of the function pass no variable back, because the function ends with them; the call is `return _extracted1(...)`.
+  A path that falls off the end returns `None`, from the new function as from the original.
+  In an async generator, which cannot return a value, the call is a statement of its own, and the last one.
+  They may return a function or class that they define, as a decorator returns its wrapper; only its `__qualname__` changes (see [limitations](limitations.md#extract-non-capturing-lambda--iife)).
 - An import in the statements whose name is used afterwards (at module level, always) returns the name like a variable; the post-edit check is told that this name is no longer an import alias.
   `import a.b` binds `a`, and that is the name returned.
 - Statement lines are indented one more level, except lines inside a multi-line string.
@@ -89,6 +115,11 @@ This is the specification's [safety argument](https://github.com/RiktigRefactor/
 1. *Same values after.*
    Each variable that the selection can write and later code can read is returned and assigned.
    Where an exception could leave the selection after such a write and later code could see it, the tool refuses.
+1. *Same end of the function.*
+   A `return` of the function is accepted only in a selection that ends the function's body, outside every other statement, so no loop, `finally` clause, or context manager around the selection runs afterwards.
+   Every path through the selection then ends the function: with a value, with `None` at the end of the body, or with an exception.
+   The new function gives the same value or exception, and `return` passes it on at once, also as the value of a generator or a coroutine.
+   The function's variables are gone then, except for a function or generator expression made before the selection that uses one: the tool refuses when the selection assigns a variable that such code uses.
 1. *Same operations.*
    The selection may hold only the syntax on an [allow-list](../src/riktigrefactor/extract_iife_allow_list.py), and be only in the positions on it, each with the reason that it means the same inside a function.
    Everything else is refused, including syntax that a later Python adds.
@@ -103,7 +134,7 @@ This is the specification's [safety argument](https://github.com/RiktigRefactor/
 
 The codes are in [refusal-codes.md](../refusal-codes.md). The selection is refused when:
 
-- it contains `return`, a `break` or `continue` that leaves it, `yield`, `await`, `async for`, or `async with`;
+- it contains a `return` and is not the end of the function's body (the last statements inside an `if`, loop, `try`, or `with` are not), or a `break` or `continue` that leaves it, `yield`, `await`, `async for`, or `async with`;
 - it has syntax that is not on the allow-list;
 - it uses `super` in a class, or `__class__`, or `locals`, `vars`, `globals`, `eval`, `exec`, or `dir`, or can call one of them under another name; statements are also refused when their function uses `locals`, `vars`, `eval`, `exec`, or `dir`, because they could see the new local function or the missing assignments.
   This looks only in the same module: at module level the new function `_extracted1` is a global, and another module's `vars(lib)` or `dir(lib)` lists it, which is [listing reflection](limitations.md#what-a-program-can-observe-about-itself) and not refused;
@@ -119,6 +150,8 @@ The codes are in [refusal-codes.md](../refusal-codes.md). The selection is refus
 - statements assign a variable that the rest of the function reads, inside a `try` body (with an except or finally clause), an except or else clause of a `try` that has a finally clause, or a `with` body, and an exception could leave the selection after an assignment.
   Not when every statement after the first assignment only copies constants and local variables of the function that the statements do not change, so none can raise (a global or a builtin may be missing); nor around a `try` without a finally clause whose except clauses each only return or raise, reading nothing that the statements assign, or a `with` whose context managers are all calls of the builtin `open`, where the try statements and with statements around it are judged on their own.
   That cannot happen when the first statement that assigns such a variable is the last statement and its assignment is the final step: a single `name = value`, `a, b = value`, `a, b = c = value` (a chained assignment stores each target before it unpacks the next, so only its first target may unpack), `name += value`, or a one-name import, with no `:=` in it;
+- only code after a `return` or `raise`, which never runs, reads a variable from outside the selection: nothing needs its value, but without a parameter the name would mean another variable;
+- it contains a `return`, and a function or generator expression made outside the selection uses a variable that the selection assigns, even when the selection only copies plain values: nothing is assigned back;
 - a function created in the selection uses a variable that changes after it was copied (a variable assigned more than once, assigned after the selection or in a loop that holds it, deleted anywhere, or bound by `except ... as`, which unbinds it at the end of the clause); a function outside the selection uses a variable that the selection assigns and the selection could run code or raise, which would leave the function with only some of its writes done (not when it only copies constants, and names that are bound, into plain names: a variable of the function, which must be bound to be passed, a global that a statement that always runs binds before anything reads it, or a builtin, unpacking a tuple or list display into as many names as it has items); or a nested function assigns a variable the selection uses, or a generator expression does with `:=`, unless a builtin such as `any` uses it up at once;
 - a loop or comprehension around the selection repeats it, and a function, generator expression, or method created in it uses a variable that it assigns: every iteration shares that variable, and each call of the generated function would have its own.
   Only a listed argument of a builtin that uses it up at once and then drops it is fine: a generator expression as the first positional argument of `sum`, `any`, `all`, `sorted`, `list`, `tuple`, `set`, `frozenset`, `dict`, or `next`, or as the only one of `min` or `max`, and the `key` function of `min`, `max`, or `sorted`; any other argument, such as `dict(key=lambda: v)`, counts as kept;

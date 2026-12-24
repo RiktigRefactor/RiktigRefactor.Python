@@ -1,0 +1,8 @@
+{
+  "minimumPythonVersion": "3.6",
+  "refuse": "statement-not-movable",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §7.2.2 Annotated assignment statements"
+  ]
+}

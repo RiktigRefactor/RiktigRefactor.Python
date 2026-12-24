@@ -87,10 +87,16 @@ def test_a_good_workspace_in_a_git_repository(tmp_path, project):
       remove-dead-assignment [experimental]
       return-from-each-branch [experimental]
       replace-parameter-with-value [experimental]
+      reorder-parameters [experimental]
       unroll-loop [experimental]
       simplify-constant-condition [experimental]
       remove-unused-import [experimental]
       introduce-guard-clause [experimental]
+      split-and-condition [experimental]
+      join-nested-ifs [experimental]
+      consolidate-duplicate-conditional-fragments [experimental]
+      move-statement-into-branches [experimental]
+      chain-exclusive-ifs [experimental]
       replace-duplicate-function [experimental]
       move-to-module [experimental]
       extract-object-from-arguments [experimental]
@@ -274,7 +280,7 @@ def run_doctor(arguments, capsys, monkeypatch, tmp_path, registry=None):
     )
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
-    monkeypatch.chdir(tmp_path)
+    monkeypatch.chdir(str(tmp_path))
     code = cli.main(["doctor", *arguments])
     return code, capsys.readouterr()
 

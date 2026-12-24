@@ -1,13 +1,21 @@
-"""Move static member accepts only members and classes that its allow-list has a reason for, and checks its own result."""
+"""Move Static Member accepts only members and classes that its allow-list has a reason for, and checks its own result."""
 
 import ast
+import re
 import sys
 
 import pytest
 from inline_approval import verify_inline
-from syntax_tree_classes import concrete_node_classes, names_of_concrete_node_classes
+from syntax_tree_classes import (
+    MATCH_NODES,
+    NODES_NEW_IN_PYTHON_3_6,
+    NODES_NEW_IN_PYTHON_3_8,
+    concrete_node_classes,
+    names_of_concrete_node_classes,
+)
 
 from riktigrefactor import move_static_member as module
+from riktigrefactor import syntax_trees
 from riktigrefactor.markers import strip_markers
 from riktigrefactor.move_static_member import move_static_member
 from riktigrefactor.move_static_member_allow_list import (
@@ -22,6 +30,14 @@ from riktigrefactor.protocol import MoveStaticMemberRequest, Success
 from riktigrefactor.workspace import Workspace
 
 OF_LATER_VERSIONS = {"TemplateStr", "Interpolation"}
+if sys.version_info < (3, 11):
+    OF_LATER_VERSIONS |= {"TryStar"}
+if sys.version_info < (3, 10):
+    OF_LATER_VERSIONS |= MATCH_NODES
+if sys.version_info < (3, 8):
+    OF_LATER_VERSIONS |= NODES_NEW_IN_PYTHON_3_8
+if sys.version_info < (3, 6):
+    OF_LATER_VERSIONS |= NODES_NEW_IN_PYTHON_3_6
 
 PROGRAM = """
 class Target:
@@ -45,7 +61,7 @@ def move(files, target="Target"):
         files = {"main.py": files}
     texts = {}
     for path, text in files.items():
-        texts[path], selection = strip_markers(text.removeprefix("\n"))
+        texts[path], selection = strip_markers(re.sub(r"\A\n", "", text))
         if selection is not None:
             request = MoveStaticMemberRequest(path, selection.start, target)
     return move_static_member(request, Workspace.from_texts("/project", texts))
@@ -95,6 +111,12 @@ def test_the_statements_that_no_class_body_may_contain():
     statements = {
         c.__name__ for c in concrete_node_classes() if issubclass(c, ast.stmt)
     }
+    if sys.version_info < (3, 12):
+        statements.add("TypeAlias")
+    if sys.version_info < (3, 11):
+        statements.add("TryStar")
+    if sys.version_info < (3, 10):
+        statements.add("Match")
     verify_inline("\n".join(sorted(statements - set(CLASS_BODY_STATEMENTS))))
 
 
@@ -142,7 +164,7 @@ def test_syntax_that_a_later_python_adds_is_refused():
     ],
 )
 def test_values_that_can_move(value):
-    assert unsupported_value(ast.parse(value, mode="eval").body) is None
+    assert unsupported_value(syntax_trees.parse(value, mode="eval").body) is None
 
 
 @pytest.mark.parametrize(
@@ -159,11 +181,11 @@ def test_values_that_can_move(value):
         "{**{}}",
         "[*(1, 2)]",
         "1 + 2",
-        "f'a'",
+        *(["f'a'"] if sys.version_info >= (3, 6) else []),
     ],
 )
 def test_values_that_cannot_move(value):
-    assert unsupported_value(ast.parse(value, mode="eval").body) is not None
+    assert unsupported_value(syntax_trees.parse(value, mode="eval").body) is not None
 
 
 def test_without_a_bug_the_result_is_accepted():

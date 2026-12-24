@@ -18,7 +18,7 @@ It uses only the Python standard library: `ast` for syntax and `symtable` for sc
 
 ## Install
 
-It needs Node.js 22 or later, to install it, and Python 3.13 or later, to run it.
+It needs Node.js 22 or later, to install it, and Python 3.5 or later, to run it.
 
 ```shell
 npm install -g riktig-py
@@ -33,8 +33,11 @@ Every change to `main` is published as a prerelease; to try the latest, run `npm
 When npm has a newer version, `riktig-py` says so on stderr after it runs; it checks at most once a day.
 Set `RIKTIG_NO_UPDATE_CHECK=1` to turn that off.
 
-`riktig-py` runs with the first Python 3.13 or later it finds: `RIKTIG_PYTHON` if it is set, then the active virtual environment, then `py -3` on Windows, then `python3` and `python`.
+`riktig-py` runs with the first Python 3.5 or later it finds: `RIKTIG_PYTHON` if it is set, then the active virtual environment, then `py -3` on Windows, then `python3` and `python`.
 It parses your code with that Python, so use the version your project runs on.
+
+It supports versions of Python that are past their end of life on purpose.
+A project that is stuck on one needs tests before it can upgrade safely, and often needs refactoring before it can have tests.
 
 ## What it can do
 
@@ -44,26 +47,32 @@ The tool has these refactorings, and Batch to run any of them together:
 |---|:-:|
 | [Rename](docs/rename.md) | ✅ |
 | [Extract Non-capturing Lambda / IIFE](docs/extract-iife.md) | ✅ |
-| [Make method static](docs/make-method-static.md) | 🟡 |
-| [Move static member](docs/move-static-member.md) | ✅ |
-| [Convert to instance method](docs/convert-to-instance-method.md) | 🟡 |
-| [Extract object from arguments](docs/extract-object-from-arguments.md) | 🟡 |
-| [Replace duplicate method (Python: function)](docs/replace-duplicate-function.md) | 🟡 |
-| [Replace parameter with value](docs/replace-parameter-with-value.md) | 🟡 |
-| [Return from each branch](docs/return-from-each-branch.md) | 🟡 |
-| [Unroll loop](docs/unroll-loop.md) | 🟡 |
-| [Simplify constant condition](docs/simplify-constant-condition.md) | 🟡 |
-| [Extract constant](docs/extract-constant.md) | 🟡 |
-| [Extract variable](docs/extract-variable.md) | 🟡 |
-| [Inline function](docs/inline-function.md) | 🟡 |
-| [Move to module level](docs/move-to-module-level.md) | 🟡 |
-| [Remove dead assignment](docs/remove-dead-assignment.md) | 🟡 |
-| [Inline variable](docs/inline-variable.md) | 🟡 |
-| [Split variable](docs/split-variable.md) | 🟡 |
-| [Remove unused import](docs/remove-unused-import.md) | 🟡 |
-| [Introduce guard clause](docs/introduce-guard-clause.md) | 🟡 |
-| [Extract generator](docs/extract-generator.md) | 🟡 |
-| [Move to module](docs/move-to-module.md) | 🟡 |
+| [Make Method Static](docs/make-method-static.md) | 🟡 |
+| [Move Static Member](docs/move-static-member.md) | ✅ |
+| [Convert to Instance Method](docs/convert-to-instance-method.md) | 🟡 |
+| [Extract Object from Arguments](docs/extract-object-from-arguments.md) | 🟡 |
+| [Replace Duplicate Method (Python: function)](docs/replace-duplicate-function.md) | 🟡 |
+| [Replace Parameter with Value](docs/replace-parameter-with-value.md) | 🟡 |
+| [Reorder Parameters](docs/reorder-parameters.md) | 🟡 |
+| [Return from Each Branch](docs/return-from-each-branch.md) | 🟡 |
+| [Unroll Loop](docs/unroll-loop.md) | 🟡 |
+| [Simplify Constant Condition](docs/simplify-constant-condition.md) | 🟡 |
+| [Extract Constant](docs/extract-constant.md) | 🟡 |
+| [Extract Variable](docs/extract-variable.md) | 🟡 |
+| [Inline Function](docs/inline-function.md) | 🟡 |
+| [Move to Module Level](docs/move-to-module-level.md) | 🟡 |
+| [Remove Dead Assignment](docs/remove-dead-assignment.md) | 🟡 |
+| [Inline Variable](docs/inline-variable.md) | 🟡 |
+| [Split Variable](docs/split-variable.md) | 🟡 |
+| [Remove Unused Import](docs/remove-unused-import.md) | 🟡 |
+| [Introduce Guard Clause](docs/introduce-guard-clause.md) | 🟡 |
+| [Split And-Condition](docs/split-and-condition.md) | 🟡 |
+| [Join Nested Ifs](docs/join-nested-ifs.md) | 🟡 |
+| [Consolidate Duplicate Conditional Fragments](docs/consolidate-duplicate-conditional-fragments.md) | 🟡 |
+| [Move Statement into Branches](docs/move-statement-into-branches.md) | 🟡 |
+| [Chain Exclusive Ifs](docs/chain-exclusive-ifs.md) | 🟡 |
+| [Extract Generator](docs/extract-generator.md) | 🟡 |
+| [Move to Module](docs/move-to-module.md) | 🟡 |
 | [Extract Method](docs/extract-method.md) | ✅ |
 
 ✅ available · 🚧 in development · 🟡 experimental: may change behavior of your program · ❌ not yet
@@ -130,12 +139,12 @@ An expression becomes `(lambda subtotal, shipping: subtotal + shipping)(subtotal
 
 See more details in [docs/extract-iife.md](docs/extract-iife.md).
 
-### Move to module level
+### Move to Module Level
 
 Moves a nested function that captures nothing, such as one made by Extract Non-capturing Lambda / IIFE, out to module level.
 See [docs/move-to-module-level.md](docs/move-to-module-level.md).
 
-### Remove dead assignment
+### Remove Dead Assignment
 
 Deletes an assignment to a local variable that is never read.
 See [docs/remove-dead-assignment.md](docs/remove-dead-assignment.md).
@@ -150,40 +159,45 @@ See [docs/inline-variable.md](docs/inline-variable.md).
 Gives one assignment of a local that is assigned more than once, and the reads that only it reaches, a new name.
 See [docs/split-variable.md](docs/split-variable.md).
 
-### Return from each branch
+### Return from Each Branch
 
 Replaces `name = value` at the end of each branch of an `if` statement with `return value`, when `return name` comes right after the `if`.
 See [docs/return-from-each-branch.md](docs/return-from-each-branch.md).
 
-### Replace parameter with value
+### Replace Parameter with Value
 
 When every call passes the same literal for a parameter, assigns it in the body and drops the parameter and the arguments.
 See [docs/replace-parameter-with-value.md](docs/replace-parameter-with-value.md).
 
-### Unroll loop
+### Reorder Parameters
+
+Changes the order of a function's parameters and updates every call, by position where the order of evaluation cannot matter and by keyword elsewhere.
+See [docs/reorder-parameters.md](docs/reorder-parameters.md).
+
+### Unroll Loop
 
 Replaces a small `for` loop over `range(...)` or a tuple of literals with one copy of its body per value, each after an assignment to the loop variable.
 See [docs/unroll-loop.md](docs/unroll-loop.md).
 
-### Simplify constant condition
+### Simplify Constant Condition
 
 Replaces an `if` statement or `elif` clause whose condition is made of literals, such as `if 1 == 1:`, with the branch that runs.
 See [docs/simplify-constant-condition.md](docs/simplify-constant-condition.md).
 
-### Convert to instance method
+### Convert to Instance Method
 
-Makes a module-level function a method of the class whose `self` every call passes, the reverse of Move to module level.
+Makes a module-level function a method of the class whose `self` every call passes, the reverse of Move to Module Level.
 See [docs/convert-to-instance-method.md](docs/convert-to-instance-method.md).
 
-### Make method static
+### Make Method Static
 
 Turns a method of a closed class into a `@staticmethod` that takes its receiver, and rewrites each `self.m(args)` to `Class.m(self, args)`.
 See [docs/make-method-static.md](docs/make-method-static.md).
 
-### Move static member
+### Move Static Member
 
 Moves a `@staticmethod` or a literal class attribute to another closed class, in the same file or another module (`--create-target` makes the module), and rewrites `Source.name` to `Target.name`, adding the import each user file needs.
-Module-level functions use [Move to module](docs/move-to-module.md) instead.
+Module-level functions use [Move to Module](docs/move-to-module.md) instead.
 See [docs/move-static-member.md](docs/move-static-member.md).
 
 ### Extract Constant
@@ -201,27 +215,52 @@ See [docs/extract-variable.md](docs/extract-variable.md).
 Replaces a call of a module-level function with its body, or every call and the `def` with `--inline-all`.
 See [docs/inline-function.md](docs/inline-function.md).
 
-### Remove unused import
+### Remove Unused Import
 
 Deletes an import of a name that nothing uses, when not running it cannot be observed.
 See [docs/remove-unused-import.md](docs/remove-unused-import.md).
 
-### Introduce guard clause
+### Introduce Guard Clause
 
 Un-nests an `if` by leaving early with `return`, `continue`, or the jump that a branch already ends with.
 See [docs/introduce-guard-clause.md](docs/introduce-guard-clause.md).
 
-### Extract generator
+### Split And-Condition
+
+Turns `if a and b:` without `else` into `if a:` with `if b:` inside it.
+See [docs/split-and-condition.md](docs/split-and-condition.md).
+
+### Join Nested Ifs
+
+Turns `if a:` whose body is only `if b:`, neither with `else`, into `if a and b:`.
+See [docs/join-nested-ifs.md](docs/join-nested-ifs.md).
+
+### Consolidate Duplicate Conditional Fragments
+
+Removes the statement that every branch of an `if`/`elif`/`else` ends with, and puts one copy after the `if`.
+See [docs/consolidate-duplicate-conditional-fragments.md](docs/consolidate-duplicate-conditional-fragments.md).
+
+### Move Statement into Branches
+
+Moves the statement after an `if`/`elif`/`else` to the end of each branch, the opposite of Consolidate Duplicate Conditional Fragments.
+See [docs/move-statement-into-branches.md](docs/move-statement-into-branches.md).
+
+### Chain Exclusive Ifs
+
+Joins an `if` statement with the next one into an `if` / `elif` chain, when both compare one local variable with different literals.
+See [docs/chain-exclusive-ifs.md](docs/chain-exclusive-ifs.md).
+
+### Extract Generator
 
 Moves statements that yield into a nested generator function, and delegates to it with `yield from`.
 See [docs/extract-generator.md](docs/extract-generator.md).
 
-### Replace duplicate function
+### Replace Duplicate Function
 
 Points every call of a function at an identical one in the same file, and deletes the duplicate.
 See [docs/replace-duplicate-function.md](docs/replace-duplicate-function.md).
 
-### Move to module
+### Move to Module
 
 Moves a module-level function to another module that is already imported, and updates the imports of it.
 See [docs/move-to-module.md](docs/move-to-module.md).
@@ -231,7 +270,7 @@ See [docs/move-to-module.md](docs/move-to-module.md).
 Moves a selected expression, or whole statements, into a new function of the module that captures nothing, and calls it in their place.
 See [docs/extract-method.md](docs/extract-method.md).
 
-### Extract object from arguments
+### Extract Object from Arguments
 
 Groups some parameters of a function into a new frozen dataclass (Introduce Parameter Object), and updates its calls.
 See [docs/extract-object-from-arguments.md](docs/extract-object-from-arguments.md).

@@ -1,8 +1,14 @@
+from __future__ import annotations
+
 from pathlib import Path
 
 import pytest
 
-from riktigrefactor.names_in_build_files import build_file_mentioning, build_files_in
+from riktigrefactor.names_in_build_files import (
+    build_file_mentioning,
+    build_files_in,
+    words_that_entry_point_tables_may_hold,
+)
 
 
 def mentioning(root: Path, name: str, module: str) -> str | None:
@@ -106,3 +112,29 @@ def test_developer_scripts_are_not_read(tmp_path: Path) -> None:
         )
 
     assert mentioning(tmp_path, "go", "tool") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "holds_main"),
+    [
+        ('[project.scripts]\na = "pkg.cli:main"', True),
+        ('[project]\nscripts.a = "pkg.cli:main"', True),
+        ('[project]\nscripts = { a = "pkg.cli:main" }', True),
+        ('project.scripts.a = "pkg.cli:main"', True),
+        ('[project]\n"scripts".a = "pkg.cli:main"', True),
+        ('["project"."scripts"]\na = "pkg.cli:main"', True),
+        ('[tool.poe]\nb = 1\n[ project . scripts ]\na = "pkg.cli:main"', True),
+        ('[tool.poe]\nb = 1\n["project".scripts]\na = "pkg.cli:main"', True),
+        ("[project.scripts]\na = 'pkg.cli:\\u006dain'", True),
+        (
+            '[project]\ndescription = """\n[tool.poe]\n"""\nscripts.a = "pkg.cli:main"',
+            True,
+        ),
+        ('[tool.poe.tasks]\nb = { script = "pkg.cli:main" }', False),
+        ('[project]\nname = "main"', False),
+    ],
+)
+def test_without_a_toml_parser_all_that_may_be_an_entry_point_counts(
+    text: str, *, holds_main: bool
+) -> None:
+    assert ("main" in words_that_entry_point_tables_may_hold(text)) == holds_main

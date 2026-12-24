@@ -1,0 +1,14 @@
+{
+  "options": {
+    "newName": "m"
+  },
+  "refuse": "variable-changed-before-next-assignment",
+  "minimumPythonVersion": "3.8",
+  "naiveShouldFail": true,
+  "notes": "`:=` in a generator expression binds the function's variable whenever the generator goes on.",
+  "spec": [
+    "Python \u00a76.12 Assignment expressions",
+    "Python \u00a76.2.8 Generator expressions",
+    "Python \u00a74.2.1 Binding of names"
+  ]
+}
