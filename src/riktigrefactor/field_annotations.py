@@ -16,6 +16,7 @@ from typing import Any
 from riktigrefactor import syntax_trees
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.semantics import Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
 
@@ -80,7 +81,7 @@ class _Evaluation:
             self._object_of(bindings.meanings.of_symbol(module_global).certain, True)
         elif bindings.module_of_file(
             file.path
-        ).dynamic_name_uses or bindings.global_may_be_rebound_elsewhere(module_global):
+        ).dynamic_name_uses or global_may_be_rebound(self.context, module_global):
             raise _NotKnownToBePlainError
 
     def value_of(self, file: SourceFile, node: ast.expr, is_alone: bool = False) -> Any:
@@ -131,7 +132,7 @@ class _Evaluation:
         if (
             len(found) != 1
             or not origin.is_module_global
-            or bindings.global_may_be_rebound_elsewhere(origin)
+            or global_may_be_rebound(self.context, origin)
         ):
             raise _NotKnownToBePlainError
         return self.context.file(found[0].file), found[0].node

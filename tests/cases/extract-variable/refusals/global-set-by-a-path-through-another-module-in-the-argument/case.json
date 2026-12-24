@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "patched"
+  },
+  "refuse": "evaluation-order-changes",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.16 Evaluation order",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "mock.patch reaches lib.describe through a module that imports lib under another name."
+}

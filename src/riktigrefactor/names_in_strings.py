@@ -16,7 +16,11 @@ import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
-from riktigrefactor.dynamic_access import AnalyzedWorkspace, spells_in_a_format_field
+from riktigrefactor.dynamic_access import (
+    AnalyzedWorkspace,
+    find_dynamic_access,
+    spells_in_a_format_field,
+)
 from riktigrefactor.module_import_effects import names_the_file_may_be_imported_as
 from riktigrefactor.name_locations import (
     IDENTIFIER,
@@ -24,7 +28,7 @@ from riktigrefactor.name_locations import (
     readings_of_text,
     words_in_text,
 )
-from riktigrefactor.protocol import Location, Position
+from riktigrefactor.protocol import DynamicAccess, Location, Position
 from riktigrefactor.semantics import Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
 
@@ -59,6 +63,37 @@ class NameInText:
     location: Location
     words: frozenset[str] = frozenset()
     """Every word of the text when it is code, which can pass a parameter by keyword; nothing for a path."""
+
+
+def find_access_by_spelling(
+    context: AnalyzedWorkspace, symbols: Iterable[Symbol]
+) -> Iterator[tuple[DynamicAccess, str, Location | None]]:
+    """What find_dynamic_access yields, and each text that names one of the module globals, such as the path that
+    `mock.patch("lib.describe")` gets.
+    """
+    symbols = list(symbols)
+    yield from find_dynamic_access(context, symbols)
+    for found in find_strings_naming_globals(context, symbols):
+        yield DynamicAccess.MATCHING_STRINGS, found.description, found.location
+
+
+def global_may_be_rebound(context: AnalyzedWorkspace, symbol: Symbol) -> bool:
+    """Whether code outside the module's own statements may rebind the module global, also by a path in a string, as
+    `mock.patch("lib.describe")` does. Code in a string that only mentions the name, as a doctest does, does not count.
+    """
+    return symbol.is_module_global and (
+        context.bindings.global_may_be_rebound_elsewhere(symbol)
+        or path_naming_global(context, symbol) is not None
+    )
+
+
+def path_naming_global(context: AnalyzedWorkspace, symbol: Symbol) -> NameInText | None:
+    """A text with a path to the module global, whether or not the module binds it."""
+    key = ("path-naming-global", symbol)
+    if key not in context.cache:
+        finder = _Finder(context, {symbol.module: {symbol.name}}, None)
+        context.cache[key] = next(finder.find_paths(), None)
+    return context.cache[key]
 
 
 def find_strings_naming_globals(
@@ -291,12 +326,25 @@ class _Finder:
         yield from find_code_in_strings_naming(
             self.context, self.all_names | ({self.member} if self.member else set())
         )
+        yield from self.find_paths()
+
+    def find_paths(self) -> Iterator[NameInText]:
+        """Texts with a path to one of the globals, and calls that get a module and the name of its member."""
+        for path, text in self.context.workspace.scripts.items():
+            if self._text_has_a_path_to_one(text):
+                yield NameInText(
+                    f"the code in {path}, which is not a .py file,",
+                    Location(path, Position(1, 1), Position(1, 1)),
+                )
         for file in self.context.workspace.files.values():
+            run_as_code = {
+                id(node) for node in _strings_run_as_code(self.context, file)
+            }
             for node in ast.walk(file.tree):
                 if (
                     isinstance(node, ast.Constant)
                     and isinstance(node.value, str)
-                    and self._string_names_one(node, file)
+                    and self._string_names_one(node, file, id(node) in run_as_code)
                 ):
                     yield NameInText(
                         f"the string {_shortened(node.value)!r} in {file.path}",
@@ -308,23 +356,21 @@ class _Finder:
                     description = f"a call with a module, or the name of one, and the name of its member in {file.path}"
                     yield NameInText(description, file.location_of_node(node))
 
-    def _string_names_one(self, node: ast.Constant, file: SourceFile) -> bool:
+    def _string_names_one(
+        self, node: ast.Constant, file: SourceFile, is_run_as_code: bool
+    ) -> bool:
         text = node.value
         if self.all_names.isdisjoint(
             words_in_text(text)
         ) and self._goes_through_no_module(text):
             return False
-        if isinstance(self.context.parents.of(file, node), ast.Expr):
-            return False  # a docstring, or a string that nothing uses
-        readings = readings_of_text(text)
-        for path in (
-            path for reading in readings for path in _PATH_IN_TEXT.findall(reading)
+        if not is_run_as_code and isinstance(
+            self.context.parents.of(file, node), ast.Expr
         ):
-            parts = re.split("[.:]", path)
-            if any(
-                self._path_names_one(parts[start:]) for start in range(len(parts) - 1)
-            ):
-                return True
+            return False  # a docstring, or a string that nothing uses
+        if self._text_has_a_path_to_one(text):
+            return True
+        readings = readings_of_text(text)
         if any(
             name in self.all_names
             for reading in readings
@@ -345,6 +391,15 @@ class _Finder:
             ),
         )
         return isinstance(self.context.parents.of(file, node), joined)
+
+    def _text_has_a_path_to_one(self, text: str) -> bool:
+        return any(
+            self._path_names_one(parts[start:])
+            for reading in readings_of_text(text)
+            for path in _PATH_IN_TEXT.findall(reading)
+            for parts in (re.split("[.:]", path),)
+            for start in range(len(parts) - 1)
+        )
 
     def _goes_through_no_module(self, text: str) -> bool:
         return "." not in text and ":" not in text

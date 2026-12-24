@@ -26,7 +26,6 @@ from riktigrefactor import newer_syntax
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
-    find_dynamic_access,
     is_called_directly,
     use_of_frame_locals_reached_from,
     uses_of_callers_scope,
@@ -42,6 +41,7 @@ from riktigrefactor.module_import_effects import (
     workspace_makes_imports_lazy,
 )
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
+from riktigrefactor.names_in_strings import find_access_by_spelling
 from riktigrefactor.names_set_from_outside import (
     why_name_may_not_be_the_builtin,
 )
@@ -2756,7 +2756,9 @@ class Extraction:
         if self.cannot_run_code():
             return
         context = self.context
-        for _, description, location in find_dynamic_access(context, module_globals):
+        for _, description, location in find_access_by_spelling(
+            context, module_globals
+        ):
             if location is not None and self.runs_only_after_the_selection(location):
                 continue
             raise self.refuse(

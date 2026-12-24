@@ -16,10 +16,10 @@ from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
 from riktigrefactor.imports_of_another_file import file_that_a_new_import_may_mean
 from riktigrefactor.module_import_effects import (
     names_of_submodules,
-    names_the_file_may_be_imported_as,
 )
 from riktigrefactor.module_window import code_that_may_use_before
 from riktigrefactor.move_to_module import files_imported_by
+from riktigrefactor.names_in_strings import global_may_be_rebound, path_naming_global
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
@@ -183,7 +183,7 @@ def why_global_may_be_unbound(context: AnalyzedWorkspace, symbol: Symbol) -> str
         return None
     if any(occurrence.role in _ROLES_THAT_UNBIND for occurrence in occurrences):
         return "it is deleted, by del or at the end of an except clause"
-    if bindings.global_may_be_rebound_elsewhere(symbol):
+    if global_may_be_rebound(context, symbol):
         return "other code may delete it from the module"
     definition = next(
         (
@@ -247,9 +247,11 @@ def why_global_may_be_set_from_outside(
             "the module object or its namespace is used as a value, through which other code may set any name",
             None,
         )
-    dotted_names = {
-        f"{module}.{name}" for module in names_the_file_may_be_imported_as(file)
-    }
+    named = path_naming_global(
+        context, Symbol(SymbolKind.BINDING, file.module_key, (), name)
+    )
+    if named is not None:
+        return f"{named.description} may set {name} on the module", named.location
     may_get_module_by_name = (
         next(sys_modules_reads(context), None) is not None
         or bindings.any_module_may_be_changed()
@@ -273,9 +275,7 @@ def why_global_may_be_set_from_outside(
                 if is_on_unknown_object and not is_own_attribute:
                     location = other.location_of_node(node)
             elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if node.value in dotted_names or (
-                    may_get_module_by_name and node.value == name
-                ):
+                if may_get_module_by_name and node.value == name:
                     location = other.location_of_node(node)
             elif may_get_module_by_name and _sets_a_computed_name(node):
                 location = other.location_of_node(node)

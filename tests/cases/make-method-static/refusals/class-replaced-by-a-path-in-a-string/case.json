@@ -1,0 +1,10 @@
+{
+  "options": {},
+  "refuse": "class-not-closed",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "The static call Order.total(self, 2) would look Order up in the module while it is replaced."
+}

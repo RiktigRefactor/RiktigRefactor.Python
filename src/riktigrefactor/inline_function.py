@@ -17,7 +17,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
-from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.names_in_strings import (
+    find_access_by_spelling,
+    global_may_be_rebound,
+)
 from riktigrefactor.protocol import (
     InlineFunctionRequest,
     Location,
@@ -464,7 +468,7 @@ def _check_function(context: AnalyzedWorkspace, function: _Function) -> None:
         o.role is OccurrenceRole.DELETE
         for o in bindings.occurrences_of(function.symbol)
     )
-    if is_deleted or bindings.global_may_be_rebound_elsewhere(function.symbol):
+    if is_deleted or global_may_be_rebound(context, function.symbol):
         raise _refuse(
             InlineFunctionCodes.FUNCTION_NOT_INLINABLE,
             f"{node.name} may be deleted or rebound, so a call might not run this def.",
@@ -476,7 +480,7 @@ def _check_function(context: AnalyzedWorkspace, function: _Function) -> None:
             "The def shares its lines with other code.",
             location,
         )
-    for _, description, where in find_dynamic_access(context, [function.symbol]):
+    for _, description, where in find_access_by_spelling(context, [function.symbol]):
         raise _refuse(
             InlineFunctionCodes.DYNAMIC_ACCESS_POSSIBLE,
             f"{description} may use {node.name} by its spelling.",
@@ -732,7 +736,7 @@ def _plan_call(
         Symbol(SymbolKind.BINDING, file.module_key, caller.path, name)
         for name in new_names.values()
     ]
-    for _, description, where in find_dynamic_access(context, introduced):
+    for _, description, where in find_access_by_spelling(context, introduced):
         raise _refuse(
             InlineFunctionCodes.DYNAMIC_ACCESS_POSSIBLE,
             f"{description} may see the variables that inlining adds to the caller.",
@@ -939,14 +943,14 @@ def _check_call_is_after_binding(
             or not isinstance(statement, ast.ImportFrom)
             or not isinstance(context.parents.of(file, statement), ast.Module)
             or is_deleted
-            or bindings.global_may_be_rebound_elsewhere(occurrence.symbol)
+            or global_may_be_rebound(context, occurrence.symbol)
         ):
             raise _refuse(
                 InlineFunctionCodes.FUNCTION_MAY_BE_UNBOUND,
                 "The call's name is not bound once, by a from-import of the function's own module at module level.",
                 where,
             )
-        for _, description, dynamic_where in find_dynamic_access(
+        for _, description, dynamic_where in find_access_by_spelling(
             context, [occurrence.symbol]
         ):
             raise _refuse(

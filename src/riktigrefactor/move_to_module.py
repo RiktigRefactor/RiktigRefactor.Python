@@ -17,7 +17,6 @@ import warnings as python_warnings
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
-    find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
     sys_modules_reads,
 )
@@ -28,6 +27,10 @@ from riktigrefactor.module_import_effects import (
     why_import_may_have_effects,
 )
 from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
+from riktigrefactor.names_in_strings import (
+    find_access_by_spelling,
+    global_may_be_rebound,
+)
 from riktigrefactor.protocol import (
     ALLOW_IMPORT_CHANGES_OPTION,
     CREATE_TARGET_OPTION,
@@ -170,7 +173,9 @@ class _Move:
                 )
         self._check_imports_to_copy()
         for symbol in (self.symbol, self.new_symbol):
-            for _, description, where in find_dynamic_access(self.context, [symbol]):
+            for _, description, where in find_access_by_spelling(
+                self.context, [symbol]
+            ):
                 raise RefusalError(
                     MoveToModuleCodes.DYNAMIC_ACCESS_POSSIBLE,
                     f"{description} may use {symbol.name} by its spelling.",
@@ -214,7 +219,7 @@ class _Move:
             and isinstance(definitions[0].node, _FUNCTION_NODES)
             and not symbol.name.startswith("__")
         ):
-            if self.bindings.global_may_be_rebound_elsewhere(symbol):
+            if global_may_be_rebound(self.context, symbol):
                 raise RefusalError(
                     MoveToModuleCodes.NOT_A_MODULE_FUNCTION,
                     f"Code in the workspace may rebind {symbol.name} at run time, so its calls may not reach this "
@@ -418,7 +423,7 @@ class _Move:
         return (
             origin == Symbol(SymbolKind.BINDING, self.target.module_key, (), name)
             and len(self.bindings.binding_occurrences_of(origin)) == 1
-            and not self.bindings.global_may_be_rebound_elsewhere(origin)
+            and not global_may_be_rebound(self.context, origin)
         )
 
     def _import_binding(
@@ -427,9 +432,7 @@ class _Move:
         """The import statement directly in the module that binds the name, and nothing else binds it."""
         symbol = Symbol(SymbolKind.BINDING, file.module_key, (), name)
         definitions = self.bindings.binding_occurrences_of(symbol)
-        if len(definitions) != 1 or self.bindings.global_may_be_rebound_elsewhere(
-            symbol
-        ):
+        if len(definitions) != 1 or global_may_be_rebound(self.context, symbol):
             return None
         for statement in file.tree.body:
             if (
@@ -450,9 +453,7 @@ class _Move:
             if self._import_binding(file, name) is None:
                 return False
             origin = self.bindings.origin_of(symbol)
-            if origin == symbol or self.bindings.global_may_be_rebound_elsewhere(
-                origin
-            ):
+            if origin == symbol or global_may_be_rebound(self.context, origin):
                 return False
             origins.append((origin.kind, origin.module, origin.name))
         return origins[0] == origins[1]
@@ -463,7 +464,7 @@ class _Move:
             for alias in aliases:
                 name = alias.asname or alias.name.partition(".")[0]
                 symbol = Symbol(SymbolKind.BINDING, self.target.module_key, (), name)
-                for _, description, where in find_dynamic_access(
+                for _, description, where in find_access_by_spelling(
                     self.context, [symbol]
                 ):
                     raise RefusalError(

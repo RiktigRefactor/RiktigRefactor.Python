@@ -251,6 +251,8 @@ Files under other hidden directories, hidden files, and files under directories 
 
 This applies to every refactoring that checks for code using a module-level name by its spelling.
 
+- A string with a path to the name, such as `mock.patch("lib.describe")`, counts as a use of it that may also replace it.
+  A path that is put together at run time is not seen.
 - `importlib.import_module` and `__import__` are assumed to reach a name only where the workspace spells it, as an attribute or a string, or may read a module's namespace as a whole (`__dict__`, `vars`, `dir`, `inspect.getmembers`).
   A name computed at run time, as in `getattr(module, computed_name)`, is not seen, and the refactoring can then change behavior.
 

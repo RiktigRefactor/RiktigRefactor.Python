@@ -15,8 +15,9 @@ import unicodedata
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
-from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.module_import_effects import names_of_submodules
+from riktigrefactor.names_in_strings import find_access_by_spelling
 from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.protocol import (
     ExtractConstantRequest,
@@ -114,7 +115,7 @@ def extract_constant(request: ExtractConstantRequest, workspace: Workspace) -> R
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
     constant = Symbol(SymbolKind.BINDING, file.module_key, (), request.name)
     _check_name_is_free(context, file, request.name, constant)
-    for _, description, where in find_dynamic_access(context, [constant]):
+    for _, description, where in find_access_by_spelling(context, [constant]):
         raise RefusalError(
             ExtractConstantCodes.DYNAMIC_ACCESS_POSSIBLE,
             f"{description} may see or use the new module name {request.name} by its spelling.",

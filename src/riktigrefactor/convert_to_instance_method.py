@@ -24,8 +24,12 @@ from riktigrefactor.closed_classes import (
     uses_of_class_other_than_calls,
     why_class_definition_is_not_closed,
 )
-from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.instance_attributes import find_dynamic_attribute_access
+from riktigrefactor.names_in_strings import (
+    find_access_by_spelling,
+    global_may_be_rebound,
+)
 from riktigrefactor.protocol import (
     ALLOW_OPEN_CLASS_OPTION,
     ConvertToInstanceMethodRequest,
@@ -161,7 +165,7 @@ def _module_function_at(
         and isinstance(definitions[0].node, ast.FunctionDef)
         and definitions[0].file == file.path
         and definitions[0].node in file.tree.body
-        and not context.bindings.global_may_be_rebound_elsewhere(symbol)
+        and not global_may_be_rebound(context, symbol)
     ):
         return definitions[0].node, symbol
     raise _refuse(
@@ -511,7 +515,7 @@ def check_dynamic_access(context: AnalyzedWorkspace, symbol: Symbol, name: str) 
             where,
         )
 
-    for _, description, where in find_dynamic_access(context, [symbol]):
+    for _, description, where in find_access_by_spelling(context, [symbol]):
         raise possible(description, where)
     for _, description, where in find_dynamic_attribute_access(
         context, {name, *_ATTRIBUTES_REACHING_CLASS_OR_FUNCTION}

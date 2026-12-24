@@ -19,6 +19,7 @@ from riktigrefactor.local_variables import (
     DYNAMIC_ACCESS_POSSIBLE,
     is_in_generator_expression,
 )
+from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.names_set_from_outside import why_name_may_not_be_the_builtin
 from riktigrefactor.new_local_name import (
     NewLocalNameCodes,
@@ -845,7 +846,7 @@ class _Stability:
         return earlier
 
     def _is_global_bound_once_before_function(self, symbol: Symbol) -> bool:
-        if self.bindings.global_may_be_rebound_elsewhere(symbol):
+        if global_may_be_rebound(self.context, symbol):
             return False
         occurrences = self.bindings.occurrences_of(symbol)
         if any(

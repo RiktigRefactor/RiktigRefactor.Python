@@ -11,8 +11,9 @@ import io
 import re
 
 from riktigrefactor import syntax_trees
-from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.module_import_effects import names_of_submodules
+from riktigrefactor.names_in_strings import find_access_by_spelling
 from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.protocol import (
     Location,
@@ -79,7 +80,7 @@ def move_to_module_level(
     module_symbol = Symbol(SymbolKind.BINDING, file.module_key, (), symbol.name)
     _check_module_name_is_free(context, file, function.name, module_symbol, location)
     for checked in (symbol, module_symbol):
-        for _, description, where in find_dynamic_access(context, [checked]):
+        for _, description, where in find_access_by_spelling(context, [checked]):
             raise _refuse(
                 MoveToModuleLevelCodes.DYNAMIC_ACCESS_POSSIBLE,
                 f"{description} may use the name {function.name} by its spelling.",

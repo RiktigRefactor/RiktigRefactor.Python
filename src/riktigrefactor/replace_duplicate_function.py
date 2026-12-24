@@ -12,8 +12,11 @@ import copy
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
-    find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
+)
+from riktigrefactor.names_in_strings import (
+    find_access_by_spelling,
+    global_may_be_rebound,
 )
 from riktigrefactor.protocol import (
     RefactoringWarning,
@@ -100,7 +103,7 @@ def replace_duplicate_function(
     kept_symbol = Symbol(SymbolKind.BINDING, file.module_key, (), kept.name)
     calls = _calls_to_retarget(context, file, duplicate, duplicate_symbol)
     for symbol in (duplicate_symbol, kept_symbol):
-        for _, description, where in find_dynamic_access(context, [symbol]):
+        for _, description, where in find_access_by_spelling(context, [symbol]):
             raise RefusalError(
                 ReplaceDuplicateFunctionCodes.DYNAMIC_ACCESS_POSSIBLE,
                 f"{description} may use {symbol.name} by its spelling.",
@@ -140,7 +143,7 @@ def replace_duplicate_function(
 def _not_a_module_function(name: str) -> RefusalError:
     return RefusalError(
         ReplaceDuplicateFunctionCodes.NOT_A_MODULE_FUNCTION,
-        f"{name} is not a function defined exactly once by a def directly in this file's module.",
+        f"{name} is not a function defined exactly once by a def directly in this file's module, which nothing else rebinds.",
     )
 
 
@@ -162,7 +165,7 @@ def _function_named(context: AnalyzedWorkspace, file: SourceFile, name: str):
         and definitions[0].role is OccurrenceRole.DEFINITION
         and definitions[0].node in file.tree.body
         and isinstance(definitions[0].node, _FUNCTION_NODES)
-        and not context.bindings.global_may_be_rebound_elsewhere(symbol)
+        and not global_may_be_rebound(context, symbol)
         and not name.startswith("__")
     ):
         return definitions[0].node

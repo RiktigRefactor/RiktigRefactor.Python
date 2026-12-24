@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, is_in_function
+from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.names_set_from_outside import why_name_may_not_be_the_builtin
 from riktigrefactor.protocol import (
     Location,
@@ -253,7 +254,7 @@ def _check_range_is_the_builtin(
             f"Importing the submodule {submodule} sets the package's global range.",
             location,
         )
-    if bindings.global_may_be_rebound_elsewhere(module_global):
+    if global_may_be_rebound(context, module_global):
         raise RefusalError(
             UnrollLoopCodes.DYNAMIC_ACCESS_POSSIBLE,
             "Code may set the module's global range by its spelling, which would hide the builtin.",

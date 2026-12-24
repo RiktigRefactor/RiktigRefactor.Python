@@ -19,7 +19,6 @@ from typing import Union
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
-    find_dynamic_access,
     module_object_by_name_may_reach,
     sys_modules_reads,
 )
@@ -34,6 +33,7 @@ from riktigrefactor.module_import_effects import (
     why_first_import_may_have_effects,
 )
 from riktigrefactor.protocol import (
+from riktigrefactor.names_in_strings import find_access_by_spelling
     DynamicAccess,
     Location,
     RefusalCodes,
@@ -347,7 +347,7 @@ def _check_nothing_uses_the_name(
 def _check_no_dynamic_access_can_reach(
     context: AnalyzedWorkspace, file: SourceFile, symbol: Symbol
 ) -> None:
-    for access, description, where in find_dynamic_access(context, [symbol]):
+    for access, description, where in find_access_by_spelling(context, [symbol]):
         call = _call_of_function_at(context, where)
         if (
             access is DynamicAccess.EVAL

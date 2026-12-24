@@ -1,0 +1,9 @@
+{
+  "options": {},
+  "refuse": "function-not-inlinable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §4.2.2 Resolution of names"
+  ]
+}

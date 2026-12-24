@@ -10,6 +10,7 @@ import ast
 from collections.abc import Iterator
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import OccurrenceRole, ScopeKind, Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
@@ -98,7 +99,7 @@ def why_class_definition_is_not_closed(
     class_symbol = symbol_of_class(context, file, class_node)
     if len(
         context.bindings.binding_occurrences_of(class_symbol)
-    ) != 1 or context.bindings.global_may_be_rebound_elsewhere(class_symbol):
+    ) != 1 or global_may_be_rebound(context, class_symbol):
         return "is bound more than once"
     return None
 

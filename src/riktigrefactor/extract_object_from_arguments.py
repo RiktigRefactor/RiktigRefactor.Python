@@ -26,13 +26,16 @@ from riktigrefactor.closed_classes import (
 )
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
-    find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
 )
 from riktigrefactor.field_annotations import can_annotate_a_field
 from riktigrefactor.instance_attributes import find_dynamic_attribute_access
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
+)
+from riktigrefactor.names_in_strings import (
+    find_access_by_spelling,
+    global_may_be_rebound,
 )
 from riktigrefactor.protocol import (
     ExtractObjectFromArgumentsRequest,
@@ -188,7 +191,7 @@ class _Grouping:
                 symbol.is_module_global
                 and symbol.module == self.file.module_key
                 and function in self.file.tree.body
-                and not self.bindings.global_may_be_rebound_elsewhere(symbol)
+                and not global_may_be_rebound(self.context, symbol)
             ):
                 return function, symbol, None
             class_node = self.context.parents.of(self.file, function)
@@ -747,7 +750,9 @@ class _Grouping:
             *new_symbols_elsewhere,
             *self._parameter_symbols(),
         ):
-            for _, description, where in find_dynamic_access(self.context, [symbol]):
+            for _, description, where in find_access_by_spelling(
+                self.context, [symbol]
+            ):
                 raise RefusalError(
                     ExtractObjectFromArgumentsCodes.DYNAMIC_ACCESS_POSSIBLE,
                     f"{description} may use {symbol.name} by its spelling.",

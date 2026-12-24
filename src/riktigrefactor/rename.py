@@ -44,6 +44,7 @@ from riktigrefactor.name_locations import words_in_text
 from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
 from riktigrefactor.names_in_strings import (
     find_strings_naming_globals,
+    global_may_be_rebound,
     texts_reaching_function,
 )
 from riktigrefactor.names_in_stubs import stub_declaring
@@ -1351,7 +1352,7 @@ def _all_calls_of_function_if_known(
                 "runpy returns the globals of a module, which may be called without their names",
                 _location_of(bindings, occurrence),
             )
-    if bindings.global_may_be_rebound_elsewhere(function_symbol):
+    if global_may_be_rebound(context, function_symbol):
         return why("its name may be rebound from elsewhere")
     calls: list[tuple[SourceFile, ast.Call]] = []
     for occurrence in bindings.occurrences_with_origin(function_symbol):
@@ -1369,7 +1370,7 @@ def _all_calls_of_function_if_known(
             and occurrence.scope.kind is ScopeKind.CLASS
         ):
             return why("an import makes it an attribute of a class", location)
-        if bindings.global_may_be_rebound_elsewhere(occurrence.symbol):
+        if global_may_be_rebound(context, occurrence.symbol):
             return why("a name that imports it may be rebound from elsewhere", location)
         if occurrence.role is OccurrenceRole.IMPORT_SOURCE_NAME:
             for partner in _same_span_partners_or_alias_binding(context, occurrence):

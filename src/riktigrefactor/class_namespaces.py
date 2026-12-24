@@ -11,6 +11,7 @@ import importlib
 from collections.abc import Iterable
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import (
     Occurrence,
@@ -207,9 +208,7 @@ def _definition_of(
     bindings = context.bindings.binding_occurrences_of(origin)
     if len(bindings) != 1 or not isinstance(bindings[0].node, ast.ClassDef):
         return None
-    if origin.is_module_global and context.bindings.global_may_be_rebound_elsewhere(
-        origin
-    ):
+    if origin.is_module_global and global_may_be_rebound(context, origin):
         return None
     return context.file(bindings[0].file), bindings[0].node
 
