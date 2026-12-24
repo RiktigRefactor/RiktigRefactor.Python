@@ -16,9 +16,9 @@ import unicodedata
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.members_with_a_role import role_of_global
 from riktigrefactor.module_import_effects import names_of_submodules
 from riktigrefactor.names_in_strings import find_access_by_spelling
-from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.protocol import (
     ExtractConstantRequest,
     Location,
@@ -192,9 +192,9 @@ def _check_name_is_free(
         name in names_of_submodules(context.workspace, file)
     ):
         raise taken("it is, or may be, the name of a submodule")
-    role = role_of_a_module_global(name, context.workspace)
+    role = role_of_global(context, file, name)
     if role is not None:
-        raise taken(role)
+        raise taken(role.why)
 
 
 # ---- the literal and its occurrences ------------------------------------------------------------------------

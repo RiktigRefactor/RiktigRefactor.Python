@@ -14,6 +14,7 @@ from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_uses_of_the_spelling_outside_the_binding_model,
 )
+from riktigrefactor.members_with_a_role import check_function_has_no_role
 from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
     global_may_be_rebound,
@@ -100,6 +101,9 @@ def replace_duplicate_function(
     _check_equivalent(file, kept, duplicate)
     _check_definition_order(file, kept, duplicate)
     duplicate_symbol = Symbol(SymbolKind.BINDING, file.module_key, (), duplicate.name)
+    check_function_has_no_role(
+        context, duplicate_symbol, file.location_of_node(duplicate)
+    )
     kept_symbol = Symbol(SymbolKind.BINDING, file.module_key, (), kept.name)
     calls = _calls_to_retarget(context, file, duplicate, duplicate_symbol)
     for symbol in (duplicate_symbol, kept_symbol):

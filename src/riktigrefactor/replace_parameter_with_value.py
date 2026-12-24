@@ -12,6 +12,7 @@ from typing import Tuple
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
+from riktigrefactor.members_with_a_role import check_function_has_no_role
 from riktigrefactor.protocol import (
     RefusalCodes,
     RefusalError,
@@ -79,6 +80,16 @@ def replace_parameter_with_value(
             f"{description} may use the parameter {parameter_occurrence.source_name} by its spelling.",
             where,
         )
+    for occurrence in context.bindings.module_of_file(
+        function_file.path
+    ).occurrences_of_node(function):
+        if (
+            occurrence.role is OccurrenceRole.DEFINITION
+            and occurrence.symbol.is_module_global
+        ):
+            check_function_has_no_role(
+                context, occurrence.symbol, function_file.location_of_node(function)
+            )
     calls = _every_call(context, function, function_file)
     arguments = [
         (call_file, call, _argument_for(call_file, function, parameter, call))

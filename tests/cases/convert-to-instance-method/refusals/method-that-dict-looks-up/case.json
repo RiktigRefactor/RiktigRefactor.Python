@@ -1,0 +1,12 @@
+{
+  "options": {
+    "receiver": "settings"
+  },
+  "refuse": "runtime-protocol-name",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §3.3.7 Emulating container types"
+  ],
+  "notes": "dict asks an object that has a method keys for its items, and otherwise takes pairs."
+}

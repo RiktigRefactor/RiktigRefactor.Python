@@ -36,6 +36,7 @@ class RefusalCodes:
     PATTERN_NOT_FOUND = "pattern-not-found"
     PATTERN_AMBIGUOUS = "pattern-ambiguous"
     MODULE_MAY_HAVE_ANOTHER_NAME = "module-may-have-another-name"
+    RUNTIME_PROTOCOL_NAME = "runtime-protocol-name"
     NOT_A_GIT_REPOSITORY = "not-a-git-repository"
     UNCOMMITTED_CHANGES = "uncommitted-changes"
     COMMIT_UNSUPPORTED_FOR_BATCH = "commit-unsupported-for-batch"

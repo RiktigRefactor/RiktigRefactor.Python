@@ -96,7 +96,6 @@ class ReorderParametersCodes:
     CALL_NOT_ANALYZABLE = "call-not-analyzable"
     EVALUATION_ORDER = "evaluation-order"
     FUNCTION_MAY_BE_UNBOUND = "function-may-be-unbound"
-    RUNTIME_PROTOCOL_NAME = "runtime-protocol-name"
     DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
     SYNTAX_NOT_SUPPORTED = "syntax-not-supported"
 
@@ -473,19 +472,19 @@ def _check_global(
     name = symbol.name
     if is_dunder_name(name):
         raise RefusalError(
-            _Codes.RUNTIME_PROTOCOL_NAME,
+            RefusalCodes.RUNTIME_PROTOCOL_NAME,
             f"{name} is a dunder name, which Python may look up and call.",
             location,
         )
     role = role_of_a_module_global(name, context.workspace)
     if role is not None:
-        raise RefusalError(_Codes.RUNTIME_PROTOCOL_NAME, f"{role}.", location)
+        raise RefusalError(RefusalCodes.RUNTIME_PROTOCOL_NAME, f"{role}.", location)
     build_file = build_file_mentioning(
         context.workspace.build_files, name, module_spelling(module.file)
     )
     if build_file is not None:
         raise RefusalError(
-            _Codes.RUNTIME_PROTOCOL_NAME,
+            RefusalCodes.RUNTIME_PROTOCOL_NAME,
             f"{build_file.path} mentions {name} and its module, so something may call it by its name.",
             build_file.location_of(name),
         )

@@ -5,7 +5,6 @@ class RenameRefusalCodes:
     NOT_RENAMEABLE = "not-renameable"
     ATTRIBUTE_NOT_SUPPORTED = "attribute-not-supported"
     INVALID_IDENTIFIER = "invalid-identifier"
-    RUNTIME_PROTOCOL_NAME = "runtime-protocol-name"
     PRIVATE_NAME = "private-name"
     BINDING_WOULD_CHANGE = "binding-would-change"
     DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"

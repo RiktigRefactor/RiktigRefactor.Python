@@ -12,9 +12,9 @@ import re
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.members_with_a_role import role_of_global
 from riktigrefactor.module_import_effects import names_of_submodules
 from riktigrefactor.names_in_strings import find_access_by_spelling
-from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.protocol import (
     Location,
     MoveToModuleLevelRequest,
@@ -275,9 +275,9 @@ def _check_module_name_is_free(
 
     if hasattr(builtins, name) or (name.startswith("__") and name.endswith("__")):
         raise taken("it is a builtin or dunder name")
-    role = role_of_a_module_global(name, context.workspace)
+    role = role_of_global(context, file, name)
     if role is not None:
-        raise taken(role)
+        raise taken(role.why)
     if context.bindings.occurrences_of(module_symbol):
         raise taken("the module name is already used")
     for occurrence in context.bindings.occurrences_in_file(file.path):

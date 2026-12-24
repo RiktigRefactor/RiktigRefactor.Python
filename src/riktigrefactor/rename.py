@@ -48,6 +48,7 @@ from riktigrefactor.names_in_strings import (
     texts_reaching_function,
 )
 from riktigrefactor.names_in_stubs import stub_declaring
+from riktigrefactor.names_of_frameworks import framework_name_role
 from riktigrefactor.names_of_test_frameworks import (
     PytestUse,
     gets_arguments_by_name,
@@ -487,7 +488,7 @@ def _check_new_name(new_name: str) -> None:
 def _check_not_special_spelling(name: str, description: str) -> None:
     if name.startswith("__") and name.endswith("__") and len(name) > 4:
         raise _refuse(
-            RenameRefusalCodes.RUNTIME_PROTOCOL_NAME,
+            RefusalCodes.RUNTIME_PROTOCOL_NAME,
             f"{description} {name} is a dunder name, which Python looks up by spelling.",
         )
     if name.startswith("__"):
@@ -608,7 +609,7 @@ def _refuse_names_in_build_files(
     )
     if found is not None:
         raise _refuse(
-            RenameRefusalCodes.RUNTIME_PROTOCOL_NAME,
+            RefusalCodes.RUNTIME_PROTOCOL_NAME,
             f"{found.path} mentions {name} and its module, so it may name it, and the file does not change.",
             found.location_of(name),
         )
@@ -651,15 +652,19 @@ def _refuse_names_of_test_frameworks(
     for symbol in symbols:
         if not symbol.is_module_global:
             continue
-        old_role, new_role = module_name_role(symbol.name), module_name_role(new_name)
-        if old_role == new_role:
-            continue
-        for occurrence in context.bindings.binding_occurrences_of(symbol):
-            raise _refuse(
-                RenameRefusalCodes.RUNTIME_PROTOCOL_NAME,
-                f"unittest finds {symbol.name if old_role else new_name} by its name.",
-                _location_of(context.bindings, occurrence),
-            )
+        for finder, role_of in (
+            ("unittest finds", module_name_role),
+            ("a framework may find", framework_name_role),
+        ):
+            old_role, new_role = role_of(symbol.name), role_of(new_name)
+            if old_role == new_role:
+                continue
+            for occurrence in context.bindings.binding_occurrences_of(symbol):
+                raise _refuse(
+                    RefusalCodes.RUNTIME_PROTOCOL_NAME,
+                    f"{finder} {symbol.name if old_role else new_name} by its name, {old_role or new_role}.",
+                    _location_of(context.bindings, occurrence),
+                )
     _refuse_names_that_pytest_looks_up(
         context, symbols, new_name, uses_pytest(context.workspace)
     )
@@ -708,13 +713,13 @@ def _refuse_names_that_pytest_looks_up(
             new_role = pytest_name_role(new_name, collected_names_are_configured)
             if old_role != new_role:
                 raise _refuse(
-                    RenameRefusalCodes.RUNTIME_PROTOCOL_NAME,
+                    RefusalCodes.RUNTIME_PROTOCOL_NAME,
                     f"pytest finds {symbol.name if old_role else new_name} by its name {old_role or new_role}.",
                     location,
                 )
             if may_be_fixture(occurrence.node, is_proven_not_a_fixture):
                 raise _refuse(
-                    RenameRefusalCodes.RUNTIME_PROTOCOL_NAME,
+                    RefusalCodes.RUNTIME_PROTOCOL_NAME,
                     f"{symbol.name} may be a pytest fixture, which tests ask for by its name.",
                     location,
                 )

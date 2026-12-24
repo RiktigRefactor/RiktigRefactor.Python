@@ -30,6 +30,12 @@ from riktigrefactor.dynamic_access import (
 )
 from riktigrefactor.field_annotations import can_annotate_a_field
 from riktigrefactor.instance_attributes import find_dynamic_attribute_access
+from riktigrefactor.members_with_a_role import (
+    check_function_has_no_role,
+    check_has_no_role,
+    role_of_global,
+    role_of_method,
+)
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
 )
@@ -156,6 +162,7 @@ class _Grouping:
         self._check_new_names()
         self.reads = self._reads_of_the_grouped_parameters()
         self.calls = self._calls()
+        self._check_function_has_no_role()
         self._check_dynamic_access()
         self.dataclass_import_needed = not self._dataclass_is_already_imported()
         edits = self._edits()
@@ -428,6 +435,9 @@ class _Grouping:
             for o in self.bindings.occurrences_in_file(self.file.path)
         ):
             raise used(f"{self.type_name} is already used.")
+        role = role_of_global(self.context, self.file, self.type_name)
+        if role is not None:
+            raise used(f"{self.type_name} has a role in a module: {role.why}.")
         start, end = (
             self.file.start_offset(self.function),
             self.file.end_offset(self.function),
@@ -715,6 +725,18 @@ class _Grouping:
         except TypeError:
             return False
         return True
+
+    def _check_function_has_no_role(self) -> None:
+        """Being a constructor is not a role, but the class's name can have one, for what calls it by that name."""
+        check_function_has_no_role(self.context, self.called_symbol, self.location)
+        if self.class_node is not None and self.called_symbol is self.symbol:
+            check_has_no_role(
+                role_of_method(
+                    self.context, self.file, self.class_node, self.function.name
+                ),
+                self.function.name,
+                self.location,
+            )
 
     def _check_dynamic_access(self) -> None:
         names_each_file_gains = [(self.file, self.called_symbol.name)] + [

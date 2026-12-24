@@ -20,6 +20,7 @@ from riktigrefactor.dynamic_access import (
     find_uses_of_the_spelling_outside_the_binding_model,
     sys_modules_reads,
 )
+from riktigrefactor.members_with_a_role import role_of_global
 from riktigrefactor.module_import_effects import (
     from_import_calls_getattr_of,
     imports_that_may_reach_by_another_module_name,
@@ -31,7 +32,6 @@ from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
     global_may_be_rebound,
 )
-from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.protocol import (
     ALLOW_IMPORT_CHANGES_OPTION,
     CREATE_TARGET_OPTION,
@@ -588,12 +588,13 @@ class _Move:
                 MoveToModuleCodes.MODULE_NAME_TAKEN,
                 f"The other module already has or uses the name {name}.",
             )
-        role = role_of_a_module_global(name, self.workspace)
-        if role is not None:
-            raise self.refuse(
-                MoveToModuleCodes.MODULE_NAME_TAKEN,
-                f"{name} cannot move to another module: {role}.",
-            )
+        for file in (self.source, self.target):
+            role = role_of_global(self.context, file, name)
+            if role is not None:
+                raise self.refuse(
+                    MoveToModuleCodes.MODULE_NAME_TAKEN,
+                    f"{name} cannot move to another module: {role.why}.",
+                )
 
     def _check_references(
         self,

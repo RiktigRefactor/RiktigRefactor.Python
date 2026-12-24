@@ -1,0 +1,9 @@
+{
+  "refuse": "import-is-used",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.11 The import statement",
+    "Python §4.2.6 Interaction with dynamic features"
+  ],
+  "notes": "unittest runs every class of the module that is based on TestCase, whatever its name is."
+}

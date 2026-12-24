@@ -22,6 +22,7 @@ from riktigrefactor.dynamic_access import (
     module_object_by_name_may_reach,
     sys_modules_reads,
 )
+from riktigrefactor.members_with_a_role import Role, role_of_global
 from riktigrefactor.module_import_effects import (
     PLATFORM_DEPENDENT_MODULES,
     STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS,
@@ -34,6 +35,7 @@ from riktigrefactor.module_import_effects import (
     why_first_import_may_have_effects,
 )
 from riktigrefactor.names_in_strings import find_access_by_spelling
+from riktigrefactor.names_of_test_frameworks import uses_pytest
 from riktigrefactor.protocol import (
     DynamicAccess,
     Location,
@@ -59,6 +61,7 @@ from riktigrefactor.source_statements import (
     parent_map,
     statement_fills_its_lines,
 )
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -90,6 +93,7 @@ def remove_unused_import(
     found = _import_at(context, file, file.offset_of_position(request.position))
     _check_nothing_uses_the_name(context, file, found)
     if found.placement is not _Placement.TYPE_CHECKING_BLOCK:
+        _check_no_framework_uses_the_name(context, file, found.symbol)
         _check_no_dynamic_access_can_reach(context, file, found.symbol)
         _check_not_importing_is_unobservable(context, file, found)
     edit, removes_the_block = _edit_removing_alias(workspace, file, found)
@@ -343,6 +347,70 @@ def _check_nothing_uses_the_name(
                 raise used(
                     f"{other.path} reads an attribute with that name, perhaps from this module"
                 )
+
+
+def _check_no_framework_uses_the_name(
+    context: AnalyzedWorkspace, file: SourceFile, symbol: Symbol
+) -> None:
+    """pytest runs a test, and finds a fixture, that a module only imports."""
+    if not symbol.is_module_global:
+        return
+    role = role_of_global(context, file, symbol.name)
+    if role is None and _may_be_an_imported_fixture(context, symbol):
+        role = Role("it may be a fixture, which pytest finds in a module")
+    if role is None and _may_be_an_imported_test_case(context, symbol):
+        role = Role(
+            "it may be a class based on unittest.TestCase, which unittest and pytest find in a module"
+        )
+    if role is not None:
+        raise RefusalError(
+            RemoveUnusedImportCodes.IMPORT_IS_USED,
+            f"{symbol.name} may be used: {role.why}.",
+            role.location,
+        )
+
+
+def _may_be_an_imported_fixture(context: AnalyzedWorkspace, symbol: Symbol) -> bool:
+    """Whether the name may be bound in the workspace to what a decorator, or any other call, gives."""
+    if not uses_pytest(context.workspace).may_define_fixtures:
+        return False
+    for origin in context.bindings.possible_origins_of(symbol):
+        for binding in context.bindings.binding_occurrences_of(origin):
+            if binding.role is OccurrenceRole.DEFINITION:
+                if getattr(binding.node, "decorator_list", []):
+                    return True
+            elif binding.role is not OccurrenceRole.IMPORT_BINDING:
+                statement = context.parents.of(context.file(binding.file), binding.node)
+                if not isinstance(getattr(statement, "value", None), ast.Constant):
+                    return True
+    return False
+
+
+def _may_be_an_imported_test_case(context: AnalyzedWorkspace, symbol: Symbol) -> bool:
+    """Whether the name may be a class with a base from unittest, or from outside the workspace, where tests may run."""
+    runs_tests = uses_pytest(context.workspace).may_define_fixtures or any(
+        "unittest" in file.text for file in context.workspace.files.values()
+    )
+    pending, seen = list(context.bindings.possible_origins_of(symbol)), set()
+    while runs_tests and pending:
+        origin = pending.pop()
+        if origin in seen:
+            continue
+        seen.add(origin)
+        if origin.kind is SymbolKind.EXTERNAL:
+            top = origin.module.partition(".")[0]
+            if top == "unittest" or top not in STANDARD_LIBRARY_MODULES:
+                return True
+        for binding in context.bindings.binding_occurrences_of(origin):
+            if not isinstance(binding.node, ast.ClassDef):
+                continue
+            file = context.file(binding.file)
+            for base in binding.node.bases:
+                possible = context.bindings.meanings.of_expression(file, base).possible
+                if not possible:
+                    return True
+                pending.extend(possible)
+    return False
 
 
 def _check_no_dynamic_access_can_reach(

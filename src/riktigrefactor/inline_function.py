@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.members_with_a_role import check_function_has_no_role
 from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
     global_may_be_rebound,
@@ -197,6 +198,9 @@ def inline_function(request: InlineFunctionRequest, workspace: Workspace) -> Res
     function = _function_named_at(context, at_cursor[0])
     _check_new_local_names(function, request.new_local_names)
     if request.inline_all:
+        check_function_has_no_role(
+            context, function.symbol, function.file.location_of_node(function.node)
+        )
         calls = _every_call(context, function)
     else:
         calls = [_call_at(context, at_cursor[0])]

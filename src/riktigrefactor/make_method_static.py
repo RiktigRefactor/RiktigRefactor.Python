@@ -27,6 +27,7 @@ from riktigrefactor.convert_to_instance_method import (
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.instance_attributes import class_whose_instance_attribute_is_at
+from riktigrefactor.members_with_a_role import check_has_no_role, role_of_method
 from riktigrefactor.protocol import (
     Location,
     MakeMethodStaticRequest,
@@ -103,6 +104,9 @@ def make_method_static(
         context, file, method, class_node, method_symbol, location
     )
     _check_class_is_closed(context, file, class_node)
+    check_has_no_role(
+        role_of_method(context, file, class_node, method.name), method.name, location
+    )
     check_staticmethod_is_the_builtin(context, file, class_node, location)
     receiver_name = _new_receiver_name(
         request.receiver_name, class_node, method, location

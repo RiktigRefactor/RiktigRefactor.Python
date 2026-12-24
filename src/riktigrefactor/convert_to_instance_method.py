@@ -26,6 +26,11 @@ from riktigrefactor.closed_classes import (
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.instance_attributes import find_dynamic_attribute_access
+from riktigrefactor.members_with_a_role import (
+    check_function_has_no_role,
+    check_has_no_role,
+    role_of_method,
+)
 from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
     global_may_be_rebound,
@@ -137,6 +142,12 @@ def convert_to_instance_method(
             location,
         )
     _check_method_name_is_free(context, function.name, location)
+    check_function_has_no_role(context, symbol, location)
+    check_has_no_role(
+        role_of_method(context, file, class_node, function.name),
+        function.name,
+        location,
+    )
     check_dynamic_access(context, symbol, function.name)
 
     edits = [
