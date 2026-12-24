@@ -1,0 +1,14 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §6.2.4 Parenthesized groups",
+    "Python §6.2.8 Generator expressions"
+  ]
+}

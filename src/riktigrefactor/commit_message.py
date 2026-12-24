@@ -140,6 +140,14 @@ class _Names:
         occurrence = self._definition_of_symbol_at_cursor()
         return self._qualified(occurrence.symbol.name, occurrence)
 
+    def symbol_where_it_is_defined(self) -> str:
+        """As `symbol`, but for a name that an import binds, the name of what it imports."""
+        bindings = analyze_workspace(self.workspace)
+        occurrence = self._definition_of_symbol_at_cursor()
+        origin = bindings.origin_of(occurrence.symbol)
+        definitions = bindings.binding_occurrences_of(origin)
+        return self._qualified(origin.name, definitions[0])
+
     def symbol_spelling(self) -> str:
         return self._definition_of_symbol_at_cursor().source_name
 
@@ -256,6 +264,9 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     "replace-parameter-with-value": lambda n: (
         f"Replace Parameter `{n.symbol_spelling()}` of "
         f"`{n.qualifier_of_symbol()}` with Value"
+    ),
+    "reorder-parameters": lambda n: (
+        f"Reorder Parameters of `{n.symbol_where_it_is_defined()}`"
     ),
     "unroll-loop": lambda n: f"Unroll Loop{n.in_enclosing()}",
     "simplify-constant-condition": lambda n: (

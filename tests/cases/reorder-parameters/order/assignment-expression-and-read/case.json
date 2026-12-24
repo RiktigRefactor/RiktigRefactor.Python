@@ -1,0 +1,14 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §6.12 Assignment expressions"
+  ],
+  "minimumPythonVersion": "3.8"
+}

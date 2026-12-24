@@ -1,0 +1,12 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "refuse": "function-may-be-unbound",
+  "spec": [
+    "Python §3.3.2.1 Customizing module attribute access"
+  ]
+}

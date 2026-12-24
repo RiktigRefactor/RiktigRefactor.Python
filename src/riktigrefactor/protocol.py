@@ -501,6 +501,43 @@ def parameter_object_options_from(
     return tuple(parameters), type_name, parameter_name
 
 
+PARAMETERS_OPTION = "parameters"
+ALLOW_EVALUATION_ORDER_CHANGES_OPTION = "allowEvaluationOrderChanges"
+
+
+@dataclass(frozen=True)
+class ReorderParametersRequest:
+    file: str
+    position: Position
+    parameters: tuple[str, ...]
+    """The names of all the parameters, in the new order."""
+    allow_evaluation_order_changes: bool = False
+    selection_pattern: str | None = None
+
+    def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {PARAMETERS_OPTION: list(self.parameters)}
+        if self.allow_evaluation_order_changes:
+            options[ALLOW_EVALUATION_ORDER_CHANGES_OPTION] = True
+        return {
+            "refactoring": "reorder-parameters",
+            "workspace": workspace,
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
+            "options": options,
+        }
+
+
+def parameters_in_new_order_from(options: dict[str, Any]) -> tuple[str, ...]:
+    """Raises `ValueError` for an option that is not a list of names."""
+    parameters = options.get(PARAMETERS_OPTION)
+    if not isinstance(parameters, list) or not all(
+        isinstance(name, str) for name in parameters
+    ):
+        raise ValueError(f'the option "{PARAMETERS_OPTION}" is a list of names.')
+    return tuple(parameters)
+
+
 ALLOW_IMPORT_CHANGES_OPTION = "allowImportChanges"
 CREATE_TARGET_OPTION = "createTarget"
 

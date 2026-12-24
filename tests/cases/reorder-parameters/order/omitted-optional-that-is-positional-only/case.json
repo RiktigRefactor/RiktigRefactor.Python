@@ -1,0 +1,17 @@
+{
+  "options": {
+    "parameters": [
+      "a",
+      "c",
+      "b"
+    ],
+    "allowEvaluationOrderChanges": true
+  },
+  "refuse": "evaluation-order",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §8.7 Function definitions"
+  ],
+  "minimumPythonVersion": "3.8"
+}

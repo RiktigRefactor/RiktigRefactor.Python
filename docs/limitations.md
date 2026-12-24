@@ -323,6 +323,13 @@ This applies to every refactoring that checks for code using a module-level name
 - With `allowImportChanges`, a module's code can run earlier, later, or not at all.
 - `__module__`, tracebacks, and code outside the workspace that imports the function from its old module see the change.
 
+## Reorder Parameters
+
+- Only functions, not methods or `__init__`, and only when every use of the function is a call that the tool can find.
+- Calls outside the workspace pass their arguments in the old order, and still run.
+- Values of parameters that nothing else uses are freed in another order when a call returns.
+- See [Reorder Parameters](reorder-parameters.md#limitations).
+
 ## Extract Object from Arguments
 
 - Only module-level functions, called by name or as `m.function(...)` where `m` names the module itself (not `package.m.function(...)`); every call must pass at least one grouped parameter, next to each other.

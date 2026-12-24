@@ -30,6 +30,7 @@ Review the diff and run the tests after using one.
 | `split-variable --new-name NAME` | cursor on the target of `name = value` | Renames that assignment and the reads only it reaches, so a variable assigned twice becomes two. |
 | `return-from-each-branch` | cursor on `name` in `return name` | Returns the value from each branch of the `if` before `return name`, instead of assigning `name`. |
 | `replace-parameter-with-value` | cursor on the parameter | Drops a parameter that every call passes the same literal, and assigns the literal in the body. |
+| `reorder-parameters --parameters NAME... [--allow-evaluation-order-changes]` | cursor on the function | Puts the parameters in the given order (name all of them) and updates every call; `--allow-evaluation-order-changes` also reorders arguments that may depend on each other and cannot be passed by keyword, which can change behavior. |
 | `unroll-loop` | cursor on `for` | Replaces a small `for` over `range(...)` or a tuple of literals with a copy of its body per value. |
 | `simplify-constant-condition` | cursor on `if` or `elif` | Replaces an `if` or `elif` whose condition is made of literals, such as `1 == 1`, with the branch that runs. |
 | `convert-to-instance-method --receiver NAME` | cursor on the function | Makes a module-level function a method of the class whose `self` every call passes as `NAME`. |

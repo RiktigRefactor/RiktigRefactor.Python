@@ -1,0 +1,15 @@
+{
+  "options": {
+    "parameters": [
+      "a",
+      "c",
+      "b"
+    ]
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls",
+    "Python §8.7 Function definitions"
+  ],
+  "notes": "The second argument would fill c, which now comes before b."
+}
