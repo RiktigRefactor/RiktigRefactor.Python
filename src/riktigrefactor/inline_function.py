@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
+from riktigrefactor.literals import is_immutable_literal
 from riktigrefactor.lost_comments import comment_lost
 from riktigrefactor.members_with_a_role import check_function_has_no_role
 from riktigrefactor.names_in_strings import (
@@ -125,8 +126,6 @@ _NAME_ROLES = {
     OccurrenceRole.AUGMENTED_WRITE,
     OccurrenceRole.DELETE,
 }
-_SMALLEST_CACHED_INT = -5
-_LARGEST_CACHED_INT = 256
 
 
 def _refuse(
@@ -1120,7 +1119,7 @@ def _values_by_parameter(
         if name not in defaults:
             raise refuse(f"The call passes nothing for the parameter {name}.")
         default = defaults[name]
-        if not _is_default_that_can_be_copied(default):
+        if not is_immutable_literal(default):
             raise _refuse(
                 InlineFunctionCodes.DEFAULT_NOT_COPYABLE,
                 f"The call uses the default of {name}, which is evaluated once, when the def runs; copying it could "
@@ -1130,23 +1129,6 @@ def _values_by_parameter(
             )
         values.append((name, default, function.file))
     return values
-
-
-def _is_default_that_can_be_copied(default: ast.expr) -> bool:
-    """None, True, False, ..., and the small ints that CPython caches, which are the same object wherever written."""
-    if (
-        isinstance(default, ast.UnaryOp)
-        and isinstance(default.op, ast.USub)
-        and isinstance(default.operand, ast.Constant)
-    ):
-        value = default.operand.value
-        return type(value) is int and -value >= _SMALLEST_CACHED_INT
-    if not isinstance(default, ast.Constant):
-        return False
-    value = default.value
-    if value is None or value is Ellipsis or type(value) is bool:
-        return True
-    return type(value) is int and _SMALLEST_CACHED_INT <= value <= _LARGEST_CACHED_INT
 
 
 def _reused_parameters(

@@ -42,7 +42,7 @@ To turn a nested function inside a method into a method, run Move to Module Leve
 
 - every receiver argument is `self`, the first parameter, only ever read, of an undecorated method of the class; not `__new__`, `__init_subclass__` or `__class_getitem__`, which receive the class; and the method is not used as a value in the class body (as in `staticmethod(method)`);
 - the class is defined once at module level, with no base, keyword, decorator, or `__getattribute__`, and is used only by calling it (unless `allowOpenClass`);
-- no code in the workspace uses `type`, `dir`, `vars`, `eval`, `exec`, `compile`, `.__class__`, `.__func__`, `.__dict__`, attribute hooks such as `object.__getattribute__`, or `getattr` and its relatives with a name that is not a literal, which could reach a class or a method's function from an object, or change an object's attributes by spelling.
+- no code in the workspace uses `type`, `vars`, `eval`, `exec`, `compile`, `.__class__`, `.__func__`, `.__dict__`, attribute hooks such as `object.__getattribute__`, or `getattr` and its relatives with a name that is not a literal, which could reach a class or a method's function from an object, or change an object's attributes by spelling.
 
 ## What is refused
 

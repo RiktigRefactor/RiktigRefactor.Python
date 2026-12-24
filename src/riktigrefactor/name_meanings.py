@@ -149,7 +149,7 @@ class NameMeanings:
     def _may_be_loaded(self, submodule: str) -> bool:
         return submodule in self._modules_loaded_anywhere or self._loads_modules_by_name
 
-    def _may_be_set_from_outside(self, symbol: Symbol) -> bool:
+    def may_be_set_from_outside(self, symbol: Symbol) -> bool:
         if symbol in self.assigned_from_outside:
             return True
         if symbol.scope:
@@ -191,7 +191,7 @@ class NameMeanings:
                 self._given_by_star_imports(file, symbol.name, seen | {symbol})
                 or itself
             )
-            return found | UNKNOWN if self._may_be_set_from_outside(symbol) else found
+            return found | UNKNOWN if self.may_be_set_from_outside(symbol) else found
         if symbol.kind != "binding":
             return itself
         seen = seen | {symbol}
@@ -206,7 +206,7 @@ class NameMeanings:
             found |= self._of_import(imported, seen)
         if len(bindings) != len(imports) or not bindings:
             found |= itself
-        if self._may_be_set_from_outside(symbol):
+        if self.may_be_set_from_outside(symbol):
             found |= UNKNOWN
         if symbol.scope or file is None:
             return found or itself
@@ -376,7 +376,7 @@ class NameMeanings:
             found = self._of_symbol(symbol, seen)
             return found | UNKNOWN if self._has_getattr(file, reader, offset) else found
         found = self._module(submodule) | self._given_by_star_imports(file, name, seen)
-        if self._may_be_set_from_outside(
+        if self.may_be_set_from_outside(
             self.make_symbol("unresolved-name", file.file.module_key, name)
         ):
             found |= UNKNOWN
@@ -460,7 +460,7 @@ class NameMeanings:
         ):
             return NOTHING
         if symbol.kind == "unresolved-name":
-            if self._may_be_set_from_outside(symbol):
+            if self.may_be_set_from_outside(symbol):
                 return UNKNOWN
             if file is None or symbol in seen:
                 return NOTHING

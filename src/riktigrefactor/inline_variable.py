@@ -8,7 +8,6 @@ from __future__ import annotations
 import ast
 
 from riktigrefactor import newer_syntax, syntax_trees
-from riktigrefactor.constant_folding import would_be_inside_an_expression_python_folds
 from riktigrefactor.local_variables import (
     LocalVariableAtCursor,
     assignment_to_only_this_name,
@@ -56,7 +55,6 @@ def inline_variable(request: InlineVariableRequest, workspace: Workspace) -> Res
     if not replaces_a_whole_value:
         _check_value(variable, statement.value, assigned, uses)
     _check_uses_follow_the_assignment(variable, statement, uses)
-    _check_no_use_becomes_part_of_a_constant(variable, statement.value, uses)
     edits = [edit_removing_statement(variable, statement, code)]
     for use in uses:
         replacement = _value_text_for(
@@ -177,23 +175,6 @@ def _check_uses_follow_the_assignment(
                     location,
                 )
             node = variable.context.parents.of(file, node)
-
-
-def _check_no_use_becomes_part_of_a_constant(
-    variable: LocalVariableAtCursor, value: ast.expr, uses: list[Occurrence]
-) -> None:
-    """CPython computes `(1000, 2)` once and shares the tuple, where `(x, 2)` builds a new one each time."""
-    file = variable.file
-    for use in uses:
-        if would_be_inside_an_expression_python_folds(
-            use.node, value, lambda node: variable.context.parents.of(file, node)
-        ):
-            raise RefusalError(
-                InlineVariableCodes.USE_NOT_INLINABLE,
-                "With the value in place of this use, the expression around it would be made only of literals, "
-                "which Python may compute once when it compiles, so that every run gives the same object.",
-                file.location_of_offsets(use.start_offset, use.end_offset),
-            )
 
 
 def _value_text_for(

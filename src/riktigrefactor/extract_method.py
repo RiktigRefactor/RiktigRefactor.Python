@@ -36,6 +36,7 @@ from riktigrefactor.names_set_from_outside import (
     may_be_a_builtin,
     star_import_that_may_bind,
     why_global_may_be_set_from_outside,
+    why_unspelled_global_may_be_set,
 )
 from riktigrefactor.protocol import (
     DynamicAccess,
@@ -73,6 +74,7 @@ from riktigrefactor.source_statements import (
     statement_start,
     string_continuation_lines,
 )
+from riktigrefactor.spelled_names import is_spelled_nowhere
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -300,6 +302,11 @@ class _MethodExtraction(Extraction):
                 f"{build_file.path} mentions the name and the module, so it may name it",
                 build_file.location_of(name),
             )
+        if is_spelled_nowhere(self.workspace, name):
+            set_from_outside = why_unspelled_global_may_be_set(context, file, name)
+            if set_from_outside is not None:
+                raise taken(*set_from_outside)
+            return
         for other, statement in imports_that_may_reach_by_another_module_name(
             self.workspace, file, name
         ):
@@ -383,7 +390,9 @@ class _MethodExtraction(Extraction):
                 location,
                 "Choose another name.",
             )
-        if self.star_import_leaves_out_the_name():
+        if self.star_import_leaves_out_the_name() or is_spelled_nowhere(
+            self.workspace, name
+        ):
             return
         for use in context.bindings.dynamic_name_uses():
             if use.kind == "star-import" and (

@@ -30,6 +30,7 @@ from riktigrefactor.dynamic_access import (
     find_uses_of_the_spelling_outside_the_binding_model,
 )
 from riktigrefactor.field_annotations import can_annotate_a_field
+from riktigrefactor.function_uses import only_describes_the_function
 from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
 from riktigrefactor.instance_attributes import find_dynamic_attribute_access
 from riktigrefactor.members_with_a_role import (
@@ -45,7 +46,10 @@ from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
     global_may_be_rebound,
 )
-from riktigrefactor.names_set_from_outside import why_new_global_is_used_elsewhere
+from riktigrefactor.names_set_from_outside import (
+    why_new_global_is_used_elsewhere,
+    why_unspelled_global_may_be_set,
+)
 from riktigrefactor.protocol import (
     ExtractObjectFromArgumentsRequest,
     RefusalCodes,
@@ -67,6 +71,7 @@ from riktigrefactor.semantics import (
 )
 from riktigrefactor.source_files import parts_of
 from riktigrefactor.source_statements import newline_of, statement_fills_its_lines
+from riktigrefactor.spelled_names import is_spelled_nowhere
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -272,7 +277,9 @@ class _Grouping:
         class_node = self.class_node
         why = why_class_definition_is_not_closed(
             self.context, self.file, class_node
-        ) or why_a_class_may_have_unseen_subclasses(self.context)
+        ) or why_a_class_may_have_unseen_subclasses(
+            self.context, symbol_of_class(self.context, self.file, class_node)
+        )
         if why is None:
             other_uses = uses_of_class_other_than_calls(
                 self.context, symbol_of_class(self.context, self.file, class_node)
@@ -583,10 +590,21 @@ class _Grouping:
                 if occurrence.role is OccurrenceRole.IMPORT_BINDING:
                     continue
             node = self.context.parents.of(file, occurrence.node)
+            is_called = isinstance(node, ast.Call) and node.func is occurrence.node
             if (
-                not (isinstance(node, ast.Call) and node.func is occurrence.node)
-                or occurrence.alternatives
+                not is_called
+                and self.class_node is None
+                and not occurrence.alternatives
+                and only_describes_the_function(self.context, file, occurrence.node)
             ):
+                continue
+            if is_called and occurrence.symbol.kind is SymbolKind.UNRESOLVED_NAME:
+                raise self.refuse(
+                    ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
+                    f"{file.path} calls the function by a name that a star import gives it, which may not give it "
+                    "the new type.",
+                )
+            if not is_called or occurrence.alternatives:
                 raise self.refuse(
                     ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
                     f"{file.path} uses the function other than by calling it.",
@@ -768,15 +786,26 @@ class _Grouping:
         new_symbols_elsewhere = [
             extended.new_symbol for extended in self.imports_to_extend
         ]
+        new_symbols = [new_symbol, *new_symbols_elsewhere]
+        if is_spelled_nowhere(self.workspace, self.type_name):
+            for file in (self.file, *(e.file for e in self.imports_to_extend)):
+                why = why_unspelled_global_may_be_set(
+                    self.context, file, self.type_name
+                )
+                if why is not None:
+                    raise self.refuse(
+                        ExtractObjectFromArgumentsCodes.NAME_ALREADY_USED,
+                        f"{self.type_name} cannot be a new name of {file.path}: {why[0]}.",
+                    )
+            new_symbols = []
         for symbol in (
             self.symbol,
             self.called_symbol,
-            new_symbol,
-            *new_symbols_elsewhere,
+            *new_symbols,
             *self._parameter_symbols(),
         ):
             for _, description, where in find_access_by_spelling(
-                self.context, [symbol]
+                self.context, [symbol], follows_star_imports=True
             ):
                 raise RefusalError(
                     ExtractObjectFromArgumentsCodes.DYNAMIC_ACCESS_POSSIBLE,

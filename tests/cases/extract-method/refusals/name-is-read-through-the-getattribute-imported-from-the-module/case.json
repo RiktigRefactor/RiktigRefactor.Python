@@ -1,5 +1,5 @@
 {
-  "refuse": "dynamic-access-possible",
+  "refuse": "function-name-taken",
   "naiveShouldFail": true,
   "options": {
     "newName": "doubled"

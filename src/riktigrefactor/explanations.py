@@ -416,7 +416,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Put the cursor on the `for` keyword.",),
     ),
     "loop-iterable-not-literal": Explanation(
-        "Unroll Loop: the loop is not over the builtin `range` with int literals from -5 to 256 and a step that is not 0, or a tuple or list display of literals; or `range` might be bound in the program or looked up in a class body.",
+        "Unroll Loop: the loop is not over the builtin `range` with int literals and a step that is not 0, or a tuple or list display of literals; or `range` might be bound in the program or looked up in a class body.",
         ("Loop over `range` with small literals, or a tuple or list of literals.",),
     ),
     "loop-iteration-count": Explanation(

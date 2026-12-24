@@ -80,7 +80,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `evaluation-order` | Reorder Parameters: the arguments of a call would be evaluated in another order, which may matter, and cannot be passed by keyword instead (`allowEvaluationOrderChanges` accepts that); or the call leaves out a parameter that would come before a positional-only one; or default values or annotations would be evaluated in another order, which may matter. Every such call has a reason. |
 | `argument-values-differ` | Replace Parameter with Value: some call does not pass the same immutable literal (a string, bytes, number, `True`, `False`, `None`, or `...`) for the parameter, or the function is never called. |
 | `not-a-for-loop` | Unroll Loop: the cursor is not on the header of a `for` statement. |
-| `loop-iterable-not-literal` | Unroll Loop: the loop is not over the builtin `range` with int literals from -5 to 256 and a step that is not 0, or a tuple or list display of literals; or `range` might be bound in the program or looked up in a class body. |
+| `loop-iterable-not-literal` | Unroll Loop: the loop is not over the builtin `range` with int literals and a step that is not 0, or a tuple or list display of literals; or `range` might be bound in the program or looked up in a class body. |
 | `loop-iteration-count` | Unroll Loop: the loop runs no times or more than 10 times. |
 | `loop-target-not-a-name` | Unroll Loop: the loop variable is not a single name. |
 | `loop-break-or-continue` | Unroll Loop: a `break` or `continue` belongs to the loop. |

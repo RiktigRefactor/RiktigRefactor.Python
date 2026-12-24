@@ -73,6 +73,41 @@ FUNCTIONS_GIVING_FRAMES = frozenset(
 _LAST_PARTS = {path.rpartition(".")[2] for path in FUNCTIONS_GIVING_FRAMES}
 
 
+_ATTRIBUTES_READING_VARIABLES = {"__closure__", "f_locals"}
+_FUNCTIONS_READING_VARIABLES = {
+    "inspect.getargvalues",
+    "inspect.getasyncgenlocals",
+    "inspect.getclosurevars",
+    "inspect.getcoroutinelocals",
+    "inspect.getgeneratorlocals",
+}
+_KEYWORD_OF_TRACEBACK_READING_VARIABLES = "capture_locals"
+
+
+def reads_of_variables(
+    context: AnalyzedWorkspace,
+) -> Iterator[tuple[SourceFile, ast.AST, str]]:
+    """Each use, of those that `uses_of_frames` gives, that reads the variables of a function, and each
+    `capture_locals`, with which traceback reads them. The others only give a frame, a traceback, or other objects, from
+    which code of the workspace can get a variable only with one of these.
+    """
+    for file, node, written in uses_of_frames(context):
+        if (
+            written in _FUNCTIONS_READING_VARIABLES
+            or not _ATTRIBUTES_READING_VARIABLES.isdisjoint(
+                attribute_names_spelled_by(node)
+            )
+        ):
+            yield file, node, written
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if _KEYWORD_OF_TRACEBACK_READING_VARIABLES in (
+                getattr(node, "arg", None),
+                getattr(node, "value", None),
+            ):
+                yield file, node, _KEYWORD_OF_TRACEBACK_READING_VARIABLES
+
+
 _ATTRIBUTES_OF_CELLS = {"__closure__", "cell_contents"}
 
 

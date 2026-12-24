@@ -1,5 +1,5 @@
 {
-  "refuse": "not-a-module-function",
+  "refuse": "body-depends-on-its-module",
   "options": {
     "target": "formatting",
     "createTarget": true

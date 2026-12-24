@@ -7,8 +7,9 @@ import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
-from riktigrefactor.frames_of_python import uses_of_frames
+from riktigrefactor.frames_of_python import reads_of_variables
 from riktigrefactor.module_attributes import reading_it_lets_the_module_escape
+from riktigrefactor.name_locations import words_in_text
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.protocol import DynamicAccess, Location
 from riktigrefactor.semantics import (
@@ -21,18 +22,17 @@ from riktigrefactor.semantics import (
     attribute_names_spelled_by,
     is_dunder_name,
 )
+from riktigrefactor.star_imports import (
+    globals_given_by_star_imports,
+    is_of_one_module_of_the_workspace,
+)
 from riktigrefactor.workspace import SourceFile, Workspace
 
 _SCOPE_BASED_DYNAMIC_BUILTINS = {"eval", "exec", "compile"}
 _LOCALS_BUILTINS = {"locals", "vars", "dir"}
 _DYNAMIC_BUILTIN_NAMES = _SCOPE_BASED_DYNAMIC_BUILTINS | _LOCALS_BUILTINS | {"globals"}
-_FRAME_ATTRIBUTES_REACHING_ANY_LOCALS = {
-    "_getframe",
-    "currentframe",
-    "_current_frames",
-    "f_locals",
-    "f_back",
-}
+_FRAME_ATTRIBUTES_REACHING_ANY_LOCALS = {"f_locals"}
+"""Other attributes, such as `f_back`, give frames, but not their variables."""
 _FRAME_ATTRIBUTES_REACHING_GLOBALS = {"f_globals", "__globals__"}
 _GETATTR_FAMILY = {"getattr", "setattr", "delattr", "hasattr"}
 _ATTRIBUTES_LISTING_A_NAMESPACE = frozenset({"__dict__", "__globals__", "f_globals"})
@@ -95,19 +95,34 @@ def is_in_function(context: AnalyzedWorkspace, file: SourceFile, node: ast.AST) 
 
 
 def find_dynamic_access(
-    context: AnalyzedWorkspace, symbols: Iterable[Symbol], new_name: str | None = None
+    context: AnalyzedWorkspace,
+    symbols: Iterable[Symbol],
+    new_name: str | None = None,
+    *,
+    follows_star_imports: bool = False,
 ) -> Iterator[tuple[DynamicAccess, str, Location | None]]:
     """Yields the kind, a description, and the location of each code that may use one of the symbols by its spelling.
 
     `new_name` is also looked for in the strings that are given to the runtime: after the rename, those would
-    find something else.
+    find something else. Without it, the names that other modules import the symbols by count too.
+    `follows_star_imports` is for a caller that finds every use of the symbols through the binding model, and keeps their
+    names: then a star import of a module of the workspace hides none of them.
     """
     symbols = list(symbols)
+    if new_name is None:
+        symbols += _other_globals_that_may_be(context, symbols)
     global_symbols = [symbol for symbol in symbols if symbol.is_module_global]
+    spellings = {symbol.name for symbol in global_symbols} | (
+        set() if new_name is None else {new_name}
+    )
     global_modules = {symbol.module for symbol in global_symbols}
     for use in context.bindings.dynamic_name_uses():
         file = context.file(use.file)
         if use.kind == "star-import":
+            if follows_star_imports and is_of_one_module_of_the_workspace(
+                context.bindings, use
+            ):
+                continue
             if global_symbols and (
                 file.module_key in global_modules
                 or not global_modules.isdisjoint(
@@ -122,6 +137,13 @@ def find_dynamic_access(
     for builtin_name, occurrence in _dynamic_builtin_reads(context):
         if _dynamic_builtin_may_use(context, builtin_name, occurrence, symbols):
             file = context.file(occurrence.file)
+            is_listing = builtin_name not in _SCOPE_BASED_DYNAMIC_BUILTINS and len(
+                global_symbols
+            ) == len(symbols)
+            if is_listing and _uses_no_member_named(
+                context, file, _call_of(context, file, occurrence.node), spellings
+            ):
+                continue
             access = access_of_builtin(context, builtin_name, occurrence)
             yield (
                 access,
@@ -131,6 +153,10 @@ def find_dynamic_access(
                 ),
             )
     for file, node, attribute in _frame_introspections(context, bool(global_symbols)):
+        if attribute in _FRAME_ATTRIBUTES_REACHING_GLOBALS and _uses_no_member_named(
+            context, file, node, spellings
+        ):
+            continue
         if attribute in _FRAME_ATTRIBUTES_REACHING_GLOBALS:
             access = DynamicAccess.GLOBALS
         else:
@@ -141,8 +167,8 @@ def find_dynamic_access(
             file.location_of_node(node),
         )
     if any(symbol.kind is not SymbolKind.ATTRIBUTE for symbol in symbols):
-        for file, node, written in uses_of_frames(context):
-            description = f"{written} in {file.path}, which can give a frame, a traceback, or the cells of a closure,"
+        for file, node, written in reads_of_variables(context):
+            description = f"{written} in {file.path}, which can read the variables of a frame or of a closure,"
             yield DynamicAccess.FRAMES, description, file.location_of_node(node)
     if global_symbols:
         yield from _find_name_strings_given_to_the_runtime(
@@ -152,8 +178,15 @@ def find_dynamic_access(
             context, global_modules
         ):
             yield DynamicAccess.IMPORT_MODULE, description, location
+        is_reachable_by_name = any(
+            module_object_by_name_may_reach(context, name) for name in spellings
+        )
         for occurrence in sys_modules_reads(context):
             file = context.file(occurrence.file)
+            if not is_reachable_by_name and _only_looks_modules_up(
+                context, file, occurrence.node
+            ):
+                continue
             location = file.location_of_offsets(
                 occurrence.start_offset, occurrence.end_offset
             )
@@ -162,11 +195,8 @@ def find_dynamic_access(
                 f"a use of sys.modules in {file.path}",
                 location,
             )
-        names = {symbol.name for symbol in global_symbols}
-        if new_name is not None:
-            names.add(new_name)
         for occurrence in _attributes_of_what_may_be_a_module(
-            context, global_modules, names
+            context, global_modules, spellings
         ):
             file = context.file(occurrence.file)
             description = f"{file.text_of(occurrence.node)} in {file.path}, which may or may not be a name of the module,"
@@ -175,10 +205,10 @@ def find_dynamic_access(
             )
             yield DynamicAccess.IMPORT_MODULE, description, location
         for description, location in find_module_objects_used_as_values(
-            context, global_modules, names
+            context, global_modules, spellings
         ):
             yield DynamicAccess.IMPORT_MODULE, description, location
-        if not any(module_object_by_name_may_reach(context, name) for name in names):
+        if not is_reachable_by_name:
             return
         for function_name, occurrence in _module_importing_function_reads(context):
             file = context.file(occurrence.file)
@@ -215,6 +245,107 @@ _ROLES_THAT_GET_A_FUNCTION = {
 }
 
 
+def _other_globals_that_may_be(
+    context: AnalyzedWorkspace, symbols: list[Symbol]
+) -> list[Symbol]:
+    """`f` of a module with `from lib import f`, which `globals()["f"]` there gives."""
+    found: dict[Symbol, None] = {}
+    for symbol in symbols:
+        if symbol.is_module_global:
+            for occurrence in context.bindings.occurrences_with_origin(symbol):
+                for other in (occurrence.symbol, *occurrence.alternatives):
+                    if other.is_module_global and other not in symbols:
+                        found[other] = None
+            for other in globals_given_by_star_imports(context.bindings, symbol):
+                found[other] = None
+    return list(found)
+
+
+def _call_of(context: AnalyzedWorkspace, file: SourceFile, node: ast.AST) -> ast.AST:
+    parent = context.parents.of(file, node)
+    return parent if isinstance(parent, ast.Call) and parent.func is node else node
+
+
+_BUILTINS_LISTING_THE_NAMES = {"frozenset", "list", "set", "sorted", "tuple"}
+_METHODS_USING_ONE_MEMBER = {"__contains__", "__getitem__", "get", "pop", "setdefault"}
+
+
+def _uses_no_member_named(
+    context: AnalyzedWorkspace, file: SourceFile, namespace: ast.AST, names: set[str]
+) -> bool:
+    """Whether a namespace, such as `globals()` or `lib.__dict__`, or the list of names that `dir()` gives, is used only
+    to list names, or for a member with another name that the code spells: `sorted(globals())` or `globals()["OTHER"]`.
+    That a listing of names changes is a limitation (see docs/limitations.md).
+    """
+    if isinstance(namespace, ast.Call) and _is_call_of_a_builtin(
+        context, file, namespace, {"dir"}
+    ):
+        return _no_code_looks_for(context, names)
+    parent = context.parents.of(file, namespace)
+    if isinstance(parent, ast.Expr):
+        return True
+    if isinstance(parent, (ast.For, ast.comprehension)):
+        return parent.iter is namespace and _no_code_looks_for(context, names)
+    if isinstance(parent, ast.Subscript) and parent.value is namespace:
+        return _is_another_name(parent.slice, names)
+    if isinstance(parent, ast.Compare):
+        return (
+            len(parent.ops) == 1
+            and isinstance(parent.ops[0], (ast.In, ast.NotIn))
+            and parent.comparators[0] is namespace
+            and _is_another_name(parent.left, names)
+        )
+    if isinstance(parent, ast.Call):
+        return (
+            parent.args == [namespace]
+            and not parent.keywords
+            and _is_call_of_a_builtin(
+                context, file, parent, _BUILTINS_LISTING_THE_NAMES | {"len"}
+            )
+            and _no_code_looks_for(context, names)
+        )
+    if isinstance(parent, ast.Attribute):
+        call = context.parents.of(file, parent)
+        if not isinstance(call, ast.Call) or call.func is not parent:
+            return False
+        if parent.attr == "keys":
+            return _uses_no_member_named(context, file, call, names)
+        return (
+            parent.attr in _METHODS_USING_ONE_MEMBER
+            and bool(call.args)
+            and _is_another_name(call.args[0], names)
+        )
+    return False
+
+
+def _is_call_of_a_builtin(
+    context: AnalyzedWorkspace, file: SourceFile, call: ast.Call, names: set[str]
+) -> bool:
+    symbol = context.bindings.meanings.of_expression(file, call.func).certain
+    return (
+        symbol is not None
+        and symbol.kind is SymbolKind.BUILTIN
+        and symbol.name in names
+    )
+
+
+def _no_code_looks_for(context: AnalyzedWorkspace, names: set[str]) -> bool:
+    """No string or attribute that the binding model does not follow is one of the names, so code can find one of them in
+    a list of names only by computing it.
+    """
+    key = ("no-code-looks-for", frozenset(names))
+    if key not in context.cache:
+        context.cache[key] = not any(
+            _is_spelled_outside_the_binding_model_and_dunder_all(context, name)
+            for name in names
+        )
+    return context.cache[key]
+
+
+def _is_another_name(node: ast.AST, names: set[str]) -> bool:
+    return isinstance(node, ast.Constant) and node.value not in names
+
+
 def _attributes_of_what_may_be_a_module(
     context: AnalyzedWorkspace, modules: set[str], names: set[str]
 ) -> Iterator[Occurrence]:
@@ -230,15 +361,15 @@ def _attributes_of_what_may_be_a_module(
 def module_object_by_name_may_reach(context: AnalyzedWorkspace, name: str) -> bool:
     """True when code that gets a module object from a string may reach the module's global of this name.
 
-    It is taken to do so only where the workspace spells the name, as an attribute or a string, or may read a
-    module's namespace as a whole (see docs/limitations.md for names computed at run time).
+    It is taken to do so only where the workspace spells the name, as an attribute or a string, or may take the members of
+    a module from its namespace without their names (see docs/limitations.md for names computed at run time).
     """
     if (
         next(find_uses_of_the_spelling_outside_the_binding_model(context, name), None)
         is not None
     ):
         return True
-    return _some_module_namespace_may_be_read_whole(context)
+    return _some_module_namespace_may_give(context, name)
 
 
 def find_module_objects_used_as_values(
@@ -445,30 +576,31 @@ def _is_spelled_outside_the_binding_model_and_dunder_all(
     context: AnalyzedWorkspace, name: str
 ) -> bool:
     """As find_uses_of_the_spelling_outside_the_binding_model, but without the strings in statements about `__all__`."""
-    about_dunder_all: set[Location] = set()
-    for file in context.workspace.files.values():
-        for statement in ast.walk(file.tree):
-            if not isinstance(
-                statement,
-                (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Expr, ast.Assert),
-            ):
-                continue
-            nodes = list(ast.walk(statement))
-            if any(
-                "__all__" in (getattr(node, "id", None), getattr(node, "attr", None))
-                for node in nodes
-            ):
-                about_dunder_all.update(
-                    file.location_of_node(node)
-                    for node in nodes
-                    if isinstance(node, ast.Constant)
-                )
+    about_dunder_all = {
+        file.location_of_node(node)
+        for file in context.workspace.files.values()
+        for node in _strings_about_dunder_all(file)
+    }
     return any(
         location not in about_dunder_all
         for _, location in find_uses_of_the_spelling_outside_the_binding_model(
             context, name
         )
     )
+
+
+def _strings_about_dunder_all(file: SourceFile) -> Iterator[ast.Constant]:
+    for statement in ast.walk(file.tree):
+        if not isinstance(
+            statement, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Expr, ast.Assert)
+        ):
+            continue
+        nodes = list(ast.walk(statement))
+        if any(
+            "__all__" in (getattr(node, "id", None), getattr(node, "attr", None))
+            for node in nodes
+        ):
+            yield from (node for node in nodes if isinstance(node, ast.Constant))
 
 
 _BUILTINS_USING_A_MODULE_WITHOUT_KEEPING_IT = {
@@ -520,23 +652,69 @@ def _import_names_one_of(
     )
 
 
-def _some_module_namespace_may_be_read_whole(context: AnalyzedWorkspace) -> bool:
-    """`m.__dict__`, `vars(m)`, `dir(m)`, `inspect.getmembers(m)`, and the like, for any expression `m`."""
-    for file in context.workspace.files.values():
-        for node in ast.walk(file.tree):
-            if any(
-                attribute in _ATTRIBUTES_LISTING_A_NAMESPACE
-                for attribute in attribute_names_spelled_by(node)
-            ):
-                return True
-            if isinstance(node, ast.Name) and node.id in _FUNCTIONS_LISTING_A_NAMESPACE:
-                return True
-            if (
-                isinstance(node, ast.Attribute)
-                and node.attr in _FUNCTIONS_LISTING_A_NAMESPACE
-            ):
-                return True
-    return False
+def _some_module_namespace_may_give(context: AnalyzedWorkspace, name: str) -> bool:
+    """`m.__dict__`, `vars(m)`, `inspect.getmembers(m)`, and the like, unless `m` cannot be a module, or only the names in
+    it, or a member that is spelled, are used.
+    """
+    key = ("module-namespace-may-give", name)
+    if key not in context.cache:
+        context.cache[key] = any(
+            _may_be_a_namespace_giving(context, file, node, name)
+            for file in context.workspace.files.values()
+            for node in ast.walk(file.tree)
+        )
+    return context.cache[key]
+
+
+def _may_be_a_namespace_giving(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST, name: str
+) -> bool:
+    if isinstance(node, ast.Constant):
+        return not _ATTRIBUTES_LISTING_A_NAMESPACE.isdisjoint(
+            attribute_names_spelled_by(node)
+        )
+    if isinstance(node, ast.Attribute) and node.attr in _ATTRIBUTES_LISTING_A_NAMESPACE:
+        return not _cannot_be_a_module(
+            context, file, node.value
+        ) and not _uses_no_member_named(context, file, node, {name})
+    function = getattr(node, "id", getattr(node, "attr", None))
+    if function not in _FUNCTIONS_LISTING_A_NAMESPACE:
+        return False
+    call = _call_of(context, file, node)
+    if not isinstance(call, ast.Call):
+        return True
+    if call.args and _cannot_be_a_module(context, file, call.args[0]):
+        return False
+    return not _uses_no_member_named(context, file, call, {name})
+
+
+def _cannot_be_a_module(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
+) -> bool:
+    """`self` and `cls` of a method, `type(x)`, and `x.__class__`."""
+    if isinstance(node, ast.Attribute):
+        return node.attr == "__class__"
+    if isinstance(node, ast.Call):
+        return _is_call_of_a_builtin(context, file, node, {"type", "super"})
+    if not isinstance(node, ast.Name):
+        return False
+    occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(node)
+    if len(occurrences) != 1:
+        return False
+    bindings = context.bindings.binding_occurrences_of(occurrences[0].symbol)
+    if len(bindings) != 1 or bindings[0].role is not OccurrenceRole.PARAMETER:
+        return False
+    method = bindings[0].scope.node
+    if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) or not (
+        isinstance(context.parents.of(file, method), ast.ClassDef)
+    ):
+        return False
+    positional = [*method.args.posonlyargs, *method.args.args]
+    is_static = any(
+        getattr(decorator, "id", getattr(decorator, "attr", None)) == "staticmethod"
+        for decorator in method.decorator_list
+    )
+    return positional[:1] == [bindings[0].node] and not is_static
 
 
 def runpy_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
@@ -550,6 +728,27 @@ def runpy_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
 def sys_modules_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
     """Every read of `sys.modules`, however imported: a module object taken from it can reach any global by its name."""
     return _reads_of_module_member(context, "sys", "modules")
+
+
+def _only_looks_modules_up(
+    context: AnalyzedWorkspace, file: SourceFile, modules: ast.AST
+) -> bool:
+    """`sys.modules[name]`, `sys.modules.get(name)`, `name in sys.modules`, or deleting an entry. Setting an entry, which
+    can put another object in the place of a module, and passing the dict on do not count.
+    """
+    parent = context.parents.of(file, modules)
+    if isinstance(parent, ast.Subscript) and parent.value is modules:
+        return not isinstance(parent.ctx, ast.Store)
+    if isinstance(parent, ast.Compare):
+        return all(isinstance(op, (ast.In, ast.NotIn)) for op in parent.ops)
+    if isinstance(parent, ast.Attribute):
+        call = context.parents.of(file, parent)
+        return (
+            isinstance(call, ast.Call)
+            and call.func is parent
+            and parent.attr in {"__contains__", "__getitem__", "get", "keys", "pop"}
+        )
+    return False
 
 
 def _module_importing_function_reads(
@@ -785,8 +984,9 @@ def _dynamic_builtin_may_use(
         return True  # `e = eval`: it sees the variables of whatever code calls it, which can be anywhere
     for symbol in symbols:
         if builtin_name in _SCOPE_BASED_DYNAMIC_BUILTINS:
-            # Code run by eval or exec can import any module and read or write its globals.
-            if symbol.is_module_global:
+            if symbol.is_module_global and _code_run_from(context, file).may_use(
+                symbol
+            ):
                 return True
             if (
                 symbol.module == file.module_key
@@ -802,6 +1002,96 @@ def _dynamic_builtin_may_use(
             if _locals_of_scope_include(context, call_site, symbol):
                 return True
     return False
+
+
+def code_that_is_run_may_use(context: AnalyzedWorkspace, symbol: Symbol) -> bool:
+    """Whether code given to `eval` or `exec` may use, or set, the module global."""
+    return any(
+        name in _SCOPE_BASED_DYNAMIC_BUILTINS
+        and _dynamic_builtin_may_use(context, name, occurrence, [symbol])
+        for name, occurrence in _dynamic_builtin_reads(context)
+    )
+
+
+def _code_run_from(context: AnalyzedWorkspace, file: SourceFile) -> _CodeRunFrom:
+    key = ("code-run-from", file.path)
+    if key not in context.cache:
+        context.cache[key] = _CodeRunFrom(context, file)
+    return context.cache[key]
+
+
+class _CodeRunFrom:
+    """What code that a file gives to `eval` or `exec` may use of the globals of modules.
+
+    Code can import any module, but it must spell the global that it uses. So a global is safe when the file does not see
+    it, and neither a string of the workspace, nor a file with a name that no file binds, which `exec` may run in another
+    namespace, spells it. Code that the program reads from elsewhere, or puts together from parts of names, is a
+    limitation.
+    """
+
+    def __init__(self, context: AnalyzedWorkspace, file: SourceFile) -> None:
+        self.context = context
+        self.file = file
+        self.sees = {
+            origin
+            for occurrence in context.bindings.occurrences_in_file(file.path)
+            for symbol in (occurrence.symbol, *occurrence.alternatives)
+            for origin in (symbol, *context.bindings.possible_origins_of(symbol))
+        }
+        self.modules_seen = {
+            origin.module for origin in self.sees if origin.kind is SymbolKind.MODULE
+        } | {file.module_key}
+        for use in context.bindings.module_of_file(file.path).dynamic_name_uses:
+            if use.kind == "star-import":
+                self.modules_seen |= context.bindings.modules_of_star_import(use)
+
+    def may_use(self, symbol: Symbol) -> bool:
+        return (
+            symbol in self.sees
+            or symbol.module in self.modules_seen
+            or code_in_a_string_may_spell(self.context, symbol.name)
+        )
+
+
+def code_in_a_string_may_spell(context: AnalyzedWorkspace, name: str) -> bool:
+    """A string has the name as a word, or code reads the name where nothing binds it, as in a file that `exec` runs in
+    another namespace, or reads an attribute with the name on an unknown object. A string that is a whole statement, such
+    as a docstring, and one of `__all__` do not count.
+    """
+    names = context.workspace.analysis_cache.get("names-that-strings-may-spell")
+    if names is None:
+        names = _names_that_strings_may_spell(context)
+        context.workspace.analysis_cache["names-that-strings-may-spell"] = names
+    return name in names
+
+
+def _names_that_strings_may_spell(context: AnalyzedWorkspace) -> set[str]:
+    names = {
+        occurrence.symbol.name
+        for occurrence in context.bindings.occurrences
+        if occurrence.symbol.kind
+        in (
+            SymbolKind.ATTRIBUTE,
+            SymbolKind.UNRESOLVED_NAME,
+            SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE,
+        )
+    }
+    for file in context.workspace.files.values():
+        about_dunder_all = {id(node) for node in _strings_about_dunder_all(file)}
+        for node in ast.walk(file.tree):
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, (str, bytes))
+                and id(node) not in about_dunder_all
+                and not isinstance(context.parents.of(file, node), ast.Expr)
+            ):
+                text = node.value
+                if isinstance(text, bytes):
+                    text = text.decode("latin-1")
+                names |= words_in_text(text)
+    for script in context.workspace.scripts.values():
+        names |= words_in_text(script)
+    return names
 
 
 def _locals_of_scope_include(
@@ -861,6 +1151,7 @@ def _find_name_strings_given_to_the_runtime(
                 isinstance(node, ast.Attribute)
                 and node.attr == "__dict__"
                 and _is_module_name(context, module, node.value)
+                and not _uses_no_member_named(context, file, node, names)
             ):
                 yield (
                     DynamicAccess.NAMESPACE_DICT,
@@ -869,6 +1160,8 @@ def _find_name_strings_given_to_the_runtime(
                 )
             if isinstance(node, ast.ImportFrom):
                 for alias in node.names:
+                    if alias.name == "__dir__" and _no_code_looks_for(context, names):
+                        continue
                     if _imports_the_namespace_of_a_module(module, alias):
                         yield (
                             DynamicAccess.NAMESPACE_DICT,
@@ -881,6 +1174,7 @@ def _find_name_strings_given_to_the_runtime(
                 and node.func.id in ("vars", "dir")
                 and len(node.args) == 1
                 and _is_module_name(context, module, node.args[0])
+                and not _uses_no_member_named(context, file, node, names)
             ):
                 yield (
                     DynamicAccess.NAMESPACE_DICT,
@@ -901,6 +1195,25 @@ def _imports_the_namespace_of_a_module(module, alias: ast.alias) -> bool:
         )
         for occurrence in module.occurrences_of_node(alias)
     )
+
+
+def import_of_the_namespace_of(
+    context: AnalyzedWorkspace, module: str
+) -> Location | None:
+    """`from lib import __dict__`, `__setattr__`, and the like, for the module: code imports them only to read or set
+    members by names that it computes. `__dir__` only lists the names.
+    """
+    for file in context.workspace.files.values():
+        names = context.bindings.module_of_file(file.path)
+        for node in ast.walk(file.tree):
+            if not isinstance(node, ast.alias) or node.name == "__dir__":
+                continue
+            if _imports_the_namespace_of_a_module(names, node) and any(
+                occurrence.symbol.module == module
+                for occurrence in names.occurrences_of_node(node)
+            ):
+                return file.location_of_node(node)
+    return None
 
 
 def _is_workspace_class_name(context: AnalyzedWorkspace, module, node: ast.AST) -> bool:

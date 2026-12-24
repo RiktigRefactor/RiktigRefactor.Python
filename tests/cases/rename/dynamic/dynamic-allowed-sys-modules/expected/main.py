@@ -1,4 +1,5 @@
 import sys
 
 y = 5
-assert sys.modules[__name__] is not None and y == 5
+sys.modules["other_name_of_main"] = sys.modules[__name__]
+assert y == 5

@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
+    code_that_is_run_may_use,
     find_dynamic_access,
     spells_in_a_format_field,
 )
@@ -30,6 +31,7 @@ from riktigrefactor.name_locations import (
 )
 from riktigrefactor.protocol import DynamicAccess, Location, Position
 from riktigrefactor.semantics import Symbol, SymbolKind
+from riktigrefactor.star_imports import globals_given_by_star_imports
 from riktigrefactor.workspace import SourceFile
 
 _PATH_IN_TEXT = re.compile(
@@ -66,13 +68,18 @@ class NameInText:
 
 
 def find_access_by_spelling(
-    context: AnalyzedWorkspace, symbols: Iterable[Symbol]
+    context: AnalyzedWorkspace,
+    symbols: Iterable[Symbol],
+    *,
+    follows_star_imports: bool = False,
 ) -> Iterator[tuple[DynamicAccess, str, Location | None]]:
     """What find_dynamic_access yields, and each text that names one of the module globals, such as the path that
     `mock.patch("lib.describe")` gets.
     """
     symbols = list(symbols)
-    yield from find_dynamic_access(context, symbols)
+    yield from find_dynamic_access(
+        context, symbols, follows_star_imports=follows_star_imports
+    )
     for found in find_strings_naming_globals(context, symbols):
         yield DynamicAccess.MATCHING_STRINGS, found.description, found.location
 
@@ -83,6 +90,7 @@ def global_may_be_rebound(context: AnalyzedWorkspace, symbol: Symbol) -> bool:
     """
     return symbol.is_module_global and (
         context.bindings.global_may_be_rebound_elsewhere(symbol)
+        or code_that_is_run_may_use(context, symbol)
         or path_naming_global(context, symbol) is not None
     )
 
@@ -116,6 +124,8 @@ def find_strings_naming_globals(
             names.add(symbol.name)
             if new_name is not None:
                 names.add(new_name)
+            for given in globals_given_by_star_imports(context.bindings, symbol):
+                names_by_module.setdefault(given.module, set()).update(names)
     if not names_by_module:
         return
     yield from _Finder(context, names_by_module, member).find()

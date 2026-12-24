@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "SUFFIX"
+  },
+  "spec": [
+    "Python §6.7 Binary arithmetic operations"
+  ],
+  "notes": "Whether equal literals are one object is a documented limitation."
+}

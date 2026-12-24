@@ -12,7 +12,11 @@ import builtins
 import re
 from collections.abc import Iterator
 
-from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
+from riktigrefactor.dynamic_access import (
+    AnalyzedWorkspace,
+    import_of_the_namespace_of,
+    sys_modules_reads,
+)
 from riktigrefactor.imported_files import files_imported_by
 from riktigrefactor.imports_of_another_file import file_that_a_new_import_may_mean
 from riktigrefactor.module_import_effects import (
@@ -281,6 +285,24 @@ def why_global_may_be_set_from_outside(
                 location = other.location_of_node(node)
             if location is not None:
                 return f"this may set {name} on the module", location
+    return None
+
+
+def why_unspelled_global_may_be_set(
+    context: AnalyzedWorkspace, file: SourceFile, name: str
+) -> tuple[str, Location | None] | None:
+    """Code that may give the module a global whose name nothing in the workspace spells (see spelled_names.py): a star
+    import of a module that is not proven to lack the name, or code that computes names, such as
+    `globals().update(settings)`.
+    """
+    location = star_import_that_may_bind(context, file, name)
+    if location is not None:
+        return f"a star import may bind {name} as well", location
+    if file.module_key in context.bindings.meanings.modules_set_by_computed_names:
+        return "code sets globals of the module whose names it computes", None
+    location = import_of_the_namespace_of(context, file.module_key)
+    if location is not None:
+        return "code imports the namespace of the module", location
     return None
 
 

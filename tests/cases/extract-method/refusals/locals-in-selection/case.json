@@ -1,5 +1,5 @@
 {
-  "refuse": "function-name-taken",
+  "refuse": "dynamic-scope-access",
   "options": {
     "newName": "extracted"
   },

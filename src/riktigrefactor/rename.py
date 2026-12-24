@@ -31,6 +31,7 @@ from riktigrefactor.dynamic_access import (
     runpy_reads,
     suggestion_to_allow,
 )
+from riktigrefactor.function_uses import only_describes_the_function
 from riktigrefactor.imports_of_another_file import ambiguous_imports, files_led_through
 from riktigrefactor.instance_attributes import (
     check_dynamic_attribute_access,
@@ -1353,7 +1354,9 @@ def _all_calls_of_function_if_known(
         return why("its name is not a plain binding")
     if len(bindings.binding_occurrences_of(function_symbol)) != 1:
         return why("its name is bound more than once")
-    for _, description, location in find_dynamic_access(context, [function_symbol]):
+    for _, description, location in find_dynamic_access(
+        context, [function_symbol], follows_star_imports=True
+    ):
         return why(f"{description} may use it by its spelling", location)
     for found in texts_reaching_function(
         context, context.file(defining[0].file), owner
@@ -1395,7 +1398,7 @@ def _all_calls_of_function_if_known(
             return why("a name that imports it may be rebound from elsewhere", location)
         if occurrence.role is OccurrenceRole.IMPORT_SOURCE_NAME:
             for partner in _same_span_partners_or_alias_binding(context, occurrence):
-                if bindings.origin_of(partner.symbol) != function_symbol:
+                if not bindings.is_certainly(partner, function_symbol):
                     return why("an import of it cannot be followed", location)
         elif occurrence.role in (
             OccurrenceRole.DEFINITION,
@@ -1406,6 +1409,8 @@ def _all_calls_of_function_if_known(
             file = context.file(occurrence.file)
             parent = context.parents.of(file, occurrence.node)
             if not (isinstance(parent, ast.Call) and parent.func is occurrence.node):
+                if only_describes_the_function(context, file, occurrence.node):
+                    continue
                 return why("it is used as a value", location)
             looked_up = lookup_in_a_class_that_may_not_be_plain(
                 context, _occurrences_of_the_first_name(context, file, occurrence.node)

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "THOUSAND"
+  },
+  "spec": [
+    "Python §6.2.5.3 Tuple displays"
+  ],
+  "notes": "Whether equal literals are one object is a documented limitation."
+}

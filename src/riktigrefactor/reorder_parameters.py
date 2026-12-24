@@ -373,7 +373,9 @@ def _check_function(context: AnalyzedWorkspace, function: _Function) -> None:
     ]
     uses = context.bindings.occurrences_with_origin(symbol)
     names = {use.symbol for use in uses if use.symbol.kind is SymbolKind.BINDING}
-    for _, description, where in find_dynamic_access(context, [*names, *parameters]):
+    for _, description, where in find_dynamic_access(
+        context, [*names, *parameters], follows_star_imports=True
+    ):
         raise RefusalError(
             _Codes.DYNAMIC_ACCESS_POSSIBLE,
             f"{description} may use {node.name} by its spelling, or see the order of its parameters.",

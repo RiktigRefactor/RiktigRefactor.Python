@@ -107,8 +107,7 @@ Files under other hidden directories, hidden files, and files under directories 
 - Names read with `getattr` and its relatives are found only when the name is a string literal that equals the old name; a name computed at run time is not seen, and `dir()` is not followed.
   This holds for every lookup by name, also through a module's own `__getattribute__`, `__setattr__` or `__delattr__`: Rename refuses `lib.__getattribute__("get_foo")`, but it renames `get_foo` when the name is computed, as in `getattr(lib, "get" + "_" + "foo")`, `lib.__getattribute__(name)` or `setattr(lib, name, value)`.
   The rename applies, and such a lookup then fails or finds something else.
-- Renaming a module-level name is refused when the workspace uses `sys.modules` at all, even where it cannot reach that module.
-  `importlib.import_module` and `__import__` count only where they [may reach the name](#module-objects-from-strings).
+- `sys.modules`, `importlib.import_module`, and `__import__` count for a module-level name only where they [may reach it](#module-objects-from-strings); setting an entry of `sys.modules`, or passing it on, always counts.
   `importlib.reload`, `inspect.getmodule`, `pkgutil.resolve_name`, and `runpy` count like `import_module`.
   A refactoring that has to find every call of a function, such as Replace Parameter with Value, is refused when the workspace uses `runpy.run_path` or `runpy.run_module` at all, since the program can call what they return without a name.
 - A module that is used as a value (`for m in [lib]`, `mock.patch.object(lib, ...)`), imported in a class body, or bound by only one of several imports is refused only where the workspace uses the old or new name on an object that the tool does not know, or as a string.
@@ -132,8 +131,10 @@ Files under other hidden directories, hidden files, and files under directories 
   A string handed to code that evaluates it as a type later is not followed when that code is outside the workspace (a library, `typing.get_type_hints` on an object made elsewhere), is reached through a method, an attribute, a return value, or a container, or finds the string by a name built at run time; such a string keeps the old spelling, and is treated like `eval` and computed names.
   A string whose value is built at run time from parts that do not name it is not seen.
   Under `from __future__ import annotations` the annotations are code and are renamed, but `__annotations__` then holds the new spelling, and the names in `__type_params__`, `inspect.signature`, and `inspect.getmembers` change with the rename; the tool does not check for programs that read them.
-- Reflection that can reach the names of any module is refused for module-level names: `eval`, `exec`, and `compile` anywhere in the workspace, frames (`sys._getframe`, `inspect.currentframe`, `f_locals`, `f_globals`, `f_back`, `__globals__`, also spelled in a string, as in `getattr(function, '__globals__')` or `operator.attrgetter('gi_frame.f_globals')`), `builtins.globals` and the like, and `import __main__`.
-  For a variable or parameter, anything of Python that can give a frame, a traceback, or the cells of a closure is refused too, as `inspect.stack`, `__traceback__`, and `inspect.getclosurevars` ([frames](rename.md#frames)); a frame or traceback given to a library outside the standard library is not followed.
+- Reflection that can reach the names of any module is refused for module-level names: `f_globals`, `__globals__`, `f_locals` and what else [reads the variables of a frame](rename.md#frames), also spelled in a string, as in `getattr(function, '__globals__')`, `builtins.globals` and the like, and `import __main__`.
+  A namespace counts where code takes values from it: not where only names are listed (`sorted(globals())`), or where the code spells another name (`globals()["OTHER"]`).
+- `eval`, `exec`, and `compile` count for a module-level name in the files that see the name or its module, and everywhere when a string of the workspace has the name as a word, or a file uses it without binding it.
+  Code that they get from outside the Python files, or that the program puts together from parts of the name, is a limitation.
   `locals()`, `vars()`, and `dir()` without arguments count as `locals()`, including inside comprehensions (which share the function's variables) and in nested functions that read the variable.
   The [dynamic access options](rename.md#dynamic-access-options) give up behavior preservation for the code they cover.
   `unittest.mock.patch` with a path to the name is refused; a path that is put together at run time, such as `".".join(["lib", "describe"])`, is not seen.
@@ -190,7 +191,6 @@ Files under other hidden directories, hidden files, and files under directories 
 
 - Only a `for` over the builtin `range` with int literals, or over a tuple or list display of literals, that runs 1 to 10 times; see [Unroll Loop](unroll-loop.md).
 - Each copy of the body is a separate piece of code, so functions and classes defined in the body get a code object per copy instead of one shared by all iterations, and comments in the body are repeated.
-- A value of `range` becomes a literal; only values from -5 to 256, which CPython shares, are accepted, so `is` cannot tell the difference.
 - Replacing `builtins.range` through `sys.modules` or `importlib` is not seen.
 
 ## Simplify Constant Condition
@@ -232,7 +232,6 @@ Files under other hidden directories, hidden files, and files under directories 
 ## Extract Constant
 
 - Only the occurrences the caller gives are replaced, and only in the file that gets the constant.
-- That a constant is the same object as the literal it replaces relies on CPython making one object of equal literals in a file; the language does not promise it.
 - Code outside the workspace sees a new attribute of the module, and code that runs a function of the module with other globals (such as `types.FunctionType(f.__code__, {})`) would not find the constant.
 - With no imports at the top of the module, the constant goes above the first statement, under any comments above that statement.
 
@@ -267,7 +266,7 @@ This applies to every refactoring that checks for code using a module-level name
 
 - A string with a path to the name, such as `mock.patch("lib.describe")`, counts as a use of it that may also replace it.
   A path that is put together at run time is not seen.
-- `importlib.import_module` and `__import__` are assumed to reach a name only where the workspace spells it, as an attribute or a string, or may read a module's namespace as a whole (`__dict__`, `vars`, `dir`, `inspect.getmembers`).
+- `importlib.import_module` and `__import__` are assumed to reach a name only where the workspace spells it, as an attribute or a string, or may take the values of a module's namespace without their names (`__dict__`, `vars`, `inspect.getmembers`).
   A name computed at run time, as in `getattr(module, computed_name)`, is not seen, and the refactoring can then change behavior.
 
 ## Remove Unused Import

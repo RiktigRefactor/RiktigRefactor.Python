@@ -10,7 +10,10 @@ import ast
 from collections.abc import Iterator
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, reads_that_make_a_module
-from riktigrefactor.names_in_strings import global_may_be_rebound
+from riktigrefactor.names_in_strings import (
+    find_access_by_spelling,
+    global_may_be_rebound,
+)
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import (
     OccurrenceRole,
@@ -141,10 +144,26 @@ def why_class_definition_is_not_closed(
     return None
 
 
-def why_a_class_may_have_unseen_subclasses(context: AnalyzedWorkspace) -> str | None:
+def why_a_class_may_have_unseen_subclasses(
+    context: AnalyzedWorkspace, class_symbol: Symbol
+) -> str | None:
     """`runpy.run_module("lib")["Order"]` and `module_from_spec(...)` give a class that no use of its name shows, and so
     does `object.__subclasses__()`; a subclass of it can define the methods of the class again.
+    So can code that reaches the class by its spelling, such as `getattr(module, "Order")`.
     """
+    known_uses = set()
+    for occurrence in context.bindings.occurrences_with_origin(class_symbol):
+        file = context.file(occurrence.file)
+        known_uses.add(
+            file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+        )
+        if isinstance(occurrence.node, ast.Attribute):
+            known_uses.add(file.location_of_node(occurrence.node.value))
+    for _, description, location in find_access_by_spelling(
+        context, [class_symbol], follows_star_imports=True
+    ):
+        if location not in known_uses:
+            return f"may be reached by its spelling, by {description}"
     key = "why-a-class-may-have-unseen-subclasses"
     if key not in context.cache:
         found = None

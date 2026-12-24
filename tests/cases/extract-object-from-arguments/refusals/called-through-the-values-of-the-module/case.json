@@ -1,0 +1,14 @@
+{
+  "refuse": "dynamic-access-possible",
+  "options": {
+    "parameters": [
+      "price",
+      "qty"
+    ],
+    "typeName": "QuoteLine"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.6 Interaction with dynamic features"
+  ]
+}

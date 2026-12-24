@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "extracted"
+  },
+  "spec": [
+    "Python §7.3 The assert statement",
+    "Python §6.2.5.3 Tuple displays"
+  ],
+  "notes": "Whether equal literals are one object is a documented limitation."
+}

@@ -23,7 +23,6 @@ from dataclasses import dataclass, field
 from typing import FrozenSet, Union
 
 from riktigrefactor import newer_syntax
-from riktigrefactor.constant_folding import is_inside_an_expression_python_folds
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     is_called_directly,
@@ -1085,7 +1084,6 @@ class Extraction:
         self.check_not_a_target()
         self.check_callee_with_keywords()
         self.check_tuple_is_a_value()
-        self.check_not_part_of_folded_literals()
         self.check_truth_is_tested_as_often()
         self.scan_structure()
         self.check_nothing_sees_the_locals_of_its_caller()
@@ -1161,19 +1159,6 @@ class Extraction:
             raise self.refuse(
                 Codes.UNSUPPORTED_POSITION,
                 "The selection is the slices of a subscript, not a value.",
-            )
-
-    def check_not_part_of_folded_literals(self) -> None:
-        """CPython computes `(1000, 2)` or `-1000` once and shares the object; with a call in it, each run makes a new one."""
-        if self.is_statements:
-            return
-        if is_inside_an_expression_python_folds(
-            self.selection.expression, self.parents
-        ):
-            raise self.refuse(
-                Codes.UNSUPPORTED_POSITION,
-                "The selection is part of an expression made only of literals, which Python may compute once when it "
-                "compiles, so that every run gives the same object.",
             )
 
     def check_truth_is_tested_as_often(self) -> None:

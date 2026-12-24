@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "_doubled"
+  },
+  "spec": [
+    "Python §7.11 The import statement"
+  ],
+  "notes": "Nothing in the workspace spells the new name, so nothing can mean it where the star import binds it."
+}
