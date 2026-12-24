@@ -286,6 +286,12 @@ def _reparse_and_compile(
     return new_workspace
 
 
+_KINDS_THAT_ARE_NOT_FOLLOWED = {
+    SymbolKind.ATTRIBUTE,
+    SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE,
+}
+
+
 def _compare_file(
     path: str,
     before: WorkspaceBindings,
@@ -326,6 +332,14 @@ def _compare_file(
         consumed.add(id(candidates[0]))
         actual = _fingerprint_of_new(after, candidates[0])
         if actual != expected:
+            if actual.symbol.kind in _KINDS_THAT_ARE_NOT_FOLLOWED:
+                raise RefusalError(
+                    RefusalCodes.BINDING_CANNOT_BE_FOLLOWED,
+                    f"After the edits, the module or function through which {old.source_name} is looked up here would "
+                    "be a value that the tool does not follow, such as the result of a call, so it could not tell "
+                    "what the name refers to.",
+                    old_file.location_of_offsets(old.start_offset, old.end_offset),
+                )
             raise _verification_failed(
                 f"{path}:{_line(old_file, old)}: {old.source_name} ({old.role.value}) bound to "
                 f"{_describe(expected.symbol)} before and binds to {_describe(actual.symbol)} after the edits."

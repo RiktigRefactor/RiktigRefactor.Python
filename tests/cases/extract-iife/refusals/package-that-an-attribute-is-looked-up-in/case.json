@@ -1,0 +1,8 @@
+{
+  "refuse": "binding-cannot-be-followed",
+  "spec": [
+    "Python §6.3.1 Attribute references",
+    "Python §5.4.2 Submodules"
+  ],
+  "notes": "The program would do the same, but the tool cannot follow a package through the result of a call."
+}
