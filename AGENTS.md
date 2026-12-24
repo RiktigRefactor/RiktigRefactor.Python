@@ -60,6 +60,8 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `if_headers.py`: the text of `if` and `elif` headers and their bodies, for Split And-Condition and Join Nested Ifs.
 - `if_chains.py`: the branches of an `if`/`elif`/`else` chain, and what may move into or out of them, for Consolidate Duplicate Conditional Fragments and Move Statement into Branches (Chain Exclusive Ifs uses `is_elif`).
 - `batch.py`: batch mode, which runs refactorings together.
+- `mcp_server.py`: the protocol of `riktig-py mcp`, written without the MCP SDK; `mcp_tools.py`: its tools, which read requests as batch mode does; `tool_descriptions.py`: what they say and which options they take.
+- `explanations.py`: every refusal and warning code, for `explain-refusal`.
 - `cli.py`: the `riktig-py` command; `markers.py`: test selection markers; `diff.py`: unified diffs.
 
 Decisions already made:

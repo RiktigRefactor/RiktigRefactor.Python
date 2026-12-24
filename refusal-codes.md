@@ -190,7 +190,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `uncommitted-changes` | `--commit`: a file that the refactoring would edit, or another source or build file of the workspace, has uncommitted changes, is not tracked, or is deleted. |
 | `commit-unsupported-for-batch` | `batch --commit`: batch results cannot be committed yet. |
 | `batch-edits-overlap` | Batch: the action edits text that an earlier action of the batch also edits (two renames of the same name, or one extraction inside another). A rename inside the text that another refactoring replaces is not an overlap. |
-| `batch-semantic-conflict` | Batch: the action is fine alone, but together with earlier actions of the batch it would change what a name refers to (such as `a→c` and `b→c` in one scope), or after their edits it refuses, its location has been replaced, or it would replace different text. |
+| `batch-semantic-conflict` | Batch: the action is fine alone, but together with earlier actions of the batch it would change what a name refers to (such as `a->c` and `b->c` in one scope), or after their edits it refuses, its location has been replaced, or it would replace different text. |
 | `binding-cannot-be-followed` | Any refactoring: after the edits, a module or function would be a value that the tool does not follow, as `package` in `package.module.name` when it becomes the result of a call, or a function that is called with a keyword argument when it becomes a variable; so the tool could not check what `name`, or the keyword, refers to. |
 | `internal-verification-failed` | The tool's own check of its result failed. This is a bug in the tool; please report it. |
 

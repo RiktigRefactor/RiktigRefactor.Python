@@ -951,7 +951,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Run the refused action again after applying the others.",),
     ),
     "batch-semantic-conflict": Explanation(
-        "Batch: the action is fine alone, but together with earlier actions of the batch it would change what a name refers to (such as `a→c` and `b→c` in one scope), or after their edits it refuses, its location has been replaced, or it would replace different text.",
+        "Batch: the action is fine alone, but together with earlier actions of the batch it would change what a name refers to (such as `a->c` and `b->c` in one scope), or after their edits it refuses, its location has been replaced, or it would replace different text.",
         (
             "Run the refused action after the others, or drop one of the actions that the message names.",
         ),

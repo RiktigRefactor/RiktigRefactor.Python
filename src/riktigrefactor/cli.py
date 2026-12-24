@@ -23,6 +23,7 @@ from riktigrefactor.commit_message import commit_message
 from riktigrefactor.diff import unified_diff
 from riktigrefactor.explanations import UnknownCodeError, explain, text_of_explanation
 from riktigrefactor.install_instructions import install_instructions_from
+from riktigrefactor.mcp_server import serve_standard_streams
 from riktigrefactor.protocol import (
     Location,
     Reason,
@@ -169,6 +170,9 @@ def build_argument_parser() -> argparse.ArgumentParser:
     explain_command.add_argument("code", help="such as binding-would-change")
     explain_command.add_argument(
         "--json", action="store_true", help="print the explanation as JSON"
+    )
+    commands.add_parser(
+        "mcp", help="run an MCP server for AI agents on stdin and stdout"
     )
     commands.add_parser("skill", help="print the instructions for AI agents (SKILL.md)")
     commands.add_parser(
@@ -438,6 +442,9 @@ def _main_explain(arguments: argparse.Namespace) -> int:
 def _main(arguments: argparse.Namespace) -> int:
     if arguments.command == "batch":
         return _main_batch(arguments)
+    if arguments.command == "mcp":
+        serve_standard_streams()
+        return EXIT_SUCCESS
     if arguments.command == "explain-refusal":
         return _main_explain(arguments)
     if arguments.command == "report-issue":

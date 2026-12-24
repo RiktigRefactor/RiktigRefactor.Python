@@ -140,11 +140,11 @@ def parse_actions(text: str, workspace: Workspace | None = None) -> list[BatchAc
             request_json = json.loads(line)
         except json.JSONDecodeError as error:
             raise BatchRequestError(f"line {line_number}: not JSON: {error}") from error
-        actions.append(_action_from_json(line_number, request_json, workspace))
+        actions.append(action_from_json(line_number, request_json, workspace))
     return actions
 
 
-def _action_from_json(
+def action_from_json(
     line: int, request_json: Any, workspace: Workspace | None
 ) -> BatchAction:
     def fail(message: str) -> BatchRequestError:

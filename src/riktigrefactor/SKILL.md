@@ -74,13 +74,14 @@ riktig-py rename --workspace . --file src/order.py --selection-pattern 'def tota
 It is important to specify accurately the thing to be refactored: serious mistakes have been made by getting this wrong.
 A wrong location can still succeed, preserving behavior while changing the wrong code.
 Line and column numbers are easy to get wrong.
-In `selectionPattern`, give a regex for the code you intend to change: the identifier for a cursor, or the whole selection for a range.
+In `selectionPattern`, give a regex for the code you intend to change: the whole identifier or keyword for a cursor, or the whole selection for a range.
 Write it from what you mean to change, not by reading back what is at your line and column, or it checks nothing.
 To say which occurrence you mean, include the surrounding code and put a group around the target, as in `var (count) = 0;`.
-The line and column still point at the target, not at the surrounding code.
+Prefer to leave out the line and column: with a group around the target, the tool finds it, and refuses unless the regex matches exactly one place in the file.
+If you do give the line and column, they point at the target, not at the surrounding code.
 Use only one capturing group; write any others as `(?:...)`.
 Escape regex characters such as `(`, `.` and `[`.
-If the call is refused for a mismatch, correct the line and column; do not loosen the regex to something like `.*`.
+If the call is refused for a mismatch, correct the line and column or leave them out; do not loosen the regex to something like `.*`.
 
 The regex is Python `re`; `.` also matches line breaks, which are matched as `\n`.
 `^` and `$` match at the start and end of each line; `\A` and `\Z` at the start and end of the file.
