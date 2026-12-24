@@ -6,12 +6,12 @@ Soundness comes before completeness: refusing is always acceptable, and wrong ou
 When asked to "build" or "test", run `./build-and-test`.
 Also run it automatically before each commit.
 Run `./run ARGS` to build the command line from source and run it with those arguments, in the current directory.
-For a quick run while working, pass a filter to `./build-and-test`, which hands it to pytest: `./build-and-test -q -k "extract_method or extract-method"` runs the tests whose names contain either spelling: unit tests use underscores, and case tests use the hyphenated names of their directories (about a minute instead of 12).
+For a quick run while working, pass a filter to `./build-and-test`, which hands it to pytest: `./build-and-test -q -k "extract_method or extract-method"` runs the tests whose names contain either spelling: unit tests use underscores, and case tests use the hyphenated names of their directories (about 20 seconds instead of 4 minutes on 2 cores).
 
 ## Architecture
 
 The semantic engine is the Python standard library only: `ast` for syntax and positions, and our own scope analysis in `src/riktigrefactor/semantics.py`, cross-checked against CPython's `symtable`.
-There are no third-party run-time dependencies; pytest and ApprovalTests are the only dev dependencies.
+There are no third-party run-time dependencies; pytest, pytest-xdist, and ApprovalTests are the only dev dependencies.
 Test dependencies have no versions, on purpose (see [UPDATING_DEPENDENCIES.md](UPDATING_DEPENDENCIES.md#test-dependencies)); do not pin them.
 Edits are text-span replacements computed from `ast` positions, so trivia outside the edits is preserved exactly.
 
