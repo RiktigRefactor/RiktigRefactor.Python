@@ -1,6 +1,6 @@
 # Updating dependencies
 
-Dependabot updates the Python packages that `pyproject.toml` pins, the .NET tools in `.config/dotnet-tools.json`, and the GitHub Actions, and [a workflow](.github/workflows/dependabot-auto-merge.yml) merges its pull requests once every check has passed.
+Dependabot updates the .NET tools in `.config/dotnet-tools.json` and the GitHub Actions, and [a workflow](.github/workflows/dependabot-auto-merge.yml) merges its pull requests once every check has passed.
 Everything else is updated by hand.
 
 - The tools in `.mise.toml`: change the version, run `mise lock <tool>`, and commit both files.
@@ -9,10 +9,10 @@ Everything else is updated by hand.
 - In `.github/workflows`: the Python and Node versions given to `actions/setup-python` and `actions/setup-node`, and `npm@` in `publish.yml`.
   The Python versions of the test matrices are the supported ones, not dependencies.
 
-## approvaltests
+## Test dependencies
 
-`pyproject.toml` pins the last version of `approvaltests` for each older Python, so only the pin for the newest Python moves.
-`dependabot.yml` ignores the versions up to 21.1.3, which keeps Dependabot from raising the older pins to them.
-A later release may still be offered for an older pin; close that pull request, and extend the ignored range.
+The test dependencies in `pyproject.toml` have no versions, by the owner's decision: each install takes the newest release for its Python, and there is no lock file.
+So CI can fail without any change here.
+Do not pin them again; the tools that build, lint, and publish stay pinned.
 
-`pytest`, `astunparse`, `tomli`, and `hatchling` have no version, so each install takes the newest one for its Python.
+`hatchling`, which builds the package, has no version either.

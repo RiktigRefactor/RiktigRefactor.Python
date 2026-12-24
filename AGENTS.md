@@ -12,6 +12,7 @@ For a quick run while working, pass a filter to `./build-and-test`, which hands 
 
 The semantic engine is the Python standard library only: `ast` for syntax and positions, and our own scope analysis in `src/riktigrefactor/semantics.py`, cross-checked against CPython's `symtable`.
 There are no third-party run-time dependencies; pytest and ApprovalTests are the only dev dependencies.
+Test dependencies have no versions, on purpose (see [UPDATING_DEPENDENCIES.md](UPDATING_DEPENDENCIES.md#test-dependencies)); do not pin them.
 Edits are text-span replacements computed from `ast` positions, so trivia outside the edits is preserved exactly.
 
 - `protocol.py`: request and result types, `RefusalError`, and the shared refusal codes.

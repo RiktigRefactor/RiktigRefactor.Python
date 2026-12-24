@@ -14,10 +14,7 @@ dependencies = []
 [project.optional-dependencies]
 dev = [
   "pytest",
-  "approvaltests==21.1.3; python_version >= '3.11'",
-  "approvaltests==19.1.1; python_version == '3.10'",
-  "approvaltests==17.4.3; python_version == '3.8' or python_version == '3.9'",
-  "approvaltests==8.4.1; python_version < '3.8'",
+  "approvaltests",
   "astunparse; python_version < '3.9'",
   "tomli; python_version < '3.11'",
 ]
