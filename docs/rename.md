@@ -46,7 +46,7 @@ A refusal that an option would lift names it in its suggestion.
 | `allowFramesAccess` | `f_locals`, `__closure__`, and [what else reads the variables](#frames) of a frame or a closure |
 | `allowGetattrAccess` | `getattr`, `setattr`, `hasattr`, `delattr`, and for instance attributes `__getattribute__`, `__setattr__`, `__delattr__` |
 | `allowNamespaceDictAccess` | `__dict__`, `vars(x)`, and for instance attributes `__class__` |
-| `allowStarImportAccess` | `from m import *` |
+| `allowStarImportAccess` | `from m import *`, where it is not [followed](#star-imports) |
 | `allowKwargsAccess` | a `**` call that may pass a renamed parameter |
 | `allowMatchingStringsAccess` | a [path or code in a string](#names-in-strings) that names the old or new name; for instance attributes, any string or format field that does |
 | `allowMainImportAccess` | `import __main__` reaching the script that runs |
@@ -55,6 +55,16 @@ A refusal that an option would lift names it in its suggestion.
 
 `allowDynamicAccess` (`--allow-dynamic-access`) is all of them.
 On the command line each option has its own flag, such as `--allow-eval-access`.
+
+### Star imports
+
+A star import gives the importing module the name too, also through other star imports, and Rename changes the uses there and the names in each `__all__`.
+It does so only where that is certain; otherwise it refuses, unless `allowStarImportAccess` is given:
+
+- each star import of the modules involved means one module of the workspace;
+- the old and new names are both public or both start with an underscore, and neither is a builtin;
+- no file of the workspace has the new name as a word, so it cannot hide anything where it arrives;
+- no importing module binds the old name itself, has a submodule of that name, or defines `__getattr__`.
 
 ### Frames
 

@@ -45,7 +45,7 @@ _PROGRAMS_NEEDING_ONE_ACCESS = {
     ),
     "star-import": (
         DynamicAccess.STAR_IMPORT,
-        "x = 1\nfrom main import *\n",
+        "x = 1\nfrom main import *  # y\n",
         Position(1, 1),
     ),
     "kwargs": (

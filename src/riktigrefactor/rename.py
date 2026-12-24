@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import builtins
 import functools
 import keyword
 import re
@@ -102,7 +103,12 @@ from riktigrefactor.semantics import (
 )
 from riktigrefactor.soft_keywords import SOFT_KEYWORDS
 from riktigrefactor.source_files import without_suffix
+from riktigrefactor.spelled_names import is_spelled_nowhere
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.star_imports import (
+    globals_given_by_star_imports,
+    is_of_one_module_of_the_workspace,
+)
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import (
     warnings_about_attribute,
@@ -163,9 +169,13 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
                 context, class_node, occurrence, request
             )
         _refuse_unsupported_kind(context, occurrence, occurrence.symbol)
-    symbols = _close_over_imports(
-        context, {occurrence.symbol for occurrence in at_cursor}
+    start = {occurrence.symbol for occurrence in at_cursor}
+    symbols = _close_over_imports(context, start, follows_star_imports=True)
+    follows_star_imports = _star_imports_can_be_followed(
+        context, symbols, request.new_name
     )
+    if not follows_star_imports:
+        symbols = _close_over_imports(context, start, follows_star_imports=False)
     occurrences = _occurrences_to_rename(context, symbols)
     not_allowed = occurrence_that_is_not_allowed(occurrences)
     if not_allowed is not None:
@@ -200,7 +210,13 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
             )
     _refuse_imports_by_another_module_name(context, symbols)
     _refuse_imports_that_may_mean_another_file(context, symbols, occurrences)
-    _refuse_dynamic_access(context, symbols, new_name, allowed)
+    _refuse_dynamic_access(
+        context,
+        symbols,
+        new_name,
+        allowed,
+        follows_star_imports=follows_star_imports,
+    )
     _refuse_names_of_test_frameworks(context, symbols, new_name)
     _refuse_submodule_name_clash(context, symbols, new_name)
     if DynamicAccess.MAIN_IMPORT not in allowed:
@@ -232,7 +248,9 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
         warnings.extend(parameter_warnings)
     warnings.extend(
         warnings_about_renaming(
-            context, symbols, f"would have to use the new name, {new_name}"
+            context,
+            {symbol for symbol in symbols if symbol.kind is SymbolKind.BINDING},
+            f"would have to use the new name, {new_name}",
         )
     )
     renamed_symbols = dict.fromkeys(symbols, new_name)
@@ -410,15 +428,22 @@ def _same_span_partners(
     ]
 
 
-def _close_over_imports(context: AnalyzedWorkspace, start: set[Symbol]) -> set[Symbol]:
+def _close_over_imports(
+    context: AnalyzedWorkspace, start: set[Symbol], *, follows_star_imports: bool
+) -> set[Symbol]:
     """`from m import x` binds the local name x to m.x under the same spelling, so both are renamed together."""
     included: set[Symbol] = set()
+    known_names: set[Symbol] = set()
     queue = list(start)
     while queue:
         symbol = queue.pop()
         if symbol in included:
             continue
         included.add(symbol)
+        if follows_star_imports:
+            given = _names_that_star_imports_give(context, symbol)
+            known_names.update(given)
+            queue += given
         _refuse_two_imports_in_one_block(context, symbol)
         for occurrence in context.bindings.occurrences_of(symbol):
             if occurrence.role not in (
@@ -440,9 +465,70 @@ def _close_over_imports(context: AnalyzedWorkspace, start: set[Symbol]) -> set[S
                     _location_of(context.bindings, occurrence),
                 )
             for partner in partners:
-                _refuse_unsupported_kind(context, partner, partner.symbol)
+                if partner.symbol not in known_names:
+                    _refuse_unsupported_kind(context, partner, partner.symbol)
                 queue.append(partner.symbol)
     return included
+
+
+def _star_imports_can_be_followed(
+    context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str
+) -> bool:
+    """Whether a rename of these globals of modules, and of what star imports give, carries over to every module that a star import takes it to.
+
+    It does when each star import that may bind the name certainly means one module, whose `__all__`, if it has one,
+    can be read (`_dunder_all_edits` changes it, or refuses); when the new name is as public as the old one, and is no
+    builtin; and when nothing in the workspace spells the new name, so that it hides nothing where it arrives, however
+    the modules import one another. Each of those modules must have the name from the star import alone.
+    """
+    bindings = context.bindings
+    start = [symbol for symbol in symbols if symbol.is_module_global]
+    names = {symbol.name for symbol in symbols}
+    if (
+        len(names) != 1
+        or not all(_is_name_of_a_module(symbol) for symbol in symbols)
+        or not is_spelled_nowhere(context.workspace, new_name)
+        or hasattr(builtins, new_name)
+    ):
+        return False
+    [name] = names
+    if name.startswith("_") != new_name.startswith("_") or hasattr(builtins, name):
+        return False
+    given = [
+        one
+        for symbol in start
+        for one in globals_given_by_star_imports(bindings, symbol)
+    ]
+    origins = {bindings.origin_of(symbol) for symbol in start}
+    involved = {symbol.module for symbol in (*start, *given)}
+    if any(
+        use.kind == "star-import"
+        and bindings.workspace.files[use.file].module_key in involved
+        and not is_of_one_module_of_the_workspace(bindings, use)
+        for use in bindings.dynamic_name_uses()
+    ):
+        return False
+    return all(
+        {name, "__getattr__"}.isdisjoint(
+            bindings.modules[one.module].module_level_names
+        )
+        and f"{one.module}.{name}" not in context.workspace.modules
+        and bindings.meanings.of_symbol(
+            Symbol(SymbolKind.UNRESOLVED_NAME, one.module, (), name)
+        ).certain
+        in origins
+        for one in given
+    )
+
+
+def _names_that_star_imports_give(
+    context: AnalyzedWorkspace, symbol: Symbol
+) -> list[Symbol]:
+    """The name in each module that a star import takes the global to, which no statement there binds."""
+    return [
+        Symbol(SymbolKind.UNRESOLVED_NAME, given.module, (), given.name)
+        for given in globals_given_by_star_imports(context.bindings, symbol)
+    ]
 
 
 def _refuse_two_imports_in_one_block(
@@ -608,10 +694,14 @@ def _refuse_dynamic_access(
     symbols: set[Symbol],
     new_name: str,
     allowed: frozenset[DynamicAccess],
+    *,
+    follows_star_imports: bool,
 ) -> None:
     for access, description, location in _find_all_dynamic_access(
         context, symbols, new_name
     ):
+        if access is DynamicAccess.STAR_IMPORT and follows_star_imports:
+            continue
         if access not in allowed:
             raise RefusalError(
                 RenameRefusalCodes.DYNAMIC_ACCESS_POSSIBLE,
@@ -2019,12 +2109,17 @@ def _dunder_all_strings(
     return constants
 
 
+def _is_name_of_a_module(symbol: Symbol) -> bool:
+    """A global, or a name that a star import gives the module."""
+    return symbol.is_module_global or symbol.kind is SymbolKind.UNRESOLVED_NAME
+
+
 def _dunder_all_edits(
     context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str
 ) -> _StringEdits:
     result = _StringEdits([], set())
     for module_key in sorted(
-        {symbol.module for symbol in symbols if symbol.is_module_global}
+        {symbol.module for symbol in symbols if _is_name_of_a_module(symbol)}
     ):
         module = context.bindings.modules.get(module_key)
         if module is None:
@@ -2032,7 +2127,7 @@ def _dunder_all_edits(
         names = {
             symbol.name
             for symbol in symbols
-            if symbol.is_module_global and symbol.module == module_key
+            if _is_name_of_a_module(symbol) and symbol.module == module_key
         }
         file = module.file
         for constant in _dunder_all_strings(context, module_key):

@@ -13,7 +13,6 @@
   Pendulum (12,333 lines in `src/`) is the only project of 10,000 lines or more where a class used in several files passes; it is the 10k project.
 - Refusals that are not needed, found by an adversarial pass:
   - Extract Method refuses every extraction in a module with a `lazy import`.
-  - Extract Method refuses an expression after a character outside the Basic Multilingual Plane on its line, such as `print("😀", x + 1)` or a non-BMP identifier, though it accepts one after `é` or CJK text.
   - Extract Method takes `class _:` for a class that mangles private names, an async generator expression for `await`, a class wholly inside the selection whose method calls `super()` for a class cell, and `global G` with its assignment wholly inside the selection for a write of a global; it refuses a `_helper` name beside `class K: __all__ = [...]`, and a nested `def` that captures a parameter that never changes (`declaration-escapes`) where the lambda form is accepted.
   - One file of the workspace that does not parse, such as a Python 2 script, stops every refactoring.
   - Every refactoring that adds or renames a module-level name refuses every name of a module where any file of the workspace mentions `__path__`, as a plugin loader that runs `pkgutil.iter_modules(pkg.__path__)` does, and a name that a data file of the package's directory starts with, such as `rates.txt`.
@@ -52,10 +51,6 @@
 - Reorder Parameters refused all 419 places tried in toolz, idna, humanize, boltons and more-itertools on 2026-12-23, so it is of little use on real projects yet.
   Nearly every refusal is for one use of `import *`, `exec`, `compile`, `sys.modules`, `import_module` or `__import__` somewhere in the project, often in a test or in another module, which blocks nearly every module-level function.
   Other refactorings that must find every call share this.
-- Next: follow `from m import *` when `m` is certainly a module of the workspace, instead of refusing every function of `m` (`calls-not-traced` or `dynamic-access-possible`).
-  It blocked about 130 of the 300 or so functions tried in the five projects above: nearly all of more-itertools, and most of toolz, whose `__init__.py` files re-export their modules this way.
-  The names are those of a literal `__all__` that nothing else changes, or else the public globals of `m`; keep refusing when either can't be proven, such as a computed `__all__`, a module `__getattr__`, or a later binding that may hide a name.
-  Measure the five projects again afterwards, since a function can also be refused for another reason.
 - Reorder Parameters refuses a function when unrelated code reads `__traceback__`, or calls `vars(args)` on an object that is not a module.
 - Update stub files (`.pyi`): Rename refuses a name that one may declare (`name-in-a-stub`), and could change it there.
   Refactorings that move a definition, remove it, or change its parameters do not look at stubs, and leave them out of date without a warning.

@@ -97,7 +97,7 @@ Files under other hidden directories, hidden files, and files under directories 
   Other attributes, methods, and fields, which are reached with `obj.name`, are not renamed and are refused with a code.
 - With `allowOpenClass`, Rename does not follow the objects of a class that is used other than by calling it, or that a library gets, so it can change behavior.
 - Renaming an instance attribute changes what code outside the workspace, and data saved by name (such as pickles), must use.
-- Names that Python looks up by spelling at run time are not followed: `globals()`, `locals()`, `vars()`, `getattr` and its relatives, `eval`, `exec`, `__all__`, `from m import *`, and keyword arguments forwarded through `**kwargs` or `functools.partial`.
+- Names that Python looks up by spelling at run time are not followed: `globals()`, `locals()`, `vars()`, `getattr` and its relatives, `eval`, `exec`, and keyword arguments forwarded through `**kwargs` or `functools.partial`.
   The tool refuses where it can detect them; see the refusal codes.
 - Names in string annotations and other strings are not changed.
 - Only the files of the workspace are changed; code outside it that imports the workspace is not seen.
