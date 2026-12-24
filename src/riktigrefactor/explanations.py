@@ -854,7 +854,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Include the `yield` in the selection, or use `extract-method`.",),
     ),
     "yield-inside-try-or-with": Explanation(
-        "Extract Generator: the selection is inside `try` or `with`, or a `with` or an `except` that can catch `GeneratorExit` surrounds a selected `yield`.",
+        "Extract Generator: the selection is inside `try` or `with`, or a selected `yield` is surrounded by a `with`, an `except` that can catch `GeneratorExit`, or a `finally` that yields or that `break`, `continue` or `return` can leave.",
         ("Select statements outside the `try` or `with`, or the whole statement.",),
     ),
     "enclosing-variable-could-change": Explanation(

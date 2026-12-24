@@ -35,6 +35,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The selection is inside a `try` or `with`, which could see `StopIteration` turned into `RuntimeError` in a different place, or lost assignments.
 - The selection uses a variable of an enclosing function, which could be assigned while the generator is suspended.
 - A `with`, or an `except` that is not limited to builtin subclasses of `Exception`, surrounds a selected `yield`: it could swallow `GeneratorExit`, after which `yield from` raises it again.
+- A `finally` clause around a selected `yield` that a `break`, `continue`, or `return` can leave, or that yields itself, for the same reason.
 
 ## Command
 

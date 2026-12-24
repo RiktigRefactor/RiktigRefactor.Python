@@ -87,18 +87,22 @@ class _GeneratorExtraction(Extraction):
             if self._could_swallow_closing(inner):
                 raise self.refuse(
                     ExtractGeneratorCodes.YIELD_INSIDE_TRY_OR_WITH,
-                    "A with statement, or an except clause that can catch GeneratorExit, surrounds a yield: "
+                    "A with statement, an except clause that can catch GeneratorExit, or a finally clause that ends "
+                    "with a jump or yields itself, surrounds a yield: "
                     "after `yield from`, closing the generator would no longer continue past it.",
                 )
 
     def _could_swallow_closing(self, node: ast.AST) -> bool:
         if isinstance(node, (ast.With, ast.AsyncWith)):
             return _yields(node.body)
-        if isinstance(node, _TRY_NODES) and _yields(node.body):
-            return not all(
-                self._catches_only_exceptions(handler.type) for handler in node.handlers
-            )
-        return False
+        if not isinstance(node, _TRY_NODES):
+            return False
+        if node.finalbody and _yields([*node.body, *node.handlers, *node.orelse]):
+            if _yields(node.finalbody) or _may_jump_out(node.finalbody):
+                return True
+        return _yields(node.body) and not all(
+            self._catches_only_exceptions(handler.type) for handler in node.handlers
+        )
 
     def _catches_only_exceptions(self, caught: ast.expr | None) -> bool:
         """True for builtin subclasses of Exception, which GeneratorExit is not."""
@@ -127,7 +131,42 @@ def _nodes_of_the_same_scope(node: ast.AST):
         yield from _nodes_of_the_same_scope(child)
 
 
-def _yields(statements: list[ast.stmt]) -> bool:
+def _may_jump_out(statements: list[ast.stmt]) -> bool:
+    """A `return`, or a `break` or `continue` of a loop around the statements, which discards an exception in flight."""
+    for statement in statements:
+        if isinstance(statement, (ast.Return, ast.Break, ast.Continue)):
+            return True
+        if isinstance(statement, _OWN_SCOPE_NODES):
+            continue
+        for _, block in ast.iter_fields(statement):
+            if not isinstance(block, list):
+                continue
+            inner = [
+                s
+                for child in block
+                for s in (
+                    [child]
+                    if isinstance(child, ast.stmt)
+                    else getattr(child, "body", [])
+                )
+                if isinstance(s, ast.stmt)
+            ]
+            is_loop_body = isinstance(
+                statement, (ast.For, ast.AsyncFor, ast.While)
+            ) and (block is statement.body)
+            if is_loop_body:
+                if any(
+                    isinstance(node, ast.Return)
+                    for s in inner
+                    for node in _nodes_of_the_same_scope(s)
+                ):
+                    return True
+            elif _may_jump_out(inner):
+                return True
+    return False
+
+
+def _yields(statements: list) -> bool:
     return any(
         isinstance(node, (ast.Yield, ast.YieldFrom))
         for statement in statements

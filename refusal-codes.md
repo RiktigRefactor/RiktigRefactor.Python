@@ -169,7 +169,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `not-nested-ifs` | Join Nested Ifs: the cursor is not on the `if` or `elif` of an `if` statement whose body is only another `if` statement. |
 | `not-statements-of-a-generator` | Extract Generator: the selection is not whole statements of a function defined with `def`. |
 | `no-yield-in-selection` | Extract Generator: the selection does not yield. |
-| `yield-inside-try-or-with` | Extract Generator: the selection is inside `try` or `with`, or a `with` or an `except` that can catch `GeneratorExit` surrounds a selected `yield`. |
+| `yield-inside-try-or-with` | Extract Generator: the selection is inside `try` or `with`, or a selected `yield` is surrounded by a `with`, an `except` that can catch `GeneratorExit`, or a `finally` that yields or that `break`, `continue` or `return` can leave. |
 | `enclosing-variable-could-change` | Extract Non-capturing Lambda / IIFE and Extract Generator: the selection uses a variable of an enclosing function, which can change while the selection runs (Extract Non-capturing Lambda / IIFE) or while the generator is suspended (Extract Generator). |
 | `functions-not-equivalent` | Replace Duplicate Function: the two functions cannot be proven to behave the same. |
 | `duplicate-used-otherwise` | Replace Duplicate Function: the duplicate is used other than by calling it in its file, or the kept name means something else at a call. |
