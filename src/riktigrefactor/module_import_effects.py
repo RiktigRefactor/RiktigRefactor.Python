@@ -97,6 +97,25 @@ def is_standard_module_without_effects(workspace: Workspace, module: str) -> boo
     )
 
 
+def from_import_calls_getattr_of(module_file: SourceFile) -> bool:
+    """`from m import f` looks for `__path__` in `m`, which calls its `__getattr__` unless `m` is a package."""
+    if module_file.is_package_initializer:
+        return False
+    pending: list[ast.AST] = [module_file.tree]
+    while pending:
+        node = pending.pop()
+        name = getattr(node, "asname", None) or getattr(
+            node, "id", getattr(node, "name", None)
+        )
+        if name == "__getattr__":
+            return True
+        if not isinstance(
+            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+        ):
+            pending.extend(ast.iter_child_nodes(node))
+    return False
+
+
 def is_always_defined_by(module_file: SourceFile, name: str) -> bool:
     """True when a statement directly in the module binds the name, and nothing deletes it."""
     if any(
@@ -327,6 +346,8 @@ class _FirstImportAnalysis:
             reason = self.why_module_and_packages(module)
             if reason is not None:
                 return reason
+            if from_import_calls_getattr_of(self.workspace.modules[module]):
+                return f"{module} defines __getattr__, which a from-import calls"
             for alias in statement.names:
                 if f"{module}.{alias.name}" in self.workspace.modules:
                     return f"{alias.name} is a submodule of {module}, which the import may run"

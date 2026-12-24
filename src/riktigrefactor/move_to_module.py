@@ -21,16 +21,17 @@ from riktigrefactor.dynamic_access import (
     sys_modules_reads,
 )
 from riktigrefactor.module_import_effects import (
+    from_import_calls_getattr_of,
     imports_that_may_reach_by_another_module_name,
     names_of_submodules,
     why_first_import_may_have_effects,
     why_import_may_have_effects,
 )
-from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
     global_may_be_rebound,
 )
+from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.protocol import (
     ALLOW_IMPORT_CHANGES_OPTION,
     CREATE_TARGET_OPTION,
@@ -249,6 +250,11 @@ class _Move:
             raise self.refuse(
                 MoveToModuleCodes.TARGET_NOT_USABLE,
                 f"{name} is not another module of the workspace (not a package), or this file is not a module.",
+            )
+        if from_import_calls_getattr_of(target):
+            raise self.refuse(
+                MoveToModuleCodes.TARGET_NOT_USABLE,
+                f"{name} defines __getattr__, which a from-import calls.",
             )
         self.files_that_must_not_be_imported = {self.source.path}
         self.files_that_must_not_be_imported |= {
@@ -665,6 +671,11 @@ class _Move:
     def _check_import_can_be_retargeted(
         self, file: SourceFile, statement: ast.ImportFrom
     ) -> None:
+        if len(statement.names) == 1 and from_import_calls_getattr_of(self.source):
+            raise self.refuse(
+                MoveToModuleCodes.NEW_IMPORT_NEEDED,
+                f"{self.source.path} defines __getattr__, which the from-import in {file.path} calls.",
+            )
         before = file.tree.body[: file.tree.body.index(statement)]
         self._check_already_imports_target(file, before)
         source_stays_imported = len(statement.names) > 1 or any(

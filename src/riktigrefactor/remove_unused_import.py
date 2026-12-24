@@ -25,6 +25,7 @@ from riktigrefactor.dynamic_access import (
 from riktigrefactor.module_import_effects import (
     PLATFORM_DEPENDENT_MODULES,
     STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS,
+    from_import_calls_getattr_of,
     is_always_defined_by,
     is_standard_module_without_effects,
     module_imported_from,
@@ -32,8 +33,8 @@ from riktigrefactor.module_import_effects import (
     type_checking_may_be_set,
     why_first_import_may_have_effects,
 )
-from riktigrefactor.protocol import (
 from riktigrefactor.names_in_strings import find_access_by_spelling
+from riktigrefactor.protocol import (
     DynamicAccess,
     Location,
     RefusalCodes,
@@ -580,6 +581,12 @@ def _check_not_importing_is_unobservable(
         _check_first_import_has_no_effects(context, file, alias.name)
         return
     module = module_imported_from(file, statement)
+    if (
+        module in workspace.modules
+        and len(statement.names) == 1
+        and from_import_calls_getattr_of(workspace.modules[module])
+    ):
+        raise _effects(f"{module} defines __getattr__, which a from-import calls")
     if _is_imported_member_earlier(file, earlier, module, alias.name):
         _check_sys_modules_cannot_unload(context, module)
         return

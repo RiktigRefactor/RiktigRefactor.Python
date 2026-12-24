@@ -37,6 +37,7 @@ class Point:
 
 ## When not importing cannot be observed
 
+A from-import of a workspace module that defines `__getattr__` is refused, since the import calls it for `__path__`, unless the statement imports another name too.
 An import can run a module, which can do anything, so one of these must hold:
 
 - An earlier import statement directly in the module imports the same name from the same module, or, for `import m`, loads `m`.
