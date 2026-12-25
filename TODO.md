@@ -8,13 +8,11 @@
   A workspace of one source directory avoids the tests, but then the absolute imports of the package no longer resolve, so only the file with the name is edited.
   Pendulum (12,333 lines in `src/`) is the only project of 10,000 lines or more where a class used in several files passes; it is the 10k project.
 - Refusals that are not needed, found by an adversarial pass:
-  - Extract Method refuses every extraction in a module with a `lazy import`.
-  - Extract Method refuses an expression after a character outside the Basic Multilingual Plane on its line, such as `print("😀", x + 1)` or a non-BMP identifier, though it accepts one after `é` or CJK text.
-  - Extract Method takes `class _:` for a class that mangles private names, an async generator expression for `await`, a class wholly inside the selection whose method calls `super()` for a class cell, and `global G` with its assignment wholly inside the selection for a write of a global; it refuses a `_helper` name beside `class K: __all__ = [...]`, and a nested `def` that captures a parameter that never changes (`declaration-escapes`) where the lambda form is accepted.
+  - Extract Method takes `class _:` for a class that mangles private names, an async generator expression for `await`, a class wholly inside the selection whose method calls `super()` for a class cell, and `global G` with its assignment wholly inside the selection for a write of a global; it refuses a nested `def` that captures a parameter that never changes (`declaration-escapes`) where the lambda form is accepted.
   - One file of the workspace that does not parse, such as a Python 2 script, stops every refactoring.
   - Every refactoring that adds or renames a module-level name refuses every name of a module where any file of the workspace mentions `__path__`, as a plugin loader that runs `pkgutil.iter_modules(pkg.__path__)` does, and a name that a data file of the package's directory starts with, such as `rates.txt`.
     Telling code that only reads `__path__` from code that changes it, and importable entries from data files, would allow them.
-  - Extract Method refuses, after the first write in a `try`, copies that cannot fail but are not constants or local variables, such as `y = -1`, `y = {}`, `y = f"x"`, `y = a is b`, or a builtin; it takes a name in a local annotation (`x: later = 1`), which is never evaluated, and a variable assigned under `if 1:` or before `break` in `while True:` for possibly unbound; and it refuses every expression in an f-string field, statements after `;` or on the line of `if a:`, and a type alias statement in the selection.
+  - Extract Method takes a variable assigned under `if 1:` or before `break` in `while True:` for possibly unbound; and it refuses every expression in an f-string field, statements after `;` or on the line of `if a:`, and a type alias statement in the selection.
     A nested `def` or class whose annotations mention a local that does not change is extracted; it is refused (`declaration-escapes`) only when the rest of the function uses it, which is needed, since its `__qualname__` would name the new function.
   - Extract Method and Extract Non-capturing Lambda / IIFE refuse statements with a `return` that end the body of an `if` or `else` that ends the function, and a variable that only unreachable code reads, which could be passed.
   - Extract Non-capturing Lambda / IIFE refuses statements at module level that assign `__version__` or `__author__`, as it does for every dunder name, and names that a class body with a third-party base class reads.
@@ -23,7 +21,7 @@
     They follow attributes by name alone, so an attribute of the same name on another object counts too.
   - Rename refuses `f"{order['total']=}"`, because it does not copy quotes into the literal part of the f-string.
   - Move Static Member refuses a static method that uses an imported module, even when the target module imports it too.
-  - Move Static Member to another module needs `allowImportChanges` for every `@staticmethod`, because a decorated definition counts as code that runs at import.
+  - Move Static Member to another module needs `allowImportChanges` for every `@staticmethod` when the target module may not be imported yet, because a decorated definition counts as code that runs at import.
   - Move Static Member refuses a member that shares its line with another.
   - Rename warns about, and for attributes refuses, any string literal that equals the name, also where nothing looks a name up with it.
   - Move Static Member refuses when `type` is used anywhere in the workspace, and when another class body binds the member's name.
