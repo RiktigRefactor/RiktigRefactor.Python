@@ -18,6 +18,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `protocol.py`: request and result types, `RefusalError`, and the shared refusal codes.
 - `workspace.py`: loading a project root, module names, and offset/position conversion (`ast` columns are UTF-8 bytes; protocol columns are Unicode scalar values).
 - `source_files.py`: which files are source, links to directories, and whether `src` is a package.
+- `enclosing_project.py`: whether a workspace is only a part of a project, which is a mistake in the request.
 - `semantics.py`: the binding model; every name occurrence and the symbol it binds to.
   See [docs/semantic-model.md](docs/semantic-model.md).
 - `standard_modules.py`: the modules that Python finds before any file, so a workspace file with such a name is not what an import means.

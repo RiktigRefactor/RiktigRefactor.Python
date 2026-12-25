@@ -65,6 +65,22 @@ References from outside the program are not checked or changed, such as develope
 Names that a framework looks up in a module by convention are not refused, besides those of unittest, which is in the standard library: pytest collects `test_*` functions, Sphinx calls `setup` of `conf.py`, Django reads `handler404` of a URL configuration and the uppercase names of a settings module, gunicorn calls hooks such as `post_fork` of its configuration file, a WSGI server reads `application`, doit runs `task_*` functions of `dodo.py`, IPython calls `load_ipython_extension` and `unload_ipython_extension`, and `flask run` calls `create_app`.
 A new function or constant with such a name, or a renamed one, can change what the framework does.
 
+## A part of a project
+
+A workspace is an error, which names the directory to open instead, when:
+
+- it is a package (it has an `__init__.py`) in another package, in a git repository, or in a directory with a `pyproject.toml`, `setup.py`, or `setup.cfg`;
+- it is the `src` directory of a directory with one of those files, or is below it;
+- a Python file around it imports a module of it, or a file in it imports a module of it by a name that starts above it, such as `pkg.a` in `pkg/b.py`.
+
+The first two do not hold for a directory that has one of those files itself, and none of them does for the root of a git repository.
+Nor does the first for a directory in a git repository, without such a file or a package around it, whose files import each other by names that start in it, as scripts do.
+Imports are looked for in the whole git repository, but not in other repositories inside it, or else below the nearest directory above with one of those files.
+Without either, only a package is checked, and only the files next to it and one directory below that are read.
+
+An import is taken to mean the file with its name that is nearest around the importing file, and else any file with its name, so a file named like an installed package, such as `scripts/yaml.py`, can cause the error without need.
+These uses from around the workspace are not seen: names in strings and in files other than `*.py` and `*.pyw`, files that do not parse, and those under hidden directories, `build`, `dist`, and `node_modules`.
+
 ## Files that are not read
 
 The workspace is the `*.py` and `*.pyw` files under its root, with the suffix in any case, as Windows imports `mod.PY`.

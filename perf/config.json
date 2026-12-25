@@ -18,6 +18,7 @@
       "repo": "python-pendulum/pendulum",
       "commit": "74e7b19cba01de22b8cc44612143243aff4d0813",
       "sparse": ["src"],
+      "setup": ["rm -f pyproject.toml"],
       "directory": "src",
       "countPaths": ["src"],
       "workspace": ".",

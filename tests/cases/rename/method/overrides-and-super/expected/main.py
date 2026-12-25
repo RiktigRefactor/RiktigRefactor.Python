@@ -3,7 +3,7 @@ class Item:
         return 1
 
     def label(self):
-        return f"{self.amount()}"
+        return str(self.amount())
 
 
 class Book(Item):

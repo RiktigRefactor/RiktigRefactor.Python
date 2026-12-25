@@ -1,8 +1,14 @@
 """The forms in which the command line takes the parameters to group."""
 
+import sys
+
 import pytest
 
 from riktigrefactor import cli
+
+pytestmark = pytest.mark.skipif(
+    sys.version_info < (3, 7), reason="dataclasses are new in Python 3.7"
+)
 
 PROGRAM = """def quote(sku, price, qty):
     return sku, price * qty

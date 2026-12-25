@@ -219,7 +219,10 @@ def warning_codes_in_the_source():
         for node in nodes
         if isinstance(node, ast.Assign)
         for target in node.targets
-        if isinstance(target, ast.Name) and target.id.endswith("_WARNING")
+        if isinstance(target, ast.Name)
+        and target.id.endswith("_WARNING")
+        and target.id
+        != "KIND_OF_WARNING"  # has no annotation in the copy for Python 3.6
     }
     codes = set(constants.values())
     for node in nodes:

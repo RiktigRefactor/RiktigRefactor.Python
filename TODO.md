@@ -6,7 +6,6 @@
 - Performance benchmark (`perf/`): add the 100k project.
   Rename refuses a module-level name that many files use in every project of 15,000 lines or more that was tried, with up to 40 candidate names each (prompt_toolkit, pip, sqlfluff, LibCST, rich, black, jedi, scrapy, werkzeug, urllib3, click, starlette, isort and others).
   The reasons: `dynamic-access-possible` for `from m import *`, `inspect.getmembers`, `exec` and `getattr` anywhere in the workspace, even when only a test uses it; `binding-would-change` for a class body that looks the name up when the metaclass is not known, and for the builtin check.
-  A workspace of one source directory avoids the tests, but then the absolute imports of the package no longer resolve, so only the file with the name is edited.
   Pendulum (12,333 lines in `src/`) is the only project of 10,000 lines or more where a class used in several files passes; it is the 10k project.
 - Refusals that are not needed, found by an adversarial pass:
   - Extract Method takes `class _:` for a class that mangles private names, an async generator expression for `await`, a class wholly inside the selection whose method calls `super()` for a class cell, and `global G` with its assignment wholly inside the selection for a write of a global; it refuses a nested `def` that captures a parameter that never changes (`declaration-escapes`) where the lambda form is accepted.
@@ -37,8 +36,6 @@
   - Move Statement into Branches refuses a branch on its header's line that would get no copy (`if a: return None`), although the branch does not change.
 - Extract Variable refuses a new name that the function already uses (`name-already-used`), so it cannot give each branch the same `cost = ...; res["cost"] = cost` that Consolidate Duplicate Conditional Fragments needs; the `lift-pass-cost` kata starts after that step.
   Allowing it where reusing the name provably cannot change what any read of it sees (such as an `UnboundLocalError` or an earlier value) would close the chain.
-- The weekly Older Python Versions workflow fails on the copy for 3.5 and 3.6: 10 tests expect success where these versions are refused (`truth-test-count-changes` for Split And-Condition and Join Nested Ifs, no `dataclasses` for Extract Object from Arguments). Give those tests the refusal as their expectation on these versions.
-  It also fails on 3.7 and 3.8, in test code and test inputs: `pkgutil.resolve_name` is new in 3.9, `continue` in `finally` needs 3.8, and `naive_reorder_parameters` crashes in `astunparse` on 3.7.
 - An import by a name that means nothing from the root, such as `from shop import Order` for `backend/shop.py`, is refused wherever a refactoring would have to change it.
   Where only one file can have the name, and it is not the name of an installed module, the import could be followed and changed.
 - Replace Duplicate Function keeps only a function of the same file (`keep` in another file is refused).

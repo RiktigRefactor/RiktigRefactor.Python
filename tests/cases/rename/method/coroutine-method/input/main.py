@@ -9,4 +9,4 @@ class Order:
         return str(await self.total())
 
 
-assert asyncio.run(Order().label()) == "3"
+assert asyncio.new_event_loop().run_until_complete(Order().label()) == "3"

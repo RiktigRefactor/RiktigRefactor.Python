@@ -1,5 +1,5 @@
 def describe(order, number):  # |describe
-    return f"order {number}"
+    return "order {}".format(number)
 
 
 class Order:

@@ -1,5 +1,7 @@
 """The warning that code outside the workspace could use what a refactoring renames, removes, moves, or re-signs."""
 
+import sys
+
 import pytest
 
 from riktigrefactor.protocol import Location, Position, Success
@@ -76,7 +78,10 @@ class Order:
         ("rename", CLASS, {"newName": "changed"}, (9, 14), "app.Order.price"),
         ("reorder-parameters", FUNCTIONS, {"parameters": ["count", "price"]}, (5, 5), "app.sum_of"),
         ("replace-parameter-with-value", FUNCTIONS, {}, (5, 12), "app.sum_of"),
-        ("extract-object-from-arguments", FUNCTIONS, {"parameters": ["price", "count"], "typeName": "Line"}, (5, 5), "app.sum_of"),
+        pytest.param(
+            "extract-object-from-arguments", FUNCTIONS, {"parameters": ["price", "count"], "typeName": "Line"}, (5, 5), "app.sum_of",
+            marks=pytest.mark.skipif(sys.version_info < (3, 7), reason="dataclasses are new in Python 3.7"),
+        ),
         ("replace-duplicate-function", FUNCTIONS, {"keepName": "total"}, (5, 5), "app.sum_of"),
         ("inline-function", "def one():\n    return 1\n\n\ndef two():\n    return one()\n", {"inlineAll": True}, (1, 5), "app.one"),
         ("make-method-static", CLASS, {}, (11, 9), "app.Order.total"),

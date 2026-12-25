@@ -9,5 +9,6 @@
   "naiveShouldFail": true,
   "spec": [
     "Python §7.11 The import statement"
-  ]
+  ],
+  "minimumPythonVersion": "3.9"
 }

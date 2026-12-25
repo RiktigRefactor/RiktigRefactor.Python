@@ -4,5 +4,6 @@
   "spec": [
     "Python §8.7 Function definitions",
     "Python §8.11 Annotations"
-  ]
+  ],
+  "minimumPythonVersion": "3.7"
 }

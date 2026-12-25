@@ -154,7 +154,7 @@ _OPTIONS_OF_EVALUATE = {"globals", "locals", "owner", "type_params", None}
 _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME = {"attrgetter", "methodcaller"}
 _BUILTINS_TAKING_AN_ATTRIBUTE_NAME = {"delattr", "getattr", "hasattr", "setattr"}
 _TYPES_WITH_INTERNALS_OF_FUNCTIONS = (
-    types.AsyncGeneratorType,
+    getattr(types, "AsyncGeneratorType", types.GeneratorType),  # new in Python 3.6
     types.CodeType,
     types.CoroutineType,
     types.FrameType,

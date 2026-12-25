@@ -84,8 +84,16 @@ def is_ascii(text):
     return all(ord(character) < 128 for character in text)
 
 
-def run(command, *, capture_output=False, text=False, encoding=None, **others):
-    """`subprocess.run`, whose parameters capture_output and text are new in Python 3.7, and encoding in 3.6."""
+def run(
+    command,
+    *,
+    capture_output=False,
+    text=False,
+    encoding=None,
+    errors="strict",
+    **others
+):
+    """`subprocess.run`, whose parameters capture_output and text are new in Python 3.7, and encoding and errors in 3.6."""
     if sys.version_info < (3, 6):
         command = [str(p) if isinstance(p, pathlib.PurePath) else p for p in command]
         if others.get("cwd") is not None:
@@ -94,23 +102,23 @@ def run(command, *, capture_output=False, text=False, encoding=None, **others):
         others.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     given = others.get("input")
     if isinstance(given, str):
-        others["input"] = given.encode(encoding or "utf-8")
+        others["input"] = given.encode(encoding or "utf-8", errors)
     if not (text or encoding):
         return subprocess.run(command, **others)
     try:
         result = subprocess.run(command, **others)
     except subprocess.CalledProcessError as error:
-        _decode(error, encoding)
+        _decode(error, encoding, errors)
         raise
-    _decode(result, encoding)
+    _decode(result, encoding, errors)
     return result
 
 
-def _decode(result, encoding):
+def _decode(result, encoding, errors):
     for stream in ("stdout", "stderr"):
         output = getattr(result, stream)
         if isinstance(output, bytes):
-            decoded = output.decode(encoding or "utf-8")
+            decoded = output.decode(encoding or "utf-8", errors)
             setattr(result, stream, decoded.replace("\r\n", "\n"))
 
 

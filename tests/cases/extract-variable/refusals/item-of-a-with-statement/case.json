@@ -5,5 +5,6 @@
   "refuse": "statement-not-supported",
   "spec": [
     "Python §8.5 The with statement"
-  ]
+  ],
+  "minimumPythonVersion": "3.7"
 }

@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from riktigrefactor import syntax_trees
+from riktigrefactor.enclosing_project import check_is_a_whole_project
 from riktigrefactor.names_in_build_files import BuildFile, build_files_in
 from riktigrefactor.names_in_stubs import StubFile, stub_files_in
 from riktigrefactor.protocol import (
@@ -330,6 +331,7 @@ class Workspace:
         root_path = Path(root).resolve()
         if not root_path.is_dir():
             raise RequestMistakeError(f"The workspace directory {root} does not exist.")
+        check_is_a_whole_project(root_path)
 
         contents_read: dict[str, bytes] = {}
 
@@ -567,7 +569,7 @@ class Workspace:
                 f"{path} is a link, or below one, to {real_target}, which is outside the workspace"
             )
         if path not in self.files:
-            if os.path.lexists(target):
+            if os.path.lexists(str(target)):  # Python 3.5 takes no Path
                 raise CannotWriteError(f"{path} would be created, but it exists")
             return None
         read = self.contents_read.get(path)

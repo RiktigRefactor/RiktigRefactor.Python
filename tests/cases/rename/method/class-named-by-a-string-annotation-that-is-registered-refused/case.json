@@ -6,5 +6,6 @@
   "spec": [
     "Python §6.3.1 Attribute references",
     "Python §8.8 Class definitions"
-  ]
+  ],
+  "minimumPythonVersion": "3.7"
 }

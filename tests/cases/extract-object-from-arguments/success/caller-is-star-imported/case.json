@@ -10,5 +10,6 @@
     "Python §8.7 Function definitions",
     "Python §7.11 The import statement"
   ],
-  "notes": "Nothing in the workspace spells the name of the new type, so nothing can mean it where the star import binds it."
+  "notes": "Nothing in the workspace spells the name of the new type, so nothing can mean it where the star import binds it.",
+  "minimumPythonVersion": "3.7"
 }

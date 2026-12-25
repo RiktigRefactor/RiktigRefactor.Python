@@ -12,6 +12,10 @@ if sys.version_info >= (3, 9):
 else:
     from astunparse import unparse
 
+    if not hasattr(ast.Constant, "n"):
+        # astunparse reads it, as Python 3.8 has it; earlier versions have no Constant in a tree that they parse.
+        ast.Constant.n = property(lambda constant: constant.value)
+
 __all__ = ["source_segment", "unparse"]
 
 

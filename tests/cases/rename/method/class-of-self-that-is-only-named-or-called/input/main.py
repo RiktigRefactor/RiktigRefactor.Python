@@ -3,7 +3,7 @@ class Order:
         return 3
 
     def label(self):
-        return f"{self.__class__.__name__} {self.total()}"
+        return self.__class__.__name__ + " " + str(self.total())
 
     def again(self):
         return type(self)()

@@ -110,13 +110,20 @@ def test_reflection(code, expected):
     assert _descriptions(code) == expected
 
 
+needs_assignment_expressions = pytest.mark.skipif(
+    sys.version_info < (3, 8), reason="new in Python 3.8"
+)
+
+
 @pytest.mark.parametrize(
     ("attribute", "is_accepted"),
     [
         ("price = 3", True),
         ("price = field(3)", False),
-        ("(price := field(3))", False),
-        ("print(price := field(3))", False),
+        pytest.param("(price := field(3))", False, marks=needs_assignment_expressions),
+        pytest.param(
+            "print(price := field(3))", False, marks=needs_assignment_expressions
+        ),
         ("print(3)", True),
         ("@field\n    def price(self): pass", False),
     ],

@@ -14,6 +14,7 @@ riktig-py batch --workspace . actions.jsonl [--best-effort]
 ```
 
 The workspace is a project root directory (the default is the current directory): every `*.py` and `*.pyw` file under it, except the [files that are not read](limitations.md#files-that-are-not-read).
+A directory that is [only a part of a project](limitations.md#a-part-of-a-project) is an error that names the directory to open.
 Module names come from the paths: a `src` directory at the root is an import root, like the root itself, unless it is a package.
 It is a package when a file imports `src` or from it, or has a relative import that needs it to be one, or when it has an `__init__.py` and nothing imports its modules without naming `src`.
 When some files use it as a package and others as an import root, every refactoring is refused (`ambiguous-module-name`).
