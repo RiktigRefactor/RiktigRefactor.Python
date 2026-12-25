@@ -16,7 +16,6 @@ from riktigrefactor import newer_syntax
 from riktigrefactor.all_occurrences import (
     advice_to_give_some,
     in_order_of_the_file,
-    may_mean_the_same,
     occurrences_in_scope,
     range_text,
     reasons_against,
@@ -60,6 +59,7 @@ from riktigrefactor.refactoring_descriptor import (
     additional_occurrences_from_command_line,
     required_name,
 )
+from riktigrefactor.selected_expression import SelectedExpression, selected_expression
 from riktigrefactor.selection_pattern import (
     check_location_pattern,
     check_selection_pattern,
@@ -75,14 +75,13 @@ from riktigrefactor.semantics import (
     analyze_workspace,
 )
 from riktigrefactor.source_statements import (
-    expressions_by_span,
     is_fully_parenthesized,
     newline_of,
-    parents_in,
 )
 from riktigrefactor.syntax_trees import is_same_code
 from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import verify_edits
+from riktigrefactor.visible_changes import VisibleChanges
 from riktigrefactor.workspace import SourceFile, Workspace
 
 
@@ -140,16 +139,6 @@ def _refuse(
     return RefusalError(code, message, location)
 
 
-@dataclass(eq=False)
-class Selection:
-    file: SourceFile
-    parents: dict[int, ast.AST]
-    start: int
-    """Start offset of the expression; parentheses that the selection includes around it are not part of it."""
-    end: int
-    expression: ast.expr
-
-
 @experimental_refactoring
 def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> Result:
     if request.all_occurrences:
@@ -157,13 +146,17 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
     return _extract(request, workspace)
 
 
-def _extract(request: ExtractVariableRequest, workspace: Workspace) -> Success:
+def _extract(
+    request: ExtractVariableRequest,
+    workspace: Workspace,
+    refuses_changes_of_objects: bool = False,
+) -> Success:
     request = with_further_locations_found(request, workspace)
     check_selection_pattern(request, workspace)
     for location in request.additional_occurrences:
         check_location_pattern(location, workspace)
     check_new_local_name(request.new_name)
-    selection = locate_expression(request, workspace)
+    selection = selected_expression(request.file, request.start, request.end, workspace)
     file, parents, expression = selection.file, selection.parents, selection.expression
     _check_expression_can_stand_alone(file, expression)
     _check_truth_is_tested_as_often(file, parents, expression, expression)
@@ -223,7 +216,11 @@ def _extract(request: ExtractVariableRequest, workspace: Workspace) -> Success:
         stability, selection, additional
     ):
         _check_fewer_evaluations_are_allowed(
-            stability, selection, additional, request.allow_fewer_evaluations
+            stability,
+            selection,
+            additional,
+            request.allow_fewer_evaluations,
+            refuses_changes_of_objects,
         )
         warnings = (
             RefactoringWarning(
@@ -290,7 +287,9 @@ class _EveryOccurrence:
     def __init__(self, request: ExtractVariableRequest, workspace: Workspace) -> None:
         self.request = request
         self.workspace = workspace
-        self.selection = locate_expression(request, workspace)
+        self.selection = selected_expression(
+            request.file, request.start, request.end, workspace
+        )
         file, parents = self.selection.file, self.selection.parents
         _check_expression_can_stand_alone(file, self.selection.expression)
         self.function = function_of_statement(
@@ -315,11 +314,11 @@ class _EveryOccurrence:
         self.why_first_is_refused: Reason | None = None
         self.first, *self.others = self.occurrences
 
-    def _selection_of(self, node: ast.expr) -> Selection:
+    def _selection_of(self, node: ast.expr) -> SelectedExpression:
         if node is self.selection.expression:
             return self.selection
         file = self.selection.file
-        return Selection(
+        return SelectedExpression(
             file,
             self.selection.parents,
             file.start_offset(node),
@@ -346,10 +345,12 @@ class _EveryOccurrence:
                 self.others = [one for one in self.occurrences if one is not occurrence]
                 return
 
-    def location_of(self, occurrence: Selection) -> Location:
+    def location_of(self, occurrence: SelectedExpression) -> Location:
         return occurrence.file.location_of_offsets(occurrence.start, occurrence.end)
 
-    def extract(self, selected: Selection, others: list[Selection]) -> Success:
+    def extract(
+        self, selected: SelectedExpression, others: list[SelectedExpression]
+    ) -> Success:
         location = self.location_of(selected)
         return _extract(
             replace(
@@ -361,6 +362,7 @@ class _EveryOccurrence:
                 additional_occurrences=tuple(map(self.location_of, others)),
             ),
             self.workspace,
+            refuses_changes_of_objects=True,
         )
 
     def obstacles(self) -> list[Reason]:
@@ -378,7 +380,7 @@ class _EveryOccurrence:
         stability = self._stability_at(first)
         if _one_value_can_serve_every_occurrence(stability, first, others):
             return []
-        changes = _changes_in_the_middle(stability, first, others)
+        changes = _changes_in_the_middle(stability, first, others, True)
         reasons = [
             Reason(
                 ExtractVariableCodes.EXPRESSION_NOT_STABLE,
@@ -392,7 +394,7 @@ class _EveryOccurrence:
             reasons.append(_why_one_value_is_not_enough(first).to_reason())
         return reasons
 
-    def _stability_at(self, first: Selection) -> _Stability:
+    def _stability_at(self, first: SelectedExpression) -> _Stability:
         return _Stability(
             self.context,
             first.file,
@@ -402,7 +404,7 @@ class _EveryOccurrence:
         )
 
     def _reasons_against(
-        self, first: Selection, others: list[Selection]
+        self, first: SelectedExpression, others: list[SelectedExpression]
     ) -> dict[int, Reason]:
         statement = statement_of(first.parents, first.expression)
         return reasons_against(
@@ -429,7 +431,7 @@ class _EveryOccurrence:
             )
         return advice
 
-    def _others_that_can_be_given(self, first: Selection) -> list[Location]:
+    def _others_that_can_be_given(self, first: SelectedExpression) -> list[Location]:
         """None when the selection cannot be among them."""
         if not (
             self.request.allow_fewer_evaluations
@@ -477,46 +479,6 @@ _MOST_OCCURRENCES_TO_TRY = 20
 # --------------------------------------------------------------------------------------------------------------------
 # The selected expression
 # --------------------------------------------------------------------------------------------------------------------
-
-
-def locate_expression(
-    request: ExtractVariableRequest | ExtractIifeRequest, workspace: Workspace
-) -> Selection:
-    file = workspace.file(request.file)
-    text = file.text
-    start = file.offset_of_position(request.start)
-    end = file.offset_of_position(request.end)
-    if start > end:
-        raise RefusalError(
-            RefusalCodes.INVALID_SELECTION, "The selection ends before it starts."
-        )
-    while start < end and text[start].isspace():
-        start += 1
-    while end > start and text[end - 1].isspace():
-        end -= 1
-    if start == end:
-        raise RefusalError(RefusalCodes.INVALID_SELECTION, "The selection is empty.")
-    expression_by_span = expressions_by_span(file)
-    inner_start, inner_end = start, end
-    while inner_start < inner_end:
-        expression = expression_by_span.get((inner_start, inner_end))
-        if expression is not None:
-            if not (inner_start == start or is_fully_parenthesized(text[start:end])):
-                break
-            return Selection(file, parents_in(file), inner_start, inner_end, expression)
-        if not (text[inner_start] == "(" and text[inner_end - 1] == ")"):
-            break
-        inner_start += 1
-        inner_end -= 1
-        while inner_start < inner_end and text[inner_start].isspace():
-            inner_start += 1
-        while inner_end > inner_start and text[inner_end - 1].isspace():
-            inner_end -= 1
-    raise RefusalError(
-        RefusalCodes.INVALID_SELECTION,
-        "The selection must be exactly one expression.",
-        file.location_of_offsets(start, end),
-    )
 
 
 def _check_expression_can_stand_alone(file: SourceFile, expression: ast.expr) -> None:
@@ -784,10 +746,10 @@ def _check_statement_starts_its_line(file: SourceFile, statement: ast.stmt) -> N
 
 def _additional_occurrences(
     workspace: Workspace,
-    selection: Selection,
+    selection: SelectedExpression,
     statement: ast.stmt,
     locations: tuple[Location, ...],
-) -> list[Selection]:
+) -> list[SelectedExpression]:
     file = selection.file
     selection_function = function_of_statement(file, selection.parents, statement)
     found = [selection]
@@ -798,10 +760,9 @@ def _additional_occurrences(
                 "An additional occurrence is in another file.",
                 location,
             )
-        request = ExtractVariableRequest(
-            location.file, location.start, location.end, ""
+        occurrence = selected_expression(
+            location.file, location.start, location.end, workspace
         )
-        occurrence = locate_expression(request, workspace)
         node = occurrence.expression
         if not is_same_code(node, selection.expression):
             raise _refuse(
@@ -825,10 +786,10 @@ def _additional_occurrences(
 
 
 def _check_additional_occurrence(
-    selection: Selection,
+    selection: SelectedExpression,
     statement: ast.stmt,
     selection_function: ast.AST,
-    occurrence: Selection,
+    occurrence: SelectedExpression,
 ) -> None:
     file, node = selection.file, occurrence.expression
     block = block_containing(selection.parents, statement)
@@ -861,7 +822,7 @@ def block_containing(
 
 
 def check_a_local_can_stand_there(
-    occurrence: Selection, selection_function: ast.AST
+    occurrence: SelectedExpression, selection_function: ast.AST
 ) -> None:
     def not_supported(why: str) -> RefusalError:
         return _refuse(
@@ -896,7 +857,9 @@ def check_a_local_can_stand_there(
 
 
 def _one_value_can_serve_every_occurrence(
-    stability: _Stability, selection: Selection, additional: list[Selection]
+    stability: _Stability,
+    selection: SelectedExpression,
+    additional: list[SelectedExpression],
 ) -> bool:
     """Whether each occurrence would have got the same value, and the same object, as the one evaluation gives."""
     expression = selection.expression
@@ -909,7 +872,7 @@ def _one_value_can_serve_every_occurrence(
     return _is_constant_that_python_makes_once(expression)
 
 
-def _is_called_at_once(occurrence: Selection) -> bool:
+def _is_called_at_once(occurrence: SelectedExpression) -> bool:
     """Then nothing gets hold of the lambda, so nothing can tell one from an equal one. It keeps no values: it looks up
     the variables around it when it is called.
     """
@@ -919,12 +882,15 @@ def _is_called_at_once(occurrence: Selection) -> bool:
 
 def _check_fewer_evaluations_are_allowed(
     stability: _Stability,
-    selection: Selection,
-    additional: list[Selection],
+    selection: SelectedExpression,
+    additional: list[SelectedExpression],
     is_allowed: bool,
+    refuses_changes_of_objects: bool,
 ) -> None:
     """Even when allowed, a change that the tool sees would leave a later occurrence with an old value."""
-    for change in _changes_in_the_middle(stability, selection, additional):
+    for change in _changes_in_the_middle(
+        stability, selection, additional, refuses_changes_of_objects
+    ):
         raise RefusalError(
             ExtractVariableCodes.EXPRESSION_NOT_STABLE,
             _WHY_A_CHANGE_IS_REFUSED,
@@ -935,7 +901,7 @@ def _check_fewer_evaluations_are_allowed(
     raise _why_one_value_is_not_enough(selection)
 
 
-def _why_one_value_is_not_enough(selection: Selection) -> RefusalError:
+def _why_one_value_is_not_enough(selection: SelectedExpression) -> RefusalError:
     return _refuse(
         ExtractVariableCodes.EXPRESSION_NOT_STABLE,
         "Additional occurrences are replaced for a literal (a number, string, bytes, True, False, None, ..., or a "
@@ -953,9 +919,12 @@ _WHY_A_CHANGE_IS_REFUSED = (
 
 
 def _changes_in_the_middle(
-    stability: _Stability, selection: Selection, additional: list[Selection]
+    stability: _Stability,
+    selection: SelectedExpression,
+    additional: list[SelectedExpression],
+    of_objects_too: bool = False,
 ) -> list[Location]:
-    """What changes a variable, attribute, or element that the expression reads, and may run between its occurrences.
+    """What changes a variable that the expression reads, or also an object, and may run between its occurrences.
 
     That is what is written from the selection's statement to the end of the last statement with an occurrence, or of
     the loop around that statement, and what is written before in a nested function, which may run at any time once it
@@ -970,7 +939,17 @@ def _changes_in_the_middle(
     )
     runs_again = stability.is_in_loop()
     changes = {}
-    for node, node_start, node_end in _nodes_that_change(stability, selection):
+    nodes = list(_assignments_of_variables(stability, selection))
+    if of_objects_too:
+        occurrences = [one.expression for one in (selection, *additional)]
+        module = stability.bindings.module_of_file(file.path)
+        nodes.extend(
+            (node, file.start_offset(node), file.end_offset(node))
+            for node in VisibleChanges(module, function).of_objects_read_by(
+                selection.expression, occurrences
+            )
+        )
+    for node, node_start, node_end in nodes:
         if start <= node_start < end or (
             (node_start < end or runs_again)
             and _is_in_nested_function(parents, node, function)
@@ -1014,10 +993,10 @@ def _is_in_nested_function(
     return False
 
 
-def _nodes_that_change(
-    stability: _Stability, selection: Selection
+def _assignments_of_variables(
+    stability: _Stability, selection: SelectedExpression
 ) -> Iterator[tuple[ast.AST, int, int]]:
-    """What the function assigns or deletes that the expression reads, each with its start and end."""
+    """What the function assigns or deletes of the variables that the expression reads, each with its start and end."""
     file, expression = selection.file, selection.expression
     function = stability.function_scope.node
     module = stability.bindings.module_of_file(file.path)
@@ -1034,33 +1013,6 @@ def _nodes_that_change(
                         and first <= change.start_offset < last
                     ):
                         yield change.node, change.start_offset, change.end_offset
-    members = [
-        node
-        for node in ast.walk(expression)
-        if isinstance(node, (ast.Attribute, ast.Subscript))
-    ]
-    if not members:
-        return
-    for target in ast.walk(function):
-        if (
-            isinstance(target, (ast.Attribute, ast.Subscript))
-            and not isinstance(target.ctx, ast.Load)
-            and any(
-                _may_change(target, member)
-                and may_mean_the_same(file, module, member.value, target.value)
-                for member in members
-            )
-        ):
-            yield target, file.start_offset(target), file.end_offset(target)
-
-
-def _may_change(target: ast.expr, member: ast.expr) -> bool:
-    """`order.total = 0` changes `order.total`, and `prices[i] = 0` may change `prices[j]`."""
-    return (
-        type(target) is type(member)
-        and is_same_code(target.value, member.value)
-        and (isinstance(target, ast.Subscript) or target.attr == member.attr)
-    )
 
 
 def _is_constant_that_python_makes_once(node: ast.AST) -> bool:
@@ -1311,9 +1263,9 @@ class _Layout:
 
 def _edits(
     workspace: Workspace,
-    selection: Selection,
+    selection: SelectedExpression,
     statement: ast.stmt,
-    additional: list[Selection],
+    additional: list[SelectedExpression],
     new_name: str,
 ):
     file = selection.file
@@ -1358,8 +1310,8 @@ def _edits(
 def _check_new_bindings(
     before: WorkspaceBindings,
     after: WorkspaceBindings,
-    selection: Selection,
-    additional: list[Selection],
+    selection: SelectedExpression,
+    additional: list[SelectedExpression],
     layout: _Layout,
     new_symbol: Symbol,
 ) -> None:

@@ -1,0 +1,8 @@
+{
+  "refuse": "variable-not-local",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §7.12 The global statement"
+  ]
+}

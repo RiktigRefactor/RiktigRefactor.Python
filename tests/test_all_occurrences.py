@@ -19,6 +19,16 @@ def report(a, b, log):
 """
 
 
+SUM_AS_A_FUNCTION = """\
+def report(a, b, log):
+    new = lambda a, b: a + b
+    log(new(a, b))
+    a = a * 2
+    log(new(a, b))
+    return new(a, b)
+"""
+
+
 def extract(directory, program, *arguments, refactoring="extract-variable"):
     path = directory / "app.py"
     path.write_text(program, encoding="utf-8")
@@ -148,6 +158,31 @@ def f(size, log):
     ]
 
 
+CHANGED_AFTER_TWO = """\
+def f(prices, log):
+    log(sum(prices))
+    log(sum(prices))
+    prices[0] = 0
+    log(sum(prices))
+"""
+
+
+def test_only_all_refuses_a_visible_change_of_an_object(tmp_path, capsys):
+    selection = ["--range", "2:9-2:20", "--allow-fewer-evaluations"]
+    assert extract(tmp_path, CHANGED_AFTER_TWO, *selection, "--all", "--json") == 1
+    assert reasons(capsys) == [("expression-not-stable", 4, 5)]
+    also = ["--also", "3:9-3:20", "--also", "5:9-5:20"]
+    assert extract(tmp_path, CHANGED_AFTER_TWO, *selection, *also) == 0
+
+
+def test_the_advised_options_stop_before_a_visible_change_of_an_object(
+    tmp_path, capsys
+):
+    selection = ["--range", "2:9-2:20", "--allow-fewer-evaluations"]
+    assert extract(tmp_path, CHANGED_AFTER_TWO, *selection, "--all") == 1
+    assert also_advised(capsys) == ["--also", "3:9-3:20"]
+
+
 def also_advised(capsys):
     advice = capsys.readouterr().err
     return shlex.split(re.search(r"give `([^`]*)`", advice).group(1))
@@ -210,6 +245,26 @@ def test_the_advised_command_gives_one_function_that_every_occurrence_calls(
     assert cli.main([*command_advised(capsys), "--apply"]) == 0
     assert "occurrences in the function" in capsys.readouterr().err
     assert text_of(tmp_path) == after
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("def mean(xs):\n    new = sum(xs)\n    return new / 2\n", ""),
+        ("", "def call(new):\n    return new(1, 2)\n"),
+        ("class Report:\n    new = 0\n", "x = Report.new\n"),
+        ("def call(a, b):\n    new = max\n    return new(a, b)\n", ""),
+    ],
+    ids=["variable", "called parameter", "class attribute", "called variable"],
+)
+def test_the_name_of_the_function_may_mean_something_else_elsewhere(
+    tmp_path, capsys, before, after
+):
+    program = f"{before}{SUM_WITH_A_CHANGE_IN_THE_MIDDLE}{after}"
+    line = before.count("\n") + 2
+    assert extract(tmp_path, program, "--range", f"{line}:9-{line}:14", "--all") == 1
+    assert cli.main([*command_advised(capsys), "--apply"]) == 0
+    assert text_of(tmp_path) == before + SUM_AS_A_FUNCTION + after
 
 
 @pytest.mark.parametrize(

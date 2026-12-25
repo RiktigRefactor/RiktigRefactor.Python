@@ -96,6 +96,8 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Consolidate Duplicate Conditional Fragments](docs/consolidate-duplicate-conditional-fragments.md) | 🟡 |
 | [Move Statement into Branches](docs/move-statement-into-branches.md) | 🟡 |
 | [Chain Exclusive Ifs](docs/chain-exclusive-ifs.md) | 🟡 |
+| [Introduce Empty Conditional](docs/introduce-empty-conditional.md) | 🟡 |
+| [Replace Condition with Known Value](docs/replace-condition-with-known-value.md) | 🟡 |
 | [Extract Generator](docs/extract-generator.md) | 🟡 |
 | [Move to Module](docs/move-to-module.md) | 🟡 |
 | [Extract Method](docs/extract-method.md) | ✅ |
@@ -274,6 +276,16 @@ See [docs/move-statement-into-branches.md](docs/move-statement-into-branches.md)
 
 Joins an `if` statement with the next one into an `if` / `elif` chain, when both compare one local variable with different literals.
 See [docs/chain-exclusive-ifs.md](docs/chain-exclusive-ifs.md).
+
+### Introduce Empty Conditional
+
+Puts `if condition: pass` with `else: pass` before a statement, as the first step of [lifting a condition](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/recipes.md#the-same-condition-is-tested-again-and-again-in-nested-code).
+See [docs/introduce-empty-conditional.md](docs/introduce-empty-conditional.md).
+
+### Replace Condition with Known Value
+
+Writes `True` or `False` for a condition that an `if` around it already decided.
+See [docs/replace-condition-with-known-value.md](docs/replace-condition-with-known-value.md).
 
 ### Extract Generator
 

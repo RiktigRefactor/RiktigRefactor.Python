@@ -1,0 +1,11 @@
+{
+  "refuse": "condition-not-supported",
+  "naiveShouldFail": true,
+  "options": {
+    "allowCustomEquality": true
+  },
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.3.1 Attribute references"
+  ]
+}

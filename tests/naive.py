@@ -30,6 +30,7 @@ from riktigrefactor.protocol import (
     ExtractVariableRequest,
     InlineFunctionRequest,
     InlineVariableRequest,
+    IntroduceEmptyConditionalRequest,
     IntroduceGuardClauseRequest,
     JoinNestedIfsRequest,
     MakeMethodStaticRequest,
@@ -43,6 +44,7 @@ from riktigrefactor.protocol import (
     RemoveUnusedImportRequest,
     RenameRequest,
     ReorderParametersRequest,
+    ReplaceConditionWithKnownValueRequest,
     ReplaceDuplicateFunctionRequest,
     ReplaceParameterWithValueRequest,
     ReturnFromEachBranchRequest,
@@ -1205,3 +1207,38 @@ def naive_chain_exclusive_ifs(
         line[: statement.col_offset] + "el" + line[statement.col_offset :]
     )
     return {file.path: "".join(lines)}
+
+
+def naive_introduce_empty_conditional(
+    workspace: Workspace, request: IntroduceEmptyConditionalRequest
+) -> dict[str, str]:
+    """Writes the condition before the cursor's line, whatever evaluating it does."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    index = request.position.line - 1
+    indentation = lines[index][: len(lines[index]) - len(lines[index].lstrip())]
+    lines[index:index] = [
+        f"{indentation}if {request.condition}:\n",
+        f"{indentation}    pass\n",
+        f"{indentation}else:\n",
+        f"{indentation}    pass\n",
+    ]
+    return {file.path: "".join(lines)}
+
+
+def naive_replace_condition_with_known_value(
+    workspace: Workspace, request: ReplaceConditionWithKnownValueRequest
+) -> dict[str, str]:
+    """Writes `True` in the body of the nearest `if` above and `False` in its `else`, whatever it tested."""
+    file = workspace.file(request.file)
+    start = file.offset_of_position(request.start)
+    end = file.offset_of_position(request.end)
+    around = [
+        node
+        for node in ast.walk(file.tree)
+        if isinstance(node, ast.If)
+        and file.end_offset(node.test) <= start < file.end_offset(node)
+    ]
+    nearest = max(around, key=file.start_offset, default=None)
+    is_true = nearest is None or start < file.end_offset(nearest.body[-1])
+    return {file.path: file.text[:start] + str(is_true) + file.text[end:]}

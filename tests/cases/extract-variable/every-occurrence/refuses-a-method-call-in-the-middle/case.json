@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "unit",
+    "allowFewerEvaluations": true,
+    "allOccurrences": true
+  },
+  "refuse": "expression-not-stable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "A method that is not known to only read may change its object."
+}

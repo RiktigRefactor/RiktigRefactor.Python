@@ -1,0 +1,1 @@
+{"refactoring":"introduce-empty-conditional","location":{"file":"gilded_rose.py","start":{"line":32,"column":21},"end":{"line":32,"column":21}},"options":{"condition":"name == \"Sulfuras, Hand of Ragnaros\"","allowCustomEquality":true}}

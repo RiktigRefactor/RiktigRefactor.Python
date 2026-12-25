@@ -64,10 +64,12 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
   Each refactoring is in the module of its name, such as `rename.py` or `extract_iife.py`, which ends with its `DESCRIPTOR` (see `refactoring_descriptor.py`).
   `instance_attributes.py` holds Rename of `self.name`, `method_names.py` Rename of a method with `class_families.py` (which classes are related, what an object certainly is, and which mentions keep a class to themselves) and `reflection.py` (the names, modules, and uses of `type` that are known to be harmless), `local_variables.py` serves Remove Dead Assignment, `module_import_effects.py` (which modules import without effects) serves Remove Unused Import, `closed_classes.py` (classes whose instances the whole workspace shows) serves Convert to Instance Method, and `new_local_name.py` (checks of a new local's name) serves Extract Variable and Split Variable.
 - `all_occurrences.py`: finds every occurrence of an expression for `allOccurrences`, which replaces all of them or refuses; `extract_iife_every_occurrence.py`: the lambda that all of them call.
+- `visible_changes.py`: what a function visibly does to an object that an expression reads, also through a likely alias.
 - `reindentation.py`: re-indenting the lines of statements, or refusing where that could change them, and those of an expression that moves.
 - `parentheses.py`: where an expression that takes the place of another one plainly needs no parentheses, for Inline Variable and Inline Function.
 - `if_headers.py`: the text of `if` and `elif` headers and their bodies, for Split And-Condition and Join Nested Ifs.
 - `if_chains.py`: the branches of an `if`/`elif`/`else` chain, and what may move into or out of them, for Consolidate Duplicate Conditional Fragments and Move Statement into Branches (Chain Exclusive Ifs uses `is_elif`).
+- `conditions_on_locals.py`: conditions that run no code and cannot raise, and what one says about another, for Introduce Empty Conditional and Replace Condition with Known Value; `tested_locals.py`: what these share with Chain Exclusive Ifs; `selected_expression.py`: the expression that a range selects.
 - `batch.py`: batch mode, which runs refactorings together.
 - `mcp_server.py`: the protocol of `riktig-py mcp`, written without the MCP SDK (see [docs/mcp.md](docs/mcp.md)); `mcp_tools.py`: its tools, which read requests as batch mode does; `tool_descriptions.py`: what they say and which options they take.
 - `explanations.py`: every refusal and warning code, for `explain-refusal`.

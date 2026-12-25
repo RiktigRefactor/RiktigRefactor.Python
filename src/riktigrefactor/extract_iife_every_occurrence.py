@@ -20,11 +20,9 @@ from riktigrefactor.extract_iife import Extraction, Plan
 from riktigrefactor.extract_iife import Selection as IifeSelection
 from riktigrefactor.extract_variable import (
     ExtractVariableCodes,
-    Selection,
     block_containing,
     check_a_local_can_stand_there,
     function_of_statement,
-    locate_expression,
     statement_of,
 )
 from riktigrefactor.local_variables import DYNAMIC_ACCESS_POSSIBLE
@@ -41,6 +39,7 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
 )
+from riktigrefactor.selected_expression import SelectedExpression, selected_expression
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     ModuleBindings,
@@ -58,7 +57,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 class _Call:
     """One occurrence, and what Extract IIFE alone would make of it."""
 
-    occurrence: Selection
+    occurrence: SelectedExpression
     parameters: tuple[Symbol, ...]
     names: tuple[str, ...]
     new_text: str
@@ -77,7 +76,7 @@ class _ExtractionOfOccurrence(Extraction):
 
     call: _Call
 
-    def __init__(self, occurrence: Selection, workspace: Workspace) -> None:
+    def __init__(self, occurrence: SelectedExpression, workspace: Workspace) -> None:
         file = occurrence.file
         where = file.location_of_offsets(occurrence.start, occurrence.end)
         super().__init__(
@@ -118,7 +117,7 @@ def extract_function_that_every_occurrence_calls(
     check_selection_pattern(request, workspace)
     name = request.new_name
     check_new_local_name(name)
-    selected = locate_expression(request, workspace)
+    selected = selected_expression(request.file, request.start, request.end, workspace)
     file, parents = selected.file, selected.parents
     function = function_of_statement(
         file, parents, statement_of(parents, selected.expression)
@@ -188,7 +187,9 @@ def extract_function_that_every_occurrence_calls(
             text = f" {text}"
         edits.append(workspace.edit(file.path, start, end, text))
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
-    _check_only_the_function_is_shared(workspace, new_workspace, file, name, calls)
+    _check_only_the_function_is_shared(
+        workspace, new_workspace, file, new_symbol, calls
+    )
     _check_bindings(module, new_workspace, file, new_symbol, calls)
     return Success(workspace.root_text, tuple(edits), replaced_occurrences=len(calls))
 
@@ -231,10 +232,22 @@ def _check_only_the_function_is_shared(
     workspace: Workspace,
     new_workspace: Workspace,
     file: SourceFile,
-    name: str,
+    new_symbol: Symbol,
     calls: list[_Call],
 ) -> None:
-    """With the lambda written at each call, the program is the one that Extract IIFE of each occurrence gives."""
+    """With the lambda written at each call, the program is the one that Extract IIFE of each occurrence gives.
+
+    The name may mean something else in other functions, so only the uses of the new variable count.
+    """
+    new_file = new_workspace.file(file.path)
+    uses = {
+        use.start_offset
+        for use in analyze_workspace(new_workspace).occurrences_of(new_symbol)
+    }
+
+    def is_use(node: ast.AST) -> bool:
+        return isinstance(node, ast.Name) and new_file.start_offset(node) in uses
+
     separate: list[TextEdit] = [
         workspace.edit(
             file.path, call.occurrence.start, call.occurrence.end, call.new_text
@@ -246,21 +259,20 @@ def _check_only_the_function_is_shared(
 
     class LambdaAtEachCall(ast.NodeTransformer):
         def visit_Assign(self, node: ast.Assign) -> ast.AST | None:
-            target = node.targets[0]
-            if isinstance(target, ast.Name) and target.id == name:
+            if is_use(node.targets[0]):
                 definitions.append(node)
                 return None
             return self.generic_visit(node)
 
         def visit_Call(self, node: ast.Call) -> ast.AST:
             self.generic_visit(node)
-            if isinstance(node.func, ast.Name) and node.func.id == name:
+            if is_use(node.func):
                 if len(definitions) != 1:
                     raise _failed("The new function is not defined before each call.")
                 node.func = definitions[0].value
             return node
 
-    actual = syntax_trees.parse(new_workspace.file(file.path).text)
+    actual = syntax_trees.parse(new_file.text)
     actual = LambdaAtEachCall().visit(actual)
     if not syntax_trees.is_same_code(actual, expected):
         raise _failed("The calls are not what separate lambdas would be.")
@@ -286,12 +298,13 @@ def _check_bindings(
     ):
         raise _failed("The new function is not one local that each occurrence calls.")
     new_file = new_workspace.file(file.path)
+    use_nodes = {id(use.node) for use in uses}
     parameters = calls[0].parameters
     function = None
     for node in ast.walk(new_file.tree):
-        if isinstance(node, ast.Assign) and _is_name(node.targets[0], new_symbol.name):
+        if isinstance(node, ast.Assign) and id(node.targets[0]) in use_nodes:
             function = node.value
-        if isinstance(node, ast.Call) and _is_name(node.func, new_symbol.name):
+        if isinstance(node, ast.Call) and id(node.func) in use_nodes:
             passed = tuple(_symbol_of(after, argument) for argument in node.args)
             if passed != parameters:
                 raise _failed("A call does not pass the variables of the expression.")
@@ -313,10 +326,6 @@ def _check_bindings(
     }
     if any(symbol.scope for symbol in outer) or not outer <= was_outer:
         raise _failed("The new function captures a variable.")
-
-
-def _is_name(node: ast.AST, name: str) -> bool:
-    return isinstance(node, ast.Name) and node.id == name
 
 
 def _symbol_of(module: ModuleBindings, node: ast.AST) -> Symbol:

@@ -111,8 +111,11 @@ OPTIONS = {
         "the user first."
     ),
     "allowCustomEquality": _boolean(
-        "Chain although the variable might hold an object with its own `__eq__`. This can change behavior: ask the "
+        "Go on although the variable might hold an object with its own `__eq__`. This can change behavior: ask the "
         "user first."
+    ),
+    "condition": _string(
+        'The condition to test, such as `kind == "night"`, which may test only local variables.'
     ),
     "exclude": _names(
         "Files and directories of separate programs that the import cannot affect."
@@ -286,6 +289,25 @@ TOOL_DESCRIPTIONS = {
         "A cursor on the first `if`.",
         "Each condition is `name == literal` with a different literal, and no body changes the variable.",
         ("condition-not-supported", "equality-not-proven", "variable-may-change"),
+        ("allowCustomEquality",),
+    ),
+    "introduce-empty-conditional": ToolDescription(
+        "Puts `if condition: pass` with `else: pass` before a statement.",
+        "First step of lifting a condition that nested code repeats: then move the statements after it into both "
+        "branches, and simplify each.",
+        "A cursor on the statement.",
+        "The condition is made of `name == literal`, `name is None`, and `name`, with `not`, `and`, and `or`, on "
+        "local variables that are certainly assigned.",
+        ("condition-not-supported", "equality-not-proven", "variable-may-be-unbound"),
+        ("condition", "allowCustomEquality"),
+        ("condition",),
+    ),
+    "replace-condition-with-known-value": ToolDescription(
+        "Replaces a condition with `True` or `False` in a branch where an `if` around it already decided it.",
+        "A branch tests again what the `if` around it tested; simplify the constant condition next.",
+        "The whole condition, or one operand of its `and`, `or`, or `not`.",
+        "It tests local variables that nothing changes after the outer `if` tested them.",
+        ("condition-not-known", "equality-not-proven", "variable-may-change"),
         ("allowCustomEquality",),
     ),
     "replace-duplicate-function": ToolDescription(
