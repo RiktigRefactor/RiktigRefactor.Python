@@ -2,7 +2,7 @@
 
 import pytest
 
-from riktigrefactor.protocol import Location, Position, Success
+from riktigrefactor.protocol import Location, Position, RenameRequest, Success
 from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
 from riktigrefactor.workspace import Workspace
 
@@ -147,3 +147,46 @@ def test_removing_the_import_of_a_fixture_is_reported():
     assert messages(files, "remove-unused-import", {}, "price") == [
         "pytest will no longer find price in conftest.py by its name, as a fixture."
     ]
+
+
+@pytest.mark.parametrize(
+    ("file", "settings"),
+    [
+        (
+            "pytest.ini",
+            "[pytest]\npython_classes = *Suite\npython_functions = check_*\n",
+        ),
+        (
+            "setup.cfg",
+            "[tool:pytest]\npython_functions =\n    check\npython_classes = *Suite\n",
+        ),
+        (
+            "pyproject.toml",
+            '[tool.pytest.ini_options]\npython_functions = ["check_*"]\npython_classes = ["*Suite"]\n',
+        ),
+    ],
+)
+def test_names_of_tests_in_the_configuration(tmp_path, file, settings):
+    (tmp_path / file).write_text(settings)
+    text = "def check_all(): pass\n\nclass OrderSuite:\n    def check_one(self): pass\n"
+    (tmp_path / "checks.py").write_text(text)
+    workspace = Workspace.load(tmp_path)
+    run = REFACTORINGS_BY_NAME["rename"].run
+
+    def warned(line, column, new_name):
+        result = run(
+            RenameRequest("checks.py", Position(line, column), new_name), workspace
+        )
+        return [w.message for w in result.warnings if w.code == "framework-may-use"]
+
+    assert warned(1, 5, "verify_all") == [
+        "pytest will no longer find check_all by its name, as a test."
+    ]
+    assert warned(1, 5, "check_everything") == []
+    assert warned(3, 7, "OrderChecks") == [
+        "pytest will no longer find OrderSuite by its name, as a test class."
+    ]
+    assert warned(4, 9, "verify_one") == [
+        "pytest will no longer find OrderSuite.check_one by its name."
+    ]
+    assert warned(4, 9, "check_two") == []

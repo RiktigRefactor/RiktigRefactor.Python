@@ -1,0 +1,14 @@
+{
+  "options": {
+    "newName": "amount",
+    "allowOpenClass": true
+  },
+  "warnings": [
+    "open-class",
+    "visible-outside-workspace"
+  ],
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ],
+  "notes": "Bill keeps its total, but its methods might get an Order, so there is a warning."
+}

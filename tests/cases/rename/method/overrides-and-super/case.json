@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "spec": [
+    "Python §6.3.1 Attribute references",
+    "Python §8.8 Class definitions"
+  ],
+  "notes": "A method and its overrides are renamed together, whichever the cursor is on."
+}

@@ -131,7 +131,7 @@ OPTIONS = {
 
 TOOL_DESCRIPTIONS = {
     "rename": ToolDescription(
-        "Renames a local, parameter, function, class, module-level name, or `self.name` attribute, with all its "
+        "Renames a local, parameter, function, class, module-level name, method, or `self.name` attribute, with all its "
         "references in every file.",
         "A name is wrong, vague, or abbreviated. Better than search and replace, which also changes other symbols.",
         "A cursor on the name.",

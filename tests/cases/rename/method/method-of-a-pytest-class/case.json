@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "check_total"
+  },
+  "warnings": [
+    "framework-may-use",
+    "visible-outside-workspace"
+  ],
+  "spec": [
+    "Python §8.8 Class definitions"
+  ]
+}

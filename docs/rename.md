@@ -1,6 +1,6 @@
 # Rename
 
-Rename renames a local, parameter, function, class, or module-level name or an [instance attribute](#instance-attributes), and every reference to it across the workspace, including through imports: `from m import x`, `import m; m.x`, and `import m as k; k.x`.
+Rename renames a local, parameter, function, class, or module-level name, a [method](#methods), or an [instance attribute](#instance-attributes), and every reference to it across the workspace, including through imports: `from m import x`, `import m; m.x`, and `import m as k; k.x`.
 It uses the tool's scope analysis (see [the semantic model](semantic-model.md)), and so follows Python's own rules: function, class, comprehension, lambda, and type-parameter scopes, `global` and `nonlocal`, class bodies whose names are not visible in methods, walrus targets in comprehensions, `except ... as`, and `match` captures.
 
 After renaming, the tool re-parses the result, compiles it, and re-binds every name in the workspace; it refuses if any name would refer to something else (a capture, an un-shadowing, or a merge of two variables).
@@ -119,6 +119,73 @@ The other conditions above still apply, so `.name` on anything but `self`, and `
 
 Code that may use the attribute by its spelling is refused with `dynamic-access-possible`, unless the matching [option](#dynamic-access-options) is given: a string equal to the old or new name (or a format field that reads it), `__dict__`, `__class__`, `eval`, `exec`, `compile`, `vars`, and `getattr` and its relatives with a name that is not a literal.
 
+## Methods
+
+With the cursor on the name in the `def` of a method, or on `obj.name` where `obj` is certainly of a class that has the method, the method is renamed with every method that it overrides or that overrides it.
+The *family* of a class is the class with all classes of the workspace that are related to it through base classes; every method of the family with the name is renamed.
+Python looks a method up by its spelling on whatever object is there, so each `.name` in the workspace must be proven to be on the family, and is renamed, or on something else, and stays.
+
+These are certainly of the family of `C`:
+
+- `self` in a method without a decorator, or with only `property` or only decorators such as `pytest.fixture` and `pytest.mark.slow`, and `cls` in one with only `classmethod` and in `__new__`, where the parameter is never assigned again and the class body does not use the method;
+- `super()` and `super(C, self)`;
+- `C` itself, also through an import;
+- a new object, `C(...)`, unless the family defines `__new__`;
+- a variable of a function or a module, where every statement that binds it assigns a new object to it, as `order = C()` does, and nothing else can set it.
+
+The name may be used as a value, as in `action = order.total`.
+
+These are certainly something else, so their `.name` stays: a literal, `str(x)` and the like, a variable that only holds those, a module of the standard library such as `os.path`, and the same expressions for another family that holds to the rules below.
+Everything else, such as a parameter, an item of a list, or `self.order`, may be any object, and the rename is refused (`attribute-not-supported`), also where an annotation says what it is.
+
+The rename is also refused when:
+
+- a class of the family is not at the top level of its module, has two base classes, a base class from outside the workspace or one that is not a plain name, a class keyword, decorator, or type parameter, or defines `__slots__`, `__getattr__` or a similar hook, or its name may be bound to something else (`attribute-not-supported`);
+- the name is defined twice, under an `if`, by something other than a `def`, or with a decorator other than `staticmethod` or `classmethod`, such as `property`; the class body uses it; or an object gets an attribute with the name (`attribute-not-supported`);
+- a class of the family has the new name, or it is used on what may be an object of the family (`binding-would-change`);
+- Python looks for the old or the new name: a dunder name, a name such as `write` or `keys`, one that a runtime-checkable protocol declares, or one that a build file names (`runtime-protocol-name`); a private name (`private-name`); a name in a [stub](#what-is-refused) (`name-in-a-stub`); a class pattern with the name (`attribute-not-supported`);
+- the method is used as a value, and the workspace imports `pickle` or another module that saves a method by its name (`attribute-not-supported`);
+- a string annotation, or another [string that is a type](#names-in-strings), has the old or the new name as a word (`string-names-symbol`);
+- code may reach the method without `.name` (`dynamic-access-possible`), as for [instance attributes](#instance-attributes), or uses [reflection](#reflection).
+
+### Reflection
+
+Code that gets the class of an object, or the function of a method, can call the method with any object or make a subclass that the tool does not see.
+So a method is renamed only where the workspace uses nothing but what is [known to be harmless](../src/riktigrefactor/reflection.py), and anything else is refused (`dynamic-access-possible`):
+
+- names with two underscores on both sides: those that describe (`__name__`, `__doc__`), and the methods that Python calls with objects (`__init__`, `__eq__`, `__enter__`); not `__class__` (except as in `x.__class__.__name__`), `__code__`, `__get__`, `__set_name__`, `__subclasshook__`, or a name that a later Python adds; also in a string;
+- modules of the standard library that hand out no class or function that they did not get, such as `json`, `os`, `asyncio`, and `typing` without `get_type_hints`; not `inspect`, `gc`, `pickle`, `importlib`, `__main__`, or `builtins`; of `sys` and `types` only some names; and each only where its members are read, not as a value, as in `m = os`, and not where the workspace has a file or directory below the root with the module's name, such as `lib/json.py`, which the import may find first;
+- `type(x)` that is printed, put in an f-string, or compared with `is` or with another `type(y)`, called as in `type(x)()`, or whose name is read;
+- `classmethod` as a decorator in a class body.
+
+An attribute of an object that the tool does not know is refused by its name: a private one that no code of the workspace defines, such as `_func_ref` of a `WeakMethod`; `sys` and `inspect`; `evaluate(owner=...)`, as `ForwardRef` has; and, where the workspace uses pytest, `cls`, `instance`, `function`, `module`, `obj` and others by which `request` or an item gives a test class.
+The attributes of frames, code objects, generators, and tracebacks, such as `f_code`, `dir`, `locals`, and `attrgetter` or `methodcaller` with a computed name are refused too.
+The [options](#dynamic-access-options) lift these: `allowGetattrAccess` for names, `type`, and `classmethod`, `allowImportModuleAccess` for modules, and `allowMatchingStringsAccess` for strings.
+
+### Classes that other code may get
+
+A method can also be called with an object of another type, as `C.show(other)` does, and then its `self` is not of the family.
+So every mention of a class of the family, of `cls`, and of `super()` must be one of these, and any other refuses the rename (`attribute-not-supported`):
+
+- calling the class, or using it as a base class;
+- `isinstance(x, C)`, `kind is C`, and `super(C, self)`;
+- `super().__new__(cls)`, `object.__new__(C)`, and `C.__new__(C)`;
+- `C.name` where the family binds the name in a class body: a static or class method, a variable, or a method that is called with an object of the family first; and `C.__name__` and the like;
+- `C.name = value`.
+
+So a class that is a value, an annotation, or named by a string annotation refuses, and so does `cls` that is passed on, `C.mro()`, `C.missing`, whose error holds the class, and `super(C, C)`.
+An attribute with the name of the class on anything but a module that the tool knows, such as `x.C`, may be the class, and refuses too.
+Where the workspace imports another package than pytest, a decorator, or a value that the class body binds to a name in any way, that may come from it refuses too, since a descriptor gets the class that holds it.
+It is refused too when [a library visibly gets the class or an object of it](move-static-member.md#objects-that-a-library-gets), and may look for the name.
+`allowOpenClass` lifts these, with the warning `open-class` at each; the program can behave differently or fail.
+
+pytest finds methods by their names in a class whose name starts with `Test`: such a rename has the warning `framework-may-use`, as for a [function](#names-that-pytest-looks-up).
+A test method of a `unittest.TestCase` is refused, as every method of a class with a base class from outside is.
+
+In a [batch](command-line.md), two methods of one family can swap their names, and `a→b` with `b→c` is accepted; two that get one name are refused.
+
+[class_families.py](../src/riktigrefactor/class_families.py) proves what an object is, and [method_names.py](../src/riktigrefactor/method_names.py) checks the uses.
+
 ## Parameters and keyword arguments
 
 A parameter's name can be observed by callers that pass it by keyword.
@@ -164,8 +231,10 @@ Only spelling changes, so behavior can change only through something that depend
 1. *Names that Python or a library looks up.*
    Dunder names, private names, the methods of files and generators, and the names that unittest looks up are refused.
 1. *Attributes.*
-   A global is also an attribute of its module, and an instance attribute can be read on any object.
+   A global is also an attribute of its module, and an instance attribute or a method can be read on any object.
    Where the workspace uses the name on an object that the tool does not know, the rename is refused if the module or the object can get there.
+   For a method, every such use must be proven to be on its [family of classes](#methods) or on something else.
+   The classes of a family have one base class at most, and all their methods with the name are renamed together, so each lookup finds the same function as before.
 1. *Keyword arguments.*
    See [above](#parameters-and-keyword-arguments).
 1. *Strings.*
@@ -179,7 +248,7 @@ Only spelling changes, so behavior can change only through something that depend
 pytest finds tests, hooks and fixtures by their names, as other frameworks find what they need, so changing such a name is accepted.
 The warning `framework-may-use` says what pytest will no longer find, or will now find:
 
-- a function that is or becomes `test*`, a class that is or becomes `Test*` (unless it is based on `TestCase`, which pytest collects by its base), and a hook or another name that pytest reads, such as `pytest_configure`, `pytestmark` or `setup_module`;
+- a function that is or becomes `test*`, a class that is or becomes `Test*` (or what `python_functions` and `python_classes` say in a configuration file of pytest; unless it is based on `TestCase`, which pytest collects by its base), and a hook or another name that pytest reads, such as `pytest_configure`, `pytestmark` or `setup_module`;
 - a function that may be a fixture, and each parameter of a test, hook or fixture that has its name: these parameters are not renamed, and neither are strings such as in `usefixtures("db")`;
 - a parameter of a test, hook or fixture, since pytest passes a fixture or an argument of `parametrize` by that name.
 
@@ -189,7 +258,7 @@ See the [limitations](limitations.md#rename) for what counts as a fixture.
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
-- Methods, fields, and attributes other than the [instance attributes](#instance-attributes) above: anything else reached with `obj.name` other than a workspace module, and every name bound in a class body (`attribute-not-supported`).
+- Attributes other than the [methods](#methods) and [instance attributes](#instance-attributes) above: anything else reached with `obj.name` other than a workspace module, and every other name bound in a class body (`attribute-not-supported`).
 - Builtins, names from outside the workspace, modules (`import m` binds the module name; write `import m as k` first), and names that are not defined (`not-renameable`).
 - A new name that is not an identifier, is a keyword, or is not NFKC-normalized (`invalid-identifier`).
   Soft keywords (`match`, `case`, `type`, `_`) are accepted when the result still parses and binds the same.

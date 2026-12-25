@@ -2,6 +2,7 @@
 
 ## Remaining work
 
+- The npm launcher ignores a `.venv` that is not activated and uses `python3` from `PATH`, so Move to Module can create a module that hides an installed package.
 - Performance benchmark (`perf/`): add the 100k project.
   Rename refuses a module-level name that many files use in every project of 15,000 lines or more that was tried, with up to 40 candidate names each (prompt_toolkit, pip, sqlfluff, LibCST, rich, black, jedi, scrapy, werkzeug, urllib3, click, starlette, isort and others).
   The reasons: `dynamic-access-possible` for `from m import *`, `inspect.getmembers`, `exec` and `getattr` anywhere in the workspace, even when only a test uses it; `binding-would-change` for a class body that looks the name up when the metaclass is not known, and for the builtin check.
@@ -24,13 +25,17 @@
   - Move Static Member refuses a member that shares its line with another.
   - Rename warns about, and for attributes refuses, any string literal that equals the name, also where nothing looks a name up with it.
   - Move Static Member refuses when `type` is used anywhere in the workspace, and when another class body binds the member's name.
-  - Rename refuses attributes other than `self.name` of a closed class, and every `__private` name.
+  - Rename refuses attributes other than methods and `self.name` of a closed class, and every `__private` name.
+  - Rename refuses a method in most projects of a few thousand lines: of about 530 methods of 11 packages, it accepted one, also with `allowOpenClass`.
+    The reasons: `.name` on a parameter, an item, or `self.order`; a base class from outside the workspace, also where it is known not to have the name, such as `Exception` or `typing.NamedTuple`; a computed `getattr`, `__class__`, or `type(x)` anywhere.
+    A type hint is no proof of what an object is, but `self.order = Order()` as the only assignment could be.
+  - Rename of a method refuses `K.show()` of a class method when a sibling class has a plain method `show`, a label such as `"Order.total"` in a string, a name of a method of a string where the string comes from anything but a literal or `str(x)`, every workspace that uses `self.__dict__ == other.__dict__` or `sys.modules`, or imports `timeit`, `inspect`, `pickle`, `importlib`, or another module that can hand out classes, and a decorator or value in the class body that another package may give.
+  - Rename of a method refuses a class that an annotation names, a property, a harmless decorator such as `typing.override` or `abc.abstractmethod`, and a dataclass.
   - Extract Non-capturing Lambda / IIFE takes a local type alias for possibly unbound, and refuses assignments in the body of a `with` statement over a plain lock, such as two statements in `with lock:`; only a call of the builtin `open` is known not to suppress an exception.
   - Extract Non-capturing Lambda / IIFE refuses to assign a variable of the function again when a type alias or the body of a generic class uses it, even when that cannot run during the selection.
   - Move Statement into Branches refuses a branch on its header's line that would get no copy (`if a: return None`), although the branch does not change.
 - Extract Variable refuses a new name that the function already uses (`name-already-used`), so it cannot give each branch the same `cost = ...; res["cost"] = cost` that Consolidate Duplicate Conditional Fragments needs; the `lift-pass-cost` kata starts after that step.
   Allowing it where reusing the name provably cannot change what any read of it sees (such as an `UnboundLocalError` or an earlier value) would close the chain.
-- Prerelease versions become `-ci.N` instead of `-main.N` (npm packages, tags, and update checks); switch right after a version bump, because `-ci.9` sorts before `-main.8` of the same version.
 - The weekly Older Python Versions workflow fails on the copy for 3.5 and 3.6: 10 tests expect success where these versions are refused (`truth-test-count-changes` for Split And-Condition and Join Nested Ifs, no `dataclasses` for Extract Object from Arguments). Give those tests the refusal as their expectation on these versions.
   It also fails on 3.7 and 3.8, in test code and test inputs: `pkgutil.resolve_name` is new in 3.9, `continue` in `finally` needs 3.8, and `naive_reorder_parameters` crashes in `astunparse` on 3.7.
 - An import by a name that means nothing from the root, such as `from shop import Order` for `backend/shop.py`, is refused wherever a refactoring would have to change it.

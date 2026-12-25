@@ -7,11 +7,13 @@ any other: changing a name that it looks up is accepted, and Rename reports it w
 from __future__ import annotations
 
 import ast
+import fnmatch
 from collections.abc import Iterator
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.protocol import RefactoringWarning
 from riktigrefactor.semantics import OccurrenceRole, ScopeKind, Symbol
+from riktigrefactor.source_files import NamesOfTests
 from riktigrefactor.syntax_trees import spelled_in
 from riktigrefactor.workspace import SourceFile
 
@@ -62,7 +64,7 @@ def warnings_about_names_of_pytest(
                     )
             elif symbol.is_module_global and occurrence.scope.kind is ScopeKind.MODULE:
                 yield from _warnings_about_what_is_collected(
-                    occurrence.node, symbol.name, new_name, location
+                    context, occurrence.node, symbol.name, new_name, location
                 )
                 if isinstance(occurrence.node, _FUNCTIONS):
                     yield from _warnings_about_a_fixture(
@@ -71,10 +73,14 @@ def warnings_about_names_of_pytest(
 
 
 def _warnings_about_what_is_collected(
-    node: ast.AST, name: str, new_name: str, location
+    context: AnalyzedWorkspace, node: ast.AST, name: str, new_name: str, location
 ):
-    old_role, new_role = _role_for_pytest(name, node), _role_for_pytest(new_name, node)
-    if old_role == new_role:
+    for names_of_tests in context.workspace.names_of_tests:
+        old_role = _role_for_pytest(name, node, names_of_tests)
+        new_role = _role_for_pytest(new_name, node, names_of_tests)
+        if old_role != new_role:
+            break
+    else:
         return
     if old_role is not None:
         yield RefactoringWarning(
@@ -90,13 +96,76 @@ def _warnings_about_what_is_collected(
         )
 
 
-def _role_for_pytest(name: str, node: ast.AST) -> str | None:
+_METHODS_PYTEST_LOOKS_UP = frozenset(
+    [
+        "setup",
+        "setup_class",
+        "setup_method",
+        "teardown",
+        "teardown_class",
+        "teardown_method",
+    ]
+)
+
+
+def warnings_about_methods_of_pytest(
+    context: AnalyzedWorkspace,
+    methods: list[tuple[SourceFile, ast.ClassDef, ast.AST]],
+    class_names: list[str],
+    new_name: str,
+) -> Iterator[RefactoringWarning]:
+    """As warnings_about_names_of_pytest, for the methods that are renamed together; `class_names` are those of all the
+    classes that have or inherit one of them.
+    """
+    for names_of_tests in context.workspace.names_of_tests:
+        if not any(_matches(name, names_of_tests.classes) for name in class_names):
+            continue
+        found = [
+            (file, class_node, method, name, change)
+            for file, class_node, method in methods
+            for name, other, change in (
+                (method.name, new_name, "no longer"),
+                (new_name, method.name, "now"),
+            )
+            if name in _METHODS_PYTEST_LOOKS_UP
+            or (
+                _matches(name, names_of_tests.functions)
+                and not _matches(other, names_of_tests.functions)
+            )
+        ]
+        for file, class_node, method, name, change in found:
+            yield RefactoringWarning(
+                FRAMEWORK_MAY_USE_WARNING,
+                f"pytest will {change} find {class_node.name}.{name} by its name.",
+                file.location_of_node(method),
+            )
+        if found:
+            return
+
+
+def _matches(name: str, patterns: tuple[str, ...]) -> bool:
+    return any(
+        name.startswith(pattern)
+        or (any(c in pattern for c in "*?[") and fnmatch.fnmatchcase(name, pattern))
+        for pattern in patterns
+    )
+
+
+def _role_for_pytest(
+    name: str, node: ast.AST, names_of_tests: NamesOfTests
+) -> str | None:
     if name in _NAMES_PYTEST_LOOKS_UP or name.startswith("pytest"):
         return f"as {name}"
-    if name.startswith("test") and isinstance(node, (*_FUNCTIONS, ast.alias)):
+    if _matches(name, names_of_tests.functions) and isinstance(
+        node, (*_FUNCTIONS, ast.alias)
+    ):
         return "as a test"
     is_a_class = isinstance(node, (ast.ClassDef, ast.alias))
-    if name.startswith("Test") and is_a_class and not _is_based_on_test_case(node):
+    if (
+        _matches(name, names_of_tests.classes)
+        and is_a_class
+        and not _is_based_on_test_case(node)
+    ):
         return "as a test class"
     return None
 
@@ -125,7 +194,15 @@ def why_pytest_may_use_an_import(
     ):
         return "as a fixture"
     return next(
-        filter(None, (_role_for_pytest(symbol.name, d) for d in definitions)), None
+        filter(
+            None,
+            (
+                _role_for_pytest(symbol.name, definition, names)
+                for definition in definitions
+                for names in context.workspace.names_of_tests
+            ),
+        ),
+        None,
     )
 
 
