@@ -6,5 +6,7 @@ def enter():
 
 try:
     enter()
-except (AttributeError, TypeError) as error:
-    assert "tuple" in str(error)
+except (AttributeError, TypeError):
+    pass  # A tuple is not a context manager.
+else:
+    raise AssertionError("a tuple was entered")
