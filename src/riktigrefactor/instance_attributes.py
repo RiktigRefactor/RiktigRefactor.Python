@@ -193,22 +193,21 @@ def uses_of_instance_attribute(
         location = file.location_of_offsets(
             occurrence.start_offset, occurrence.end_offset
         )
-        if occurrence.symbol.name == new_name:
-            raise RefusalError(
-                RenameRefusalCodes.BINDING_WOULD_CHANGE,
-                f"An attribute named {new_name} is already used.",
-                location,
-            )
-        if occurrence.symbol.name != old_name:
+        if occurrence.symbol.name not in (old_name, new_name):
             continue
         class_of_self = _class_of_self(context, file, occurrence)
-        if (
-            allow_open_class
-            and class_of_self not in (None, class_node)
-            and not _has_base(class_of_self)
+        if class_of_self not in (None, class_node) and (
+            (allow_open_class and not _has_base(class_of_self))
+            or _is_closed(context, file, class_of_self)
         ):
             other_classes_occurrences.append(occurrence)
             continue
+        if occurrence.symbol.name == new_name:
+            raise RefusalError(
+                RenameRefusalCodes.BINDING_WOULD_CHANGE,
+                f"An attribute named {new_name} is already used, on what may be an instance of {class_node.name}.",
+                location,
+            )
         if class_of_self is not class_node:
             raise _unsupported(
                 f".{old_name} is used on something other than self in a method of {class_node.name}, which may or "
@@ -243,6 +242,18 @@ def _has_base(class_node: ast.ClassDef) -> bool:
         for base in class_node.bases
     )
     return has_base_other_than_object or bool(class_node.keywords)
+
+
+def _is_closed(
+    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
+) -> bool:
+    """Whether `self` in the methods of the class is certainly an instance of it, and so not of another class."""
+    try:
+        _check_class_definition_is_closed(context, file, class_node, set())
+    except RefusalError:
+        return False
+    symbol = _symbol_of_class(context, file, class_node)
+    return next(uses_of_class_other_than_calls(context, symbol), None) is None
 
 
 def _check_class_definition_is_closed(

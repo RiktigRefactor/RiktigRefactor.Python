@@ -102,10 +102,10 @@ Any other string that equals the old name gives the warning `string-matches-name
 
 With the cursor on `self.name` in a method, the attribute is renamed when the workspace shows which objects can have it:
 
-- every `.name` in the workspace is `self.name` in a method of one class, where `self` is the method's first positional parameter, never rebound, and the method is not decorated;
+- every `.name` in the workspace is `self.name` in a method of one class, or of another class that is closed in the same way and keeps its own, where `self` is the method's first positional parameter, never rebound, and the method is not decorated;
 - the class assigns `self.name`;
 - the class has no base other than `object`, no class keyword or decorator, defines neither the old nor the new name nor `__slots__` or an attribute hook in its body, and is used only by calling it (and importing it), so it has no subclasses;
-- no attribute has the new name, and no class pattern matches either name;
+- no attribute has the new name, except `self.name` in a class that is closed in the same way, whose methods never get an object of this class; and no class pattern matches either name;
 - where the workspace uses `runtime_checkable`, no class with a base declares either name, since `isinstance` with a protocol looks for the attribute by name;
 - the workspace does not mention an abstract class or protocol of the standard library that looks for either name, such as `Traversable` for `name` ([a table](../src/riktigrefactor/names_looked_up.py) lists them), and has no mapping pattern, which calls `get`, where it may register a class as a mapping;
 - [no library visibly gets the class or an object of it](move-static-member.md#objects-that-a-library-gets), as in `logger.addHandler(self)`, since it can look for any attribute by name;
