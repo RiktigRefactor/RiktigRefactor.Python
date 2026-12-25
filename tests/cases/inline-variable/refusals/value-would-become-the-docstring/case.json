@@ -1,0 +1,7 @@
+{
+  "refuse": "use-not-inlinable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python \u00a78.7 Function definitions"
+  ]
+}

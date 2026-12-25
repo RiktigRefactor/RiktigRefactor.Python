@@ -94,4 +94,5 @@ It runs only with `RIKTIG_EVERY_PLACE=1`, and runs the programs of at most `RIKT
 A kata, under `tests/katas/<kata>/`, is a chain of refactorings: an `input/` program and `steps/<name>/`, run in name order.
 Each step's `actions.jsonl` holds protocol requests with locations in the previous step's output; several requests in one step are a batch.
 Each step's `expected/` holds the files it changed, and the program must pass, and behave as the input does, after every step.
+`tennis-chain` runs refactorings on code that another refactoring has just written, such as Inline Function after Extract Method.
 `tennis1` and `tennis2` are from Emily Bache's [Tennis Refactoring Kata](https://github.com/emilybache/Tennis-Refactoring-Kata), under the MIT license in its directory.

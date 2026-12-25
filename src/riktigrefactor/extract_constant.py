@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 import ast
 import builtins
-import io
 import keyword
 import unicodedata
 from dataclasses import replace
@@ -30,6 +29,7 @@ from riktigrefactor.names_set_from_outside import (
     why_new_global_is_used_elsewhere,
     why_unspelled_global_may_be_set,
 )
+from riktigrefactor.parentheses import has_line_break
 from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
     ALL_OCCURRENCES_OPTION,
@@ -52,6 +52,7 @@ from riktigrefactor.refactoring_descriptor import (
     additional_occurrences_from_command_line,
     required_name,
 )
+from riktigrefactor.reindentation import reindented_expression
 from riktigrefactor.selection_pattern import (
     check_location_pattern,
     with_further_locations_found,
@@ -69,7 +70,6 @@ from riktigrefactor.source_statements import (
     newline_of,
     parent_map,
     statement_start,
-    string_continuation_lines,
 )
 from riktigrefactor.spelled_names import is_spelled_nowhere
 from riktigrefactor.syntax_trees import is_same_code
@@ -510,27 +510,9 @@ def _definition_edit(
 
 def _value_text(file: SourceFile, selected: ast.expr) -> str:
     """The literal's text, with its continuation lines dedented as far as the line it starts on."""
-    start, end = file.start_offset(selected), file.end_offset(selected)
-    first_line = file.position_of_offset(start).line
-    line_start = file.line_start_offset(first_line)
-    line_text = file.text[line_start:start]
-    indentation = line_text[: len(line_text) - len(line_text.lstrip(" \t"))]
-    inside_strings = string_continuation_lines(file.text)
-    lines = []
-    for number, line in enumerate(
-        io.StringIO(file.text[start:end], newline=""), first_line
-    ):
-        if (
-            number != first_line
-            and number not in inside_strings
-            and line.startswith(indentation)
-        ):
-            line = line[len(indentation) :]
-        lines.append(line)
-    text = "".join(lines)
-    spans_lines = "\n" in text or "\r" in text
+    text = reindented_expression(file, selected)
     if (
-        spans_lines
+        has_line_break(text)
         and not isinstance(selected, _DISPLAY_NODES)
         and not is_fully_parenthesized(text)
     ):
