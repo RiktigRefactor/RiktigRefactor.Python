@@ -20,6 +20,7 @@ jobs:
       github.event.workflow_run.actor.login == 'dependabot[bot]' &&
       startsWith(github.event.workflow_run.head_branch, 'dependabot/')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Merge if every check passed
         env:
@@ -38,6 +39,13 @@ jobs:
             '[.statusCheckRollup[] | select(.workflowName != "Dependabot auto-merge") | select((.conclusion // .state) as $c | ($c != "SUCCESS" and $c != "SKIPPED" and $c != "NEUTRAL"))] | length')
           if [ "$unfinished_or_failed" != "0" ]; then
             echo "$unfinished_or_failed check(s) not passed yet; a later run will merge."
+            exit 0
+          fi
+          # Build and Test runs on the pull request only, which may not have been opened when the other checks passed.
+          tests=$(gh pr view "$pr" --json statusCheckRollup --jq \
+            '[.statusCheckRollup[] | select(.workflowName == "Build and Test")] | length')
+          if [ "$tests" = "0" ]; then
+            echo "Build and Test has not started yet; a later run will merge."
             exit 0
           fi
           # Retried because a merge fails when another one has just moved the base branch.
