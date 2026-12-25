@@ -154,7 +154,7 @@ The codes are in [refusal-codes.md](../refusal-codes.md).
 Everything that [Extract Non-capturing Lambda / IIFE refuses](extract-iife.md#refusals) inside a function is refused, and also:
 
 - the selection is not inside a function or a lambda: it is at module level, in a class body, or in a default value, decorator, or comprehension there, where its variables are attributes of the module or the class (`no-enclosing-function`);
-- the name cannot be the name of a function (`invalid-function-name`), is used or could be read (`function-name-taken`), is looked up by a framework or by Python (`function-name-has-a-role`), could be bound by a star import (`star-import-may-bind-function-name`), or could be reached by its spelling (`dynamic-access-possible`);
+- the name cannot be the name of a function (`invalid-function-name`), is used or could be read (`function-name-taken`), is looked up by Python or by unittest, or is mentioned with the module by a build file (`function-name-has-a-role`), could be bound by a star import (`star-import-may-bind-function-name`), or could be reached by its spelling (`dynamic-access-possible`);
 - the selection is in a class and uses a private name such as `__total`, or the new name is one: a class body mangles such a name, and module level does not (`private-name-in-class`);
 - the statements start with a string, which would become the docstring of the new function (`string-would-become-docstring`);
 - the top-level statement that holds the selection, or the first selected statement, does not start its line, or continues the line before it after a backslash (`invalid-selection`).
