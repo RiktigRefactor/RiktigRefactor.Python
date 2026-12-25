@@ -19,7 +19,8 @@
     "src/riktigrefactor/SKILL.md"
   ],
   "scripts": {
-    "prepack": "python npm/older_python.py"
+    "prepack": "python npm/older_python.py && python npm/pack_readme.py swap",
+    "postpack": "python npm/pack_readme.py restore"
   },
   "engines": {
     "node": ">=22"
