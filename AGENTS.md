@@ -26,6 +26,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
   Never follow an import or a path to a module, function, or class in any other way.
 - `selection_pattern.py`: checking a location against its `selectionPattern`; `SKILL.md`: what `riktig-py skill` prints.
 - `verification.py`: re-parse, compile, and the re-binding check that every refactoring runs before returning edits.
+- `definite_assignment.py`: which variables of a scope are certainly assigned at each point; the two extractions of statements and Inline Function ask it.
 - `moved_code.py`: comparing code that a refactoring wrapped or moved with the original, in order and name by name.
 - `extract_iife_allow_list.py`, `rename_allow_list.py`, `move_static_member_allow_list.py`: the syntax each refactoring accepts, with reasons; everything else is refused.
   A new Python version's syntax goes here only after a reason is found.
