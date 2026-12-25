@@ -16,7 +16,6 @@ from riktigrefactor import newer_syntax
 from riktigrefactor.all_occurrences import (
     advice_to_give_some,
     in_order_of_the_file,
-    may_mean_the_same,
     occurrences_in_scope,
     range_text,
     reasons_against,
@@ -82,6 +81,7 @@ from riktigrefactor.source_statements import (
 from riktigrefactor.syntax_trees import is_same_code
 from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import verify_edits
+from riktigrefactor.visible_changes import VisibleChanges
 from riktigrefactor.workspace import SourceFile, Workspace
 
 
@@ -146,7 +146,11 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
     return _extract(request, workspace)
 
 
-def _extract(request: ExtractVariableRequest, workspace: Workspace) -> Success:
+def _extract(
+    request: ExtractVariableRequest,
+    workspace: Workspace,
+    refuses_changes_of_objects: bool = False,
+) -> Success:
     request = with_further_locations_found(request, workspace)
     check_selection_pattern(request, workspace)
     for location in request.additional_occurrences:
@@ -212,7 +216,11 @@ def _extract(request: ExtractVariableRequest, workspace: Workspace) -> Success:
         stability, selection, additional
     ):
         _check_fewer_evaluations_are_allowed(
-            stability, selection, additional, request.allow_fewer_evaluations
+            stability,
+            selection,
+            additional,
+            request.allow_fewer_evaluations,
+            refuses_changes_of_objects,
         )
         warnings = (
             RefactoringWarning(
@@ -354,6 +362,7 @@ class _EveryOccurrence:
                 additional_occurrences=tuple(map(self.location_of, others)),
             ),
             self.workspace,
+            refuses_changes_of_objects=True,
         )
 
     def obstacles(self) -> list[Reason]:
@@ -371,7 +380,7 @@ class _EveryOccurrence:
         stability = self._stability_at(first)
         if _one_value_can_serve_every_occurrence(stability, first, others):
             return []
-        changes = _changes_in_the_middle(stability, first, others)
+        changes = _changes_in_the_middle(stability, first, others, True)
         reasons = [
             Reason(
                 ExtractVariableCodes.EXPRESSION_NOT_STABLE,
@@ -915,9 +924,12 @@ def _check_fewer_evaluations_are_allowed(
     selection: SelectedExpression,
     additional: list[SelectedExpression],
     is_allowed: bool,
+    refuses_changes_of_objects: bool,
 ) -> None:
     """Even when allowed, a change that the tool sees would leave a later occurrence with an old value."""
-    for change in _changes_in_the_middle(stability, selection, additional):
+    for change in _changes_in_the_middle(
+        stability, selection, additional, refuses_changes_of_objects
+    ):
         raise RefusalError(
             ExtractVariableCodes.EXPRESSION_NOT_STABLE,
             _WHY_A_CHANGE_IS_REFUSED,
@@ -949,8 +961,9 @@ def _changes_in_the_middle(
     stability: _Stability,
     selection: SelectedExpression,
     additional: list[SelectedExpression],
+    of_objects_too: bool = False,
 ) -> list[Location]:
-    """What changes a variable, attribute, or element that the expression reads, and may run between its occurrences.
+    """What changes a variable that the expression reads, or also an object, and may run between its occurrences.
 
     That is what is written from the selection's statement to the end of the last statement with an occurrence, or of
     the loop around that statement, and what is written before in a nested function, which may run at any time once it
@@ -965,7 +978,17 @@ def _changes_in_the_middle(
     )
     runs_again = stability.is_in_loop()
     changes = {}
-    for node, node_start, node_end in _nodes_that_change(stability, selection):
+    nodes = list(_assignments_of_variables(stability, selection))
+    if of_objects_too:
+        occurrences = [one.expression for one in (selection, *additional)]
+        module = stability.bindings.module_of_file(file.path)
+        nodes.extend(
+            (node, file.start_offset(node), file.end_offset(node))
+            for node in VisibleChanges(module, function).of_objects_read_by(
+                selection.expression, occurrences
+            )
+        )
+    for node, node_start, node_end in nodes:
         if start <= node_start < end or (
             (node_start < end or runs_again)
             and _is_in_nested_function(parents, node, function)
@@ -1009,10 +1032,10 @@ def _is_in_nested_function(
     return False
 
 
-def _nodes_that_change(
+def _assignments_of_variables(
     stability: _Stability, selection: SelectedExpression
 ) -> Iterator[tuple[ast.AST, int, int]]:
-    """What the function assigns or deletes that the expression reads, each with its start and end."""
+    """What the function assigns or deletes of the variables that the expression reads, each with its start and end."""
     file, expression = selection.file, selection.expression
     function = stability.function_scope.node
     module = stability.bindings.module_of_file(file.path)
@@ -1029,33 +1052,6 @@ def _nodes_that_change(
                         and first <= change.start_offset < last
                     ):
                         yield change.node, change.start_offset, change.end_offset
-    members = [
-        node
-        for node in ast.walk(expression)
-        if isinstance(node, (ast.Attribute, ast.Subscript))
-    ]
-    if not members:
-        return
-    for target in ast.walk(function):
-        if (
-            isinstance(target, (ast.Attribute, ast.Subscript))
-            and not isinstance(target.ctx, ast.Load)
-            and any(
-                _may_change(target, member)
-                and may_mean_the_same(file, module, member.value, target.value)
-                for member in members
-            )
-        ):
-            yield target, file.start_offset(target), file.end_offset(target)
-
-
-def _may_change(target: ast.expr, member: ast.expr) -> bool:
-    """`order.total = 0` changes `order.total`, and `prices[i] = 0` may change `prices[j]`."""
-    return (
-        type(target) is type(member)
-        and is_same_code(target.value, member.value)
-        and (isinstance(target, ast.Subscript) or target.attr == member.attr)
-    )
 
 
 def _is_constant_that_python_makes_once(node: ast.AST) -> bool:

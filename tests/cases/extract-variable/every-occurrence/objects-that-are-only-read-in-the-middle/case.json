@@ -1,0 +1,14 @@
+{
+  "options": {
+    "newName": "unit",
+    "allowFewerEvaluations": true,
+    "allOccurrences": true
+  },
+  "warnings": [
+    "fewer-evaluations"
+  ],
+  "spec": [
+    "Python §6.3.3 Slicings"
+  ],
+  "notes": "A slice is another list, and `count` only reads."
+}

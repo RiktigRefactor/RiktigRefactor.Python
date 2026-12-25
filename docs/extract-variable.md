@@ -86,7 +86,11 @@ def report(size, log):
   `a + b` is one in `a + b + c`, but not in `c + a + b`, which adds `c + a` first.
 - The variable is assigned before the statement of the first occurrence, and every other occurrence follows the rules of [additional occurrences](#additional-occurrences).
 - An occurrence that the variable cannot replace refuses the whole: in another branch, a nested function, lambda, comprehension, or class, an f-string, a match pattern (also `case None:`), an annotation, a type alias, or the target of an augmented assignment such as `size += 1`, which reads it.
-- What the function assigns or deletes in the middle refuses it too, also with `--allow-fewer-evaluations`: a variable that the expression reads, the same attribute (`order.total = 0`), or any element of the same object (`prices[i] = 0`).
+- What the function assigns or deletes in the middle refuses it too, also with `--allow-fewer-evaluations`: a variable that the expression reads, or an object that it reads.
+  For `sum(prices)` that is `prices[0] = 0`, `del prices[1:]`, `prices += more`, and a method call such as `prices.append(1)`, unless a method of that name only reads the builtin types, as `count` does.
+  The same through a likely alias: after `best = prices`, or for `price` in `for price in prices`.
+  `order.total * 2` reads one attribute, so `order.name = ""` is no change, but `order.update()` is.
+  A call that gets the object, such as `fill(prices)`, is not seen as a change; `--allow-fewer-evaluations` accepts it.
   In the middle is from the statement of the first occurrence to the end of the statement of the last, or of a loop around it, and in a nested function that exists by then.
 - The refusal has a reason with a location for each of these, and suggests only what was tried and succeeds: the `--also` options for the occurrences that are safe, and the commands of the next section.
 - The result has `replacedOccurrences`, and the command prints it; one is a success too.
@@ -122,7 +126,7 @@ def report(a, b, log):
   Other expressions, such as `price * qty`, `[]`, or a lambda that is passed on, are refused: they may run code, or give another object each time.
   An operator is treated like any other function call.
 - `--allow-fewer-evaluations` (protocol option `allowFewerEvaluations`) accepts them, with a `fewer-evaluations` warning, and gives up behavior preservation: the one value is used at every occurrence, whatever evaluating it there would have given.
-  What the function assigns or deletes in the middle, or what a generator expression may assign, is still refused.
+  A variable that the expression reads and that the function assigns or deletes in the middle, or that a generator expression may assign, is still refused; a change of an object only with `--all`.
 
 ## Text
 

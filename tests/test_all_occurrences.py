@@ -148,6 +148,31 @@ def f(size, log):
     ]
 
 
+CHANGED_AFTER_TWO = """\
+def f(prices, log):
+    log(sum(prices))
+    log(sum(prices))
+    prices[0] = 0
+    log(sum(prices))
+"""
+
+
+def test_only_all_refuses_a_visible_change_of_an_object(tmp_path, capsys):
+    selection = ["--range", "2:9-2:20", "--allow-fewer-evaluations"]
+    assert extract(tmp_path, CHANGED_AFTER_TWO, *selection, "--all", "--json") == 1
+    assert reasons(capsys) == [("expression-not-stable", 4, 5)]
+    also = ["--also", "3:9-3:20", "--also", "5:9-5:20"]
+    assert extract(tmp_path, CHANGED_AFTER_TWO, *selection, *also) == 0
+
+
+def test_the_advised_options_stop_before_a_visible_change_of_an_object(
+    tmp_path, capsys
+):
+    selection = ["--range", "2:9-2:20", "--allow-fewer-evaluations"]
+    assert extract(tmp_path, CHANGED_AFTER_TWO, *selection, "--all") == 1
+    assert also_advised(capsys) == ["--also", "3:9-3:20"]
+
+
 def also_advised(capsys):
     advice = capsys.readouterr().err
     return shlex.split(re.search(r"give `([^`]*)`", advice).group(1))
