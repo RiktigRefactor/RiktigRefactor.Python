@@ -51,6 +51,7 @@ from riktigrefactor.names_set_from_outside import (
     why_unspelled_global_may_be_set,
 )
 from riktigrefactor.protocol import (
+    PARAMETERS_OPTION,
     ExtractObjectFromArgumentsRequest,
     RefusalCodes,
     RefusalError,
@@ -1114,11 +1115,21 @@ def _name_at(positional_names: list[str], index: int) -> str | None:
 
 
 def _add_parameter_object_options(command: argparse.ArgumentParser) -> None:
-    command.add_argument(
+    parameters = command.add_mutually_exclusive_group(required=True)
+    parameters.add_argument(
+        f"--{PARAMETERS_OPTION}",
+        nargs="+",
+        type=lambda text: text.split(","),
+        metavar="NAME,NAME...",
+        help="the parameters to group",
+    )
+    # An older form, one name at a time.
+    parameters.add_argument(
         "--parameter",
         action="append",
-        required=True,
-        help="a parameter to group (repeatable)",
+        type=lambda text: [text],
+        dest=PARAMETERS_OPTION,
+        help=argparse.SUPPRESS,
     )
     command.add_argument("--type-name", required=True)
     command.add_argument("--parameter-name")
@@ -1141,7 +1152,7 @@ DESCRIPTOR = RefactoringDescriptor(
         ExtractObjectFromArgumentsRequest(
             location.file,
             location.start,
-            tuple(arguments.parameter),
+            tuple(name for names in arguments.parameters for name in names),
             arguments.type_name,
             arguments.parameter_name,
             location.selection_pattern,

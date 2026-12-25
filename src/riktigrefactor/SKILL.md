@@ -67,7 +67,7 @@ Review the diff and run the tests after using one.
 | `extract-generator` | range of whole statements | Moves statements that yield into a nested generator, called with `yield from`. |
 | `replace-duplicate-function (--keep-at LINE:COLUMN \| --keep-selection-pattern REGEX)` | cursor on the duplicate | Calls the identical function to keep instead, and deletes the duplicate. |
 | `move-to-module --target MODULE` | cursor on the function | Moves a module-level function to another module, copying the imports it uses; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |
-| `extract-object-from-arguments --parameter NAME... --type-name NAME [--parameter-name NAME]` | cursor on the function | Groups parameters into a new frozen dataclass and updates the calls. |
+| `extract-object-from-arguments --parameters NAME,NAME... --type-name NAME [--parameter-name NAME]` | cursor on the function | Groups parameters into a new frozen dataclass and updates the calls. |
 | `inline-function [--inline-all] [--new-local-name OLD=NEW]` | cursor on the call's name | Replaces a call of a module-level function with its body; `--inline-all` inlines every call and deletes the `def`. |
 
 ## Locations
