@@ -734,6 +734,7 @@ def _plan_call(
         function.returned,
         returned_text,
         statement,
+        file,
         call,
         context.parents.of(file, call),
     )
@@ -1388,6 +1389,7 @@ def _replacement_text(
     returned: ast.expr,
     text: str,
     statement: ast.stmt,
+    file: SourceFile,
     call: ast.Call,
     parent: ast.AST | None,
 ) -> str:
@@ -1412,7 +1414,7 @@ def _replacement_text(
         ):
             return f"({text})"
         return text
-    return parentheses.in_place_of(call, parent, returned, text)
+    return parentheses.in_place_of(file, call, parent, returned, text)
 
 
 def _edit_removing_definition(

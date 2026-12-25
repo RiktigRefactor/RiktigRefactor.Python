@@ -274,7 +274,7 @@ def _value_text_for(
     ):
         return text
     return parentheses.in_place_of(
-        use.node, variable.context.parents.of(file, use.node), value, text
+        file, use.node, variable.context.parents.of(file, use.node), value, text
     )
 
 
