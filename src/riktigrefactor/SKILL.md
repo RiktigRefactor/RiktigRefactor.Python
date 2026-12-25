@@ -77,6 +77,7 @@ riktig-py rename --workspace . --file src/order.py --at 12:5 --selection-pattern
 riktig-py extract-iife --workspace . --file src/order.py --range 12:5-14:20 --selection-pattern 'total = .*return total'
 ```
 
+`--workspace` is the root directory of the whole project; a package or a source directory of it is an error that names the directory to give instead.
 Lines and columns are 1-based; columns count characters.
 The end of a range is just after its last character.
 Instead of `--at` or `--range`, the file can hold a marker comment: `# |name` (cursor), `# [text]` (selection), or lines `# [` and `# ]` around whole statements.
