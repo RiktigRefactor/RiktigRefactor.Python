@@ -65,7 +65,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `value-may-have-effects` | Remove Dead Assignment: evaluating the value may do something or raise. |
 | `not-assigned-once` | Inline Variable: the variable is not a function's local bound exactly once by a removable `name = value`. |
 | `value-not-inlinable` | Inline Variable: evaluating the value at each use might differ from evaluating it once. |
-| `use-not-inlinable` | Inline Variable: a use might run before the assignment, is inside an f-string or template string, or would be part of an expression that Python may compute once when it compiles, such as `(1000, 2)`. |
+| `use-not-inlinable` | Inline Variable: a use might run before the assignment, is inside an f-string or template string, is a statement of its own, is what a `with` statement enters where the value is a tuple, or would be part of an expression that Python may compute once when it compiles, such as `(1000, 2)`. |
 | `not-returned-after-if` | Return from Each Branch: the cursor is not on a function's local variable in `return name` right after an `if` statement, or on the last assignment of a branch of that `if`; or the `return` shares its line. |
 | `branch-does-not-assign` | Return from Each Branch: a branch of the `if`, `elif`, and `else` chain does not end with `name = value`, or there is no `else`. |
 | `variable-used-in-nested-scope` | Return from Each Branch and Split Variable: a nested function, lambda, class, or comprehension uses the variable. |
@@ -125,7 +125,7 @@ Refactorings add their own codes to the table, each prefixed with the refactorin
 | `not-a-function-call` | Inline Function: the cursor is not on the name of a call of a function that is defined once by a module-level `def`, or it is on the `def` without `inlineAll`. |
 | `function-not-inlinable` | Inline Function: the function is async, decorated, generic, takes `*args` or `**kwargs`, has a dunder name, may be rebound, deleted, or have its code or defaults replaced; or, with `inlineAll`, deleting its `def` could change behavior. |
 | `body-not-inlinable` | Inline Function: the body is not statements followed by one `return` with a value, or it creates a closure, suspends, declares a global, or sees the frame it runs in. |
-| `local-may-be-unassigned` | Inline Function: a local of the body might be used before it is assigned, so the inlined code could see a value from earlier. |
+| `local-may-be-unassigned` | Inline Function: a local of the body might be used before it is assigned, or is deleted, so the inlined code could see a value from earlier. |
 | `call-not-inlinable` | Inline Function: something in the call's statement may be evaluated before the call, or the call is not in a function body, unpacks arguments, does not match the parameters, or would be mangled or become a docstring. |
 | `default-not-copyable` | Inline Function: the call uses a default that a copy could make a different object. |
 | `local-name-taken` | Inline Function: the caller already uses the name a parameter or local of the function would get. |

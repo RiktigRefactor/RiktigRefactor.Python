@@ -1,0 +1,1 @@
+{"refactoring":"extract-method","location":{"file":"main.py","start":{"line":17,"column":13},"end":{"line":25,"column":28}},"options":{"newName":"endgame_score"}}

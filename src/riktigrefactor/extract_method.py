@@ -38,6 +38,7 @@ from riktigrefactor.names_set_from_outside import (
     why_global_may_be_set_from_outside,
     why_unspelled_global_may_be_set,
 )
+from riktigrefactor.parentheses import has_line_break, is_the_same_without_parentheses
 from riktigrefactor.protocol import (
     DynamicAccess,
     ExtractMethodRequest,
@@ -54,6 +55,7 @@ from riktigrefactor.refactoring_descriptor import (
     RefactoringDescriptor,
     required_name,
 )
+from riktigrefactor.reindentation import reindented_expression
 from riktigrefactor.rename import workspace_imports_main
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
@@ -505,10 +507,11 @@ class _MethodExtraction(Extraction):
             indentation = line_text[: len(line_text) - len(line_text.lstrip(" \t"))]
             unit = "\t" if "\t" in indentation else _INDENT_UNIT
             expression = self.selection.expression
-            body = self.text[self.start : self.end]
-            spans_lines = "\n" in body or "\r" in body
+            body = reindented_expression(self.file, expression, unit)
+            if not is_the_same_without_parentheses(body, expression):
+                body = reindented_expression(self.file, expression, unit * 2)
             if (
-                spans_lines or isinstance(expression, newer_syntax.NamedExpr)
+                has_line_break(body) or isinstance(expression, newer_syntax.NamedExpr)
             ) and not is_fully_parenthesized(body):
                 body = f"({body})"
             parent = self.parents.get(id(expression))

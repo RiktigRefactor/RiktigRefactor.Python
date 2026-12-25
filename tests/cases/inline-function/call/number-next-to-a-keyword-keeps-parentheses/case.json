@@ -1,0 +1,8 @@
+{
+  "naiveShouldFail": true,
+  "spec": [
+    "Python \u00a72.1.9 Whitespace between tokens"
+  ],
+  "minimumPythonVersion": "3.10",
+  "notes": "Older versions read 10in without a warning."
+}
