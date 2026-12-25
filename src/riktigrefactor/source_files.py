@@ -182,17 +182,26 @@ def _files_of_the_program(root: Path) -> Iterator[Path]:
     pending = [root]
     while pending:
         for entry in pending.pop().iterdir():
-            if (
-                entry.name.startswith(".")
-                or entry.name
-                in _DIRECTORIES_NEVER_READ | _DIRECTORIES_READ_WHEN_CONNECTED
-            ):
-                continue
             if entry.is_dir():
-                if not (entry / "pyvenv.cfg").exists() and not is_link(entry):
+                if is_directory_of_the_program(entry):
                     pending.append(entry)
-            else:
+            elif not _is_hidden_or_not_of_the_program(entry.name):
                 yield entry
+
+
+def is_directory_of_the_program(directory: Path) -> bool:
+    return not (
+        _is_hidden_or_not_of_the_program(directory.name)
+        or (directory / "pyvenv.cfg").exists()
+        or is_link(directory)
+    )
+
+
+def _is_hidden_or_not_of_the_program(name: str) -> bool:
+    return (
+        name.startswith(".")
+        or name in _DIRECTORIES_NEVER_READ | _DIRECTORIES_READ_WHEN_CONNECTED
+    )
 
 
 def doctests_of_text_files(root: Path) -> dict[str, str]:
