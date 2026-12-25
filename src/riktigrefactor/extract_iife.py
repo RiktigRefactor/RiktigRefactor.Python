@@ -41,7 +41,7 @@ from riktigrefactor.extract_iife_allow_list import (
     unsupported_position_around,
     unsupported_syntax_in,
 )
-from riktigrefactor.frames_of_python import uses_of_cells
+from riktigrefactor.frames_of_python import reads_of_variables, uses_of_cells
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
     names_of_submodules,
@@ -49,6 +49,7 @@ from riktigrefactor.module_import_effects import (
 )
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.names_in_strings import find_access_by_spelling
+from riktigrefactor.plain_values import is_plain_value
 from riktigrefactor.protocol import (
     ExtractIifeRequest,
     Location,
@@ -1254,7 +1255,8 @@ class Extraction:
         """Variables of the function that the selection assigns, which are returned although nothing reads them later.
 
         In the original the variable keeps its value until it is assigned again or the function ends, so the caller assigns
-        it too. Where it cannot be returned, because it may not be assigned or is a definition, only when its value is freed
+        it too: a value may do something when it is freed, as a `TemporaryDirectory` deletes its files, so only a variable
+        that never holds more than plain values is left out. Where it cannot be returned, because it may not be assigned or is a definition, only when its value is freed
         changes, which Python does not promise (garbage collection timing).
         """
         self.kept: set[Symbol] = set()
@@ -1280,6 +1282,8 @@ class Extraction:
             if self.may_be_read_after(symbol):
                 self.kept.add(symbol)
                 continue
+            if self.can_be_left_out(symbol):
+                continue
             is_definition = any(
                 o.symbol == symbol and o.role is OccurrenceRole.DEFINITION
                 for o in self.index.within(self.start, self.end)
@@ -1294,6 +1298,52 @@ class Extraction:
             )
             if not is_definition and is_bound and not is_unbound_inside:
                 self.kept.add(symbol)
+
+    def can_be_left_out(self, symbol: Symbol) -> bool:
+        """Whether nothing can tell that the caller does not assign the variable, which nothing reads after the selection."""
+        is_still_a_variable_of_the_function = not self.crossing(symbol) or any(
+            not self.inside(binding.start_offset)
+            for binding in self.bindings.binding_occurrences_of(symbol)
+        )
+        return (
+            is_still_a_variable_of_the_function
+            and self.holds_only_plain_values(symbol, set())
+            and next(reads_of_variables(self.context), None) is None
+        )
+
+    def holds_only_plain_values(self, symbol: Symbol, checked: set[Symbol]) -> bool:
+        """Whether every binding of the variable, in the selection or not, is an assignment of a plain value."""
+        if symbol in checked:
+            return True  # its bindings are checked once, and one that is not plain decides for all
+        checked.add(symbol)
+
+        def is_plain_name(name: ast.Name) -> bool:
+            occurrences = self.module.occurrences_of_node(name)
+            return (
+                len(occurrences) == 1
+                and not occurrences[0].alternatives
+                and occurrences[0].symbol.kind is SymbolKind.BINDING
+                and occurrences[0].symbol.scope == self.scope.path
+                and self.holds_only_plain_values(occurrences[0].symbol, checked)
+            )
+
+        for binding in self.bindings.binding_occurrences_of(symbol):
+            if binding.role is OccurrenceRole.ANNOTATION_ONLY:
+                continue
+            statement = self.parents.get(id(binding.node))
+            is_assigned_a_value = (
+                isinstance(statement, ast.Assign)
+                and any(target is binding.node for target in statement.targets)
+            ) or (
+                isinstance(statement, (ast.AugAssign, ast.AnnAssign))
+                and statement.target is binding.node
+                and statement.value is not None
+            )
+            if not is_assigned_a_value or not is_plain_value(
+                statement.value, is_plain_name
+            ):
+                return False
+        return True
 
     def is_kept_only(self, symbol: Symbol) -> bool:
         """Returned only so that its value is freed when it was, as nothing outside the selection uses the variable."""
