@@ -39,6 +39,12 @@ It parses your code with that Python, so use the version your project runs on.
 It supports versions of Python that are past their end of life on purpose.
 A project that is stuck on one needs tests before it can upgrade safely, and often needs refactoring before it can have tests.
 
+Without Node.js, install the [PyPI package](https://pypi.org/project/riktigrefactor/), which needs Python 3.7 or later and has the same `riktig-py` command:
+
+```shell
+pip install riktigrefactor
+```
+
 ## Use it from an AI agent over MCP
 
 `riktig-py mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) server on stdin and stdout, so an agent can use the refactorings as tools.
