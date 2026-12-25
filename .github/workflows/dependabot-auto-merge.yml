@@ -40,6 +40,13 @@ jobs:
             echo "$unfinished_or_failed check(s) not passed yet; a later run will merge."
             exit 0
           fi
+          # Build and Test runs on the pull request only, which may not have been opened when the other checks passed.
+          tests=$(gh pr view "$pr" --json statusCheckRollup --jq \
+            '[.statusCheckRollup[] | select(.workflowName == "Build and Test")] | length')
+          if [ "$tests" = "0" ]; then
+            echo "Build and Test has not started yet; a later run will merge."
+            exit 0
+          fi
           # Retried because a merge fails when another one has just moved the base branch.
           for attempt in 1 2 3; do
             gh pr merge "$pr" --merge --match-head-commit "$HEAD_SHA" && exit 0
