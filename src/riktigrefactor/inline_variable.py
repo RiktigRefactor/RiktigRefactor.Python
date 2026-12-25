@@ -236,6 +236,15 @@ def _check_uses_follow_the_assignment(
                 location,
             )
         node = variable.context.parents.of(file, use.node)
+        if isinstance(node, ast.Expr) or (
+            isinstance(node, ast.withitem) and isinstance(statement.value, ast.Tuple)
+        ):
+            raise RefusalError(
+                InlineVariableCodes.USE_NOT_INLINABLE,
+                "The use is a whole statement, where a string could become a docstring, or a tuple would become the "
+                "items of a with statement.",
+                location,
+            )
         while node is not None:
             if isinstance(node, _STRING_WITH_SOURCE_TEXT_NODES):
                 raise RefusalError(
