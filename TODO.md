@@ -41,9 +41,8 @@
 - Windows before Python 3.15: check that output with characters outside the code page, such as a non-ASCII name in a commit message, can be piped; if not, write standard output as UTF-8.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
-  The first adversarial pass, by Claude Sonnet, found three gaps, now closed; repeat it until it finds nothing.
-  It ran the results only on Python 3.15, and did not try stubs, `atexit`, `signal`, or pytest plugins.
+  Run adversarial passes on it until one finds nothing, also with stubs, `atexit`, `signal`, pytest plugins and older Pythons than 3.15.
 - Refactorings that must find every call, such as Reorder Parameters and Replace Parameter with Value, still refuse most functions of a project where one place uses `globals()` with a computed name, `exec`, `sys.modules`, or `f_globals`, as in toolz, boltons and flask, or where a doctest names the function.
-  Of 52 functions sampled in six projects on 2026-12-24, with the parameters reversed, Reorder Parameters accepted 5 and refused 33 only because a parameter without a default would come after one with a default; sample orders that are valid to measure it better.
+  Measure how often it accepts with orders that are valid: not one that puts a parameter without a default after one with a default.
 - Update stub files (`.pyi`): Rename refuses a name that one may declare (`name-in-a-stub`), and could change it there.
   Refactorings that move a definition, remove it, or change its parameters do not look at stubs, and leave them out of date without a warning.
