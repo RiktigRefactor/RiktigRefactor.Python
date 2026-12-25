@@ -1,0 +1,1 @@
+{"refactoring":"convert-to-instance-method","location":{"file":"main.py","start":{"line":4,"column":5},"end":{"line":4,"column":5}},"options":{"receiver":"self"}}
