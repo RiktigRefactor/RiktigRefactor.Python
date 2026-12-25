@@ -290,7 +290,7 @@ def _symbol_of_class(
 
 
 def find_dynamic_attribute_access(
-    context: AnalyzedWorkspace, names: set[str], *, checks_uses_of_type: bool = True
+    context: AnalyzedWorkspace, names: set[str], *, checks_uses_of_classes: bool = True
 ) -> Iterator[tuple[DynamicAccess, str, Location]]:
     for found in find_code_in_strings_naming(context, names):
         yield DynamicAccess.MATCHING_STRINGS, found.description, found.location
@@ -319,6 +319,7 @@ def find_dynamic_attribute_access(
             elif (
                 isinstance(node, ast.Attribute)
                 and node.attr in _ATTRIBUTES_REACHING_ATTRIBUTE_NAMES
+                and (checks_uses_of_classes or node.attr != "__class__")
             ):
                 if node.attr in ("__dict__", "__class__"):
                     access = DynamicAccess.NAMESPACE_DICT
@@ -346,7 +347,7 @@ def find_dynamic_attribute_access(
                     access = access_of_builtin(context, node.id, builtin_occurrences[0])
                     yield access, f"a use of {node.id}", file.location_of_node(node)
                 elif (
-                    checks_uses_of_type
+                    checks_uses_of_classes
                     and node.id == "type"
                     and _may_call_a_method_of_the_type(context, file, node)
                 ):
@@ -393,11 +394,11 @@ def check_dynamic_attribute_access(
     new_name: str,
     allowed: frozenset[DynamicAccess],
     *,
-    checks_uses_of_type: bool = True,
+    checks_uses_of_classes: bool = True,
 ) -> list[RefactoringWarning]:
     warnings = []
     for access, description, location in find_dynamic_attribute_access(
-        context, {old_name, new_name}, checks_uses_of_type=checks_uses_of_type
+        context, {old_name, new_name}, checks_uses_of_classes=checks_uses_of_classes
     ):
         message = (
             f"{description} in {location.file} may use the attribute by its spelling"

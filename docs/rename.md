@@ -127,7 +127,7 @@ Python looks a method up by its spelling on whatever object is there, so each `.
 
 These are certainly of the family of `C`:
 
-- `self` in a method without a decorator, or with only `property`, and `cls` in one with only `classmethod` and in `__new__`, where the parameter is never assigned again and the class body does not use the method;
+- `self` in a method without a decorator, or with only `property` or only decorators such as `pytest.fixture` and `pytest.mark.slow`, and `cls` in one with only `classmethod` and in `__new__`, where the parameter is never assigned again and the class body does not use the method;
 - `super()` and `super(C, self)`;
 - `C` itself, also through an import;
 - a new object, `C(...)`, unless the family defines `__new__`;
@@ -153,11 +153,12 @@ The rename is also refused when:
 Code that gets the class of an object, or the function of a method, can call the method with any object or make a subclass that the tool does not see.
 So a method is renamed only where the workspace uses nothing but what is [known to be harmless](../src/riktigrefactor/reflection.py), and anything else is refused (`dynamic-access-possible`):
 
-- names with two underscores on both sides: those that describe (`__name__`, `__doc__`), and the methods that Python calls with objects (`__init__`, `__eq__`, `__enter__`); not `__class__`, `__code__`, `__get__`, `__set_name__`, `__subclasshook__`, or a name that a later Python adds; also in a string;
-- modules of the standard library that hand out no class or function that they did not get, such as `json`, `os`, `asyncio`, and `typing` without `get_type_hints`; not `inspect`, `gc`, `pickle`, `importlib`, `__main__`, or `builtins`; of `sys` and `types` only some names;
-- `type(x)` that is printed, put in an f-string, or compared with `is` or with another `type(y)`, or whose name is read;
+- names with two underscores on both sides: those that describe (`__name__`, `__doc__`), and the methods that Python calls with objects (`__init__`, `__eq__`, `__enter__`); not `__class__` (except as in `x.__class__.__name__`), `__code__`, `__get__`, `__set_name__`, `__subclasshook__`, or a name that a later Python adds; also in a string;
+- modules of the standard library that hand out no class or function that they did not get, such as `json`, `os`, `asyncio`, and `typing` without `get_type_hints`; not `inspect`, `gc`, `pickle`, `importlib`, `__main__`, or `builtins`; of `sys` and `types` only some names; and each only where its members are read, not as a value, as in `m = os`, and not where the workspace has a file or directory below the root with the module's name, such as `lib/json.py`, which the import may find first;
+- `type(x)` that is printed, put in an f-string, or compared with `is` or with another `type(y)`, called as in `type(x)()`, or whose name is read;
 - `classmethod` as a decorator in a class body.
 
+An attribute of an object that the tool does not know is refused by its name: a private one that no code of the workspace defines, such as `_func_ref` of a `WeakMethod`; `sys` and `inspect`; `evaluate(owner=...)`, as `ForwardRef` has; and, where the workspace uses pytest, `cls`, `instance`, `function`, `module`, `obj` and others by which `request` or an item gives a test class.
 The attributes of frames, code objects, generators, and tracebacks, such as `f_code`, `dir`, `locals`, and `attrgetter` or `methodcaller` with a computed name are refused too.
 The [options](#dynamic-access-options) lift these: `allowGetattrAccess` for names, `type`, and `classmethod`, `allowImportModuleAccess` for modules, and `allowMatchingStringsAccess` for strings.
 
@@ -173,7 +174,8 @@ So every mention of a class of the family, of `cls`, and of `super()` must be on
 - `C.name = value`.
 
 So a class that is a value, an annotation, or named by a string annotation refuses, and so does `cls` that is passed on, `C.mro()`, `C.missing`, whose error holds the class, and `super(C, C)`.
-Where the workspace imports another package than pytest, a decorator or a value of the class body that may come from it refuses too, since a descriptor gets the class that holds it.
+An attribute with the name of the class on anything but a module that the tool knows, such as `x.C`, may be the class, and refuses too.
+Where the workspace imports another package than pytest, a decorator, or a value that the class body binds to a name in any way, that may come from it refuses too, since a descriptor gets the class that holds it.
 It is refused too when [a library visibly gets the class or an object of it](move-static-member.md#objects-that-a-library-gets), and may look for the name.
 `allowOpenClass` lifts these, with the warning `open-class` at each; the program can behave differently or fail.
 
@@ -246,7 +248,7 @@ Only spelling changes, so behavior can change only through something that depend
 pytest finds tests, hooks and fixtures by their names, as other frameworks find what they need, so changing such a name is accepted.
 The warning `framework-may-use` says what pytest will no longer find, or will now find:
 
-- a function that is or becomes `test*`, a class that is or becomes `Test*` (unless it is based on `TestCase`, which pytest collects by its base), and a hook or another name that pytest reads, such as `pytest_configure`, `pytestmark` or `setup_module`;
+- a function that is or becomes `test*`, a class that is or becomes `Test*` (or what `python_functions` and `python_classes` say in a configuration file of pytest; unless it is based on `TestCase`, which pytest collects by its base), and a hook or another name that pytest reads, such as `pytest_configure`, `pytestmark` or `setup_module`;
 - a function that may be a fixture, and each parameter of a test, hook or fixture that has its name: these parameters are not renamed, and neither are strings such as in `usefixtures("db")`;
 - a parameter of a test, hook or fixture, since pytest passes a fixture or an argument of `parametrize` by that name.
 

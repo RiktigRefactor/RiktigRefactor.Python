@@ -247,6 +247,12 @@ _PYTHONPATH_OF_PYTEST = re.compile(
 )
 
 
+_NAMES_OF_TESTS = re.compile(
+    r"^[ \t]*python_(functions|classes)[ \t]*=[ \t]*(\[[^\]]*\]|[^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*)",
+    re.MULTILINE,
+)
+
+
 def directories_given_to_pytest(root: Path) -> list[tuple[str, Parts]]:
     """Each configuration file that may set `pythonpath` for pytest, and each directory it names, relative to the root.
 
@@ -263,6 +269,36 @@ def directories_given_to_pytest(root: Path) -> list[tuple[str, Parts]]:
                 if directory is not None:
                     found.append((entry.relative_to(root).as_posix(), directory))
     return sorted(set(found))
+
+
+@dataclass(frozen=True)
+class NamesOfTests:
+    """How pytest finds tests: a name starts with one of these, or matches one with `*`, `?` or `[`."""
+
+    functions: tuple[str, ...] = ("test",)
+    classes: tuple[str, ...] = ("Test",)
+
+
+def names_of_tests(root: Path) -> list[NamesOfTests]:
+    """What each configuration file says with `python_functions` and `python_classes`, and first the default, since the
+    tool does not know which file pytest uses. The section is not looked at.
+    """
+    found = [NamesOfTests()]
+    for entry in sorted(files_under(root)):
+        if entry.name not in _PYTEST_CONFIGURATION_FILES:
+            continue
+        text = entry.read_bytes().decode("utf-8", "replace")
+        given: dict[str, tuple[str, ...]] = {"functions": (), "classes": ()}
+        for key, value in _NAMES_OF_TESTS.findall(text):
+            given[key] += tuple(re.findall(r"""[^\s"',\[\]]+|\[[^\s"',\]]+\]""", value))
+        if any(given.values()):
+            found.append(
+                NamesOfTests(
+                    given["functions"] or NamesOfTests.functions,
+                    given["classes"] or NamesOfTests.classes,
+                )
+            )
+    return found
 
 
 def _parts_below(root: Path, directory: Path, given: str) -> Parts | None:

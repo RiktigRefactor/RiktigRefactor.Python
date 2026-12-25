@@ -27,8 +27,14 @@ from riktigrefactor.closed_classes import (
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.protocol import Location
-from riktigrefactor.reflection import imports_other_packages
+from riktigrefactor.reflection import (
+    attribute_names_in_call,
+    decorates_for_pytest,
+    imports_other_packages,
+    is_standard_module,
+)
 from riktigrefactor.semantics import (
+    BINDING_ROLES,
     Occurrence,
     OccurrenceRole,
     ScopeKind,
@@ -275,6 +281,10 @@ class ClassFamilies:
         return method.name not in METHODS_RECEIVING_THE_CLASS and (
             not method.decorator_list
             or self._is_only_decorated_with(file, method, "property")
+            or all(
+                decorates_for_pytest(self.context, file, d)
+                for d in method.decorator_list
+            )
         )
 
     def _receives_a_class(self, file: SourceFile, method: ast.AST) -> bool:
@@ -382,7 +392,9 @@ class ClassFamilies:
         if origin.scope:
             if origin.scope[-1].kind is not ScopeKind.FUNCTION:
                 return []
-        elif global_may_be_rebound(self.context, origin):
+        elif global_may_be_rebound(
+            self.context, origin
+        ) or self._may_be_set_through_an_object(origin.name):
             return []
         values = []
         for binding in self.bindings.binding_occurrences_of(origin):
@@ -395,6 +407,23 @@ class ClassFamilies:
                 return []
             values.append((binding_file, statement.value))
         return values
+
+    def _may_be_set_through_an_object(self, name: str) -> bool:
+        """`x.order = ...`, where x may be the module of the variable, however the code got it."""
+        return any(
+            o.symbol.kind is SymbolKind.ATTRIBUTE
+            and o.symbol.name == name
+            and o.role is not OccurrenceRole.ATTRIBUTE_READ
+            and isinstance(o.node, ast.Attribute)
+            and not self._is_first_parameter(self.context.file(o.file), o.node.value)
+            for o in self.bindings.occurrences
+        )
+
+    def _is_first_parameter(self, file: SourceFile, node: ast.expr) -> bool:
+        return (
+            isinstance(node, ast.Name)
+            and method_whose_first_parameter_is(self.context, file, node) is not None
+        )
 
     # ---- what hands out a class ----
 
@@ -436,6 +465,7 @@ class ClassFamilies:
             yield from self._where_the_body_may_give_a_library_the_class(member)
         yield from self._super_outside_the_family(family)
         yield from self._strings_that_name_a_class(family)
+        yield from self._attributes_that_may_be_a_class(family)
 
     def _where_methods_hand_out_the_class(
         self, member: ClassDefinition, family: Family
@@ -497,18 +527,52 @@ class ClassFamilies:
         self, family: Family
     ) -> Iterator[tuple[str, Location]]:
         """Whoever evaluates a string annotation gets the class."""
-        names = {
-            occurrence.symbol.name
-            for symbol in family
-            for occurrence in self.bindings.occurrences_with_origin(symbol)
-            if occurrence.role in _ROLES_THAT_ONLY_NAME_A_CLASS
-        }
+        names = self._names_of_classes(family)
         found = string_annotation_naming(
             self.context, names
         ) or string_used_as_a_type_naming(self.context, names, also_as_attributes=True)
         if found is not None:
             text, name, where = found
             yield f"the string {text!r}, which is used as a type, names {name}", where
+
+    def _names_of_classes(self, family: Family) -> set[str]:
+        """Also those that imports give them."""
+        return {
+            occurrence.symbol.name
+            for symbol in family
+            for occurrence in self.bindings.occurrences_with_origin(symbol)
+            if occurrence.role in _ROLES_THAT_ONLY_NAME_A_CLASS
+        }
+
+    def _attributes_that_may_be_a_class(
+        self, family: Family
+    ) -> Iterator[tuple[str, Location]]:
+        """`x.Order`, where x may be the module of the class, however the code got it."""
+        names = self._names_of_classes(family)
+        for occurrence in self.bindings.occurrences:
+            if (
+                occurrence.symbol.kind is not SymbolKind.ATTRIBUTE
+                or occurrence.symbol.name not in names
+                or not isinstance(occurrence.node, ast.Attribute)
+            ):
+                continue
+            file = self.context.file(occurrence.file)
+            if not is_standard_module(self.context, file, occurrence.node.value):
+                yield (
+                    f".{occurrence.symbol.name} may be the class here",
+                    file.location_of_offsets(
+                        occurrence.start_offset, occurrence.end_offset
+                    ),
+                )
+        for file in self.context.workspace.files.values():
+            for node in ast.walk(file.tree):
+                looked_up = attribute_names_in_call(node)
+                looked_up.update(getattr(node, "kwd_attrs", ()))
+                if looked_up & names:
+                    yield (
+                        "this looks up an attribute that may be the class",
+                        file.location_of_node(node),
+                    )
 
     def _where_the_body_may_give_a_library_the_class(
         self, member: ClassDefinition
@@ -518,15 +582,30 @@ class ClassFamilies:
         """
         if not imports_other_packages(self.context):
             return
-        for statement in member.node.body:
+        scope = self.bindings.module_of_file(member.file.path).scope_of(member.node)
+        statements = [
+            self._statement_binding(member, binding)
+            for name in sorted(scope.bound_names)
+            for binding in self.bindings_in_class(member, name)
+            if binding.role in BINDING_ROLES
+        ]
+        for statement in [*member.node.body, *statements]:
             if not self._holds_no_descriptor_of_a_library(member.file, statement):
                 yield (
                     f"this attribute of {member.node.name} may be from another package, which gets the class through it",
                     member.file.location_of_node(statement),
                 )
 
+    def _statement_binding(
+        self, member: ClassDefinition, binding: Occurrence
+    ) -> ast.AST:
+        """The statement of the class body when it is what binds the name, else what binds it, such as `(x := field())`."""
+        if binding.node in member.node.body:
+            return binding.node
+        return self.context.parents.of(member.file, binding.node) or binding.node
+
     def _holds_no_descriptor_of_a_library(
-        self, file: SourceFile, statement: ast.stmt
+        self, file: SourceFile, statement: ast.AST
     ) -> bool:
         if isinstance(statement, _FUNCTION_DEFINITIONS):
             return all(self._is_of_python(file, d) for d in statement.decorator_list)

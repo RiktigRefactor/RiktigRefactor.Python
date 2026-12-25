@@ -13,6 +13,7 @@ import types
 from collections.abc import Iterator
 
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
+from riktigrefactor.closed_classes import class_whose_self_is
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.protocol import DynamicAccess, Location
 from riktigrefactor.semantics import (
@@ -21,6 +22,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     is_dunder_name,
 )
+from riktigrefactor.source_files import without_suffix
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile
 
@@ -102,6 +104,16 @@ _REFLECTIVE_NAMES_OF_MODULES = {
 }  # fmt: skip
 """The rest of these modules is harmless. `get_type_hints` gives the classes that strings name."""
 _REFLECTIVE_NAMES_OF_ANY_MODULE = {
+    "_func_ref",
+    "get_objects",
+    "get_referents",
+    "get_referrers",
+    "import_module",
+    "resolve_name",
+    "run_module",
+    "run_path",
+    "setprofile",
+    "settrace",
     "_getframe",
     "_getframemodulename",
     "evaluate_forward_ref",
@@ -111,7 +123,36 @@ _REFLECTIVE_NAMES_OF_ANY_MODULE = {
     "getmembers",
     "getmembers_static",
 }
+_MODULES_THAT_LIBRARIES_HOLD = {"builtins", "gc", "importlib", "inspect", "pickle", "pkgutil", "runpy", "sys"}  # fmt: skip
+"""As an attribute of anything but a module, such as `PurePath().parser.sys`, which leads to every class."""
+_PRIVATE_NAMES_THAT_ARE_DOCUMENTED = {
+    "_asdict",
+    "_field_defaults",
+    "_fields",
+    "_generate_next_value_",
+    "_make",
+    "_missing_",
+    "_name_",
+    "_replace",
+    "_value_",
+}
+_NAMES_BY_WHICH_PYTEST_GIVES_CODE = {
+    "cls",
+    "frame",
+    "func",
+    "function",
+    "getparent",
+    "instance",
+    "listchain",
+    "locals",
+    "module",
+    "obj",
+}
+"""Of `request`, `metafunc`, an item, a fixture definition, or an entry of a traceback."""
+_OPTIONS_OF_EVALUATE = {"globals", "locals", "owner", "type_params", None}
+"""Of `ForwardRef.evaluate`, which evaluates a string; None is for `**options`."""
 _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME = {"attrgetter", "methodcaller"}
+_BUILTINS_TAKING_AN_ATTRIBUTE_NAME = {"delattr", "getattr", "hasattr", "setattr"}
 _TYPES_WITH_INTERNALS_OF_FUNCTIONS = (
     types.AsyncGeneratorType,
     types.CodeType,
@@ -134,10 +175,16 @@ def find_reflection(
     context: AnalyzedWorkspace,
 ) -> Iterator[tuple[DynamicAccess, str, Location]]:
     """Each use of a name, module, or builtin that is not known to be harmless, with the option that allows it."""
+    private_names = _private_names_of_the_workspace(context)
+    may_run_in_pytest = _may_run_in_pytest(context)
     for file in context.workspace.files.values():
         docstrings = _docstrings(file.tree)
         for node in ast.walk(file.tree):
             found = _why_reflective(context, file, node, docstrings)
+            if found is None and isinstance(node, ast.Attribute):
+                found = _why_attribute_of_a_library_is_reflective(
+                    context, file, node, private_names, may_run_in_pytest
+                )
             if found is not None:
                 location = (
                     file.location_of_node(node)
@@ -151,7 +198,7 @@ def _why_reflective(
     context: AnalyzedWorkspace, file: SourceFile, node: ast.AST, docstrings: set[int]
 ) -> tuple[DynamicAccess, str] | None:
     if isinstance(node, (ast.Import, ast.ImportFrom)):
-        return _why_import_is_reflective(node)
+        return _why_import_is_reflective(context, node)
     if isinstance(node, ast.Constant):
         if not isinstance(node.value, str) or id(node) in docstrings:
             return None
@@ -160,6 +207,10 @@ def _why_reflective(
             return None
         return DynamicAccess.MATCHING_STRINGS, f"the string {node.value!r}"
     for name in _names_spelled_by(node):
+        if name == "__class__" and describes_a_class(context, file, node):
+            continue
+        if name == "pytest_pycollect_makeitem":
+            return DynamicAccess.GETATTR, f"the hook {name}, which gets classes,"
         if _is_reflective_name(name):
             return DynamicAccess.GETATTR, f"the use of {name}"
     if isinstance(node, (ast.Name, ast.Attribute)):
@@ -169,6 +220,19 @@ def _why_reflective(
             or _why_use_of_builtin_is_reflective(context, file, node)
         )
     return None
+
+
+def describes_a_class(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
+) -> bool:
+    """`x.__class__.__name__`"""
+    use = context.parents.of(file, node)
+    return (
+        isinstance(node, ast.Attribute)
+        and isinstance(use, ast.Attribute)
+        and use.attr in _NAMES_THAT_DESCRIBE
+        and isinstance(use.ctx, ast.Load)
+    )
 
 
 def _docstrings(tree: ast.Module) -> set[int]:
@@ -215,18 +279,144 @@ def _reflective_name_in_string(
             return None
     dunder_names = re.findall(r"__\w+?__(?!\w)", node.value)
     attributes = re.split(r"[.:]", node.value)
+    known = _private_names_of_the_workspace(context)
+    for name in attribute_names_in_call(context.parents.of(file, node)):
+        if name in attributes and _is_private_name_of_a_library(name, known):
+            return name
     return next(
         (name for name in (*dunder_names, *attributes) if _is_reflective_name(name)),
         None,
     )
 
 
+def attribute_names_in_call(node: ast.AST) -> set[str]:
+    """The names in the strings that `getattr(x, "name")` or `attrgetter("a.name")` gets."""
+    if not isinstance(node, ast.Call):
+        return set()
+    function = {getattr(node.func, "id", None), getattr(node.func, "attr", None)}
+    if not function & (
+        _BUILTINS_TAKING_AN_ATTRIBUTE_NAME | _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME
+    ):
+        return set()
+    return {
+        name
+        for argument in node.args
+        if isinstance(argument, ast.Constant) and isinstance(argument.value, str)
+        for name in argument.value.split(".")
+    }
+
+
+# ---- attributes of objects of libraries ----
+
+
+def _private_names_of_the_workspace(context: AnalyzedWorkspace) -> frozenset[str]:
+    key = "private-names-of-the-workspace"
+    if key not in context.cache:
+        names = {
+            name
+            for module in context.bindings.modules.values()
+            for scope in module.scopes
+            for name in scope.bound_names
+        }
+        names.update(
+            o.symbol.name
+            for o in context.bindings.occurrences
+            if o.role is OccurrenceRole.ATTRIBUTE_WRITE
+        )
+        context.cache[key] = frozenset(n for n in names if n.startswith("_"))
+    return context.cache[key]
+
+
+def _is_private_name_of_a_library(name: str, private_names: frozenset[str]) -> bool:
+    return (
+        name.startswith("_")
+        and not is_dunder_name(name)
+        and name not in private_names
+        and name not in _PRIVATE_NAMES_THAT_ARE_DOCUMENTED
+    )
+
+
+def _may_run_in_pytest(context: AnalyzedWorkspace) -> bool:
+    for file in context.workspace.files.values():
+        if file.path.rpartition("/")[2] == "conftest.py":
+            return True
+        for node in ast.walk(file.tree):
+            modules = _modules_imported_by(node)
+            if any(m.partition(".")[0] in ("_pytest", "pytest") for m in modules):
+                return True
+            if isinstance(node, ast.arg) and node.arg == "request":
+                return True
+            if isinstance(node, _FUNCTION_DEFINITIONS) and node.name.startswith(
+                "pytest_"
+            ):
+                return True
+    return False
+
+
+def _modules_imported_by(node: ast.AST) -> list[str]:
+    if isinstance(node, ast.Import):
+        return [alias.name for alias in node.names]
+    if isinstance(node, ast.ImportFrom) and not node.level:
+        return [node.module or ""]
+    return []
+
+
+def _why_attribute_of_a_library_is_reflective(
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    node: ast.Attribute,
+    private_names: frozenset[str],
+    may_run_in_pytest: bool,
+) -> tuple[DynamicAccess, str] | None:
+    """The object is not known, so its attributes are judged by their names."""
+    [occurrence] = context.bindings.module_of_file(file.path).occurrences_of_node(node)
+    if occurrence.symbol.kind is not SymbolKind.ATTRIBUTE:
+        return None
+    description = f"the use of .{node.attr}"
+    if _is_private_name_of_a_library(occurrence.symbol.name, private_names):
+        return (
+            DynamicAccess.GETATTR,
+            f"{description}, which no code of the workspace defines,",
+        )
+    if node.attr in _MODULES_THAT_LIBRARIES_HOLD:
+        return DynamicAccess.IMPORT_MODULE, description
+    if node.attr == "evaluate":
+        call = context.parents.of(file, node)
+        if isinstance(call, ast.Call) and any(
+            keyword.arg in _OPTIONS_OF_EVALUATE for keyword in call.keywords
+        ):
+            return DynamicAccess.EVAL, description
+    if (
+        may_run_in_pytest
+        and node.attr in _NAMES_BY_WHICH_PYTEST_GIVES_CODE
+        and not _is_attribute_of_own_object(context, file, node)
+    ):
+        return DynamicAccess.GETATTR, f"{description}, which pytest may give,"
+    return None
+
+
+def _is_attribute_of_own_object(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.Attribute
+) -> bool:
+    """`self.module` in a class without a base class."""
+    if not isinstance(node.value, ast.Name):
+        return False
+    class_node = class_whose_self_is(context, file, node.value)
+    return class_node is not None and not class_node.bases
+
+
 # ---- modules ----
 
 
 def _why_import_is_reflective(
-    node: ast.Import | ast.ImportFrom,
+    context: AnalyzedWorkspace, node: ast.Import | ast.ImportFrom
 ) -> tuple[DynamicAccess, str] | None:
+    for module in _modules_imported_by(node):
+        if _may_be_a_file_of_the_workspace(context, module):
+            return (
+                DynamicAccess.IMPORT_MODULE,
+                f"the import of {module}, which may be a file of the workspace,",
+            )
     if isinstance(node, ast.Import):
         found = next(
             (a.name for a in node.names if _is_reflective_module(a.name)), None
@@ -246,6 +436,43 @@ def _why_import_is_reflective(
     if found is None:
         return None
     return DynamicAccess.IMPORT_MODULE, f"the import of {found}"
+
+
+def decorates_for_pytest(
+    context: AnalyzedWorkspace, file: SourceFile, decorator: ast.expr
+) -> bool:
+    """`@pytest.fixture` and `@pytest.mark.slow`, also called with options: pytest calls the method on an object of its
+    class.
+    """
+    if isinstance(decorator, ast.Call):
+        decorator = decorator.func
+    origin = origin_of_expression(context, file, decorator)
+    return (
+        origin is not None
+        and origin.kind is SymbolKind.EXTERNAL
+        and origin.module == "pytest"
+        and (origin.name == "fixture" or origin.name.startswith("mark."))
+        and "pytest" not in _parts_of_paths(context)
+        and not _may_set_attribute(context, origin.name.rpartition(".")[2])
+    )
+
+
+def _parts_of_paths(context: AnalyzedWorkspace) -> set[str]:
+    return {
+        part
+        for path in context.workspace.files
+        for part in without_suffix(path).split("/")
+    }
+
+
+def _may_be_a_file_of_the_workspace(context: AnalyzedWorkspace, module: str) -> bool:
+    """A file or directory with the name of a standard module hides it where the import path leads to it first, as after
+    `sys.path.insert(0, "lib")`, or for a script beside it. One at the root is what the import means.
+    """
+    top = module.partition(".")[0]
+    if top not in STANDARD_LIBRARY_MODULES or top in context.workspace.modules:
+        return False
+    return top in _parts_of_paths(context)
 
 
 def _is_reflective_module(name: str) -> bool:
@@ -278,11 +505,7 @@ def _why_use_of_module_is_reflective(
     module = _standard_module_named_by(context, file, node)
     if module is not None:
         parent = context.parents.of(file, node)
-        has_reflective_members = (
-            module in _HARMLESS_NAMES_OF_MODULES
-            or module in _REFLECTIVE_NAMES_OF_MODULES
-        )
-        if has_reflective_members and not isinstance(parent, ast.Attribute):
+        if not isinstance(parent, ast.Attribute) and isinstance(node.ctx, ast.Load):
             return DynamicAccess.IMPORT_MODULE, f"the module {module} used as a value"
     if isinstance(node, ast.Attribute):
         module = _standard_module_named_by(context, file, node.value)
@@ -323,6 +546,7 @@ def is_standard_module(
         origin is None
         or origin.kind is not SymbolKind.EXTERNAL
         or origin.module.partition(".")[0] not in STANDARD_LIBRARY_MODULES
+        or _may_be_a_file_of_the_workspace(context, origin.module)
     ):
         return False
     if not origin.name:
@@ -408,8 +632,8 @@ def _decorates_a_method(
 def _only_describes_a_type(
     context: AnalyzedWorkspace, file: SourceFile, name: ast.Name
 ) -> bool:
-    """`type(x).__name__`, `type(x) is Order`, `print(type(x))`, and `isinstance(x, type)`, but not
-    `type(x).show(other)`, or `type(x) == other`, which gives the class to the other object's `__eq__`.
+    """`type(x).__name__`, `type(x) is Order`, `print(type(x))`, and `isinstance(x, type)`, and
+    `type(x)()`, but not `type(x).show(other)`, or `type(x) == other`, which gives the class to the other object's `__eq__`.
     """
     call = context.parents.of(file, name)
     if not isinstance(call, ast.Call):
@@ -434,8 +658,9 @@ def _only_describes_a_type(
             )
         )
     if isinstance(use, ast.Call):
-        return call in use.args and _is_call_of_builtin(
-            context, file, use, _BUILTINS_WRITING_TEXT
+        return use.func is call or (
+            call in use.args
+            and _is_call_of_builtin(context, file, use, _BUILTINS_WRITING_TEXT)
         )
     return isinstance(use, (ast.FormattedValue, ast.Expr))
 
@@ -457,12 +682,9 @@ def imports_other_packages(context: AnalyzedWorkspace) -> bool:
     known.update(name.partition(".")[0] for name in context.workspace.modules)
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            if isinstance(node, ast.Import):
-                imported = [alias.name for alias in node.names]
-            elif isinstance(node, ast.ImportFrom) and not node.level:
-                imported = [node.module or ""]
-            else:
-                continue
-            if any(name.partition(".")[0] not in known for name in imported):
+            if any(
+                name.partition(".")[0] not in known
+                for name in _modules_imported_by(node)
+            ):
                 return True
     return False

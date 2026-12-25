@@ -116,7 +116,7 @@ Files under other hidden directories, hidden files, and files under directories 
 - The names that pytest looks up are renamed, with the warning `framework-may-use` where the tool sees one: a `test*` function, a `Test*` class, a hook such as `pytest_configure`, xunit-style setup such as `setup_module`, a fixture, or a parameter of a test, hook or fixture.
   pytest then stops or starts to find the function, or looks for a fixture with the new name: the parameters and strings that name a fixture are not renamed with it, and each such parameter has a warning.
   A function counts as a fixture when a decorator is spelled `fixture`, or when it is decorated and a test, hook or fixture has a parameter with its name.
-  The setting of `python_functions` or `python_classes` is not read.
+  `python_functions` and `python_classes` are read from the configuration files of pytest, beside the default; an option on the command line or in `addopts` is not.
 - `getattr(Name, "x")` is accepted when `Name` is bound only by `class` statements.
 - Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with the old or the new name, and no `**` call, exists in the workspace.
   Any `**` call in the workspace therefore blocks renaming such a parameter, unless `allowKwargsAccess` is given.

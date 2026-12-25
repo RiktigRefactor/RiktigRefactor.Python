@@ -423,7 +423,7 @@ def _plan_method_rename(
             old_name,
             new_name,
             request.allowed_dynamic_accesses,
-            checks_uses_of_type=False,
+            checks_uses_of_classes=False,
         ),
         *check_reflection(context, request.allowed_dynamic_accesses),
     ]
@@ -451,6 +451,7 @@ def _plan_method_rename(
             *dynamic_access_warnings,
             *warnings_for_outside_code,
             *warnings_about_methods_of_pytest(
+                context,
                 [
                     (member.file, member.node, definition.node)
                     for member, definition in uses.definitions

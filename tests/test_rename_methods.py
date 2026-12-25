@@ -175,3 +175,41 @@ def test_warnings_about_what_pytest_finds(class_name, name, new_name, expected):
     assert [w.message for w in result.warnings if w.code == "framework-may-use"] == (
         expected
     )
+
+
+_TEST_CLASS = """\
+import pytest
+
+
+class TestOrder:
+    @pytest.fixture(autouse=True)
+    def prepare(self):
+        self.reset()
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("count", [1, 2])
+    def test_total(self, count):
+        self.reset()
+
+    def reset(self):
+        pass
+"""
+
+
+def test_method_called_in_methods_that_pytest_calls():
+    result = _rename_first(_TEST_CLASS, "reset(self)", "clear")
+
+    assert isinstance(result, Success), result
+    assert len(result.edits) == 3
+
+
+@pytest.mark.parametrize("attribute", ["cls", "instance", "function", "module"])
+def test_refuses_where_a_fixture_asks_pytest_for_the_class(attribute):
+    fixture = (
+        f"\n\n@pytest.fixture\ndef kind(request):\n    return request.{attribute}\n"
+    )
+
+    refused = _rename_first(_TEST_CLASS + fixture, "reset(self)", "clear")
+
+    assert isinstance(refused, Refused), refused
+    assert refused.reasons[0].code == "dynamic-access-possible"
