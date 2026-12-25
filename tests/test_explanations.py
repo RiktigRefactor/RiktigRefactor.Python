@@ -43,6 +43,8 @@ def codes_in_the_source():
                     ast.literal_eval(node.value)
                     for target in node.targets
                     if getattr(target, "id", "").endswith("_WARNING")
+                    and target.id
+                    != "KIND_OF_WARNING"  # has no annotation in the copy for Python 3.6
                 )
             elif isinstance(node, ast.Call) and getattr(node.func, "id", None) in (
                 "Reason",
