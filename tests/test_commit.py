@@ -404,6 +404,8 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     . r Consolidate Duplicate Conditional Fragments in `fill`
     . r Move Statement into Branches in `fill_cost`
     . r Chain Exclusive Ifs in `pick`
+    . r Introduce Empty Conditional in `f`
+    . r Replace Condition with Known Value in `f`
     . r Replace `size` with `area`
     ! r Move `total` to Module `pricing`
     . r Extract Object `QuoteLine` from Arguments of `quote`

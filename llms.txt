@@ -15,3 +15,4 @@ Start the MCP server with `riktig-py mcp` (stdio), for example `claude mcp add r
 - [Refusal codes](https://raw.githubusercontent.com/RiktigRefactor/RiktigRefactor.Python/main/refusal-codes.md): every refusal and warning code
 - [Limitations](https://raw.githubusercontent.com/RiktigRefactor/RiktigRefactor.Python/main/docs/limitations.md): refusals and what is out of scope
 - [When and why to refactor](https://raw.githubusercontent.com/RiktigRefactor/RiktigRefactor.Spec/main/refactorings/when-and-why.md): which refactoring to use
+- [Recipes](https://raw.githubusercontent.com/RiktigRefactor/RiktigRefactor.Spec/main/refactorings/recipes.md): how to combine refactorings, by the problem in the code

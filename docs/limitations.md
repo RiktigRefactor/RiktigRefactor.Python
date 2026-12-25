@@ -324,6 +324,15 @@ This applies to every refactoring that checks for code using a module-level name
 - Without `allowCustomEquality`, the variable must be assigned only literals, so a parameter or a value read from elsewhere is refused; with it, an object whose `__eq__` has effects, raises, or is true for two of the literals changes behavior.
 - The second statement's conditions are no longer evaluated after a branch of the first ran, so a trace function (`sys.settrace`) sees fewer line events.
 
+## Introduce Empty Conditional and Replace Condition with Known Value
+
+- Conditions are made only of `name == literal`, `name != literal`, `name is None` (or `True`, `False`, `...`), and `name`, on locals and parameters, with `not`, `and`, and `or`.
+  `name` alone is refused for a parameter, and no option lifts that, because the truth of a list can change.
+- Without `allowCustomEquality`, a variable that is compared with `==` must be assigned only literals and results of `not`, `is`, and `in`; with it, an object whose `__eq__` or `__ne__` is not like that of the builtin types changes behavior.
+- Replace Condition with Known Value looks only at `if` statements that have the selection in a branch: not at an earlier `if x is None: return`, a `while`, a conditional expression, or an operand of the same `and`.
+- It refuses a variable that is bound anywhere in the statement that holds the selection, and anywhere in a loop around it inside the branch, although some of these bindings run later.
+- A trace function (`sys.settrace`) sees the lines of the new `if`.
+
 ## Extract Method
 
 - The limits of [Extract Non-capturing Lambda / IIFE](#extract-non-capturing-lambda--iife) hold, and so does what a program can observe about itself: the new frame, and so `warnings.warn(..., stacklevel=2)` and `logging` in the selection name another line or function.

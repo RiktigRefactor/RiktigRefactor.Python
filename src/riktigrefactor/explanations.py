@@ -479,7 +479,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "docstring-would-change": Explanation(
-        "Simplify Constant Condition: a string would become the first statement of a module, class, or function body, and so its docstring.",
+        "Simplify Constant Condition: a string would become the first statement of a module, class, or function body, and so its docstring. Introduce Empty Conditional: the statement is the docstring of its function.",
         ("Keep the statement order, or remove the string first.",),
     ),
     "receiver-not-first-parameter": Explanation(
@@ -601,7 +601,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Give another name that the function does not use.",),
     ),
     "statement-not-supported": Explanation(
-        "Extract Variable: the expression is not in the value of an expression statement, assignment, augmented assignment, `return`, or `raise`, the condition of an `if`, or the iterable of a `for`, of a function; or the statement does not start its line, or is a docstring.",
+        "Extract Variable: the expression is not in the value of an expression statement, assignment, augmented assignment, `return`, or `raise`, the condition of an `if`, or the iterable of a `for`, of a function; or the statement does not start its line, or is a docstring. Introduce Empty Conditional: the cursor is on no statement, on an `elif` clause, on a statement that does not start its line, or on one outside a function.",
         (
             "Select an expression in an assignment, expression statement, `return`, `raise`, `if`, or `for` header.",
         ),
@@ -803,13 +803,13 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Put the cursor on the first of two `if` statements that follow each other.",),
     ),
     "condition-not-supported": Explanation(
-        "Chain Exclusive Ifs: a condition is not `name == literal` or `literal == name` with an int, bool, str, or `None` literal, or the conditions compare different variables.",
+        "Chain Exclusive Ifs: a condition is not `name == literal` or `literal == name` with an int, bool, str, or `None` literal, or the conditions compare different variables. Introduce Empty Conditional and Replace Condition with Known Value: the condition is not made only of `name == literal`, `name != literal`, `name is None` (or `True`, `False`, `...`), and `name`, with `not`, `and`, and `or`, or it is in an f-string or a pattern.",
         (
             "Compare one local variable with int, bool, str, or `None` literals using `==`.",
         ),
     ),
     "variable-not-local": Explanation(
-        "Chain Exclusive Ifs: the compared name is not a local variable or parameter of the function that contains the statements.",
+        "Chain Exclusive Ifs: the compared name is not a local variable or parameter of the function that contains the statements. Introduce Empty Conditional and Replace Condition with Known Value: a tested name is a global, a class attribute, or a variable of an enclosing function, or the condition is in a nested function, a lambda, or a comprehension.",
         ("Choose a local variable or a parameter.",),
     ),
     "conditions-not-exclusive": Explanation(
@@ -817,15 +817,44 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Keep the statements separate; both bodies can run.",),
     ),
     "variable-may-change": Explanation(
-        "Chain Exclusive Ifs: a body of the first statement binds the variable, the function deletes it anywhere, a nested function or class binds or declares it, or a generator expression assigns it with `:=`.",
+        "Chain Exclusive Ifs: a body of the first statement binds the variable, the function deletes it anywhere, a nested function or class binds or declares it, or a generator expression assigns it with `:=`. Introduce Empty Conditional and Replace Condition with Known Value: a nested function, class, or generator expression binds or declares the variable. Replace Condition with Known Value: code that may run after the outer `if` tested the variable binds or deletes it.",
         ("Keep the statements separate.",),
     ),
     "equality-not-proven": Explanation(
-        "Chain Exclusive Ifs: the variable is bound other than by `name = literal`, so its `__eq__` might not be the builtin one; `allowCustomEquality` lifts it.",
+        "Chain Exclusive Ifs: the variable is bound other than by `name = literal`, so its `__eq__` might not be the builtin one; `allowCustomEquality` lifts it. Introduce Empty Conditional and Replace Condition with Known Value: the variable is bound other than by a literal, `not`, `is`, or `in`; the same option lifts it.",
         (
             "Keep the statements separate.",
             "After asking the user, `allowCustomEquality` gives up this guarantee.",
         ),
+    ),
+    "invalid-condition": Explanation(
+        "Introduce Empty Conditional: the condition is not one Python expression on one line without a comment.",
+        ("Give only the condition, without `if` and the colon.",),
+    ),
+    "truth-not-proven": Explanation(
+        "Introduce Empty Conditional and Replace Condition with Known Value: `name` alone is a test of a variable that is bound other than by a literal, `not`, `is`, or `in`, such as a parameter; the truth of a list can change, and `__bool__` and `__len__` can run code.",
+        ("Test something else that the program knows, such as `name is None`.",),
+    ),
+    "variable-may-be-unbound": Explanation(
+        "Introduce Empty Conditional: a variable of the condition is not certainly assigned before the statement. Replace Condition with Known Value: an operand that would go away might raise because its variable is not assigned.",
+        ("Put the cursor on a later statement, or select fewer operands.",),
+    ),
+    "condition-not-known": Explanation(
+        "Replace Condition with Known Value: no `if` around the selection decides the condition.",
+        (
+            "Select a repeat of a condition inside a branch of the `if` that tests it.",
+            "To give the code such an `if`, run `introduce-empty-conditional`, and then `move-statement-into-branches`.",
+        ),
+    ),
+    "condition-value-is-used": Explanation(
+        "Replace Condition with Known Value: the selection's value is used, not only its truth, and it may be something other than `True` or `False`, such as `3` for `count`.",
+        (
+            "Select a condition of an `if`, `while`, or `assert`, or an operand of `not`.",
+        ),
+    ),
+    "dropped-operand-not-supported": Explanation(
+        "Replace Condition with Known Value: an operand that never runs would go away with the selection, and it assigns, yields, awaits, or has a scope of its own, or uses a variable of an enclosing function, so its presence can matter.",
+        ("Select only the operand that is known.",),
     ),
     "not-an-and-condition": Explanation(
         "Split And-Condition: the cursor is not on the `if` or `elif` of an `if` statement whose condition is an `and`.",
@@ -906,7 +935,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "dynamic-access-possible": Explanation(
-        'Extract Method (the new name, also spelled by code in a string of another file, such as `"sys.modules[\'lib\'].name"`, or with the module in one string, as pickle data does), Remove Unused Import, Replace Duplicate Function, Move to Module, Extract Object from Arguments, Rename, Move to Module Level, Remove Dead Assignment, Inline Variable, Return from Each Branch, Replace Parameter with Value, Convert to Instance Method, Make Method Static, Move Static Member, Extract Constant, Extract Variable, Inline Function, and Chain Exclusive Ifs: `eval`, `exec`, `compile`, `locals`, `vars`, `globals`, `from m import *`, `getattr` and its relatives with the old or the new name, frames (for a variable or parameter: anything that can give a frame, a traceback, or the cells of a closure, such as `inspect.stack`, `__traceback__`, or `inspect.getclosurevars`), `import __main__`, `dir()`, or `module.__dict__` may use the name by its spelling; for Rename and Move Static Member also a path in a string (`mock.patch("lib.describe")`, `"lib:describe"`) a format field (`"{0.describe}".format(lib)`), code in a string (doctests, `timeit`, `cProfile.run`, `exec`, `-c`, the `input` of a process), a script without a suffix that mentions the name, or a module made from a file (`module_from_spec`), and for Rename an attribute of a name that may or may not be the module, a module that is used as a value, or that other code replaces (`pkg.lib = fake`, `patch("pkg.lib")`). Unroll Loop: `range` might not be the builtin, because of a star import, a submodule named `range`, code that may set the module\'s globals, or a use of the `builtins` module or `__builtins__`. Reorder Parameters: any of these may use the function by its spelling or see the order of its parameters, a string has a call of it, or data for `pickle` names it.',
+        'Extract Method (the new name, also spelled by code in a string of another file, such as `"sys.modules[\'lib\'].name"`, or with the module in one string, as pickle data does), Remove Unused Import, Replace Duplicate Function, Move to Module, Extract Object from Arguments, Rename, Move to Module Level, Remove Dead Assignment, Inline Variable, Return from Each Branch, Replace Parameter with Value, Convert to Instance Method, Make Method Static, Move Static Member, Extract Constant, Extract Variable, Inline Function, Chain Exclusive Ifs, Introduce Empty Conditional, and Replace Condition with Known Value: `eval`, `exec`, `compile`, `locals`, `vars`, `globals`, `from m import *`, `getattr` and its relatives with the old or the new name, frames (for a variable or parameter: anything that can give a frame, a traceback, or the cells of a closure, such as `inspect.stack`, `__traceback__`, or `inspect.getclosurevars`), `import __main__`, `dir()`, or `module.__dict__` may use the name by its spelling; for Rename and Move Static Member also a path in a string (`mock.patch("lib.describe")`, `"lib:describe"`) a format field (`"{0.describe}".format(lib)`), code in a string (doctests, `timeit`, `cProfile.run`, `exec`, `-c`, the `input` of a process), a script without a suffix that mentions the name, or a module made from a file (`module_from_spec`), and for Rename an attribute of a name that may or may not be the module, a module that is used as a value, or that other code replaces (`pkg.lib = fake`, `patch("pkg.lib")`). Unroll Loop: `range` might not be the builtin, because of a star import, a submodule named `range`, code that may set the module\'s globals, or a use of the `builtins` module or `__builtins__`. Reorder Parameters: any of these may use the function by its spelling or see the order of its parameters, a string has a call of it, or data for `pickle` names it.',
         (
             "Read the message: it names the code that may use the name by its spelling. Change that code, or choose another name.",
             "For Rename, after asking the user, the `allow...Access` options give up this guarantee.",
@@ -973,7 +1002,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "custom-equality-assumed": Explanation(
-        "Chain Exclusive Ifs with `allowCustomEquality`: the variable is assumed to compare as the builtin types do; an `__eq__` of its own could make the chain behave differently.",
+        "Chain Exclusive Ifs with `allowCustomEquality`: the variable is assumed to compare as the builtin types do; an `__eq__` of its own could make the chain behave differently. Introduce Empty Conditional and Replace Condition with Known Value with `allowCustomEquality`: the same, for a condition that is evaluated once more, or no longer.",
         ("Check that the variable never holds an object with its own `__eq__`.",),
     ),
     "fewer-evaluations": Explanation(

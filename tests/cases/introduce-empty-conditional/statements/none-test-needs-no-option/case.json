@@ -1,0 +1,10 @@
+{
+  "options": {
+    "condition": "name is None and other is not None"
+  },
+  "notes": "An identity comparison runs no code of the object.",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.3 Identity comparisons"
+  ]
+}

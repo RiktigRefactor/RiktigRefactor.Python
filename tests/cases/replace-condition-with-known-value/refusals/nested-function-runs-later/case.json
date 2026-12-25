@@ -1,0 +1,8 @@
+{
+  "refuse": "variable-not-local",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.14 Lambdas"
+  ]
+}

@@ -20,6 +20,7 @@ from riktigrefactor.protocol import (
     RefusalCodes,
     RefusalError,
     RenameRequest,
+    ReplaceConditionWithKnownValueRequest,
 )
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -35,12 +36,19 @@ def check_selection_pattern(
     | ExtractIifeRequest
     | ExtractMethodRequest
     | ExtractVariableRequest
+    | ReplaceConditionWithKnownValueRequest
     | CursorRequest,
     workspace: Workspace,
 ) -> None:
     """Raises `RefusalError` unless the request has no pattern or the pattern describes the code at its location."""
     if isinstance(
-        request, (ExtractIifeRequest, ExtractMethodRequest, ExtractVariableRequest)
+        request,
+        (
+            ExtractIifeRequest,
+            ExtractMethodRequest,
+            ExtractVariableRequest,
+            ReplaceConditionWithKnownValueRequest,
+        ),
     ):
         start_position, end_position = request.start, request.end
     else:

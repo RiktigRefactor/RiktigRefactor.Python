@@ -401,6 +401,12 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
         f"Move Statement into Branches{n.in_enclosing()}"
     ),
     "chain-exclusive-ifs": lambda n: f"Chain Exclusive Ifs{n.in_enclosing()}",
+    "introduce-empty-conditional": lambda n: (
+        f"Introduce Empty Conditional{n.in_enclosing()}"
+    ),
+    "replace-condition-with-known-value": lambda n: (
+        f"Replace Condition with Known Value{n.in_enclosing()}"
+    ),
     "replace-duplicate-function": lambda n: (
         f"Replace `{n.symbol()}` with "
         f"`{n.qualified_in(n.qualifier_of_symbol(), n.kept_name())}`"

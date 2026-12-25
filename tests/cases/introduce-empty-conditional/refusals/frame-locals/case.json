@@ -1,0 +1,10 @@
+{
+  "options": {
+    "condition": "x is None"
+  },
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python feature: PEP 667 write-through f_locals"
+  ]
+}
