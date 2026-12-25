@@ -569,7 +569,7 @@ class Workspace:
                 f"{path} is a link, or below one, to {real_target}, which is outside the workspace"
             )
         if path not in self.files:
-            if os.path.lexists(target):
+            if os.path.lexists(str(target)):  # Python 3.5 takes no Path
                 raise CannotWriteError(f"{path} would be created, but it exists")
             return None
         read = self.contents_read.get(path)

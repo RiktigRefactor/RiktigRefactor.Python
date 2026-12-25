@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import ast
+import sys
 from collections.abc import Iterator
 
 from riktigrefactor.semantics import Symbol, SymbolKind, analyze_workspace
@@ -44,9 +45,35 @@ SUBMODULES_LOADED_IN_OTHER_PACKAGES = {
     "subprocess": _COLLECTIONS_ABC,
     "typing": _COLLECTIONS_ABC,
 }
-"""What each module of STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS loads, in any supported version of Python, that importing
+"""What each module of STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS loads, in any supported version of Python from 3.7, that importing
 the package of the submodule alone does not (derived by a test).
 """
+
+if sys.version_info < (3, 7):
+    # There `types`, which these import, loads it too.
+    SUBMODULES_LOADED_IN_OTHER_PACKAGES.update(
+        {
+            module: SUBMODULES_LOADED_IN_OTHER_PACKAGES.get(module, frozenset())
+            | _COLLECTIONS_ABC
+            for module in (
+                "argparse",
+                "contextlib",
+                "copy",
+                "enum",
+                "functools",
+                "importlib",
+                "json",
+                "pathlib",
+                "random",
+                "re",
+                "shutil",
+                "string",
+                "textwrap",
+                "tokenize",
+                "types",
+            )
+        }
+    )
 
 
 def submodule_that_the_program_may_miss(

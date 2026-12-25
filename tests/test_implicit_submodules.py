@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import subprocess
 import sys
 
@@ -30,6 +31,8 @@ def test_the_table_has_every_submodule_that_this_python_loads() -> None:
     loaded_by_package: dict[str, set[str]] = {}
     missing = {}
     for module in sorted(STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS):
+        if importlib.util.find_spec(module) is None:
+            continue  # new in a later version of Python
         own = {module, *(f"{module.partition('.')[0]}.path",)}
         found = set()
         for submodule in submodules_loaded_by(module) - own:

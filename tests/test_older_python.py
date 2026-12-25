@@ -121,6 +121,26 @@ def test_classes_behave_as_dataclasses_do():
     assert run_older(DATACLASSES)["results"] == run(DATACLASSES)["results"]
 
 
+COMMAND = """
+import subprocess, sys
+
+def output_of(code, **options):
+    done = subprocess.run(
+        [sys.executable, "-c", "import sys; " + code], capture_output=True, text=True, encoding="utf-8", **options
+    )
+    return done.returncode, done.stdout, done.stderr
+
+results = [
+    output_of("print(ascii(sys.stdin.buffer.read()))", input="é"),
+    output_of("sys.stderr.buffer.write(bytes([255])); sys.exit(3)", input="é", errors="replace"),
+]
+"""
+
+
+def test_a_command_gives_the_same_output():
+    assert run_older(COMMAND)["results"] == run(COMMAND)["results"]
+
+
 def test_what_has_no_replacement_is_an_error():
     with pytest.raises(ValueError, match="asdict"):
         run_older("from dataclasses import asdict")
