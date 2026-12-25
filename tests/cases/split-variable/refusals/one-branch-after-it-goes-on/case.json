@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "few"
+  },
+  "refuse": "value-may-reach-other-uses",
+  "spec": [
+    "Python \u00a77.6 The return statement"
+  ]
+}

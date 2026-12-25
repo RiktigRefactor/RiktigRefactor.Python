@@ -45,8 +45,8 @@ The tool renames them only when it can prove that the assignment is the only one
 
 - The assignment is not in the body of a loop, so its value cannot come back to earlier statements on the next iteration.
 - Between the assignment and the next `name = value` in the block, the variable is only read: not assigned another way (in a nested statement, by `+=`, `for`, `with ... as`, `except ... as`, `:=`, `import`, `def`, or a match pattern) and not deleted.
-- Without a next assignment in the block, no read comes after the block, where the value could flow.
-- With one, a read after it is allowed only when no `try` or `with` statement around the assignment could catch an exception that skips the next assignment.
+- Without a next assignment in the block, no read comes after the block, where the value could flow, unless the block ends with `return` or `raise`, or with an `if` statement whose every branch does.
+- With a next assignment, or a block that leaves the function, a later read is allowed only when no `try` or `with` statement around the assignment could catch an exception before that.
 - No nested function, lambda, class, or comprehension uses the variable, since it could run at any time.
 
 ## What is refused
