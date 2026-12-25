@@ -177,7 +177,7 @@ Only spelling changes, so behavior can change only through something that depend
 ## Names that pytest looks up
 
 pytest finds tests, hooks and fixtures by their names, as other frameworks find what they need, so changing such a name is accepted.
-The warning `pytest-name-changed` says what pytest will no longer find, or will now find:
+The warning `framework-may-use` says what pytest will no longer find, or will now find:
 
 - a function that is or becomes `test*`, a class that is or becomes `Test*` (unless it is based on `TestCase`, which pytest collects by its base), and a hook or another name that pytest reads, such as `pytest_configure`, `pytestmark` or `setup_module`;
 - a function that may be a fixture, and each parameter of a test, hook or fixture that has its name: these parameters are not renamed, and neither are strings such as in `usefixtures("db")`;

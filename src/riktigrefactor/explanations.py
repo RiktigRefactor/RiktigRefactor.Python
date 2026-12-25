@@ -1011,7 +1011,7 @@ EXPLANATIONS: dict[str, Explanation] = {
             "Read the string: change it by hand, as a separate change, only if it means the renamed name.",
         ),
     ),
-    "pytest-name-changed": Explanation(
+    "framework-may-use": Explanation(
         "Rename: pytest finds tests, hooks and fixtures by their names, so after the rename it stops or starts to find one, or looks for a fixture with another name; parameters and strings that name a fixture are not renamed. Remove Unused Import: pytest may have found what was imported.",
         (
             "Rename the parameters and strings that name the fixture, and check that pytest still collects the tests.",

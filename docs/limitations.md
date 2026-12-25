@@ -112,7 +112,7 @@ Files under other hidden directories, hidden files, and files under directories 
   A refactoring that has to find every call of a function, such as Replace Parameter with Value, is refused when the workspace uses `runpy.run_path` or `runpy.run_module` at all, since the program can call what they return without a name.
 - A module that is used as a value (`for m in [lib]`, `mock.patch.object(lib, ...)`), imported in a class body, or bound by only one of several imports is refused only where the workspace uses the old or new name on an object that the tool does not know, or as a string.
 - The names that unittest looks up are refused: `load_tests`, `setUpModule`, `tearDownModule`, and test methods.
-- The names that pytest looks up are renamed, with the warning `pytest-name-changed` where the tool sees one: a `test*` function, a `Test*` class, a hook such as `pytest_configure`, xunit-style setup such as `setup_module`, a fixture, or a parameter of a test, hook or fixture.
+- The names that pytest looks up are renamed, with the warning `framework-may-use` where the tool sees one: a `test*` function, a `Test*` class, a hook such as `pytest_configure`, xunit-style setup such as `setup_module`, a fixture, or a parameter of a test, hook or fixture.
   pytest then stops or starts to find the function, or looks for a fixture with the new name: the parameters and strings that name a fixture are not renamed with it, and each such parameter has a warning.
   A function counts as a fixture when a decorator is spelled `fixture`, or when it is decorated and a test, hook or fixture has a parameter with its name.
   The setting of `python_functions` or `python_classes` is not read.

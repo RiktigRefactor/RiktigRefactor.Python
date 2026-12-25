@@ -38,7 +38,7 @@ from riktigrefactor.module_import_effects import (
 )
 from riktigrefactor.names_in_strings import find_access_by_spelling
 from riktigrefactor.names_of_test_frameworks import (
-    PYTEST_NAME_WARNING,
+    FRAMEWORK_MAY_USE_WARNING,
     why_pytest_may_use_an_import,
 )
 from riktigrefactor.protocol import (
@@ -125,7 +125,7 @@ def _warnings_about_pytest(
         return []
     return [
         RefactoringWarning(
-            PYTEST_NAME_WARNING,
+            FRAMEWORK_MAY_USE_WARNING,
             f"pytest will no longer find {found.symbol.name} in {file.path} by its name, {role}.",
             file.location_of_node(found.statement),
         )

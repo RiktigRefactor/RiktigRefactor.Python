@@ -209,5 +209,5 @@ A result can have these warnings (the refactoring succeeds).
 | `dynamic-access` | Rename with an `allow...Access` option: code may use the name by its spelling, so the rename can change what the program does. |
 | `open-class` | A class is used other than by calling it, and `allowOpenClass` accepted that, so the change can alter what the program does. |
 | `string-matches-name` | Rename: a string equals the old name, and strings are not changed; if the program looks the symbol up with it, the lookup fails. |
-| `pytest-name-changed` | Rename: pytest finds tests, hooks and fixtures by their names, so after the rename it stops or starts to find one, or looks for a fixture with another name; parameters and strings that name a fixture are not renamed. Remove Unused Import: pytest may have found what was imported. |
+| `framework-may-use` | Rename: pytest finds tests, hooks and fixtures by their names, so after the rename it stops or starts to find one, or looks for a fixture with another name; parameters and strings that name a fixture are not renamed. Remove Unused Import: pytest may have found what was imported. |
 | `commit-failed` | `--commit`: the changes are applied, but git did not commit them, for example because a hook rejected the commit. |

@@ -28,7 +28,7 @@ def messages(files, name, options, selected):
     return [
         warning.message
         for warning in result.warnings
-        if warning.code == "pytest-name-changed"
+        if warning.code == "framework-may-use"
     ]
 
 

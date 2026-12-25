@@ -79,7 +79,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - Code may use the name by its spelling, as described below.
 
 Code outside the workspace that imports the name through this module is not seen.
-pytest may find an imported test, hook or fixture by its name: the import is removed, with the warning `pytest-name-changed`.
+pytest may find an imported test, hook or fixture by its name: the import is removed, with the warning `framework-may-use`.
 
 ## Excluding separate programs
 

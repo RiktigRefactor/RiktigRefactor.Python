@@ -7,6 +7,6 @@
   ],
   "notes": "pytest passes a fixture by the name of the parameter, so Rename warns. Here none has the name, and the default stays.",
   "warnings": [
-    "pytest-name-changed"
+    "framework-may-use"
   ]
 }

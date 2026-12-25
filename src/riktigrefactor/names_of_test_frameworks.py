@@ -1,7 +1,7 @@
 """Names that unittest looks up by spelling, and what Rename says about the names that pytest looks up.
 
 unittest is in the standard library, so a refactoring refuses to change what it finds by a name. pytest is a framework like
-any other: changing a name that it looks up is accepted, and Rename reports it with the warning `pytest-name-changed`.
+any other: changing a name that it looks up is accepted, and Rename reports it with the warning `framework-may-use`.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from riktigrefactor.semantics import OccurrenceRole, ScopeKind, Symbol
 from riktigrefactor.syntax_trees import spelled_in
 from riktigrefactor.workspace import SourceFile
 
-PYTEST_NAME_WARNING = "pytest-name-changed"
+FRAMEWORK_MAY_USE_WARNING = "framework-may-use"
 
 _NAMES_UNITTEST_LOOKS_UP_IN_A_MODULE = frozenset(
     ["load_tests", "setUpModule", "tearDownModule"]
@@ -55,7 +55,7 @@ def warnings_about_names_of_pytest(
             if occurrence.role is OccurrenceRole.PARAMETER:
                 if _pytest_passes_arguments_by_name(context, file, occurrence.node):
                     yield RefactoringWarning(
-                        PYTEST_NAME_WARNING,
+                        FRAMEWORK_MAY_USE_WARNING,
                         f"pytest passes {symbol.name} by its name, as a fixture or an argument of parametrize, "
                         f"which is not renamed; it will look for {new_name} instead.",
                         location,
@@ -78,13 +78,13 @@ def _warnings_about_what_is_collected(
         return
     if old_role is not None:
         yield RefactoringWarning(
-            PYTEST_NAME_WARNING,
+            FRAMEWORK_MAY_USE_WARNING,
             f"pytest will no longer find {name} by its name, {old_role}.",
             location,
         )
     if new_role is not None:
         yield RefactoringWarning(
-            PYTEST_NAME_WARNING,
+            FRAMEWORK_MAY_USE_WARNING,
             f"pytest will now find {new_name} by its name, {new_role}.",
             location,
         )
@@ -146,14 +146,14 @@ def _warnings_about_a_fixture(
     ]
     if users or _spells_fixture(function):
         yield RefactoringWarning(
-            PYTEST_NAME_WARNING,
+            FRAMEWORK_MAY_USE_WARNING,
             f"{function.name} may be a pytest fixture, which tests ask for by its name; those parameters and "
             f"strings are not renamed to {new_name}.",
             location,
         )
     for user in users:
         yield RefactoringWarning(
-            PYTEST_NAME_WARNING,
+            FRAMEWORK_MAY_USE_WARNING,
             f"This parameter may ask pytest for the fixture {function.name}, and is not renamed.",
             user,
         )
