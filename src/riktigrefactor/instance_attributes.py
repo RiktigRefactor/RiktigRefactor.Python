@@ -61,7 +61,7 @@ _ATTRIBUTES_REACHING_ATTRIBUTE_NAMES = {
 _ATTRIBUTES_REACHING_METHODS = {"__func__", "__self__"}
 _BUILTINS_TAKING_AN_ATTRIBUTE_NAME = {"getattr", "setattr", "hasattr", "delattr"}
 _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES = {"eval", "exec", "compile", "vars"}
-_ATTRIBUTE_ROLES = {
+ATTRIBUTE_ROLES = {
     OccurrenceRole.ATTRIBUTE_READ,
     OccurrenceRole.ATTRIBUTE_WRITE,
     OccurrenceRole.ATTRIBUTE_DELETE,
@@ -77,7 +77,7 @@ def class_whose_instance_attribute_is_at(
 ) -> ast.ClassDef | None:
     """The class C when the occurrence is `self.name` in a method of C, else None."""
     if (
-        occurrence.role not in _ATTRIBUTE_ROLES
+        occurrence.role not in ATTRIBUTE_ROLES
         or occurrence.symbol.kind is not SymbolKind.ATTRIBUTE
     ):
         return None
@@ -185,7 +185,7 @@ def uses_of_instance_attribute(
     other_classes_occurrences: list[Occurrence] = []
     for occurrence in context.bindings.occurrences:
         if (
-            occurrence.role not in _ATTRIBUTE_ROLES
+            occurrence.role not in ATTRIBUTE_ROLES
             or occurrence.symbol.kind is not SymbolKind.ATTRIBUTE
         ):
             continue
@@ -390,10 +390,12 @@ def check_dynamic_attribute_access(
     old_name: str,
     new_name: str,
     allowed: frozenset[DynamicAccess],
+    also_spelled: frozenset[str] = frozenset(),
 ) -> list[RefactoringWarning]:
+    """`also_spelled` are names that a string must not have either, beside the old and the new name."""
     warnings = []
     for access, description, location in find_dynamic_attribute_access(
-        context, {old_name, new_name}
+        context, {old_name, new_name, *also_spelled}
     ):
         message = (
             f"{description} in {location.file} may use the attribute by its spelling"

@@ -705,9 +705,9 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "attribute-not-supported": Explanation(
-        "Rename: the name is an attribute of a class or object (anything reached with `obj.name`, or bound in a class body); Rename supports names only, and [instance attributes](docs/rename.md#instance-attributes), unless a library visibly gets the object or `isinstance` with a protocol or an abstract class, or a mapping pattern, may look for the name.",
+        "Rename: the name is an attribute of a class or object (anything reached with `obj.name`, or bound in a class body); of these, Rename supports [methods](docs/rename.md#methods) and [instance attributes](docs/rename.md#instance-attributes) whose every use is proven, unless a library visibly gets the object or `isinstance` with a protocol or an abstract class, or a mapping pattern, may look for the name.",
         (
-            "Rename only locals, parameters, functions, classes, globals, and `self.name` of a closed class.",
+            "Rename only locals, parameters, functions, classes, globals, methods whose every use is on a known object, and `self.name` of a closed class.",
         ),
     ),
     "invalid-identifier": Explanation(
@@ -721,7 +721,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "runtime-protocol-name": Explanation(
-        "Rename: the old or the new name is a dunder name (`__x__`), which Python looks up by spelling; or a name that unittest finds by its spelling, such as `setUpModule`. Convert to Instance Method, Extract Object from Arguments, Inline Function with `inlineAll`, Make Method Static, Reorder Parameters, Replace Duplicate Function, and Replace Parameter with Value: Python, its standard library, unittest, or something that a build file configures may call the function or method by its name, such as `write` of an object that `print` gets.",
+        "Rename: the old or the new name is a dunder name (`__x__`), which Python looks up by spelling; or a name that unittest finds by its spelling, such as `setUpModule`; or, for a method, a name that Python looks up on files, generators, and mappings, such as `write`, or that `isinstance` with a protocol looks for. Convert to Instance Method, Extract Object from Arguments, Inline Function with `inlineAll`, Make Method Static, Reorder Parameters, Replace Duplicate Function, and Replace Parameter with Value: Python, its standard library, unittest, or something that a build file configures may call the function or method by its name, such as `write` of an object that `print` gets.",
         (
             "Keep the name; Python or unittest finds it by its spelling.",
             "Choose another new name if that one is the problem.",

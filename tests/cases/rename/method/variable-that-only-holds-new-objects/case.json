@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ],
+  "notes": "Every statement that binds order or cheap assigns a new Order to it."
+}

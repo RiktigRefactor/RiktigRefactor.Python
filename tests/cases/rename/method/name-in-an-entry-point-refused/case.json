@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python §8.8 Class definitions"
+  ]
+}

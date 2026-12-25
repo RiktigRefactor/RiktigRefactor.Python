@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ],
+  "notes": "The text of a comment or a string stays."
+}

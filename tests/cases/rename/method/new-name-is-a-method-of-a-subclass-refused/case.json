@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "refuse": "binding-would-change",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.8 Class definitions"
+  ]
+}

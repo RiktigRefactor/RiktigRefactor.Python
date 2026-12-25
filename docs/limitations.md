@@ -93,16 +93,17 @@ Files under other hidden directories, hidden files, and files under directories 
 ## Rename
 
 - A name that may be a builtin, before or after the rename, is refused for a global that is not proven to be bound whenever it is read (`binding-would-change`); see [Rename](rename.md#names-that-are-also-builtins).
-- Rename covers names (locals, parameters, functions, classes, and module-level names, including through imports of workspace modules) and some [instance attributes](rename.md#instance-attributes).
-  Other attributes, methods, and fields, which are reached with `obj.name`, are not renamed and are refused with a code.
+- Rename covers names (locals, parameters, functions, classes, and module-level names, including through imports of workspace modules) [methods](rename.md#methods) whose every use is proven, and some [instance attributes](rename.md#instance-attributes).
+  Other attributes and fields, which are reached with `obj.name`, are not renamed and are refused with a code.
+  A method is refused where a parameter, an item of a container, or `self.order` has a use of its name, since that may be any object, and in a class with a base class from outside the workspace.
 - With `allowOpenClass`, Rename does not follow the objects of a class that is used other than by calling it, or that a library gets, so it can change behavior.
-- Renaming an instance attribute changes what code outside the workspace, and data saved by name (such as pickles), must use.
+- Renaming a method or an instance attribute changes what code outside the workspace, and data saved by name (such as pickles), must use.
 - Names that Python looks up by spelling at run time are not followed: `globals()`, `locals()`, `vars()`, `getattr` and its relatives, `eval`, `exec`, and keyword arguments forwarded through `**kwargs` or `functools.partial`.
   The tool refuses where it can detect them; see the refusal codes.
 - Names in string annotations and other strings are not changed.
 - Only the files of the workspace are changed; code outside it that imports the workspace is not seen.
   Renaming a module-level name changes the attribute of the module that other code outside the workspace may use, and renaming a parameter changes what callers outside the workspace must pass by keyword.
-- The `__name__` and `__qualname__` of a renamed function or class change, and so do tracebacks, `repr` (also the `repr` that `dataclass` writes), and `inspect.signature`.
+- The `__name__` and `__qualname__` of a renamed function, method, or class change, and so do tracebacks, `repr` (of a method that is used as a value, and also the `repr` that `dataclass` writes), and `inspect.signature`.
   A program that reads them can behave differently; the tool does not check for that.
 - Names read with `getattr` and its relatives are found only when the name is a string literal that equals the old name; a name computed at run time is not seen, and `dir()` is not followed.
   This holds for every lookup by name, also through a module's own `__getattribute__`, `__setattr__` or `__delattr__`: Rename refuses `lib.__getattribute__("get_foo")`, but it renames `get_foo` when the name is computed, as in `getattr(lib, "get" + "_" + "foo")`, `lib.__getattribute__(name)` or `setattr(lib, name, value)`.

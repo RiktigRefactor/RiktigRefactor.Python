@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "refuse": "name-in-a-stub",
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ]
+}

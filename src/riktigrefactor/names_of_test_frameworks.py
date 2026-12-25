@@ -90,6 +90,45 @@ def _warnings_about_what_is_collected(
         )
 
 
+_METHODS_PYTEST_LOOKS_UP = frozenset(
+    [
+        "setup",
+        "setup_class",
+        "setup_method",
+        "teardown",
+        "teardown_class",
+        "teardown_method",
+    ]
+)
+
+
+def warnings_about_methods_of_pytest(
+    methods: list[tuple[SourceFile, ast.ClassDef, ast.AST]],
+    class_names: list[str],
+    new_name: str,
+) -> Iterator[RefactoringWarning]:
+    """As warnings_about_names_of_pytest, for the methods that are renamed together; `class_names` are those of all the
+    classes that have or inherit one of them.
+    """
+    if not any(name.startswith("Test") for name in class_names):
+        return
+    for file, class_node, method in methods:
+        for name, change in ((method.name, "no longer"), (new_name, "now")):
+            other = new_name if name == method.name else method.name
+            if _is_method_of_pytest(name) and not (
+                name.startswith("test") and other.startswith("test")
+            ):
+                yield RefactoringWarning(
+                    FRAMEWORK_MAY_USE_WARNING,
+                    f"pytest will {change} find {class_node.name}.{name} by its name.",
+                    file.location_of_node(method),
+                )
+
+
+def _is_method_of_pytest(name: str) -> bool:
+    return name.startswith("test") or name in _METHODS_PYTEST_LOOKS_UP
+
+
 def _role_for_pytest(name: str, node: ast.AST) -> str | None:
     if name in _NAMES_PYTEST_LOOKS_UP or name.startswith("pytest"):
         return f"as {name}"

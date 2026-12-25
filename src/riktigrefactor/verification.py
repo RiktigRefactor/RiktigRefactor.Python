@@ -246,6 +246,8 @@ def verify_edits(
         moved_symbols,
         occurrences_keeping_their_name,
     )
+    for symbol in renamed_symbols:  # finds a merge also when nothing uses the symbols
+        mapper.map_symbol(symbol)
     for path in workspace.files:
         _compare_file(
             path,

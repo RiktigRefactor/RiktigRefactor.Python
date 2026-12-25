@@ -3,9 +3,10 @@
 See docs/rename.md. The steps follow the specification's algorithm:
   1. Resolve the symbols at the cursor, and close them over imports: `from m import x` (without `as`) makes the
      importing module's name the same name as `m.x`, so they are renamed together.
-  2. Refuse what is not a plain name: attributes (anything reached with `obj.name`, which includes everything
-     bound in a class body), builtins, names from outside the workspace, names the runtime looks up by
-     spelling (dunder names), and names that dynamic code may use by spelling.
+  2. A method and an instance attribute have rules of their own (method_names.py and instance_attributes.py).
+     Refuse other attributes (anything reached with `obj.name`, which includes everything bound in a class body),
+     builtins, names from outside the workspace, names the runtime looks up by spelling (dunder names), and names
+     that dynamic code may use by spelling.
   3. Parameters can be passed by keyword: renaming one needs every call that may pass it to be found.
   4. Edit every occurrence (and the matching strings of `__all__`), then run the re-binding check.
 """
@@ -23,6 +24,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor.class_families import Family, class_families
 from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain
 from riktigrefactor.closed_classes import symbol_of_class
 from riktigrefactor.dynamic_access import (
@@ -38,6 +40,12 @@ from riktigrefactor.instance_attributes import (
     class_whose_instance_attribute_is_at,
     uses_of_instance_attribute,
 )
+from riktigrefactor.method_names import (
+    ATTRIBUTES_REACHING_CLASSES_AND_FUNCTIONS,
+    check_access_to_methods_by_name,
+    family_whose_method_is_at,
+    uses_of_method,
+)
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
     names_of_submodules,
@@ -52,6 +60,7 @@ from riktigrefactor.names_in_strings import (
 from riktigrefactor.names_in_stubs import stub_declaring
 from riktigrefactor.names_of_test_frameworks import (
     role_of_a_module_global,
+    warnings_about_methods_of_pytest,
     warnings_about_names_of_pytest,
 )
 from riktigrefactor.names_set_from_outside import (
@@ -158,6 +167,9 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     if not at_cursor:
         raise _refuse(RefusalCodes.NO_SYMBOL, "There is no name at the cursor.")
     for occurrence in at_cursor:
+        family = family_whose_method_is_at(context, occurrence)
+        if family is not None:
+            return _plan_method_rename(context, family, occurrence, request)
         class_node = class_whose_instance_attribute_is_at(context, occurrence)
         if class_node is not None:
             return _plan_instance_attribute_rename(
@@ -305,6 +317,79 @@ def _plan_instance_attribute_rename(
     )
 
 
+def _plan_method_rename(
+    context: AnalyzedWorkspace,
+    family: Family,
+    cursor: Occurrence,
+    request: RenameRequest,
+) -> RenamePlan:
+    old_name, new_name = cursor.symbol.name, request.new_name
+    _check_new_name(new_name)
+    _check_old_names(context, [cursor])
+    if cursor.source_name == new_name:
+        return RenamePlan((), {}, ())
+    uses = uses_of_method(context, family, old_name, new_name, request.allow_open_class)
+    occurrences = uses.occurrences_to_rename
+    _check_old_names(context, occurrences)
+    attribute = Symbol(SymbolKind.ATTRIBUTE, "", (), old_name)
+    for member, _ in uses.definitions:
+        _refuse_names_in_build_files(context, old_name, member.file)
+        _refuse_names_in_stubs(context, attribute, member.file)
+    dynamic_access_warnings = [
+        *check_dynamic_attribute_access(
+            context,
+            old_name,
+            new_name,
+            request.allowed_dynamic_accesses,
+            ATTRIBUTES_REACHING_CLASSES_AND_FUNCTIONS,
+        ),
+        *check_access_to_methods_by_name(context, request.allowed_dynamic_accesses),
+    ]
+    edits = [
+        context.workspace.edit(
+            occurrence.file, occurrence.start_offset, occurrence.end_offset, new_name
+        )
+        for occurrence in occurrences
+    ]
+    edits.extend(_edits_for_observable_source_text(context, occurrences))
+    warnings_for_outside_code = [
+        warning
+        for _, definition in uses.definitions
+        for warning in warnings_about_renaming(
+            context,
+            {definition.symbol},
+            f"would have to use the new name, {new_name}",
+        )
+    ]
+    return RenamePlan(
+        tuple(sorted(edits, key=_edit_order)),
+        {
+            attribute: new_name,
+            **{definition.symbol: new_name for _, definition in uses.definitions},
+        },
+        (
+            *uses.open_class_warnings,
+            *dynamic_access_warnings,
+            *warnings_for_outside_code,
+            *warnings_about_methods_of_pytest(
+                [
+                    (member.file, member.node, definition.node)
+                    for member, definition in uses.definitions
+                ],
+                [
+                    member.node.name
+                    for member in class_families(context).members(family)
+                ],
+                new_name,
+            ),
+        ),
+        frozenset(
+            (occurrence.file, occurrence.start_offset)
+            for occurrence in uses.attributes_of_other_objects
+        ),
+    )
+
+
 def _edit_order(edit: TextEdit) -> tuple[str, int, int]:
     return edit.file, edit.start.line, edit.start.column
 
@@ -360,7 +445,7 @@ def _refuse_unsupported_kind(
     ):
         raise _refuse(
             RenameRefusalCodes.ATTRIBUTE_NOT_SUPPORTED,
-            f"{name} is an attribute of a class or an object; Rename supports names only, not attributes.",
+            _why_attribute_is_not_supported(name, kind),
             location,
         )
     if kind is SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE:
@@ -403,6 +488,18 @@ def _refuse_unsupported_kind(
             f"{name} is not a kind of name that Rename supports.",
             location,
         )
+
+
+def _why_attribute_is_not_supported(name: str, kind: SymbolKind) -> str:
+    if kind is SymbolKind.BINDING:
+        return (
+            f"{name} is a variable, class, or import of a class body. Of the names of a class, Rename supports methods, "
+            "and attributes that its methods reach only as self.name."
+        )
+    return (
+        f"{name} is an attribute of an object that Rename does not know. It supports the methods of a class, and "
+        "attributes that its methods reach only as self.name."
+    )
 
 
 def _refuse_syntax_not_understood(workspace: Workspace) -> None:
@@ -2121,7 +2218,7 @@ def _add_rename_options(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "--allow-open-class",
         action="store_true",
-        help="rename self.name even if the class is used other than by calling it; this can change behavior",
+        help="rename a method or self.name even if the class is used other than by calling it; this can change behavior",
     )
 
 

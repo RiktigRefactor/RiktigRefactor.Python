@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "refuse": "attribute-not-supported",
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ],
+  "notes": "Duck typing: priced may be an Order or a Bill."
+}

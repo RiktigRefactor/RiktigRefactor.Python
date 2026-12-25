@@ -58,7 +58,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `truth_tests.py`: where CPython tests a condition such as `a and b` by jumping, so that moving it changes how often an operand is tested for truth.
 - `refactorings.py`: the list of every refactoring, which the command line, batch mode, the tests, and the fuzzer read.
   Each refactoring is in the module of its name, such as `rename.py` or `extract_iife.py`, which ends with its `DESCRIPTOR` (see `refactoring_descriptor.py`).
-  `instance_attributes.py` holds Rename of `self.name`, `local_variables.py` serves Remove Dead Assignment, `module_import_effects.py` (which modules import without effects) serves Remove Unused Import, `closed_classes.py` (classes whose instances the whole workspace shows) serves Convert to Instance Method, and `new_local_name.py` (checks of a new local's name) serves Extract Variable and Split Variable.
+  `instance_attributes.py` holds Rename of `self.name`, `method_names.py` Rename of a method with `class_families.py` (which classes are related, what an object certainly is, and what gives a class to other code), `local_variables.py` serves Remove Dead Assignment, `module_import_effects.py` (which modules import without effects) serves Remove Unused Import, `closed_classes.py` (classes whose instances the whole workspace shows) serves Convert to Instance Method, and `new_local_name.py` (checks of a new local's name) serves Extract Variable and Split Variable.
 - `reindentation.py`: re-indenting the lines of statements, or refusing where that could change them.
 - `if_headers.py`: the text of `if` and `elif` headers and their bodies, for Split And-Condition and Join Nested Ifs.
 - `if_chains.py`: the branches of an `if`/`elif`/`else` chain, and what may move into or out of them, for Consolidate Duplicate Conditional Fragments and Move Statement into Branches (Chain Exclusive Ifs uses `is_elif`).
@@ -70,8 +70,8 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 
 Decisions already made:
 
-- Rename covers names (locals, parameters, functions, classes, and module globals, including imports across workspace modules) and instance attributes reached only as `self.name` in a closed class.
-  Other attributes, methods, and fields are refused with a code, and this is documented in [docs/limitations.md](docs/limitations.md).
+- Rename covers names (locals, parameters, functions, classes, and module globals, including imports across workspace modules) methods whose every use is proven to be on their family of classes, and instance attributes reached only as `self.name` in a closed class.
+  Other attributes and fields are refused with a code, and this is documented in [docs/limitations.md](docs/limitations.md).
 - Extract Non-capturing Lambda / IIFE generates a lambda or nested function that captures nothing from enclosing function scopes: every local it reads is a parameter, and every local it writes that is read afterwards is returned and assigned back.
   Module globals and builtins are looked up by name, unless a local shadows them.
   The generated function must have no free variables (verify with `symtable`).

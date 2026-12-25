@@ -1,0 +1,554 @@
+"""Families of classes, and which objects certainly belong to one.
+
+A family is a class with all the classes of the workspace that it is related to through base classes, in either
+direction. Its members have one base class at most, so the methods that an object of the family has are those of the
+family and of `object`, and nothing else.
+
+`ClassFamilies.family_of_receiver` proves what `x` in `x.name` is. That rests on every object that a method of the family
+gets as `self` being of the family, and on no code making a subclass that this does not see; `why_open` finds what would
+break that: a use of a class that hands out the class itself, or its plain functions.
+"""
+
+from __future__ import annotations
+
+import ast
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+from riktigrefactor import newer_syntax
+from riktigrefactor.class_namespaces import origin_of_expression
+from riktigrefactor.closed_classes import (
+    METHODS_RECEIVING_THE_CLASS,
+    method_whose_first_parameter_is,
+    symbol_of_class,
+    why_a_class_may_have_unseen_subclasses,
+)
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.names_in_strings import global_may_be_rebound
+from riktigrefactor.protocol import Location
+from riktigrefactor.semantics import (
+    Occurrence,
+    OccurrenceRole,
+    ScopeKind,
+    Symbol,
+    SymbolKind,
+    is_dunder_name,
+)
+from riktigrefactor.workspace import SourceFile
+
+_FUNCTION_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+_HOOKS_THAT_CHANGE_WHAT_A_CLASS_IS = {
+    "__class_getitem__",
+    "__delattr__",
+    "__getattr__",
+    "__getattribute__",
+    "__init_subclass__",
+    "__setattr__",
+    "__slots__",
+}
+_HOOKS_THAT_GET_THE_CLASS_THEY_ARE_IN = {"__get__", "__set_name__"}
+_ATTRIBUTES_THAT_ONLY_DESCRIBE_A_CLASS = {
+    "__doc__",
+    "__module__",
+    "__name__",
+    "__qualname__",
+}
+_ROLES_THAT_ONLY_NAME_A_CLASS = {
+    OccurrenceRole.DEFINITION,
+    OccurrenceRole.IMPORT_BINDING,
+    OccurrenceRole.IMPORT_SOURCE_NAME,
+}
+
+
+@dataclass(frozen=True)
+class ClassDefinition:
+    symbol: Symbol
+    file: SourceFile
+    node: ast.ClassDef
+
+    @property
+    def location(self) -> Location:
+        return self.file.location_of_node(self.node)
+
+
+Family = frozenset  # of the symbols of its classes
+
+
+class ClassFamilies:
+    def __init__(self, context: AnalyzedWorkspace) -> None:
+        self.context = context
+        self.bindings = context.bindings
+        self.definitions: dict[Symbol, list[ClassDefinition]] = {}
+        for module in context.bindings.modules.values():
+            for scope in module.scopes:
+                if scope.kind is ScopeKind.CLASS:
+                    symbol = symbol_of_class(context, module.file, scope.node)
+                    self.definitions.setdefault(symbol, []).append(
+                        ClassDefinition(symbol, module.file, scope.node)
+                    )
+        self._related: dict[Symbol, set[Symbol]] = {
+            symbol: set() for symbol in self.definitions
+        }
+        for symbol, definitions in self.definitions.items():
+            for definition in definitions:
+                for base in self._classes_mentioned_in_bases(definition):
+                    self._related[symbol].add(base)
+                    self._related[base].add(symbol)
+        self._why_open: dict[Family, list[tuple[str, Location]]] = {}
+        self._why_not_understood: dict[Family, tuple[str, Location] | None] = {}
+
+    def _classes_mentioned_in_bases(
+        self, definition: ClassDefinition
+    ) -> Iterator[Symbol]:
+        for base in definition.node.bases:
+            for node in ast.walk(base):
+                if isinstance(node, (ast.Name, ast.Attribute)):
+                    meaning = self.bindings.meanings.of_expression(
+                        definition.file, node
+                    )
+                    yield from meaning.possible & self.definitions.keys()
+
+    # ---- the classes of a family ----
+
+    def family_of(self, class_symbol: Symbol) -> Family:
+        found = {class_symbol}
+        pending = [class_symbol]
+        while pending:
+            for related in self._related[pending.pop()] - found:
+                found.add(related)
+                pending.append(related)
+        return Family(found)
+
+    def family_of_class(self, file: SourceFile, class_node: ast.ClassDef) -> Family:
+        return self.family_of(symbol_of_class(self.context, file, class_node))
+
+    def members(self, family: Family) -> list[ClassDefinition]:
+        return sorted(
+            (d for symbol in family for d in self.definitions[symbol]),
+            key=lambda d: (d.file.path, d.file.start_offset(d.node)),
+        )
+
+    def bindings_in_class(self, member: ClassDefinition, name: str) -> list[Occurrence]:
+        """Every occurrence of the name as a name of the class body, also one that only may be."""
+        scope = self.bindings.module_of_file(member.file.path).scope_of(member.node)
+        if name not in scope.bound_names:
+            return []
+        symbol = Symbol(SymbolKind.BINDING, member.symbol.module, scope.path, name)
+        return [
+            o
+            for o in self.bindings.occurrences_in_file(member.file.path)
+            if symbol in (o.symbol, *o.alternatives)
+        ]
+
+    def why_not_understood(self, family: Family) -> tuple[str, Location] | None:
+        """What in the class statements keeps the methods of the objects from being those that the classes define."""
+        if family not in self._why_not_understood:
+            self._why_not_understood[family] = next(
+                (
+                    (f"{member.node.name} {why}", member.location)
+                    for member in self.members(family)
+                    for why in [self._why_class_is_not_understood(member)]
+                    if why is not None
+                ),
+                None,
+            )
+        return self._why_not_understood[family]
+
+    def _why_class_is_not_understood(self, member: ClassDefinition) -> str | None:
+        node = member.node
+        if node not in member.file.tree.body:
+            return "is not defined at the top level of the module"
+        if len(node.bases) > 1:
+            return "has more than one base class"
+        if any(not self._is_known_base(member.file, base) for base in node.bases):
+            return "has a base class that is not a class of the workspace, which may define or look up the name"
+        if node.keywords or node.decorator_list or getattr(node, "type_params", None):
+            return "has a class keyword, decorator, or type parameter"
+        scope = self.bindings.module_of_file(member.file.path).scope_of(node)
+        hooks = scope.bound_names & _HOOKS_THAT_CHANGE_WHAT_A_CLASS_IS
+        if hooks:
+            return f"defines {min(hooks)}"
+        if len(
+            self.bindings.binding_occurrences_of(member.symbol)
+        ) != 1 or global_may_be_rebound(self.context, member.symbol):
+            return "is bound more than once, or may be replaced by other code"
+        return None
+
+    def _is_known_base(self, file: SourceFile, base: ast.expr) -> bool:
+        return self._is_builtin(file, base, "object") or (
+            self._class_named_by(file, base) is not None
+        )
+
+    def _class_named_by(self, file: SourceFile, node: ast.expr) -> Symbol | None:
+        origin = origin_of_expression(self.context, file, node)
+        return origin if origin in self.definitions else None
+
+    def _is_builtin(self, file: SourceFile, node: ast.expr, *names: str) -> bool:
+        origin = origin_of_expression(self.context, file, node)
+        return (
+            origin is not None
+            and origin.kind is SymbolKind.BUILTIN
+            and origin.name in names
+        )
+
+    # ---- what an expression is ----
+
+    def family_of_receiver(self, file: SourceFile, node: ast.expr) -> Family | None:
+        """The family when the value is certainly a class of it, or an object of one of its classes."""
+        class_symbol = (
+            self._class_of_object(file, node)
+            or self._class_received_as_first_parameter(file, node)
+            or self._class_named_by(file, node)
+        )
+        return None if class_symbol is None else self.family_of(class_symbol)
+
+    def _class_of_object(self, file: SourceFile, node: ast.expr) -> Symbol | None:
+        """A class of the family of the object that the expression certainly gives."""
+        if isinstance(node, ast.Call):
+            if self._is_builtin(file, node.func, "super"):
+                return self._class_whose_super_it_is(file, node)
+            return self._class_constructed_by(file, node)
+        if isinstance(node, ast.Name):
+            found = method_whose_first_parameter_is(self.context, file, node)
+            if found is not None:
+                class_node, method = found
+                if not self._receives_an_object(file, method):
+                    return None
+                return symbol_of_class(self.context, file, class_node)
+        if isinstance(node, (ast.Name, ast.Attribute)):
+            return self._class_of_variable(file, node)
+        return None
+
+    def _class_received_as_first_parameter(
+        self, file: SourceFile, node: ast.expr
+    ) -> Symbol | None:
+        """The class for `cls` of a class method."""
+        if not isinstance(node, ast.Name):
+            return None
+        found = method_whose_first_parameter_is(self.context, file, node)
+        if found is None or not self._receives_a_class(file, found[1]):
+            return None
+        return symbol_of_class(self.context, file, found[0])
+
+    def _receives_an_object(self, file: SourceFile, method: ast.AST) -> bool:
+        return method.name not in METHODS_RECEIVING_THE_CLASS and (
+            not method.decorator_list
+            or self._is_only_decorated_with(file, method, "property")
+        )
+
+    def _receives_a_class(self, file: SourceFile, method: ast.AST) -> bool:
+        if method.name == "__new__":
+            return not method.decorator_list
+        return self._is_only_decorated_with(file, method, "classmethod")
+
+    def _is_only_decorated_with(
+        self, file: SourceFile, method: ast.AST, *names: str
+    ) -> bool:
+        return len(method.decorator_list) == 1 and self._is_builtin(
+            file, method.decorator_list[0], *names
+        )
+
+    def is_plain_static_or_class_method(
+        self, file: SourceFile, method: ast.AST
+    ) -> bool:
+        return not method.decorator_list or self._is_only_decorated_with(
+            file, method, "staticmethod", "classmethod"
+        )
+
+    def _class_constructed_by(self, file: SourceFile, call: ast.Call) -> Symbol | None:
+        symbol = self._class_named_by(file, call.func)
+        if symbol is None:
+            return None
+        makes_other_objects = any(
+            self.bindings_in_class(member, "__new__")
+            for member in self.members(self.family_of(symbol))
+        )
+        return None if makes_other_objects else symbol
+
+    def _class_whose_super_it_is(
+        self, file: SourceFile, call: ast.Call
+    ) -> Symbol | None:
+        if call.args:
+            return self._class_named_by(file, call.args[0])
+        function = self._function_around(file, call)
+        while function is not None:
+            holder = self._definition_around(file, function)
+            if isinstance(holder, ast.ClassDef):
+                return symbol_of_class(self.context, file, holder)
+            function = holder
+        return None
+
+    def _function_around(self, file: SourceFile, node: ast.AST) -> ast.AST | None:
+        around = self._definition_around(file, node)
+        return (
+            around if isinstance(around, (*_FUNCTION_DEFINITIONS, ast.Lambda)) else None
+        )
+
+    def _definition_around(self, file: SourceFile, node: ast.AST) -> ast.AST | None:
+        """The function, lambda, or class whose body holds the node; its decorators, defaults, and bases are outside."""
+        inner, around = node, self.context.parents.of(file, node)
+        while around is not None:
+            if isinstance(around, (*_FUNCTION_DEFINITIONS, ast.ClassDef)):
+                if inner in around.body:
+                    return around
+            elif isinstance(around, ast.Lambda) and inner is around.body:
+                return around
+            inner, around = around, self.context.parents.of(file, around)
+        return None
+
+    def _class_of_variable(self, file: SourceFile, node: ast.expr) -> Symbol | None:
+        """The class when every statement that binds the variable assigns a new object of one family to it."""
+        occurrences = self.bindings.module_of_file(file.path).occurrences_of_node(node)
+        if len(occurrences) != 1 or occurrences[0].alternatives:
+            return None
+        origin = origin_of_expression(self.context, file, node)
+        if origin is None or origin.kind is not SymbolKind.BINDING:
+            return None
+        if origin.scope:
+            if origin.scope[-1].kind is not ScopeKind.FUNCTION:
+                return None
+        elif global_may_be_rebound(self.context, origin):
+            return None
+        classes = [
+            self._class_assigned_by(self.context.file(binding.file), binding)
+            for binding in self.bindings.binding_occurrences_of(origin)
+        ]
+        if not classes or None in classes:
+            return None
+        families = {self.family_of(class_symbol) for class_symbol in classes}
+        return classes[0] if len(families) == 1 else None
+
+    def _class_assigned_by(
+        self, file: SourceFile, binding: Occurrence
+    ) -> Symbol | None:
+        statement = self.context.parents.of(file, binding.node)
+        is_whole_target = (
+            isinstance(statement, ast.Assign) and binding.node in statement.targets
+        ) or isinstance(statement, (ast.AnnAssign, newer_syntax.NamedExpr))
+        if not is_whole_target or not isinstance(statement.value, ast.Call):
+            return None
+        return self._class_constructed_by(file, statement.value)
+
+    # ---- what hands out a class ----
+
+    def why_open(self, family: Family) -> list[tuple[str, Location]]:
+        """Each place that may give code a class of the family as a value, or one of its functions without an object."""
+        if family not in self._why_open:
+            self._why_open[family] = list(self._find_why_open(family))
+        return self._why_open[family]
+
+    def _find_why_open(self, family: Family) -> Iterator[tuple[str, Location]]:
+        for symbol in sorted(family, key=lambda symbol: (symbol.module, symbol.name)):
+            for occurrence in self.bindings.occurrences_with_origin(symbol):
+                file = self.context.file(occurrence.file)
+                is_attribute_of_a_class = (
+                    occurrence.role is OccurrenceRole.IMPORT_BINDING
+                    and occurrence.scope.kind is ScopeKind.CLASS
+                )
+                if (
+                    occurrence.role in _ROLES_THAT_ONLY_NAME_A_CLASS
+                    and not is_attribute_of_a_class
+                ):
+                    continue
+                if occurrence.role in (
+                    OccurrenceRole.READ,
+                    OccurrenceRole.ATTRIBUTE_READ,
+                ) and self._keeps_the_class_to_itself(file, occurrence.node, family):
+                    continue
+                yield (
+                    f"{symbol.name} is used other than by calling it (such as a value)",
+                    file.location_of_offsets(
+                        occurrence.start_offset, occurrence.end_offset
+                    ),
+                )
+            why = why_a_class_may_have_unseen_subclasses(self.context, symbol)
+            if why is not None:
+                yield f"{symbol.name} {why}", self.definitions[symbol][0].location
+        for member in self.members(family):
+            yield from self._where_methods_hand_out_the_class(member, family)
+        yield from self._descriptors_that_get_the_class()
+
+    def _where_methods_hand_out_the_class(
+        self, member: ClassDefinition, family: Family
+    ) -> Iterator[tuple[str, Location]]:
+        file = member.file
+        for node in ast.walk(member.node):
+            is_open = False
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                found = method_whose_first_parameter_is(self.context, file, node)
+                is_open = node.id == "__class__" or (
+                    found is not None
+                    and self._receives_a_class(file, found[1])
+                    and not self._keeps_the_class_to_itself(file, node, family)
+                )
+            elif isinstance(node, _FUNCTION_DEFINITIONS):
+                is_open = self._rebinds_the_class_it_receives(file, node)
+            elif isinstance(node, ast.Call) and self._is_builtin(
+                file, node.func, "super"
+            ):
+                is_open = not self._is_super_of_an_object(
+                    file, node
+                ) and not self._keeps_the_class_to_itself(file, node, family)
+            if is_open:
+                yield (
+                    f"a method of {member.node.name} may give the class itself to other code",
+                    file.location_of_node(node),
+                )
+
+    def _rebinds_the_class_it_receives(self, file: SourceFile, method: ast.AST) -> bool:
+        positional = [*method.args.posonlyargs, *method.args.args]
+        if not self._receives_a_class(file, method) or not isinstance(
+            self.context.parents.of(file, method), ast.ClassDef
+        ):
+            return False
+        if not positional:
+            return method.args.vararg is not None
+        [parameter] = self.bindings.module_of_file(file.path).occurrences_of_node(
+            positional[0]
+        )
+        [definition] = [
+            o
+            for o in self.bindings.module_of_file(file.path).occurrences_of_node(method)
+            if o.role is OccurrenceRole.DEFINITION
+        ]
+        return len(self.bindings.occurrences_of(definition.symbol)) != 1 or any(
+            use.role not in (OccurrenceRole.PARAMETER, OccurrenceRole.READ)
+            for use in self.bindings.occurrences_of(parameter.symbol)
+        )
+
+    def _is_super_of_an_object(self, file: SourceFile, call: ast.Call) -> bool:
+        """`super()` in a class method finds plain functions, which `super().show(other)` calls with any object."""
+        if len(call.args) == 2:
+            return self._class_of_object(file, call.args[1]) is not None
+        method = self._function_around(file, call)
+        return (
+            not call.args
+            and isinstance(method, _FUNCTION_DEFINITIONS)
+            and isinstance(self.context.parents.of(file, method), ast.ClassDef)
+            and self._receives_an_object(file, method)
+        )
+
+    def _descriptors_that_get_the_class(self) -> Iterator[tuple[str, Location]]:
+        for definitions in self.definitions.values():
+            for definition in definitions:
+                scope = self.bindings.module_of_file(definition.file.path).scope_of(
+                    definition.node
+                )
+                hooks = scope.bound_names & _HOOKS_THAT_GET_THE_CLASS_THEY_ARE_IN
+                if hooks:
+                    yield (
+                        f"{definition.node.name}.{min(hooks)} gets each class that holds such an object",
+                        definition.location,
+                    )
+
+    def _keeps_the_class_to_itself(
+        self, file: SourceFile, node: ast.expr, family: Family
+    ) -> bool:
+        """Whether this use of a class of the family, as `C`, `cls`, or `super()`, gives nobody the class or a function
+        of it that can be called with an object of another type.
+        """
+        parent = self.context.parents.of(file, node)
+        if isinstance(parent, ast.Attribute):
+            return self._keeps_functions_to_objects(file, parent, family)
+        if isinstance(parent, ast.ClassDef):
+            return node in parent.bases
+        if isinstance(parent, ast.Compare):
+            return all(isinstance(o, (ast.Is, ast.IsNot)) for o in parent.ops)
+        if isinstance(parent, ast.Tuple):
+            node, parent = parent, self.context.parents.of(file, parent)
+            return isinstance(parent, ast.Call) and self._is_type_tested(
+                file, parent, node
+            )
+        if not isinstance(parent, ast.Call):
+            return False
+        return (
+            parent.func is node
+            or self._is_type_tested(file, parent, node)
+            or self._is_builtin(file, parent.func, "super")
+            or self._is_the_class_of_a_new_object(parent, node)
+        )
+
+    def _is_type_tested(self, file: SourceFile, call: ast.Call, node: ast.AST) -> bool:
+        return (
+            self._is_builtin(file, call.func, "isinstance", "issubclass")
+            and len(call.args) == 2
+            and call.args[1] is node
+        )
+
+    def _is_the_class_of_a_new_object(self, call: ast.Call, node: ast.AST) -> bool:
+        """`super().__new__(cls)`"""
+        return (
+            isinstance(call.func, ast.Attribute)
+            and call.func.attr == "__new__"
+            and bool(call.args)
+            and call.args[0] is node
+        )
+
+    def _keeps_functions_to_objects(
+        self, file: SourceFile, attribute: ast.Attribute, family: Family
+    ) -> bool:
+        [occurrence] = self.bindings.module_of_file(file.path).occurrences_of_node(
+            attribute
+        )
+        name = occurrence.symbol.name
+        if not isinstance(attribute.ctx, ast.Load):
+            return not is_dunder_name(name)
+        found = [
+            (member, o)
+            for member in self.members(family)
+            for o in self.bindings_in_class(member, name)
+        ]
+        if not found:
+            return (
+                not is_dunder_name(name)
+                or name in _ATTRIBUTES_THAT_ONLY_DESCRIBE_A_CLASS
+                or name == "__new__"
+            )
+        return all(
+            self._is_called_with_an_object_of_the_family(
+                file, attribute, member, o, family
+            )
+            for member, o in found
+        )
+
+    def _is_called_with_an_object_of_the_family(
+        self,
+        file: SourceFile,
+        attribute: ast.Attribute,
+        member: ClassDefinition,
+        binding: Occurrence,
+        family: Family,
+    ) -> bool:
+        """Also for what needs no object: a static method, a class method, or a variable of the class."""
+        method = binding.node
+        if not isinstance(method, _FUNCTION_DEFINITIONS):
+            return binding.role in (OccurrenceRole.WRITE, OccurrenceRole.READ)
+        call = self.context.parents.of(file, attribute)
+        first_argument = None
+        if isinstance(call, ast.Call) and call.func is attribute and call.args:
+            first_argument = call.args[0]
+        if method.name == "__new__":
+            return (
+                first_argument is not None
+                and (
+                    self._class_received_as_first_parameter(file, first_argument)
+                    or self._class_named_by(file, first_argument)
+                )
+                in family
+            )
+        if self._is_only_decorated_with(
+            member.file, method, "staticmethod", "classmethod"
+        ):
+            return True
+        return (
+            not method.decorator_list
+            and first_argument is not None
+            and self._class_of_object(file, first_argument) in family
+        )
+
+
+def class_families(context: AnalyzedWorkspace) -> ClassFamilies:
+    key = "class-families"
+    if key not in context.cache:
+        context.cache[key] = ClassFamilies(context)
+    return context.cache[key]
