@@ -1,0 +1,1 @@
+{"refactoring":"extract-constant","location":{"file":"main.py","start":{"line":8,"column":16},"end":{"line":8,"column":66}},"options":{"newName":"POINT_NAMES"}}

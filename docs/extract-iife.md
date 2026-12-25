@@ -97,7 +97,7 @@ After the edit the tool checks just that: with the lambda written at each call, 
 - Module globals and builtins are not passed, because Python looks them up by name; a local that shadows one is a local, so it is passed.
 - For statements, a variable the selection assigns is returned and assigned back when the rest of the function can read it: anything read after the selection, in a loop that contains the selection, or by a function defined in the function.
   That includes a variable that only the selection reads, when a loop around it repeats it and it may read what an earlier iteration assigned, as in `total += x; last = total`.
-  A variable that is only assigned, or always assigned before it is read, stays inside, unless its object may [do something when it is freed](#objects-that-clean-up-when-they-are-freed).
+  A variable that nothing outside the selection reads is returned too, unless it only ever holds [plain values](#objects-that-clean-up-when-they-are-freed), such as strings and numbers that are written in the code.
 - A variable that the selection assigns only on some paths is also passed in, so that it keeps its old value on the others.
 - Statements at the top level of a module return and re-assign every variable they bind, even one that nothing else reads, because module variables are attributes of the module that other code can see (`getattr`, `vars`, star imports, code outside the workspace).
   They are supported when no function or other module uses such a variable, and no file uses `__main__`, unless the statements only copy constants and names into plain names, which cannot run other code.
@@ -126,7 +126,15 @@ After the edit it checks the result in four ways:
 CPython frees an object when its last reference goes away, and the variables of the generated function go away when it returns.
 Some objects then do something: `__del__` runs, an unclosed file is flushed and closed, or a suspended generator runs its `finally`.
 In the original, a variable of the function keeps its value until it is assigned again or the function ends.
-So every variable of the function that the statements assign, in any way, is returned and assigned by the caller, whether or not anything reads it later.
+In `directory = TemporaryDirectory()` and `path = directory.name`, the files behind `path` are gone once nothing holds `directory`, which nothing reads.
+So a variable of the function that the statements assign, in any way, is returned and assigned by the caller, whether or not anything reads it later.
+
+Only a variable that never holds more than a plain value stays inside when nothing reads it later: nothing happens when such a value is freed.
+A plain value is a number, string, bytes, `True`, `False`, `None`, `...`, or a tuple of these, and every assignment of the variable in the function must give one: a literal, an operator, a conditional expression or a comparison on plain values, `not`, a single `is` or `in`, an f-string with more than one part, or another such variable.
+A parameter, an attribute, and the result of a call or of an operator on them can be an object of any class, also where a type hint says `int`, so `lead = first - second` is returned.
+Extract the statements after such an assignment instead, and the variable becomes a parameter.
+Where code of the workspace reads the variables of a frame, as with `f_locals`, every variable is returned.
+
 Where it cannot be returned, because it may not be assigned at the end, it is a `def` or `class` that nothing reads later, an exception could lose it, or it is assigned by `:=` in a selected expression, it is not returned.
 
 What the tool does not preserve is when an object is freed, which the Python language reference does not promise ([garbage collection timing](limitations.md#what-a-program-can-observe-about-itself)):

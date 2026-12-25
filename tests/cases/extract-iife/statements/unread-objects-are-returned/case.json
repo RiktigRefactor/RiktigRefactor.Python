@@ -1,0 +1,6 @@
+{
+  "spec": [
+    "Python §3.1 Objects, values and types"
+  ],
+  "notes": "A list or an object may hold something that does more when it is freed; only strings, numbers and the like are left out."
+}

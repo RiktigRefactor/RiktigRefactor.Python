@@ -1,5 +1,5 @@
 def kind(text):
-    if (len(text)) > 3:
+    if len(text) > 3:
         return "long"
     return "short"
 

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "extracted"
+  },
+  "spec": [
+    "Python \u00a73.1 Objects, values and types"
+  ],
+  "notes": "is_long is returned: a comparison can give an object of any class."
+}

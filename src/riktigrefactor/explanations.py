@@ -343,7 +343,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Keep the variable.",),
     ),
     "use-not-inlinable": Explanation(
-        "Inline Variable: a use might run before the assignment, is inside an f-string or template string, or would be part of an expression that Python may compute once when it compiles, such as `(1000, 2)`.",
+        "Inline Variable: a use might run before the assignment, is inside an f-string or template string, is a statement of its own, is what a `with` statement enters where the value is a tuple, or would be part of an expression that Python may compute once when it compiles, such as `(1000, 2)`.",
         ("Keep the variable, or move the use so that it comes after the assignment.",),
     ),
     "not-returned-after-if": Explanation(
@@ -644,7 +644,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "local-may-be-unassigned": Explanation(
-        "Inline Function: a local of the body might be used before it is assigned, so the inlined code could see a value from earlier.",
+        "Inline Function: a local of the body might be used before it is assigned, or is deleted, so the inlined code could see a value from earlier.",
         (
             "Assign the local at the start of the function, as a separate change that you check.",
         ),
