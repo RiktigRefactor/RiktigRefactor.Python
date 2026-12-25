@@ -24,9 +24,7 @@ def test_the_parameters_to_group(tmp_path, form):
     (tmp_path / "main.py").write_bytes(PROGRAM.encode())
     command = ["extract-object-from-arguments", "--experimental", "--workspace"]
     location = [str(tmp_path), "--file", "main.py", "--at", "1:5"]
-    code = cli.main(
-        [*command, *location, *form, "--type-name", "QuoteLine", "--apply"]
-    )
+    code = cli.main([*command, *location, *form, "--type-name", "QuoteLine", "--apply"])
     assert code == cli.EXIT_SUCCESS
     changed = (tmp_path / "main.py").read_text(encoding="utf-8")
     assert 'quote("A1", QuoteLine(2, 3))' in changed
