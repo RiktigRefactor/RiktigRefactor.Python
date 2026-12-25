@@ -1,10 +1,8 @@
 def f(a):
     if a:
-        pass
         x = t"{a +
     a}"
     else:
-        pass
         x = t"{a +
     a}"
     return x

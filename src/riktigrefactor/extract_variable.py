@@ -43,6 +43,7 @@ from riktigrefactor.refactoring_descriptor import (
     additional_occurrences_from_command_line,
     required_name,
 )
+from riktigrefactor.selected_expression import SelectedExpression, selected_expression
 from riktigrefactor.selection_pattern import (
     check_location_pattern,
     check_selection_pattern,
@@ -60,7 +61,6 @@ from riktigrefactor.semantics import (
 from riktigrefactor.source_statements import (
     is_fully_parenthesized,
     newline_of,
-    parent_map,
 )
 from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import verify_edits
@@ -111,16 +111,6 @@ def _refuse(
     return RefusalError(code, message, location)
 
 
-@dataclass
-class _Selection:
-    file: SourceFile
-    parents: dict[int, ast.AST]
-    start: int
-    """Start offset of the expression; parentheses that the selection includes around it are not part of it."""
-    end: int
-    expression: ast.expr
-
-
 @experimental_refactoring
 def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> Result:
     request = with_further_locations_found(request, workspace)
@@ -128,7 +118,7 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
     for location in request.additional_occurrences:
         check_location_pattern(location, workspace)
     check_new_local_name(request.new_name)
-    selection = _locate_expression(request, workspace)
+    selection = selected_expression(request.file, request.start, request.end, workspace)
     file, parents, expression = selection.file, selection.parents, selection.expression
     _check_expression_can_stand_alone(file, expression)
     _check_truth_is_tested_as_often(file, parents, expression, expression)
@@ -217,53 +207,6 @@ def extract_variable(request: ExtractVariableRequest, workspace: Workspace) -> R
 # --------------------------------------------------------------------------------------------------------------------
 # The selected expression
 # --------------------------------------------------------------------------------------------------------------------
-
-
-def _locate_expression(
-    request: ExtractVariableRequest, workspace: Workspace
-) -> _Selection:
-    file = workspace.file(request.file)
-    text = file.text
-    start = file.offset_of_position(request.start)
-    end = file.offset_of_position(request.end)
-    if start > end:
-        raise RefusalError(
-            RefusalCodes.INVALID_SELECTION, "The selection ends before it starts."
-        )
-    while start < end and text[start].isspace():
-        start += 1
-    while end > start and text[end - 1].isspace():
-        end -= 1
-    if start == end:
-        raise RefusalError(RefusalCodes.INVALID_SELECTION, "The selection is empty.")
-    expression_by_span: dict[tuple[int, int], ast.expr] = {}
-    for node in ast.walk(file.tree):
-        if isinstance(node, ast.expr):
-            expression_by_span.setdefault(
-                (file.start_offset(node), file.end_offset(node)), node
-            )
-    inner_start, inner_end = start, end
-    while inner_start < inner_end:
-        expression = expression_by_span.get((inner_start, inner_end))
-        if expression is not None:
-            if not (inner_start == start or is_fully_parenthesized(text[start:end])):
-                break
-            return _Selection(
-                file, parent_map(file.tree), inner_start, inner_end, expression
-            )
-        if not (text[inner_start] == "(" and text[inner_end - 1] == ")"):
-            break
-        inner_start += 1
-        inner_end -= 1
-        while inner_start < inner_end and text[inner_start].isspace():
-            inner_start += 1
-        while inner_end > inner_start and text[inner_end - 1].isspace():
-            inner_end -= 1
-    raise RefusalError(
-        RefusalCodes.INVALID_SELECTION,
-        "The selection must be exactly one expression.",
-        file.location_of_offsets(start, end),
-    )
 
 
 def _check_expression_can_stand_alone(file: SourceFile, expression: ast.expr) -> None:
@@ -531,10 +474,10 @@ def _check_statement_starts_its_line(file: SourceFile, statement: ast.stmt) -> N
 
 def _additional_occurrences(
     workspace: Workspace,
-    selection: _Selection,
+    selection: SelectedExpression,
     statement: ast.stmt,
     locations: tuple[Location, ...],
-) -> list[_Selection]:
+) -> list[SelectedExpression]:
     file = selection.file
     block = _block_containing(selection.parents, statement)
     statement_start_offset = file.start_offset(statement)
@@ -548,10 +491,9 @@ def _additional_occurrences(
                 "An additional occurrence is in another file.",
                 location,
             )
-        request = ExtractVariableRequest(
-            location.file, location.start, location.end, ""
+        occurrence = selected_expression(
+            location.file, location.start, location.end, workspace
         )
-        occurrence = _locate_expression(request, workspace)
         node = occurrence.expression
         if syntax_trees.dump(node) != syntax_trees.dump(selection.expression):
             raise _refuse(
@@ -598,7 +540,7 @@ def _block_containing(
 
 
 def _check_a_local_can_stand_there(
-    occurrence: _Selection, selection_function: ast.AST
+    occurrence: SelectedExpression, selection_function: ast.AST
 ) -> None:
     def not_supported(why: str) -> RefusalError:
         return _refuse(
@@ -642,7 +584,7 @@ def _one_value_can_serve_every_occurrence(
 
 
 def _check_fewer_evaluations_are_allowed(
-    stability: _Stability, selection: _Selection, is_allowed: bool
+    stability: _Stability, selection: SelectedExpression, is_allowed: bool
 ) -> None:
     """Even when allowed, a local that the function assigns again would leave a later occurrence with an old value."""
     reads_a_reassigned_local = any(
@@ -911,9 +853,9 @@ class _Layout:
 
 def _edits(
     workspace: Workspace,
-    selection: _Selection,
+    selection: SelectedExpression,
     statement: ast.stmt,
-    additional: list[_Selection],
+    additional: list[SelectedExpression],
     new_name: str,
 ):
     file = selection.file
@@ -958,8 +900,8 @@ def _edits(
 def _check_new_bindings(
     before: WorkspaceBindings,
     after: WorkspaceBindings,
-    selection: _Selection,
-    additional: list[_Selection],
+    selection: SelectedExpression,
+    additional: list[SelectedExpression],
     layout: _Layout,
     new_symbol: Symbol,
 ) -> None:

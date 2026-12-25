@@ -1,0 +1,5 @@
+{"refactoring":"simplify-constant-condition","location":{"file":"gilded_rose.py","start":{"line":20,"column":21},"end":{"line":20,"column":21}},"options":{}}
+{"refactoring":"simplify-constant-condition","location":{"file":"gilded_rose.py","start":{"line":34,"column":21},"end":{"line":34,"column":21}},"options":{}}
+{"refactoring":"simplify-constant-condition","location":{"file":"gilded_rose.py","start":{"line":37,"column":25},"end":{"line":37,"column":25}},"options":{}}
+{"refactoring":"simplify-constant-condition","location":{"file":"gilded_rose.py","start":{"line":44,"column":21},"end":{"line":44,"column":21}},"options":{}}
+{"refactoring":"simplify-constant-condition","location":{"file":"gilded_rose.py","start":{"line":61,"column":25},"end":{"line":61,"column":25}},"options":{}}

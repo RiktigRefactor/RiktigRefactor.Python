@@ -68,6 +68,10 @@ class IndependentExpressions:
             file, second, first
         )
 
+    def is_stable_name(self, file: SourceFile, name: ast.Name) -> bool:
+        """Whether reading the name cannot fail, and gives the value that the code around it last assigned."""
+        return self._variables_of_stable_name(file, name) is not None
+
     def are_independent_annotations(
         self, file: SourceFile, first: ast.expr, second: ast.expr
     ) -> bool:

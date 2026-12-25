@@ -1,0 +1,12 @@
+{
+  "options": {
+    "condition": "(x := 2) == 2"
+  },
+  "minimumPythonVersion": "3.8",
+  "refuse": "condition-not-supported",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.12 Assignment expressions"
+  ]
+}

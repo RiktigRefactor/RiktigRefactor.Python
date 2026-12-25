@@ -1,0 +1,1 @@
+{"refactoring":"introduce-empty-conditional","location":{"file":"gilded_rose.py","start":{"line":19,"column":17},"end":{"line":19,"column":17}},"options":{"condition":"name == \"Backstage passes to a TAFKAL80ETC concert\"","allowCustomEquality":true}}

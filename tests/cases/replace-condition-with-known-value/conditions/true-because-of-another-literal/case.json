@@ -1,0 +1,7 @@
+{
+  "notes": "The value of the comparison is used, and it is a bool.",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.1 Value comparisons"
+  ]
+}
