@@ -9,5 +9,6 @@
   "spec": [
     "Python feature: inspect.signature"
   ],
-  "notes": "The parameters that inspect.signature shows are a documented limitation."
+  "notes": "The parameters that inspect.signature shows are a documented limitation.",
+  "minimumPythonVersion": "3.7"
 }

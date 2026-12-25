@@ -1,5 +1,6 @@
 """The warning `comment-lost`: a refactoring drops a comment that it cannot keep, and says so, instead of refusing."""
 
+import sys
 import textwrap
 
 import pytest
@@ -24,6 +25,12 @@ def refactor(name, program, at, end=None, more_files=(), **options):
     return {**files, **workspace.apply_edits(result.edits)}, lost
 
 
+refused_before_python_3_7 = pytest.mark.skipif(
+    sys.version_info < (3, 7), reason="earlier versions may test an operand twice"
+)
+
+
+@refused_before_python_3_7
 @pytest.mark.parametrize(
     ("condition", "joined"),
     [
@@ -40,6 +47,7 @@ def test_comments_in_the_conditions_of_nested_ifs_stay(condition, joined):
     assert lost == []
 
 
+@refused_before_python_3_7
 def test_a_comment_after_the_outer_header_is_lost():
     program = "def f(a, b):\n    if a:  # why\n        if b:  # and why\n            return 1\n"
     files, lost = refactor("join-nested-ifs", program, (2, 5))
@@ -49,6 +57,7 @@ def test_a_comment_after_the_outer_header_is_lost():
     assert lost == [2]
 
 
+@refused_before_python_3_7
 def test_a_comment_inside_an_operand_of_and_stays():
     program = """\
         def f(a, b, c):

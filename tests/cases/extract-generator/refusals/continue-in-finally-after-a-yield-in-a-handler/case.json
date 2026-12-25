@@ -4,5 +4,6 @@
     "Python §6.2.9.1 Generator-iterator methods",
     "Python §8.4.4 finally clause"
   ],
-  "naiveShouldFail": true
+  "naiveShouldFail": true,
+  "minimumPythonVersion": "3.8"
 }
