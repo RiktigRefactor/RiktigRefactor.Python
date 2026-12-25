@@ -122,11 +122,11 @@ The other conditions above still apply, so `.name` on anything but `self`, and `
 
 `self.name` in another class keeps its name, whether it is the old or the new one, when the two classes are proven never to meet, with the same checks as for a [method](#methods):
 
-- neither class is related to the other through base classes, and both are plain classes at the top level of a module, without decorators, class keywords, or attribute hooks;
+- neither class is related to the other through base classes, and both are plain classes at the top level of a module, without decorators, class keywords, attribute hooks, or a `global` statement in the body;
 - nothing hands out either class or one of its functions, as `Match.total(game)`, `globals()["Match"]`, a list of classes, or `describers.append(describe)` in the class body do: the function could then run on an object of the other class;
 - no code of the workspace uses reflection that could find them, such as `gc.get_objects()`.
 
-Code that may use the attribute by its spelling is refused with `dynamic-access-possible`, unless the matching [option](#dynamic-access-options) is given: a string equal to the old or new name (or a format field that reads it), `__dict__`, `__class__`, `eval`, `exec`, `compile`, `vars`, and `getattr` and its relatives with a name that is not a literal.
+Code that may use the attribute by its spelling is refused with `dynamic-access-possible`, unless the matching [option](#dynamic-access-options) is given: a string equal to the old or new name (or a format field that reads it), `__dict__`, `__getstate__`, `__reduce__`, `__reduce_ex__`, and `__dir__`, also in a string, `__class__`, `eval`, `exec`, `compile`, `vars`, and `getattr` and its relatives with a name that is not a literal.
 
 ## Methods
 

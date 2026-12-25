@@ -11,6 +11,7 @@ base keep their own `self.name`.
 from __future__ import annotations
 
 import ast
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -36,7 +37,7 @@ from riktigrefactor.protocol import (
     RefactoringWarning,
     RefusalError,
 )
-from riktigrefactor.reflection import find_reflection
+from riktigrefactor.reflection import docstrings_in, find_reflection
 from riktigrefactor.rename_codes import (
     DYNAMIC_ACCESS_WARNING,
     OPEN_CLASS_WARNING,
@@ -45,6 +46,7 @@ from riktigrefactor.rename_codes import (
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
 
+_NAME = re.compile(r"\w+")
 _ATTRIBUTE_HOOKS = {
     "__slots__",
     "__getattr__",
@@ -53,8 +55,16 @@ _ATTRIBUTE_HOOKS = {
     "__delattr__",
     "__init_subclass__",
 }
-_ATTRIBUTES_REACHING_ATTRIBUTE_NAMES = {
+_ATTRIBUTES_GIVING_THE_STATE_OF_AN_OBJECT = {
     "__dict__",
+    "__dir__",
+    "__getstate__",
+    "__reduce__",
+    "__reduce_ex__",
+}
+"""With the names of its attributes."""
+_ATTRIBUTES_REACHING_ATTRIBUTE_NAMES = {
+    *_ATTRIBUTES_GIVING_THE_STATE_OF_AN_OBJECT,
     "__class__",
     "__getattribute__",
     "__setattr__",
@@ -360,6 +370,7 @@ def find_dynamic_attribute_access(
         yield DynamicAccess.MATCHING_STRINGS, found.description, found.location
     for file in context.workspace.files.values():
         module = context.bindings.module_of_file(file.path)
+        docstrings = docstrings_in(file.tree)
         names_given_to_getattr_and_relatives = {
             id(call.args[1])
             for call in ast.walk(file.tree)
@@ -380,12 +391,26 @@ def find_dynamic_attribute_access(
                         f"the string {node.value!r}",
                         file.location_of_node(node),
                     )
+                elif (
+                    id(node) not in docstrings
+                    and not _ATTRIBUTES_GIVING_THE_STATE_OF_AN_OBJECT.isdisjoint(
+                        _NAME.findall(node.value)
+                    )
+                ):
+                    yield (
+                        DynamicAccess.NAMESPACE_DICT,
+                        f"the string {node.value!r}, which names the state of an object,",
+                        file.location_of_node(node),
+                    )
             elif (
                 isinstance(node, ast.Attribute)
                 and node.attr in _ATTRIBUTES_REACHING_ATTRIBUTE_NAMES
                 and (checks_uses_of_classes or node.attr != "__class__")
             ):
-                if node.attr in ("__dict__", "__class__"):
+                if (
+                    node.attr in _ATTRIBUTES_GIVING_THE_STATE_OF_AN_OBJECT
+                    or node.attr == "__class__"
+                ):
                     access = DynamicAccess.NAMESPACE_DICT
                 else:
                     access = DynamicAccess.GETATTR

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "points"
+  },
+  "refuse": "binding-would-change",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python \u00a77.12 The global statement"
+  ]
+}

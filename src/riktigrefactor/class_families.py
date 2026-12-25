@@ -215,6 +215,8 @@ class ClassFamilies:
         hooks = scope.bound_names & _HOOKS_THAT_CHANGE_WHAT_A_CLASS_IS
         if hooks:
             return f"defines {min(hooks)}"
+        if scope.explicitly_global:
+            return "has a `global` statement, which can make a def in its body a function of the module"
         if len(
             self.bindings.binding_occurrences_of(member.symbol)
         ) != 1 or global_may_be_rebound(self.context, member.symbol):

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "points"
+  },
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python \u00a73.3.1 Basic customization"
+  ],
+  "naiveShouldFail": true
+}
