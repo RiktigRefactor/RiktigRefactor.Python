@@ -97,6 +97,8 @@ def test_a_good_workspace_in_a_git_repository(tmp_path, project):
       consolidate-duplicate-conditional-fragments [experimental]
       move-statement-into-branches [experimental]
       chain-exclusive-ifs [experimental]
+      introduce-empty-conditional [experimental]
+      replace-condition-with-known-value [experimental]
       replace-duplicate-function [experimental]
       move-to-module [experimental]
       extract-object-from-arguments [experimental]

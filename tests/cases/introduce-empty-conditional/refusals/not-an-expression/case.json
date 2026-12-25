@@ -1,0 +1,9 @@
+{
+  "options": {
+    "condition": "x is None: pass #"
+  },
+  "refuse": "invalid-condition",
+  "spec": [
+    "Python §8.1 The if statement"
+  ]
+}

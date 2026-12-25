@@ -10,12 +10,12 @@ def test_the_app_can_start_and_prints_help():
     exit code 0
 
     usage: riktig-py [-h]
-                     {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,reorder-parameters,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,explain-refusal,mcp,skill,install,report-issue,doctor} ...
+                     {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,reorder-parameters,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,introduce-empty-conditional,replace-condition-with-known-value,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,explain-refusal,mcp,skill,install,report-issue,doctor} ...
 
     Seriously safe refactorings for Python.
 
     positional arguments:
-      {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,reorder-parameters,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,explain-refusal,mcp,skill,install,report-issue,doctor}
+      {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,reorder-parameters,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,introduce-empty-conditional,replace-condition-with-known-value,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,explain-refusal,mcp,skill,install,report-issue,doctor}
         rename              rename a symbol and its references
         move-to-module-level
                             move a nested function that captures nothing to module
@@ -62,6 +62,12 @@ def test_the_app_can_start_and_prints_help():
         chain-exclusive-ifs
                             join an if statement with the next one into an if/elif
                             chain when at most one can be true [experimental]
+        introduce-empty-conditional
+                            put `if CONDITION: pass` / `else: pass` before a
+                            statement [experimental]
+        replace-condition-with-known-value
+                            write True or False for a condition that an if
+                            statement around it already decided [experimental]
         replace-duplicate-function
                             call an identical function instead of the one at the
                             cursor, and delete it [experimental]

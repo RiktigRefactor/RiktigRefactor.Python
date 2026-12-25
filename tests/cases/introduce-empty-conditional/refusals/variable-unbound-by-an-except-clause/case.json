@@ -1,0 +1,11 @@
+{
+  "options": {
+    "condition": "error is None"
+  },
+  "refuse": "variable-may-be-unbound",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §8.4 The try statement"
+  ]
+}

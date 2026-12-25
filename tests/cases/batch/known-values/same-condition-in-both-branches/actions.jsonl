@@ -1,0 +1,3 @@
+{"refactoring": "replace-condition-with-known-value", "location": {"file": "main.py", "selectionPattern": "a = (x is None)\\n    else"}}
+{"refactoring": "replace-condition-with-known-value", "location": {"file": "main.py", "selectionPattern": "else:\\n        a = (x is None)"}}
+{"refactoring": "rename", "location": {"file": "main.py", "selectionPattern": "def f\\((x)\\)"}, "options": {"newName": "value"}}

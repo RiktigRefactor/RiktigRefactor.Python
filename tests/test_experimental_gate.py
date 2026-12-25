@@ -55,7 +55,7 @@ def test_the_library_refuses_an_experimental_refactoring_without_the_option(
     refactoring,
 ):
     start = Position(9, 9)  # not in the file, which only an accepted request finds out
-    names = ("newName", "receiver", "target", "typeName", "keepName")
+    names = ("newName", "receiver", "target", "typeName", "keepName", "condition")
     options = {**dict.fromkeys(names, "x"), "parameters": ["a"]}
     workspace = Workspace.from_texts("/project", {"app.py": PROGRAM})
 

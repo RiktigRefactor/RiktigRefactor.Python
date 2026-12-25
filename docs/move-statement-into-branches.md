@@ -61,6 +61,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 ## Layout
 
 Each copy is indented like its branch, except lines inside a multi-line string, and goes right after the branch's last statement, before comment lines that follow it.
+The copy replaces a `pass` that is all of the branch, unless the `pass` has a comment.
 A comment on the statement's own lines is copied; comment lines between the `if` and the statement stay where they are.
 
 ## Command

@@ -27,10 +27,13 @@ from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     Occurrence,
     OccurrenceRole,
-    ScopeKind,
     Symbol,
-    SymbolKind,
     analyze_workspace,
+)
+from riktigrefactor.tested_locals import (
+    binding_of_another_value,
+    literal_value,
+    local_tested_by,
 )
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -51,10 +54,6 @@ class ChainExclusiveIfsCodes:
 
 
 CUSTOM_EQUALITY_WARNING = "custom-equality-assumed"
-
-_LITERAL_TYPES = (int, bool, str, type(None))
-"""Types whose `==` with each other has no effect, cannot raise, and is an equivalence relation."""
-
 
 _BINDING_ROLES_ALLOWED_OUTSIDE_THE_FIRST_STATEMENT = (
     OccurrenceRole.WRITE,
@@ -178,19 +177,6 @@ def _tests_of_chain(file: SourceFile, statement: ast.If) -> list[ast.expr]:
         )
 
 
-def _literal_value(node: ast.expr) -> tuple[bool, object]:
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-        operand = node.operand
-        if isinstance(operand, ast.Constant) and type(operand.value) is int:
-            if isinstance(node.op, ast.USub):
-                return True, -operand.value
-            return True, operand.value
-        return False, None
-    if isinstance(node, ast.Constant) and type(node.value) in _LITERAL_TYPES:
-        return True, node.value
-    return False, None
-
-
 def _condition(file: SourceFile, test: ast.expr) -> _Condition:
     if (
         isinstance(test, ast.Compare)
@@ -199,7 +185,7 @@ def _condition(file: SourceFile, test: ast.expr) -> _Condition:
     ):
         left, right = test.left, test.comparators[0]
         for name, literal in ((left, right), (right, left)):
-            is_literal, value = _literal_value(literal)
+            is_literal, value = literal_value(literal)
             if isinstance(name, ast.Name) and is_literal:
                 return _Condition(test, name, literal, value)
     raise RefusalError(
@@ -215,32 +201,10 @@ def _the_one_local_variable(
     context: AnalyzedWorkspace, file: SourceFile, conditions: list[_Condition]
 ) -> Symbol:
     """The function's local or parameter that every condition reads, in its own function."""
-    module = context.bindings.module_of_file(file.path)
     symbol = None
     for condition in conditions:
-        occurrences = module.occurrences_of_node(condition.name)
         location = file.location_of_node(condition.name)
-        if len(occurrences) != 1 or occurrences[0].alternatives:
-            raise RefusalError(
-                ChainExclusiveIfsCodes.VARIABLE_NOT_LOCAL,
-                "The name might be looked up in a class body.",
-                location,
-            )
-        occurrence = occurrences[0]
-        candidate = occurrence.symbol
-        is_local = (
-            candidate.kind is SymbolKind.BINDING
-            and candidate.scope
-            and candidate.scope[-1].kind is ScopeKind.FUNCTION
-            and occurrence.scope.path == candidate.scope
-        )
-        if not is_local:
-            raise RefusalError(
-                ChainExclusiveIfsCodes.VARIABLE_NOT_LOCAL,
-                "The name is not a local variable or parameter of the function that contains the if statements; "
-                "a call in a body could change a global, a class attribute, or a variable of an enclosing function.",
-                location,
-            )
+        candidate = local_tested_by(context, file, condition.name, location)
         if symbol is None:
             symbol = candidate
         elif candidate != symbol:
@@ -331,44 +295,32 @@ def _check_equality_is_builtin(
     first_condition: _Condition,
     request: ChainExclusiveIfsRequest,
 ) -> list[RefactoringWarning]:
-    """The variable's value is always a literal of `_LITERAL_TYPES` when every binding of it is `name = literal`."""
-    for occurrence in occurrences:
-        if occurrence.role is OccurrenceRole.READ:
-            continue
-        occurrence_file = context.file(occurrence.file)
-        parent = context.parents.of(occurrence_file, occurrence.node)
-        is_literal_assignment = (
-            occurrence.role is OccurrenceRole.WRITE
-            and isinstance(parent, ast.Assign)
-            and parent.targets == [occurrence.node]
-            and _literal_value(parent.value)[0]
+    """The variable's value is always a literal of a plain type when every binding of it is `name = literal`."""
+    location = binding_of_another_value(
+        context, occurrences, lambda value: literal_value(value)[0]
+    )
+    if location is None:
+        return []
+    message = (
+        "The variable is bound other than by `name = literal` (an int, bool, str, or None), so it might hold an "
+        "object whose __eq__ has effects, raises, or is true for two of the literals."
+    )
+    if not request.allow_custom_equality:
+        raise RefusalError(
+            ChainExclusiveIfsCodes.EQUALITY_NOT_PROVEN,
+            message,
+            location,
+            "To chain anyway, which changes behavior if the variable holds such an object, set the option "
+            f"{ALLOW_CUSTOM_EQUALITY_OPTION}.",
         )
-        if is_literal_assignment:
-            continue
-        location = occurrence_file.location_of_offsets(
-            occurrence.start_offset, occurrence.end_offset
+    return [
+        RefactoringWarning(
+            CUSTOM_EQUALITY_WARNING,
+            f"{symbol.name} is assumed to have the builtin equality of the literals; if it holds an object whose "
+            "__eq__ has effects, raises, or is true for two of the literals, the chain behaves differently.",
+            file.location_of_node(first_condition.name),
         )
-        message = (
-            "The variable is bound other than by `name = literal` (an int, bool, str, or None), so it might hold an "
-            "object whose __eq__ has effects, raises, or is true for two of the literals."
-        )
-        if not request.allow_custom_equality:
-            raise RefusalError(
-                ChainExclusiveIfsCodes.EQUALITY_NOT_PROVEN,
-                message,
-                location,
-                "To chain anyway, which changes behavior if the variable holds such an object, set the option "
-                f"{ALLOW_CUSTOM_EQUALITY_OPTION}.",
-            )
-        return [
-            RefactoringWarning(
-                CUSTOM_EQUALITY_WARNING,
-                f"{symbol.name} is assumed to have the builtin equality of the literals; if it holds an object whose "
-                "__eq__ has effects, raises, or is true for two of the literals, the chain behaves differently.",
-                file.location_of_node(first_condition.name),
-            )
-        ]
-    return []
+    ]
 
 
 def _verify_chain(new_file: SourceFile, first_start: int, clause_count: int) -> None:
