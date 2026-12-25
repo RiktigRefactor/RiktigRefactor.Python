@@ -14,7 +14,7 @@ import keyword
 import re
 import unicodedata
 
-from riktigrefactor import syntax_trees
+from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.dynamic_access import (
     find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
@@ -38,7 +38,7 @@ from riktigrefactor.names_set_from_outside import (
     why_global_may_be_set_from_outside,
     why_unspelled_global_may_be_set,
 )
-from riktigrefactor.parentheses import as_whole_value, line_breaks_need_parentheses
+from riktigrefactor.parentheses import has_line_break, is_the_same_without_parentheses
 from riktigrefactor.protocol import (
     DynamicAccess,
     ExtractMethodRequest,
@@ -69,6 +69,7 @@ from riktigrefactor.semantics import (
 from riktigrefactor.soft_keywords import SOFT_KEYWORDS
 from riktigrefactor.source_statements import (
     continues_the_line_before,
+    is_fully_parenthesized,
     lines_with_endings,
     newline_of,
     start_including_comments_above,
@@ -507,9 +508,12 @@ class _MethodExtraction(Extraction):
             unit = "\t" if "\t" in indentation else _INDENT_UNIT
             expression = self.selection.expression
             body = reindented_expression(self.file, expression, unit)
-            if line_breaks_need_parentheses(body):
+            if not is_the_same_without_parentheses(body, expression):
                 body = reindented_expression(self.file, expression, unit * 2)
-            body = as_whole_value(body)
+            if (
+                has_line_break(body) or isinstance(expression, newer_syntax.NamedExpr)
+            ) and not is_fully_parenthesized(body):
+                body = f"({body})"
             parent = self.parents.get(id(expression))
             is_sole_generator_argument = (
                 isinstance(expression, ast.GeneratorExp)

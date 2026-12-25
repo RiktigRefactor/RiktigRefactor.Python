@@ -21,7 +21,7 @@ from riktigrefactor.names_set_from_outside import (
     why_new_global_is_used_elsewhere,
     why_unspelled_global_may_be_set,
 )
-from riktigrefactor.parentheses import as_whole_value
+from riktigrefactor.parentheses import has_line_break
 from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
     ExtractConstantRequest,
@@ -53,6 +53,7 @@ from riktigrefactor.semantics import (
     analyze_workspace,
 )
 from riktigrefactor.source_statements import (
+    is_fully_parenthesized,
     is_trivia,
     newline_of,
     parent_map,
@@ -392,7 +393,7 @@ def _definition_edit(
 ) -> TextEdit:
     """Defines the constant after the docstring and imports at the top of the module, before any other code runs."""
     newline = newline_of(file.text)
-    definition = f"{name} = {as_whole_value(reindented_expression(file, selected))}"
+    definition = f"{name} = {_value_text(file, selected)}"
     body = file.tree.body
     header_length = 0
     if (
@@ -434,6 +435,18 @@ def _definition_edit(
     return workspace.edit(
         file.path, offset, offset, newline + newline + definition + newline
     )
+
+
+def _value_text(file: SourceFile, selected: ast.expr) -> str:
+    """The literal's text, with its continuation lines dedented as far as the line it starts on."""
+    text = reindented_expression(file, selected)
+    if (
+        has_line_break(text)
+        and not isinstance(selected, _DISPLAY_NODES)
+        and not is_fully_parenthesized(text)
+    ):
+        text = f"({text})"
+    return text
 
 
 def _continues_identifier(character: str) -> bool:

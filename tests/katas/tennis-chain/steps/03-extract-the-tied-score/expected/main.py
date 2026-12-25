@@ -2,11 +2,11 @@ POINT_NAMES = {0: "Love", 1: "Fifteen", 2: "Thirty", 3: "Forty"}
 
 
 def tied_score(self):
-    return {
+    return ({
         0: "Love-All",
         1: "Fifteen-All",
         2: "Thirty-All",
-    }.get(self.player1_points, "Deuce")
+    }.get(self.player1_points, "Deuce"))
 
 class Game:
     def __init__(self, player1_points, player2_points):

@@ -20,7 +20,7 @@ if (count := len(items)) and (count > 2 if strict else count > 1):
     return count
 ```
 
-An operand is put in parentheses when `and` would otherwise take it apart: `or`, a conditional expression, a lambda, `:=`, and `yield`; and when it has a line break outside brackets.
+An operand is put in parentheses when `and` would otherwise take it apart: `or`, a conditional expression, a lambda, `:=`, and `yield`; and when it spans lines.
 An operand that is itself an `and` is not: `if a and b:` around `if c and d:` becomes `if a and b and c and d:`, which evaluates and tests the same operands in the same order.
 The new syntax tree must be the old one with only the outer `if` replaced, its condition being the `and` of the operands of both conditions, or the refactoring refuses.
 

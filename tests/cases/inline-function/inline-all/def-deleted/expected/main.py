@@ -5,7 +5,7 @@ def first(a):
 
 def second(b):
     number = b
-    x = number * 2 + 1
+    x = (number * 2) + 1
     return x
 
 

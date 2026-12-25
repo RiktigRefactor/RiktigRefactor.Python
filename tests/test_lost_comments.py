@@ -90,7 +90,9 @@ def test_deleting_a_function_loses_its_docstring_and_the_comments_above_it():
             return one() + 1
         """
     files, lost = refactor("inline-function", program, (3, 5), inlineAll=True)
-    assert files["app.py"] == ("#!/usr/bin/env python\ndef two():\n    return 1 + 1\n")
+    assert files["app.py"] == (
+        "#!/usr/bin/env python\ndef two():\n    return 1 + 1\n"
+    )
     assert sorted(lost) == [2, 4]
 
 

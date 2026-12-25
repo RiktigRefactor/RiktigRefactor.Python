@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import ast
 
-from riktigrefactor import parentheses, syntax_trees
+from riktigrefactor import newer_syntax, parentheses, syntax_trees
 from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.local_variables import (
     LocalVariableAtCursor,
@@ -29,7 +29,7 @@ from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescripto
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import Occurrence, OccurrenceRole
 from riktigrefactor.verification import verify_edits
-from riktigrefactor.workspace import SourceFile, Workspace
+from riktigrefactor.workspace import Workspace
 
 
 class InlineVariableCodes:
@@ -62,24 +62,25 @@ def inline_variable(request: InlineVariableRequest, workspace: Workspace) -> Res
             return Success(workspace.root_text, inlined)
         _check_value(variable, statement.value, assigned, uses)
     _check_uses_follow_the_assignment(variable, statement, uses)
-    edits = _edits(variable, statement, uses)
+    edits = _edits(variable, statement, uses, replaces_a_whole_value)
     verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     return Success(workspace.root_text, tuple(edits))
 
 
 def _edits(
-    variable: LocalVariableAtCursor, statement: ast.Assign, uses: list[Occurrence]
+    variable: LocalVariableAtCursor,
+    statement: ast.Assign,
+    uses: list[Occurrence],
+    replaces_a_whole_value: bool,
 ) -> list[TextEdit]:
     edits = [
         edit_removing_statement(
             variable, statement, InlineVariableCodes.NOT_ASSIGNED_ONCE
         )
     ]
-    file = variable.file
-    value_text = _value_text(file, statement)
     for use in uses:
-        replacement = parentheses.in_place_of(
-            file, use.node, statement.value, value_text
+        replacement = _value_text_for(
+            variable, statement.value, use, replaces_a_whole_value
         )
         edits.append(
             variable.context.workspace.edit(
@@ -109,7 +110,7 @@ def _inlined_where_extract_variable_would_undo_it(
         return None
     workspace = variable.context.workspace
     try:
-        edits = _edits(variable, statement, uses)
+        edits = _edits(variable, statement, uses, replaces_a_whole_value=False)
         inlined = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     except RefusalError:
         return None
@@ -255,16 +256,26 @@ def _check_uses_follow_the_assignment(
             node = variable.context.parents.of(file, node)
 
 
-def _value_text(file: SourceFile, statement: ast.Assign) -> str:
-    """With the parentheses around it, unless only the line breaks in the assignment needed them."""
-    start, end = file.start_offset(statement.value), file.end_offset(statement.value)
-    text = file.text[start:end]
-    is_in_parentheses = parentheses.are_between(
-        file, file.end_offset(statement.targets[0]), start
+def _value_text_for(
+    variable: LocalVariableAtCursor,
+    value: ast.expr,
+    use: Occurrence,
+    replaces_a_whole_value: bool,
+) -> str:
+    file = variable.file
+    text = file.text[file.start_offset(value) : file.end_offset(value)]
+    needs_parentheses_even_as_a_whole_value = isinstance(
+        value, (newer_syntax.NamedExpr, ast.Yield, ast.YieldFrom)
     )
-    if is_in_parentheses and not parentheses.line_breaks_need_parentheses(text):
-        return f"({text})"
-    return text
+    if (
+        replaces_a_whole_value
+        and parentheses.is_the_same_without_parentheses(text, value)
+        and not needs_parentheses_even_as_a_whole_value
+    ):
+        return text
+    return parentheses.in_place_of(
+        use.node, variable.context.parents.of(file, use.node), value, text
+    )
 
 
 DESCRIPTOR = RefactoringDescriptor(

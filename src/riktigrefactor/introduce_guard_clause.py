@@ -12,10 +12,6 @@ import re
 import tokenize
 
 from riktigrefactor import newer_syntax, syntax_trees
-from riktigrefactor.parentheses import (
-    as_operand_of_not,
-    line_breaks_need_parentheses,
-)
 from riktigrefactor.protocol import (
     IntroduceGuardClauseRequest,
     RefusalCodes,
@@ -47,6 +43,14 @@ class IntroduceGuardClauseCodes:
 
 
 _JUMPS = (ast.Return, ast.Raise, ast.Continue, ast.Break)
+_EXPRESSIONS_NOT_NEEDING_PARENTHESES_AFTER_NOT = (
+    ast.Name,
+    ast.Attribute,
+    ast.Call,
+    ast.Subscript,
+    ast.Compare,
+    ast.Constant,
+)
 
 
 @experimental_refactoring
@@ -279,13 +283,15 @@ class _IfRewrite:
             )
         if is_negated_already:
             condition = self._source_of(test.operand)
-            if line_breaks_need_parentheses(condition) or isinstance(
-                test.operand, newer_syntax.NamedExpr
-            ):
+            if "\n" in condition or isinstance(test.operand, newer_syntax.NamedExpr):
                 condition = f"({condition})"
         else:
             condition = self._source_of(test)
-            condition = f"not {as_operand_of_not(condition)}"
+            if "\n" in condition or not isinstance(
+                test, _EXPRESSIONS_NOT_NEEDING_PARENTHESES_AFTER_NOT
+            ):
+                condition = f"({condition})"
+            condition = f"not {condition}"
         return f"{self.indentation}if {condition}:{self.header_comment}{self.newline}"
 
     def _source_of(self, node: ast.expr | ast.stmt) -> str:

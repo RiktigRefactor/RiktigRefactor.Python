@@ -31,7 +31,7 @@ def room(w, h):
 
 An argument that is the caller's own parameter of the same name is used as it is, without `points = points`.
 Use [Inline Variable](inline-variable.md) to remove the other assignments where you want to, and Rename to rename the new locals.
-The returned expression gets parentheses only where the statement would mean something else without them.
+The returned expression gets parentheses by the same rule as in [Inline Variable](inline-variable.md).
 A recursive call in the body stays a call, so recursion is unrolled one level.
 
 ## Options

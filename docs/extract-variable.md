@@ -75,7 +75,7 @@ The function or lambda must itself be where it is always evaluated, so not after
 
 The new statement has the indentation of the statement it precedes.
 The selection may include parentheses around the expression; they stay around the new name, and the expression is copied without them.
-An expression that spans lines is copied with its comments, and parenthesized if a line break in it is outside brackets.
+An expression that spans lines is copied with its comments and parenthesized, so that its line breaks stay inside brackets.
 
 ## Checks
 

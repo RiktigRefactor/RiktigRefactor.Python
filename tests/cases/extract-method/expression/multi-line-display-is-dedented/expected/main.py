@@ -1,9 +1,9 @@
 def tied_score(self):
-    return {
+    return ({
         0: "Love-All",
         1: """Fifteen
                     All""",
-    }.get(self.points, "Deuce")
+    }.get(self.points, "Deuce"))
 
 class Game:
     def __init__(self, points):

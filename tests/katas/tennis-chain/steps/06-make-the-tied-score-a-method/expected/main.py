@@ -28,11 +28,11 @@ class Game:
         return result
 
     def tied_score(self):
-        return {
+        return ({
             0: "Love-All",
             1: "Fifteen-All",
             2: "Thirty-All",
-        }.get(self.player1_points, "Deuce")
+        }.get(self.player1_points, "Deuce"))
 
 
 assert Game(2, 0).player1_score() == "Thirty"

@@ -23,7 +23,6 @@ from riktigrefactor.new_local_name import (
     check_name_is_unused_in_function,
     check_new_local_name,
 )
-from riktigrefactor.parentheses import line_breaks_need_parentheses
 from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
     ExtractVariableRequest,
@@ -923,8 +922,9 @@ def _edits(
     line_start = file.line_start_offset(file.position_of_offset(statement_offset).line)
     indentation = text[line_start:statement_offset]
     value = text[selection.start : selection.end]
+    spans_lines = "\n" in value or "\r" in value
     opening = ""
-    if line_breaks_need_parentheses(value):
+    if spans_lines and not is_fully_parenthesized(value):
         opening = "("
         value = f"({value})"
     inserted = f"{indentation}{new_name} = {value}{newline_of(text)}"
