@@ -641,7 +641,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "local-may-be-unassigned": Explanation(
-        "Inline Function: a local of the body might be used before it is assigned, so the inlined code could see a value from earlier.",
+        "Inline Function: a local of the body might be used before it is assigned, or is deleted, so the inlined code could see a value from earlier.",
         (
             "Assign the local at the start of the function, as a separate change that you check.",
         ),

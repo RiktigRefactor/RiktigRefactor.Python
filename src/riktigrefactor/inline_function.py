@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from riktigrefactor import parentheses, syntax_trees
+from riktigrefactor.definite_assignment import AssignmentFlow, OccurrenceIndex
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
 from riktigrefactor.literals import is_immutable_literal
@@ -587,95 +588,37 @@ def _check_body(context: AnalyzedWorkspace, function: _Function) -> None:
 def _check_locals_are_assigned_before_use(
     context: AnalyzedWorkspace, function: _Function
 ) -> None:
-    """Every local that is not a parameter is assigned before each use, or it could see an earlier call's value.
-
-    The first binding must be a statement directly in the body (an assignment or import), a for loop's target, a
-    with statement's target, or an except clause's name; every other occurrence must come after it, inside the part of
-    the body that only runs once it is bound.
-    """
-    file = function.file
-    occurrences_by_symbol: dict[Symbol, list[Occurrence]] = {}
+    """Every local is certainly assigned before each use, or it could see an earlier call's value in the caller."""
+    module = context.bindings.module_of_file(function.file.path)
+    flow = AssignmentFlow(
+        context,
+        function.file,
+        module,
+        OccurrenceIndex(module.occurrences),
+        function.scope_path,
+    )
+    parameters = frozenset(
+        function.local_symbols[name]
+        for name in function.parameter_names
+        if name in function.local_symbols
+    )
+    flow.block(function.node.body, parameters)
+    exposed = set(flow.exposed.items())
     for occurrence in function.body_occurrences:
-        if (
-            function.is_internal(occurrence)
-            and occurrence.symbol.scope == function.scope_path
-        ):
-            occurrences_by_symbol.setdefault(occurrence.symbol, []).append(occurrence)
-    for symbol, occurrences in occurrences_by_symbol.items():
-        if symbol.name in function.parameter_names:
-            continue
-        occurrences.sort(key=lambda o: o.start_offset)
-        first = occurrences[0]
-        region = _region_bound_by(context, function, first)
-        later_except_names = [
-            o for o in occurrences[1:] if o.role is OccurrenceRole.EXCEPT_NAME
-        ]
-        deletes = [o for o in occurrences if o.role is OccurrenceRole.DELETE]
-        if (
-            region is None
-            or later_except_names
-            or deletes
-            or not all(
-                region[0] <= o.start_offset and o.end_offset <= region[1]
-                for o in occurrences[1:]
-            )
-        ):
+        is_deleted_local = (
+            occurrence.role is OccurrenceRole.DELETE
+            and function.is_internal(occurrence)
+            and occurrence.symbol not in parameters
+        )
+        if is_deleted_local or (occurrence.symbol, occurrence.start_offset) in exposed:
             raise _refuse(
                 InlineFunctionCodes.LOCAL_MAY_BE_UNASSIGNED,
-                f"{symbol.name} might be used before it is assigned, or after it is deleted; in the caller it could "
-                "then have a value from earlier.",
-                file.location_of_offsets(first.start_offset, first.end_offset),
+                f"{occurrence.source_name} might be used before it is assigned, or is deleted; in the caller it "
+                "could then have a value from earlier.",
+                function.file.location_of_offsets(
+                    occurrence.start_offset, occurrence.end_offset
+                ),
             )
-
-
-def _region_bound_by(
-    context: AnalyzedWorkspace, function: _Function, first: Occurrence
-) -> tuple[int, int] | None:
-    """The offsets of the code that runs only after the occurrence binds its variable, or None."""
-    file = function.file
-    if first.role not in (
-        OccurrenceRole.WRITE,
-        OccurrenceRole.IMPORT_BINDING,
-        OccurrenceRole.EXCEPT_NAME,
-    ):
-        return None
-    if first.role is OccurrenceRole.EXCEPT_NAME:
-        handler = first.node
-        return file.start_offset(handler.body[0]), file.end_offset(handler.body[-1])
-    body_end = file.end_offset(function.returned)
-    node = first.node
-    parent = context.parents.of(file, node)
-    while isinstance(parent, (ast.Tuple, ast.List, ast.Starred)):
-        node, parent = parent, context.parents.of(file, parent)
-    is_assignment = (isinstance(parent, ast.Assign) and node in parent.targets) or (
-        isinstance(parent, ast.AnnAssign)
-        and parent.target is node
-        and parent.value is not None
-    )
-    if is_assignment or isinstance(parent, (ast.Import, ast.ImportFrom)):
-        if parent in function.statements_before_return:
-            return file.end_offset(parent), body_end
-        block = _block_containing(context, file, parent)
-        return file.end_offset(parent), file.end_offset(block[-1])
-    if isinstance(parent, ast.For) and parent.target is node:
-        return file.start_offset(parent.body[0]), file.end_offset(parent.body[-1])
-    if isinstance(parent, ast.withitem) and parent.optional_vars is node:
-        with_statement = context.parents.of(file, parent)
-        return file.start_offset(with_statement.body[0]), file.end_offset(
-            with_statement.body[-1]
-        )
-    return None
-
-
-def _block_containing(
-    context: AnalyzedWorkspace, file: SourceFile, statement: ast.stmt
-) -> list[ast.stmt]:
-    parent = context.parents.of(file, statement)
-    return next(
-        value
-        for _, value in ast.iter_fields(parent)
-        if isinstance(value, list) and statement in value
-    )
 
 
 def _plan_call(

@@ -1,0 +1,1 @@
+{"refactoring":"inline-function","location":{"file":"main.py","start":{"line":27,"column":22},"end":{"line":27,"column":22}},"options":{"inlineAll":true,"newLocalNames":{"result":"ending"}}}
