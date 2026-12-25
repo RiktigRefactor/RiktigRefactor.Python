@@ -91,7 +91,9 @@ class _Mapper:
         returned_imports: frozenset[Symbol] = frozenset(),
         moved_symbols: Mapping[Symbol, Symbol] | None = None,
         occurrences_keeping_their_name: frozenset[tuple[str, int]] = frozenset(),
+        renamed_attributes: Mapping[tuple[str, int], str] | None = None,
     ) -> None:
+        self.renamed_attributes = renamed_attributes or {}
         self.occurrences_keeping_their_name = occurrences_keeping_their_name
         self.moved_symbols = moved_symbols or {}
         self.returned_imports = returned_imports
@@ -140,6 +142,12 @@ class _Mapper:
         return chain[-1]
 
     def fingerprint(self, occurrence: Occurrence) -> _Fingerprint | None:
+        new_name = self.renamed_attributes.get(
+            (occurrence.file, occurrence.start_offset)
+        )
+        if new_name is not None:
+            symbol = occurrence.symbol.with_name(new_name)
+            return _Fingerprint(occurrence.role, symbol, (), symbol)
         if (
             occurrence.file,
             occurrence.start_offset,
@@ -147,7 +155,7 @@ class _Mapper:
             return _Fingerprint(
                 occurrence.role,
                 occurrence.symbol,
-                occurrence.alternatives,
+                _alternatives_to_compare(occurrence),
                 occurrence.symbol,
             )
         symbol = self.map_symbol(occurrence.symbol)
@@ -208,6 +216,7 @@ def verify_edits(
     returned_imports: frozenset[Symbol] = frozenset(),
     moved_symbols: Mapping[Symbol, Symbol] | None = None,
     occurrences_keeping_their_name: frozenset[tuple[str, int]] = frozenset(),
+    renamed_attributes: Mapping[tuple[str, int], str] | None = None,
 ) -> Workspace:
     """Returns the workspace after the edits, or raises `RefusalError` (internal-verification-failed).
 
@@ -220,6 +229,8 @@ def verify_edits(
     `moved_symbols` maps each symbol that the refactoring moves to another scope to the symbol it becomes.
     `occurrences_keeping_their_name` are the (file, start offset) of occurrences of a renamed symbol that are not
     renamed, such as another class's `self.name`, which shares its symbol with the renamed attribute.
+    `renamed_attributes` gives the new name of an attribute at a (file, start offset), such as a use of a method: every
+    attribute with the same spelling is one symbol, and those of other objects keep their name or get another.
     `returned_imports` are import-bound symbols (as before the edits) that the refactoring turned into plain
     variables: they were bound by an import inside the edited text, which now returns the name, so they stop being
     import aliases. Any other change of an alias's origin is still a failure.
@@ -245,6 +256,7 @@ def verify_edits(
         returned_imports,
         moved_symbols,
         occurrences_keeping_their_name,
+        renamed_attributes,
     )
     for symbol in renamed_symbols:  # finds a merge also when nothing uses the symbols
         mapper.map_symbol(symbol)

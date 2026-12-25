@@ -135,7 +135,7 @@ These are certainly of the family of `C`:
 
 The name may be used as a value, as in `action = order.total`.
 
-These are certainly something else, so their `.name` stays: a literal, a module of the standard library, and the same expressions for another family that holds to the rules below.
+These are certainly something else, so their `.name` stays: a literal, `str(x)` and the like, a variable that only holds those, a module of the standard library such as `os.path`, and the same expressions for another family that holds to the rules below.
 Everything else, such as a parameter, an item of a list, or `self.order`, may be any object, and the rename is refused (`attribute-not-supported`), also where an annotation says what it is.
 
 The rename is also refused when:
@@ -145,16 +145,42 @@ The rename is also refused when:
 - a class of the family has the new name, or it is used on what may be an object of the family (`binding-would-change`);
 - Python looks for the old or the new name: a dunder name, a name such as `write` or `keys`, one that a runtime-checkable protocol declares, or one that a build file names (`runtime-protocol-name`); a private name (`private-name`); a name in a [stub](#what-is-refused) (`name-in-a-stub`); a class pattern with the name (`attribute-not-supported`);
 - the method is used as a value, and the workspace imports `pickle` or another module that saves a method by its name (`attribute-not-supported`);
-- code may reach the method without `.name` (`dynamic-access-possible`), as for [instance attributes](#instance-attributes), and also `dir`, `inspect.getmembers`, `operator.methodcaller` with a computed name, `type(x)` where it does more than describe or compare the type, `__get__`, `__mro__`, and an import of `builtins`; the [options](#dynamic-access-options) lift this.
+- a string annotation, or another [string that is a type](#names-in-strings), has the old or the new name as a word (`string-names-symbol`);
+- code may reach the method without `.name` (`dynamic-access-possible`), as for [instance attributes](#instance-attributes), or uses [reflection](#reflection).
+
+### Reflection
+
+Code that gets the class of an object, or the function of a method, can call the method with any object or make a subclass that the tool does not see.
+So a method is renamed only where the workspace uses nothing but what is [known to be harmless](../src/riktigrefactor/reflection.py), and anything else is refused (`dynamic-access-possible`):
+
+- names with two underscores on both sides: those that describe (`__name__`, `__doc__`), and the methods that Python calls with objects (`__init__`, `__eq__`, `__enter__`); not `__class__`, `__code__`, `__get__`, `__set_name__`, `__subclasshook__`, or a name that a later Python adds; also in a string;
+- modules of the standard library that hand out no class or function that they did not get, such as `json`, `os`, `asyncio`, and `typing` without `get_type_hints`; not `inspect`, `gc`, `pickle`, `importlib`, `__main__`, or `builtins`; of `sys` and `types` only some names;
+- `type(x)` that is printed, put in an f-string, or compared with `is` or with another `type(y)`, or whose name is read;
+- `classmethod` as a decorator in a class body.
+
+The attributes of frames, code objects, generators, and tracebacks, such as `f_code`, `dir`, `locals`, and `attrgetter` or `methodcaller` with a computed name are refused too.
+The [options](#dynamic-access-options) lift these: `allowGetattrAccess` for names, `type`, and `classmethod`, `allowImportModuleAccess` for modules, and `allowMatchingStringsAccess` for strings.
+
+### Classes that other code may get
 
 A method can also be called with an object of another type, as `C.show(other)` does, and then its `self` is not of the family.
-So the rename is refused (`attribute-not-supported`) when a class of the family is used in a way that can give it, or a plain function of it, to other code: as a value or an annotation, `cls` that is passed on, `C.show` without a call that passes an object of the family first, `__class__`, or a class of the workspace with `__get__` or `__set_name__`.
-Calling the class, using it as a base class, in `super(C, self)`, in `isinstance(x, C)`, or in `kind is C`, and `C.create()` for a static or class method are accepted.
+So every mention of a class of the family, of `cls`, and of `super()` must be one of these, and any other refuses the rename (`attribute-not-supported`):
+
+- calling the class, or using it as a base class;
+- `isinstance(x, C)`, `kind is C`, and `super(C, self)`;
+- `super().__new__(cls)`, `object.__new__(C)`, and `C.__new__(C)`;
+- `C.name` where the family binds the name in a class body: a static or class method, a variable, or a method that is called with an object of the family first; and `C.__name__` and the like;
+- `C.name = value`.
+
+So a class that is a value, an annotation, or named by a string annotation refuses, and so does `cls` that is passed on, `C.mro()`, `C.missing`, whose error holds the class, and `super(C, C)`.
+Where the workspace imports another package than pytest, a decorator or a value of the class body that may come from it refuses too, since a descriptor gets the class that holds it.
 It is refused too when [a library visibly gets the class or an object of it](move-static-member.md#objects-that-a-library-gets), and may look for the name.
 `allowOpenClass` lifts these, with the warning `open-class` at each; the program can behave differently or fail.
 
 pytest finds methods by their names in a class whose name starts with `Test`: such a rename has the warning `framework-may-use`, as for a [function](#names-that-pytest-looks-up).
 A test method of a `unittest.TestCase` is refused, as every method of a class with a base class from outside is.
+
+In a [batch](command-line.md), two methods of one family can swap their names, and `a→b` with `b→c` is accepted; two that get one name are refused.
 
 [class_families.py](../src/riktigrefactor/class_families.py) proves what an object is, and [method_names.py](../src/riktigrefactor/method_names.py) checks the uses.
 

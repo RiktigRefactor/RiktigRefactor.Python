@@ -687,7 +687,7 @@ def test_an_unexpected_exception_is_an_error_with_exit_code_2(
 def test_an_unexpected_exception_in_a_batch_is_an_error_with_exit_code_2(
     tmp_path, capsys, monkeypatch
 ):
-    def plan_rename(request, workspace):
+    def plan_rename(*_):
         raise KeyError("surprise")
 
     monkeypatch.setattr(batch, "plan_rename", plan_rename)

@@ -63,6 +63,74 @@ def test_batch_renames_two_methods():
     assert result.status == BatchStatus.SUCCESS
 
 
+_THREE_METHODS = """\
+class Order:
+    def low(self):
+        return 1
+
+    def middle(self):
+        return self.low() + 10
+
+
+class Book(Order):
+    def middle(self):
+        return super().middle() + 100
+
+    def high(self):
+        return self.middle() + self.low()
+
+
+assert Book().high() == 112
+"""
+
+
+@pytest.mark.parametrize(
+    "new_names",
+    [
+        {"low": "middle", "middle": "low"},
+        {"low": "middle", "middle": "high", "high": "low"},
+        {"low": "middle", "middle": "center"},
+    ],
+    ids=["swap", "rotation", "chain"],
+)
+def test_batch_gives_methods_the_names_of_each_other(new_names):
+    result = _batch(_THREE_METHODS, new_names)
+
+    assert result.status == BatchStatus.SUCCESS, result
+    workspace = Workspace.from_texts("/project", {"main.py": _THREE_METHODS})
+    exec(workspace.apply_edits(result.edits)["main.py"], {"__name__": "main"})
+    names = ["low", "middle", "high"]
+    new_text = _THREE_METHODS
+    for name in names:
+        new_text = new_text.replace(name, f"<{name}>")
+    for name in names:
+        new_text = new_text.replace(f"<{name}>", new_names.get(name, name))
+    assert workspace.apply_edits(result.edits)["main.py"] == new_text
+
+
+def test_batch_refuses_a_name_that_the_other_method_does_not_give_up():
+    result = _batch(_THREE_METHODS, {"low": "middle", "middle": "class"})
+
+    assert result.status == BatchStatus.REFUSED
+    assert result.edits == ()
+
+
+def test_batch_gives_methods_of_unrelated_classes_with_one_name_different_names():
+    text = (
+        "class Order:\n    def total(self): return 1\n"
+        "class Bill:\n    def total (self): return 2\n"
+        "assert Order().total() + Bill().total() * 10 == 21\n"
+    )
+
+    result = _batch(text, {"total(self)": "amount", "total (self)": "sum"})
+
+    assert result.status == BatchStatus.SUCCESS, result
+    new_text = Workspace.from_texts("/project", {"main.py": text}).apply_edits(
+        result.edits
+    )["main.py"]
+    assert "Order().amount() + Bill().sum()" in new_text
+
+
 def test_refusal_of_an_open_class_suggests_the_option():
     refused = _rename_first(_TWO_CLASSES + "kinds = [Book]\n", "total", "amount")
 

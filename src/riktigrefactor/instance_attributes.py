@@ -290,7 +290,7 @@ def _symbol_of_class(
 
 
 def find_dynamic_attribute_access(
-    context: AnalyzedWorkspace, names: set[str]
+    context: AnalyzedWorkspace, names: set[str], *, checks_uses_of_type: bool = True
 ) -> Iterator[tuple[DynamicAccess, str, Location]]:
     for found in find_code_in_strings_naming(context, names):
         yield DynamicAccess.MATCHING_STRINGS, found.description, found.location
@@ -345,8 +345,10 @@ def find_dynamic_attribute_access(
                 if node.id in _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES:
                     access = access_of_builtin(context, node.id, builtin_occurrences[0])
                     yield access, f"a use of {node.id}", file.location_of_node(node)
-                elif node.id == "type" and _may_call_a_method_of_the_type(
-                    context, file, node
+                elif (
+                    checks_uses_of_type
+                    and node.id == "type"
+                    and _may_call_a_method_of_the_type(context, file, node)
                 ):
                     yield (
                         DynamicAccess.GETATTR,
@@ -390,12 +392,12 @@ def check_dynamic_attribute_access(
     old_name: str,
     new_name: str,
     allowed: frozenset[DynamicAccess],
-    also_spelled: frozenset[str] = frozenset(),
+    *,
+    checks_uses_of_type: bool = True,
 ) -> list[RefactoringWarning]:
-    """`also_spelled` are names that a string must not have either, beside the old and the new name."""
     warnings = []
     for access, description, location in find_dynamic_attribute_access(
-        context, {old_name, new_name, *also_spelled}
+        context, {old_name, new_name}, checks_uses_of_type=checks_uses_of_type
     ):
         message = (
             f"{description} in {location.file} may use the attribute by its spelling"

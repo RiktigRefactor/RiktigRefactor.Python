@@ -19,8 +19,8 @@ import builtins
 import keyword
 import re
 import unicodedata
-from collections.abc import Callable, Container, Iterable, Iterator
-from dataclasses import dataclass
+from collections.abc import Callable, Container, Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 from riktigrefactor.class_families import Family, class_families
@@ -40,8 +40,7 @@ from riktigrefactor.instance_attributes import (
     uses_of_instance_attribute,
 )
 from riktigrefactor.method_names import (
-    ATTRIBUTES_REACHING_CLASSES_AND_FUNCTIONS,
-    check_access_to_methods_by_name,
+    check_reflection,
     family_whose_method_is_at,
     uses_of_method,
 )
@@ -147,6 +146,19 @@ class RenamePlan:
     renamed_symbols: dict[Symbol, str]
     warnings: tuple[RefactoringWarning, ...]
     occurrences_keeping_their_name: frozenset[tuple[str, int]] = frozenset()
+    renamed_attributes: Mapping[tuple[str, int], str] = field(default_factory=dict)
+    method: MethodRename | None = None
+    instance_attribute_names: tuple[str, str] | None = None
+    """The old and the new name, when the plan renames an instance attribute."""
+
+
+@dataclass(frozen=True)
+class MethodRename:
+    family: Family
+    old_name: str
+    new_name: str
+    refusal_unless_new_name_is_given_up: RefusalError | None = None
+    """Set when another method of the family has the new name, and must get another one in the same batch."""
 
 
 @returning_refusals
@@ -156,8 +168,46 @@ def rename(request: RenameRequest, workspace: Workspace) -> Result:
     return Success(workspace.root_text, plan.edits, plan.warnings)
 
 
-def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
-    """Checks every precondition except the re-binding check, and returns the edits; raises `RefusalError` to refuse."""
+def check_renames_together(plans: Sequence[RenamePlan]) -> None:
+    """Raises `RefusalError` when two renames give one class two members with one name, or one relies on another that is
+    not among them. The re-binding check does not see that where nothing uses the names, or a subclass has one of them.
+    """
+    methods = [plan.method for plan in plans if plan.method is not None]
+    for method in methods:
+        gives_up_the_new_name = any(
+            other.family == method.family and other.old_name == method.new_name
+            for other in methods
+        )
+        refusal = method.refusal_unless_new_name_is_given_up
+        if refusal is not None and not gives_up_the_new_name:
+            raise refusal
+        if any(
+            other.family == method.family
+            and other.new_name == method.new_name
+            and other.old_name != method.old_name
+            for other in methods
+        ) or any(
+            method.new_name in plan.instance_attribute_names
+            or method.old_name in plan.instance_attribute_names
+            for plan in plans
+            if plan.instance_attribute_names is not None
+        ):
+            raise _refuse(
+                RenameRefusalCodes.BINDING_WOULD_CHANGE,
+                f"Another rename gives an object an attribute with the name {method.new_name} or {method.old_name} too.",
+            )
+
+
+def plan_rename(
+    request: RenameRequest,
+    workspace: Workspace,
+    requests_in_the_batch: Sequence[RenameRequest] = (),
+) -> RenamePlan:
+    """Checks every precondition except the re-binding check, and returns the edits; raises `RefusalError` to refuse.
+
+    A method may get the name of another method that `requests_in_the_batch` renames; `check_renames_together` then says
+    whether both can be done.
+    """
     check_selection_pattern(request, workspace)
     file = workspace.file(request.file)
     offset = file.offset_of_position(request.position)
@@ -171,7 +221,8 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
     for occurrence in at_cursor:
         family = family_whose_method_is_at(context, occurrence)
         if family is not None:
-            return _plan_method_rename(context, family, occurrence, request)
+            given_up = _names_given_up(context, family, requests_in_the_batch)
+            return _plan_method_rename(context, family, occurrence, request, given_up)
         class_node = class_whose_instance_attribute_is_at(context, occurrence)
         if class_node is not None:
             return _plan_instance_attribute_rename(
@@ -316,7 +367,26 @@ def _plan_instance_attribute_rename(
             (occurrence.file, occurrence.start_offset)
             for occurrence in uses.other_classes_occurrences
         ),
+        instance_attribute_names=(cursor.symbol.name, new_name),
     )
+
+
+def _names_given_up(
+    context: AnalyzedWorkspace, family: Family, requests: Sequence[RenameRequest]
+) -> frozenset[str]:
+    """The names of the methods of the family that the requests rename."""
+    names = set()
+    for request in requests:
+        try:
+            check_selection_pattern(request, context.workspace)
+            file = context.workspace.file(request.file)
+            offset = file.offset_of_position(request.position)
+        except RefusalError:
+            continue
+        for occurrence in context.bindings.occurrences_at_cursor(file.path, offset):
+            if family_whose_method_is_at(context, occurrence) == family:
+                names.add(occurrence.symbol.name)
+    return frozenset(names)
 
 
 def _plan_method_rename(
@@ -324,28 +394,38 @@ def _plan_method_rename(
     family: Family,
     cursor: Occurrence,
     request: RenameRequest,
+    names_given_up: frozenset[str],
 ) -> RenamePlan:
     old_name, new_name = cursor.symbol.name, request.new_name
     _check_new_name(new_name)
     _check_old_names(context, [cursor])
     if cursor.source_name == new_name:
         return RenamePlan((), {}, ())
-    uses = uses_of_method(context, family, old_name, new_name, request.allow_open_class)
+    uses = uses_of_method(
+        context,
+        family,
+        old_name,
+        new_name,
+        request.allow_open_class,
+        new_name in names_given_up,
+    )
     occurrences = uses.occurrences_to_rename
     _check_old_names(context, occurrences)
     attribute = Symbol(SymbolKind.ATTRIBUTE, "", (), old_name)
     for member, _ in uses.definitions:
         _refuse_names_in_build_files(context, old_name, member.file)
         _refuse_names_in_stubs(context, attribute, member.file)
+    _refuse_annotations_naming(context, {old_name, new_name})
+    _refuse_types_naming(context, {old_name, new_name}, also_as_attributes=True)
     dynamic_access_warnings = [
         *check_dynamic_attribute_access(
             context,
             old_name,
             new_name,
             request.allowed_dynamic_accesses,
-            ATTRIBUTES_REACHING_CLASSES_AND_FUNCTIONS,
+            checks_uses_of_type=False,
         ),
-        *check_access_to_methods_by_name(context, request.allowed_dynamic_accesses),
+        *check_reflection(context, request.allowed_dynamic_accesses),
     ]
     edits = [
         context.workspace.edit(
@@ -365,10 +445,7 @@ def _plan_method_rename(
     ]
     return RenamePlan(
         tuple(sorted(edits, key=_edit_order)),
-        {
-            attribute: new_name,
-            **{definition.symbol: new_name for _, definition in uses.definitions},
-        },
+        {definition.symbol: new_name for _, definition in uses.definitions},
         (
             *uses.open_class_warnings,
             *dynamic_access_warnings,
@@ -385,9 +462,12 @@ def _plan_method_rename(
                 new_name,
             ),
         ),
-        frozenset(
-            (occurrence.file, occurrence.start_offset)
-            for occurrence in uses.attributes_of_other_objects
+        renamed_attributes={
+            (occurrence.file, occurrence.start_offset): new_name
+            for occurrence in uses.attributes_to_rename
+        },
+        method=MethodRename(
+            family, old_name, new_name, uses.refusal_unless_new_name_is_given_up
         ),
     )
 
@@ -400,6 +480,7 @@ def verify_rename_plan(workspace: Workspace, plan: RenamePlan) -> None:
     """The re-binding check of a planned rename; raises `RefusalError` to refuse."""
     if not plan.edits:
         return
+    check_renames_together([plan])
     new_name = next(iter(plan.renamed_symbols.values()))
     try:
         verify_edits(
@@ -407,6 +488,7 @@ def verify_rename_plan(workspace: Workspace, plan: RenamePlan) -> None:
             plan.edits,
             renamed_symbols=plan.renamed_symbols,
             occurrences_keeping_their_name=plan.occurrences_keeping_their_name,
+            renamed_attributes=plan.renamed_attributes,
         )
     except RefusalError as error:
         if error.code != RefusalCodes.INTERNAL_VERIFICATION_FAILED:
@@ -1709,8 +1791,12 @@ def _refuse_types_naming(
     context: AnalyzedWorkspace,
     names: set[str],
     updated_spans: Container[tuple[str, int]] = (),
+    *,
+    also_as_attributes: bool = False,
 ) -> None:
-    found = string_used_as_a_type_naming(context, names, updated_spans)
+    found = string_used_as_a_type_naming(
+        context, names, updated_spans, also_as_attributes=also_as_attributes
+    )
     if found is not None:
         text, name, where = found
         raise _refuse(

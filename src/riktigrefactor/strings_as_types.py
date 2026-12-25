@@ -57,6 +57,8 @@ def string_used_as_a_type_naming(
     context: AnalyzedWorkspace,
     names: set[str],
     spans_to_skip: Container[tuple[str, int]] = (),
+    *,
+    also_as_attributes: bool = False,
 ) -> tuple[str, str, Location] | None:
     """The first string that reads as an expression naming one of the names, and that reaches a place where
     it is a type: `Box["Order"]` of a generic of the workspace, `Alias = "Order"` with `Alias` used in an annotation, or
@@ -69,13 +71,15 @@ def string_used_as_a_type_naming(
                 continue
             if (file.path, file.start_offset(node)) in spans_to_skip:
                 continue
-            named = names & names_in_expression(node.value)
+            named = names & names_in_expression(
+                node.value, also_attributes=also_as_attributes
+            )
             if named and _reaches_a_type_position(context, file, node, set()):
                 return node.value, min(named), file.location_of_node(node)
     return None
 
 
-def names_in_expression(text: str) -> set[str]:
+def names_in_expression(text: str, *, also_attributes: bool = False) -> set[str]:
     """The names that the text reads when it is evaluated as a Python expression; none when it is not one."""
     if not re.search(r"[^\W\d]", text) or len(text) > 2000:
         return set()
@@ -83,7 +87,10 @@ def names_in_expression(text: str) -> set[str]:
         tree = syntax_trees.parse(text.strip(), mode="eval")
     except (SyntaxError, ValueError):
         return set()
-    return {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+    names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+    if also_attributes:
+        names.update(n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute))
+    return names
 
 
 def _reaches_a_type_position(

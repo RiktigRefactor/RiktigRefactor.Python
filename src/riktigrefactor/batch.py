@@ -54,6 +54,7 @@ from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
 from riktigrefactor.rename import (
     RenamePlan,
     RenameRefusalCodes,
+    check_renames_together,
     plan_rename,
     verify_rename_plan,
 )
@@ -413,7 +414,12 @@ class _Batch:
             return
         if isinstance(request, RenameRequest):
             try:
-                plan = plan_rename(request, self.snapshot)
+                other_renames = [
+                    other.request
+                    for other in self.actions
+                    if other is not action and isinstance(other.request, RenameRequest)
+                ]
+                plan = plan_rename(request, self.snapshot, other_renames)
             except RefusalError as refusal:
                 self.refusals[index] = _Refusal((refusal.to_reason(),))
                 return
@@ -540,10 +546,12 @@ class _Batch:
         """None when the renames together pass the re-binding check, else the failure."""
         edits: list[TextEdit] = []
         renamed_symbols: dict[Symbol, str] = {}
+        renamed_attributes: dict[tuple[str, int], str] = {}
         kept_by_some_rename: set[tuple[str, int]] = set()
         for index in indexes:
             edits.extend(self.rename_plans[index].edits)
             renamed_symbols.update(self.rename_plans[index].renamed_symbols)
+            renamed_attributes.update(self.rename_plans[index].renamed_attributes)
             kept_by_some_rename.update(
                 self.rename_plans[index].occurrences_keeping_their_name
             )
@@ -554,10 +562,12 @@ class _Batch:
             for edit in edits
         }
         try:
+            check_renames_together([self.rename_plans[index] for index in indexes])
             verify_edits(
                 self.snapshot,
                 edits,
                 renamed_symbols=renamed_symbols,
+                renamed_attributes=renamed_attributes,
                 occurrences_keeping_their_name=frozenset(
                     kept_by_some_rename - renamed_by_some_rename
                 ),

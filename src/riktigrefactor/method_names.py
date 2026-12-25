@@ -9,7 +9,6 @@ writing `.name` is refused, as for an instance attribute (see instance_attribute
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax
@@ -19,7 +18,6 @@ from riktigrefactor.class_families import (
     Family,
     class_families,
 )
-from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, suggestion_to_allow
 from riktigrefactor.instance_attributes import ATTRIBUTE_ROLES
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
@@ -33,6 +31,7 @@ from riktigrefactor.protocol import (
     RefusalCodes,
     RefusalError,
 )
+from riktigrefactor.reflection import find_reflection, is_standard_module
 from riktigrefactor.rename_codes import (
     DYNAMIC_ACCESS_WARNING,
     OPEN_CLASS_WARNING,
@@ -43,57 +42,10 @@ from riktigrefactor.semantics import (
     OccurrenceRole,
     ScopeKind,
     SymbolKind,
-    attribute_names_spelled_by,
 )
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile
 
 _FUNCTION_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
-ATTRIBUTES_REACHING_CLASSES_AND_FUNCTIONS = frozenset(
-    {
-        "__base__",
-        "__bases__",
-        "__class__",
-        "__dict__",
-        "__func__",
-        "__get__",
-        "__mro__",
-        "__reduce__",
-        "__reduce_ex__",
-        "__self__",
-        "__self_class__",
-        "__thisclass__",
-        "f_locals",
-    }
-)
-"""In a string, such as for `attrgetter`, they give what the same attributes in the code give."""
-_ATTRIBUTES_ONLY_CHECKED_FOR_METHODS = {
-    "__base__",
-    "__bases__",
-    "__dir__",
-    "__get__",
-    "__mro__",
-    "__reduce__",
-    "__reduce_ex__",
-    "__self_class__",
-    "__thisclass__",
-    "f_locals",
-}
-_FUNCTIONS_LISTING_ATTRIBUTES = {
-    "classify_class_attrs",
-    "getattr_static",
-    "getmembers",
-    "getmembers_static",
-}
-_FUNCTIONS_GIVING_ANY_OBJECT = {"get_objects", "get_referents", "get_referrers"}
-"""Of gc."""
-_FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME = {"attrgetter", "methodcaller"}
-_ATTRIBUTES_OF_A_TYPE_THAT_ONLY_DESCRIBE_IT = {
-    "__doc__",
-    "__module__",
-    "__name__",
-    "__qualname__",
-}
 _MODULES_SAVING_OBJECTS = {
     "_pickle",
     "cloudpickle",
@@ -103,18 +55,6 @@ _MODULES_SAVING_OBJECTS = {
     "pickle",
     "shelve",
 }
-_LITERALS = (
-    ast.Constant,
-    ast.JoinedStr,
-    ast.Tuple,
-    ast.List,
-    ast.Set,
-    ast.Dict,
-    ast.ListComp,
-    ast.SetComp,
-    ast.DictComp,
-    ast.GeneratorExp,
-)
 
 
 def _unsupported(message: str, location: Location | None = None) -> RefusalError:
@@ -159,9 +99,8 @@ def family_whose_method_is_at(
 class MethodUses:
     definitions: list[tuple[ClassDefinition, Occurrence]]
     attributes_to_rename: list[Occurrence]
-    attributes_of_other_objects: list[Occurrence]
-    """Those with the old or the new name, which stay as they are."""
     open_class_warnings: list[RefactoringWarning]
+    refusal_unless_new_name_is_given_up: RefusalError | None
 
     @property
     def occurrences_to_rename(self) -> list[Occurrence]:
@@ -174,10 +113,12 @@ def uses_of_method(
     old_name: str,
     new_name: str,
     allow_open_class: bool,
+    new_name_may_be_given_up: bool = False,
 ) -> MethodUses:
     """Raises `RefusalError` unless the occurrences to rename are provably all the uses of the method.
 
-    With `allow_open_class`, the classes and their functions may reach code that this does not follow.
+    With `new_name_may_be_given_up`, another method of the family that has the new name does not refuse, and the result
+    has the refusal for the caller to raise. With `allow_open_class`, the classes and their functions may reach code that this does not follow.
     """
     families = class_families(context)
     not_understood = families.why_not_understood(family)
@@ -187,33 +128,48 @@ def uses_of_method(
             f"{why}, so {old_name} may be another method on some object.", where
         )
     members = families.members(family)
-    definitions = _definitions(families, members, old_name, new_name)
+    taken = _new_name_in_a_body(families, members, new_name)
+    if taken is not None and not new_name_may_be_given_up:
+        raise taken
+    definitions = _definitions(families, members, old_name)
     _refuse_names_with_a_role(context, {old_name, new_name}, definitions)
     to_rename, others = _sort_attributes(
-        context, families, family, old_name, new_name, allow_open_class
+        context,
+        families,
+        family,
+        old_name,
+        new_name,
+        allow_open_class,
+        taken is not None,
     )
     open_class_warnings = _open_class_warnings(
         context, families, family, {old_name, new_name}, allow_open_class
     )
     open_class_warnings += _warnings_about_other_open_classes(context, families, others)
     _refuse_saving_the_method(context, to_rename)
-    return MethodUses(definitions, to_rename, others, open_class_warnings)
+    return MethodUses(definitions, to_rename, open_class_warnings, taken)
+
+
+def _new_name_in_a_body(
+    families: ClassFamilies, members: list[ClassDefinition], new_name: str
+) -> RefusalError | None:
+    for member in members:
+        for occurrence in families.bindings_in_class(member, new_name):
+            return RefusalError(
+                RenameRefusalCodes.BINDING_WOULD_CHANGE,
+                f"{member.node.name} already has the name {new_name} in its body.",
+                _location(member.file, occurrence),
+            )
+    return None
 
 
 def _definitions(
     families: ClassFamilies,
     members: list[ClassDefinition],
     old_name: str,
-    new_name: str,
 ) -> list[tuple[ClassDefinition, Occurrence]]:
     definitions = []
     for member in members:
-        for taken in families.bindings_in_class(member, new_name):
-            raise RefusalError(
-                RenameRefusalCodes.BINDING_WOULD_CHANGE,
-                f"{member.node.name} already has the name {new_name} in its body.",
-                _location(member.file, taken),
-            )
         found = families.bindings_in_class(member, old_name)
         if not found:
             continue
@@ -345,6 +301,7 @@ def _sort_attributes(
     old_name: str,
     new_name: str,
     allow_open_class: bool,
+    another_method_has_the_new_name: bool,
 ) -> tuple[list[Occurrence], list[Occurrence]]:
     """The attributes to rename, and those with either name that are certainly of other objects."""
     to_rename = []
@@ -366,6 +323,8 @@ def _sort_attributes(
                     _location(file, occurrence),
                 )
             to_rename.append(occurrence)
+        elif its_family == family and another_method_has_the_new_name:
+            continue
         elif _is_certainly_another_object(
             context, families, file, receiver, family, its_family, allow_open_class
         ):
@@ -408,14 +367,8 @@ def _is_certainly_another_object(
                 where,
             )
         return True
-    if isinstance(receiver, _LITERALS):
-        return True
-    origin = origin_of_expression(context, file, receiver)
-    return (
-        origin is not None
-        and origin.kind is SymbolKind.EXTERNAL
-        and not origin.name
-        and origin.module.partition(".")[0] in STANDARD_LIBRARY_MODULES
+    return families.is_builtin_value(file, receiver) or is_standard_module(
+        context, file, receiver
     )
 
 
@@ -447,14 +400,12 @@ def _is_called(context: AnalyzedWorkspace, occurrence: Occurrence) -> bool:
     return isinstance(parent, ast.Call) and parent.func is occurrence.node
 
 
-def check_access_to_methods_by_name(
+def check_reflection(
     context: AnalyzedWorkspace, allowed: frozenset[DynamicAccess]
 ) -> list[RefactoringWarning]:
-    """Refuses, or warns about, code that lists the attributes of an object, looks one up by a name that is not
-    literal, or gets the class or the function of a method; beside what instance_attributes.py finds.
-    """
+    """Refuses, or warns about, code that may reach the class or the function of a method without naming it."""
     warnings = []
-    for access, description, location in _find_access_to_methods(context):
+    for access, description, location in find_reflection(context):
         message = f"{description} in {location.file} may reach the method without writing its name"
         if access not in allowed:
             raise RefusalError(
@@ -471,107 +422,6 @@ def check_access_to_methods_by_name(
             )
         )
     return warnings
-
-
-def _find_access_to_methods(
-    context: AnalyzedWorkspace,
-) -> Iterator[tuple[DynamicAccess, str, Location]]:
-    for file in context.workspace.files.values():
-        module = context.bindings.module_of_file(file.path)
-        for node in ast.walk(file.tree):
-            found = None
-            spelled = _names_spelled_by(node)
-            if isinstance(node, ast.Attribute) and (
-                node.attr in _ATTRIBUTES_ONLY_CHECKED_FOR_METHODS
-            ):
-                found = DynamicAccess.GETATTR, f"the use of .{node.attr}"
-            elif spelled & _FUNCTIONS_LISTING_ATTRIBUTES:
-                name = min(spelled & _FUNCTIONS_LISTING_ATTRIBUTES)
-                found = DynamicAccess.NAMESPACE_DICT, f"the use of {name}"
-            elif spelled & _FUNCTIONS_GIVING_ANY_OBJECT:
-                name = min(spelled & _FUNCTIONS_GIVING_ANY_OBJECT)
-                found = DynamicAccess.GETATTR, f"the use of {name}"
-            elif isinstance(node, (ast.Import, ast.ImportFrom)) and (
-                "builtins" in _modules_imported_by(node)
-            ):
-                found = DynamicAccess.GETATTR, "the import of builtins"
-            elif isinstance(node, ast.Name) and node.id == "__builtins__":
-                found = DynamicAccess.GETATTR, "a use of __builtins__"
-            elif isinstance(node, ast.alias) and (
-                node.asname is not None
-                and spelled & _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME
-            ):
-                found = DynamicAccess.GETATTR, f"the import of {node.name}"
-            elif (
-                isinstance(node, (ast.Name, ast.Attribute))
-                and spelled & _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME
-                and not _is_called_with_literal_names(
-                    context.parents.of(file, node), node
-                )
-            ):
-                found = (
-                    DynamicAccess.GETATTR,
-                    f"a use of {min(spelled)} with a name that is not a literal",
-                )
-            elif isinstance(node, ast.Name) and any(
-                o.symbol.kind is SymbolKind.BUILTIN
-                for o in module.occurrences_of_node(node)
-            ):
-                if node.id == "dir":
-                    found = DynamicAccess.NAMESPACE_DICT, "a use of dir"
-                elif node.id == "locals" and any(
-                    o.scope.kind is ScopeKind.CLASS
-                    for o in module.occurrences_of_node(node)
-                ):
-                    found = DynamicAccess.LOCALS, "locals() of a class body"
-                elif node.id == "type" and not _only_describes_a_type(
-                    context, file, node
-                ):
-                    found = DynamicAccess.GETATTR, "a use of type"
-            if found is not None:
-                yield found[0], found[1], file.location_of_node(node)
-
-
-def _names_spelled_by(node: ast.AST) -> set[str]:
-    if isinstance(node, ast.alias):
-        return {node.name}
-    if isinstance(node, ast.Name):
-        return {node.id}
-    return set(attribute_names_spelled_by(node))
-
-
-def _modules_imported_by(node: ast.Import | ast.ImportFrom) -> set[str]:
-    if isinstance(node, ast.ImportFrom):
-        return {node.module or ""}
-    return {alias.name for alias in node.names}
-
-
-def _is_called_with_literal_names(call: ast.AST | None, function: ast.expr) -> bool:
-    if not isinstance(call, ast.Call) or call.func is not function:
-        return False
-    names = (
-        call.args[:1] if "methodcaller" in _names_spelled_by(function) else call.args
-    )
-    return all(isinstance(name, ast.Constant) for name in names)
-
-
-def _only_describes_a_type(
-    context: AnalyzedWorkspace, file: SourceFile, name: ast.Name
-) -> bool:
-    """`type(x).__name__`, `type(x) is Order`, and `isinstance(x, type)`, but not `type(x).show(other)`."""
-    call = context.parents.of(file, name)
-    if not isinstance(call, ast.Call):
-        return False
-    if call.func is not name:
-        return (
-            isinstance(call.func, ast.Name)
-            and call.func.id in ("isinstance", "issubclass")
-            and call.args[-1] is name
-        )
-    use = context.parents.of(file, call)
-    if isinstance(use, ast.Attribute):
-        return use.attr in _ATTRIBUTES_OF_A_TYPE_THAT_ONLY_DESCRIBE_IT
-    return isinstance(use, (ast.Compare, ast.FormattedValue, ast.Expr))
 
 
 def _location(file: SourceFile, occurrence: Occurrence) -> Location:
