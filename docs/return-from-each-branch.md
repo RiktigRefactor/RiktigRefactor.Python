@@ -31,6 +31,7 @@ def score(self):
         return running_score(self, result)
 ```
 
+A branch may also end with another `if` statement, whose branches then count as branches, or with `return` or `raise`, which stays as it is.
 Earlier assignments, such as `result = ""`, stay; [Inline Variable](inline-variable.md) or [Remove Dead Assignment](remove-dead-assignment.md) can remove them next.
 A `yield` value is parenthesized: `return (yield x)`.
 
@@ -39,8 +40,7 @@ A `yield` value is parenthesized: `return (yield x)`.
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
 - The variable is not a local of the function, the statement after the `if` is not `return name`, or the cursor is on an assignment that is not the last statement of a branch (`not-returned-after-if`).
-- A branch does not end with `name = value` (a single plain target: not `+=`, an annotation, or `a = b = value`), or there is no `else` (`branch-does-not-assign`).
-  Only `if`, `elif`, and `else` are followed: an `else` block that holds another `if` is refused, even when every one of its branches assigns.
+- A branch does not end with `name = value` (a single plain target: not `+=`, an annotation, or `a = b = value`), `return`, `raise`, or another `if` statement; an `if` statement has no `else`; or no branch assigns the variable (`branch-does-not-assign`).
 - A nested function, lambda, class, or comprehension uses the variable, so it could see the value after the return (`variable-used-in-nested-scope`).
 - The `if` statement is inside a `try` or `with` statement, whose finally clause or `__exit__` runs after the return (`return-inside-try-or-with`).
 - The `return name` line shares its line with another statement.
