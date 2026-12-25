@@ -60,9 +60,9 @@ Make Method Static still refuses a call with a comment or line break between `se
 
 ## References outside the program
 
-References from outside the program are not checked or changed, such as developer scripts in any language (shell, PowerShell, batch, makefiles, Dockerfiles), CI workflows, the configuration of tools that are not part of Python or its packaging standards (such as pytest, tox, Ruff, and setuptools; the names that pytest finds tests and fixtures by are [refused](rename.md#what-is-refused) instead), team documentation such as a wiki, and local scripts that are not checked in.
+References from outside the program are not checked or changed, such as developer scripts in any language (shell, PowerShell, batch, makefiles, Dockerfiles), CI workflows, the configuration of tools that are not part of Python or its packaging standards (such as pytest, tox, Ruff, and setuptools; Rename [warns](rename.md#names-that-pytest-looks-up) about the names that pytest finds tests and fixtures by), team documentation such as a wiki, and local scripts that are not checked in.
 
-Names that a framework outside the workspace looks up in a module by convention are not refused, besides those of unittest and pytest: Sphinx calls `setup` of `conf.py`, Django reads `handler404` of a URL configuration and the uppercase names of a settings module, gunicorn calls hooks such as `post_fork` of its configuration file, a WSGI server reads `application`, doit runs `task_*` functions of `dodo.py`, IPython calls `load_ipython_extension` and `unload_ipython_extension`, and `flask run` calls `create_app`.
+Names that a framework looks up in a module by convention are not refused, besides those of unittest, which is in the standard library: pytest collects `test_*` functions, Sphinx calls `setup` of `conf.py`, Django reads `handler404` of a URL configuration and the uppercase names of a settings module, gunicorn calls hooks such as `post_fork` of its configuration file, a WSGI server reads `application`, doit runs `task_*` functions of `dodo.py`, IPython calls `load_ipython_extension` and `unload_ipython_extension`, and `flask run` calls `create_app`.
 A new function or constant with such a name, or a renamed one, can change what the framework does.
 
 ## Files that are not read
@@ -112,12 +112,10 @@ Files under other hidden directories, hidden files, and files under directories 
   A refactoring that has to find every call of a function, such as Replace Parameter with Value, is refused when the workspace uses `runpy.run_path` or `runpy.run_module` at all, since the program can call what they return without a name.
 - A module that is used as a value (`for m in [lib]`, `mock.patch.object(lib, ...)`), imported in a class body, or bound by only one of several imports is refused only where the workspace uses the old or new name on an object that the tool does not know, or as a string.
 - The names that unittest looks up are refused: `load_tests`, `setUpModule`, `tearDownModule`, and test methods.
-- The names that pytest looks up are refused in every file of every workspace, since pytest collects any file that its command line names, as `pytest checks.py` from a script outside the workspace does: tests, test classes, hooks, xunit-style setup, and the parameters of tests and hooks.
-- A decorated function counts as a possible fixture where the workspace may define fixtures: a file spells `pytest` (as `import pytest`, a hook, or a plugin does), a file is named `conftest.py`, `test_*.py`, or `*_test.py`, or a `pytest.ini`, `.pytest.ini`, `pytest.toml`, or `.pytest.toml` is there, or a `pyproject.toml`, `setup.cfg`, or `tox.ini` mentions pytest.
-  Then any decorated function counts unless every decorator is a builtin or comes from the standard library; a decorator of the workspace or of another library may make one, as `pytest_cases.fixture` does.
-  A fixture made by a decorator of a library outside the workspace, in a workspace with none of these, is not seen.
-  Where a configuration file or the code sets `python_functions` or `python_classes`, the names that pytest collects are not read from it: every module-level and class-level name, and every parameter of a function, counts as one that pytest may look up.
-  Options given on pytest's command line outside the workspace, such as `-o python_functions=check_*`, are not seen.
+- The names that pytest looks up are renamed, with the warning `pytest-name-changed` where the tool sees one: a `test*` function, a `Test*` class, a hook such as `pytest_configure`, xunit-style setup such as `setup_module`, a fixture, or a parameter of a test, hook or fixture.
+  pytest then stops or starts to find the function, or looks for a fixture with the new name: the parameters and strings that name a fixture are not renamed with it, and each such parameter has a warning.
+  A function counts as a fixture when a decorator is spelled `fixture`, or when it is decorated and a test, hook or fixture has a parameter with its name.
+  The setting of `python_functions` or `python_classes` is not read.
 - `getattr(Name, "x")` is accepted when `Name` is bound only by `class` statements.
 - Parameters of methods, lambdas, decorated functions, and functions used as values cannot be traced; Rename accepts them only when no keyword argument with the old or the new name, and no `**` call, exists in the workspace.
   Any `**` call in the workspace therefore blocks renaming such a parameter, unless `allowKwargsAccess` is given.

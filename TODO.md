@@ -4,7 +4,7 @@
 
 - Performance benchmark (`perf/`): add the 100k project.
   Rename refuses a module-level name that many files use in every project of 15,000 lines or more that was tried, with up to 40 candidate names each (prompt_toolkit, pip, sqlfluff, LibCST, rich, black, jedi, scrapy, werkzeug, urllib3, click, starlette, isort and others).
-  The reasons: `dynamic-access-possible` for `from m import *`, `inspect.getmembers`, `exec` and `getattr` anywhere in the workspace, even when only a test uses it; `binding-would-change` for a class body that looks the name up when the metaclass is not known, and for the builtin check; `runtime-protocol-name` for pytest.
+  The reasons: `dynamic-access-possible` for `from m import *`, `inspect.getmembers`, `exec` and `getattr` anywhere in the workspace, even when only a test uses it; `binding-would-change` for a class body that looks the name up when the metaclass is not known, and for the builtin check.
   A workspace of one source directory avoids the tests, but then the absolute imports of the package no longer resolve, so only the file with the name is edited.
   Pendulum (12,333 lines in `src/`) is the only project of 10,000 lines or more where a class used in several files passes; it is the 10k project.
 - Refusals that are not needed, found by an adversarial pass:

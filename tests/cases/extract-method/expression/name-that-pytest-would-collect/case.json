@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "test_doubling"
+  },
+  "spec": [
+    "Python feature: pytest test discovery"
+  ],
+  "notes": "Names that pytest looks up are a limitation, as those of other frameworks are."
+}

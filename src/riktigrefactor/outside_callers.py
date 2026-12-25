@@ -403,6 +403,8 @@ class _Search:
         if self.is_method_of_a_property(file, callee, set()):
             return False
         if origin is not None and origin.kind is SymbolKind.EXTERNAL:
+            if origin.module.partition(".")[0] == "pytest":
+                return False  # it passes the names of the parameters, which Rename warns about
             return (
                 f"{origin.module}.{origin.name}".rstrip(".")
                 not in STANDARD_DECORATORS_THAT_ADD_NO_CALLER

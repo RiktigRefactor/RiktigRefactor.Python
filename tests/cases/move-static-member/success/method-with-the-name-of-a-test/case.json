@@ -1,0 +1,9 @@
+{
+  "options": {
+    "target": "T"
+  },
+  "spec": [
+    "Python feature: pytest collection"
+  ],
+  "notes": "No class is based on unittest.TestCase, so only pytest looks the name up."
+}

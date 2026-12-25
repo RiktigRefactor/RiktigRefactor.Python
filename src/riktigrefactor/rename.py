@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import ast
 import builtins
-import functools
 import keyword
 import re
 import unicodedata
@@ -52,12 +51,8 @@ from riktigrefactor.names_in_strings import (
 )
 from riktigrefactor.names_in_stubs import stub_declaring
 from riktigrefactor.names_of_test_frameworks import (
-    PytestUse,
-    gets_arguments_by_name,
-    may_be_fixture,
-    module_name_role,
-    pytest_name_role,
-    uses_pytest,
+    role_of_a_module_global,
+    warnings_about_names_of_pytest,
 )
 from riktigrefactor.names_set_from_outside import (
     may_be_a_builtin,
@@ -104,7 +99,6 @@ from riktigrefactor.semantics import (
 from riktigrefactor.soft_keywords import SOFT_KEYWORDS
 from riktigrefactor.source_files import without_suffix
 from riktigrefactor.spelled_names import is_spelled_nowhere
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.star_imports import (
     globals_given_by_star_imports,
     is_of_one_module_of_the_workspace,
@@ -218,7 +212,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
         allowed,
         follows_star_imports=follows_star_imports,
     )
-    _refuse_names_of_test_frameworks(context, symbols, new_name)
+    _refuse_names_of_unittest(context, symbols, new_name)
     _refuse_submodule_name_clash(context, symbols, new_name)
     if DynamicAccess.MAIN_IMPORT not in allowed:
         _refuse_main_module_reach(context, symbols)
@@ -256,6 +250,7 @@ def plan_rename(request: RenameRequest, workspace: Workspace) -> RenamePlan:
             f"would have to use the new name, {new_name}",
         )
     )
+    warnings.extend(warnings_about_names_of_pytest(context, symbols, new_name))
     renamed_symbols = dict.fromkeys(symbols, new_name)
     return RenamePlan(
         tuple(sorted(edits, key=_edit_order)), renamed_symbols, tuple(warnings)
@@ -764,153 +759,23 @@ def _refuse_names_in_stubs(
         )
 
 
-def _refuse_names_of_test_frameworks(
+def _refuse_names_of_unittest(
     context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str
 ) -> None:
-    """unittest and pytest run functions and classes, and pass arguments, because of their names."""
     for symbol in symbols:
         if not symbol.is_module_global:
             continue
-        old_role, new_role = module_name_role(symbol.name), module_name_role(new_name)
-        if old_role == new_role:
-            continue
-        for occurrence in context.bindings.binding_occurrences_of(symbol):
-            raise _refuse(
-                RefusalCodes.RUNTIME_PROTOCOL_NAME,
-                f"unittest finds {symbol.name if old_role else new_name} by its name.",
-                _location_of(context.bindings, occurrence),
-            )
-    _refuse_names_that_pytest_looks_up(
-        context, symbols, new_name, uses_pytest(context.workspace)
-    )
-
-
-def _refuse_names_that_pytest_looks_up(
-    context: AnalyzedWorkspace,
-    symbols: set[Symbol],
-    new_name: str,
-    pytest_use: PytestUse,
-) -> None:
-    """Tests, test classes, hooks, fixtures, and the parameters that pytest fills with fixtures by name."""
-    collected_names_are_configured = pytest_use.collected_names_are_configured
-    for symbol in symbols:
-        in_a_class = bool(symbol.scope) and symbol.scope[-1].kind is ScopeKind.CLASS
-        for occurrence in context.bindings.binding_occurrences_of(symbol):
-            location = _location_of(context.bindings, occurrence)
-            is_proven_not_a_fixture = functools.partial(
-                _is_proven_not_a_fixture, context, occurrence.file
-            )
-            if not pytest_use.may_define_fixtures:
-                is_proven_not_a_fixture = _no_decorator_makes_a_fixture
-            if occurrence.role is OccurrenceRole.PARAMETER:
-                function_scope = occurrence.scope
-                class_name = None
-                if (
-                    function_scope.parent is not None
-                    and function_scope.parent.kind is ScopeKind.CLASS
-                ):
-                    class_name = getattr(function_scope.parent.node, "name", None)
-                if gets_arguments_by_name(
-                    function_scope.node,
-                    class_name,
-                    is_proven_not_a_fixture,
-                    collected_names_are_configured,
-                ):
-                    raise _refuse(
-                        RenameRefusalCodes.PARAMETER_KEYWORD_USE_POSSIBLE,
-                        f"pytest passes {symbol.name} by its name, to a test, a fixture, or a hook.",
-                        location,
-                    )
-                continue
-            if not (symbol.is_module_global or in_a_class):
-                continue
-            old_role = pytest_name_role(symbol.name, collected_names_are_configured)
-            new_role = pytest_name_role(new_name, collected_names_are_configured)
-            if old_role != new_role:
+        for name in (symbol.name, new_name):
+            role = role_of_a_module_global(name)
+            if role is not None:
                 raise _refuse(
                     RefusalCodes.RUNTIME_PROTOCOL_NAME,
-                    f"pytest finds {symbol.name if old_role else new_name} by its name {old_role or new_role}.",
-                    location,
+                    f"{role}.",
+                    _location_of(
+                        context.bindings,
+                        context.bindings.binding_occurrences_of(symbol)[0],
+                    ),
                 )
-            if may_be_fixture(occurrence.node, is_proven_not_a_fixture):
-                raise _refuse(
-                    RefusalCodes.RUNTIME_PROTOCOL_NAME,
-                    f"{symbol.name} may be a pytest fixture, which tests ask for by its name.",
-                    location,
-                )
-
-
-def _no_decorator_makes_a_fixture(decorator: ast.expr) -> bool:
-    return True
-
-
-def _is_proven_not_a_fixture(
-    context: AnalyzedWorkspace,
-    path: str,
-    decorator: ast.expr,
-    seen: frozenset[int] = frozenset(),
-) -> bool:
-    """A decorator that is a builtin or comes from the standard library, which has no pytest fixtures, or the
-    `.setter`, `.getter`, or `.deleter` of a property made by such decorators. A decorator of the workspace or of any
-    other library may be a fixture (a wrapper of `pytest.fixture`, `pytest_cases.fixture`, say).
-    """
-    target = decorator.func if isinstance(decorator, ast.Call) else decorator
-    accessor = (
-        isinstance(target, ast.Attribute)
-        and target.attr in ("setter", "getter", "deleter")
-        and isinstance(target.value, ast.Name)
-    )
-    while isinstance(target, ast.Attribute):
-        target = target.value
-    if not isinstance(target, ast.Name):
-        return False
-    occurrences = context.bindings.module_of_file(path).occurrences_of_node(target)
-    if not occurrences:
-        return False
-    for occurrence in occurrences:
-        origin = context.bindings.origin_of(occurrence.symbol)
-        if origin.kind is SymbolKind.BUILTIN:
-            continue
-        if (
-            origin.kind is SymbolKind.EXTERNAL
-            and (origin.module or "").partition(".")[0] in STANDARD_LIBRARY_MODULES
-        ):
-            continue
-        if (
-            accessor
-            and origin.kind is SymbolKind.BINDING
-            and _is_a_property_of_proven_decorators(context, origin, seen)
-        ):
-            continue
-        return False
-    return True
-
-
-def _is_a_property_of_proven_decorators(
-    context: AnalyzedWorkspace, symbol: Symbol, seen: frozenset[int]
-) -> bool:
-    """Every binding of the name is a `def` whose decorators are proven not to be fixtures, one of them `property` or
-    an accessor of one.
-    """
-    bindings = context.bindings.binding_occurrences_of(symbol)
-    if not bindings:
-        return False
-    for binding in bindings:
-        definition = binding.node
-        if (
-            not isinstance(definition, (ast.FunctionDef, ast.AsyncFunctionDef))
-            or not definition.decorator_list
-        ):
-            return False
-        if id(definition) in seen:
-            continue  # being checked already, further up
-        inner = seen | {id(definition)}
-        if not all(
-            _is_proven_not_a_fixture(context, binding.file, decorator, inner)
-            for decorator in definition.decorator_list
-        ):
-            return False
-    return True
 
 
 # ---- modules and packages -----------------------------------------------------------------------------------

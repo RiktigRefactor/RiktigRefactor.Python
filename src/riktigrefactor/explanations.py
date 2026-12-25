@@ -266,7 +266,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Give another name that the file and its importers do not use.",),
     ),
     "function-name-has-a-role": Explanation(
-        "Extract Method: the new name is a dunder name, a name that unittest or pytest looks up in a module, or a name that a build file mentions with the module.",
+        "Extract Method: the new name is a dunder name, a name that unittest looks up in a module, or a name that a build file mentions with the module.",
         (
             "Give a name that is not a dunder and that test frameworks and build files do not look up.",
         ),
@@ -314,7 +314,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "module-name-taken": Explanation(
-        "Move to Module Level: the module cannot have a new global with the function's name, also because unittest or pytest looks it up in a module. Move to Module: the target already has or uses the name, or unittest or pytest looks it up in a module.",
+        "Move to Module Level: the module cannot have a new global with the function's name, also because unittest looks it up in a module. Move to Module: the target already has or uses the name, or unittest looks it up in a module.",
         ("Choose another target, or rename one of the names first.",),
     ),
     "not-a-simple-assignment": Explanation(
@@ -536,7 +536,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Change the use that the message names to `Source.name` first.",),
     ),
     "member-not-movable": Explanation(
-        "Move Static Member: pytest looks the method's name up in test classes, the name is private or special (starts with `__`), the member is the only statement of its class, an attribute's value is not a constant or a tuple of constants, the next statement is a string that would become the docstring, the name is one that Python looks up on files, generators, and mappings (such as `write`), or that a mapping pattern, or `isinstance` with a type that the workspace mentions, looks for (such as `get`, and `aclose` for `AsyncGenerator`), the source module may run both as the script and as an import while the attribute can change, or a static method uses `super`, `__class__`, `global`, a private name, or a name other than a builtin or a local (such as a global of its module, when the target is in another module, or a builtin that the target module defines, or that a star import or other code may hide with a global of either module), is in a module with other `from __future__` imports than the target's, or has an annotation, type parameter, or non-constant default.",
+        "Move Static Member: the name is private or special (starts with `__`), the member is the only statement of its class, an attribute's value is not a constant or a tuple of constants, the next statement is a string that would become the docstring, the name is one that Python looks up on files, generators, and mappings (such as `write`), or that a mapping pattern, or `isinstance` with a type that the workspace mentions, looks for (such as `get`, and `aclose` for `AsyncGenerator`), the source module may run both as the script and as an import while the attribute can change, or a static method uses `super`, `__class__`, `global`, a private name, or a name other than a builtin or a local (such as a global of its module, when the target is in another module, or a builtin that the target module defines, or that a star import or other code may hide with a global of either module), is in a module with other `from __future__` imports than the target's, or has an annotation, type parameter, or non-constant default.",
         ("Keep the member, or remove what the message names first.",),
     ),
     "function-defined-after-class": Explanation(
@@ -592,7 +592,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Give an identifier such as `TAX_RATE`.",),
     ),
     "constant-name-taken": Explanation(
-        "Extract Constant: the name is a builtin or a submodule, is already used in the file or as an attribute of the module, or is one that unittest or pytest looks up in a module.",
+        "Extract Constant: the name is a builtin or a submodule, is already used in the file or as an attribute of the module, or is one that unittest looks up in a module.",
         ("Give another name.",),
     ),
     "name-already-used": Explanation(
@@ -720,9 +720,9 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "runtime-protocol-name": Explanation(
-        "Rename: the old or the new name is a dunder name (`__x__`), which Python looks up by spelling; or a name that unittest or pytest finds by its spelling, such as a fixture, a test that would stop or start to be found, or `setUpModule`. Convert to Instance Method, Extract Object from Arguments, Inline Function with `inlineAll`, Make Method Static, Reorder Parameters, Replace Duplicate Function, and Replace Parameter with Value: Python, its standard library, unittest, pytest, or something that a build file configures may call the function or method by its name, such as `write` of an object that `print` gets.",
+        "Rename: the old or the new name is a dunder name (`__x__`), which Python looks up by spelling; or a name that unittest finds by its spelling, such as `setUpModule`. Convert to Instance Method, Extract Object from Arguments, Inline Function with `inlineAll`, Make Method Static, Reorder Parameters, Replace Duplicate Function, and Replace Parameter with Value: Python, its standard library, unittest, or something that a build file configures may call the function or method by its name, such as `write` of an object that `print` gets.",
         (
-            "Keep the name; Python or a test framework finds it by its spelling.",
+            "Keep the name; Python or unittest finds it by its spelling.",
             "Choose another new name if that one is the problem.",
         ),
     ),
@@ -742,7 +742,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "import-is-used": Explanation(
-        "Remove Unused Import: the name is used or may be reached through the module, or something finds it in the module by its name or kind (a test, `setUpModule`, a fixture, a subclass of `unittest.TestCase`, or an entry point), or the file is a package `__init__.py`.",
+        "Remove Unused Import: the name is used or may be reached through the module, or something finds it in the module by its name or kind (`setUpModule`, a subclass of `unittest.TestCase`, or an entry point), or the file is a package `__init__.py`.",
         ("Keep the import.",),
     ),
     "import-may-have-effects": Explanation(
@@ -916,7 +916,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Rename the parameter at its `def` instead.",),
     ),
     "parameter-keyword-use-possible": Explanation(
-        'Rename: the parameter may be passed by keyword by a call that cannot be traced (a method, lambda, decorated function, or function used as a value), or by a call that uses `**` unpacking, or pytest passes it by name, a library may get it as the key of a dict (`Thread(target=f, kwargs={...})`, `{"()": "lib.f", "stream": ...}`), code in a string may pass it, or a module made from a file may give the function; or such a call passes the new name, which fails now or goes to `**kwargs`; or the function, or a name that imports it, is replaced by other code, such as `mock.patch`, or can be something else too, or is imported in a class body.',
+        'Rename: the parameter may be passed by keyword by a call that cannot be traced (a method, lambda, decorated function, or function used as a value), or by a call that uses `**` unpacking, or a library may get it as the key of a dict (`Thread(target=f, kwargs={...})`, `{"()": "lib.f", "stream": ...}`), code in a string may pass it, or a module made from a file may give the function; or such a call passes the new name, which fails now or goes to `**kwargs`; or the function, or a name that imports it, is replaced by other code, such as `mock.patch`, or can be something else too, or is imported in a class body.',
         ("Keep the parameter's name, or make the calls traceable first.",),
     ),
     "dunder-all-not-analyzable": Explanation(
@@ -1009,6 +1009,12 @@ EXPLANATIONS: dict[str, Explanation] = {
         "Rename: a string equals the old name, and strings are not changed; if the program looks the symbol up with it, the lookup fails.",
         (
             "Read the string: change it by hand, as a separate change, only if it means the renamed name.",
+        ),
+    ),
+    "pytest-name-changed": Explanation(
+        "Rename: pytest finds tests, hooks and fixtures by their names, so after the rename it stops or starts to find one, or looks for a fixture with another name; parameters and strings that name a fixture are not renamed. Remove Unused Import: pytest may have found what was imported.",
+        (
+            "Rename the parameters and strings that name the fixture, and check that pytest still collects the tests.",
         ),
     ),
     "commit-failed": Explanation(

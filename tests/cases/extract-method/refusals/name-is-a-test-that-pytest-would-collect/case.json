@@ -1,9 +1,0 @@
-{
-  "refuse": "function-name-has-a-role",
-  "options": {
-    "newName": "test_doubling"
-  },
-  "spec": [
-    "Python feature: pytest test discovery"
-  ]
-}

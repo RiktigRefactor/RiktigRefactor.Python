@@ -39,7 +39,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - A display is used in any other way, such as returned, assigned, iterated, or changed (`mutable-literal-may-escape`).
 - An occurrence is somewhere a name would behave differently: a whole expression statement (such as a docstring), an f-string or template string, a match pattern, an annotation, a type alias or type parameter, anything evaluated in a class body (including a method's defaults and decorators), or another file.
 - The name is not an identifier, is a keyword, is not NFKC-normalized, or starts with two underscores.
-- The name is a builtin, a submodule (or any entry of the package's directory with the name, or any name where the workspace mentions `__path__`), or already used in the file or as an attribute of the module anywhere in the workspace, or unittest or pytest looks it up in a module (such as `pytestmark` or `load_tests`).
+- The name is a builtin, a submodule (or any entry of the package's directory with the name, or any name where the workspace mentions `__path__`), or already used in the file or as an attribute of the module anywhere in the workspace, or unittest looks it up in a module (such as `load_tests`).
 - The workspace has the name somewhere, also in a comment or a string, and code may use the module's names by spelling: `globals()`, `vars()`, `eval`, `exec`, `getattr` and its relatives with the name, `from module import *`, or frames.
 - Code gives the module globals whose names it computes, as `globals().update(settings)` does, or a star import of an unknown module may bind the name (`constant-name-taken`).
 

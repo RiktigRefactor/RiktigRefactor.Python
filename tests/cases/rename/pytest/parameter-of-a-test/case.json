@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "spec": [
+    "Python feature: pytest fixtures"
+  ],
+  "notes": "pytest passes a fixture by the name of the parameter, so Rename warns. Here none has the name, and the default stays.",
+  "warnings": [
+    "pytest-name-changed"
+  ]
+}

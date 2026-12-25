@@ -54,7 +54,6 @@ from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
 from riktigrefactor.names_in_strings import find_strings_naming_globals
 from riktigrefactor.names_looked_up import NAMES_THE_LANGUAGE_LOOKS_UP
-from riktigrefactor.names_of_test_frameworks import is_found_in_a_class
 from riktigrefactor.names_set_from_outside import (
     star_import_that_may_bind,
     why_global_may_be_set_from_outside,
@@ -443,11 +442,6 @@ class _Move:
             raise refuse(
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
                 "is the only statement of its class, which would be left empty",
-            )
-        if isinstance(member, _FUNCTION_NODES) and is_found_in_a_class(name):
-            raise refuse(
-                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
-                "has a name that unittest looks up in test classes, and runs",
             )
         following = source_class.body[1]
         if member is source_class.body[0] and is_docstring(following):

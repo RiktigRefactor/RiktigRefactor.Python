@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "build_database"
+  },
+  "spec": [
+    "Python feature: pytest fixtures"
+  ],
+  "notes": "Tests ask for the fixture by its name= argument, which stays; the warning only says that the function may be one.",
+  "warnings": [
+    "pytest-name-changed"
+  ]
+}

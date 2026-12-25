@@ -1,9 +1,0 @@
-{
-  "options": {
-    "newName": "database"
-  },
-  "refuse": "runtime-protocol-name",
-  "spec": [
-    "Python feature: pytest fixtures"
-  ],
-  "notes": "fixture is pytest.fixture, imported by name."}

@@ -1,26 +1,26 @@
-"""Names that unittest and pytest look up by spelling: they run, or pass a value to, whatever has such a name.
+"""Names that unittest looks up by spelling, and what Rename says about the names that pytest looks up.
 
-unittest's and pytest's names count in every file: pytest collects any file that its command line names, whatever the
-file is called and whether or not the workspace mentions pytest. A decorated function counts as a possible fixture only
-where the workspace may define fixtures (see uses_pytest).
+unittest is in the standard library, so a refactoring refuses to change what it finds by a name. pytest is a framework like
+any other: changing a name that it looks up is accepted, and Rename reports it with the warning `pytest-name-changed`.
 """
 
 from __future__ import annotations
 
 import ast
-import re
-from collections.abc import Callable
-from dataclasses import dataclass
-from pathlib import Path
-from typing import TYPE_CHECKING
+from collections.abc import Iterator
 
-from riktigrefactor.source_files import files_under
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.protocol import RefactoringWarning
+from riktigrefactor.semantics import OccurrenceRole, ScopeKind, Symbol
+from riktigrefactor.syntax_trees import spelled_in
+from riktigrefactor.workspace import SourceFile
 
-if TYPE_CHECKING:
-    from riktigrefactor.workspace import Workspace
+PYTEST_NAME_WARNING = "pytest-name-changed"
 
-_MODULE_NAMES = frozenset(["load_tests", "setUpModule", "tearDownModule"])
-_PYTEST_MODULE_NAMES = frozenset(
+_NAMES_UNITTEST_LOOKS_UP_IN_A_MODULE = frozenset(
+    ["load_tests", "setUpModule", "tearDownModule"]
+)
+_NAMES_PYTEST_LOOKS_UP = frozenset(
     [
         "setup_module",
         "teardown_module",
@@ -30,141 +30,150 @@ _PYTEST_MODULE_NAMES = frozenset(
         "collect_ignore_glob",
     ]
 )
-_PYTEST_METHOD_NAMES = frozenset(
-    ["setup_class", "teardown_class", "setup_method", "teardown_method"]
-)
-_PYTEST_CONFIGURATION_FILES = frozenset(
-    ["pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml"]
-)
-_FILES_THAT_MAY_CONFIGURE_PYTEST = frozenset(["pyproject.toml", "setup.cfg", "tox.ini"])
-_SPELLS_PYTEST = re.compile(r"(?<!\w)_?pytest")
-_OPTIONS_THAT_CHANGE_COLLECTED_NAMES = re.compile(r"python_functions|python_classes")
+_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
-def role_of_a_module_global(name: str, workspace: Workspace) -> str | None:
-    """Why unittest or pytest would use a global of a module because of its name alone."""
-    role = module_name_role(name)
-    if role is not None:
-        return f"unittest finds a function of a module by its name, {role}"
-    role = pytest_name_role(name, uses_pytest(workspace).collected_names_are_configured)
-    if role is not None:
-        return f"pytest finds a global of a module by its name, {role}"
+def role_of_a_module_global(name: str) -> str | None:
+    """Why unittest would use a global of a module because of its name alone."""
+    if name in _NAMES_UNITTEST_LOOKS_UP_IN_A_MODULE:
+        return f"unittest finds a function of a module by its name, as {name}"
     return None
 
 
-def module_name_role(name: str) -> str | None:
-    """What a module-level definition does because of its name alone, for unittest."""
-    return f"as {name}" if name in _MODULE_NAMES else None
-
-
-def is_found_in_a_class(name: str) -> bool:
-    return name.startswith("test")
-
-
-@dataclass(frozen=True)
-class PytestUse:
-    may_define_fixtures: bool
-    """A decorated function may be a fixture, which tests ask for by its name."""
-    collected_names_are_configured: bool
-    """`python_functions` or `python_classes` may set which names pytest collects, so any name may be collected."""
-
-
-def uses_pytest(workspace: Workspace) -> PytestUse:
-    """Fixtures may be defined where a file spells `pytest` (an import, a plugin, a hook such as `pytest_configure`),
-    where a file is named as pytest finds tests and plugins by default (`test_*.py`, `*_test.py`, `conftest.py`), or
-    where a configuration file of pytest is there. A configuration file of pytest, or another file of the workspace
-    (`-o python_functions=...`), may set which names pytest collects. Computed once per workspace.
+def warnings_about_names_of_pytest(
+    context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str
+) -> Iterator[RefactoringWarning]:
+    """What pytest finds, or stops finding, after the rename: by default it collects `test*` functions and `Test*`
+    classes, calls hooks and xunit-style setup by name, and passes a fixture to each parameter with its name.
     """
-    cached = workspace.analysis_cache.get("pytest use")
-    if cached is None:
-        cached = _pytest_use(workspace)
-        workspace.analysis_cache["pytest use"] = cached
-    return cached
-
-
-def _pytest_use(workspace: Workspace) -> PytestUse:
-    texts = [file.text for file in workspace.files.values()] + list(
-        workspace.scripts.values()
-    )
-    configured = False
-    may_define_fixtures = any(
-        _is_named_like_a_test_file(path) for path in workspace.files
-    ) or any(_SPELLS_PYTEST.search(text) for text in texts)
-    for path in _files_that_may_configure_pytest(workspace.root):
-        text = path.read_text(encoding="utf-8", errors="replace")
-        if path.name in _PYTEST_CONFIGURATION_FILES or "pytest" in text:
-            may_define_fixtures = True
-            configured = configured or bool(
-                _OPTIONS_THAT_CHANGE_COLLECTED_NAMES.search(text)
+    for symbol in sorted(symbols, key=lambda symbol: (symbol.module, symbol.name)):
+        for occurrence in context.bindings.binding_occurrences_of(symbol):
+            file = context.file(occurrence.file)
+            location = file.location_of_offsets(
+                occurrence.start_offset, occurrence.end_offset
             )
-    if not configured:
-        configured = any(
-            _OPTIONS_THAT_CHANGE_COLLECTED_NAMES.search(text) for text in texts
-        )  # `-o python_functions=...`
-    return PytestUse(may_define_fixtures, configured)
+            if occurrence.role is OccurrenceRole.PARAMETER:
+                if _pytest_passes_arguments_by_name(context, file, occurrence.node):
+                    yield RefactoringWarning(
+                        PYTEST_NAME_WARNING,
+                        f"pytest passes {symbol.name} by its name, as a fixture or an argument of parametrize, "
+                        f"which is not renamed; it will look for {new_name} instead.",
+                        location,
+                    )
+            elif symbol.is_module_global and occurrence.scope.kind is ScopeKind.MODULE:
+                yield from _warnings_about_what_is_collected(
+                    occurrence.node, symbol.name, new_name, location
+                )
+                if isinstance(occurrence.node, _FUNCTIONS):
+                    yield from _warnings_about_a_fixture(
+                        context, occurrence.node, new_name, location
+                    )
 
 
-def _is_named_like_a_test_file(path: str) -> bool:
-    name = path.rpartition("/")[2]
-    return (
-        name == "conftest.py"
-        or (name.startswith("test_") and name.endswith(".py"))
-        or name.endswith("_test.py")
-    )
+def _warnings_about_what_is_collected(
+    node: ast.AST, name: str, new_name: str, location
+):
+    old_role, new_role = _role_for_pytest(name, node), _role_for_pytest(new_name, node)
+    if old_role == new_role:
+        return
+    if old_role is not None:
+        yield RefactoringWarning(
+            PYTEST_NAME_WARNING,
+            f"pytest will no longer find {name} by its name, {old_role}.",
+            location,
+        )
+    if new_role is not None:
+        yield RefactoringWarning(
+            PYTEST_NAME_WARNING,
+            f"pytest will now find {new_name} by its name, {new_role}.",
+            location,
+        )
 
 
-def _files_that_may_configure_pytest(root: Path) -> list[Path]:
-    if not root.is_dir():
-        return []
-    names = _PYTEST_CONFIGURATION_FILES | _FILES_THAT_MAY_CONFIGURE_PYTEST
-    return [path for path in files_under(root) if path.name in names]
-
-
-def pytest_name_role(name: str, collected_names_are_configured: bool) -> str | None:
-    """What a module-level or class-level name does for pytest because of its spelling alone: pytest collects
-    `test*` functions and `Test*` classes, and calls hooks (`pytest_*`) and xunit-style setup by name.
-    """
-    if (
-        name in _PYTEST_MODULE_NAMES
-        or name in _PYTEST_METHOD_NAMES
-        or name.startswith("pytest")
-    ):
+def _role_for_pytest(name: str, node: ast.AST) -> str | None:
+    if name in _NAMES_PYTEST_LOOKS_UP or name.startswith("pytest"):
         return f"as {name}"
-    if collected_names_are_configured:
-        return f"as {name}, which pytest's configuration may collect"
-    if name.startswith("test"):
+    if name.startswith("test") and isinstance(node, (*_FUNCTIONS, ast.alias)):
         return "as a test"
-    return "as a test class" if name.startswith("Test") else None
+    is_a_class = isinstance(node, (ast.ClassDef, ast.alias))
+    if name.startswith("Test") and is_a_class and not _is_based_on_test_case(node):
+        return "as a test class"
+    return None
 
 
-def may_be_fixture(
-    function: ast.AST, is_proven_not_a_fixture: Callable[[ast.expr], bool]
-) -> bool:
-    """`@pytest.fixture`, however it is spelled (`fx = pytest.fixture`, a wrapper, a plugin's own `fixture`):
-    tests and other fixtures ask for it with a parameter of the same name, and `usefixtures` and `getfixturevalue`
-    with a string. Any decorator counts, unless it is proven not to be one.
-    """
+def _is_based_on_test_case(node: ast.AST) -> bool:
+    """pytest collects a class based on `unittest.TestCase` whatever its name is."""
     return any(
-        not is_proven_not_a_fixture(decorator)
-        for decorator in getattr(function, "decorator_list", [])
+        "TestCase" in name
+        for base in getattr(node, "bases", [])
+        for name in spelled_in(base)
     )
 
 
-def gets_arguments_by_name(
-    function: ast.AST,
-    class_name: str | None,
-    is_proven_not_a_fixture: Callable[[ast.expr], bool],
-    collected_names_are_configured: bool,
-) -> bool:
-    """A test, a method of a test class, a possible fixture, or a hook, which pytest calls with the fixtures and
-    `parametrize` arguments that its parameters name.
-    """
-    if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
-        return False
-    if collected_names_are_configured or may_be_fixture(
-        function, is_proven_not_a_fixture
+def why_pytest_may_use_an_import(
+    context: AnalyzedWorkspace, symbol: Symbol
+) -> str | None:
+    """pytest runs a test, and finds a hook or a fixture, that a module only imports."""
+    definitions = [
+        binding.node
+        for origin in context.bindings.possible_origins_of(symbol)
+        for binding in context.bindings.binding_occurrences_of(origin)
+        if binding.role is OccurrenceRole.DEFINITION
+    ]
+    if any(
+        getattr(d, "decorator_list", []) and _spells_fixture(d) for d in definitions
     ):
-        return True
-    if class_name is not None and class_name.startswith("Test"):
-        return True
-    return function.name.startswith(("test", "pytest_"))
+        return "as a fixture"
+    return next(
+        filter(None, (_role_for_pytest(symbol.name, d) for d in definitions)), None
+    )
+
+
+def _warnings_about_a_fixture(
+    context: AnalyzedWorkspace, function: ast.AST, new_name: str, location
+) -> Iterator[RefactoringWarning]:
+    if not function.decorator_list:
+        return
+    users = [
+        file.location_of_offsets(
+            file.start_offset(node), file.start_offset(node) + len(function.name)
+        )
+        for file in context.workspace.files.values()
+        for node in ast.walk(file.tree)
+        if isinstance(node, ast.arg)
+        and node.arg == function.name
+        and _pytest_passes_arguments_by_name(context, file, node)
+    ]
+    if users or _spells_fixture(function):
+        yield RefactoringWarning(
+            PYTEST_NAME_WARNING,
+            f"{function.name} may be a pytest fixture, which tests ask for by its name; those parameters and "
+            f"strings are not renamed to {new_name}.",
+            location,
+        )
+    for user in users:
+        yield RefactoringWarning(
+            PYTEST_NAME_WARNING,
+            f"This parameter may ask pytest for the fixture {function.name}, and is not renamed.",
+            user,
+        )
+
+
+def _spells_fixture(function: ast.AST) -> bool:
+    return any(
+        name.endswith("fixture")
+        for decorator in function.decorator_list
+        for name in spelled_in(decorator)
+    )
+
+
+def _pytest_passes_arguments_by_name(
+    context: AnalyzedWorkspace, file: SourceFile, parameter: ast.AST
+) -> bool:
+    """Whether the parameter is of a test, a hook, or a fixture that is defined in a module or a class."""
+    function = context.parents.of(file, context.parents.of(file, parameter))
+    if not isinstance(function, _FUNCTIONS):
+        return False
+    if not isinstance(context.parents.of(file, function), (ast.Module, ast.ClassDef)):
+        return False
+    return function.name.startswith(("test", "pytest_")) or _spells_fixture(function)

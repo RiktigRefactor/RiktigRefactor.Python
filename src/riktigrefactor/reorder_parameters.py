@@ -482,7 +482,7 @@ def _check_global(
             f"{name} is a dunder name, which Python may look up and call.",
             location,
         )
-    role = role_of_a_module_global(name, context.workspace)
+    role = role_of_a_module_global(name)
     if role is not None:
         raise RefusalError(RefusalCodes.RUNTIME_PROTOCOL_NAME, f"{role}.", location)
     build_file = build_file_mentioning(

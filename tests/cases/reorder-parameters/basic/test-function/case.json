@@ -1,0 +1,11 @@
+{
+  "options": {
+    "parameters": [
+      "b",
+      "a"
+    ]
+  },
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

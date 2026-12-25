@@ -64,7 +64,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - A file that would import the target by a name that may not work there, because no file shows that it can be imported by that name, or because the file is in a package and may run as a script, whose import root is its own directory (`module-may-have-another-name`).
 - Any use of the function other than a call by a name that its file defines or imports, such as `module.name()`.
 - A target that does not exist (without `createTarget`), is a package, defines `__getattr__` (which `from target import name` calls for `__path__`), imports a user of the function, or already uses the name.
-- A function whose name unittest or pytest looks up in a module, such as `test_*` or `setup_module`, which would stop running in the source and start in the target.
+- A function whose name unittest looks up in a module, such as `setUpModule`, which would stop running in the source and start in the target.
 - A file that may import the source or the target by a shorter module name, such as `helpers` for `tests/helpers.py` when pytest makes `tests` an import root, in a way that reaches the name.
 - Dynamic access to the name, and any attribute or string anywhere that is spelled like it.
 

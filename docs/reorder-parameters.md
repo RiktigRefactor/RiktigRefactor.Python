@@ -87,7 +87,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - A call may be missed (`calls-not-traced`): the function is a method (also `__init__`), decorated, bound more than once, used as a value (`map(f, ...)`, `functools.partial(f)`, `f.__defaults__`), imported by a star import of a module outside the workspace, or looked up in a class whose metaclass may answer the name.
 - Code may name the function by its spelling, or see the order of its parameters (`calls-not-traced` or `dynamic-access-possible`): `locals()`, `vars()`, `dir()`, `eval`, `exec`, frames, `getattr`, `mock.patch`, doctests, a call in a string, or data for `pickle`.
 - A name of the function may mean something else when a call runs (`function-may-be-unbound`): a builtin of the same name while the global is unbound, or a module with `__getattr__`.
-- unittest, pytest, Python, or a build file may call the function by its name (`runtime-protocol-name`).
+- unittest, Python, or a build file may call the function by its name (`runtime-protocol-name`).
 - A call unpacks arguments with `*` or `**`, does not match the parameters and so raises, or passes a private name by keyword (`call-not-analyzable`).
 - The program can see the source text of a call: in an f-string with `=`, a template string, an annotation, or a type alias (`call-not-analyzable`).
 - The order in which a call, the default values, or the annotations are evaluated may matter and cannot be kept (`evaluation-order`).
