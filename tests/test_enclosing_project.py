@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import warnings
 from pathlib import Path
 
 import pytest
@@ -227,6 +229,50 @@ def test_a_project_can_be_opened_at_its_root(directory, files):
     write_files(directory / "root", files)
 
     assert_can_be_opened(directory, "root")
+
+
+def test_scripts_with_an_initializer_that_nothing_around_them_uses_can_be_opened(
+    directory,
+):
+    scripts = {"__init__.py": "", "main.py": "import util\n", "util.py": ""}
+    write_files(directory / "repository", REPOSITORY)
+    write_files(directory / "repository/scripts", scripts)
+    assert_can_be_opened(directory, "repository/scripts")
+
+    write_files(directory / "repository", {"use.py": "import scripts.util\n"})
+    assert_is_only_a_part(
+        directory,
+        opened="repository/scripts",
+        to_open="repository",
+        why=f"{Path('DIRECTORY', 'repository/use.py')} imports scripts from it",
+    )
+
+
+def test_code_around_the_workspace_gives_no_syntax_warning(directory):
+    write_files(
+        directory,
+        {**REPOSITORY, "scripts/a.py": "", "use.py": "a = '\\d'\nimport b\n"},
+    )
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert_can_be_opened(directory, "scripts")
+
+
+@pytest.mark.skipif(
+    not hasattr(os, "geteuid") or os.geteuid() == 0,
+    reason="only a user other than root may not read a directory without permissions",
+)
+def test_a_directory_around_the_workspace_that_may_not_be_read_is_not_looked_at(
+    directory,
+):
+    write_files(directory, {**REPOSITORY, "scripts/a.py": "", "private/use.py": ""})
+    private = directory / "private"
+    private.chmod(0)
+    try:
+        assert_can_be_opened(directory, "scripts")
+    finally:
+        private.chmod(0o700)
 
 
 def test_other_repositories_and_code_that_does_not_belong_to_the_project_are_not_looked_at(

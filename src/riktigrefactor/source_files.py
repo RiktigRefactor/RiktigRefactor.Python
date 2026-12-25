@@ -7,6 +7,7 @@ program. So a file in one is source when the rest of the program imports it, or 
 from __future__ import annotations
 
 import ast
+import os
 import re
 import stat
 import sys
@@ -192,7 +193,8 @@ def _files_of_the_program(root: Path) -> Iterator[Path]:
 def is_directory_of_the_program(directory: Path) -> bool:
     return not (
         _is_hidden_or_not_of_the_program(directory.name)
-        or (directory / "pyvenv.cfg").exists()
+        # Unlike Path.exists before Python 3.14, this is False below a directory that may not be read.
+        or os.path.exists(str(directory / "pyvenv.cfg"))  # noqa: PTH110
         or is_link(directory)
     )
 

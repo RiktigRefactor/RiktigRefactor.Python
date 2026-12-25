@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import warnings
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -65,7 +66,10 @@ def _larger_project(root: Path) -> _LargerProject | None:
     above = _directories_between(root, repository)
     project = next(filter(_has_a_project_file, above), None)
     is_package = _is_package(root) and not _has_a_project_file(root)
-    if is_package and (repository or project or _is_package(root.parent)):
+    is_part_of_more = project is not None or _is_package(root.parent)
+    if is_package and (
+        is_part_of_more or (repository is not None and not _is_an_import_root(root))
+    ):
         directory = _directory_of_the_package(root)
         return _LargerProject(directory, f"it is a package, {root.name}")
     if (
@@ -91,7 +95,8 @@ def _directories_between(root: Path, repository: Path | None) -> list[Path]:
 
 
 def _is_repository(directory: Path) -> bool:
-    return (directory / ".git").exists()
+    # Unlike Path.exists before Python 3.14, this is False below a directory that may not be read.
+    return os.path.exists(str(directory / ".git"))  # noqa: PTH110
 
 
 def _has_a_project_file(directory: Path) -> bool:
@@ -100,6 +105,18 @@ def _has_a_project_file(directory: Path) -> bool:
 
 def _is_package(directory: Path) -> bool:
     return (directory / "__init__.py").is_file()
+
+
+def _is_an_import_root(root: Path) -> bool:
+    """Whether a file imports another one by a name that starts at the root, as scripts in one directory do."""
+    modules = _Modules(
+        path.relative_to(root).as_posix() for path in python_files(root)[0]
+    )
+    return any(
+        used.import_root == () and not used.is_relative
+        for path in sorted(modules.paths)
+        for used in _uses(root / path, path, modules)
+    )
 
 
 def _directory_of_the_package(package: Path) -> Path:
@@ -167,6 +184,7 @@ class _Use:
     name: str
     import_root: Parts
     """The directory where Python has to look for the name to find the module, or that of a file with a relative import."""
+    is_relative: bool
 
 
 class _Modules:
@@ -214,16 +232,18 @@ def _uses(file: Path, path: str, modules: _Modules) -> Iterator[_Use]:
         text = file.read_bytes().decode("utf-8-sig")
         if modules.last_words.isdisjoint(_WORD.findall(text)):
             return
-        imports = imports_of(path, syntax_trees.parse(text))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            imports = imports_of(path, syntax_trees.parse(text))
     except (OSError, SyntaxError, ValueError, RecursionError):
         return
     directory = Path(path).parent.parts
     for place in sorted(imports.relative & modules.places):
-        yield _Use(".".join(place), directory)
+        yield _Use(".".join(place), directory, is_relative=True)
     for name in sorted(imports.absolute):
         import_root = modules.import_root(name, directory)
         if (
             import_root is not None
             and name.partition(".")[0] not in STANDARD_LIBRARY_MODULES
         ):
-            yield _Use(name, import_root)
+            yield _Use(name, import_root, is_relative=False)

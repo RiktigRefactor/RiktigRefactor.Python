@@ -74,6 +74,7 @@ A workspace is an error, which names the directory to open instead, when:
 - a Python file around it imports a module of it, or a file in it imports a module of it by a name that starts above it, such as `pkg.a` in `pkg/b.py`.
 
 The first two do not hold for a directory that has one of those files itself, and none of them does for the root of a git repository.
+Nor does the first for a directory in a git repository, without such a file or a package around it, whose files import each other by names that start in it, as scripts do.
 Imports are looked for in the whole git repository, but not in other repositories inside it, or else below the nearest directory above with one of those files.
 Without either, only a package is checked, and only the files next to it and one directory below that are read.
 
