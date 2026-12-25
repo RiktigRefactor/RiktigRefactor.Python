@@ -101,6 +101,7 @@ Some refactorings take further locations, as the specification's [Several locati
 
 - `keep` of [Replace Duplicate Function](replace-duplicate-function.md), the function to keep: `--keep-at LINE:COLUMN`, `--keep-file FILE` (by default `--file`), and `--keep-selection-pattern REGEX`, which checks `--keep-at`, or gives the location without it.
 - `additionalOccurrences` of [Extract Constant](extract-constant.md) and [Extract Variable](extract-variable.md): `--also LINE:COLUMN-LINE:COLUMN` and `--also-selection-pattern REGEX`, which may both be repeated.
+  `--all` (`allOccurrences`: true) finds all of them instead, and replaces every one or refuses; it cannot be combined with `--also`.
 
 In a request, each is an option whose value is a location, or a list of them; `file` may be left out, and is then the file of `location`:
 

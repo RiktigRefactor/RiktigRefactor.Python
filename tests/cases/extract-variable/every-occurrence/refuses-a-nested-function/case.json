@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "unit",
+    "allOccurrences": true
+  },
+  "refuse": "occurrence-not-supported",
+  "spec": [
+    "Python §6.14 Lambdas"
+  ],
+  "notes": "Leaving the one in the lambda behind would break the promise that all are replaced."
+}

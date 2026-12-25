@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "unit",
+    "allowFewerEvaluations": true,
+    "allOccurrences": true
+  },
+  "refuse": "evaluated-conditionally",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.11 Boolean operations"
+  ],
+  "notes": "The first occurrence does not always run."
+}

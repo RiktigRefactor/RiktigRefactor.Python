@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import functools
 import io
 import re
 import tokenize
@@ -66,6 +67,21 @@ def parent_map(tree: ast.AST) -> dict[int, ast.AST]:
         for child in ast.iter_child_nodes(node):
             parents[id(child)] = node
     return parents
+
+
+@functools.lru_cache(maxsize=2)
+def parents_in(file: SourceFile) -> dict[int, ast.AST]:
+    return parent_map(file.tree)
+
+
+@functools.lru_cache(maxsize=2)
+def expressions_by_span(file: SourceFile) -> dict[tuple[int, int], ast.expr]:
+    """The outermost expression at each start and end offset."""
+    found: dict[tuple[int, int], ast.expr] = {}
+    for node in ast.walk(file.tree):
+        if isinstance(node, ast.expr):
+            found.setdefault((file.start_offset(node), file.end_offset(node)), node)
+    return found
 
 
 def statement_fills_its_lines(file: SourceFile, statement: ast.stmt) -> bool:

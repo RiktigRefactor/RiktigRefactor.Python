@@ -54,7 +54,7 @@ from riktigrefactor.protocol import (
     UnrollLoopRequest,
 )
 from riktigrefactor.rename import plan_rename
-from riktigrefactor.workspace import Workspace
+from riktigrefactor.workspace import SourceFile, Workspace
 
 
 def naive_rename(workspace: Workspace, request: RenameRequest) -> dict[str, str]:
@@ -229,6 +229,28 @@ def naive_extract_method(
     }
 
 
+def _spans_to_replace(
+    file: SourceFile,
+    request: ExtractVariableRequest | ExtractConstantRequest,
+    start: int,
+    end: int,
+) -> list[tuple[int, int]]:
+    """The selection and the given occurrences, or, for all of them, the same text wherever it is after the selection
+    and not assigned."""
+    if request.all_occurrences:
+        selected = re.escape(file.text[start:end])
+        as_whole_word = rf"(?<!\w){selected}(?!\w)(?! (?:[-+*]|:)?= )"
+        return [
+            match.span()
+            for match in re.finditer(as_whole_word, file.text)
+            if match.start() >= start
+        ]
+    return [(start, end)] + [
+        (file.offset_of_position(location.start), file.offset_of_position(location.end))
+        for location in request.additional_occurrences
+    ]
+
+
 def naive_extract_variable(
     workspace: Workspace, request: ExtractVariableRequest
 ) -> dict[str, str]:
@@ -252,10 +274,7 @@ def naive_extract_variable(
     indentation = text[line_start : file.start_offset(statement)]
     indentation = indentation[: len(indentation) - len(indentation.lstrip(" \t"))]
     assignment = f"{indentation}{request.new_name} = {text[start:end]}\n"
-    spans = [(start, end)] + [
-        (file.offset_of_position(location.start), file.offset_of_position(location.end))
-        for location in request.additional_occurrences
-    ]
+    spans = _spans_to_replace(file, request, start, end)
     for span_start, span_end in sorted(spans, reverse=True):
         text = text[:span_start] + request.new_name + text[span_end:]
     return {file.path: text[:line_start] + assignment + text[line_start:]}
@@ -776,10 +795,7 @@ def naive_extract_constant(
         file.offset_of_position(request.start),
         file.offset_of_position(request.end),
     )
-    spans = [selected] + [
-        (file.offset_of_position(location.start), file.offset_of_position(location.end))
-        for location in request.additional_occurrences
-    ]
+    spans = _spans_to_replace(file, request, *selected)
     text = file.text
     for start, end in sorted(spans, reverse=True):
         text = text[:start] + request.new_name + text[end:]

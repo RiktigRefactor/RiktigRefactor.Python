@@ -102,6 +102,10 @@ OPTIONS = {
         "Also reorder arguments that may depend on each other. This can change behavior: ask the user first."
     ),
     "additionalOccurrences": LOCATIONS,
+    "allOccurrences": _boolean(
+        "Replace every occurrence (of the function for extract-variable, of the file for extract-constant), or refuse "
+        "and name each that cannot be replaced. Prefer it when the expression is to have one place to change."
+    ),
     "allowFewerEvaluations": _boolean(
         "Also replace occurrences of an expression that is then evaluated fewer times. This can change behavior: ask "
         "the user first."
@@ -358,13 +362,14 @@ TOOL_DESCRIPTIONS = {
         "Moves a literal to a new module-level constant and uses its name.",
         "A literal has a meaning that its value does not tell.",
         "A range: the literal.",
-        "A literal where a name behaves the same; give `additionalOccurrences` only for the same fact.",
+        "A literal where a name behaves the same; give `allOccurrences` if it is the same fact everywhere in the file, or "
+        "`additionalOccurrences` for some.",
         (
             "literal-position-not-supported",
             "constant-name-taken",
             "mutable-literal-may-escape",
         ),
-        ("newName", "additionalOccurrences"),
+        ("newName", "additionalOccurrences", "allOccurrences"),
         ("newName",),
     ),
     "extract-variable": ToolDescription(
@@ -373,7 +378,12 @@ TOOL_DESCRIPTIONS = {
         "A range: a whole expression.",
         "Evaluating the expression first cannot be observed.",
         ("evaluation-order-changes", "evaluated-conditionally", "name-already-used"),
-        ("newName", "additionalOccurrences", "allowFewerEvaluations"),
+        (
+            "newName",
+            "additionalOccurrences",
+            "allOccurrences",
+            "allowFewerEvaluations",
+        ),
         ("newName",),
     ),
     "make-method-static": ToolDescription(

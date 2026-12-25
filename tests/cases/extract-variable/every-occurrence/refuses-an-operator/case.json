@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "unit",
+    "allOccurrences": true
+  },
+  "refuse": "expression-not-stable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.7 Binary arithmetic operations"
+  ],
+  "notes": "An operator may give another value each time."
+}

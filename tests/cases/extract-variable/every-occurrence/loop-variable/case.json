@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "unit",
+    "allOccurrences": true
+  },
+  "spec": [
+    "Python §8.3 The for statement"
+  ],
+  "notes": "The body of a `for` runs only once its target is bound."
+}

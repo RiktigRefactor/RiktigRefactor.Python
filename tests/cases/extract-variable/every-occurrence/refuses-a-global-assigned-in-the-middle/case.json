@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "unit",
+    "allowFewerEvaluations": true,
+    "allOccurrences": true
+  },
+  "refuse": "expression-not-stable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.12 The global statement"
+  ],
+  "notes": "The function assigns a global that the expression reads."
+}

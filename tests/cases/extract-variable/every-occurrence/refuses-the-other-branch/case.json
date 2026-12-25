@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "unit",
+    "allOccurrences": true
+  },
+  "refuse": "occurrence-not-supported",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement"
+  ],
+  "notes": "The variable is not assigned in the other branch."
+}

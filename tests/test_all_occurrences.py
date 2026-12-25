@@ -1,0 +1,227 @@
+"""Requests with `allOccurrences` (`--all`): what a refusal names and advises, and every way to give the option."""
+
+import json
+import re
+import shlex
+
+import pytest
+
+from riktigrefactor import cli
+from riktigrefactor.batch import BatchRequestError, parse_actions, run_batch
+from riktigrefactor.workspace import Workspace
+
+SUM_WITH_A_CHANGE_IN_THE_MIDDLE = """\
+def report(a, b, log):
+    log(a + b)
+    a = a * 2
+    log(a + b)
+    return a + b
+"""
+
+
+def extract(directory, program, *arguments, refactoring="extract-variable"):
+    path = directory / "app.py"
+    path.write_text(program, encoding="utf-8")
+    where = ["--workspace", str(directory), "--file", "app.py", "--experimental"]
+    return cli.main([refactoring, *where, "--new-name", "new", *arguments])
+
+
+def text_of(directory):
+    return (directory / "app.py").read_text(encoding="utf-8")
+
+
+def reasons(capsys):
+    result = json.loads(capsys.readouterr().out)
+    return [
+        (r["code"], r["location"]["start"]["line"], r["location"]["start"]["column"])
+        for r in result["reasons"]
+    ]
+
+
+@pytest.mark.parametrize(
+    ("program", "says"),
+    [
+        ("def f(x):\n    return 7 + x\n", "the selection is the only occurrence in the function"),
+        ("def f(x):\n    return 7 + 7\n", "all 2 occurrences in the function"),
+    ],
+)  # fmt: skip
+def test_the_command_says_how_many_occurrences_it_replaced(
+    tmp_path, capsys, program, says
+):
+    assert extract(tmp_path, program, "--range", "2:12-2:13", "--all") == 0
+    assert says in capsys.readouterr().err
+
+
+def test_the_result_has_the_number_of_occurrences(tmp_path, capsys):
+    program = "def f():\n    return 7\n\n\ndef g(x):\n    return x - 7\n"
+    arguments = ["--range", "2:12-2:13", "--all", "--json"]
+    assert extract(tmp_path, program, *arguments, refactoring="extract-constant") == 0
+    assert json.loads(capsys.readouterr().out)["replacedOccurrences"] == 2
+
+
+def test_the_number_of_occurrences_is_only_there_for_all(tmp_path, capsys):
+    program = "def f():\n    return 7\n"
+    assert extract(tmp_path, program, "--range", "2:12-2:13", "--json") == 0
+    assert "replacedOccurrences" not in json.loads(capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("refactoring", ["extract-variable", "extract-constant"])
+@pytest.mark.parametrize(
+    ("program", "arguments"),
+    [
+        ("def f():\n    return 7 + 7\n", ["--range", "2:12-2:13", "--also", "2:16-2:17"]),
+        ("def f():\n    return 7 + 7\n", ["--range", "2:12-2:13", "--also-selection-pattern", r"\+ (7)"]),
+        ("def f():\n    return 7 + 7  # [7]#1 # additionalOccurrences: [7]#2\n", []),
+    ],
+)  # fmt: skip
+def test_all_and_some_occurrences_exclude_each_other(
+    tmp_path, capsys, refactoring, program, arguments
+):
+    arguments = [*arguments, "--all", "--apply"]
+    exit_code = extract(tmp_path, program, *arguments, refactoring=refactoring)
+    assert exit_code == cli.EXIT_ERROR
+    assert "cannot be combined" in capsys.readouterr().err
+    assert text_of(tmp_path) == program
+
+
+def action(pattern, refactoring="extract-variable", **options):
+    location = {"file": "app.py", "selectionPattern": pattern}
+    return {"refactoring": refactoring, "location": location, "options": options}
+
+
+def run_actions(program, *requests):
+    workspace = Workspace.from_texts("/project", {"app.py": program})
+    text = "\n".join(json.dumps(request) for request in requests)
+    result = run_batch(
+        parse_actions(text, workspace), workspace, allow_experimental=True
+    )
+    return result, workspace.apply_edits(result.edits).get("app.py")
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"additionalOccurrences": [{"selectionPattern": r"\+ (7)"}], "allOccurrences": True},
+        {"allOccurrences": "yes"},
+    ],
+)  # fmt: skip
+def test_a_mistake_in_a_request_is_no_refusal(options):
+    with pytest.raises(BatchRequestError):
+        run_actions("def f():\n    return 7 + 7\n", action("return (7)", newName="new", **options))  # fmt: skip
+
+
+def test_a_batch_replaces_all_occurrences_beside_a_rename():
+    result, text = run_actions(
+        "def f(size, log):\n    log(size)\n    log(size)\n",
+        action(r"log\((size)\)\n    log", newName="new", allOccurrences=True),
+        action(r"f\((size)", "rename", newName="length"),
+    )
+    assert text == "def f(length, log):\n    new = length\n    log(new)\n    log(new)\n"
+    assert result.to_json()["results"][0]["replacedOccurrences"] == 2
+
+
+def test_the_commit_message_has_the_option(tmp_path, capsys):
+    program = "def f():\n    return 7 + 7\n"
+    extract(tmp_path, program, "--range", "2:12-2:13", "--all", "--commit-message")
+    trailer = 'app.py:2:12-2:13 {"allOccurrences":true,"newName":"new"}'
+    assert trailer in capsys.readouterr().out
+
+
+def test_a_refusal_names_every_occurrence_that_cannot_be_replaced(tmp_path, capsys):
+    program = """\
+def f(size, log):
+    log(size)
+    if log:
+        log(size)
+    log(f"{size}")
+    log([size for _ in log])
+    size = 3
+    return lambda: size
+"""
+    arguments = ["--range", "4:13-4:17", "--all", "--json"]
+    assert extract(tmp_path, program, *arguments) == cli.EXIT_REFUSED
+    assert reasons(capsys) == [
+        ("occurrence-not-supported", 5, 12),
+        ("occurrence-not-supported", 6, 10),
+        ("expression-not-stable", 7, 5),
+        ("occurrence-not-supported", 8, 20),
+    ]
+
+
+def also_advised(capsys):
+    advice = capsys.readouterr().err
+    return shlex.split(re.search(r"give `([^`]*)`", advice).group(1))
+
+
+def test_the_advised_options_replace_the_occurrences_that_are_safe(tmp_path, capsys):
+    program = "def f(size, log):\n    log(size)\n    log(size)\n    log(lambda: size)\n"
+    selection = ["--range", "3:9-3:13"]
+    assert extract(tmp_path, program, *selection, "--all") == cli.EXIT_REFUSED
+    advised = also_advised(capsys)
+    assert advised == ["--range", "2:9-2:13", "--also", "3:9-3:13"]
+    assert extract(tmp_path, program, *advised, "--apply") == 0
+    assert text_of(tmp_path) == (
+        "def f(size, log):\n    new = size\n    log(new)\n    log(new)\n    log(lambda: size)\n"
+    )
+
+
+def test_the_advised_options_for_a_constant_leave_out_what_is_refused(tmp_path, capsys):
+    program = 'def f(kind: "a" = "a"):\n    return "a" + kind\n'
+    selection = ["--range", "2:12-2:15"]
+    refactoring = "extract-constant"
+    assert extract(tmp_path, program, *selection, "--all", refactoring=refactoring) == 1
+    also = also_advised(capsys)
+    assert also == ["--also", "1:19-1:22"]
+    assert extract(tmp_path, program, *selection, *also, refactoring=refactoring) == 0
+
+
+def commands_advised(capsys):
+    advice = capsys.readouterr().err
+    commands = re.search(r"riktig-py extract-iife.*--apply", advice).group()
+    return [shlex.split(command)[1:] for command in commands.split(" && ")]
+
+
+def test_the_advised_commands_give_one_function_that_every_occurrence_calls(
+    tmp_path, capsys
+):
+    program = SUM_WITH_A_CHANGE_IN_THE_MIDDLE
+    assert extract(tmp_path, program, "--range", "4:9-4:14", "--all") == 1
+    for command in commands_advised(capsys):
+        assert cli.main(command) == 0
+    assert (
+        text_of(tmp_path)
+        == """\
+def report(a, b, log):
+    new = lambda a, b: a + b
+    log((new)(a, b))
+    a = a * 2
+    log((new)(a, b))
+    return (new)(a, b)
+"""
+    )
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "def f(a, b, c):\n    if c:\n        return a + b\n    a = 1\n    return a + b\n",
+        "def f(a, b, c):\n    c(a + b)\n    a = 1\n    return lambda: a + b\n",
+        "def f(a, b, c):\n    c(a + b)\n    a = 1\n    c(a + b, f'{a + b}')\n",
+        "def f(a, b, c):\n    c(a)\n    a = b\n    c(a)\n",
+    ],
+    ids=["other branch", "nested function", "f-string", "only a name"],
+)
+def test_a_function_is_not_advised_where_it_does_not_help(tmp_path, capsys, program):
+    pattern = r"return (a \+ b)|c\((a(?: \+ b)?)[,)]"
+    match = re.search(pattern, program)
+    group = match.lastindex
+    before = program[: match.start(group)]
+    line, column = before.count("\n") + 1, len(before.rsplit("\n", 1)[1]) + 1
+    selection = f"{line}:{column}-{line}:{column + len(match.group(group))}"
+    assert extract(tmp_path, program, "--range", selection, "--all") == 1
+    assert "extract-iife" not in capsys.readouterr().err
+
+
+def test_a_selection_in_the_text_of_an_f_string_is_refused(tmp_path):
+    program = 'def f(x):\n    return f"abc{x}"\n'
+    assert extract(tmp_path, program, "--range", "2:14-2:17", "--all") == 1
