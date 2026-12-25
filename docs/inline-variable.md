@@ -20,6 +20,7 @@ def score(game):
 ```
 
 The value gets parentheses, except where it plainly needs none: a name, a constant, an attribute, a call, an index or a display, and any other value on one line that becomes a whole index, the only argument of a call, or the whole condition of an `if` or `while`.
+A value right next to a keyword, as in `limit()in codes`, keeps them too.
 Parentheses around the use stay.
 
 ## What is refused

@@ -9,6 +9,7 @@ import ast
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.source_statements import is_fully_parenthesized
+from riktigrefactor.workspace import SourceFile
 
 _KEEPS_TOGETHER_BY_ITSELF = (
     ast.Name,
@@ -50,11 +51,17 @@ def is_the_same_without_parentheses(text: str, value: ast.expr) -> bool:
 
 
 def in_place_of(
-    replaced: ast.expr, parent: ast.AST | None, value: ast.expr, text: str
+    file: SourceFile,
+    replaced: ast.expr,
+    parent: ast.AST | None,
+    value: ast.expr,
+    text: str,
 ) -> str:
     """The text of `value`, with parentheses unless it plainly needs none where `replaced` is, a child of `parent`."""
     if is_fully_parenthesized(text):
         return text
+    if _touches_a_word(file, replaced):
+        return f"({text})"
     if _keeps_together(parent, value):
         # A string can hold line breaks.
         is_safe = not has_line_break(text) or (
@@ -64,6 +71,15 @@ def in_place_of(
     else:
         is_safe = not has_line_break(text) and _fills_its_place(replaced, parent, value)
     return text if is_safe else f"({text})"
+
+
+def _touches_a_word(file: SourceFile, node: ast.expr) -> bool:
+    """Whether a letter, digit or underscore is right next to it, as in `limit()in codes`, which would run into a value
+    such as `10`.
+    """
+    start, end = file.start_offset(node), file.end_offset(node)
+    neighbors = file.text[max(0, start - 1) : start] + file.text[end : end + 1]
+    return any(("a" + character).isidentifier() for character in neighbors)
 
 
 def _keeps_together(parent: ast.AST | None, value: ast.expr) -> bool:
