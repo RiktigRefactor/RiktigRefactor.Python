@@ -399,6 +399,63 @@ class ChainExclusiveIfsRequest(_ExperimentalRequest):
         }
 
 
+CONDITION_OPTION = "condition"
+
+
+@dataclass(frozen=True)
+class IntroduceEmptyConditionalRequest(_ExperimentalRequest):
+    file: str
+    position: Position
+    condition: str
+    allow_custom_equality: bool = False
+    selection_pattern: str | None = None
+    experimental: bool = False
+
+    def _request_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {CONDITION_OPTION: self.condition}
+        if self.allow_custom_equality:
+            options[ALLOW_CUSTOM_EQUALITY_OPTION] = True
+        return {
+            "refactoring": "introduce-empty-conditional",
+            "workspace": workspace,
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
+            "options": options,
+        }
+
+
+def condition_from_options(options: dict[str, Any]) -> str:
+    """Raises `ValueError` for an option that is missing or not a string."""
+    condition = options.get(CONDITION_OPTION)
+    if not isinstance(condition, str):
+        raise ValueError(f'the option "{CONDITION_OPTION}" is required, a string.')
+    return condition
+
+
+@dataclass(frozen=True)
+class ReplaceConditionWithKnownValueRequest(_ExperimentalRequest):
+    file: str
+    start: Position
+    end: Position
+    allow_custom_equality: bool = False
+    selection_pattern: str | None = None
+    experimental: bool = False
+
+    def _request_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {}
+        if self.allow_custom_equality:
+            options[ALLOW_CUSTOM_EQUALITY_OPTION] = True
+        return {
+            "refactoring": "replace-condition-with-known-value",
+            "workspace": workspace,
+            "location": Location(
+                self.file, self.start, self.end, self.selection_pattern
+            ).to_json(),
+            "options": options,
+        }
+
+
 EXCLUDE_OPTION = "exclude"
 
 

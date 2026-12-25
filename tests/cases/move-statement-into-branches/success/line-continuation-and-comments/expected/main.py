@@ -5,7 +5,6 @@ def total(a, b, double):
             b
         # doubled
     else:
-        pass
         result = a + \
             b
     # the sum

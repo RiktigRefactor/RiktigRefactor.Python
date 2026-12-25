@@ -1,0 +1,14 @@
+{
+  "options": {
+    "condition": "kind == \"night\"",
+    "allowCustomEquality": true
+  },
+  "warnings": [
+    "custom-equality-assumed"
+  ],
+  "notes": "The parameter's equality is assumed, so the result has a warning.",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.10.1 Value comparisons"
+  ]
+}

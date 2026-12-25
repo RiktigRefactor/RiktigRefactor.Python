@@ -1,0 +1,10 @@
+{
+  "options": {
+    "condition": "flag is True"
+  },
+  "notes": "The if goes above the decorator, and is indented as the function is.",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §8.7 Function definitions"
+  ]
+}

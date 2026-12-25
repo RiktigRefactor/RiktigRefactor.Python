@@ -107,6 +107,8 @@ def move_statement_into_branches(
     ) -> None:
         moved = block.pop(index + 1)
         for position in receiving:
+            if _is_only_a_pass_line(file, branches[position]):
+                expected_branches[position].clear()
             expected_branches[position].append(copy.deepcopy(moved))
 
     new_if, _ = verify_restructured_tree(
@@ -183,6 +185,15 @@ def _statement_after_an_if_at(
     )
 
 
+def _is_only_a_pass_line(file: SourceFile, branch: list[ast.stmt]) -> bool:
+    """Whether the branch is only `pass`, on a line without a comment, which the copy can replace."""
+    if len(branch) != 1 or not isinstance(branch[0], ast.Pass):
+        return False
+    line = branch[0].lineno
+    text = file.text[file.line_start_offset(line) : file.line_text_end_offset(line)]
+    return text.strip() == "pass"
+
+
 def _edits(
     file: SourceFile,
     workspace: Workspace,
@@ -201,7 +212,7 @@ def _edits(
     last_line = file.position_of_offset(file.end_offset(statement)).line
     removed_start, removed_end = lines_of_statement(file, statement)
     newline = newline_of(file.text)
-    insertions: dict[int, str] = {}
+    changes: list[tuple[int, int, str]] = []
     for branch in receiving_branches:
         inner = indentation_of(file, branch[0])
         last = branch[-1]
@@ -209,17 +220,21 @@ def _edits(
         copy_text = reindented_lines(
             file, [statement], first_line, last_line + 1, outer, inner
         )
-        insertion_offset = end_of_lines(file, last_end_line + 1)
+        end = end_of_lines(file, last_end_line + 1)
+        start = end
+        if _is_only_a_pass_line(file, branch):
+            start = file.line_start_offset(last.lineno)
         if not copy_text.endswith(("\n", "\r")):
             copy_text += newline
-        insertions[insertion_offset] = copy_text
-    edits = []
-    removal = ""
-    if removed_start in insertions:
-        removal = insertions.pop(removed_start)
-    edits.append(workspace.edit(file.path, removed_start, removed_end, removal))
-    for offset, text in insertions.items():
-        edits.append(workspace.edit(file.path, offset, offset, text))
+        changes.append((start, end, copy_text))
+    if changes[-1][1] == removed_start:
+        start, _, copy_text = changes.pop()
+        changes.append((start, removed_end, copy_text))
+    else:
+        changes.append((removed_start, removed_end, ""))
+    edits = [
+        workspace.edit(file.path, start, end, text) for start, end, text in changes
+    ]
     edits.sort(key=lambda edit: (edit.start.line, edit.start.column))
     return tuple(edits)
 

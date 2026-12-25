@@ -25,8 +25,10 @@ When the user asked only for a fix or a feature, make only the refactorings that
 | Untangle conditions | `split-and-condition`, `join-nested-ifs`, `chain-exclusive-ifs`, `return-from-each-branch` |
 | Specialize code for one case, then simplify it | `inline-function`, `unroll-loop`, `simplify-constant-condition` |
 | Remove a needless layer | `inline-function` |
+| Give each case of a nested tangle its own branch | `introduce-empty-conditional`, `move-statement-into-branches`, `replace-condition-with-known-value`, `simplify-constant-condition` |
 
 For when each one helps, and when to leave the code alone, see [When and why to refactor](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/when-and-why.md).
+One refactoring is often only a step: the [recipes](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/recipes.md) say how to combine them, by the problem in the code.
 
 ## Refactorings
 
@@ -64,6 +66,8 @@ Review the diff and run the tests after using one.
 | `consolidate-duplicate-conditional-fragments` | cursor on `if` | Moves the statement that every branch of an `if` with an `else` ends with to after the `if`. |
 | `move-statement-into-branches` | cursor on the statement after an `if` | Moves the statement to the end of each branch of the `if` with an `else` before it, except branches that end with `return`, `raise`, `break`, or `continue`. |
 | `chain-exclusive-ifs [--allow-custom-equality]` | cursor on `if` | Turns the `if` and the next `if`, each `name == literal` with different literals, into one `if` / `elif` chain. |
+| `introduce-empty-conditional --condition CONDITION [--allow-custom-equality]` | cursor on the statement | Puts `if CONDITION: pass` with `else: pass` before the statement; the condition tests only locals, such as `kind == "night"` or `name is None`. |
+| `replace-condition-with-known-value [--allow-custom-equality]` | range on the condition | Writes `True` or `False` for a condition that an `if` around it already decided. |
 | `extract-generator` | range of whole statements | Moves statements that yield into a nested generator, called with `yield from`. |
 | `replace-duplicate-function (--keep-at LINE:COLUMN \| --keep-selection-pattern REGEX)` | cursor on the duplicate | Calls the identical function to keep instead, and deletes the duplicate. |
 | `move-to-module --target MODULE` | cursor on the function | Moves a module-level function to another module, copying the imports it uses; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |
