@@ -33,6 +33,7 @@
   Allowing it where reusing the name provably cannot change what any read of it sees (such as an `UnboundLocalError` or an earlier value) would close the chain.
 - Prerelease versions become `-ci.N` instead of `-main.N` (npm packages, tags, and update checks); switch right after a version bump, because `-ci.9` sorts before `-main.8` of the same version.
 - The weekly Older Python Versions workflow fails on the copy for 3.5 and 3.6: 10 tests expect success where these versions are refused (`truth-test-count-changes` for Split And-Condition and Join Nested Ifs, no `dataclasses` for Extract Object from Arguments). Give those tests the refusal as their expectation on these versions.
+  It also fails on 3.7 and 3.8, in test code and test inputs: `pkgutil.resolve_name` is new in 3.9, `continue` in `finally` needs 3.8, and `naive_reorder_parameters` crashes in `astunparse` on 3.7.
 - An import by a name that means nothing from the root, such as `from shop import Order` for `backend/shop.py`, is refused wherever a refactoring would have to change it.
   Where only one file can have the name, and it is not the name of an installed module, the import could be followed and changed.
 - Replace Duplicate Function keeps only a function of the same file (`keep` in another file is refused).
