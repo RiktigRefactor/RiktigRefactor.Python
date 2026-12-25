@@ -59,7 +59,6 @@ The condition is not an `and` (`not-an-and-condition`); the `if` has an `else` o
 
 - its indentation does not extend the header's, has a form feed, or mixes tabs and spaces in different ways;
 - a line that ends with a backslash comes right before the `if` or a statement of the body, whose indentation is then that of the line above;
-- it has a template string, or an f-string `=` field, with an expression that spans lines: these record the source text of the expression, with its line breaks.
 
 ## Command
 

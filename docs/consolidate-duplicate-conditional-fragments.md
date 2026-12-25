@@ -61,7 +61,6 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
   - a copy shares a line with the `if` header, `else:`, or another statement;
   - a branch is not indented more than the `if`, or tabs and spaces are mixed in different ways, or a form feed is in the indentation;
   - a line that ends with a backslash comes right before the `if`, the first statement of a branch, or a copy;
-  - the statement has a template string, or an f-string `=` field, with an expression that spans lines: these record the source text of the expression, with its line breaks.
 
 Only trailing duplicates are moved.
 A statement that every branch starts with would run before the condition instead of after it, which needs the condition and the statement to be independent; that is not done.

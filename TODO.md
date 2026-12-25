@@ -30,8 +30,7 @@
   - Rename refuses attributes other than `self.name` of a closed class, and every `__private` name.
   - Extract Non-capturing Lambda / IIFE takes a local type alias for possibly unbound, and refuses assignments in the body of a `with` statement over a plain lock, such as two statements in `with lock:`; only a call of the builtin `open` is known not to suppress an exception.
   - Extract Non-capturing Lambda / IIFE refuses to assign a variable of the function again when a type alias or the body of a generic class uses it, even when that cannot run during the selection.
-  - Split And-Condition, Join Nested Ifs, Consolidate Duplicate Conditional Fragments, and Move Statement into Branches refuse code with a template string or an f-string `=` field whose expression spans lines, as the specification asks, although lines inside a string are never re-indented, so the recorded text would stay the same.
-  - Move Statement into Branches refuses a branch on its header's line that would get no copy (`if a: return None`), as the specification asks, although it does not change.
+  - Move Statement into Branches refuses a branch on its header's line that would get no copy (`if a: return None`), although the branch does not change.
 - Extract Variable refuses a new name that the function already uses (`name-already-used`), so it cannot give each branch the same `cost = ...; res["cost"] = cost` that Consolidate Duplicate Conditional Fragments needs; the `lift-pass-cost` kata starts after that step.
   Allowing it where reusing the name provably cannot change what any read of it sees (such as an `UnboundLocalError` or an earlier value) would close the chain.
 - Prerelease versions become `-ci.N` instead of `-main.N` (npm packages, tags, and update checks); switch right after a version bump, because `-ci.9` sorts before `-main.8` of the same version.

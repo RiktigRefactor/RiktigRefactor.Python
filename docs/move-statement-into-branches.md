@@ -57,7 +57,6 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
   - a branch, even one that would get no copy, is on the line of its header;
   - a branch is not indented more than the `if`, or tabs and spaces are mixed in different ways, or a form feed is in the indentation;
   - a line that ends with a backslash comes right before the `if`, the first or last statement of a branch, or the statement;
-  - the statement has a template string, or an f-string `=` field, with an expression that spans lines: these record the source text of the expression, with its line breaks.
 
 ## Layout
 

@@ -1,0 +1,8 @@
+{
+  "minimumPythonVersion": "3.8",
+  "notes": "The line that continues the expression is inside the string, so it keeps its indentation, and the recorded text stays the same.",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §2.5.7 f-strings"
+  ]
+}
