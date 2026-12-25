@@ -102,10 +102,10 @@ Any other string that equals the old name gives the warning `string-matches-name
 
 With the cursor on `self.name` in a method, the attribute is renamed when the workspace shows which objects can have it:
 
-- every `.name` in the workspace is `self.name` in a method of one class, or of another class that is closed in the same way and keeps its own, where `self` is the method's first positional parameter, never rebound, and the method is not decorated;
+- every `.name` in the workspace is `self.name` in a method of one class, or of [an unrelated class](#attributes-of-unrelated-classes) that keeps its own, where `self` is the method's first positional parameter, never rebound, and the method is not decorated;
 - the class assigns `self.name`;
 - the class has no base other than `object`, no class keyword or decorator, defines neither the old nor the new name nor `__slots__` or an attribute hook in its body, and is used only by calling it (and importing it), so it has no subclasses;
-- no attribute has the new name, except `self.name` in a class that is closed in the same way, whose methods never get an object of this class; and no class pattern matches either name;
+- no attribute has the new name, except `self.name` in [an unrelated class](#attributes-of-unrelated-classes); and no class pattern matches either name;
 - where the workspace uses `runtime_checkable`, no class with a base declares either name, since `isinstance` with a protocol looks for the attribute by name;
 - the workspace does not mention an abstract class or protocol of the standard library that looks for either name, such as `Traversable` for `name` ([a table](../src/riktigrefactor/names_looked_up.py) lists them), and has no mapping pattern, which calls `get`, where it may register a class as a mapping;
 - [no library visibly gets the class or an object of it](move-static-member.md#objects-that-a-library-gets), as in `logger.addHandler(self)`, since it can look for any attribute by name;
@@ -114,8 +114,17 @@ With the cursor on `self.name` in a method, the attribute is renamed when the wo
 A class that is used other than by calling it (a value in a list, a base class) is refused, because the tool cannot follow it.
 With `allowOpenClass` (`--allow-open-class`), the attribute is renamed in spite of that and of a library that gets an object, and each such use gets the warning `open-class`; the program can behave differently or fail.
 The option also leaves alone `self.name` in the methods of other classes that have no base other than `object` and no class keyword.
+Where another class uses the new name, the option also accepts code that may hand out either class, with the warning `open-class` at each such place.
 The other conditions above still apply, so `.name` on anything but `self`, and `self.name` in a class with a base, are still refused.
 `allowDynamicAccess` does not include this option.
+
+### Attributes of unrelated classes
+
+`self.name` in another class keeps its name, whether it is the old or the new one, when the two classes are proven never to meet, with the same checks as for a [method](#methods):
+
+- neither class is related to the other through base classes, and both are plain classes at the top level of a module, without decorators, class keywords, or attribute hooks;
+- nothing hands out either class or one of its functions, as `Match.total(game)`, `globals()["Match"]`, a list of classes, or `describers.append(describe)` in the class body do: the function could then run on an object of the other class;
+- no code of the workspace uses reflection that could find them, such as `gc.get_objects()`.
 
 Code that may use the attribute by its spelling is refused with `dynamic-access-possible`, unless the matching [option](#dynamic-access-options) is given: a string equal to the old or new name (or a format field that reads it), `__dict__`, `__class__`, `eval`, `exec`, `compile`, `vars`, and `getattr` and its relatives with a name that is not a literal.
 

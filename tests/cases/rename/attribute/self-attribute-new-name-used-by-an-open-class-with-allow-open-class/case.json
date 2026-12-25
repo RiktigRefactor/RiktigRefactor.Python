@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "points",
+    "allowOpenClass": true
+  },
+  "spec": [
+    "Python \u00a76.3.1 Attribute references"
+  ],
+  "warnings": [
+    "open-class"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "score"
+  },
+  "refuse": "attribute-not-supported",
+  "spec": [
+    "Python \u00a76.3.1 Attribute references"
+  ]
+}

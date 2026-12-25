@@ -461,11 +461,46 @@ class ClassFamilies:
             if why is not None:
                 yield f"{symbol.name} {why}", self.definitions[symbol][0].location
         for member in self.members(family):
+            yield from self._where_the_body_hands_out_a_method(member)
             yield from self._where_methods_hand_out_the_class(member, family)
             yield from self._where_the_body_may_give_a_library_the_class(member)
         yield from self._super_outside_the_family(family)
         yield from self._strings_that_name_a_class(family)
         yield from self._attributes_that_may_be_a_class(family)
+
+    def _where_the_body_hands_out_a_method(
+        self, member: ClassDefinition
+    ) -> Iterator[tuple[str, Location]]:
+        """`describers.append(describe)` in the class body gives a plain function, which can be called with any object."""
+        scope = self.bindings.module_of_file(member.file.path).scope_of(member.node)
+        methods = {
+            o.symbol.name
+            for o in self.bindings.occurrences_in_file(member.file.path)
+            if o.scope is scope
+            and o.role is OccurrenceRole.DEFINITION
+            and isinstance(o.node, _FUNCTION_DEFINITIONS)
+        }
+        for name in sorted(methods):
+            for use in self.bindings_in_class(member, name):
+                if use.role is not OccurrenceRole.READ or self._extends_a_property(
+                    member.file, use.node
+                ):
+                    continue
+                yield (
+                    f"{member.node.name} uses its method {name} as a value in its body",
+                    member.file.location_of_offsets(use.start_offset, use.end_offset),
+                )
+
+    def _extends_a_property(self, file: SourceFile, node: ast.AST) -> bool:
+        """`@total.setter`"""
+        attribute = self.context.parents.of(file, node)
+        function = self.context.parents.of(file, attribute)
+        return (
+            isinstance(attribute, ast.Attribute)
+            and attribute.attr in ("getter", "setter", "deleter")
+            and isinstance(function, _FUNCTION_DEFINITIONS)
+            and attribute in function.decorator_list
+        )
 
     def _where_methods_hand_out_the_class(
         self, member: ClassDefinition, family: Family

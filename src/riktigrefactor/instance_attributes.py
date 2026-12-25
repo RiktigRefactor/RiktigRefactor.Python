@@ -15,6 +15,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax
+from riktigrefactor.class_families import Family, class_families
 from riktigrefactor.closed_classes import uses_of_class_other_than_calls
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -35,6 +36,7 @@ from riktigrefactor.protocol import (
     RefactoringWarning,
     RefusalError,
 )
+from riktigrefactor.reflection import find_reflection
 from riktigrefactor.rename_codes import (
     DYNAMIC_ACCESS_WARNING,
     OPEN_CLASS_WARNING,
@@ -183,6 +185,9 @@ def uses_of_instance_attribute(
         )
     occurrences: list[Occurrence] = []
     other_classes_occurrences: list[Occurrence] = []
+    other_objects = _ObjectsOfOtherClasses(
+        context, class_file, class_node, allow_open_class
+    )
     for occurrence in context.bindings.occurrences:
         if (
             occurrence.role not in ATTRIBUTE_ROLES
@@ -197,8 +202,12 @@ def uses_of_instance_attribute(
             continue
         class_of_self = _class_of_self(context, file, occurrence)
         if class_of_self not in (None, class_node) and (
-            (allow_open_class and not _has_base(class_of_self))
-            or _is_closed(context, file, class_of_self)
+            (
+                allow_open_class
+                and occurrence.symbol.name == old_name
+                and not _has_base(class_of_self)
+            )
+            or other_objects.are_those_of(file, class_of_self)
         ):
             other_classes_occurrences.append(occurrence)
             continue
@@ -232,7 +241,9 @@ def uses_of_instance_attribute(
     if found is not None:
         raise _unsupported(f"The attribute may be looked for by {found[0]}.", found[1])
     return InstanceAttributeUses(
-        occurrences, other_classes_occurrences, open_class_warnings
+        occurrences,
+        other_classes_occurrences,
+        [*open_class_warnings, *other_objects.warnings()],
     )
 
 
@@ -244,16 +255,58 @@ def _has_base(class_node: ast.ClassDef) -> bool:
     return has_base_other_than_object or bool(class_node.keywords)
 
 
-def _is_closed(
-    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
-) -> bool:
-    """Whether `self` in the methods of the class is certainly an instance of it, and so not of another class."""
-    try:
-        _check_class_definition_is_closed(context, file, class_node, set())
-    except RefusalError:
-        return False
-    symbol = _symbol_of_class(context, file, class_node)
-    return next(uses_of_class_other_than_calls(context, symbol), None) is None
+class _ObjectsOfOtherClasses:
+    """Whether `self` in another class is certainly not an object of the class whose attribute is renamed.
+
+    That rests on the methods of both classes getting only their own objects, which is proven as for Rename of a method.
+    """
+
+    def __init__(
+        self,
+        context: AnalyzedWorkspace,
+        file: SourceFile,
+        class_node: ast.ClassDef,
+        allow_open_class: bool,
+    ) -> None:
+        self.context = context
+        self.families = class_families(context)
+        self.family = self.families.family_of_class(file, class_node)
+        self.allow_open_class = allow_open_class
+        self.open_families: list[Family] = []
+        """Those that only the option lets pass."""
+        self._reflection_was_found: bool | None = None
+
+    def are_those_of(self, file: SourceFile, other_class: ast.ClassDef) -> bool:
+        other_family = self.families.family_of_class(file, other_class)
+        if other_family == self.family or self._has_reflection():
+            return False
+        for family in (self.family, other_family):
+            if self.families.why_not_understood(family) is not None:
+                return False
+            if self.families.why_open(family):
+                if not self.allow_open_class:
+                    return False
+                if family not in self.open_families:
+                    self.open_families.append(family)
+        return True
+
+    def _has_reflection(self) -> bool:
+        if self._reflection_was_found is None:
+            first = next(find_reflection(self.context), None)
+            self._reflection_was_found = first is not None
+        return self._reflection_was_found
+
+    def warnings(self) -> list[RefactoringWarning]:
+        return [
+            RefactoringWarning(
+                OPEN_CLASS_WARNING,
+                f"{why}, so its methods may get an object of another class, where both names may meet; the rename can "
+                "change what the program does.",
+                where,
+            )
+            for family in self.open_families
+            for why, where in self.families.why_open(family)
+        ]
 
 
 def _check_class_definition_is_closed(
