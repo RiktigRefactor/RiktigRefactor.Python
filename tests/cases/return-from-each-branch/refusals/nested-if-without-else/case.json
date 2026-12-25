@@ -1,0 +1,7 @@
+{
+  "refuse": "branch-does-not-assign",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python \u00a78.1 The if statement"
+  ]
+}

@@ -178,7 +178,7 @@ def find_reflection(
     private_names = _private_names_of_the_workspace(context)
     may_run_in_pytest = _may_run_in_pytest(context)
     for file in context.workspace.files.values():
-        docstrings = _docstrings(file.tree)
+        docstrings = docstrings_in(file.tree)
         for node in ast.walk(file.tree):
             found = _why_reflective(context, file, node, docstrings)
             if found is None and isinstance(node, ast.Attribute):
@@ -235,7 +235,7 @@ def describes_a_class(
     )
 
 
-def _docstrings(tree: ast.Module) -> set[int]:
+def docstrings_in(tree: ast.Module) -> set[int]:
     return {
         id(node.body[0].value)
         for node in ast.walk(tree)

@@ -95,4 +95,5 @@ A kata, under `tests/katas/<kata>/`, is a chain of refactorings: an `input/` pro
 Each step's `actions.jsonl` holds protocol requests with locations in the previous step's output; several requests in one step are a batch.
 Each step's `expected/` holds the files it changed, and the program must pass, and behave as the input does, after every step.
 `tennis-chain` runs refactorings on code that another refactoring has just written, such as Inline Function after Extract Method.
+`early-returns` splits, inlines, and returns from nested branches.
 `tennis1` and `tennis2` are from Emily Bache's [Tennis Refactoring Kata](https://github.com/emilybache/Tennis-Refactoring-Kata), under the MIT license in its directory.

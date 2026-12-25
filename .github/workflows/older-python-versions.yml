@@ -19,6 +19,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python: ["3.7", "3.8", "3.9"]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
     # actions/setup-python has no build of the oldest versions for the current Ubuntu.
     container: ${{ matrix.os == 'ubuntu-latest' && format('python:{0}', matrix.python) || null }}
     steps:
@@ -37,6 +38,7 @@ jobs:
   # The npm package has a copy of the tool for these versions, which npm/older_python.py makes.
   make-copy:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -58,6 +60,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python: ["3.5", "3.6"]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
     container: ${{ matrix.os == 'ubuntu-latest' && format('python:{0}', matrix.python) || null }}
     steps:
       - uses: actions/download-artifact@v8

@@ -1,0 +1,1 @@
+{"refactoring":"split-variable","location":{"file":"main.py","start":{"line":16,"column":13},"end":{"line":16,"column":13}},"options":{"newName":"love"}}

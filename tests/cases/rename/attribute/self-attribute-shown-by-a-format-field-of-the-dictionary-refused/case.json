@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "points"
+  },
+  "refuse": "dynamic-access-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python \u00a72.5.7 f-strings"
+  ]
+}
