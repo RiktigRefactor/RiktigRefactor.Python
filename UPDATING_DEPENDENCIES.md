@@ -15,4 +15,4 @@ The test dependencies in `pyproject.toml` have no versions, by the owner's decis
 So CI can fail without any change here.
 Do not pin them again; the tools that build, lint, and publish stay pinned.
 
-`hatchling`, which builds the package, has no version either.
+`hatchling`, which builds the package, and its plugin `hatch-fancy-pypi-readme` have no version either.

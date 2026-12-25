@@ -1,14 +1,24 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-fancy-pypi-readme"]
 build-backend = "hatchling.build"
 
 [project]
 name = "riktigrefactor"
 version = "0.2.1"
 description = "Seriously safe behavior-preserving refactorings for Python."
-readme = "README.md"
+dynamic = ["readme"]
 requires-python = ">=3.7"
 license = "MIT"
+keywords = ["refactoring", "ai-agents", "mcp"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Software Development :: Code Generators",
+]
 dependencies = []
 
 [project.optional-dependencies]
@@ -25,6 +35,22 @@ riktig-py = "riktigrefactor.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/RiktigRefactor/RiktigRefactor.Python"
+Documentation = "https://github.com/RiktigRefactor/RiktigRefactor.Python/tree/main/docs"
+Issues = "https://github.com/RiktigRefactor/RiktigRefactor.Python/issues"
+
+# PyPI does not resolve the README's relative links, so the package gets them as links to GitHub.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|#|mailto:)([^)]+)\)'
+replacement = '](https://github.com/RiktigRefactor/RiktigRefactor.Python/blob/main/\g<1>)'
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/README.md", "/LICENSE", "/pyproject.toml"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/riktigrefactor"]
