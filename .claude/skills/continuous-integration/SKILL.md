@@ -49,6 +49,12 @@ Put any real logic in the script, not in the CI configuration, so it can be run 
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     ```
 
+## Style
+
+Where two workflows have a significant chunk in common, consider making a shared sub-workflow. Name it with an `_` underscore prefix, to show that it's not meant to be an entry point.
+
+The file name and workflow name should match (e.g. `Build and Test` -> `build_and_test.yml`).
+
 ## Background
 
 - Problem: link check CI was failing due to flakiness, and it was unclear whether it was configured right.

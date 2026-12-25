@@ -23,8 +23,17 @@ Scratch files belong under `.ignore/` (see the gitignore skill), not in a commit
 
 - First line: a short summary in the imperative mood ("Add X", not "Added X"), no trailing period.
 - Use a prefixing system (e.g. Arlo's Commit Notation — see the arlos-commit-notation skill — or Conventional Commits).
-  Each project is different in its conventions, so follow the project's chosen system.
+  Each project is different in its conventions, so follow the project's chosen system; look for it in `CONTRIBUTING.md`.
 - Leave a blank line, then a body explaining *why* the change was made, if that isn't obvious from the summary.
 - If it fixes or relates to a bug report, mention it in the body of the commit message.
 - Keep wording neutral; see the no-personal-reference skill.
-- Don't push unless asked.
+
+## Pushing
+
+Push a working branch as progress is made, after each commit or small group of commits that passes its tests; don't wait until the whole task is done.
+
+## Background
+
+- Problem: a project's `AGENTS.md` said to push after each passing commit, contradicting this skill's "don't push unless asked".
+- Tried: merging the project's commit and push rules into this skill.
+- Result: not yet known.
