@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import ast
 
-from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor import parentheses, syntax_trees
 from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.local_variables import (
     LocalVariableAtCursor,
@@ -28,9 +28,8 @@ from riktigrefactor.protocol import (
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import Occurrence, OccurrenceRole
-from riktigrefactor.source_statements import is_fully_parenthesized
 from riktigrefactor.verification import verify_edits
-from riktigrefactor.workspace import Workspace
+from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class InlineVariableCodes:
@@ -63,25 +62,24 @@ def inline_variable(request: InlineVariableRequest, workspace: Workspace) -> Res
             return Success(workspace.root_text, inlined)
         _check_value(variable, statement.value, assigned, uses)
     _check_uses_follow_the_assignment(variable, statement, uses)
-    edits = _edits(variable, statement, uses, replaces_a_whole_value)
+    edits = _edits(variable, statement, uses)
     verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     return Success(workspace.root_text, tuple(edits))
 
 
 def _edits(
-    variable: LocalVariableAtCursor,
-    statement: ast.Assign,
-    uses: list[Occurrence],
-    replaces_a_whole_value: bool,
+    variable: LocalVariableAtCursor, statement: ast.Assign, uses: list[Occurrence]
 ) -> list[TextEdit]:
     edits = [
         edit_removing_statement(
             variable, statement, InlineVariableCodes.NOT_ASSIGNED_ONCE
         )
     ]
+    file = variable.file
+    value_text = _value_text(file, statement)
     for use in uses:
-        replacement = _value_text_for(
-            variable, statement.value, use, replaces_a_whole_value
+        replacement = parentheses.in_place_of(
+            file, use.node, statement.value, value_text
         )
         edits.append(
             variable.context.workspace.edit(
@@ -111,7 +109,7 @@ def _inlined_where_extract_variable_would_undo_it(
         return None
     workspace = variable.context.workspace
     try:
-        edits = _edits(variable, statement, uses, replaces_a_whole_value=False)
+        edits = _edits(variable, statement, uses)
         inlined = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     except RefusalError:
         return None
@@ -248,51 +246,16 @@ def _check_uses_follow_the_assignment(
             node = variable.context.parents.of(file, node)
 
 
-def _value_text_for(
-    variable: LocalVariableAtCursor,
-    value: ast.expr,
-    use: Occurrence,
-    replaces_a_whole_value: bool,
-) -> str:
-    file = variable.file
-    text = file.text[file.start_offset(value) : file.end_offset(value)]
-    is_atom = isinstance(value, (ast.Name, ast.Constant))
-    is_number = isinstance(value, ast.Constant) and type(value.value) in (
-        int,
-        float,
-        complex,
+def _value_text(file: SourceFile, statement: ast.Assign) -> str:
+    """With the parentheses around it, unless only the line breaks in the assignment needed them."""
+    start, end = file.start_offset(statement.value), file.end_offset(statement.value)
+    text = file.text[start:end]
+    is_in_parentheses = parentheses.are_between(
+        file, file.end_offset(statement.targets[0]), start
     )
-    is_attribute_base = isinstance(
-        variable.context.parents.of(file, use.node), ast.Attribute
-    )
-    breaks_the_line = not _is_the_same_without_parentheses(text, value)
-    needs_parentheses_even_as_a_whole_value = isinstance(
-        value, (newer_syntax.NamedExpr, ast.Yield, ast.YieldFrom)
-    )
-    if (
-        replaces_a_whole_value
-        and not breaks_the_line
-        and not needs_parentheses_even_as_a_whole_value
-    ):
-        return text
-    if (
-        is_atom and not breaks_the_line and not (is_number and is_attribute_base)
-    ) or is_fully_parenthesized(text):
-        return text
-    return f"({text})"
-
-
-def _is_the_same_without_parentheses(text: str, value: ast.expr) -> bool:
-    """Whether the text is the value by itself: line breaks in it are all inside brackets or strings."""
-    if "\n" not in text and "\r" not in text:
-        return True
-    try:
-        [statement] = syntax_trees.parse(f"_ = {text}\n").body
-    except (SyntaxError, ValueError):
-        return False
-    return isinstance(statement, ast.Assign) and syntax_trees.dump(
-        statement.value
-    ) == syntax_trees.dump(value)
+    if is_in_parentheses and not parentheses.line_breaks_need_parentheses(text):
+        return f"({text})"
+    return text
 
 
 DESCRIPTOR = RefactoringDescriptor(

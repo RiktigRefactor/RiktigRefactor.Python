@@ -41,7 +41,7 @@ There both refactorings accept only operands for which a second test has no effe
 
 ## Layout
 
-Each operand keeps its text, with its parentheses, and an operand that spans lines is put in parentheses.
+Each operand keeps its text, with its parentheses, and an operand with a line break outside brackets is put in parentheses.
 Parentheses around the whole condition are dropped.
 A comment inside an operand stays with it, and one around the `and` is dropped.
 A comment ending the `if` line ends the inner `if` line, right before the body as before.

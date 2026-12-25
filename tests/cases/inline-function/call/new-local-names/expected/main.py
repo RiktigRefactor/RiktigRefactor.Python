@@ -6,7 +6,7 @@ def with_tax(amount):
 def invoice(amount):
     total = 10
     subtotal = amount * 2
-    return (subtotal + 1) + total
+    return subtotal + 1 + total
 
 
 assert invoice(3) == 17

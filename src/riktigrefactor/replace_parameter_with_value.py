@@ -14,6 +14,7 @@ from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.function_uses import annotation_only_reads_names
 from riktigrefactor.members_with_a_role import check_function_has_no_role
+from riktigrefactor.parentheses import as_whole_value
 from riktigrefactor.protocol import (
     RefusalCodes,
     RefusalError,
@@ -101,11 +102,9 @@ def replace_parameter_with_value(
     ]
     value_file, value = _the_one_literal(arguments)
 
-    value_text = value_file.text[
-        value_file.start_offset(value) : value_file.end_offset(value)
-    ]
-    if "\n" in value_text or "\r" in value_text:
-        value_text = f"({value_text})"
+    value_text = as_whole_value(
+        value_file.text[value_file.start_offset(value) : value_file.end_offset(value)]
+    )
     assignment_text = f"{parameter_occurrence.source_name} = {value_text}"
     edits = [
         _edit_removing_parameter(context.workspace, function_file, function, parameter),

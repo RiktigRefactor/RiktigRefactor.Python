@@ -68,7 +68,7 @@ def total(subtotal, discount):
   A statement that does not start its line, or continues the line before it after a backslash (`x = 1; \` and then `f = lambda ...`), is refused, since there is no line before it for the `def`.
   A decorator, or the body of a class, can call the enclosing function while that statement still runs, so the function cannot go after it.
 - A `#!` line and an encoding declaration stay on the first two lines of the file.
-- The body is indented by four spaces, or by a tab when the selection is indented with tabs, with its lines otherwise as they were; lines inside a multi-line string are not changed.
+- The body is indented by four spaces, or by a tab when the selection is indented with tabs, with its lines otherwise as they were, also those of an expression that spans lines; lines inside a multi-line string are not changed.
 - The tool does not add blank lines to match a style guide, and does not run a formatter.
 
 ## The name

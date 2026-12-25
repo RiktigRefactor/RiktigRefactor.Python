@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 import ast
 import builtins
-import io
 import keyword
 import unicodedata
 
@@ -22,6 +21,7 @@ from riktigrefactor.names_set_from_outside import (
     why_new_global_is_used_elsewhere,
     why_unspelled_global_may_be_set,
 )
+from riktigrefactor.parentheses import as_whole_value
 from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
     ExtractConstantRequest,
@@ -41,6 +41,7 @@ from riktigrefactor.refactoring_descriptor import (
     additional_occurrences_from_command_line,
     required_name,
 )
+from riktigrefactor.reindentation import reindented_expression
 from riktigrefactor.selection_pattern import (
     check_location_pattern,
     with_further_locations_found,
@@ -52,12 +53,10 @@ from riktigrefactor.semantics import (
     analyze_workspace,
 )
 from riktigrefactor.source_statements import (
-    is_fully_parenthesized,
     is_trivia,
     newline_of,
     parent_map,
     statement_start,
-    string_continuation_lines,
 )
 from riktigrefactor.spelled_names import is_spelled_nowhere
 from riktigrefactor.verification import verify_edits
@@ -393,7 +392,7 @@ def _definition_edit(
 ) -> TextEdit:
     """Defines the constant after the docstring and imports at the top of the module, before any other code runs."""
     newline = newline_of(file.text)
-    definition = f"{name} = {_value_text(file, selected)}"
+    definition = f"{name} = {as_whole_value(reindented_expression(file, selected))}"
     body = file.tree.body
     header_length = 0
     if (
@@ -435,36 +434,6 @@ def _definition_edit(
     return workspace.edit(
         file.path, offset, offset, newline + newline + definition + newline
     )
-
-
-def _value_text(file: SourceFile, selected: ast.expr) -> str:
-    """The literal's text, with its continuation lines dedented as far as the line it starts on."""
-    start, end = file.start_offset(selected), file.end_offset(selected)
-    first_line = file.position_of_offset(start).line
-    line_start = file.line_start_offset(first_line)
-    line_text = file.text[line_start:start]
-    indentation = line_text[: len(line_text) - len(line_text.lstrip(" \t"))]
-    inside_strings = string_continuation_lines(file.text)
-    lines = []
-    for number, line in enumerate(
-        io.StringIO(file.text[start:end], newline=""), first_line
-    ):
-        if (
-            number != first_line
-            and number not in inside_strings
-            and line.startswith(indentation)
-        ):
-            line = line[len(indentation) :]
-        lines.append(line)
-    text = "".join(lines)
-    spans_lines = "\n" in text or "\r" in text
-    if (
-        spans_lines
-        and not isinstance(selected, _DISPLAY_NODES)
-        and not is_fully_parenthesized(text)
-    ):
-        text = f"({text})"
-    return text
 
 
 def _continues_identifier(character: str) -> bool:

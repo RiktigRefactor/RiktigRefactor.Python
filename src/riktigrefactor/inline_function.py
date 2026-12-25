@@ -15,7 +15,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor import parentheses, syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
 from riktigrefactor.literals import is_immutable_literal
@@ -56,7 +56,6 @@ from riktigrefactor.semantics import (
     analyze_workspace,
 )
 from riktigrefactor.source_statements import (
-    is_fully_parenthesized,
     lines_of_statement,
     newline_of,
     start_including_comments_above,
@@ -787,7 +786,7 @@ def _plan_call(
             location,
         )
     returned_text = _text_with_renames(function.file, function.returned, renames)
-    replacement = _replacement_text(function.returned, returned_text, statement, call)
+    replacement = parentheses.in_place_of(file, call, function.returned, returned_text)
     return _CallPlan(
         file,
         call,
@@ -1422,49 +1421,9 @@ def _is_comment_line(file: SourceFile, line: int) -> bool:
 
 
 def _assignment_value_text(file: SourceFile, value: ast.expr) -> str:
-    text = file.text[file.start_offset(value) : file.end_offset(value)]
-    needs_parentheses = isinstance(
-        value, (newer_syntax.NamedExpr, ast.Yield, ast.YieldFrom, ast.GeneratorExp)
-    ) or _spans_lines(text)
-    if needs_parentheses and not is_fully_parenthesized(text):
-        return f"({text})"
-    return text
-
-
-def _spans_lines(text: str) -> bool:
-    return "\n" in text or "\r" in text
-
-
-def _replacement_text(
-    returned: ast.expr, text: str, statement: ast.stmt, call: ast.Call
-) -> str:
-    is_whole_value = (
-        (
-            isinstance(statement, (ast.Return, ast.Expr, ast.Assign))
-            and statement.value is call
-        )
-        or (isinstance(statement, ast.If) and statement.test is call)
-        or (isinstance(statement, ast.For) and statement.iter is call)
+    return parentheses.as_whole_value(
+        file.text[file.start_offset(value) : file.end_offset(value)]
     )
-    if is_fully_parenthesized(text):
-        return text
-    if is_whole_value:
-        is_tuple_in_if = isinstance(returned, ast.Tuple) and isinstance(
-            statement, ast.If
-        )
-        if (
-            isinstance(returned, newer_syntax.NamedExpr)
-            or is_tuple_in_if
-            or _spans_lines(text)
-        ):
-            return f"({text})"
-        return text
-    is_atom = isinstance(
-        returned, (ast.Name, ast.Call, ast.Attribute, ast.Subscript)
-    ) and not _spans_lines(text)
-    if is_atom:
-        return text
-    return f"({text})"
 
 
 def _edit_removing_definition(

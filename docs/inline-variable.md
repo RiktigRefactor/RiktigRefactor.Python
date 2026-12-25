@@ -19,6 +19,9 @@ def score(game):
     return describe(game, "")
 ```
 
+The value gets parentheses only where the statement would mean something else, or nothing, without them, as in `(first - second) * 2`, or as an argument that is a tuple or has a `:=`.
+Parentheses that are already there stay, around the value as around the use, except those that only a line break in the assignment needed.
+
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.

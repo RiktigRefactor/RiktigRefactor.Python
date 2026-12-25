@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor.parentheses import line_breaks_need_parentheses
 from riktigrefactor.protocol import RefusalCodes, RefusalError
 from riktigrefactor.reindentation import (
     LayoutError,
@@ -20,7 +21,6 @@ from riktigrefactor.reindentation import (
 )
 from riktigrefactor.source_statements import (
     continues_the_line_before,
-    is_fully_parenthesized,
     lines_with_endings,
 )
 from riktigrefactor.workspace import SourceFile
@@ -152,16 +152,14 @@ def as_and_operand(text: str, operand: ast.expr) -> str:
     needs_parentheses = isinstance(operand, _PRECEDENCE_BELOW_AND_OPERAND) and not (
         isinstance(operand, ast.BoolOp) and isinstance(operand.op, ast.And)
     )
-    if ("\n" in text or "\r" in text) and not is_fully_parenthesized(text):
-        needs_parentheses = True
-    if needs_parentheses:
+    if needs_parentheses or line_breaks_need_parentheses(text):
         return f"({text})"
     return text
 
 
 def as_condition(text: str) -> str:
     """The text of an operand of `and`, as the whole condition of an `if`: in parentheses if it spans lines."""
-    if ("\n" in text or "\r" in text) and not is_fully_parenthesized(text):
+    if line_breaks_need_parentheses(text):
         return f"({text})"
     return text
 

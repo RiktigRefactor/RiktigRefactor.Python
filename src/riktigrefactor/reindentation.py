@@ -9,6 +9,7 @@ import tokenize
 from riktigrefactor.protocol import RefusalCodes, RefusalError
 from riktigrefactor.source_statements import (
     continues_the_line_before,
+    lines_with_endings,
     statement_start,
     string_continuation_lines,
 )
@@ -115,3 +116,29 @@ def _lines_that_start_statements(file: SourceFile) -> set[int]:
             lines.add(token.start[0])
         after_line_end = token.type == tokenize.NEWLINE
     return lines
+
+
+def reindented_expression(
+    file: SourceFile, expression: ast.expr, indentation: str = ""
+) -> str:
+    """The text of the expression for a line with this indentation.
+
+    Its other lines keep their place relative to the line that it starts on, except those that start inside a string, or
+    are indented less than that line.
+    """
+    start, end = file.start_offset(expression), file.end_offset(expression)
+    first_line = file.position_of_offset(start).line
+    line_text = file.text[file.line_start_offset(first_line) : start]
+    old_indentation = line_text[: len(line_text) - len(line_text.lstrip(" \t"))]
+    inside_strings = string_continuation_lines(file.text)
+    lines = []
+    for number, line in enumerate(lines_with_endings(file.text[start:end]), first_line):
+        if (
+            number != first_line
+            and number not in inside_strings
+            and line.strip()
+            and line.startswith(old_indentation)
+        ):
+            line = indentation + line[len(old_indentation) :]
+        lines.append(line)
+    return "".join(lines)

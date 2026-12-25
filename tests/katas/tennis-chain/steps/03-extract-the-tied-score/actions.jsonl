@@ -1,0 +1,1 @@
+{"refactoring":"extract-method","location":{"file":"main.py","start":{"line":14,"column":22},"end":{"line":18,"column":48}},"options":{"newName":"tied_score"}}

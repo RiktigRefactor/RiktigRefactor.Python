@@ -39,7 +39,7 @@ The body may assign the parameter, so the value is always assigned, never substi
 When the body only reads it, [Inline Variable](inline-variable.md) can then replace the reads with the literal.
 
 The assignment goes after the docstring, above any comment lines over the first statement.
-A literal that spans lines is put in parentheses.
+A literal with a line break outside brackets and strings is put in parentheses.
 
 ## What is accepted
 
