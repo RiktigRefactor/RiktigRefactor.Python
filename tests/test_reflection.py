@@ -1,0 +1,135 @@
+"""What counts as reflection when a method is renamed: everything that is not known to be harmless."""
+
+import gc
+import importlib
+import inspect
+import pkgutil
+import runpy
+import sys
+import typing
+import warnings
+
+import pytest
+
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.protocol import Position, Refused, RenameRequest, Success
+from riktigrefactor.reflection import (
+    HARMLESS_STANDARD_MODULES,
+    _is_reflective_member,
+    find_reflection,
+)
+from riktigrefactor.rename import rename
+from riktigrefactor.semantics import analyze_workspace
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.workspace import Workspace
+
+_REFLECTIVE_FUNCTIONS = [
+    sys._getframe,
+    typing.get_type_hints,
+    *(
+        value
+        for module in (gc, importlib, inspect, pkgutil, runpy)
+        for name, value in vars(module).items()
+        if not name.startswith("_")
+        and callable(value)
+        and getattr(value, "__module__", None) == module.__name__
+    ),
+]
+
+
+def test_harmless_modules_do_not_give_reflective_functions():
+    given = []
+    for name in sorted(HARMLESS_STANDARD_MODULES):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            try:
+                members = vars(importlib.import_module(name))
+            except ImportError:  # of another platform or version
+                continue
+        given += [
+            f"{name}.{member}"
+            for member, value in members.items()
+            if any(value is function for function in _REFLECTIVE_FUNCTIONS)
+            and not _is_reflective_member(name, member)
+        ]
+
+    assert given == []
+
+
+def test_harmless_modules_are_of_the_standard_library():
+    # `compression` and `tomllib` are not in every version
+    assert {
+        "compression",
+        "graphlib",
+        "tomllib",
+        "zoneinfo",
+    } >= HARMLESS_STANDARD_MODULES - STANDARD_LIBRARY_MODULES
+
+
+def _descriptions(text):
+    workspace = Workspace.from_texts("/project", {"main.py": text})
+    context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
+    return [description for _, description, _ in find_reflection(context)]
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        ("x.__new_in_python_4__", ["the use of __new_in_python_4__"]),
+        ("import inspect", ["the import of inspect"]),
+        ("from sys import call_tracing", ["the import of sys.call_tracing"]),
+        ("import sys\nsys.call_tracing(f, ())", ["the use of sys.call_tracing"]),
+        ("import sys\ns = sys", ["the module sys used as a value"]),
+        (
+            "import os\nos.sys.call_tracing(f, ())",
+            ["the use of sys.call_tracing", "the use of .sys"],
+        ),
+        ("'{0.__class__}'.format(x)", ["the string '{0.__class__}'"]),
+        ("getattr(x, 'f_locals')", ["the string 'f_locals'"]),
+        ("import os\ns = os", ["the module os used as a value"]),
+        ("x._hidden", ["the use of ._hidden, which no code of the workspace defines,"]),
+        ("getattr(x, '_hidden')", ["the string '_hidden'"]),
+        ("class A:\n    def _show(self): pass\nx._show()", []),
+        ("x._replace(a=1)", []),
+        ("x.parser.sys", ["the use of .sys"]),
+        ("x.evaluate(owner=y)", ["the use of .evaluate"]),
+        ("x.evaluate()", []),
+        ("x.cls", []),
+        ("import pytest\nx.cls", ["the use of .cls, which pytest may give,"]),
+        ("def show(request): request.cls", ["the use of .cls, which pytest may give,"]),
+        ("x.__class__.__name__, type(x)()", []),
+        ("type(x) == y", ["a use of type"]),
+        ("t = type", ["a use of type"]),
+        ("import sys\nsys.exit(0)", []),
+        ("if __name__ == '__main__': pass", []),
+        ("type(x) is int, type(x) == type(y), print(type(x))", []),
+        ("def f():\n    '''Uses __class__.'''", []),
+    ],
+)
+def test_reflection(code, expected):
+    assert _descriptions(code) == expected
+
+
+@pytest.mark.parametrize(
+    ("attribute", "is_accepted"),
+    [
+        ("price = 3", True),
+        ("price = field(3)", False),
+        ("(price := field(3))", False),
+        ("print(price := field(3))", False),
+        ("print(3)", True),
+        ("@field\n    def price(self): pass", False),
+    ],
+)
+def test_attribute_that_may_be_a_descriptor_of_another_package(attribute, is_accepted):
+    """A descriptor gets the class that holds it."""
+    text = (
+        f"from fields import field\n\nclass Order:\n    {attribute}\n\n"
+        "    def total(self):\n        return 3\n"
+    )
+    workspace = Workspace.from_texts("/project", {"_order.py": text})
+    line = next(n for n, t in enumerate(text.splitlines(), 1) if "total" in t)
+
+    result = rename(RenameRequest("_order.py", Position(line, 9), "sum"), workspace)
+
+    assert isinstance(result, Success if is_accepted else Refused), result

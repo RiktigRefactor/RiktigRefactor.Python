@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "rounded"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ],
+  "notes": "Room is no relative of Order, and math is a module, so their floor stays."
+}

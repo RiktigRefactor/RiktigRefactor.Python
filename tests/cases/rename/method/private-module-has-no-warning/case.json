@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "warnings": [],
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ]
+}

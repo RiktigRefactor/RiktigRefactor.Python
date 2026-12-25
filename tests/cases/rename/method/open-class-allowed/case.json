@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "amount",
+    "allowOpenClass": true
+  },
+  "warnings": [
+    "open-class",
+    "visible-outside-workspace"
+  ],
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ]
+}

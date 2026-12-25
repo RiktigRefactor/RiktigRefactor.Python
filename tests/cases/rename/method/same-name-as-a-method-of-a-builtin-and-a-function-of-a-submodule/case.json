@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "merge"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ]
+}

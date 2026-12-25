@@ -61,7 +61,7 @@ _ATTRIBUTES_REACHING_ATTRIBUTE_NAMES = {
 _ATTRIBUTES_REACHING_METHODS = {"__func__", "__self__"}
 _BUILTINS_TAKING_AN_ATTRIBUTE_NAME = {"getattr", "setattr", "hasattr", "delattr"}
 _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES = {"eval", "exec", "compile", "vars"}
-_ATTRIBUTE_ROLES = {
+ATTRIBUTE_ROLES = {
     OccurrenceRole.ATTRIBUTE_READ,
     OccurrenceRole.ATTRIBUTE_WRITE,
     OccurrenceRole.ATTRIBUTE_DELETE,
@@ -77,7 +77,7 @@ def class_whose_instance_attribute_is_at(
 ) -> ast.ClassDef | None:
     """The class C when the occurrence is `self.name` in a method of C, else None."""
     if (
-        occurrence.role not in _ATTRIBUTE_ROLES
+        occurrence.role not in ATTRIBUTE_ROLES
         or occurrence.symbol.kind is not SymbolKind.ATTRIBUTE
     ):
         return None
@@ -185,7 +185,7 @@ def uses_of_instance_attribute(
     other_classes_occurrences: list[Occurrence] = []
     for occurrence in context.bindings.occurrences:
         if (
-            occurrence.role not in _ATTRIBUTE_ROLES
+            occurrence.role not in ATTRIBUTE_ROLES
             or occurrence.symbol.kind is not SymbolKind.ATTRIBUTE
         ):
             continue
@@ -290,7 +290,7 @@ def _symbol_of_class(
 
 
 def find_dynamic_attribute_access(
-    context: AnalyzedWorkspace, names: set[str]
+    context: AnalyzedWorkspace, names: set[str], *, checks_uses_of_classes: bool = True
 ) -> Iterator[tuple[DynamicAccess, str, Location]]:
     for found in find_code_in_strings_naming(context, names):
         yield DynamicAccess.MATCHING_STRINGS, found.description, found.location
@@ -319,6 +319,7 @@ def find_dynamic_attribute_access(
             elif (
                 isinstance(node, ast.Attribute)
                 and node.attr in _ATTRIBUTES_REACHING_ATTRIBUTE_NAMES
+                and (checks_uses_of_classes or node.attr != "__class__")
             ):
                 if node.attr in ("__dict__", "__class__"):
                     access = DynamicAccess.NAMESPACE_DICT
@@ -345,8 +346,10 @@ def find_dynamic_attribute_access(
                 if node.id in _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES:
                     access = access_of_builtin(context, node.id, builtin_occurrences[0])
                     yield access, f"a use of {node.id}", file.location_of_node(node)
-                elif node.id == "type" and _may_call_a_method_of_the_type(
-                    context, file, node
+                elif (
+                    checks_uses_of_classes
+                    and node.id == "type"
+                    and _may_call_a_method_of_the_type(context, file, node)
                 ):
                     yield (
                         DynamicAccess.GETATTR,
@@ -390,10 +393,12 @@ def check_dynamic_attribute_access(
     old_name: str,
     new_name: str,
     allowed: frozenset[DynamicAccess],
+    *,
+    checks_uses_of_classes: bool = True,
 ) -> list[RefactoringWarning]:
     warnings = []
     for access, description, location in find_dynamic_attribute_access(
-        context, {old_name, new_name}
+        context, {old_name, new_name}, checks_uses_of_classes=checks_uses_of_classes
     ):
         message = (
             f"{description} in {location.file} may use the attribute by its spelling"

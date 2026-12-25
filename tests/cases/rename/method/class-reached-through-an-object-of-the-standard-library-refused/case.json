@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "refuse": "attribute-not-supported",
+  "minimumPythonVersion": "3.13",
+  "spec": [
+    "Python §6.3.1 Attribute references",
+    "Python §8.8 Class definitions"
+  ]
+}

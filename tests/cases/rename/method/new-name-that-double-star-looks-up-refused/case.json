@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "keys"
+  },
+  "refuse": "runtime-protocol-name",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.8 Class definitions"
+  ]
+}

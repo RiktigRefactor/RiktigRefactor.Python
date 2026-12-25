@@ -1,0 +1,1 @@
+{"refactoring":"rename","location":{"file":"tennis2.py","start":{"line":102,"column":9},"end":{"line":102,"column":9}},"options":{"newName":"add_player1_point","allowOpenClass":true}}

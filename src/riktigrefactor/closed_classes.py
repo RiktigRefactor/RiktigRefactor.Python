@@ -32,6 +32,21 @@ def class_whose_self_is(
     context: AnalyzedWorkspace, file: SourceFile, name: ast.Name
 ) -> ast.ClassDef | None:
     """The class C when `name` is the first parameter of an undecorated method of C, only ever read."""
+    found = method_whose_first_parameter_is(context, file, name)
+    if found is None:
+        return None
+    class_node, method = found
+    if method.decorator_list or method.name in METHODS_RECEIVING_THE_CLASS:
+        return None
+    return class_node
+
+
+def method_whose_first_parameter_is(
+    context: AnalyzedWorkspace, file: SourceFile, name: ast.Name
+) -> tuple[ast.ClassDef, ast.FunctionDef | ast.AsyncFunctionDef] | None:
+    """The class and its method when `name` is the first parameter of the method, only ever read, and the class body
+    does not use the method. A decorator can give the method another first argument.
+    """
     module = context.bindings.module_of_file(file.path)
     occurrences = module.occurrences_of_node(name)
     if len(occurrences) != 1:
@@ -44,17 +59,10 @@ def class_whose_self_is(
     ):
         return None
     method = parameters[0].scope.node
-    if (
-        not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef))
-        or method.decorator_list
-    ):
+    if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)):
         return None
     positional = [*method.args.posonlyargs, *method.args.args]
-    if (
-        not positional
-        or positional[0] is not parameters[0].node
-        or method.name in METHODS_RECEIVING_THE_CLASS
-    ):
+    if not positional or positional[0] is not parameters[0].node:
         return None
     class_node = context.parents.of(file, method)
     if not isinstance(class_node, ast.ClassDef):
@@ -69,7 +77,7 @@ def class_whose_self_is(
         or len(context.bindings.occurrences_of(method_definitions[0].symbol)) != 1
     ):
         return None
-    return class_node
+    return class_node, method
 
 
 def why_the_class_cannot_be_named_at(
