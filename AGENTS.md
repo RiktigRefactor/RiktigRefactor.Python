@@ -65,7 +65,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `batch.py`: batch mode, which runs refactorings together.
 - `mcp_server.py`: the protocol of `riktig-py mcp`, written without the MCP SDK (see [docs/mcp.md](docs/mcp.md)); `mcp_tools.py`: its tools, which read requests as batch mode does; `tool_descriptions.py`: what they say and which options they take.
 - `explanations.py`: every refusal and warning code, for `explain-refusal`.
-- `warning_kinds.py`: which warnings mean that something may break, so that the commit message starts with `! r`.
+- `warning_kinds.py`: what each warning says about breaking something, which decides the commit message's prefix and body.
 - `cli.py`: the `riktig-py` command; `markers.py`: test selection markers; `diff.py`: unified diffs.
 
 Decisions already made:

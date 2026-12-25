@@ -29,7 +29,7 @@ from riktigrefactor.semantics import (
     analyze_workspace,
 )
 from riktigrefactor.version import VERSION
-from riktigrefactor.warning_kinds import MEANS_THAT_SOMETHING_MAY_BREAK
+from riktigrefactor.warning_kinds import KIND_OF_WARNING, WarningKind
 from riktigrefactor.workspace import Workspace
 
 TOOL_NAME = "riktig-py"
@@ -87,24 +87,30 @@ def batch_commit_message(
     options = dict.fromkeys(
         option for action in applied for option in action.allow_options_relied_on
     )
-    warned = sorted(
-        {
-            code
-            for action in applied
-            for code in action.warning_codes
-            if MEANS_THAT_SOMETHING_MAY_BREAK[code]
-        }
-    )
-    why_behavior_may_change = []
-    if options:
-        why_behavior_may_change.append(f"relied on {', '.join(options)}")
-    if warned:
-        why_behavior_may_change.append(f"warned {', '.join(warned)}")
-    if why_behavior_may_change:
+    codes = sorted({code for action in applied for code in action.warning_codes})
+    breaking = [
+        code
+        for code in codes
+        if KIND_OF_WARNING[code] is WarningKind.SOMETHING_MAY_BREAK
+    ]
+    affecting_outside = [
+        code
+        for code in codes
+        if KIND_OF_WARNING[code] is WarningKind.CODE_OUTSIDE_MAY_BE_AFFECTED
+    ]
+    if options or breaking:
         prefix = PREFIX_WHEN_BEHAVIOR_MAY_CHANGE
-        body += f"\nBehavior may change: {'; '.join(why_behavior_may_change)}."
+        why = []
+        if options:
+            why.append(f"relied on {', '.join(options)}")
+        warned = sorted([*breaking, *affecting_outside])
+        if warned:
+            why.append(f"warned {', '.join(warned)}")
+        body += f"\nBehavior may change: {'; '.join(why)}."
     else:
         body = f"Behavior-preserving {body}"
+        if affecting_outside:
+            body += f"\nCode outside the workspace may be affected: warned {', '.join(affecting_outside)}."
     if len(applied) == 1:
         [action] = applied
         subject = _SUBJECTS[action.refactoring](_Names(workspace, action.request))

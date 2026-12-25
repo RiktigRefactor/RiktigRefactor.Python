@@ -176,11 +176,11 @@ def test_the_commit_message_of_a_result_that_relies_on_the_option(
 
 
 def test_an_option_that_was_not_needed_keeps_the_proven_prefix(tmp_path, capsys):
-    program = "def _join(a, b, *rest):\n    return a, b\n\n\n_join(len(''), len('x'))\n"
+    program = "def join(a, b, *rest):\n    return a, b\n\n\njoin(len(''), len('x'))\n"
     (tmp_path / "main.py").write_bytes(program.encode())
     run_cli(tmp_path, "--allow-evaluation-order-changes", "--commit-message")
     message = printed_commit_message(capsys)
-    assert message.startswith(". r Reorder Parameters of `_join`\n")
+    assert message.startswith(". r Reorder Parameters of `join`\n")
     assert "Behavior-preserving Reorder Parameters across" in message
 
 

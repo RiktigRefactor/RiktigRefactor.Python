@@ -386,35 +386,35 @@ def subject_of_first_case(refactoring_name: str, tmp_path: Path) -> str:
 )
 def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     """
-    ! r Rename `Game.p1points` -> `Game.player1_points`
+    . r Rename `Game.p1points` -> `Game.player1_points`
     . r Move `run._double` to Module Level
     . r Inline Variable `base` in `compute`
     . r Split Variable `second` from `greet.name`
-    ! r Make Instance `total` on `order`
+    . r Make Instance `total` on `order`
     . r Remove Dead Assignment `points` in `score`
     . r Return from Each Branch in `choose`
-    ! r Replace Parameter `factor` of `scaled` with Value
-    ! r Reorder Parameters of `total`
+    . r Replace Parameter `factor` of `scaled` with Value
+    . r Reorder Parameters of `total`
     . r Unroll Loop
     . r Simplify Constant Condition in `check`
-    ! r Remove Unused Import `dumps`
+    . r Remove Unused Import `dumps`
     . r Introduce Guard Clause in `run`
     . r Split And-Condition in `check`
     . r Join Nested Ifs in `check`
     . r Consolidate Duplicate Conditional Fragments in `fill`
     . r Move Statement into Branches in `fill_cost`
     . r Chain Exclusive Ifs in `pick`
-    ! r Replace `size` with `area`
+    . r Replace `size` with `area`
     ! r Move `total` to Module `pricing`
-    ! r Extract Object `QuoteLine` from Arguments of `quote`
+    . r Extract Object `QuoteLine` from Arguments of `quote`
     . r Inline Function `pair`
     . r Extract IIFE in `fetch_total`
     . r Extract Method `extracted` from `fetch_total`
     . r Extract Generator in `numbers`
     . r Extract Constant `LETTERS`
     . r Extract Variable `shared` in `pairs`
-    ! r Make Static `Order.total`
-    ! r Move `Order.LIMIT` -> `pricing.Pricing.LIMIT`
+    . r Make Static `Order.total`
+    . r Move `Order.LIMIT` -> `pricing.Pricing.LIMIT`
     """
     monkeypatch.setattr(extract_object_from_arguments, "PYTHON_HAS_DATACLASSES", True)
     subjects = [

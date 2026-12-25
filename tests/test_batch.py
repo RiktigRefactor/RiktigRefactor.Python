@@ -338,10 +338,9 @@ def test_a_batch_has_one_commit_message_with_a_trailer_for_each_action():
     commit = commit_of(
         [rename(1, 7, "first"), extract((6, 12), (6, 17)), rename(5, 7, "left")]
     )
-    assert commit["subject"] == "! r 3 refactorings: Rename, Extract IIFE"
-    assert commit["body"].startswith("Rename, Extract IIFE across 1 file(s)")
-    assert commit["body"].endswith(
-        "\nBehavior may change: warned visible-outside-workspace."
+    assert commit["subject"] == ". r 3 refactorings: Rename, Extract IIFE"
+    assert commit["body"].startswith(
+        "Behavior-preserving Rename, Extract IIFE across 1 file(s)"
     )
     assert commit["trailer"].splitlines()[:-1] == [
         'Refactor: rename python main.py:1:7 {"newName":"first"}',
@@ -353,7 +352,7 @@ def test_a_batch_has_one_commit_message_with_a_trailer_for_each_action():
 def test_the_commit_message_of_a_partial_batch_has_only_the_applied_actions():
     requests = [rename(1, 7, "c"), rename(1, 10, "c")]
     commit = commit_of(requests, best_effort=True)
-    assert commit["subject"] == "! r Rename `f.a` -> `f.c`"
+    assert commit["subject"] == ". r Rename `f.a` -> `f.c`"
     assert commit["trailer"].count("Refactor:") == 1
     assert commit_of(requests) is None
 
@@ -366,7 +365,7 @@ def test_the_commit_message_of_a_batch_names_the_allow_options_that_it_relied_on
     assert commit["subject"] == "! r Rename `value` -> `first`"
     assert "relied on allowDynamicAccess" in commit["body"]
     not_needed["options"]["allowDynamicAccess"] = True
-    assert commit_of([not_needed], text="_value = 1\n")["subject"].startswith(". r ")
+    assert commit_of([not_needed], text="value = 1\n")["subject"].startswith(". r ")
 
 
 @pytest.mark.parametrize(
