@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "total",
+    "allOccurrences": true
+  },
+  "spec": [
+    "Python §2.1.9 Whitespace between tokens"
+  ],
+  "notes": "A name needs a space after a keyword where a string does not."
+}

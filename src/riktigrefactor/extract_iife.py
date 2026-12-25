@@ -12,6 +12,7 @@ The tool refuses whenever it cannot prove that behavior is preserved; docs/extra
 
 from __future__ import annotations
 
+import argparse
 import ast
 import bisect
 import builtins
@@ -45,6 +46,7 @@ from riktigrefactor.names_set_from_outside import (
     why_name_may_not_be_the_builtin,
 )
 from riktigrefactor.protocol import (
+    ALL_OCCURRENCES_OPTION,
     ExtractIifeRequest,
     Location,
     RefusalCodes,
@@ -53,8 +55,13 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
     returning_refusals,
+    true_or_false_option,
 )
-from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor
+from riktigrefactor.refactoring_descriptor import (
+    OverRange,
+    RefactoringDescriptor,
+    required_name,
+)
 from riktigrefactor.rename import workspace_imports_main
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
@@ -3314,8 +3321,26 @@ class Extraction:
 
 @returning_refusals
 def extract_iife(request: ExtractIifeRequest, workspace: Workspace) -> Result:
+    if request.all_occurrences:
+        from riktigrefactor.extract_iife_every_occurrence import (
+            extract_function_that_every_occurrence_calls,
+        )
+
+        return extract_function_that_every_occurrence_calls(request, workspace)
     check_selection_pattern(request, workspace)
     return Extraction(request, workspace).extract()
+
+
+def _add_iife_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--all",
+        action="store_true",
+        help="make one function for the selected expression, and call it at every occurrence in the function around it, "
+        "or refuse",
+    )
+    command.add_argument(
+        "--new-name", help="with --all: the name of the function, a new local variable"
+    )
 
 
 DESCRIPTOR = RefactoringDescriptor(
@@ -3325,6 +3350,23 @@ DESCRIPTOR = RefactoringDescriptor(
     location_kind=OverRange("the selection"),
     request_class=ExtractIifeRequest,
     run=extract_iife,
+    request_from_options=lambda location, options: ExtractIifeRequest(
+        location.file,
+        location.start,
+        location.end,
+        location.selection_pattern,
+        required_name(options, "newName") if "newName" in options else None,
+        true_or_false_option(options, ALL_OCCURRENCES_OPTION),
+    ),
+    add_command_line_options=_add_iife_options,
+    request_from_command_line=lambda location, arguments: ExtractIifeRequest(
+        location.file,
+        location.start,
+        location.end,
+        location.selection_pattern,
+        arguments.new_name,
+        arguments.all,
+    ),
 )
 
 

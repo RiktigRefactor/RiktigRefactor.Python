@@ -57,6 +57,40 @@ def shipping(weight, zones):
     return _extracted1(zones, base)
 ```
 
+## All occurrences
+
+`--all --new-name NAME` (protocol options `allOccurrences` and `newName`) makes one function for the selected expression, and calls it at every occurrence in the function around the selection, or refuses.
+Then the expression has one place to change, and each call still evaluates it there and then.
+So it works where [Extract Variable](extract-variable.md#when-the-value-changes-in-the-middle) refuses, because a variable is evaluated once:
+
+```python
+# Before
+def report(a, b, log):
+    log(a + b)
+    a = a * 2
+    log(a + b)
+    return a + b
+
+# After, with --all --new-name add
+def report(a, b, log):
+    add = lambda a, b: a + b
+    log(add(a, b))
+    a = a * 2
+    log(add(a, b))
+    return add(a, b)
+```
+
+- What an occurrence is, and what a refusal names, is the same as for [Extract Variable](extract-variable.md#all-occurrences).
+- Each occurrence must be one that this refactoring accepts alone, with everything that it checks; one that it refuses refuses the whole.
+  Occurrences in different branches, after `and`, and in loops are fine.
+- The lambda is assigned before the statement of the first occurrence, in the innermost block that holds them all, or before a statement around that one when it does not start its line or is an `elif`.
+  Making a lambda runs no code, so it does not matter whether an occurrence runs.
+- An occurrence in a nested function, lambda, comprehension, or class is refused (`occurrence-not-supported`), and so is a selection at module level or directly in a class body (`statement-not-supported`), where the new variable would be an attribute.
+- The function, and code nested in it, does not use the new name (`name-already-used`), and nothing may see it by its spelling (`dynamic-access-possible`).
+
+It is the same as a lambda at each occurrence, since nothing can tell one of them from another: each captures nothing, and is only called.
+After the edit the tool checks just that: with the lambda written at each call, the file is the one that separate extractions give, the name is one local that is written once and called once for each occurrence with the variables that the occurrence read, and the lambda has no free variables.
+
 ## What is passed and returned
 
 - The parameters are the variables of enclosing functions that the selection reads, in order of first appearance: locals, parameters, variables of enclosing functions, comprehension variables, and (in a class body) class-level names, because a lambda or nested function cannot see them.
@@ -173,6 +207,10 @@ The codes are in [refusal-codes.md](../refusal-codes.md). The selection is refus
 
 ```shell
 riktig-py extract-iife --workspace . --file src/order.py --range 12:5-14:20
+```
+
+```shell
+riktig-py extract-iife --workspace . --file src/order.py --selection-pattern 'log\((a \+ b)\)' --all --new-name add
 ```
 
 See [the command line](command-line.md) for the options every command accepts.

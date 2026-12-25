@@ -141,7 +141,7 @@ def _refuse(
 
 
 @dataclass(eq=False)
-class _Selection:
+class Selection:
     file: SourceFile
     parents: dict[int, ast.AST]
     start: int
@@ -163,14 +163,14 @@ def _extract(request: ExtractVariableRequest, workspace: Workspace) -> Success:
     for location in request.additional_occurrences:
         check_location_pattern(location, workspace)
     check_new_local_name(request.new_name)
-    selection = _locate_expression(request, workspace)
+    selection = locate_expression(request, workspace)
     file, parents, expression = selection.file, selection.parents, selection.expression
     _check_expression_can_stand_alone(file, expression)
     _check_truth_is_tested_as_often(file, parents, expression, expression)
     evaluated_before, statement = _evaluated_before_in_statement(
         file, parents, expression
     )
-    function = _function_of_statement(file, parents, statement)
+    function = function_of_statement(file, parents, statement)
     _check_statement_starts_its_line(file, statement)
 
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
@@ -290,11 +290,11 @@ class _EveryOccurrence:
     def __init__(self, request: ExtractVariableRequest, workspace: Workspace) -> None:
         self.request = request
         self.workspace = workspace
-        self.selection = _locate_expression(request, workspace)
+        self.selection = locate_expression(request, workspace)
         file, parents = self.selection.file, self.selection.parents
         _check_expression_can_stand_alone(file, self.selection.expression)
-        self.function = _function_of_statement(
-            file, parents, _statement_of(parents, self.selection.expression)
+        self.function = function_of_statement(
+            file, parents, statement_of(parents, self.selection.expression)
         )
         self.context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
         self.module = self.context.bindings.module_of_file(file.path)
@@ -315,11 +315,11 @@ class _EveryOccurrence:
         self.why_first_is_refused: Reason | None = None
         self.first, *self.others = self.occurrences
 
-    def _selection_of(self, node: ast.expr) -> _Selection:
+    def _selection_of(self, node: ast.expr) -> Selection:
         if node is self.selection.expression:
             return self.selection
         file = self.selection.file
-        return _Selection(
+        return Selection(
             file,
             self.selection.parents,
             file.start_offset(node),
@@ -330,9 +330,9 @@ class _EveryOccurrence:
     def find_first(self) -> None:
         """Of the occurrences in the first statement that has one, the first that Extract Variable accepts alone."""
         parents = self.selection.parents
-        statement = _statement_of(parents, self.occurrences[0].expression)
+        statement = statement_of(parents, self.occurrences[0].expression)
         for occurrence in self.occurrences:
-            if _statement_of(parents, occurrence.expression) is not statement:
+            if statement_of(parents, occurrence.expression) is not statement:
                 continue
             try:
                 self.extract(occurrence, [])
@@ -346,10 +346,10 @@ class _EveryOccurrence:
                 self.others = [one for one in self.occurrences if one is not occurrence]
                 return
 
-    def location_of(self, occurrence: _Selection) -> Location:
+    def location_of(self, occurrence: Selection) -> Location:
         return occurrence.file.location_of_offsets(occurrence.start, occurrence.end)
 
-    def extract(self, selected: _Selection, others: list[_Selection]) -> Success:
+    def extract(self, selected: Selection, others: list[Selection]) -> Success:
         location = self.location_of(selected)
         return _extract(
             replace(
@@ -392,19 +392,19 @@ class _EveryOccurrence:
             reasons.append(_why_one_value_is_not_enough(first).to_reason())
         return reasons
 
-    def _stability_at(self, first: _Selection) -> _Stability:
+    def _stability_at(self, first: Selection) -> _Stability:
         return _Stability(
             self.context,
             first.file,
             first.parents,
             self.module.scope_of(self.function),
-            _statement_of(first.parents, first.expression),
+            statement_of(first.parents, first.expression),
         )
 
     def _reasons_against(
-        self, first: _Selection, others: list[_Selection]
+        self, first: Selection, others: list[Selection]
     ) -> dict[int, Reason]:
-        statement = _statement_of(first.parents, first.expression)
+        statement = statement_of(first.parents, first.expression)
         return reasons_against(
             lambda node: _check_additional_occurrence(
                 first, statement, self.function, self._selection_of(node)
@@ -421,15 +421,15 @@ class _EveryOccurrence:
                 at_start = None if first is self.selection else self.location_of(first)
                 advice.append(advice_to_give_some(also, at_start))
                 break
-        commands = self._commands_that_call_one_function()
-        if commands:
+        command = self._command_that_calls_one_function()
+        if command:
             advice.append(
                 "To have one place to change the expression, make it a function that each occurrence calls with the "
-                f"values of that moment: {' && '.join(commands)}"
+                f"values of that moment: `{command}`"
             )
         return advice
 
-    def _others_that_can_be_given(self, first: _Selection) -> list[Location]:
+    def _others_that_can_be_given(self, first: Selection) -> list[Location]:
         """None when the selection cannot be among them."""
         if not (
             self.request.allow_fewer_evaluations
@@ -450,64 +450,25 @@ class _EveryOccurrence:
                 return [self.location_of(one) for one in safe]
         return []
 
-    def _commands_that_call_one_function(self) -> list[str]:
-        """Extract IIFE on each occurrence, from the last, so that the others stay where they are; then one lambda."""
+    def _command_that_calls_one_function(self) -> str | None:
+        """Extract IIFE of every occurrence, where that gives one place to change an expression that has something to change."""
         if (
             isinstance(self.selection.expression, (ast.Name, ast.Constant, ast.Lambda))
             or not 2 <= len(self.occurrences) <= _MOST_OCCURRENCES_TO_TRY
-            or self.reasons_against_what_is_no_value
         ):
-            return []
-        path = self.selection.file.path
-        workspace = self.workspace
-        commands = []
-        options = (
-            f"--workspace {shlex.quote(workspace.root_text)} --file {shlex.quote(path)}"
+            return None
+        where = self.location_of(self.selection)
+        name = self.request.new_name
+        request = ExtractIifeRequest(
+            where.file, where.start, where.end, new_name=name, all_occurrences=True
         )
-        for occurrence in reversed(self.occurrences):
-            where = self.location_of(occurrence)
-            result = extract_iife(
-                ExtractIifeRequest(path, where.start, where.end), workspace
-            )
-            if not isinstance(result, Success):
-                return []
-            workspace = workspace.with_texts(workspace.apply_edits(result.edits))
-            commands.append(
-                f"riktig-py extract-iife {options} --range {range_text(where)} --apply"
-            )
-        file = workspace.file(path)
-        function = next(
-            (
-                node
-                for node in ast.walk(file.tree)
-                if isinstance(node, ast.Lambda)
-                and file.start_offset(node) - self.occurrences[0].start in (0, 1)
-            ),
-            None,
+        if not isinstance(extract_iife(request, self.workspace), Success):
+            return None
+        root, file = self.workspace.root_text, where.file
+        return (
+            f"riktig-py extract-iife --workspace {shlex.quote(root)} --file {shlex.quote(file)} "
+            f"--range {range_text(where)} --new-name {name} --all"
         )
-        if function is None:
-            return []
-        where = file.location_of_node(function)
-        request = ExtractVariableRequest(
-            path,
-            where.start,
-            where.end,
-            self.request.new_name,
-            all_occurrences=True,
-        )
-        try:
-            every = _EveryOccurrence(request, workspace)
-            every.find_first()
-            if every.obstacles() or len(every.occurrences) != len(self.occurrences):
-                return []
-            every.extract(every.first, every.others)
-        except RefusalError:
-            return []
-        commands.append(
-            f"riktig-py extract-variable --experimental {options} --range {range_text(where)} "
-            f"--new-name {self.request.new_name} --all --apply"
-        )
-        return commands
 
 
 _MOST_OCCURRENCES_TO_TRY = 20
@@ -518,9 +479,9 @@ _MOST_OCCURRENCES_TO_TRY = 20
 # --------------------------------------------------------------------------------------------------------------------
 
 
-def _locate_expression(
-    request: ExtractVariableRequest, workspace: Workspace
-) -> _Selection:
+def locate_expression(
+    request: ExtractVariableRequest | ExtractIifeRequest, workspace: Workspace
+) -> Selection:
     file = workspace.file(request.file)
     text = file.text
     start = file.offset_of_position(request.start)
@@ -542,9 +503,7 @@ def _locate_expression(
         if expression is not None:
             if not (inner_start == start or is_fully_parenthesized(text[start:end])):
                 break
-            return _Selection(
-                file, parents_in(file), inner_start, inner_end, expression
-            )
+            return Selection(file, parents_in(file), inner_start, inner_end, expression)
         if not (text[inner_start] == "(" and text[inner_end - 1] == ")"):
             break
         inner_start += 1
@@ -788,7 +747,7 @@ def _evaluated_before_in_statement_itself(
     )
 
 
-def _function_of_statement(
+def function_of_statement(
     file: SourceFile, parents: dict[int, ast.AST], statement: ast.stmt
 ) -> ast.AST:
     node: ast.AST = statement
@@ -825,12 +784,12 @@ def _check_statement_starts_its_line(file: SourceFile, statement: ast.stmt) -> N
 
 def _additional_occurrences(
     workspace: Workspace,
-    selection: _Selection,
+    selection: Selection,
     statement: ast.stmt,
     locations: tuple[Location, ...],
-) -> list[_Selection]:
+) -> list[Selection]:
     file = selection.file
-    selection_function = _function_of_statement(file, selection.parents, statement)
+    selection_function = function_of_statement(file, selection.parents, statement)
     found = [selection]
     for location in locations:
         if workspace.file(location.file).path != file.path:
@@ -842,7 +801,7 @@ def _additional_occurrences(
         request = ExtractVariableRequest(
             location.file, location.start, location.end, ""
         )
-        occurrence = _locate_expression(request, workspace)
+        occurrence = locate_expression(request, workspace)
         node = occurrence.expression
         if not is_same_code(node, selection.expression):
             raise _refuse(
@@ -866,13 +825,13 @@ def _additional_occurrences(
 
 
 def _check_additional_occurrence(
-    selection: _Selection,
+    selection: Selection,
     statement: ast.stmt,
     selection_function: ast.AST,
-    occurrence: _Selection,
+    occurrence: Selection,
 ) -> None:
     file, node = selection.file, occurrence.expression
-    block = _block_containing(selection.parents, statement)
+    block = block_containing(selection.parents, statement)
     _check_truth_is_tested_as_often(
         file, occurrence.parents, selection.expression, node
     )
@@ -887,10 +846,10 @@ def _check_additional_occurrence(
             file,
             node,
         )
-    _check_a_local_can_stand_there(occurrence, selection_function)
+    check_a_local_can_stand_there(occurrence, selection_function)
 
 
-def _block_containing(
+def block_containing(
     parents: dict[int, ast.AST], statement: ast.stmt
 ) -> list[ast.stmt]:
     for _, value in ast.iter_fields(parents[id(statement)]):
@@ -901,8 +860,8 @@ def _block_containing(
     )
 
 
-def _check_a_local_can_stand_there(
-    occurrence: _Selection, selection_function: ast.AST
+def check_a_local_can_stand_there(
+    occurrence: Selection, selection_function: ast.AST
 ) -> None:
     def not_supported(why: str) -> RefusalError:
         return _refuse(
@@ -937,7 +896,7 @@ def _check_a_local_can_stand_there(
 
 
 def _one_value_can_serve_every_occurrence(
-    stability: _Stability, selection: _Selection, additional: list[_Selection]
+    stability: _Stability, selection: Selection, additional: list[Selection]
 ) -> bool:
     """Whether each occurrence would have got the same value, and the same object, as the one evaluation gives."""
     expression = selection.expression
@@ -950,7 +909,7 @@ def _one_value_can_serve_every_occurrence(
     return _is_constant_that_python_makes_once(expression)
 
 
-def _is_called_at_once(occurrence: _Selection) -> bool:
+def _is_called_at_once(occurrence: Selection) -> bool:
     """Then nothing gets hold of the lambda, so nothing can tell one from an equal one. It keeps no values: it looks up
     the variables around it when it is called.
     """
@@ -960,8 +919,8 @@ def _is_called_at_once(occurrence: _Selection) -> bool:
 
 def _check_fewer_evaluations_are_allowed(
     stability: _Stability,
-    selection: _Selection,
-    additional: list[_Selection],
+    selection: Selection,
+    additional: list[Selection],
     is_allowed: bool,
 ) -> None:
     """Even when allowed, a change that the tool sees would leave a later occurrence with an old value."""
@@ -976,7 +935,7 @@ def _check_fewer_evaluations_are_allowed(
     raise _why_one_value_is_not_enough(selection)
 
 
-def _why_one_value_is_not_enough(selection: _Selection) -> RefusalError:
+def _why_one_value_is_not_enough(selection: Selection) -> RefusalError:
     return _refuse(
         ExtractVariableCodes.EXPRESSION_NOT_STABLE,
         "Additional occurrences are replaced for a literal (a number, string, bytes, True, False, None, ..., or a "
@@ -994,7 +953,7 @@ _WHY_A_CHANGE_IS_REFUSED = (
 
 
 def _changes_in_the_middle(
-    stability: _Stability, selection: _Selection, additional: list[_Selection]
+    stability: _Stability, selection: Selection, additional: list[Selection]
 ) -> list[Location]:
     """What changes a variable, attribute, or element that the expression reads, and may run between its occurrences.
 
@@ -1027,7 +986,7 @@ def _end_of_repeated_code(
     occurrence: ast.expr,
 ) -> int:
     """The end of the occurrence's statement, or of the outermost loop around it in the block of `statement`."""
-    around = _statement_of(parents, occurrence)
+    around = statement_of(parents, occurrence)
     end = file.end_offset(around)
     block_owner = parents[id(statement)]
     node: ast.AST | None = around
@@ -1038,7 +997,7 @@ def _end_of_repeated_code(
     return end
 
 
-def _statement_of(parents: dict[int, ast.AST], node: ast.AST) -> ast.stmt:
+def statement_of(parents: dict[int, ast.AST], node: ast.AST) -> ast.stmt:
     while not isinstance(node, ast.stmt):
         node = parents[id(node)]
     return node
@@ -1056,7 +1015,7 @@ def _is_in_nested_function(
 
 
 def _nodes_that_change(
-    stability: _Stability, selection: _Selection
+    stability: _Stability, selection: Selection
 ) -> Iterator[tuple[ast.AST, int, int]]:
     """What the function assigns or deletes that the expression reads, each with its start and end."""
     file, expression = selection.file, selection.expression
@@ -1352,9 +1311,9 @@ class _Layout:
 
 def _edits(
     workspace: Workspace,
-    selection: _Selection,
+    selection: Selection,
     statement: ast.stmt,
-    additional: list[_Selection],
+    additional: list[Selection],
     new_name: str,
 ):
     file = selection.file
@@ -1399,8 +1358,8 @@ def _edits(
 def _check_new_bindings(
     before: WorkspaceBindings,
     after: WorkspaceBindings,
-    selection: _Selection,
-    additional: list[_Selection],
+    selection: Selection,
+    additional: list[Selection],
     layout: _Layout,
     new_symbol: Symbol,
 ) -> None:

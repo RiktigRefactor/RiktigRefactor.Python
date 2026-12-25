@@ -88,7 +88,7 @@ def report(size, log):
 - An occurrence that the variable cannot replace refuses the whole: in another branch, a nested function, lambda, comprehension, or class, an f-string, a match pattern (also `case None:`), an annotation, a type alias, or the target of an augmented assignment such as `size += 1`, which reads it.
 - What the function assigns or deletes in the middle refuses it too, also with `--allow-fewer-evaluations`: a variable that the expression reads, the same attribute (`order.total = 0`), or any element of the same object (`prices[i] = 0`).
   In the middle is from the statement of the first occurrence to the end of the statement of the last, or of a loop around it, and in a nested function that exists by then.
-- The refusal has a reason with a location for each of these, and suggests only what was tried and succeeds: the `--also` options for the occurrences that are safe, and the commands of the next section.
+- The refusal has a reason with a location for each of these, and suggests only what was tried and succeeds: the `--also` options for the occurrences that are safe, and the command of the next section.
 - The result has `replacedOccurrences`, and the command prints it; one is a success too.
 
 ### When the value changes in the middle
@@ -102,15 +102,15 @@ def report(a, b, log):
 ```
 
 One variable cannot be both sums, but one function can, because each call evaluates the expression with the values of that moment.
-The refusal has the commands: [Extract Non-capturing Lambda / IIFE](extract-iife.md) on each occurrence, and Extract Variable with `--all` on the lambda, which gives:
+The refusal has the command, when it succeeds: [Extract Non-capturing Lambda / IIFE with `--all`](extract-iife.md#all-occurrences), which gives:
 
 ```python
 def report(a, b, log):
     add = lambda a, b: a + b
-    log((add)(a, b))
+    log(add(a, b))
     a = a * 2
-    log((add)(a, b))
-    return (add)(a, b)
+    log(add(a, b))
+    return add(a, b)
 ```
 
 ## Additional occurrences

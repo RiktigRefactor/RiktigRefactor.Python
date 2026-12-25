@@ -33,7 +33,7 @@ For when each one helps, and when to leave the code alone, see [When and why to 
 | Command | Location | What it does |
 | --- | --- | --- |
 | `rename --new-name NAME` | cursor | Renames a local, parameter, function, class, module-level name, method (with its overrides), or `self.name` attribute, with its references. |
-| `extract-iife` | range | Wraps an expression or whole statements in an immediately-invoked function that captures nothing. |
+| `extract-iife [--all --new-name NAME]` | range | Wraps an expression or whole statements in an immediately-invoked function that captures nothing; `--all` makes one local function `NAME` for an expression, and calls it at every occurrence in the function. |
 | `move-static-member --target CLASS [--create-target] [--allow-import-changes] [--allow-open-class]` | cursor on the member name, or on a `Source.name` use | Moves a `@staticmethod` or constant class attribute to another closed class (`CLASS` or `module.CLASS`), rewrites `Source.name` to `Target.name`, and adds `from module import CLASS` to each user file; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |
 | `extract-method --new-name NAME` | range | Moves an expression or whole statements of a function into a new module-level function `NAME` that captures nothing, and calls it in their place. |
 
@@ -74,8 +74,8 @@ Review the diff and run the tests after using one.
 
 When the user wants to change an expression or literal everywhere, first extract it with `--all`, then change the one place that is left.
 Prefer `--all` to finding the occurrences yourself and giving each with `--also RANGE` or `--also-selection-pattern REGEX`: it misses none, and it refuses when it cannot replace one, or when the value changes between two.
-Such a refusal names every obstacle, and its suggestion has options or commands that were tried and succeed; run those instead of editing the rest by hand.
-For a value that changes, they make the expression one function that every occurrence calls.
+Such a refusal names every obstacle, and its suggestion has options or a command that were tried and succeed; run those instead of editing the rest by hand.
+For a value that changes, `extract-iife --all --new-name NAME` makes the expression one function that every occurrence calls.
 Give `--also` only when some equal literals or expressions mean something else, and should stay.
 
 ```shell
