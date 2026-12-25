@@ -1,0 +1,6 @@
+{"refactoring":"replace-condition-with-known-value","location":{"file":"gilded_rose.py","start":{"line":34,"column":32},"end":{"line":34,"column":68}},"options":{"allowCustomEquality":true}}
+{"refactoring":"replace-condition-with-known-value","location":{"file":"gilded_rose.py","start":{"line":36,"column":28},"end":{"line":36,"column":64}},"options":{"allowCustomEquality":true}}
+{"refactoring":"replace-condition-with-known-value","location":{"file":"gilded_rose.py","start":{"line":40,"column":36},"end":{"line":40,"column":72}},"options":{"allowCustomEquality":true}}
+{"refactoring":"replace-condition-with-known-value","location":{"file":"gilded_rose.py","start":{"line":44,"column":32},"end":{"line":44,"column":68}},"options":{"allowCustomEquality":true}}
+{"refactoring":"replace-condition-with-known-value","location":{"file":"gilded_rose.py","start":{"line":46,"column":28},"end":{"line":46,"column":64}},"options":{"allowCustomEquality":true}}
+{"refactoring":"replace-condition-with-known-value","location":{"file":"gilded_rose.py","start":{"line":50,"column":36},"end":{"line":50,"column":72}},"options":{"allowCustomEquality":true}}
