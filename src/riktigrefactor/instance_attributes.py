@@ -11,10 +11,12 @@ base keep their own `self.name`.
 from __future__ import annotations
 
 import ast
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax
+from riktigrefactor.class_families import Family, class_families
 from riktigrefactor.closed_classes import uses_of_class_other_than_calls
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -35,6 +37,7 @@ from riktigrefactor.protocol import (
     RefactoringWarning,
     RefusalError,
 )
+from riktigrefactor.reflection import docstrings_in, find_reflection
 from riktigrefactor.rename_codes import (
     DYNAMIC_ACCESS_WARNING,
     OPEN_CLASS_WARNING,
@@ -43,6 +46,7 @@ from riktigrefactor.rename_codes import (
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
 
+_NAME = re.compile(r"\w+")
 _ATTRIBUTE_HOOKS = {
     "__slots__",
     "__getattr__",
@@ -51,8 +55,16 @@ _ATTRIBUTE_HOOKS = {
     "__delattr__",
     "__init_subclass__",
 }
-_ATTRIBUTES_REACHING_ATTRIBUTE_NAMES = {
+_ATTRIBUTES_GIVING_THE_STATE_OF_AN_OBJECT = {
     "__dict__",
+    "__dir__",
+    "__getstate__",
+    "__reduce__",
+    "__reduce_ex__",
+}
+"""With the names of its attributes."""
+_ATTRIBUTES_REACHING_ATTRIBUTE_NAMES = {
+    *_ATTRIBUTES_GIVING_THE_STATE_OF_AN_OBJECT,
     "__class__",
     "__getattribute__",
     "__setattr__",
@@ -183,6 +195,9 @@ def uses_of_instance_attribute(
         )
     occurrences: list[Occurrence] = []
     other_classes_occurrences: list[Occurrence] = []
+    other_objects = _ObjectsOfOtherClasses(
+        context, class_file, class_node, allow_open_class
+    )
     for occurrence in context.bindings.occurrences:
         if (
             occurrence.role not in ATTRIBUTE_ROLES
@@ -193,22 +208,25 @@ def uses_of_instance_attribute(
         location = file.location_of_offsets(
             occurrence.start_offset, occurrence.end_offset
         )
-        if occurrence.symbol.name == new_name:
-            raise RefusalError(
-                RenameRefusalCodes.BINDING_WOULD_CHANGE,
-                f"An attribute named {new_name} is already used.",
-                location,
-            )
-        if occurrence.symbol.name != old_name:
+        if occurrence.symbol.name not in (old_name, new_name):
             continue
         class_of_self = _class_of_self(context, file, occurrence)
-        if (
-            allow_open_class
-            and class_of_self not in (None, class_node)
-            and not _has_base(class_of_self)
+        if class_of_self not in (None, class_node) and (
+            (
+                allow_open_class
+                and occurrence.symbol.name == old_name
+                and not _has_base(class_of_self)
+            )
+            or other_objects.are_those_of(file, class_of_self)
         ):
             other_classes_occurrences.append(occurrence)
             continue
+        if occurrence.symbol.name == new_name:
+            raise RefusalError(
+                RenameRefusalCodes.BINDING_WOULD_CHANGE,
+                f"An attribute named {new_name} is already used, on what may be an instance of {class_node.name}.",
+                location,
+            )
         if class_of_self is not class_node:
             raise _unsupported(
                 f".{old_name} is used on something other than self in a method of {class_node.name}, which may or "
@@ -233,7 +251,9 @@ def uses_of_instance_attribute(
     if found is not None:
         raise _unsupported(f"The attribute may be looked for by {found[0]}.", found[1])
     return InstanceAttributeUses(
-        occurrences, other_classes_occurrences, open_class_warnings
+        occurrences,
+        other_classes_occurrences,
+        [*open_class_warnings, *other_objects.warnings()],
     )
 
 
@@ -243,6 +263,60 @@ def _has_base(class_node: ast.ClassDef) -> bool:
         for base in class_node.bases
     )
     return has_base_other_than_object or bool(class_node.keywords)
+
+
+class _ObjectsOfOtherClasses:
+    """Whether `self` in another class is certainly not an object of the class whose attribute is renamed.
+
+    That rests on the methods of both classes getting only their own objects, which is proven as for Rename of a method.
+    """
+
+    def __init__(
+        self,
+        context: AnalyzedWorkspace,
+        file: SourceFile,
+        class_node: ast.ClassDef,
+        allow_open_class: bool,
+    ) -> None:
+        self.context = context
+        self.families = class_families(context)
+        self.family = self.families.family_of_class(file, class_node)
+        self.allow_open_class = allow_open_class
+        self.open_families: list[Family] = []
+        """Those that only the option lets pass."""
+        self._reflection_was_found: bool | None = None
+
+    def are_those_of(self, file: SourceFile, other_class: ast.ClassDef) -> bool:
+        other_family = self.families.family_of_class(file, other_class)
+        if other_family == self.family or self._has_reflection():
+            return False
+        for family in (self.family, other_family):
+            if self.families.why_not_understood(family) is not None:
+                return False
+            if self.families.why_open(family):
+                if not self.allow_open_class:
+                    return False
+                if family not in self.open_families:
+                    self.open_families.append(family)
+        return True
+
+    def _has_reflection(self) -> bool:
+        if self._reflection_was_found is None:
+            first = next(find_reflection(self.context), None)
+            self._reflection_was_found = first is not None
+        return self._reflection_was_found
+
+    def warnings(self) -> list[RefactoringWarning]:
+        return [
+            RefactoringWarning(
+                OPEN_CLASS_WARNING,
+                f"{why}, so its methods may get an object of another class, where both names may meet; the rename can "
+                "change what the program does.",
+                where,
+            )
+            for family in self.open_families
+            for why, where in self.families.why_open(family)
+        ]
 
 
 def _check_class_definition_is_closed(
@@ -296,6 +370,7 @@ def find_dynamic_attribute_access(
         yield DynamicAccess.MATCHING_STRINGS, found.description, found.location
     for file in context.workspace.files.values():
         module = context.bindings.module_of_file(file.path)
+        docstrings = docstrings_in(file.tree)
         names_given_to_getattr_and_relatives = {
             id(call.args[1])
             for call in ast.walk(file.tree)
@@ -316,12 +391,26 @@ def find_dynamic_attribute_access(
                         f"the string {node.value!r}",
                         file.location_of_node(node),
                     )
+                elif (
+                    id(node) not in docstrings
+                    and not _ATTRIBUTES_GIVING_THE_STATE_OF_AN_OBJECT.isdisjoint(
+                        _NAME.findall(node.value)
+                    )
+                ):
+                    yield (
+                        DynamicAccess.NAMESPACE_DICT,
+                        f"the string {node.value!r}, which names the state of an object,",
+                        file.location_of_node(node),
+                    )
             elif (
                 isinstance(node, ast.Attribute)
                 and node.attr in _ATTRIBUTES_REACHING_ATTRIBUTE_NAMES
                 and (checks_uses_of_classes or node.attr != "__class__")
             ):
-                if node.attr in ("__dict__", "__class__"):
+                if (
+                    node.attr in _ATTRIBUTES_GIVING_THE_STATE_OF_AN_OBJECT
+                    or node.attr == "__class__"
+                ):
                     access = DynamicAccess.NAMESPACE_DICT
                 else:
                     access = DynamicAccess.GETATTR

@@ -62,6 +62,12 @@ def return_from_each_branch(
             code,
             "The cursor is on an assignment that is not the last statement of a branch.",
         )
+    if not final_assignments:
+        raise RefusalError(
+            ReturnFromEachBranchCodes.BRANCH_DOES_NOT_ASSIGN,
+            "No branch ends with `name = value` for the variable.",
+            variable.file.location_of_node(if_statement),
+        )
     _check_only_the_function_itself_uses_the_variable(variable)
     _check_nothing_runs_after_the_return(variable, if_statement)
     edits = [_edit_removing_return(variable, return_statement)]
@@ -88,15 +94,6 @@ def _is_return_of_variable(
     )
 
 
-def _is_elif(
-    variable: LocalVariableAtCursor, statement: ast.If, parent: ast.AST | None
-) -> bool:
-    """Whether the statement is written `elif`, rather than as the only statement of an `else` block."""
-    if not (isinstance(parent, ast.If) and parent.orelse == [statement]):
-        return False
-    return variable.file.text.startswith("elif", variable.file.start_offset(statement))
-
-
 def _if_statement_and_return_at_cursor(
     variable: LocalVariableAtCursor,
 ) -> tuple[ast.If, ast.Return]:
@@ -112,14 +109,19 @@ def _if_statement_and_return_at_cursor(
             return block[index - 1], cursor_parent
     assignment = assignment_to_only_this_name(variable, variable.occurrence)
     if assignment is not None:
-        statement = parents.of(file, assignment)
-        if isinstance(statement, ast.If):
-            while _is_elif(variable, statement, parents.of(file, statement)):
-                statement = parents.of(file, statement)
+        statement = assignment
+        while True:
             block = block_containing(variable, statement)
             following = block[block.index(statement) + 1 :][:1]
-            if following and _is_return_of_variable(variable, following[0]):
+            if (
+                following
+                and isinstance(statement, ast.If)
+                and _is_return_of_variable(variable, following[0])
+            ):
                 return statement, following[0]
+            statement = parents.of(file, statement)
+            if following or not isinstance(statement, ast.If):
+                break
     raise RefusalError(
         ReturnFromEachBranchCodes.NOT_RETURNED_AFTER_IF,
         "The cursor is not on `return name` right after an `if` statement, or on the last assignment of a branch "
@@ -130,41 +132,39 @@ def _if_statement_and_return_at_cursor(
 def _final_assignment_of_each_branch(
     variable: LocalVariableAtCursor, if_statement: ast.If
 ) -> list[ast.Assign]:
-    branches: list[list[ast.stmt]] = []
-    statement = if_statement
-    while True:
-        branches.append(statement.body)
-        if not statement.orelse:
-            raise RefusalError(
-                ReturnFromEachBranchCodes.BRANCH_DOES_NOT_ASSIGN,
-                "The `if` statement has no `else`, so the variable might keep an earlier value.",
-                variable.file.location_of_node(statement),
-            )
-        nested = statement.orelse[0]
-        if isinstance(nested, ast.If) and _is_elif(variable, nested, statement):
-            statement = nested
-            continue
-        branches.append(statement.orelse)
-        break
+    """Those of an `if` statement that ends a branch are among them; a branch that leaves the function has none."""
+    if not if_statement.orelse:
+        raise RefusalError(
+            ReturnFromEachBranchCodes.BRANCH_DOES_NOT_ASSIGN,
+            "The `if` statement has no `else`, so the variable might keep an earlier value.",
+            variable.file.location_of_node(if_statement),
+        )
     assignments = []
-    module = variable.context.bindings.module_of_file(variable.file.path)
-    for branch in branches:
+    for branch in (if_statement.body, if_statement.orelse):
         last = branch[-1]
-        is_assignment = isinstance(last, ast.Assign) and len(last.targets) == 1
-        is_assignment = is_assignment and isinstance(last.targets[0], ast.Name)
-        if is_assignment:
-            occurrences = module.occurrences_of_node(last.targets[0])
-            is_assignment = (
-                len(occurrences) == 1 and occurrences[0].symbol == variable.symbol
-            )
-        if not is_assignment:
+        if isinstance(last, ast.If):
+            assignments += _final_assignment_of_each_branch(variable, last)
+        elif _assigns_the_variable(variable, last):
+            assignments.append(last)
+        elif not isinstance(last, (ast.Return, ast.Raise)):
             raise RefusalError(
                 ReturnFromEachBranchCodes.BRANCH_DOES_NOT_ASSIGN,
-                "This branch does not end with `name = value` for the variable.",
+                "This branch does not end with `name = value` for the variable, `return`, or `raise`.",
                 variable.file.location_of_node(last),
             )
-        assignments.append(last)
     return assignments
+
+
+def _assigns_the_variable(variable: LocalVariableAtCursor, statement: ast.stmt) -> bool:
+    if not (
+        isinstance(statement, ast.Assign)
+        and len(statement.targets) == 1
+        and isinstance(statement.targets[0], ast.Name)
+    ):
+        return False
+    module = variable.context.bindings.module_of_file(variable.file.path)
+    occurrences = module.occurrences_of_node(statement.targets[0])
+    return len(occurrences) == 1 and occurrences[0].symbol == variable.symbol
 
 
 def _check_only_the_function_itself_uses_the_variable(
