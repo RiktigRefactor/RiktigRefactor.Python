@@ -1,7 +1,7 @@
 def report(size, log):
     def grow():
         nonlocal size
-        size += 1
+        size = 2
 
     log.append(size)  # [size]
     grow()

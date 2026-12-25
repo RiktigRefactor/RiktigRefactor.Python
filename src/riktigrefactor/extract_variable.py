@@ -15,10 +15,12 @@ from dataclasses import dataclass, replace
 from riktigrefactor import newer_syntax
 from riktigrefactor.all_occurrences import (
     advice_to_give_some,
+    in_order_of_the_file,
     may_mean_the_same,
     occurrences_in_scope,
     range_text,
     reasons_against,
+    reasons_against_what_is_no_value,
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.extract_iife import extract_iife
@@ -39,7 +41,6 @@ from riktigrefactor.protocol import (
     ExtractIifeRequest,
     ExtractVariableRequest,
     Location,
-    Position,
     Reason,
     RefactoringWarning,
     RefusalCodes,
@@ -260,7 +261,7 @@ def _extract_with_every_occurrence(
     check_selection_pattern(request, workspace)
     check_new_local_name(request.new_name)
     found = _EveryOccurrence(request, workspace)
-    if not found.patterns:
+    if not found.reasons_against_what_is_no_value:
         first, *others = found.occurrences
         try:
             result = found.extract(first, others)
@@ -300,7 +301,9 @@ class _EveryOccurrence:
         in_scope = occurrences_in_scope(
             file, self.module, self.function.body, self.selection.expression
         )
-        self.patterns = in_scope.singleton_patterns
+        self.reasons_against_what_is_no_value = reasons_against_what_is_no_value(
+            file, ExtractVariableCodes.OCCURRENCE_NOT_SUPPORTED, in_scope
+        )
         self.occurrences = [self._selection_of(node) for node in in_scope.values]
         if self.selection not in self.occurrences:
             raise _refuse(
@@ -362,27 +365,13 @@ class _EveryOccurrence:
 
     def obstacles(self) -> list[Reason]:
         """In the order of the file."""
-        file = self.selection.file
-        reasons = [
-            Reason(
-                ExtractVariableCodes.OCCURRENCE_NOT_SUPPORTED,
-                "This pattern is the same literal, and a variable cannot stand there.",
-                file.location_of_node(pattern),
-            )
-            for pattern in self.patterns
-        ]
+        reasons = list(self.reasons_against_what_is_no_value)
         if self.why_first_is_refused is not None:
             reasons.append(self.why_first_is_refused)
         reasons.extend(self._reasons_against(self.first, self.others).values())
         if self.others:
             reasons.extend(self._reasons_against_one_evaluation())
-        beyond_the_file = Position(file.line_count + 1, 1)
-        return sorted(
-            reasons,
-            key=lambda reason: (
-                reason.location.start if reason.location else beyond_the_file
-            ),
-        )
+        return in_order_of_the_file(reasons)
 
     def _reasons_against_one_evaluation(self) -> list[Reason]:
         first, others = self.first, self.others
@@ -466,7 +455,7 @@ class _EveryOccurrence:
         if (
             isinstance(self.selection.expression, (ast.Name, ast.Constant, ast.Lambda))
             or not 2 <= len(self.occurrences) <= _MOST_OCCURRENCES_TO_TRY
-            or self.patterns
+            or self.reasons_against_what_is_no_value
         ):
             return []
         path = self.selection.file.path

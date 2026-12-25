@@ -27,6 +27,8 @@ class OccurrencesInScope:
     """In the order of the file, with the selected expression."""
     singleton_patterns: tuple[ast.AST, ...]
     """`None`, `True`, or `False` as a pattern, as in `case None:`, when the selection is that literal."""
+    augmented_targets: tuple[ast.expr, ...]
+    """As in `a.b += 1`, which reads `a.b`, and has no place for anything else that gives its value."""
 
 
 def occurrences_in_scope(
@@ -36,31 +38,42 @@ def occurrences_in_scope(
     selected: ast.expr,
 ) -> OccurrencesInScope:
     """What is written like the selection in the scope, and can mean the same. A literal needs no bindings."""
+
+    def is_occurrence(node: ast.AST) -> bool:
+        return is_same_code(node, selected, ignoring_context=True) and (
+            bindings is None or may_mean_the_same(file, bindings, selected, node)
+        )
+
     values = []
     patterns = []
-    for node in _expressions_and_patterns(scope):
-        if isinstance(node, newer_syntax.MatchSingleton):
+    augmented = []
+    for node in _nodes_with_code(scope):
+        if isinstance(node, ast.AugAssign):
+            if is_occurrence(node.target):
+                augmented.append(node.target)
+        elif isinstance(node, newer_syntax.MatchSingleton):
             if (
                 isinstance(selected, ast.Constant)
                 and selected.value is node.value
                 and selected.value is not Ellipsis
             ):
                 patterns.append(node)
-        elif is_same_code(node, selected) and (
-            bindings is None or may_mean_the_same(file, bindings, selected, node)
+        elif (
+            isinstance(node, ast.expr)
+            and isinstance(getattr(node, "ctx", ast.Load()), ast.Load)
+            and is_occurrence(node)
         ):
             values.append(node)
     values.sort(key=file.start_offset)
-    return OccurrencesInScope(tuple(values), tuple(patterns))
+    return OccurrencesInScope(tuple(values), tuple(patterns), tuple(augmented))
 
 
-def _expressions_and_patterns(scope: Sequence[ast.AST]) -> Iterator[ast.AST]:
+def _nodes_with_code(scope: Sequence[ast.AST]) -> Iterator[ast.AST]:
     """The literal text of an f-string is a constant in the syntax tree, but no expression, so it is left out."""
     to_visit = list(scope)
     while to_visit:
         node = to_visit.pop()
-        if isinstance(node, (ast.expr, newer_syntax.MatchSingleton)):
-            yield node
+        yield node
         children = ast.iter_child_nodes(node)
         if isinstance(node, _STRINGS_WITH_FIELDS):
             children = (
@@ -96,6 +109,29 @@ def _possible_symbols(bindings: ModuleBindings, name: ast.Name) -> set[Symbol]:
     }
 
 
+def reasons_against_what_is_no_value(
+    file: SourceFile, code: str, found: OccurrencesInScope
+) -> list[Reason]:
+    return [
+        *(
+            Reason(
+                code,
+                "This pattern is the same literal, and only a literal can stand there.",
+                file.location_of_node(pattern),
+            )
+            for pattern in found.singleton_patterns
+        ),
+        *(
+            Reason(
+                code,
+                "This augmented assignment reads the expression and assigns to it, so nothing can take its place.",
+                file.location_of_node(target),
+            )
+            for target in found.augmented_targets
+        ),
+    ]
+
+
 def reasons_against(check, occurrences: Sequence[ast.expr]) -> dict[int, Reason]:
     """The refusal of `check(occurrence)` for each occurrence that has one, by the `id` of the occurrence."""
     reasons = {}
@@ -105,6 +141,13 @@ def reasons_against(check, occurrences: Sequence[ast.expr]) -> dict[int, Reason]
         except RefusalError as refusal:
             reasons[id(occurrence)] = refusal.to_reason()
     return reasons
+
+
+def in_order_of_the_file(reasons: Sequence[Reason]) -> list[Reason]:
+    """Those without a location come last."""
+    with_location = [reason for reason in reasons if reason.location is not None]
+    without = [reason for reason in reasons if reason.location is None]
+    return [*sorted(with_location, key=lambda r: r.location.start), *without]
 
 
 def advice_to_give_some(

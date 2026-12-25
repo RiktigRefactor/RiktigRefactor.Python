@@ -85,7 +85,7 @@ def report(size, log):
   `rate` is another variable in `[rate for rate in rates]`, and `"rate"` is text, so neither is one.
   `a + b` is one in `a + b + c`, but not in `c + a + b`, which adds `c + a` first.
 - The variable is assigned before the statement of the first occurrence, and every other occurrence follows the rules of [additional occurrences](#additional-occurrences).
-- An occurrence that the variable cannot replace refuses the whole: in another branch, a nested function, lambda, comprehension, or class, an f-string, a match pattern (also `case None:`), an annotation, or a type alias.
+- An occurrence that the variable cannot replace refuses the whole: in another branch, a nested function, lambda, comprehension, or class, an f-string, a match pattern (also `case None:`), an annotation, a type alias, or the target of an augmented assignment such as `size += 1`, which reads it.
 - What the function assigns or deletes in the middle refuses it too, also with `--allow-fewer-evaluations`: a variable that the expression reads, the same attribute (`order.total = 0`), or any element of the same object (`prices[i] = 0`).
   In the middle is from the statement of the first occurrence to the end of the statement of the last, or of a loop around it, and in a nested function that exists by then.
 - The refusal has a reason with a location for each of these, and suggests only what was tried and succeeds: the `--also` options for the occurrences that are safe, and the commands of the next section.

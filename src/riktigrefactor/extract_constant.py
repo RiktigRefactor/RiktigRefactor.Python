@@ -16,8 +16,10 @@ from dataclasses import replace
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.all_occurrences import (
     advice_to_give_some,
+    in_order_of_the_file,
     occurrences_in_scope,
     reasons_against,
+    reasons_against_what_is_no_value,
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.literals import is_immutable_literal
@@ -33,7 +35,6 @@ from riktigrefactor.protocol import (
     ALL_OCCURRENCES_OPTION,
     ExtractConstantRequest,
     Location,
-    Reason,
     RefusalCodes,
     RefusalError,
     RefusalForSeveralReasons,
@@ -134,18 +135,13 @@ def _extract_with_every_occurrence(
     )
     reasons = [
         *refused.values(),
-        *(
-            Reason(
-                ExtractConstantCodes.LITERAL_POSITION_NOT_SUPPORTED,
-                "This pattern is the same literal, and a name would capture there instead of comparing.",
-                file.location_of_node(pattern),
-            )
-            for pattern in found.singleton_patterns
+        *reasons_against_what_is_no_value(
+            file, ExtractConstantCodes.LITERAL_POSITION_NOT_SUPPORTED, found
         ),
     ]
     if not reasons:
         return replace(extract(others), replaced_occurrences=1 + len(others))
-    reasons.sort(key=lambda reason: reason.location.start)
+    reasons = in_order_of_the_file(reasons)
     safe = [node for node in others if id(node) not in refused]
     if safe and id(selected) not in refused:
         try:
