@@ -401,6 +401,9 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
         f"Move Statement into Branches{n.in_enclosing()}"
     ),
     "chain-exclusive-ifs": lambda n: f"Chain Exclusive Ifs{n.in_enclosing()}",
+    "collapse-else-if": lambda n: f"Collapse Else-If{n.in_enclosing()}",
+    "expand-else-if": lambda n: f"Expand Else-If{n.in_enclosing()}",
+    "remove-empty-conditional": lambda n: f"Remove Empty Conditional{n.in_enclosing()}",
     "introduce-empty-conditional": lambda n: (
         f"Introduce Empty Conditional{n.in_enclosing()}"
     ),

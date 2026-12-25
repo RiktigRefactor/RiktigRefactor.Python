@@ -12,15 +12,18 @@ from collections.abc import Iterator
 from typing import Tuple
 
 from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor.changes_of_flags import attribute_change
 from riktigrefactor.conditions_on_locals import (
     VARIABLE_MAY_CHANGE,
     ConditionsOnLocals,
     LocalTest,
+    add_options_that_assume_plain_values,
     local_test,
     not_supported,
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.protocol import (
+    ALLOW_UNPROVEN_BOOLEAN_OPTION,
     RefusalCodes,
     RefusalError,
     ReplaceConditionWithKnownValueRequest,
@@ -28,6 +31,7 @@ from riktigrefactor.protocol import (
     Success,
     allow_custom_equality_from_options,
     experimental_refactoring,
+    true_or_false_option,
 )
 from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor
 from riktigrefactor.selected_expression import SelectedExpression, selected_expression
@@ -87,7 +91,9 @@ def replace_condition_with_known_value(
     file, repeat = selection.file, selection.expression
     _check_place(selection)
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
-    conditions = ConditionsOnLocals(context, file, request.allow_custom_equality)
+    conditions = ConditionsOnLocals(
+        context, file, request.allow_custom_equality, request.allow_unproven_boolean
+    )
     known_values = _KnownValues(context, selection, conditions)
     value = known_values.value_of(repeat)
     if value is None:
@@ -208,26 +214,33 @@ class _KnownValues:
                 value = test.truth_implied_by(earlier, earlier_is_true)
                 if value is None:
                     continue
-                change = self._change_after(branch, symbol)
+                change = self._change_after(branch, symbol, test.attribute)
                 if change is None:
                     return value
         if change is not None:
+            changing_file, start, end = change
             raise RefusalError(
                 VARIABLE_MAY_CHANGE,
-                f"{test.name.id} is bound or deleted here, which may run after the if statement tested it and before "
+                f"{test.text} is bound or deleted here, which may run after the if statement tested it and before "
                 "the selection does.",
-                self.file.location_of_offsets(*change),
+                changing_file.location_of_offsets(start, end),
             )
         return None
 
-    def _change_after(self, branch: ast.If, symbol: Symbol) -> Span | None:
+    def _change_after(
+        self, branch: ast.If, symbol: Symbol, attribute: str | None
+    ) -> tuple[SourceFile, int, int] | None:
         spans = list(_code_that_may_run_between(self.selection, branch))
         for occurrence in self.conditions.occurrences_of(symbol):
             if occurrence.role is not OccurrenceRole.READ and any(
                 start <= occurrence.start_offset < end for start, end in spans
             ):
-                return occurrence.start_offset, occurrence.end_offset
-        return None
+                return self.file, occurrence.start_offset, occurrence.end_offset
+        if attribute is None:
+            return None
+        return attribute_change(
+            self.context, self.file, self.selection.expression, spans, attribute
+        )
 
 
 def _branches_around(selection: SelectedExpression) -> Iterator[tuple[ast.If, bool]]:
@@ -311,7 +324,7 @@ def _gives_a_bool(condition: ast.expr) -> bool:
     """Whether the condition's value is `True` or `False`, given that its comparisons are the builtin ones."""
     if isinstance(condition, ast.BoolOp):
         return all(_gives_a_bool(value) for value in condition.values)
-    return not isinstance(condition, ast.Name)
+    return not isinstance(condition, (ast.Name, ast.Attribute))
 
 
 def _only_truth_matters(selection: SelectedExpression, node: ast.AST) -> bool:
@@ -366,13 +379,12 @@ DESCRIPTOR = RefactoringDescriptor(
             location.end,
             allow_custom_equality_from_options(options),
             location.selection_pattern,
+            allow_unproven_boolean=true_or_false_option(
+                options, ALLOW_UNPROVEN_BOOLEAN_OPTION
+            ),
         )
     ),
-    add_command_line_options=lambda command: command.add_argument(
-        "--allow-custom-equality",
-        action="store_true",
-        help="go on even if a variable might hold an object with its own __eq__; this can change behavior",
-    ),
+    add_command_line_options=add_options_that_assume_plain_values,
     request_from_command_line=lambda location, arguments: (
         ReplaceConditionWithKnownValueRequest(
             location.file,
@@ -380,6 +392,7 @@ DESCRIPTOR = RefactoringDescriptor(
             location.end,
             arguments.allow_custom_equality,
             location.selection_pattern,
+            allow_unproven_boolean=arguments.allow_unproven_boolean,
         )
     ),
 )

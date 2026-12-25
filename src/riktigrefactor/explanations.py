@@ -197,7 +197,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "truth-test-count-changes": Explanation(
-        "Extract Non-capturing Lambda / IIFE, Extract Method, and Extract Variable: the expression is `and`, `or`, a chained comparison, or `not` or a conditional expression around one, and it is a condition (of an `if`, `elif`, `while`, `assert`, conditional expression, comprehension, or `match` guard) or an operand of `and`, `or`, or `not`, which Python tests by jumping; as a value, the operand that decides it would be tested for truth twice. Inline Function: the function returns such an expression, and the call is such a condition. Split And-Condition and Join Nested Ifs, with Python 3.5 and 3.6 only: an operand may be neither a bool nor a constant, and these versions may test it once or twice. Introduce Guard Clause, with these versions only: the same for a condition with `and` or `or` that would be negated.",
+        "Extract Non-capturing Lambda / IIFE, Extract Method, and Extract Variable: the expression is `and`, `or`, a chained comparison, or `not` or a conditional expression around one, and it is a condition (of an `if`, `elif`, `while`, `assert`, conditional expression, comprehension, or `match` guard) or an operand of `and`, `or`, or `not`, which Python tests by jumping; as a value, the operand that decides it would be tested for truth twice. Inline Function: the function returns such an expression, and the call is such a condition. Split And-Condition and Join Nested Ifs, with Python 3.5 and 3.6 only: an operand may be neither a bool nor a constant, and these versions may test it once or twice. Introduce Guard Clause, with these versions only: the same for a condition with `and` or `or` that would be negated. Simplify Constant Condition: Python 3.5 or 3.6 may test an operand before the constant twice.",
         (
             "Select the whole condition, or the whole statement that has it, not a part that Python tests by jumping.",
         ),
@@ -453,25 +453,25 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "condition-not-constant": Explanation(
-        "Simplify Constant Condition: the condition is not made only of literals (numbers, strings, bytes, `True`, `False`, `None`, and signed numbers), `not`, `and`, `or`, and `==`, `!=`, `<`, `<=`, `>`, `>=` between literals of the same kind (numbers, strings, bytes, or `None`).",
+        "Simplify Constant Condition: the condition is not made only of literals (numbers, strings, bytes, `True`, `False`, `None`, and signed numbers), `not`, `and`, `or`, and `==`, `!=`, `<`, `<=`, `>`, `>=` between literals of the same kind (numbers, strings, bytes, or `None`), and no such part is an operand of `and` or `or` that can go away, as `True` can in `True and a`.",
         (
             "Replace a name in the condition with its value first (`replace-parameter-with-value` or `inline-variable`), or leave the `if`.",
         ),
     ),
     "condition-raises": Explanation(
-        "Simplify Constant Condition: evaluating the condition raises, such as `None < None`.",
+        "Simplify Constant Condition: evaluating the condition, or a part of it that is made of literals, raises, such as `None < None`.",
         ("Fix the condition as a behavior change in a separate commit.",),
     ),
     "dropped-code-changes-scopes": Explanation(
-        "Simplify Constant Condition: the code that would be removed is what makes a name that is left local, global, or a variable of an enclosing function (an assignment, import, `del`, `global`, or `nonlocal`).",
+        "Simplify Constant Condition and Remove Empty Conditional: the code that would be removed is what makes a name that is left local, global, or a variable of an enclosing function (an assignment, import, `del`, `global`, or `nonlocal`).",
         ("Keep the code, or declare the name's scope explicitly first.",),
     ),
     "function-kind-would-change": Explanation(
-        "Simplify Constant Condition: the code that would be removed has the only `yield` of a function, so it would stop being a generator.",
+        "Simplify Constant Condition and Remove Empty Conditional: the code that would be removed has the only `yield` of a function, so it would stop being a generator.",
         ("Keep the branch with the `yield`.",),
     ),
     "class-cell-would-change": Explanation(
-        "Simplify Constant Condition: the code that would be removed is what makes a class body create `__class__` (zero-argument `super()` or `__class__` in a method) or `__classdict__` (an annotation scope), which the metaclass receives.",
+        "Simplify Constant Condition and Remove Empty Conditional: the code that would be removed is what makes a class body create `__class__` (zero-argument `super()` or `__class__` in a method) or `__classdict__` (an annotation scope), which the metaclass receives.",
         ("Keep the branch.",),
     ),
     "dropped-annotation": Explanation(
@@ -481,7 +481,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "docstring-would-change": Explanation(
-        "Simplify Constant Condition: a string would become the first statement of a module, class, or function body, and so its docstring. Introduce Empty Conditional: the statement is the docstring of its function.",
+        "Simplify Constant Condition and Remove Empty Conditional: a string would become the first statement of a module, class, or function body, and so its docstring. Introduce Empty Conditional: the statement is the docstring of its function.",
         ("Keep the statement order, or remove the string first.",),
     ),
     "receiver-not-first-parameter": Explanation(
@@ -763,7 +763,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Remove that path from `exclude`.",),
     ),
     "not-an-if-statement": Explanation(
-        "Introduce Guard Clause and Consolidate Duplicate Conditional Fragments: the cursor is not on the `if` of an `if` statement. Simplify Constant Condition: the cursor is not on the header of an `if` statement or an `elif` clause. Chain Exclusive Ifs: the cursor is not on the header of an `if` statement, or is on an `elif` clause.",
+        "Introduce Guard Clause and Consolidate Duplicate Conditional Fragments: the cursor is not on the `if` of an `if` statement. Simplify Constant Condition: the cursor is not on the header of an `if` statement or an `elif` clause. Chain Exclusive Ifs: the cursor is not on the header of an `if` statement, or is on an `elif` clause. Remove Empty Conditional: the cursor is not on the `if`, `elif`, or `else` of an `if` statement.",
         ("Put the cursor on the `if` keyword.",),
     ),
     "no-early-exit-possible": Explanation(
@@ -772,8 +772,25 @@ EXPLANATIONS: dict[str, Explanation] = {
             "Leave the `if`, or add a `return` or `continue` to a branch as a separate change.",
         ),
     ),
+    "not-an-else-with-an-if": Explanation(
+        "Collapse Else-If: the cursor is not on the `else` of an `if` statement, or on the `if` in it, or that `else` holds something besides one `if` statement.",
+        (
+            "Put the cursor on the `else` keyword.",
+            "Move the other statements out of the `else` first, such as with `consolidate-duplicate-conditional-fragments`.",
+        ),
+    ),
+    "not-an-elif": Explanation(
+        "Expand Else-If: the cursor is not on an `elif` keyword.",
+        ("Put the cursor on the `elif` keyword.",),
+    ),
+    "branch-not-empty": Explanation(
+        "Remove Empty Conditional: a branch of the clause at the cursor, or of one after it, holds something other than `pass`.",
+        (
+            "Put the cursor on a later `elif`, or on the `else`, if only the clauses from there on hold only `pass`.",
+        ),
+    ),
     "if-layout-not-supported": Explanation(
-        "Introduce Guard Clause: code follows the colon of the header or `else`, or a block starts on its header's line. Simplify Constant Condition: a block starts on the line of its `if`, `elif`, or `else:`, or is not indented more than the statement. Split And-Condition and Join Nested Ifs: the body's indentation does not extend the header's, has a form feed, or mixes tabs and spaces in different ways; or a line that ends with a backslash comes right before an `if` or a statement of the body. Consolidate Duplicate Conditional Fragments and Move Statement into Branches: a statement that would move, or the last statement of a branch, shares a line with a header or another statement; a branch is not indented more than the `if`; or the statement cannot be re-indented, for the same reasons as a body.",
+        "Introduce Guard Clause: code follows the colon of the header or `else`, or a block starts on its header's line. Simplify Constant Condition: a block starts on the line of its `if`, `elif`, or `else:`, or is not indented more than the statement. Split And-Condition and Join Nested Ifs: the body's indentation does not extend the header's, has a form feed, or mixes tabs and spaces in different ways; or a line that ends with a backslash comes right before an `if` or a statement of the body. Consolidate Duplicate Conditional Fragments and Move Statement into Branches: a statement that would move, or the last statement of a branch, shares a line with a header or another statement; a branch is not indented more than the `if`; or the statement cannot be re-indented, for the same reasons as a body. Collapse Else-If, Expand Else-If, and Remove Empty Conditional: a header or a line to re-indent has something other than spaces and tabs before it, or comes after a line that ends with a backslash, or the lines mix tabs and spaces in different ways.",
         ("Put each header and each block on lines of their own.",),
     ),
     "if-has-no-else": Explanation(
@@ -805,13 +822,13 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Put the cursor on the first of two `if` statements that follow each other.",),
     ),
     "condition-not-supported": Explanation(
-        "Chain Exclusive Ifs: a condition is not `name == literal` or `literal == name` with an int, bool, str, or `None` literal, or the conditions compare different variables. Introduce Empty Conditional and Replace Condition with Known Value: the condition is not made only of `name == literal`, `name != literal`, `name is None` (or `True`, `False`, `...`), and `name`, with `not`, `and`, and `or`, or it is in an f-string or a pattern.",
+        "Chain Exclusive Ifs: a condition is not `name == literal` or `literal == name` with an int, bool, str, or `None` literal, or the conditions compare different variables. Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value: the condition is not made only of `name == literal`, `name != literal`, `name is None` (or `True`, `False`, `...`), and `name`, with `not`, `and`, and `or`, or it is in an f-string or a pattern; `allowUnprovenBoolean` also takes `name.attribute`, and `allowFewerEvaluations` lets Remove Empty Conditional take any condition.",
         (
             "Compare one local variable with int, bool, str, or `None` literals using `==`.",
         ),
     ),
     "variable-not-local": Explanation(
-        "Chain Exclusive Ifs: the compared name is not a local variable or parameter of the function that contains the statements. Introduce Empty Conditional and Replace Condition with Known Value: a tested name is a global, a class attribute, or a variable of an enclosing function, or the condition is in a nested function, a lambda, or a comprehension.",
+        "Chain Exclusive Ifs: the compared name is not a local variable or parameter of the function that contains the statements. Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value: a tested name is a global, a class attribute, or a variable of an enclosing function, or the condition is in a nested function, a lambda, or a comprehension.",
         ("Choose a local variable or a parameter.",),
     ),
     "conditions-not-exclusive": Explanation(
@@ -819,11 +836,11 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Keep the statements separate; both bodies can run.",),
     ),
     "variable-may-change": Explanation(
-        "Chain Exclusive Ifs: a body of the first statement binds the variable, the function deletes it anywhere, a nested function or class binds or declares it, or a generator expression assigns it with `:=`. Introduce Empty Conditional and Replace Condition with Known Value: a nested function, class, or generator expression binds or declares the variable. Replace Condition with Known Value: code that may run after the outer `if` tested the variable binds or deletes it.",
+        "Chain Exclusive Ifs: a body of the first statement binds the variable, the function deletes it anywhere, a nested function or class binds or declares it, or a generator expression assigns it with `:=`. Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value: a nested function, class, or generator expression binds or declares the variable. Replace Condition with Known Value: code that may run after the outer `if` tested the variable binds or deletes it, or, for a flag that `allowUnprovenBoolean` accepts, may assign an attribute with its name.",
         ("Keep the statements separate.",),
     ),
     "equality-not-proven": Explanation(
-        "Chain Exclusive Ifs: the variable is bound other than by `name = literal`, so its `__eq__` might not be the builtin one; `allowCustomEquality` lifts it. Introduce Empty Conditional and Replace Condition with Known Value: the variable is bound other than by a literal, `not`, `is`, or `in`; the same option lifts it.",
+        "Chain Exclusive Ifs: the variable is bound other than by `name = literal`, so its `__eq__` might not be the builtin one; `allowCustomEquality` lifts it. Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value: the variable is bound other than by a literal, `not`, `is`, or `in`; the same option lifts it.",
         (
             "Keep the statements separate.",
             "After asking the user, `allowCustomEquality` gives up this guarantee.",
@@ -834,11 +851,14 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Give only the condition, without `if` and the colon.",),
     ),
     "truth-not-proven": Explanation(
-        "Introduce Empty Conditional and Replace Condition with Known Value: `name` alone is a test of a variable that is bound other than by a literal, `not`, `is`, or `in`, such as a parameter; the truth of a list can change, and `__bool__` and `__len__` can run code.",
-        ("Test something else that the program knows, such as `name is None`.",),
+        "Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value: `name` alone is a test of a variable that is bound other than by a literal, `not`, `is`, or `in`, such as a parameter; the truth of a list can change, and `__bool__` and `__len__` can run code; `allowUnprovenBoolean` lifts it.",
+        (
+            "Test something else that the program knows, such as `name is None`.",
+            "After asking the user, `allowUnprovenBoolean` assumes that the variable holds `True` or `False`.",
+        ),
     ),
     "variable-may-be-unbound": Explanation(
-        "Introduce Empty Conditional: a variable of the condition is not certainly assigned before the statement. Replace Condition with Known Value: an operand that would go away might raise because its variable is not assigned.",
+        "Introduce Empty Conditional: a variable of the condition is not certainly assigned before the statement. Remove Empty Conditional: the same, so evaluating the condition might raise. Replace Condition with Known Value: an operand that would go away might raise because its variable is not assigned.",
         ("Put the cursor on a later statement, or select fewer operands.",),
     ),
     "condition-not-known": Explanation(
@@ -937,7 +957,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "dynamic-access-possible": Explanation(
-        'Extract Method (the new name, also spelled by code in a string of another file, such as `"sys.modules[\'lib\'].name"`, or with the module in one string, as pickle data does), Remove Unused Import, Replace Duplicate Function, Move to Module, Extract Object from Arguments, Rename, Move to Module Level, Remove Dead Assignment, Inline Variable, Return from Each Branch, Replace Parameter with Value, Convert to Instance Method, Make Method Static, Move Static Member, Extract Constant, Extract Variable, Inline Function, Chain Exclusive Ifs, Introduce Empty Conditional, and Replace Condition with Known Value: `eval`, `exec`, `compile`, `locals`, `vars`, `globals`, `from m import *`, `getattr` and its relatives with the old or the new name, frames (for a variable or parameter: anything that can give a frame, a traceback, or the cells of a closure, such as `inspect.stack`, `__traceback__`, or `inspect.getclosurevars`), `import __main__`, `dir()`, or `module.__dict__` may use the name by its spelling; for Rename and Move Static Member also a path in a string (`mock.patch("lib.describe")`, `"lib:describe"`) a format field (`"{0.describe}".format(lib)`), code in a string (doctests, `timeit`, `cProfile.run`, `exec`, `-c`, the `input` of a process), a script without a suffix that mentions the name, or a module made from a file (`module_from_spec`), and for Rename an attribute of a name that may or may not be the module, a module that is used as a value, or that other code replaces (`pkg.lib = fake`, `patch("pkg.lib")`). Unroll Loop: `range` might not be the builtin, because of a star import, a submodule named `range`, code that may set the module\'s globals, or a use of the `builtins` module or `__builtins__`. Reorder Parameters: any of these may use the function by its spelling or see the order of its parameters, a string has a call of it, or data for `pickle` names it.',
+        'Extract Method (the new name, also spelled by code in a string of another file, such as `"sys.modules[\'lib\'].name"`, or with the module in one string, as pickle data does), Remove Unused Import, Replace Duplicate Function, Move to Module, Extract Object from Arguments, Rename, Move to Module Level, Remove Dead Assignment, Inline Variable, Return from Each Branch, Replace Parameter with Value, Convert to Instance Method, Make Method Static, Move Static Member, Extract Constant, Extract Variable, Inline Function, Chain Exclusive Ifs, Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value: `eval`, `exec`, `compile`, `locals`, `vars`, `globals`, `from m import *`, `getattr` and its relatives with the old or the new name, frames (for a variable or parameter: anything that can give a frame, a traceback, or the cells of a closure, such as `inspect.stack`, `__traceback__`, or `inspect.getclosurevars`), `import __main__`, `dir()`, or `module.__dict__` may use the name by its spelling; for Rename and Move Static Member also a path in a string (`mock.patch("lib.describe")`, `"lib:describe"`) a format field (`"{0.describe}".format(lib)`), code in a string (doctests, `timeit`, `cProfile.run`, `exec`, `-c`, the `input` of a process), a script without a suffix that mentions the name, or a module made from a file (`module_from_spec`), and for Rename an attribute of a name that may or may not be the module, a module that is used as a value, or that other code replaces (`pkg.lib = fake`, `patch("pkg.lib")`). Unroll Loop: `range` might not be the builtin, because of a star import, a submodule named `range`, code that may set the module\'s globals, or a use of the `builtins` module or `__builtins__`. Reorder Parameters: any of these may use the function by its spelling or see the order of its parameters, a string has a call of it, or data for `pickle` names it.',
         (
             "Read the message: it names the code that may use the name by its spelling. Change that code, or choose another name.",
             "For Rename, after asking the user, the `allow...Access` options give up this guarantee.",
@@ -1003,12 +1023,18 @@ EXPLANATIONS: dict[str, Explanation] = {
             "Check other repositories and public users of the package; they may need the same change.",
         ),
     ),
+    "boolean-assumed": Explanation(
+        "Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value with `allowUnprovenBoolean`: a variable or an attribute that is a test by itself is assumed to hold `True` or `False`, and reading the attribute to run no code; where that is wrong, the program can behave differently.",
+        (
+            "Check that the flag only ever holds `True` or `False`, that an attribute is not a property, and that nothing sets it with `setattr` or `__dict__`.",
+        ),
+    ),
     "custom-equality-assumed": Explanation(
-        "Chain Exclusive Ifs with `allowCustomEquality`: the variable is assumed to compare as the builtin types do; an `__eq__` of its own could make the chain behave differently. Introduce Empty Conditional and Replace Condition with Known Value with `allowCustomEquality`: the same, for a condition that is evaluated once more, or no longer.",
+        "Chain Exclusive Ifs with `allowCustomEquality`: the variable is assumed to compare as the builtin types do; an `__eq__` of its own could make the chain behave differently. Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value with `allowCustomEquality`: the same, for a condition that is evaluated once more, or no longer.",
         ("Check that the variable never holds an object with its own `__eq__`.",),
     ),
     "fewer-evaluations": Explanation(
-        "Extract Variable with `allowFewerEvaluations`: the expression is evaluated once where it was evaluated at each occurrence, so the program can behave differently.",
+        "Extract Variable with `allowFewerEvaluations`: the expression is evaluated once where it was evaluated at each occurrence, so the program can behave differently. Remove Empty Conditional with the same option: the condition is no longer evaluated.",
         (
             "Check that evaluating the expression once is what the program needs, and run the tests.",
         ),

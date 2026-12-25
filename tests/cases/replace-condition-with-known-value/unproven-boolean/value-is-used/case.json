@@ -1,0 +1,10 @@
+{
+  "options": {
+    "allowUnprovenBoolean": true
+  },
+  "refuse": "condition-value-is-used",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement"
+  ]
+}

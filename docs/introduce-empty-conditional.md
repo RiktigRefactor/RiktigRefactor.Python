@@ -46,7 +46,15 @@ The accepted conditions run no code of the program, cannot raise, and assign not
 
 `name == literal` calls the `__eq__` of the value, and `name` alone its `__bool__` or `__len__`.
 They are proven harmless when every binding of the variable is `name = value`, where the value is a literal or a `not`, `is`, or `in` expression.
-Otherwise, `name` alone is refused (`truth-not-proven`), and `name == literal` needs `allowCustomEquality` (`--allow-custom-equality`), which assumes the equality of the builtin types, with the warning `custom-equality-assumed`.
+Otherwise, `name` alone is refused (`truth-not-proven`) unless it is [assumed to be a boolean](#plain-booleans), and `name == literal` needs `allowCustomEquality` (`--allow-custom-equality`), which assumes the equality of the builtin types, with the warning `custom-equality-assumed`.
+
+### Plain booleans
+
+`if verbose:` for a parameter could call the `__len__` of a list, and `if self.verbose:` could run a property.
+`allowUnprovenBoolean` (`--allow-unproven-boolean`) assumes that a variable or an attribute that is a test by itself holds `True` or `False`, that the attribute exists, and that reading it runs no code.
+The attribute is `name.attribute`, where `name` is a local as above, and does not start with two underscores.
+The result has the warning `boolean-assumed` for each, unless the truth is proven anyway.
+The option says nothing about `verbose == True`, which is a comparison.
 
 ## What is refused
 
@@ -56,6 +64,10 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
   Make a local of it first, with [Extract Variable](extract-variable.md).
 - A variable is not a local of the function (`variable-not-local`), may be unassigned (`variable-may-be-unbound`), or is bound by a nested function (`variable-may-change`), or code may use it by its spelling (`dynamic-access-possible`).
 - The cursor is on an `elif` clause, on a statement after a colon or `;`, or on code outside a function (`statement-not-supported`), or on the docstring (`docstring-would-change`).
+
+## Inverse
+
+[Remove Empty Conditional](remove-empty-conditional.md) deletes the `if` again.
 
 ## Command
 

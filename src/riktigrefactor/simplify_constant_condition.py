@@ -1,4 +1,5 @@
-"""Simplify Constant Condition: replaces an `if` or `elif` whose condition literals alone decide with the branch that runs.
+"""Simplify Constant Condition: replaces an `if` or `elif` whose condition literals decide with the branch that runs, or takes
+the literals out of a condition that they do not decide.
 
 See docs/simplify-constant-condition.md.
 """
@@ -18,6 +19,13 @@ from riktigrefactor.dropped_code import (
     check_enclosing_code_stays,
     check_no_annotation_is_dropped,
     check_scopes_stay,
+)
+from riktigrefactor.parentheses import is_the_same_without_parentheses
+from riktigrefactor.partly_constant_conditions import (
+    ConditionSimplifier,
+    PartlyConstantConditionCodes,
+    SimplerCondition,
+    span_with_parentheses,
 )
 from riktigrefactor.protocol import (
     RefusalCodes,
@@ -46,6 +54,7 @@ class SimplifyConstantConditionCodes:
     CONDITION_NOT_CONSTANT = "condition-not-constant"
     CONDITION_RAISES = "condition-raises"
     LAYOUT_NOT_SUPPORTED = "if-layout-not-supported"
+    TRUTH_TEST_COUNT_CHANGES = PartlyConstantConditionCodes.TRUTH_TEST_COUNT_CHANGES
 
 
 _NUMBER_TYPES = (int, float, complex)
@@ -80,7 +89,15 @@ def simplify_constant_condition(
     statement = _if_statement_at(file, file.offset_of_position(request.position))
     parent = parents.get(id(statement))
     is_elif = _is_elif(file, statement, parent)
-    condition_is_true = _constant_truth_value(file, statement.test)
+    simplifier = ConditionSimplifier(
+        file, lambda expression: _constant_truth_value(file, expression)
+    )
+    condition = simplifier.simplified(statement.test)
+    if not isinstance(condition, bool):
+        return _with_shorter_condition(
+            workspace, file, parents, statement, condition, simplifier.dropped
+        )
+    condition_is_true = condition
     kept = statement.body if condition_is_true else statement.orelse
     dropped = [
         statement.test,
@@ -112,6 +129,44 @@ def simplify_constant_condition(
         raise RefusalError(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             "The simplified code is not the original with the if statement replaced by the branch that runs.",
+        )
+    return Success(workspace.root_text, edits)
+
+
+def _with_shorter_condition(
+    workspace: Workspace,
+    file: SourceFile,
+    parents: dict[int, ast.AST],
+    statement: ast.If,
+    condition: SimplerCondition,
+    dropped: list[ast.expr],
+) -> Result:
+    if condition.tree is statement.test:
+        raise _not_constant(file, statement.test)
+    start, end = span_with_parentheses(file, statement.test)
+    text = condition.text
+    is_bare_yield = isinstance(condition.tree, (ast.Yield, ast.YieldFrom))
+    if is_bare_yield or not is_the_same_without_parentheses(text, condition.tree):
+        text = f"({text})"
+    if file.text[:start].endswith("if"):
+        text = f" {text}"
+    edits = (workspace.edit(file.path, start, end, text),)
+    new_text = workspace.apply_edits(edits)[file.path]
+    check_scopes_stay(file, new_text, dropped)
+    check_enclosing_code_stays(file, parents, statement, new_text)
+    new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
+    nodes = list(ast.walk(file.tree))
+    expected = copy.deepcopy(file.tree)
+    counterpart = list(ast.walk(expected))[
+        next(i for i, node in enumerate(nodes) if node is statement)
+    ]
+    counterpart.test = condition.tree
+    if syntax_trees.dump(new_workspace.file(file.path).tree) != syntax_trees.dump(
+        expected
+    ):
+        raise RefusalError(
+            RefusalCodes.INTERNAL_VERIFICATION_FAILED,
+            "The new code is not the original with a shorter condition.",
         )
     return Success(workspace.root_text, edits)
 
@@ -180,15 +235,20 @@ def _first_part_that_is_not_constant(node: ast.expr) -> ast.expr | None:
     return None
 
 
-def _constant_truth_value(file: SourceFile, test: ast.expr) -> bool:
-    not_constant = _first_part_that_is_not_constant(test)
-    if not_constant is not None:
-        raise RefusalError(
-            SimplifyConstantConditionCodes.CONDITION_NOT_CONSTANT,
-            "The condition is not made only of literals (numbers, strings, bytes, True, False, None), not, and, or, "
-            "and ==, !=, <, <=, >, >= between literals of the same kind.",
-            file.location_of_node(not_constant),
-        )
+def _not_constant(file: SourceFile, test: ast.expr) -> RefusalError:
+    return RefusalError(
+        SimplifyConstantConditionCodes.CONDITION_NOT_CONSTANT,
+        "The condition is not made only of literals (numbers, strings, bytes, True, False, None), not, and, or, "
+        "and ==, !=, <, <=, >, >= between literals of the same kind; nor does it have such a part as an operand of "
+        "and or or that can go away.",
+        file.location_of_node(_first_part_that_is_not_constant(test) or test),
+    )
+
+
+def _constant_truth_value(file: SourceFile, test: ast.expr) -> bool | None:
+    """The truth of an expression made only of literals; None for any other."""
+    if _first_part_that_is_not_constant(test) is not None:
+        return None
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error")
@@ -462,7 +522,7 @@ def _ending_like(file: SourceFile, end: int, text: str) -> str:
 
 DESCRIPTOR = RefactoringDescriptor(
     name="simplify-constant-condition",
-    help="replace an if or elif whose condition is made of literals with the branch that runs",
+    help="replace an if or elif whose condition literals decide with the branch that runs, or take True and False out of it",
     location_kind=AtCursor(),
     request_class=SimplifyConstantConditionRequest,
     run=simplify_constant_condition,

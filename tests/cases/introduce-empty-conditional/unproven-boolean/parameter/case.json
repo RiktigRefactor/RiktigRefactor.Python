@@ -1,0 +1,12 @@
+{
+  "options": {
+    "condition": "verbose",
+    "allowUnprovenBoolean": true
+  },
+  "warnings": [
+    "boolean-assumed"
+  ],
+  "spec": [
+    "Python §8.1 The if statement"
+  ]
+}
