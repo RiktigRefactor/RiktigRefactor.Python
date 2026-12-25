@@ -353,8 +353,10 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "branch-does-not-assign": Explanation(
-        "Return from Each Branch: a branch of the `if`, `elif`, and `else` chain does not end with `name = value`, or there is no `else`.",
-        ("Make every branch, including an `else`, end with `name = value` first.",),
+        "Return from Each Branch: a branch does not end with `name = value`, `return`, `raise`, or another `if` statement, an `if` statement has no `else`, or no branch assigns the variable.",
+        (
+            "Make every branch, including an `else`, end with `name = value`, `return`, or `raise` first.",
+        ),
     ),
     "variable-used-in-nested-scope": Explanation(
         "Return from Each Branch and Split Variable: a nested function, lambda, class, or comprehension uses the variable.",
@@ -692,7 +694,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Choose an assignment whose value is not changed before the next one.",),
     ),
     "value-may-reach-other-uses": Explanation(
-        "Split Variable: a use that would keep the old name might see the assigned value: it is after the assignment's block, or after the next assignment when a `try` or `with` statement could catch an exception that skips it.",
+        "Split Variable: a use that would keep the old name might see the assigned value: it is after the assignment's block, unless that always ends with `return` or `raise`, or a `try` or `with` statement could catch an exception before the next assignment or the end of the block.",
         (
             "Choose another assignment, or widen the change by renaming the variable as a whole (`rename`).",
         ),

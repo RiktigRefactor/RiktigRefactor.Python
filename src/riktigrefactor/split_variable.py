@@ -207,7 +207,10 @@ def _reads_reached_only_by(
         region_end = file.end_offset(between[-1])
     else:
         region_end = region_start
-    escapes_through_exception = next_assignment is not None and any(
+    leaves_the_function = next_assignment is None and _always_leaves_the_function(
+        between
+    )
+    is_in_try_or_with = any(
         isinstance(ancestor, _EXCEPTION_CATCHING_NODES)
         for ancestor, _ in _ancestors_within_function(variable, assignment, function)
     )
@@ -247,12 +250,16 @@ def _reads_reached_only_by(
             kept.append(
                 occurrence
             )  # in the assignment's own value, which runs before it binds
-        elif next_assignment is not None and not escapes_through_exception:
+        elif (
+            next_assignment is not None or leaves_the_function
+        ) and not is_in_try_or_with:
             kept.append(occurrence)
         else:
             raise RefusalError(
                 SplitVariableCodes.VALUE_MAY_REACH_OTHER_USES,
-                _why_value_may_reach(next_assignment is not None),
+                _why_value_may_reach(
+                    next_assignment is not None or leaves_the_function
+                ),
                 location,
             )
     if renamed:
@@ -287,11 +294,24 @@ def _check_no_generator_expression_assigns_it(
             )
 
 
+def _always_leaves_the_function(statements: list[ast.stmt]) -> bool:
+    """Outside a `try` or `with` statement and a loop: whether no code after the statements runs."""
+    if not statements:
+        return False
+    last = statements[-1]
+    if isinstance(last, ast.If):
+        return _always_leaves_the_function(last.body) and _always_leaves_the_function(
+            last.orelse
+        )
+    return isinstance(last, (ast.Return, ast.Raise))
+
+
 def _why_value_may_reach(has_next_assignment: bool) -> str:
     if has_next_assignment:
         return (
-            "This use is after the next assignment, but the assignment is inside a `try` or `with` statement, so an "
-            "exception could skip the next assignment and this use could see the assigned value."
+            "This use is after the next assignment, or after a block that ends with `return` or `raise`, but the "
+            "assignment is inside a `try` or `with` statement, so an exception could lead to this use while the "
+            "variable still has the assigned value."
         )
     return (
         "This use is after the end of the assignment's block, where the assigned value might still be the "
