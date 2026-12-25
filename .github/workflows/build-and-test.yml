@@ -21,6 +21,7 @@ jobs:
         # older-python-versions.yml tests the older supported versions.
         python: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     env:
       # Overrides the version in .mise.toml.
       MISE_PYTHON_VERSION: ${{ matrix.python }}
