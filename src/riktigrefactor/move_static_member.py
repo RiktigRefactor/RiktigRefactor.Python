@@ -1121,8 +1121,6 @@ class _Move:
         self, references: list[tuple[SourceFile, ast.Name]]
     ) -> dict[str, _NewImport]:
         """The `from target import Target` that each file other than the target needs, by path."""
-        if not self.is_cross_file:
-            return {}
         reached = files_imported_by(self.workspace, self.target)
         imports: dict[str, _NewImport] = {}
         for file, receiver in references:

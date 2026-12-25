@@ -1,0 +1,9 @@
+{
+  "options": {
+    "target": "Prices"
+  },
+  "spec": [
+    "Python §7.11 The import statement"
+  ],
+  "notes": "Both classes are in one file, and the file that uses the member imports only the source class."
+}
