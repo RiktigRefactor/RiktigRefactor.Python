@@ -1,0 +1,9 @@
+{
+  "options": {
+    "receiver": "game"
+  },
+  "refuse": "call-not-convertible",
+  "spec": [
+    "Python \u00a76.3.4 Calls"
+  ]
+}

@@ -31,6 +31,7 @@ def room(w, h):
 
 An argument that is the caller's own parameter of the same name is used as it is, without `points = points`.
 Use [Inline Variable](inline-variable.md) to remove the other assignments where you want to, and Rename to rename the new locals.
+The returned expression gets parentheses by the same rule as in [Inline Variable](inline-variable.md).
 A recursive call in the body stays a call, so recursion is unrolled one level.
 
 ## Options
@@ -53,7 +54,8 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The function is async, decorated, generic, takes `*args` or `**kwargs`, has a dunder name, may be rebound or deleted, or may have its code or defaults replaced (`function-not-inlinable`).
 - The body returns early, does not end in `return value`, creates a lambda, function, class, or generator expression, uses `yield`, `await`, `global`, or `nonlocal`, or uses `locals`, `vars`, `dir`, `eval`, `exec`, `globals`, `super`, `__class__`, or frames (`body-not-inlinable`).
 - A local of the body might be used before it is assigned, as it could then see a value from an earlier inlined call (`local-may-be-unassigned`).
-  A local counts as assigned when it is first bound by an assignment or import, a `for` or `with` target, or an `except` name, and used only after that, inside the part that runs once it is bound: the rest of the assignment's block (or of the body, for one directly in it), or the body of the `for`, `with`, or `except`.
+  A local counts as assigned where every path from the start of the function assigns it, as in every branch of an `if` with an `else`, or raises an error; a `with` block can end early, unless it only opens files, and a loop may not run.
+  A local that is deleted is refused.
 - Something in the statement is evaluated before the call, or the call is in a `while` condition, an `elif`, at module level, in a class body, on a line with other statements, uses `*` or `**`, or its arguments do not match; or the body uses a private name and the call is in a class; or the inlined code would make a string the caller's docstring (`call-not-inlinable`).
 - The function returns `and`, `or`, a chained comparison, or `not` or a conditional expression around one, and the call is a condition (of an `if`, an operand of `and`, `or`, or `not`, or the like): the call tests the operand that decides it in the function and again when it is returned, where in the call's place Python would test it once, by jumping (`truth-test-count-changes`).
 - The call leaves a parameter to a default that is not a literal of an immutable type: a number, string, bytes, `True`, `False`, `None`, `...`, or a tuple of these (`default-not-copyable`).

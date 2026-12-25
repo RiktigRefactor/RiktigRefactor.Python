@@ -56,6 +56,7 @@ from riktigrefactor.refactoring_descriptor import (
     required_name,
 )
 from riktigrefactor.rename_codes import OPEN_CLASS_WARNING
+from riktigrefactor.reordered_lists import significant_characters
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     Occurrence,
@@ -94,13 +95,6 @@ _ATTRIBUTES_REACHING_CLASS_OR_FUNCTION = {"__class__", "__func__", "__dict__"}
 _BUILTINS_REACHING_CLASS_OR_ATTRIBUTES = {"type"}
 _STRING_WITH_SOURCE_TEXT_NODES = tuple(
     getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name)
-)
-_OPENING_PARENTHESIS = re.compile(r"\((?:[ \t\r\n\f]|#[^\r\n]*[\r\n])*")
-_COMMA_BETWEEN_ARGUMENTS = re.compile(
-    r"(?:[ \t\r\n\f]|#[^\r\n]*[\r\n])*,(?:[ \t\r\n\f]|#[^\r\n]*[\r\n])*"
-)
-_OPTIONAL_COMMA_BEFORE_CLOSING = re.compile(
-    r"(?:[ \t\r\n\f]|#[^\r\n]*[\r\n])*(?:,(?:[ \t\r\n\f]|#[^\r\n]*[\r\n])*)?"
 )
 _ENCODING_DECLARATION = re.compile(r"^[ \t\f]*#.*?coding[:=]")
 
@@ -385,31 +379,32 @@ def _receiver_call(
                 "is inside an f-string or template string, which can show its source text"
             )
         node = context.parents.of(file, node)
-    text_before_receiver = file.text[
-        file.end_offset(call.func) : file.start_offset(call.args[0])
-    ]
-    if not _OPENING_PARENTHESIS.fullmatch(
-        text_before_receiver
-    ) or not _receiver_is_followed_by_comma_or_closing(file, call):
+    opening = significant_characters(
+        file.text, file.end_offset(call.func), file.start_offset(call.args[0])
+    )
+    if len(list(opening)) != 1 or not _receiver_is_followed_by_comma_or_closing(
+        file, call
+    ):
         raise not_convertible("has parentheses around its receiver argument")
     return _ReceiverCall(call, class_node)
 
 
 def _end_of_receiver_argument(file: SourceFile, call: ast.Call) -> int:
-    """Where the text after the receiver starts: the next argument, or the closing parenthesis."""
-    following = [*call.args[1:], *call.keywords]
-    if following:
-        return min(file.start_offset(argument) for argument in following)
-    return file.end_offset(call) - 1
+    """Where the text after the receiver starts: the next argument with its parentheses, or the closing parenthesis."""
+    end = file.end_offset(call)
+    positions = significant_characters(file.text, file.end_offset(call.args[0]), end)
+    if file.text[next(positions)] == ",":
+        return next(positions)
+    return end - 1
 
 
 def _receiver_is_followed_by_comma_or_closing(file: SourceFile, call: ast.Call) -> bool:
-    between = file.text[
-        file.end_offset(call.args[0]) : _end_of_receiver_argument(file, call)
-    ]
-    if len(call.args) > 1 or call.keywords:
-        return _COMMA_BETWEEN_ARGUMENTS.fullmatch(between) is not None
-    return _OPTIONAL_COMMA_BEFORE_CLOSING.fullmatch(between) is not None
+    """Not by the closing parenthesis of a pair around the receiver."""
+    end = file.end_offset(call)
+    following = next(
+        significant_characters(file.text, file.end_offset(call.args[0]), end)
+    )
+    return file.text[following] == "," or following == end - 1
 
 
 def call_binds_without_error(arguments: ast.arguments, call: ast.Call) -> bool:

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import ast
 
-from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor import newer_syntax, parentheses, syntax_trees
 from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.local_variables import (
     LocalVariableAtCursor,
@@ -28,7 +28,6 @@ from riktigrefactor.protocol import (
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import Occurrence, OccurrenceRole
-from riktigrefactor.source_statements import is_fully_parenthesized
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import Workspace
 
@@ -238,6 +237,15 @@ def _check_uses_follow_the_assignment(
                 location,
             )
         node = variable.context.parents.of(file, use.node)
+        if isinstance(node, ast.Expr) or (
+            isinstance(node, ast.withitem) and isinstance(statement.value, ast.Tuple)
+        ):
+            raise RefusalError(
+                InlineVariableCodes.USE_NOT_INLINABLE,
+                "The use is a whole statement, where a string could become a docstring, or a tuple would become the "
+                "items of a with statement.",
+                location,
+            )
         while node is not None:
             if isinstance(node, _STRING_WITH_SOURCE_TEXT_NODES):
                 raise RefusalError(
@@ -256,43 +264,18 @@ def _value_text_for(
 ) -> str:
     file = variable.file
     text = file.text[file.start_offset(value) : file.end_offset(value)]
-    is_atom = isinstance(value, (ast.Name, ast.Constant))
-    is_number = isinstance(value, ast.Constant) and type(value.value) in (
-        int,
-        float,
-        complex,
-    )
-    is_attribute_base = isinstance(
-        variable.context.parents.of(file, use.node), ast.Attribute
-    )
-    breaks_the_line = not _is_the_same_without_parentheses(text, value)
     needs_parentheses_even_as_a_whole_value = isinstance(
         value, (newer_syntax.NamedExpr, ast.Yield, ast.YieldFrom)
     )
     if (
         replaces_a_whole_value
-        and not breaks_the_line
+        and parentheses.is_the_same_without_parentheses(text, value)
         and not needs_parentheses_even_as_a_whole_value
     ):
         return text
-    if (
-        is_atom and not breaks_the_line and not (is_number and is_attribute_base)
-    ) or is_fully_parenthesized(text):
-        return text
-    return f"({text})"
-
-
-def _is_the_same_without_parentheses(text: str, value: ast.expr) -> bool:
-    """Whether the text is the value by itself: line breaks in it are all inside brackets or strings."""
-    if "\n" not in text and "\r" not in text:
-        return True
-    try:
-        [statement] = syntax_trees.parse(f"_ = {text}\n").body
-    except (SyntaxError, ValueError):
-        return False
-    return isinstance(statement, ast.Assign) and syntax_trees.dump(
-        statement.value
-    ) == syntax_trees.dump(value)
+    return parentheses.in_place_of(
+        file, use.node, variable.context.parents.of(file, use.node), value, text
+    )
 
 
 DESCRIPTOR = RefactoringDescriptor(
