@@ -1,0 +1,7 @@
+{
+  "notes": "A pass with a comment stays, and so does one after another statement.",
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §7.4 The pass statement"
+  ]
+}

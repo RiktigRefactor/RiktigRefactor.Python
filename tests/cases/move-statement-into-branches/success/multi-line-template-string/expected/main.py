@@ -1,12 +1,10 @@
 def f(flag):
     if flag:
-        pass
         x = (
             t"""
         kept
 """)
     else:
-        pass
         x = (
             t"""
         kept
