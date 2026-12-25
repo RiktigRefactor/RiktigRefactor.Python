@@ -17,7 +17,7 @@ Read the specification's `README.md`, `correctness-and-refusal-principles.md`, a
 - [ ] `tool_descriptions.py`: what the MCP server says about it, and its options.
 - [ ] `protocol.py`: the request class and any option parsing.
 - [ ] `__init__.py`: export the request like the others.
-- [ ] `explanations.py`: every new refusal or warning code, with its meaning and next steps, and the same row in `refusal-codes.md`.
+- [ ] `explanations.py`: every new refusal or warning code, with its meaning and next steps, and the same row in `refusal-codes.md`; every new warning code also in `warning_kinds.py`.
 
 A request whose location is not `position`, or `start` and `end`, plus `additional_occurrences`, needs a change in `batch.py`.
 

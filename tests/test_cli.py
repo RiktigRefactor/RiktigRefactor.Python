@@ -505,8 +505,8 @@ def test_batch_json_prints_the_batch_result(tmp_path, capsys):
         }
       ],
       "commit": {
-        "subject": ". r Rename `f.a` -> `f.c`",
-        "body": "Behavior-preserving Rename across 1 file(s) (2 edit(s)).",
+        "subject": "! r Rename `f.a` -> `f.c`",
+        "body": "Rename across 1 file(s) (2 edit(s)).\\nBehavior may change: warned visible-outside-workspace.",
         "trailer": "Refactor: rename python app.py:1:7 {\\"newName\\":\\"c\\"}\\nRefactor-Tool: riktig-py VERSION"
       }
     }
@@ -530,7 +530,7 @@ def test_batch_prints_the_commit_message_after_the_diff(tmp_path, capsys):
     arguments = write_batch(tmp_path, (7, "c"))
     assert cli.main([*arguments, "--commit-message"]) == cli.EXIT_SUCCESS
     printed = capsys.readouterr().out
-    assert printed.index("+++ ") < printed.index(". r Rename `f.a` -> `f.c`\n")
+    assert printed.index("+++ ") < printed.index("! r Rename `f.a` -> `f.c`\n")
     assert 'Refactor: rename python app.py:1:7 {"newName":"c"}\n' in printed
 
 

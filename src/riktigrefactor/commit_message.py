@@ -29,6 +29,7 @@ from riktigrefactor.semantics import (
     analyze_workspace,
 )
 from riktigrefactor.version import VERSION
+from riktigrefactor.warning_kinds import MEANS_THAT_SOMETHING_MAY_BREAK
 from riktigrefactor.workspace import Workspace
 
 TOOL_NAME = "riktig-py"
@@ -59,7 +60,8 @@ def commit_message(
 ) -> CommitMessage:
     """`given_options` are the protocol `options` as the request gave them, for the trailer."""
     options = allow_options_relied_on(refactoring, request, workspace, result)
-    applied = [AppliedAction(refactoring, request, options, given_options)]
+    codes = tuple(warning.code for warning in result.warnings)
+    applied = [AppliedAction(refactoring, request, options, codes, given_options)]
     return batch_commit_message(applied, workspace, result.edits)
 
 
@@ -69,6 +71,7 @@ class AppliedAction:
     request: Any
     """With locations in the original files."""
     allow_options_relied_on: tuple[str, ...]
+    warning_codes: tuple[str, ...]
     given_options: dict[str, Any] | None = None
     """None when the request was not given as JSON options."""
 
@@ -84,9 +87,22 @@ def batch_commit_message(
     options = dict.fromkeys(
         option for action in applied for option in action.allow_options_relied_on
     )
+    warned = sorted(
+        {
+            code
+            for action in applied
+            for code in action.warning_codes
+            if MEANS_THAT_SOMETHING_MAY_BREAK[code]
+        }
+    )
+    why_behavior_may_change = []
     if options:
+        why_behavior_may_change.append(f"relied on {', '.join(options)}")
+    if warned:
+        why_behavior_may_change.append(f"warned {', '.join(warned)}")
+    if why_behavior_may_change:
         prefix = PREFIX_WHEN_BEHAVIOR_MAY_CHANGE
-        body += f"\nBehavior may change: relied on {', '.join(options)}."
+        body += f"\nBehavior may change: {'; '.join(why_behavior_may_change)}."
     else:
         body = f"Behavior-preserving {body}"
     if len(applied) == 1:

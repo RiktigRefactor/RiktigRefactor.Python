@@ -913,6 +913,7 @@ class _Batch:
                         action.refactoring,
                         action.request,
                         self.allow_options_relied_on_by(index),
+                        tuple(warning.code for warning in self.warnings_of(index)),
                         action.options,
                     )
                     for index, action in enumerate(self.actions)

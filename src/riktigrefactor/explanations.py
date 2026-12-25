@@ -1,7 +1,8 @@
 """Every refusal and warning code, with what `explain-refusal` and the MCP tool `explain_refusal` say about it.
 
 This is the one list: refusal-codes.md at the repository root has its codes and meanings (tests/test_explanations.py
-checks that they agree, and writes the file's rows with RIKTIG_WRITE_EXPECTED=1). A new code is added here.
+checks that they agree, and writes the file's rows with RIKTIG_WRITE_EXPECTED=1). A new code is added here, and a new
+warning code to warning_kinds.py too.
 """
 
 from __future__ import annotations
