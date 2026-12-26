@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import ast
 import builtins
+from collections.abc import Iterator
 
 from riktigrefactor.extract_iife import Extraction
+from riktigrefactor.own_scope import children_in_the_scope
 from riktigrefactor.protocol import (
     ExtractGeneratorRequest,
     Result,
@@ -119,15 +121,13 @@ class _GeneratorExtraction(Extraction):
         return isinstance(value, type) and issubclass(value, Exception)
 
 
-def _nodes_of_the_same_scope(node: ast.AST):
-    if isinstance(node, _OWN_SCOPE_NODES):
-        return
+def _nodes_of_the_same_scope(node: ast.AST) -> Iterator[ast.AST]:
     yield node
     if isinstance(node, _COMPREHENSION_NODES):
         # The rest belongs to the comprehension, which Python 3.7 lets yield by itself.
         yield from _nodes_of_the_same_scope(node.generators[0].iter)
         return
-    for child in ast.iter_child_nodes(node):
+    for child in children_in_the_scope(node):
         yield from _nodes_of_the_same_scope(child)
 
 

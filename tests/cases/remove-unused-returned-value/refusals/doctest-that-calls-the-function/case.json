@@ -1,0 +1,7 @@
+{
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python §7.6 The return statement"
+  ],
+  "notes": "No file imports doctest: `python -m doctest main.py` runs the example."
+}

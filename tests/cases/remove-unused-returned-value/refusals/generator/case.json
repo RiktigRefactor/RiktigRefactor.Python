@@ -1,0 +1,7 @@
+{
+  "refuse": "returns-not-supported",
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §7.2 Assignment statements"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "options": {
+    "allowEarlierRelease": true
+  },
+  "refuse": "returned-value-not-removable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §8.4 The try statement"
+  ]
+}
