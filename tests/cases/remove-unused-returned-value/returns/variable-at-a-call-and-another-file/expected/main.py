@@ -3,7 +3,7 @@ from shapes import measure
 
 def describe(side):
     area = measure(side)
-    return f"{area}"
+    return str(area)
 
 
 assert describe(3) == "9"

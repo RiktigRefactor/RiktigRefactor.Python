@@ -15,6 +15,8 @@ ANY_DECORATOR = pytest.mark.skipif(
     sys.version_info < (3, 9), reason="a decorator is a dotted name before Python 3.9"
 )
 
+F_STRINGS = pytest.mark.skipif(sys.version_info < (3, 6), reason="needs f-strings")
+
 
 def outcome(program: str, pattern: str = r"return[ (\[]*\s*(unread)", **options: bool):
     """The new program, or the code of the refusal; and the codes of the warnings."""
@@ -120,7 +122,7 @@ def test_a_lost_comment_gives_a_warning():
         ("x + 1", False),
         ("open(x)", False),
         ("[]", False),
-        ("f'{x}'", False),
+        pytest.param("f'{x}'", False, marks=F_STRINGS),
     ],
 )
 def test_values_whose_end_cannot_be_seen(value, is_plain):
