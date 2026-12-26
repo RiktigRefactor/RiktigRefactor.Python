@@ -50,11 +50,12 @@ from riktigrefactor.module_import_effects import (
 )
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.names_in_strings import find_access_by_spelling
-from riktigrefactor.plain_values import is_plain_value
+from riktigrefactor.plain_values import holds_only_plain_values
 from riktigrefactor.protocol import (
     ALL_OCCURRENCES_OPTION,
     ExtractIifeRequest,
     Location,
+    RefactoringWarning,
     RefusalCodes,
     RefusalError,
     Result,
@@ -69,6 +70,10 @@ from riktigrefactor.refactoring_descriptor import (
     required_name,
 )
 from riktigrefactor.rename import workspace_imports_main
+from riktigrefactor.repeated_truth_tests import (
+    operand_whose_test_may_be_seen,
+    truth_tested_again,
+)
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     LAZY_ANNOTATIONS_AVAILABLE,
@@ -503,6 +508,7 @@ class Extraction:
     ACCEPTS_BODIES_OF_GENERIC_DEFINITIONS = False
     """Whether the selection may be in the body of a generic function or class, when it uses none of its type parameters."""
     ACCEPTS_RETURN_AT_THE_END_OF_THE_FUNCTION = True
+    SUGGESTION_FOR_REPEATED_TRUTH_TESTS = "Select the whole statement, or an operand."
 
     def __init__(self, request: ExtractIifeRequest, workspace: Workspace) -> None:
         self.workspace = workspace
@@ -514,6 +520,10 @@ class Extraction:
         self.end = self.selection.end
         self.region_end = self.end
         self.is_statements = self.selection.expression is None
+        self.warnings: list[RefactoringWarning] = []
+        self.allows_repeated_truth_tests = getattr(
+            request, "allow_repeated_truth_tests", False
+        )
         self.returns_from_the_function = False
         """Whether the selection has a `return` of the function around it, and so ends that function on every path."""
         self.bindings: WorkspaceBindings = analyze_workspace(workspace)
@@ -702,15 +712,24 @@ class Extraction:
         if self.is_statements:
             return
         expression = self.selection.expression
-        if truth_tests_would_change(
+        if not truth_tests_would_change(
             expression, expression, lambda node: self.parents.get(id(node))
         ):
-            raise self.refuse(
-                Codes.TRUTH_TEST_COUNT_CHANGES,
-                "The selection is a condition that Python tests by jumping, such as `a and b` or `a < b < c` in an "
-                "`if`; returned from a function, the operand that decides it would be tested for truth twice. "
-                "Select the whole statement, or an operand.",
-            )
+            return
+        operand = operand_whose_test_may_be_seen(self.context, self.file, expression)
+        if operand is None:
+            return
+        if self.allows_repeated_truth_tests:
+            self.warnings.append(truth_tested_again(self.file, operand))
+            return
+        raise RefusalError(
+            Codes.TRUTH_TEST_COUNT_CHANGES,
+            "The selection is a condition, of which Python tests each operand once, by jumping; returned from a "
+            "function, the operand that decides it would be tested for truth twice. That could be seen for "
+            f"`{self.file.text_of(operand)}`, which is not proven to be a bool or another plain value.",
+            self.file.location_of_offsets(self.start, self.end),
+            self.SUGGESTION_FOR_REPEATED_TRUTH_TESTS,
+        )
 
     def check_not_a_target(self) -> None:
         context = getattr(self.selection.expression, "ctx", None)
@@ -1380,43 +1399,9 @@ class Extraction:
         )
         return (
             is_still_a_variable_of_the_function
-            and self.holds_only_plain_values(symbol, set())
+            and holds_only_plain_values(self.context, self.file, symbol)
             and next(reads_of_variables(self.context), None) is None
         )
-
-    def holds_only_plain_values(self, symbol: Symbol, checked: set[Symbol]) -> bool:
-        """Whether every binding of the variable, in the selection or not, is an assignment of a plain value."""
-        if symbol in checked:
-            return True  # its bindings are checked once, and one that is not plain decides for all
-        checked.add(symbol)
-
-        def is_plain_name(name: ast.Name) -> bool:
-            occurrences = self.module.occurrences_of_node(name)
-            return (
-                len(occurrences) == 1
-                and not occurrences[0].alternatives
-                and occurrences[0].symbol.kind is SymbolKind.BINDING
-                and occurrences[0].symbol.scope == self.scope.path
-                and self.holds_only_plain_values(occurrences[0].symbol, checked)
-            )
-
-        for binding in self.bindings.binding_occurrences_of(symbol):
-            if binding.role is OccurrenceRole.ANNOTATION_ONLY:
-                continue
-            statement = self.parents.get(id(binding.node))
-            is_assigned_a_value = (
-                isinstance(statement, ast.Assign)
-                and any(target is binding.node for target in statement.targets)
-            ) or (
-                isinstance(statement, (ast.AugAssign, ast.AnnAssign))
-                and statement.target is binding.node
-                and statement.value is not None
-            )
-            if not is_assigned_a_value or not is_plain_value(
-                statement.value, is_plain_name
-            ):
-                return False
-        return True
 
     def is_kept_only(self, symbol: Symbol) -> bool:
         """Returned only so that its value is freed when it was, as nothing outside the selection uses the variable."""
@@ -2634,7 +2619,7 @@ class Extraction:
             new_workspace, self.start + generated_offset, kind, name, plan
         )
         self.verify_same_code(new_workspace, edit, generated, plan)
-        return Success(self.workspace.root_text, (edit,))
+        return Success(self.workspace.root_text, (edit,), tuple(self.warnings))
 
     def imports_returned_by(self, plan: Plan) -> frozenset[Symbol]:
         """The names that an import in the selection binds and the generated function returns like a variable."""

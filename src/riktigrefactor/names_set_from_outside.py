@@ -135,6 +135,17 @@ def _is_call_that_leaves_attribute_alone(
     return call.func.id in _FUNCTIONS_THAT_ONLY_READ
 
 
+def why_builtins_may_be_replaced_in(
+    context: AnalyzedWorkspace, file: SourceFile
+) -> tuple[str, Location | None] | None:
+    """A module that binds `__builtins__` looks up every builtin in what it binds."""
+    module = context.bindings.module_of_file(file.path)
+    if "__builtins__" in module.module_level_names:
+        return f"{file.path} binds __builtins__", None
+    found = why_global_may_be_set_from_outside(context, file, "__builtins__")
+    return None if found is None else (f"{found[0]}, in {file.path}", found[1])
+
+
 def why_name_may_not_be_the_builtin(
     context: AnalyzedWorkspace, occurrence: Occurrence
 ) -> str | None:
@@ -152,6 +163,9 @@ def why_name_may_not_be_the_builtin(
     if not context.bindings.is_certainly(occurrence, symbol):
         return f"{name} may be bound in the module, or by a star import"
     file = context.file(occurrence.file)
+    replaced = why_builtins_may_be_replaced_in(context, file)
+    if replaced is not None:
+        return replaced[0]
     for use in context.bindings.module_of_file(file.path).dynamic_name_uses:
         is_standard_module = (
             use.detail.partition(".")[0] in STANDARD_LIBRARY_MODULES

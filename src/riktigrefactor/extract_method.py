@@ -40,6 +40,7 @@ from riktigrefactor.names_set_from_outside import (
 )
 from riktigrefactor.parentheses import has_line_break, is_the_same_without_parentheses
 from riktigrefactor.protocol import (
+    ALLOW_REPEATED_TRUTH_TESTS_OPTION,
     DynamicAccess,
     ExtractMethodRequest,
     Location,
@@ -49,14 +50,19 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
     returning_refusals,
+    true_or_false_option,
 )
 from riktigrefactor.refactoring_descriptor import (
     OverRange,
     RefactoringDescriptor,
+    add_option_for_repeated_truth_tests,
     required_name,
 )
 from riktigrefactor.reindentation import reindented_expression
 from riktigrefactor.rename import workspace_imports_main
+from riktigrefactor.repeated_truth_tests import (
+    SUGGESTION_TO_ALLOW_REPEATED_TRUTH_TESTS,
+)
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     OccurrenceRole,
@@ -175,6 +181,7 @@ def _names_spelled_in_code(text: str) -> set[str]:
 
 class _MethodExtraction(Extraction):
     ACCEPTS_BODIES_OF_GENERIC_DEFINITIONS = True
+    SUGGESTION_FOR_REPEATED_TRUTH_TESTS = SUGGESTION_TO_ALLOW_REPEATED_TRUTH_TESTS
 
     def __init__(self, request: ExtractMethodRequest, workspace: Workspace) -> None:
         _check_function_name(request.new_name)
@@ -580,7 +587,7 @@ class _MethodExtraction(Extraction):
             (insert_at, insert_at + len(insertion.new_text)),
             (call_start, call_start + len(call)),
         )
-        return Success(self.workspace.root_text, tuple(edits))
+        return Success(self.workspace.root_text, tuple(edits), tuple(self.warnings))
 
     # ---- verification ----
 
@@ -777,6 +784,7 @@ def _add_method_options(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "--new-name", required=True, help="the name of the new function"
     )
+    add_option_for_repeated_truth_tests(command)
 
 
 DESCRIPTOR = RefactoringDescriptor(
@@ -791,6 +799,7 @@ DESCRIPTOR = RefactoringDescriptor(
         location.end,
         required_name(options, "newName"),
         location.selection_pattern,
+        true_or_false_option(options, ALLOW_REPEATED_TRUTH_TESTS_OPTION),
     ),
     add_command_line_options=_add_method_options,
     request_from_command_line=lambda location, arguments: ExtractMethodRequest(
@@ -799,6 +808,7 @@ DESCRIPTOR = RefactoringDescriptor(
         location.end,
         arguments.new_name,
         location.selection_pattern,
+        arguments.allow_repeated_truth_tests,
     ),
     is_experimental=False,
 )

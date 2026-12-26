@@ -776,6 +776,9 @@ class ExtractGeneratorRequest(_ExperimentalRequest, ExtractIifeRequest):
         }
 
 
+ALLOW_REPEATED_TRUTH_TESTS_OPTION = "allowRepeatedTruthTests"
+
+
 @dataclass(frozen=True)
 class ExtractMethodRequest:
     file: str
@@ -783,15 +786,19 @@ class ExtractMethodRequest:
     end: Position
     new_name: str
     selection_pattern: str | None = None
+    allow_repeated_truth_tests: bool = False
 
     def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {"newName": self.new_name}
+        if self.allow_repeated_truth_tests:
+            options[ALLOW_REPEATED_TRUTH_TESTS_OPTION] = True
         return {
             "refactoring": "extract-method",
             "workspace": workspace,
             "location": Location(
                 self.file, self.start, self.end, self.selection_pattern
             ).to_json(),
-            "options": {"newName": self.new_name},
+            "options": options,
         }
 
 
@@ -886,11 +893,14 @@ class ExtractVariableRequest(_RequestWithOccurrences):
     allow_fewer_evaluations: bool = False
     experimental: bool = False
     all_occurrences: bool = False
+    allow_repeated_truth_tests: bool = False
 
     def _request_json(self, workspace: str) -> dict[str, Any]:
         options = {"newName": self.new_name, **self._occurrence_options()}
         if self.allow_fewer_evaluations:
             options[ALLOW_FEWER_EVALUATIONS_OPTION] = True
+        if self.allow_repeated_truth_tests:
+            options[ALLOW_REPEATED_TRUTH_TESTS_OPTION] = True
         return {
             "refactoring": "extract-variable",
             "workspace": workspace,
