@@ -34,6 +34,7 @@ from riktigrefactor.new_local_name import (
     check_name_is_unused_in_function,
     check_new_local_name,
 )
+from riktigrefactor.possible_changes import PossibleChanges
 from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
     ALL_OCCURRENCES_OPTION,
@@ -91,7 +92,6 @@ from riktigrefactor.truth_tests import (
     may_be_tested_by_jumps,
 )
 from riktigrefactor.verification import verify_edits
-from riktigrefactor.visible_changes import VisibleChanges
 from riktigrefactor.workspace import SourceFile, Workspace
 
 
@@ -991,15 +991,9 @@ def _changes_in_the_middle(
     changes = {}
     nodes = list(_assignments_of_variables(stability, selection))
     if of_objects_too:
-        occurrences = [one.expression for one in (selection, *additional)]
-        module = stability.bindings.module_of_file(file.path)
         nodes.extend(
             (node, file.start_offset(node), file.end_offset(node))
-            for node in VisibleChanges(
-                module,
-                function,
-                _has_containers_that_add_what_is_read(stability.context.workspace),
-            ).of_objects_read_by(selection.expression, occurrences)
+            for node in _changes_of_objects(stability, selection, additional)
         )
     for node, node_start, node_end in nodes:
         if start <= node_start < end or (
@@ -1010,12 +1004,45 @@ def _changes_in_the_middle(
     return [changes[offset] for offset in sorted(changes)]
 
 
-def _has_containers_that_add_what_is_read(workspace: Workspace) -> bool:
-    """Reading a missing element of a `defaultdict` adds it, and `__missing__` can do anything."""
-    return any(
-        name in file.text
-        for file in workspace.files.values()
-        for name in ("defaultdict", "__missing__")
+def _changes_of_objects(
+    stability: _Stability,
+    selection: SelectedExpression,
+    additional: list[SelectedExpression],
+) -> Iterator[ast.AST]:
+    """What of the function may change an object that the expression reads, without what runs only after the last
+    occurrence was evaluated: the calls around it, the targets of its statement, and what is written after it.
+    """
+    file, parents = selection.file, selection.parents
+    last = max((selection, *additional), key=lambda occurrence: occurrence.end)
+    statement = statement_of(parents, last.expression)
+    runs_after: set[int] = set()
+    end = _end_of_repeated_code(file, parents, stability.statement, last.expression)
+    is_iterated = getattr(statement, "iter", None) is not None and any(
+        node is last.expression for node in ast.walk(statement.iter)
+    )
+    around = parents[id(statement)] if is_iterated else statement
+    if not _is_repeated(parents, stability.statement, around):
+        node: ast.AST = last.expression
+        while node is not statement:
+            node = parents[id(node)]
+            runs_after.add(id(node))
+        end = last.end
+        if isinstance(statement, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
+            targets = getattr(statement, "targets", None) or [statement.target]
+            if not any(last.expression is one for t in targets for one in ast.walk(t)):
+                runs_after.update(id(one) for t in targets for one in ast.walk(t))
+    nodes = [
+        node
+        for node in ast.walk(stability.function_scope.node)
+        if hasattr(node, "lineno")
+        and node is not stability.function_scope.node
+        and id(node) not in runs_after
+        and file.start_offset(node) < end
+    ]
+    return PossibleChanges(stability.context, file).of_what_is_read_by(
+        selection.expression,
+        nodes,
+        [one.expression for one in (selection, *additional)],
     )
 
 
@@ -1035,6 +1062,18 @@ def _end_of_repeated_code(
             end = file.end_offset(node)
         node = parents.get(id(node))
     return end
+
+
+def _is_repeated(
+    parents: dict[int, ast.AST], first: ast.stmt, node: ast.AST
+) -> bool:
+    """Whether the node is a loop, or is in one, that starts with the first statement or after it."""
+    around: ast.AST | None = node
+    while around is not None and around is not parents[id(first)]:
+        if isinstance(around, (ast.While, ast.For, ast.AsyncFor)):
+            return True
+        around = parents.get(id(around))
+    return False
 
 
 def statement_of(parents: dict[int, ast.AST], node: ast.AST) -> ast.stmt:
