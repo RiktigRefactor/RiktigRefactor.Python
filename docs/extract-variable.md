@@ -114,6 +114,43 @@ So most functions with calls between the occurrences are refused.
 The way out is a function that each occurrence calls, as in the next section.
 What an expression of plain values reads cannot change, so `size * 2` for `size = 5` is always fine.
 
+### Attribute reads that you vouch for
+
+To the tool, `item.name` can be a property, or any call can change it, so `--all` often refuses it.
+When you know that reading the attribute gives the same value throughout and has no side effects, say so with `--allow-attribute-reads` (`allowAttributeReads`).
+The refusal names the option where it helps.
+
+#### Before
+
+```python
+def update(item):
+    if item.name != "Sulfuras":
+        item.quality = item.quality - 1
+    if item.name == "Aged Brie":
+        item.improve()
+```
+
+#### After, with `--all --allow-attribute-reads`
+
+```python
+def update(item):
+    name = item.name
+    if name != "Sulfuras":
+        item.quality = item.quality - 1
+    if name == "Aged Brie":
+        item.improve()
+```
+
+- The option is for an expression made only of attribute reads of a variable, such as `item.name` or `self.order.total`.
+  For any other expression, such as `item.price * 2`, `item.names[0]` or `item.name()`, it changes nothing.
+- It never skips an occurrence: `--all` still replaces every one or refuses.
+- The tool still refuses what visibly changes the value in the middle: an assignment or `del` of that attribute of the same object, or a new assignment of the variable (`item`).
+  `setattr`, `delattr`, `vars(item)` and `item.__dict__` count when they may be about that attribute, and so does another name that a plain assignment gives the object, such as `same = item`.
+  Your word covers everything else, such as a call that assigns the attribute, or an assignment through a name that only a loop or a call gives the object.
+- The variable must be one of the function, or one that is certainly not assigned again elsewhere.
+- The result has the warning `attribute-reads-assumed`, and the commit message names the option.
+- It works with `--also` too.
+
 ### When the value changes in the middle
 
 ```python
@@ -145,6 +182,7 @@ def report(a, b, log):
   Other expressions, such as `price * qty`, `[]`, or a lambda that is passed on, are refused: they may run code, or give another object each time.
   An operator is treated like any other function call.
 - `--allow-fewer-evaluations` (protocol option `allowFewerEvaluations`) accepts them, with a `fewer-evaluations` warning, and gives up behavior preservation: the one value is used at every occurrence, whatever evaluating it there would have given.
+  For attribute reads such as `item.name`, [`--allow-attribute-reads`](#attribute-reads-that-you-vouch-for) is the narrower option.
   A variable that the expression reads and that the function assigns or deletes in the middle, or that a generator expression may assign, is still refused; a change of an object only with `--all`.
 
 ## Text

@@ -114,6 +114,11 @@ OPTIONS = {
         "Go on although an expression is then evaluated fewer times, or no longer. This can change behavior: ask the "
         "user first."
     ),
+    "allowAttributeReads": _boolean(
+        "Replace every occurrence of attribute reads such as `item.name`, taking the user's word that reading them gives "
+        "the same value throughout and has no side effects. Where the function visibly assigns the attribute, it is still "
+        "refused. This can change behavior: ask the user first."
+    ),
     "allowRepeatedTruthTests": _boolean(
         "Name a condition such as `a < b and c < d` although the truth of an operand is then tested twice, which only an "
         "object with its own `__bool__` or `__len__` can notice. This can change behavior: ask the user first."
@@ -472,6 +477,7 @@ TOOL_DESCRIPTIONS = {
             "newName",
             "additionalOccurrences",
             "allOccurrences",
+            "allowAttributeReads",
             "allowFewerEvaluations",
             "allowRepeatedTruthTests",
         ),
