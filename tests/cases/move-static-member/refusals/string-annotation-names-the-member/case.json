@@ -1,0 +1,12 @@
+{
+  "options": {
+    "target": "Other"
+  },
+  "refuse": "string-names-symbol",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python feature: PEP 484 forward references"
+  ],
+  "minimumPythonVersion": "3.8"
+}

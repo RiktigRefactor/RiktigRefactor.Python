@@ -88,9 +88,12 @@ def report(size, log):
 - An occurrence that the variable cannot replace refuses the whole: in another branch, a nested function, lambda, comprehension, or class, an f-string, a match pattern (also `case None:`), an annotation, a type alias, or the target of an augmented assignment such as `size += 1`, which reads it.
 - What the function assigns or deletes in the middle refuses it too, also with `--allow-fewer-evaluations`: a variable that the expression reads, or an object that it reads.
   For `sum(prices)` that is `prices[0] = 0`, `del prices[1:]`, `prices += more`, and a method call such as `prices.append(1)`, unless a method of that name only reads the builtin types, as `count` does.
-  The same through a likely alias: after `best = prices`, or for `price` in `for price in prices`.
+  The same through a likely alias: after `best = prices`, for `price` in `for price in prices`, in a filtered or copied list, and after `with manager(order) as same`.
+  What a call gives may be its argument or anything in it, so `smallest = min(lines)` and then `smallest.count = 0` is a change of `lines`, except for calls that give a plain value, such as `len` and `str.join`.
+  A bound method counts too: `push = prices.append` and then `push(1)`, or `map(prices.append, more)`; and so do functions that are known to change their first argument, such as `heapq.heappush` and `random.shuffle`.
+  Where a file of the workspace mentions `defaultdict` or `__missing__`, `groups[key]` is a change of `groups`, since reading may add an element.
   `order.total * 2` reads one attribute, so `order.name = ""` is no change, but `order.update()` is.
-  A call that gets the object, such as `fill(prices)`, is not seen as a change; `--allow-fewer-evaluations` accepts it.
+  Another call that gets the object, such as `fill(prices)`, is not seen as a change; `--allow-fewer-evaluations` accepts it.
   In the middle is from the statement of the first occurrence to the end of the statement of the last, or of a loop around it, and in a nested function that exists by then.
 - The refusal has a reason with a location for each of these, and suggests only what was tried and succeeds: the `--also` options for the occurrences that are safe, and the command of the next section.
 - The result has `replacedOccurrences`, and the command prints it; one is a success too.

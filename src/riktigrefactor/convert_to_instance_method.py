@@ -73,6 +73,7 @@ from riktigrefactor.source_statements import (
     statement_start,
     string_continuation_lines,
 )
+from riktigrefactor.strings_as_types import check_no_string_names_as_a_type
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -145,6 +146,7 @@ def convert_to_instance_method(
         )
     _check_method_name_is_free(context, function.name, location)
     check_function_has_no_role(context, symbol, location)
+    check_no_string_names_as_a_type(context, function.name)
     check_has_no_role(
         role_of_method(context, file, class_node, function.name),
         function.name,

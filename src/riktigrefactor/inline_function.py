@@ -67,6 +67,7 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
     string_continuation_lines,
 )
+from riktigrefactor.strings_as_types import check_no_string_names_as_a_type
 from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import OffsetShifter, verify_edits
 from riktigrefactor.visible_outside import warnings_about
@@ -210,6 +211,7 @@ def inline_function(request: InlineFunctionRequest, workspace: Workspace) -> Res
         check_function_has_no_role(
             context, function.symbol, function.file.location_of_node(function.node)
         )
+        check_no_string_names_as_a_type(context, function.symbol.name)
         calls = _every_call(context, function)
     else:
         calls = [_call_at(context, at_cursor[0])]
