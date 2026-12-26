@@ -67,7 +67,22 @@ EXPLANATIONS: dict[str, Explanation] = {
     "file-not-parseable": Explanation(
         "A file of the workspace does not parse, or parses but does not compile, such as a type parameter without a default after one with a default.",
         (
-            "Fix the syntax error in the file that the message names, or run riktig-py with the Python version that the project runs on (`RIKTIG_PYTHON`).",
+            "Fix the syntax error in the file that the message names, or choose the version of Python that the project runs on (`--python`, or `python` in a request).",
+        ),
+    ),
+    "python-version-needed": Explanation(
+        "riktig-py parses and checks code as one version of Python does, and nothing says which: the request has no option `python`, the project has no setting, and `requires-python` or its like is absent, allows several versions, or cannot be read; or two projects in the workspace name different versions. A change that is correct on one version can fail on another. It is not checked on the others.",
+        (
+            "Set the option that the suggestion gives, such as `--python 3.9` (`python` in a request), with a version that the project runs on; the lowest is usually the best choice.",
+            'Or save it for the project: `[tool.riktig]` with `python = "3.9"` in `pyproject.toml`, or only `python = "3.9"` in a file `riktig.toml` in the workspace root.',
+        ),
+    ),
+    "python-not-available": Explanation(
+        "riktig-py has to run with the version of Python that the project is checked against, and found none of that version, or cannot run on it.",
+        (
+            "Install that version, such as with `uv python install 3.9`, or set the environment variable `RIKTIG_PYTHON` to the path of one.",
+            "For Python 3.5 and 3.6, install riktig-py from npm: the PyPI package needs Python 3.7 or later.",
+            "Or choose another version that the project runs on, with `--python` (`python` in a request).",
         ),
     ),
     "nested-too-deeply": Explanation(

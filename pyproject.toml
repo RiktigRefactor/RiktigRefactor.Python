@@ -23,6 +23,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = [
+  "mypy; python_version >= '3.10'",
   "pytest",
   "pytest-xdist",
   "approvaltests",
@@ -158,3 +159,6 @@ ignore = [
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-p no:cacheprovider"
+markers = [
+  "projects_name_their_python: the version of Python comes from the project's files, as for users",
+]

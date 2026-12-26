@@ -15,13 +15,14 @@ The npm package also runs with Python 3.5 and 3.6: [older_python.py](../npm/olde
 It stops with an error when the code uses something of `dataclasses` that the copy has no replacement for; other newer parts of the standard library are found only by the tests, so use [older_python_support.py](../npm/older_python_support.py) for them.
 To test the copy, run `python npm/older_python.py --with-tests <directory>`, and then pytest in that directory with Python 3.5 or 3.6.
 CI tests every push with Python 3.10 and later; the workflow [Older Python Versions](../.github/workflows/older-python-versions.yml) tests the older ones, up to 3.9, once a week and on demand (`gh workflow run older-python-versions.yml --ref <branch>`), so run it for a change that they may not support.
+The tests in `tests/test_other_python.py` start the tool with other versions of Python that are installed, and skip those that are not; CI installs Python 3.8 for them.
 Tests run the programs of the test cases with the same interpreter that runs pytest.
 
 ## Types
 
 `mise mypy` checks the types with [mypy](https://mypy.readthedocs.io), as strictly as `mypy.ini` says; `build-and-test` runs it too.
 `mypy.ini` suppresses the findings that were there when mypy was added, for each module and kind of finding.
-New code gets no suppression, and one that nothing needs any more fails the check: delete it from `mypy.ini`.
+New code gets no suppression, and one that nothing needs any more should go.
 
 mypy assumes Python 3.15, the target.
 It cannot assume a version before 3.10, so only the tests find what Python 3.7 to 3.9 do not have, and it does not check the copy for Python 3.5 and 3.6.
