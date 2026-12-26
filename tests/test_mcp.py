@@ -11,6 +11,7 @@ import textwrap
 from pathlib import Path
 
 import pytest
+from running_python import save_the_running_version_for
 
 from riktigrefactor import mcp_server, mcp_tools
 from riktigrefactor.explanations import EXPLANATIONS
@@ -43,6 +44,7 @@ def workspace(tmp_path):
     root = tmp_path / "project"
     root.mkdir()
     (root / "main.py").write_bytes(PROGRAM.encode("utf-8"))
+    save_the_running_version_for(root)
     return root
 
 
@@ -188,7 +190,7 @@ def test_preview_returns_the_edits_and_writes_nothing(workspace):
     assert result["structuredContent"]["commit"]["subject"]
     assert json.loads(result["content"][0]["text"]) == result["structuredContent"]
     assert (workspace / "main.py").read_bytes() == PROGRAM.encode("utf-8")
-    assert [path.name for path in workspace.iterdir()] == ["main.py"]
+    assert {path.name for path in workspace.iterdir()} == {"main.py", "riktig.toml"}
 
 
 def test_apply_writes_the_edits(workspace):

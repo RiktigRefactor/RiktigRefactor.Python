@@ -19,6 +19,11 @@
      It could be on for the modules that use none of these.
 - Run a new [adversarial pass](docs/adversarial-pass.md) over the ✅ refactorings (Rename, Extract Non-capturing Lambda / IIFE, Extract Method and Move Static Member) until one is clean: the [pass of 2026-12-25](docs/hazards.md#adversarial-passes) found two problems that were not documented, so [they need one to keep their ✅](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#when-a-behavior-change-turns-up-later).
 - The npm launcher ignores a `.venv` that is not activated and uses `python3` from `PATH`, so Move to Module can create a module that hides an installed package.
+- [The Python version](docs/command-line.md#the-python-version) is asked for where it could be known:
+  - A project that is only a test fixture, such as `tests/data/app/pyproject.toml`, counts as one of the workspace.
+  - Started with Python 3.10 or earlier, the reader of `pyproject.toml` does not read inline tables (`project = {...}`), strings of several lines, or escapes.
+  - Versions of four parts and post-releases, such as `~=3.8.0.0`, are not read.
+  - `[tool.riktig]` in `riktig.toml`, which wants `python` alone, is ignored without a word.
 - Performance benchmark (`perf/`): add the 100k project.
   Rename refuses a module-level name that many files use in every project of 15,000 lines or more that was tried, with up to 40 candidate names each (prompt_toolkit, pip, sqlfluff, LibCST, rich, black, jedi, scrapy, werkzeug, urllib3, click, starlette, isort and others).
   The reasons: `dynamic-access-possible` for `from m import *`, `inspect.getmembers`, `exec` and `getattr` anywhere in the workspace, even when only a test uses it; `binding-would-change` for a class body that looks the name up when the metaclass is not known, and for the builtin check.

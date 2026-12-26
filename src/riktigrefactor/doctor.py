@@ -9,9 +9,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from riktigrefactor import git_commit, newer_version
+from riktigrefactor import git_commit, newer_version, other_python
 from riktigrefactor.newer_version import FetchDistTags
 from riktigrefactor.protocol import RefusalError, RequestMistakeError
+from riktigrefactor.python_version import RUNNING_VERSION, choose_version, name_of
 from riktigrefactor.refactorings import REFACTORINGS
 from riktigrefactor.report_issue import TOOL_NAME, operating_system, python_runtime
 from riktigrefactor.version import VERSION
@@ -73,6 +74,34 @@ def _workspace(workspace_argument: str | None, interpreter: str) -> dict[str, An
         "loadedWith": interpreter,
         "files": len(workspace.files),
     }
+
+
+def _python(
+    workspace_argument: str | None, option: str | None, known_source: str | None
+) -> dict[str, Any]:
+    """The version that a refactoring would be checked against."""
+    if workspace_argument is None:
+        return {"status": "skipped", "reason": "no --workspace"}
+    if known_source is not None:
+        version = name_of(RUNNING_VERSION)
+        return {"status": "chosen", "version": version, "source": known_source}
+    chosen: dict[str, Any] = {}
+    try:
+        choice = choose_version(workspace_argument, option)
+        chosen = {"version": choice.name, "source": choice.source}
+        if choice.version != RUNNING_VERSION:
+            other_python.find_python(choice)
+    except RequestMistakeError as error:
+        return {"status": "failed", "message": str(error)}
+    except RefusalError as error:
+        return {
+            "status": "refused",
+            **chosen,
+            "refusalCode": error.code,
+            "message": error.message,
+            "suggestion": error.suggestion,
+        }
+    return {"status": "chosen", **chosen}
 
 
 def _refactorings() -> list[dict[str, Any]]:
@@ -138,11 +167,14 @@ def build_report(
     home_directory: Path,
     fetch_dist_tags: FetchDistTags,
     interpreter: str,
+    python_option: str | None = None,
+    source_of_the_version: str | None = None,
 ) -> dict[str, Any]:
     return {
         "tool": _tool(),
         "newerVersion": _newer_version(environment, fetch_dist_tags),
         "workspace": _workspace(workspace_argument, interpreter),
+        "python": _python(workspace_argument, python_option, source_of_the_version),
         "refactorings": _refactorings(),
         "git": _git(workspace_argument),
         "skill": _skill(environment, working_directory, home_directory),
@@ -184,6 +216,19 @@ def _describe_workspace(workspace: Mapping[str, Any]) -> str:
     )
 
 
+def _describe_python(python: Mapping[str, Any]) -> list[str]:
+    if python["status"] == "skipped":
+        return [f"not checked ({python['reason']})"]
+    if python["status"] == "failed":
+        return [f"not known: {python['message']}"]
+    if python["status"] == "chosen":
+        return [f"{python['version']}, from {python['source']}"]
+    return [
+        f"a refactoring would be refused with [{python['refusalCode']}]: {python['message']}",
+        *(f"  {line}" for line in python["suggestion"].split("\n")),
+    ]
+
+
 def _describe_git(git: Mapping[str, Any]) -> str:
     if git["status"] == "skipped":
         return f"not checked ({git['reason']})"
@@ -214,8 +259,10 @@ def describe(report: Mapping[str, Any]) -> str:
         f"  {tool['runtime']}",
         f"Newer version: {_describe_newer_version(report['newerVersion'])}",
         f"Workspace: {_describe_workspace(report['workspace'])}",
-        "Refactorings:",
     ]
+    python_lines = _describe_python(report["python"])
+    lines += [f"Python to check against: {python_lines[0]}", *python_lines[1:]]
+    lines.append("Refactorings:")
     for refactoring in report["refactorings"]:
         mark = " [experimental]" if refactoring["experimental"] else ""
         lines.append(f"  {refactoring['name']}{mark}")
