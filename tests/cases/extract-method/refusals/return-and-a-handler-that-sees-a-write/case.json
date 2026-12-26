@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "extracted"
+  },
+  "refuse": "writes-lost-on-exception",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §8.4 The try statement"
+  ]
+}

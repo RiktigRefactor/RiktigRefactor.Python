@@ -104,6 +104,8 @@ def test_conditions_with_an_operand_that_may_notice(condition, operand, kind):
     "prefix",
     [
         "isinstance = print\n",
+        '__builtins__ = {"isinstance": print}\n',
+        "def g():\n    global __builtins__\n    __builtins__ = {}\n",
         "def isinstance(a, b):\n    return a\n",
         "from other import *\n",
     ],

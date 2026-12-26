@@ -123,10 +123,10 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "non-local-control-flow": Explanation(
-        "Extract Non-capturing Lambda / IIFE: the selection contains a `break` or `continue` that leaves it, or a `return` although it is not the end of the function's body. Extract Generator: the selection contains any `return` of the function.",
+        "Extract Non-capturing Lambda / IIFE: the selection contains a `break` or `continue` that leaves it, or a `return` although a path can go on after the selection and the function's body does not end there. Extract Generator: the selection contains any `return` of the function.",
         (
             "Widen the selection to include the whole loop, or narrow it to leave out `break`, `continue`, or `return`.",
-            "For a `return`, select to the end of the function's body.",
+            "For a `return`, select statements that return or raise on every path, or to the end of the function's body.",
         ),
         "# Refused: selecting only the `if` leaves `break` without its loop.\nfor item in items:\n    if item is None:\n        break\n# Select the whole `for` statement.\n",
     ),
@@ -191,7 +191,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         "# Refused: `discount` is assigned only on one path before the selection.\nif member:\n    discount = 10\napply(discount)\n# Select the `if` together with the call.\n",
     ),
     "writes-lost-on-exception": Explanation(
-        "Extract Non-capturing Lambda / IIFE: the statements assign a variable the function reads afterwards, inside a `try` body, a `try` that has a finally clause, or a `with` body that could observe the assignments an exception would lose, and an exception can leave the selection after an assignment. Not when every statement after the first assignment only copies constants and local variables of the function, so it cannot raise (a global or a builtin may be missing), nor when the `try` has no finally clause and each except clause only returns or raises, reading no variable that the selection assigns, and nothing around the `try` can observe either. A `with` statement whose context managers are all calls of the builtin `open`, which nothing in the workspace may bind or replace, cannot observe a lost write.",
+        "Extract Non-capturing Lambda / IIFE: the statements assign a variable the function reads afterwards, inside a `try` body, a `try` that has a finally clause, or a `with` body that could observe the assignments an exception would lose, and an exception can leave the selection after an assignment. Not when every statement after the first assignment only copies constants and local variables of the function, so it cannot raise (a global or a builtin may be missing), nor when the `try` has no finally clause and each except clause only returns or raises, reading no variable that the selection assigns, and nothing around the `try` can observe either. A `with` statement whose context managers are all calls of the builtin `open`, which nothing in the workspace may bind or replace, cannot observe a lost write. The same for statements that return: a `finally` clause runs after the `return`, and sees the variables as they were before.",
         (
             "Select the whole `try` or `with` statement, or only the statements before the first assignment, or only the expressions.",
         ),
