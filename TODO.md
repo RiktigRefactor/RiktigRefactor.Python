@@ -35,6 +35,11 @@
     A type hint is no proof of what an object is, but `self.order = Order()` as the only assignment could be.
     With `trustTypeHints`, the receivers are mostly known, and the shape of the class refuses: in ten packages, the option alone accepts no method either.
     What would help most is ranked in the to-do list of the specification.
+    Needless refusals that an attack found, those that would accept the most first (of 749 methods of nine packages, unless it says otherwise):
+    a property or another harmless decorator such as `abc.abstractmethod` (30 properties, and 2 abstract methods, in the packages; 19 properties of 99 methods in an application);
+    a nested class and one under an `if` (77 together, but each has another reason too);
+    a dataclass (at most 5 have a class keyword, a decorator or a type parameter);
+    and, seen only in programs made for the attack: a member of an Enum (`Color.RED.total()`, `for c in Color`), and the variable of `except OrderError as e`.
   - Rename of a method refuses `K.show()` of a class method when a sibling class has a plain method `show`, a label such as `"Order.total"` in a string, a name of a method of a string where the string comes from anything but a literal or `str(x)`, every workspace that uses `self.__dict__ == other.__dict__` or `sys.modules`, or imports `timeit`, `inspect`, `pickle`, `importlib`, or another module that can hand out classes, and a decorator or value in the class body that another package may give.
   - Rename of a method refuses a class that an annotation names, a property, a harmless decorator such as `typing.override` or `abc.abstractmethod`, and a dataclass.
   - Extract Non-capturing Lambda / IIFE takes a local type alias for possibly unbound, and refuses assignments in the body of a `with` statement over a plain lock, such as two statements in `with lock:`; only a call of the builtin `open` is known not to suppress an exception.

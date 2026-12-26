@@ -59,6 +59,13 @@ _CLASSES_THAT_TYPING_NAMES = {
     "Text": str,
     "Tuple": tuple,
 }
+_ALSO_ACCEPTED_FOR: dict[type, tuple[type, ...]] = {
+    bytes: (bytearray, memoryview),
+    complex: (float, int),
+    float: (int,),
+}
+"""What type checkers let code pass for a hint, although it is of no subclass (PEP 484, "The numeric tower"). A type test
+such as `isinstance(x, float)` means only the class itself."""
 _ABSTRACT_COLLECTIONS = {
     "AbstractSet": "Set",
     "AsyncGenerator": "AsyncGenerator",
@@ -1754,7 +1761,8 @@ class _Annotation:
         found = self._library_class(origin)
         if found is None:
             return self._unknown(node, string, self._why_it_says_nothing(origin))
-        return _library(found)
+        accepted = [found, *_ALSO_ACCEPTED_FOR.get(found, ())]
+        return _union([_library(one) for one in accepted])
 
     def _why_it_says_nothing(self, origin: Symbol) -> str:
         if origin.module.partition(".")[0] in STANDARD_LIBRARY_MODULES | (

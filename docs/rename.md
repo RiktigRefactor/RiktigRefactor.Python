@@ -211,7 +211,7 @@ What such a base adds is part of the proof:
   `sys.exc_info()` and `__exit__` give the class of an exception, so a class statement with a base that is not known refuses, where the class has one of the names.
 - `Color(1)` gives an object, but `Color("Shade", "RED")` may make a class, so `.name` on its result is not known.
 - `str(x)` and the like may give an object of a subclass of `str`, so for a class with such a base only a literal is certainly something else.
-  With `trustTypeHints`, `x: dict` says nothing about a class that is based on `dict`, nor does `x: Saver` where `Saver` is a protocol.
+  With `trustTypeHints`, `x: dict` says nothing about a class that is based on `dict`, `x: float` nothing about one based on `int`, which type checkers accept for `float` (and `float` and `int` for `complex`, and `bytearray` for `bytes`), nor does `x: Saver` where `Saver` is a protocol.
 
 A class in a function is a new class at each call, and all of them have the same methods, so it is renamed like one at the top level.
 

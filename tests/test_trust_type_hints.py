@@ -237,6 +237,78 @@ def test_a_hint_that_names_a_protocol_in_the_family_is_not_believed():
     assert "Saver is a protocol" in result.reasons[0].message
 
 
+_BASED_ON_INT = """\
+from typing import Dict, List, Optional, Tuple, Union, cast
+
+class Order(int):
+    def total(self): ...
+
+Number = float
+Prices = List["float"]
+
+"""
+
+
+@pytest.mark.parametrize(
+    ("base", "hint"),
+    [
+        ("int", "float"),
+        ("int", "complex"),
+        ("float", "complex"),
+        ("int", "Optional[float]"),
+        ("int", "Union[str, complex]"),
+        ("int", "'float'"),
+        ("int", "Number"),
+    ],
+)
+def test_a_hint_that_type_checkers_also_accept_another_type_for(base, hint):
+    program = _BASED_ON_INT.replace("(int)", f"({base})")
+
+    result = _rename(f"{program}def f(x: {hint}): x.total()", "def total")
+
+    assert f"an object of {base} can be an object of Order" in (
+        result.reasons[0].message
+    )
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "def f(xs: List[float]):\n    for x in xs: x.total()",
+        "def f(xs: Dict[str, complex]): xs['a'].total()",
+        "def f(xs: Tuple[float, ...]): xs[0].total()",
+        "def f(xs: Prices): xs[0].total()",
+        "def make() -> float: ...\nmake().total()",
+        "def f(x): cast(float, x).total()",
+        "class Shop:\n    price: float\ndef f(shop: Shop): shop.price.total()",
+        "def f(x: float):\n    if not isinstance(x, float): x.total()",
+    ],
+)
+def test_such_a_hint_in_every_place_of_a_hint(code):
+    result = _rename(_BASED_ON_INT + code, "def total")
+
+    assert "an object of int can be an object of Order" in result.reasons[0].message
+
+
+def test_a_class_based_on_bytearray_is_refused_whatever_the_hint():
+    program = _BASED_ON_INT.replace("(int)", "(bytearray)")
+
+    result = _rename(f"{program}def f(x: bytes): x.total()", "def total")
+
+    assert result.reasons[0].code == "attribute-not-supported"
+
+
+def test_a_type_test_for_float_leaves_out_int():
+    program = (
+        _BASED_ON_INT + "def f(x: float):\n    if isinstance(x, float): x.total()\n"
+    )
+
+    result = _rename(program, "def total")
+
+    assert isinstance(result, Success), result.reasons[0]
+    assert [edit.start.line for edit in result.edits] == [4]
+
+
 def test_the_new_name_on_an_object_of_the_class_refuses():
     result = _rename(_program("def f(order: Order): order.store"))
 
