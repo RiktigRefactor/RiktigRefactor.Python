@@ -13,6 +13,7 @@ from riktigrefactor.batch import (
     BatchRequestError,
     BatchStatus,
     parse_actions,
+    run_actions_together,
     run_batch,
 )
 from riktigrefactor.protocol import Reason, Refused, Success
@@ -42,7 +43,15 @@ def extract(start, end, file="main.py"):
 def run(requests, text=PROGRAM, best_effort=False):
     workspace = Workspace.from_texts("/project", {"main.py": text})
     actions = parse_actions("\n".join(json.dumps(request) for request in requests))
-    return workspace, run_batch(actions, workspace, best_effort=best_effort)
+    return workspace, run_actions_together(actions, workspace, best_effort=best_effort)
+
+
+def test_run_batch_is_switched_off():
+    workspace = Workspace.from_texts("/project", {"main.py": PROGRAM})
+    actions = parse_actions(json.dumps(rename(1, 7, "c")))
+
+    with pytest.raises(BatchRequestError, match="batch is switched off for now"):
+        run_batch(actions, workspace)
 
 
 def new_text(workspace, result):
@@ -297,7 +306,7 @@ def test_json_has_one_result_per_line_with_its_line_number():
     text = (
         json.dumps(rename(1, 7, "c")) + "\n\n" + json.dumps(rename(1, 10, "c")) + "\n"
     )
-    printed = run_batch(parse_actions(text), workspace).to_json()
+    printed = run_actions_together(parse_actions(text), workspace).to_json()
     del printed["workspaceRoot"]  # platform-specific
     verify_inline(
         with_the_error_wording_of_the_latest_python(json.dumps(printed, indent=2))

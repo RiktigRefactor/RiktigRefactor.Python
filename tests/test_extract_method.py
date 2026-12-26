@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from riktigrefactor import cli
-from riktigrefactor.batch import parse_actions, run_batch
+from riktigrefactor.batch import parse_actions, run_actions_together
 from riktigrefactor.commit_message import commit_message
 from riktigrefactor.extract_method import extract_method
 from riktigrefactor.protocol import (
@@ -142,7 +142,7 @@ def batch_request(new_name, start, end):
 
 def run_batch_of(*requests):
     workspace = Workspace.from_texts("/project", {"main.py": PROGRAM})
-    result = run_batch(
+    result = run_actions_together(
         parse_actions("\n".join(requests)),
         workspace,
         best_effort=True,

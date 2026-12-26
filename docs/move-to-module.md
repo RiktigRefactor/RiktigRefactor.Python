@@ -49,7 +49,6 @@ Such a module is a standard module known to have no import effects (`json`, `mat
 - `createTarget` (`--create-target`): when the target does not exist, create it as a new file next to the source file, so it must be in the source's package.
   It is refused if that file or a directory with its name exists, or if any name the new file may be imported as (`pricing`, and `helpers` for `tests/helpers.py` when `tests` is an import root) is a standard or installed module, or is named by an import or a string in the workspace, since the new file could hide it; or if the package's `__init__` uses the name.
   The new module holds the copied imports and the function, so importing it does nothing observable when those imports do not.
-  Batch mode does not run a move that creates a file yet.
 
 - `allowImportChanges` (`--allow-import-changes`): make the import changes the move needs even when the module's first import may do something, with the warning `import-change` for each.
   The program can then run a module's code earlier, later, or not at all.

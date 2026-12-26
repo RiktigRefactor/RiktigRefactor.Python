@@ -11,7 +11,7 @@ The specification's [MCP section](https://github.com/RiktigRefactor/riktigrefact
 
 ## Tools
 
-- There is a tool for each refactoring, named with `_` for `-`, plus `batch`, `explain_refusal`, and `list_refactorings`.
+- There is a tool for each refactoring, named with `_` for `-`, plus `explain_refusal` and `list_refactorings`.
 - `workspace` is the project's root directory, and `apply: true` writes the files.
 - `location` needs `file` and `selectionPattern`; `start` and `end` may be left out.
 - An experimental refactoring needs `"options": {"experimental": true}`.

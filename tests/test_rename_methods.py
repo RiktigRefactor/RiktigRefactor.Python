@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
+from riktigrefactor.batch import BatchStatus, parse_actions, run_actions_together
 from riktigrefactor.protocol import Position, Refused, RenameRequest, Success
 from riktigrefactor.rename import rename
 from riktigrefactor.workspace import Workspace
@@ -47,7 +47,9 @@ def _batch(text, new_names):
         json.dumps(_request(text, name, new_name).to_json("/project"))
         for name, new_name in new_names.items()
     )
-    return run_batch(parse_actions(actions, workspace), workspace, best_effort=False)
+    return run_actions_together(
+        parse_actions(actions, workspace), workspace, best_effort=False
+    )
 
 
 def test_batch_refuses_to_give_methods_of_related_classes_one_name():

@@ -11,7 +11,7 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from riktigrefactor import report_issue
+from riktigrefactor import batch_switch, report_issue
 from riktigrefactor.batch import (
     BatchRequestError,
     BatchStatus,
@@ -225,7 +225,7 @@ def _batch_tool():
 def tool_definitions():
     return [
         *(_refactoring_tool(refactoring) for refactoring in REFACTORINGS),
-        _batch_tool(),
+        *([_batch_tool()] if batch_switch.BATCH_IS_ON else []),
         {
             "name": "explain_refusal",
             "description": "Says what a refusal or warning code means, and what to do next. Use it when a suggestion "
@@ -415,6 +415,8 @@ def _text_result(text, is_error):
 
 def call_tool(name, arguments):
     """The `tools/call` result; raises `UnknownToolError`."""
+    if name == "batch" and not batch_switch.BATCH_IS_ON:
+        return _text_result(batch_switch.BATCH_IS_OFF_MESSAGE, True)
     schemas = {tool["name"]: tool["inputSchema"] for tool in tool_definitions()}
     if name not in schemas:
         raise UnknownToolError(f"Unknown tool: {name}")

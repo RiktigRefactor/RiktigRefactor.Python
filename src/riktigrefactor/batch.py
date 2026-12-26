@@ -23,6 +23,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from riktigrefactor import batch_switch
 from riktigrefactor.commit_message import (
     AppliedAction,
     CommitMessage,
@@ -83,7 +84,7 @@ class BatchStatus:
 
 
 class BatchRequestError(Exception):
-    """A line of the batch is not a request: the batch cannot be run at all."""
+    """A line of the batch is not a request, or batch mode is switched off: the batch cannot be run at all."""
 
 
 @dataclass(frozen=True)
@@ -325,6 +326,24 @@ def _length_change(span: EditSpan) -> int:
 
 
 def run_batch(
+    actions: Sequence[BatchAction],
+    workspace: Workspace,
+    *,
+    best_effort: bool = False,
+    allow_experimental: bool = False,
+) -> BatchResult:
+    """As `run_actions_together`; raises `BatchRequestError` while batch mode is switched off."""
+    if not batch_switch.BATCH_IS_ON:
+        raise BatchRequestError(batch_switch.BATCH_IS_OFF_MESSAGE)
+    return run_actions_together(
+        actions,
+        workspace,
+        best_effort=best_effort,
+        allow_experimental=allow_experimental,
+    )
+
+
+def run_actions_together(
     actions: Sequence[BatchAction],
     workspace: Workspace,
     *,

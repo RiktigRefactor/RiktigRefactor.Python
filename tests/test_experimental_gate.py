@@ -5,7 +5,7 @@ import json
 import pytest
 
 from riktigrefactor import cli
-from riktigrefactor.batch import parse_actions, run_batch
+from riktigrefactor.batch import parse_actions, run_actions_together
 from riktigrefactor.protocol import Location, Position, RequestMistakeError
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.refactorings import REFACTORINGS, REFACTORINGS_BY_NAME
@@ -145,7 +145,7 @@ def batch_actions():
 
 
 def test_a_batch_refuses_only_its_experimental_actions():
-    result = run_batch(
+    result = run_actions_together(
         parse_actions(batch_actions()),
         Workspace.from_texts("/project", {"app.py": PROGRAM}),
         best_effort=True,
@@ -160,7 +160,7 @@ def test_an_action_of_a_batch_can_opt_in_by_itself():
     lines = batch_actions().replace(
         '"newName": "product"', '"newName": "product", "experimental": true'
     )
-    result = run_batch(
+    result = run_actions_together(
         parse_actions(lines), Workspace.from_texts("/project", {"app.py": PROGRAM})
     )
     assert result.status == "success"
@@ -174,12 +174,15 @@ def test_a_batch_action_without_the_option_is_refused_before_its_pattern(opts_in
         "options": {"newName": "product", "experimental": opts_in},
     }
     workspace = Workspace.from_texts("/project", {"app.py": PROGRAM})
-    result = run_batch(parse_actions(json.dumps(action), workspace), workspace)
+    result = run_actions_together(
+        parse_actions(json.dumps(action), workspace), workspace
+    )
     [reason] = result.actions[0].result.reasons
     expected = "pattern-not-found" if opts_in else "experimental-refactoring"
     assert reason.code == expected
 
 
+@pytest.mark.usefixtures("batch_switched_on")
 def test_the_experimental_flag_of_batch_runs_them(project):
     actions = project / "actions.jsonl"
     actions.write_text(batch_actions(), encoding="utf-8")
