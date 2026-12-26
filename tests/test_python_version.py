@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 import textwrap
+from pathlib import Path
 
 import pytest
 from inline_approval import verify_inline
@@ -205,6 +206,41 @@ def test_projects_of_one_workspace_that_name_different_versions(project):
 def test_nothing_that_names_one_version_for_sure(project, files):
     write(project, files)
     assert "suggestion: " in refusal(project)
+
+
+FILES = ["pyproject.toml", "riktig.toml", "setup.py", "setup.cfg"]
+
+
+@pytest.mark.parametrize("name", FILES)
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"",
+        b"\xff\xfe\x00",
+        b"\x00python_requires",
+        b"python_requires = " + b"(" * 5000,
+        b"python_requires = " + b"-" * 50000 + b"1",
+        b"python = " + b"[" * 50000,
+        b'python = "3.' + b"9" * 5000 + b'"',
+        b'[project]\nrequires-python = "==3.' + b"9" * 5000 + b'"',
+        b"[options]\npython_requires = %(x)s",
+    ],
+    ids=range(9),
+)
+def test_an_odd_file_is_refused_and_does_not_crash(project, name, content):
+    (project / name).write_bytes(content)
+    assert "suggestion: " in refusal(project)
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_a_file_that_cannot_be_opened_is_refused(project, name, monkeypatch):
+    write(project, {name: ""})
+
+    def fail(path):
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(Path, "read_bytes", fail)
+    refusal(project)
 
 
 def test_without_a_lowest_version_the_running_one_is_the_suggestion(project):

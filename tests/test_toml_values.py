@@ -1,5 +1,6 @@
 """The scanner that reads TOML before Python 3.11, compared with a real reader."""
 
+import sys
 import textwrap
 
 import pytest
@@ -57,11 +58,20 @@ def assert_same_strings(scanned, real):
             assert value == real[key]
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 6),
+    reason="the package toml, the only reader for Python 3.5, fails on this document",
+)
 @pytest.mark.parametrize("line_break", ["\n", "\r\n"])
-def test_it_finds_the_same_tables_and_simple_strings(line_break):
+def test_a_real_reader_finds_the_same_tables_and_simple_strings(line_break):
     text = DOCUMENT.replace("\n", line_break)
-    scanned = tables_with_simple_strings(text)
-    assert_same_strings(scanned, loads(text))
+    assert_same_strings(tables_with_simple_strings(text), loads(text))
+
+
+@pytest.mark.parametrize("line_break", ["\n", "\r\n"])
+def test_it_finds_the_tables_and_simple_strings(line_break):
+    scanned = tables_with_simple_strings(DOCUMENT.replace("\n", line_break))
+    assert scanned["quoted key"] == "C:\\new"
     assert scanned["project"]["requires-python"] == ">=3.8"
     assert scanned["project"]["escaped"] is UNREADABLE
     assert scanned["tool"] == {"riktig": {"python": "3.8"}, "dotted": {"key": "x"}}

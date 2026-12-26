@@ -8,7 +8,7 @@ _MINOR_VERSIONS = [(2, minor) for minor in range(8)] + [
     (3, minor) for minor in range(100)
 ]
 _CLAUSE = re.compile(
-    r"(===|==|!=|<=|>=|~=|<|>|\^|~|=|)v?([0-9]+(?:\.[0-9]+){0,2})(\.\*)?"
+    r"(===|==|!=|<=|>=|~=|<|>|\^|~|=|)v?([0-9]{1,4}(?:\.[0-9]{1,4}){0,2})(\.\*)?"
     r"([-_.]?(?:alpha|beta|preview|pre|dev|a|b|c|rc)[-_.]?[0-9]*)?"
 )
 _SPACE_AFTER_AN_OPERATOR = re.compile(r"([=<>~^!])\s+")

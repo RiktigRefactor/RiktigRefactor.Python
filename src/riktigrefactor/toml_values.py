@@ -81,7 +81,7 @@ def tables_with_simple_strings(text: str) -> dict[str, Any]:
 
 
 def _keys(dotted: str) -> list[str]:
-    return [key.strip("\"'") for key in _ONE_KEY.findall(dotted)]
+    return [key[1:-1] if key[0] in "\"'" else key for key in _ONE_KEY.findall(dotted)]
 
 
 def _table_at(table: dict[str, Any], keys: list[str]) -> dict[str, Any]:

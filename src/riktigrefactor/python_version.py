@@ -36,7 +36,7 @@ OLDEST_VERSION = (3, 5)
 RUNNING_VERSION = (sys.version_info[0], sys.version_info[1])
 SETTINGS_FILE = "riktig.toml"
 _PYPROJECT = "pyproject.toml"
-_VERSION = re.compile(r"([0-9]+)\.([0-9]+)(?:\.[0-9]+)?")
+_VERSION = re.compile(r"([0-9]{1,4})\.([0-9]{1,4})(?:\.[0-9]{1,4})?")
 
 
 @dataclass(frozen=True)
@@ -242,7 +242,11 @@ def _statements_in(directory: Path) -> _Statements:
         file = directory / name
         if not file.is_file():
             continue
-        for what, value in statements_of(file.read_bytes()):
+        try:
+            found = list(statements_of(file.read_bytes()))
+        except OSError:
+            found = [(_WHEN_NOT_READABLE[name], None)]
+        for what, value in found:
             text = value if isinstance(value, str) else None
             if what in _NAMES_OF_SETTINGS:
                 version = parse_version(text) if text is not None else None
@@ -323,8 +327,8 @@ def _of_setup_py(content: bytes) -> Iterator[tuple[str, Any]]:
             warnings.simplefilter("ignore")
             tree = syntax_trees.parse(content.decode("utf-8-sig"))
         values = [node.value for node in ast.walk(tree) if _is_python_requires(node)]
-    except (SyntaxError, ValueError, RecursionError):
-        pass
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        pass  # MemoryError is for code that is nested too deeply
     if len(values) == 1 and isinstance(values[0], ast.Constant):
         yield "python_requires", values[0].value
     else:
@@ -335,6 +339,12 @@ def _is_python_requires(node: ast.AST) -> bool:
     return isinstance(node, ast.keyword) and node.arg == "python_requires"
 
 
+_WHEN_NOT_READABLE = {
+    SETTINGS_FILE: _SETTING_IN_ITS_OWN_FILE,
+    _PYPROJECT: "requires-python",
+    "setup.py": "python_requires",
+    "setup.cfg": "python_requires",
+}
 _READERS: dict[str, Callable[[bytes], Iterator[tuple[str, Any]]]] = {
     SETTINGS_FILE: _of_settings_file,
     _PYPROJECT: _of_pyproject,
