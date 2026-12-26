@@ -31,10 +31,15 @@
   - Move Static Member refuses when `type` is used anywhere in the workspace, and when another class body binds the member's name.
   - Rename refuses attributes other than methods and `self.name` of a closed class, and every `__private` name.
   - Rename refuses a method in most projects of a few thousand lines: of about 530 methods of 11 packages, it accepted one, also with `allowOpenClass`.
-    The reasons: `.name` on a parameter, an item, or `self.order`; a base class from outside the workspace, also where it is known not to have the name, such as `Exception` or `typing.NamedTuple`; a computed `getattr`, `__class__`, or `type(x)` anywhere.
+    The reasons: `.name` on a parameter, an item, or `self.order`; a base class from another package; a computed `getattr`, `__class__`, or `type(x)` anywhere.
     A type hint is no proof of what an object is, but `self.order = Order()` as the only assignment could be.
     With `trustTypeHints`, the receivers are mostly known, and the shape of the class refuses: in ten packages, the option alone accepts no method either.
-    What would help most, by the first reason given: a class inside a function, a base class such as `Generic[T]` or `Exception` that is known not to have the name, two base classes, and a computed `getattr` on an object that a hint says is of another class.
+    What would help most is ranked in the to-do list of the specification.
+    Needless refusals that an attack found, those that would accept the most first (of 749 methods of nine packages, unless it says otherwise):
+    a property or another harmless decorator such as `abc.abstractmethod` (30 properties, and 2 abstract methods, in the packages; 19 properties of 99 methods in an application);
+    a nested class and one under an `if` (77 together, but each has another reason too);
+    a dataclass (at most 5 have a class keyword, a decorator or a type parameter);
+    and, seen only in programs made for the attack: a member of an Enum (`Color.RED.total()`, `for c in Color`), and the variable of `except OrderError as e`.
   - Rename of a method refuses `K.show()` of a class method when a sibling class has a plain method `show`, a label such as `"Order.total"` in a string, a name of a method of a string where the string comes from anything but a literal or `str(x)`, every workspace that uses `self.__dict__ == other.__dict__` or `sys.modules`, or imports `timeit`, `inspect`, `pickle`, `importlib`, or another module that can hand out classes, and a decorator or value in the class body that another package may give.
   - Rename of a method refuses a class that an annotation names, a property, a harmless decorator such as `typing.override` or `abc.abstractmethod`, and a dataclass.
   - Extract Non-capturing Lambda / IIFE takes a local type alias for possibly unbound, and refuses assignments in the body of a `with` statement over a plain lock, such as two statements in `with lock:`; only a call of the builtin `open` is known not to suppress an exception.
@@ -42,6 +47,10 @@
   - Move Statement into Branches refuses a branch on its header's line that would get no copy (`if a: return None`), although the branch does not change.
 - Extract Variable refuses a new name that the function already uses (`name-already-used`), so it cannot give each branch the same `cost = ...; res["cost"] = cost` that Consolidate Duplicate Conditional Fragments needs; the `lift-pass-cost` kata starts after that step.
   Allowing it where reusing the name provably cannot change what any read of it sees (such as an `UnboundLocalError` or an earlier value) would close the chain.
+- Worth doing soon: Extract Variable refuses `names.append(item.name)` and `log.info(item.name)` as the first occurrence, also with `--allow-attribute-reads` (`evaluation-order-changes`), because `names.append` is evaluated before the selection.
+  Common in real code; the user already vouches that the read has no side effects, so the order cannot be seen, unless looking up `names.append` changes the value or raises.
+- Extract Variable with `--all` on attribute reads such as `item.name` needs `--allow-attribute-reads` even where the tool could prove that nothing in between changes them: accept that without an option.
+  `update_quality` of the Gilded Rose is the example: `Item` is a plain class of the workspace, and the method assigns only other attributes.
 - `--all` of Extract Variable and Extract Non-capturing Lambda / IIFE refuses occurrences that could be replaced: in a plain f-string field without `=`, in a comprehension or lambda that runs at once, and in both branches of an `if` when the expression is a literal or a name.
 - An import by a name that means nothing from the root, such as `from shop import Order` for `backend/shop.py`, is refused wherever a refactoring would have to change it.
   Where only one file can have the name, and it is not the name of an installed module, the import could be followed and changed.

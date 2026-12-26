@@ -151,7 +151,7 @@ Everything else, such as a parameter, an item of a list, or `self.order`, may be
 
 The rename is also refused when:
 
-- a class of the family is not at the top level of its module, has two base classes, a base class from outside the workspace or one that is not a plain name, a class keyword, decorator, or type parameter, or defines `__slots__`, `__getattr__` or a similar hook, or its name may be bound to something else (`attribute-not-supported`);
+- a class of the family is in another class, or under an `if` or the like at module level, has a base class that is not [known](#base-classes-from-the-standard-library), a class keyword, decorator, or type parameter, or defines `__slots__`, `__getattr__` or a similar hook, or its name may be bound to something else (`attribute-not-supported`);
 - the name is defined twice, under an `if`, by something other than a `def`, or with a decorator other than `staticmethod` or `classmethod`, such as `property`; the class body uses it; or an object gets an attribute with the name (`attribute-not-supported`);
 - a class of the family has the new name, or it is used on what may be an object of the family (`binding-would-change`);
 - Python looks for the old or the new name: a dunder name, a name such as `write` or `keys`, one that a runtime-checkable protocol declares, or one that a build file names (`runtime-protocol-name`); a private name (`private-name`); a name in a [stub](#what-is-refused) (`name-in-a-stub`); a class pattern with the name (`attribute-not-supported`);
@@ -191,9 +191,29 @@ It is refused too when [a library visibly gets the class or an object of it](mov
 `allowOpenClass` lifts these, with the warning `open-class` at each; the program can behave differently or fail.
 
 pytest finds methods by their names in a class whose name starts with `Test`: such a rename has the warning `framework-may-use`, as for a [function](#names-that-pytest-looks-up).
-A test method of a `unittest.TestCase` is refused, as every method of a class with a base class from outside is.
+A test method of a `unittest.TestCase` is refused, since unittest finds it by its name and runs the tests in the order of their names.
 
 [class_families.py](../src/riktigrefactor/class_families.py) proves what an object is, and [method_names.py](../src/riktigrefactor/method_names.py) checks the uses.
+
+### Base classes from the standard library
+
+A class can have any number of base classes, when each is a class of the workspace or one of these: `object`, the builtin exceptions, `dict`, `list`, `set`, `frozenset`, `tuple`, `str`, `bytes`, `int`, and `float`, the abstract classes of `collections.abc`, `UserDict`, `Counter`, `deque` and others of `collections`, `ABC`, `Enum` and its relatives, `Generic`, `Protocol`, `NamedTuple`, `Thread`, and `TestCase`, also as `Generic[T]` or `Dict[str, int]`.
+
+[A table](../src/riktigrefactor/names_of_standard_bases.py) has every name that they have or look up on `self`, in any supported version of Python, since the program may run with another one than the tool.
+A test derives it from the running Python.
+The rename is refused (`attribute-not-supported`) when the old or the new name is in the table, as `add_note` for an exception is, which Python 3.11 added.
+A class that is not in the table is refused, since it may look for a name that it makes up, as `ast.NodeVisitor` and `cmd.Cmd` do.
+So is every class of another package: its source, where there is any, does not tell which names it makes up.
+
+What such a base adds is part of the proof:
+
+- `except OrderError`, also in a tuple, and `raise OrderError` do not count as code that gets the class.
+  `sys.exc_info()` and `__exit__` give the class of an exception, so a class statement with a base that is not known refuses, where the class has one of the names.
+- `Color(1)` gives an object, but `Color("Shade", "RED")` may make a class, so `.name` on its result is not known.
+- `str(x)` and the like may give an object of a subclass of `str`, so for a class with such a base only a literal is certainly something else.
+  With `trustTypeHints`, `x: dict` says nothing about a class that is based on `dict`, `x: float` nothing about one based on `int`, which type checkers accept for `float` (and `float` and `int` for `complex`, and `bytearray` for `bytes`), nor does `x: Saver` where `Saver` is a protocol.
+
+A class in a function is a new class at each call, and all of them have the same methods, so it is renamed like one at the top level.
 
 ## Type hints
 
@@ -228,7 +248,7 @@ The items of a list that the code makes, as in `orders = [Order()]`, are not kno
 
 Code that visibly gets a class from a hint is refused (`dynamic-access-possible`): `.registry` and `.dispatch` where the workspace uses `functools.singledispatch`, and `.type` where it uses `dataclasses.fields`.
 
-The option lifts nothing else: [reflection](#reflection), [access by spelling](#dynamic-access-options), a base class from outside the workspace, two base classes, and strings with the name refuse as before.
+The option lifts nothing else: [reflection](#reflection), [access by spelling](#dynamic-access-options), a base class that is not [known](#base-classes-from-the-standard-library), and strings with the name refuse as before.
 `allowOpenClass` is independent of it: a class that is also used as a value, as in `kinds = [Order]`, needs both options, and the result has both warnings.
 
 [type_hints.py](../src/riktigrefactor/type_hints.py) infers the types itself.
@@ -282,7 +302,7 @@ Only spelling changes, so behavior can change only through something that depend
    A global is also an attribute of its module, and an instance attribute or a method can be read on any object.
    Where the workspace uses the name on an object that the tool does not know, the rename is refused if the module or the object can get there.
    For a method, every such use must be proven to be on its [family of classes](#methods) or on something else.
-   The classes of a family have one base class at most, and all their methods with the name are renamed together, so each lookup finds the same function as before.
+   Every base class is in the family too, or certainly has neither name, and all methods of the family with the name are renamed together, so each lookup finds the same function as before, in any order of base classes.
 1. *Keyword arguments.*
    See [above](#parameters-and-keyword-arguments).
 1. *Strings.*

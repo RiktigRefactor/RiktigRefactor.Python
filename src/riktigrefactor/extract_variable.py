@@ -21,8 +21,14 @@ from riktigrefactor.all_occurrences import (
     reasons_against,
     reasons_against_what_is_no_value,
 )
+from riktigrefactor.attribute_reads import (
+    dictionary_that_is_kept,
+    variable_of_attribute_reads,
+    visible_changes_of_attributes,
+)
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.extract_iife import extract_iife
+from riktigrefactor.independent_expressions import IndependentExpressions
 from riktigrefactor.local_variables import (
     DYNAMIC_ACCESS_POSSIBLE,
     is_in_generator_expression,
@@ -38,6 +44,7 @@ from riktigrefactor.possible_changes import changes_between
 from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
     ALL_OCCURRENCES_OPTION,
+    ALLOW_ATTRIBUTE_READS_OPTION,
     ALLOW_REPEATED_TRUTH_TESTS_OPTION,
     ExtractIifeRequest,
     ExtractVariableRequest,
@@ -111,6 +118,7 @@ class ExtractVariableCodes:
 
 
 FEWER_EVALUATIONS_WARNING = "fewer-evaluations"
+ATTRIBUTE_READS_ASSUMED_WARNING = "attribute-reads-assumed"
 
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _NESTED_SCOPE_NODES = (
@@ -240,18 +248,10 @@ def _extract(
             stability,
             selection,
             additional,
-            request.allow_fewer_evaluations,
+            request,
             refuses_changes_of_objects,
         )
-        warnings = (
-            *warnings,
-            RefactoringWarning(
-                FEWER_EVALUATIONS_WARNING,
-                "The expression is now evaluated once where it was evaluated at each occurrence, so the program "
-                "can behave differently.",
-                file.location_of_node(expression),
-            ),
-        )
+        warnings = (*warnings, _warning_about_one_evaluation(selection, request))
 
     edits, layout = _edits(
         workspace, selection, statement, additional, request.new_name
@@ -371,7 +371,10 @@ class _EveryOccurrence:
         return occurrence.file.location_of_offsets(occurrence.start, occurrence.end)
 
     def extract(
-        self, selected: SelectedExpression, others: list[SelectedExpression]
+        self,
+        selected: SelectedExpression,
+        others: list[SelectedExpression],
+        **options: bool,
     ) -> Success:
         location = self.location_of(selected)
         return _extract(
@@ -382,6 +385,7 @@ class _EveryOccurrence:
                 selection_pattern=None,
                 all_occurrences=False,
                 additional_occurrences=tuple(map(self.location_of, others)),
+                **options,
             ),
             self.workspace,
             refuses_changes_of_objects=True,
@@ -402,7 +406,14 @@ class _EveryOccurrence:
         stability = self._stability_at(first)
         if _one_value_can_serve_every_occurrence(stability, first, others):
             return []
-        changes = _changes_in_the_middle(stability, first, others, True)
+        trusts_attributes = _trusts_attribute_reads(first, self.request)
+        if trusts_attributes:
+            refusal = _why_the_value_may_change_unseen(stability, first)
+            if refusal is not None:
+                return [refusal.to_reason()]
+        changes = _changes_in_the_middle(
+            stability, first, others, True, trusts_attributes
+        )
         reasons = [
             Reason(
                 ExtractVariableCodes.EXPRESSION_NOT_STABLE,
@@ -412,7 +423,8 @@ class _EveryOccurrence:
             for change in changes
         ]
         is_only_changed = isinstance(first.expression, ast.Name) and changes
-        if not is_only_changed and not self.request.allow_fewer_evaluations:
+        is_allowed = self.request.allow_fewer_evaluations or trusts_attributes
+        if not is_only_changed and not is_allowed:
             reasons.append(_why_one_value_is_not_enough(first).to_reason())
         return reasons
 
@@ -448,6 +460,8 @@ class _EveryOccurrence:
     def advice(self) -> list[str]:
         """What succeeds instead; each was tried."""
         advice = []
+        if self._succeeds_with_attribute_reads_allowed():
+            advice.append(_suggestion_to_allow_attribute_reads(self.first))
         for first in (self.first, self.selection):
             also = self._others_that_can_be_given(first)
             if also:
@@ -462,10 +476,23 @@ class _EveryOccurrence:
             )
         return advice
 
+    def _succeeds_with_attribute_reads_allowed(self) -> bool:
+        if (
+            self.request.allow_attribute_reads
+            or variable_of_attribute_reads(self.first.expression) is None
+        ):
+            return False
+        try:
+            self.extract(self.first, self.others, allow_attribute_reads=True)
+        except RefusalError:
+            return False
+        return True
+
     def _others_that_can_be_given(self, first: SelectedExpression) -> list[Location]:
         """None when the selection cannot be among them."""
         if not (
             self.request.allow_fewer_evaluations
+            or _trusts_attribute_reads(first, self.request)
             or _one_value_can_serve_every_occurrence(
                 self._stability_at(first), first, []
             )
@@ -934,21 +961,113 @@ def _check_fewer_evaluations_are_allowed(
     stability: _Stability,
     selection: SelectedExpression,
     additional: list[SelectedExpression],
-    is_allowed: bool,
+    request: ExtractVariableRequest,
     refuses_changes_of_objects: bool,
 ) -> None:
     """Even when allowed, a change that the tool sees would leave a later occurrence with an old value."""
+    trusts_attributes = _trusts_attribute_reads(selection, request)
+    if trusts_attributes:
+        refusal = _why_the_value_may_change_unseen(stability, selection)
+        if refusal is not None:
+            raise refusal
     for change in _changes_in_the_middle(
-        stability, selection, additional, refuses_changes_of_objects
+        stability, selection, additional, refuses_changes_of_objects, trusts_attributes
     ):
         raise RefusalError(
             ExtractVariableCodes.EXPRESSION_NOT_STABLE,
             _WHY_A_CHANGE_IS_REFUSED,
             change,
         )
-    if is_allowed:
+    if request.allow_fewer_evaluations or trusts_attributes:
         return
-    raise _why_one_value_is_not_enough(selection)
+    refusal = _why_one_value_is_not_enough(selection)
+    if _only_attribute_reads_are_unproven(stability, selection, additional):
+        refusal.suggestion = _suggestion_to_allow_attribute_reads(selection)
+    raise refusal
+
+
+def _trusts_attribute_reads(
+    selection: SelectedExpression, request: ExtractVariableRequest
+) -> bool:
+    """The user vouches for attribute reads only, so any other expression is checked as without the option."""
+    return (
+        request.allow_attribute_reads
+        and variable_of_attribute_reads(selection.expression) is not None
+    )
+
+
+def _warning_about_one_evaluation(
+    selection: SelectedExpression, request: ExtractVariableRequest
+) -> RefactoringWarning:
+    location = selection.file.location_of_node(selection.expression)
+    if _trusts_attribute_reads(selection, request):
+        return RefactoringWarning(
+            ATTRIBUTE_READS_ASSUMED_WARNING,
+            f"{selection.file.text_of(selection.expression)} is now read once; that gives the same only if reading it "
+            "gives the same value at each occurrence and has no side effects.",
+            location,
+        )
+    return RefactoringWarning(
+        FEWER_EVALUATIONS_WARNING,
+        "The expression is now evaluated once where it was evaluated at each occurrence, so the program "
+        "can behave differently.",
+        location,
+    )
+
+
+def _suggestion_to_allow_attribute_reads(selection: SelectedExpression) -> str:
+    return (
+        f"If reading {selection.file.text_of(selection.expression)} gives the same value throughout and has no side "
+        f"effects, set the option {ALLOW_ATTRIBUTE_READS_OPTION} (--allow-attribute-reads)."
+    )
+
+
+def _only_attribute_reads_are_unproven(
+    stability: _Stability,
+    selection: SelectedExpression,
+    additional: list[SelectedExpression],
+) -> bool:
+    return (
+        variable_of_attribute_reads(selection.expression) is not None
+        and _why_the_value_may_change_unseen(stability, selection) is None
+        and not _changes_in_the_middle(
+            stability, selection, additional, trusts_attributes=True
+        )
+    )
+
+
+def _why_the_value_may_change_unseen(
+    stability: _Stability, selection: SelectedExpression
+) -> RefusalError | None:
+    """`item` of `item.name`, when it is no variable of the function: other code can bind it again out of sight. Or
+    something holds the object's `__dict__`, and an assignment to one of its items is not seen as one to the attribute.
+    """
+    name = variable_of_attribute_reads(selection.expression)
+    if name is None:
+        return None
+    module = stability.bindings.module_of_file(selection.file.path)
+    assert isinstance(selection.expression, ast.Attribute)
+    kept = dictionary_that_is_kept(module, selection.expression)
+    if kept is not None:
+        return _refuse(
+            ExtractVariableCodes.EXPRESSION_NOT_STABLE,
+            "This may give the dictionary with the object's attributes, through which code can assign them unseen.",
+            selection.file,
+            kept,
+        )
+    occurrences = module.occurrences_of_node(name)
+    if (
+        len(occurrences) == 1
+        and not occurrences[0].alternatives
+        and occurrences[0].symbol.scope == stability.function_scope.path
+    ) or IndependentExpressions(stability.context).is_stable_name(selection.file, name):
+        return None
+    return _refuse(
+        ExtractVariableCodes.EXPRESSION_NOT_STABLE,
+        f"{name.id} is not a variable of this function, and other code may bind it again between the occurrences.",
+        selection.file,
+        name,
+    )
 
 
 def _why_one_value_is_not_enough(selection: SelectedExpression) -> RefusalError:
@@ -973,12 +1092,13 @@ def _changes_in_the_middle(
     selection: SelectedExpression,
     additional: list[SelectedExpression],
     of_objects_too: bool = False,
+    trusts_attributes: bool = False,
 ) -> list[Location]:
     """What changes a variable that the expression reads, or also an object, and may run between its occurrences.
 
     That is what is written from the selection's statement to the end of the last statement with an occurrence, or of
     the loop around that statement, and what is written before in a nested function, which may run at any time once it
-    exists.
+    exists. With `trusts_attributes`, of the objects only what visibly assigns or deletes an attribute that is read counts.
     """
     file, parents = selection.file, selection.parents
     function = stability.function_scope.node
@@ -990,11 +1110,15 @@ def _changes_in_the_middle(
     runs_again = stability.is_in_loop()
     changes = {}
     nodes = list(_assignments_of_variables(stability, selection))
-    if of_objects_too:
-        nodes.extend(
-            (node, file.start_offset(node), file.end_offset(node))
-            for node in _changes_of_objects(stability, selection, additional)
-        )
+    changes_of_objects: Iterator[ast.AST] = iter(())
+    if trusts_attributes:
+        changes_of_objects = _visible_changes(stability, selection, additional)
+    elif of_objects_too:
+        changes_of_objects = _changes_of_objects(stability, selection, additional)
+    nodes.extend(
+        (node, file.start_offset(node), file.end_offset(node))
+        for node in changes_of_objects
+    )
     for node, node_start, node_end in nodes:
         if start <= node_start < end or (
             (node_start < end or runs_again)
@@ -1010,7 +1134,50 @@ def _changes_of_objects(
     additional: list[SelectedExpression],
 ) -> Iterator[ast.AST]:
     """What of the function may change an object that the expression reads, without what runs only after the last
-    occurrence was evaluated: the calls around it, the targets of its statement, and what is written after it.
+    occurrence was evaluated.
+    """
+    file = selection.file
+    end, runs_after = _end_of_the_middle(stability, selection, additional)
+    block = block_containing(selection.parents, stability.statement)
+    first = next(i for i, one in enumerate(block) if one is stability.statement)
+    return changes_between(
+        stability.context,
+        file,
+        selection.expression,
+        [one.expression for one in (selection, *additional)],
+        [one for one in block[first:] if file.start_offset(one) < end],
+        end,
+        runs_after,
+    )
+
+
+def _visible_changes(
+    stability: _Stability,
+    selection: SelectedExpression,
+    additional: list[SelectedExpression],
+) -> Iterator[ast.AST]:
+    """The assignments and deletions of an attribute that the expression reads, without those that run only after the last
+    occurrence was evaluated.
+    """
+    file, function = selection.file, stability.function_scope.node
+    end, runs_after = _end_of_the_middle(stability, selection, additional)
+    assert isinstance(selection.expression, ast.Attribute)
+    for node in visible_changes_of_attributes(
+        stability.bindings.module_of_file(file.path), function, selection.expression
+    ):
+        if _is_in_nested_function(selection.parents, node, function) or (
+            id(node) not in runs_after and file.start_offset(node) < end
+        ):
+            yield node
+
+
+def _end_of_the_middle(
+    stability: _Stability,
+    selection: SelectedExpression,
+    additional: list[SelectedExpression],
+) -> tuple[int, set[int]]:
+    """Where the last occurrence ends, or the loop around it, and the `id` of each node before that which runs only after
+    it: the calls around it, and the targets of its statement.
     """
     file, parents = selection.file, selection.parents
     last = max((selection, *additional), key=lambda occurrence: occurrence.end)
@@ -1031,17 +1198,7 @@ def _changes_of_objects(
             targets = getattr(statement, "targets", None) or [statement.target]
             if not any(last.expression is one for t in targets for one in ast.walk(t)):
                 runs_after.update(id(one) for t in targets for one in ast.walk(t))
-    block = block_containing(parents, stability.statement)
-    first = next(i for i, one in enumerate(block) if one is stability.statement)
-    return changes_between(
-        stability.context,
-        file,
-        selection.expression,
-        [one.expression for one in (selection, *additional)],
-        [one for one in block[first:] if file.start_offset(one) < end],
-        end,
-        runs_after,
-    )
+    return end, runs_after
 
 
 def _end_of_repeated_code(
@@ -1494,6 +1651,12 @@ def _add_variable_options(command: argparse.ArgumentParser) -> None:
         action="store_true",
         help="replace --all or --also occurrences of any expression, which can change what the program does",
     )
+    command.add_argument(
+        "--allow-attribute-reads",
+        action="store_true",
+        help="replace --all or --also occurrences of attribute reads such as `item.name`: you vouch that reading them gives "
+        "the same value throughout and has no side effects; a visible assignment of the attribute is still refused",
+    )
     add_option_for_repeated_truth_tests(command)
 
 
@@ -1511,6 +1674,7 @@ def _variable_request_from_command_line(
         arguments.allow_fewer_evaluations,
         all_occurrences=arguments.all,
         allow_repeated_truth_tests=arguments.allow_repeated_truth_tests,
+        allow_attribute_reads=arguments.allow_attribute_reads,
     )
 
 
@@ -1533,6 +1697,9 @@ DESCRIPTOR = RefactoringDescriptor(
         all_occurrences=true_or_false_option(options, ALL_OCCURRENCES_OPTION),
         allow_repeated_truth_tests=true_or_false_option(
             options, ALLOW_REPEATED_TRUTH_TESTS_OPTION
+        ),
+        allow_attribute_reads=true_or_false_option(
+            options, ALLOW_ATTRIBUTE_READS_OPTION
         ),
     ),
     add_command_line_options=_add_variable_options,
