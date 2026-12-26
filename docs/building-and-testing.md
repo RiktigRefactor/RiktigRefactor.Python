@@ -21,7 +21,7 @@ Tests run the programs of the test cases with the same interpreter that runs pyt
 
 `mise mypy` checks the types with [mypy](https://mypy.readthedocs.io), as strictly as `mypy.ini` says; `build-and-test` runs it too.
 `mypy.ini` suppresses the findings that were there when mypy was added, for each module and kind of finding.
-New code gets no suppression, and one that nothing needs any more fails the check: delete it from `mypy.ini`.
+New code gets no suppression, and one that nothing needs any more should go.
 
 mypy assumes Python 3.15, the target.
 It cannot assume a version before 3.10, so only the tests find what Python 3.7 to 3.9 do not have, and it does not check the copy for Python 3.5 and 3.6.
