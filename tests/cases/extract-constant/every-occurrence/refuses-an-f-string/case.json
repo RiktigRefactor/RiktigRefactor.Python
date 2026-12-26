@@ -8,5 +8,6 @@
   "spec": [
     "Python §2.6.6 f-strings"
   ],
-  "notes": "The f-string shows its source text."
+  "notes": "The f-string shows its source text.",
+  "minimumPythonVersion": "3.8"
 }
