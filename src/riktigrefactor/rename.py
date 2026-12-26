@@ -16,12 +16,11 @@ from __future__ import annotations
 import argparse
 import ast
 import builtins
-import dataclasses
 import keyword
 import re
 import unicodedata
 from collections.abc import Callable, Container, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from riktigrefactor.class_families import Family, class_families
@@ -223,7 +222,7 @@ def plan_rename(
             RenameRefusalCodes.ATTRIBUTE_NOT_SUPPORTED,
             RenameRefusalCodes.BINDING_WOULD_CHANGE,
         ):
-            trusting = dataclasses.replace(request, trust_type_hints=True)
+            trusting = replace(request, trust_type_hints=True)
             try:
                 _plan(context, trusting, file, offset, requests_in_the_batch)
             except RefusalError:

@@ -5,5 +5,6 @@
   "refuse": "attribute-not-supported",
   "spec": [
     "Python §6.3.1 Attribute references"
-  ]
+  ],
+  "minimumPythonVersion": "3.6"
 }

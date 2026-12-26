@@ -1,6 +1,7 @@
 """Rename of a method or an attribute with `trustTypeHints`: what a hint settles, and what goes on being refused."""
 
 import json
+import sys
 import textwrap
 
 import pytest
@@ -11,8 +12,11 @@ from riktigrefactor.protocol import Position, RenameRequest, Success
 from riktigrefactor.rename import rename
 from riktigrefactor.workspace import Workspace
 
+pytestmark = pytest.mark.skipif(
+    sys.version_info < (3, 6), reason="annotations of variables are new in Python 3.6"
+)
+
 _CLASSES = """\
-from __future__ import annotations
 import typing
 from typing import Any, Iterator, Optional, Protocol, Self, TypeVar, Union, cast
 

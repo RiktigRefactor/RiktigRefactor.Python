@@ -14,7 +14,6 @@ import ast
 import collections
 import contextlib
 import enum
-import functools
 import types
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
@@ -1002,12 +1001,17 @@ class TypeHints:
                 hooks = scope.bound_names & _METHODS_THAT_CONTROL_ATTRIBUTES
                 if hooks:
                     return f"{symbol.name} defines {min(hooks)}"
-        if name in self._names_set_by_spelling:
+        if name in self._names_set_by_spelling():
             return "code sets it by its spelling"
         return None
 
-    @functools.cached_property
     def _names_set_by_spelling(self) -> set[str]:
+        key = "names-set-by-spelling-on-any-object"
+        if key not in self.context.cache:
+            self.context.cache[key] = self._find_names_set_by_spelling()
+        return self.context.cache[key]
+
+    def _find_names_set_by_spelling(self) -> set[str]:
         names = set()
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
@@ -1568,9 +1572,12 @@ class _Annotation:
     def type(self) -> Type:
         return self._type(self.annotation, None)
 
-    def _unknown(self, node: ast.expr, why: str) -> NotKnown:
+    def _unknown(
+        self, node: ast.expr, string: ast.Constant | None, why: str
+    ) -> NotKnown:
+        text = self.file.text_of(node) if string is None else string.value
         return NotKnown(
-            f"the type hint {_shortened(ast.unparse(node)) if hasattr(ast, 'unparse') else 'here'} {why}",
+            f"the type hint {_shortened(text)} {why}",
             self.file.location_of_node(self.annotation),
         )
 
@@ -1583,22 +1590,24 @@ class _Annotation:
                 try:
                     inner = syntax_trees.parse(node.value.strip(), mode="eval").body
                 except (SyntaxError, ValueError):
-                    return self._unknown(node, "is not a type")
+                    return self._unknown(node, string, "is not a type")
                 return self._type(inner, string or node)
-            return self._unknown(node, "is not a type")
+            return self._unknown(node, string, "is not a type")
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
             return _union([self._type(n, string) for n in (node.left, node.right)])
         if isinstance(node, ast.Subscript):
             return self._subscript(node, string)
         if isinstance(node, (ast.Name, ast.Attribute)):
             return self._named(node, string)
-        return self._unknown(node, "is not one that the tool understands")
+        return self._unknown(node, string, "is not one that the tool understands")
 
     def _subscript(self, node: ast.Subscript, string: ast.Constant | None) -> Type:
         origin = self._origin(node.value, string)
         arguments = _arguments(node)
         if origin is None:
-            return self._unknown(node, "does not name a class that the tool can follow")
+            return self._unknown(
+                node, string, "does not name a class that the tool can follow"
+            )
         if origin in self.hints.families.definitions:
             return Known(frozenset({OneOf(origin)}))
         name = origin.name
@@ -1613,7 +1622,9 @@ class _Annotation:
             if name == "Literal":
                 if all(isinstance(a, ast.Constant) for a in arguments):
                     return _union([_library(type(a.value)) for a in arguments])
-                return self._unknown(node, "is not one that the tool understands")
+                return self._unknown(
+                    node, string, "is not one that the tool understands"
+                )
         if (origin.kind is SymbolKind.BUILTIN and name == "type") or (
             origin.module in _TYPING_MODULES and name == "Type"
         ):
@@ -1623,7 +1634,7 @@ class _Annotation:
             )
         found = self._library_class(origin)
         if found is None:
-            return self._unknown(node, self._why_it_says_nothing(origin))
+            return self._unknown(node, string, self._why_it_says_nothing(origin))
         items = [self._type(a, string) for a in arguments if not _is_ellipsis(a)]
         is_fixed = found is tuple and not any(_is_ellipsis(a) for a in arguments)
         if _is_generator_type(found):
@@ -1637,7 +1648,9 @@ class _Annotation:
     def _named(self, node: ast.expr, string: ast.Constant | None) -> Type:
         origin = self._origin(node, string)
         if origin is None:
-            return self._unknown(node, "does not name a class that the tool can follow")
+            return self._unknown(
+                node, string, "does not name a class that the tool can follow"
+            )
         if origin in self.hints.families.definitions:
             return Known(frozenset({OneOf(origin)}))
         if (
@@ -1645,12 +1658,12 @@ class _Annotation:
             and origin.module in _TYPING_MODULES
             and origin.name == "Self"
         ):
-            return self.own_type or self._unknown(node, "is not inside a class")
+            return self.own_type or self._unknown(node, string, "is not inside a class")
         if origin.kind is SymbolKind.BINDING:
-            return self._alias(node, origin)
+            return self._alias(node, string, origin)
         found = self._library_class(origin)
         if found is None:
-            return self._unknown(node, self._why_it_says_nothing(origin))
+            return self._unknown(node, string, self._why_it_says_nothing(origin))
         return _library(found)
 
     def _why_it_says_nothing(self, origin: Symbol) -> str:
@@ -1663,7 +1676,9 @@ class _Annotation:
     def _library_class(self, origin: Symbol) -> Any:
         if origin.kind is SymbolKind.EXTERNAL and origin.module in _TYPING_MODULES:
             if origin.name in _ABSTRACT_COLLECTIONS:
-                return getattr(collections.abc, _ABSTRACT_COLLECTIONS[origin.name])
+                return getattr(
+                    collections.abc, _ABSTRACT_COLLECTIONS[origin.name], None
+                )
             if origin.name in _CLASSES_THAT_TYPING_NAMES:
                 return _CLASSES_THAT_TYPING_NAMES[origin.name]
             if origin.name not in ("BinaryIO", "IO", "TextIO"):
@@ -1672,7 +1687,9 @@ class _Annotation:
         found = standard_object(origin)
         return found if isinstance(found, type) else None
 
-    def _alias(self, node: ast.expr, alias: Symbol) -> Type:
+    def _alias(
+        self, node: ast.expr, string: ast.Constant | None, alias: Symbol
+    ) -> Type:
         """`Orders = list[Order]`, but not `T = TypeVar("T")`."""
         bindings = self.hints.bindings.binding_occurrences_of(alias)
         if (
@@ -1693,7 +1710,7 @@ class _Annotation:
                 other = _Annotation(self.hints, file, value, None)
                 other.aliases = [*self.aliases, alias]
                 return other.type()
-        return self._unknown(node, "is a type variable, or a type that the tool does not follow")  # fmt: skip
+        return self._unknown(node, string, "is a type variable, or a type that the tool does not follow")  # fmt: skip
 
     # ---- names in strings ----
 
@@ -1826,8 +1843,7 @@ def _is_awaitable(found: Any) -> bool:
 
 
 def _is_generator_type(found: type) -> bool:
-    return found in (
-        collections.abc.AsyncGenerator,
-        collections.abc.Generator,
-        contextlib.AbstractContextManager,
+    return found is collections.abc.Generator or found in (
+        getattr(collections.abc, "AsyncGenerator", None),  # new in Python 3.6
+        getattr(contextlib, "AbstractContextManager", None),  # new in Python 3.6
     )
