@@ -2,6 +2,7 @@
 
 ## Remaining work
 
+- Run a new [adversarial pass](docs/adversarial-pass.md) over the ✅ refactorings (Rename, Extract Non-capturing Lambda / IIFE, Extract Method and Move Static Member) until one is clean: the [pass of 2026-12-25](docs/hazards.md#adversarial-passes) found two problems that were not documented, so [they need one to keep their ✅](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#when-a-behavior-change-turns-up-later).
 - The npm launcher ignores a `.venv` that is not activated and uses `python3` from `PATH`, so Move to Module can create a module that hides an installed package.
 - Performance benchmark (`perf/`): add the 100k project.
   Rename refuses a module-level name that many files use in every project of 15,000 lines or more that was tried, with up to 40 candidate names each (prompt_toolkit, pip, sqlfluff, LibCST, rich, black, jedi, scrapy, werkzeug, urllib3, click, starlette, isort and others).
