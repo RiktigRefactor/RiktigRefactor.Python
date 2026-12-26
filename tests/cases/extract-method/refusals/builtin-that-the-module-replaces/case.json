@@ -8,5 +8,7 @@
     "Python §8.1 The if statement",
     "Python §6.11 Boolean operations",
     "Python §4.2.4 Builtins and restricted execution"
-  ]
+  ],
+  "minimumPythonVersion": "3.10",
+  "notes": "Before Python 3.10, a function looks its builtins up elsewhere, so a module that replaces __builtins__ does not change them."
 }
