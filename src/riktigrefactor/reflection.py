@@ -113,7 +113,7 @@ _HARMLESS_NAMES_OF_MODULES = {
 }
 _REFLECTIVE_NAMES_OF_MODULES = {
     "abc": {"abstractclassmethod"},
-    "logging": {"config"},
+    "logging": {"StrFormatStyle", "config"},
     "threading": {"setprofile", "setprofile_all_threads", "settrace", "settrace_all_threads"},
     "xmlrpc": {"server"},
     "typing": {"ForwardRef", "evaluate_forward_ref", "get_protocol_members", "get_type_hints"},

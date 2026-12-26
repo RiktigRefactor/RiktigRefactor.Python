@@ -172,6 +172,8 @@ So a method is renamed only where the workspace uses nothing but what is [known 
 
 An attribute of an object that the tool does not know is refused by its name: a private one that no code of the workspace defines, such as `_func_ref` of a `WeakMethod`; `sys` and `inspect`; `evaluate(owner=...)`, as `ForwardRef` has; and, where the workspace uses pytest, `cls`, `instance`, `function`, `module`, `obj` and others by which `request` or an item gives a test class.
 The attributes of frames, code objects, generators, and tracebacks, such as `f_code`, `dir`, `locals`, and `attrgetter` or `methodcaller` with a computed name are refused too.
+So is a format string that is not a literal or a variable that only ever gets literals, since `("{0.order." + name + "}").format(invoice)` looks up any name, also on an object that `invoice` holds: in `.format`, `.format_map`, `str.format`, and a `logging.Formatter` or `logging.basicConfig` with the style `{`; not where all that it formats are literals, or results of `str`, `len` and the like.
+A `unittest.TestCase` looks up the method whose name it gets, so its methods are refused (`attribute-not-supported`) where the program makes one with a name that is not a literal, as in `OrderTest(name)`, or gives such a name to `unittest.main`.
 The [options](#dynamic-access-options) lift these: `allowGetattrAccess` for names, `type`, and `classmethod`, `allowImportModuleAccess` for modules, and `allowMatchingStringsAccess` for strings.
 
 ### Classes that other code may get
