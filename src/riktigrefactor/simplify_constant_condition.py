@@ -1,4 +1,5 @@
-"""Simplify Constant Condition: replaces an `if` or `elif` whose condition literals alone decide with the branch that runs.
+"""Simplify Constant Condition: replaces an `if` or `elif` whose condition literals decide with the branch that runs, or takes
+the literals out of a condition that they do not decide.
 
 See docs/simplify-constant-condition.md.
 """
@@ -9,13 +10,23 @@ import ast
 import copy
 import io
 import re
-import symtable
-import types
 import warnings
-from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor import syntax_trees
+from riktigrefactor.dropped_code import (
+    check_docstring_stays,
+    check_enclosing_code_stays,
+    check_no_annotation_is_dropped,
+    check_scopes_stay,
+)
+from riktigrefactor.parentheses import is_the_same_without_parentheses
+from riktigrefactor.partly_constant_conditions import (
+    ConditionSimplifier,
+    PartlyConstantConditionCodes,
+    SimplerCondition,
+    span_with_parentheses,
+)
 from riktigrefactor.protocol import (
     RefusalCodes,
     RefusalError,
@@ -43,11 +54,7 @@ class SimplifyConstantConditionCodes:
     CONDITION_NOT_CONSTANT = "condition-not-constant"
     CONDITION_RAISES = "condition-raises"
     LAYOUT_NOT_SUPPORTED = "if-layout-not-supported"
-    DROPPED_CODE_CHANGES_SCOPES = "dropped-code-changes-scopes"
-    FUNCTION_KIND_WOULD_CHANGE = "function-kind-would-change"
-    CLASS_CELL_WOULD_CHANGE = "class-cell-would-change"
-    DROPPED_ANNOTATION = "dropped-annotation"
-    DOCSTRING_WOULD_CHANGE = "docstring-would-change"
+    TRUTH_TEST_COUNT_CHANGES = PartlyConstantConditionCodes.TRUTH_TEST_COUNT_CHANGES
 
 
 _NUMBER_TYPES = (int, float, complex)
@@ -60,8 +67,6 @@ _LITERAL_KINDS: tuple[tuple[type, ...], ...] = (
 )
 _COMPARISON_OPERATORS = (ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE)
 _ELSE_LINE = re.compile(r"[ \t]*else[ \t]*:")
-_GENERATOR_AND_COROUTINE_FLAGS = 0x20 | 0x80 | 0x100 | 0x200
-"""CO_GENERATOR, CO_COROUTINE, CO_ITERABLE_COROUTINE, and CO_ASYNC_GENERATOR (see the `inspect` module)."""
 
 
 @dataclass(frozen=True)
@@ -84,7 +89,15 @@ def simplify_constant_condition(
     statement = _if_statement_at(file, file.offset_of_position(request.position))
     parent = parents.get(id(statement))
     is_elif = _is_elif(file, statement, parent)
-    condition_is_true = _constant_truth_value(file, statement.test)
+    simplifier = ConditionSimplifier(
+        file, lambda expression: _constant_truth_value(file, expression)
+    )
+    condition = simplifier.simplified(statement.test)
+    if not isinstance(condition, bool):
+        return _with_shorter_condition(
+            workspace, file, parents, statement, condition, simplifier.dropped
+        )
+    condition_is_true = condition
     kept = statement.body if condition_is_true else statement.orelse
     dropped = [
         statement.test,
@@ -93,8 +106,8 @@ def simplify_constant_condition(
     expected_tree, expected_parent = _expected_tree(
         file.tree, statement, parent, kept, is_elif
     )
-    _check_no_annotation_is_dropped(file, parents, statement, dropped)
-    _check_docstring_stays(file, statement, parent, expected_parent)
+    check_no_annotation_is_dropped(file, parents, statement, dropped)
+    check_docstring_stays(file, statement, parent, expected_parent)
     if is_elif:
         replacement = _elif_replacement(file, statement, condition_is_true)
     else:
@@ -107,8 +120,8 @@ def simplify_constant_condition(
         ),
     )
     new_text = workspace.apply_edits(edits)[file.path]
-    _check_scopes_stay(file, new_text, dropped)
-    _check_enclosing_code_stays(file, parents, statement, new_text)
+    check_scopes_stay(file, new_text, dropped)
+    check_enclosing_code_stays(file, parents, statement, new_text)
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     if syntax_trees.dump(new_workspace.file(file.path).tree) != syntax_trees.dump(
         expected_tree
@@ -116,6 +129,44 @@ def simplify_constant_condition(
         raise RefusalError(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             "The simplified code is not the original with the if statement replaced by the branch that runs.",
+        )
+    return Success(workspace.root_text, edits)
+
+
+def _with_shorter_condition(
+    workspace: Workspace,
+    file: SourceFile,
+    parents: dict[int, ast.AST],
+    statement: ast.If,
+    condition: SimplerCondition,
+    dropped: list[ast.expr],
+) -> Result:
+    if condition.tree is statement.test:
+        raise _not_constant(file, statement.test)
+    start, end = span_with_parentheses(file, statement.test)
+    text = condition.text
+    is_bare_yield = isinstance(condition.tree, (ast.Yield, ast.YieldFrom))
+    if is_bare_yield or not is_the_same_without_parentheses(text, condition.tree):
+        text = f"({text})"
+    if file.text[:start].endswith("if"):
+        text = f" {text}"
+    edits = (workspace.edit(file.path, start, end, text),)
+    new_text = workspace.apply_edits(edits)[file.path]
+    check_scopes_stay(file, new_text, dropped)
+    check_enclosing_code_stays(file, parents, statement, new_text)
+    new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
+    nodes = list(ast.walk(file.tree))
+    expected = copy.deepcopy(file.tree)
+    counterpart = list(ast.walk(expected))[
+        next(i for i, node in enumerate(nodes) if node is statement)
+    ]
+    counterpart.test = condition.tree
+    if syntax_trees.dump(new_workspace.file(file.path).tree) != syntax_trees.dump(
+        expected
+    ):
+        raise RefusalError(
+            RefusalCodes.INTERNAL_VERIFICATION_FAILED,
+            "The new code is not the original with a shorter condition.",
         )
     return Success(workspace.root_text, edits)
 
@@ -184,15 +235,20 @@ def _first_part_that_is_not_constant(node: ast.expr) -> ast.expr | None:
     return None
 
 
-def _constant_truth_value(file: SourceFile, test: ast.expr) -> bool:
-    not_constant = _first_part_that_is_not_constant(test)
-    if not_constant is not None:
-        raise RefusalError(
-            SimplifyConstantConditionCodes.CONDITION_NOT_CONSTANT,
-            "The condition is not made only of literals (numbers, strings, bytes, True, False, None), not, and, or, "
-            "and ==, !=, <, <=, >, >= between literals of the same kind.",
-            file.location_of_node(not_constant),
-        )
+def _not_constant(file: SourceFile, test: ast.expr) -> RefusalError:
+    return RefusalError(
+        SimplifyConstantConditionCodes.CONDITION_NOT_CONSTANT,
+        "The condition is not made only of literals (numbers, strings, bytes, True, False, None), not, and, or, "
+        "and ==, !=, <, <=, >, >= between literals of the same kind; nor does it have such a part as an operand of "
+        "and or or that can go away.",
+        file.location_of_node(_first_part_that_is_not_constant(test) or test),
+    )
+
+
+def _constant_truth_value(file: SourceFile, test: ast.expr) -> bool | None:
+    """The truth of an expression made only of literals; None for any other."""
+    if _first_part_that_is_not_constant(test) is not None:
+        return None
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error")
@@ -258,68 +314,6 @@ def _expected_tree(
         replacement = [ast.Pass()]
     block[position : position + 1] = replacement
     return expected, expected_parent
-
-
-def _check_docstring_stays(
-    file: SourceFile, statement: ast.If, parent: ast.AST, expected_parent: ast.AST
-) -> None:
-    """A string that becomes the first statement of a module, class, or function body becomes its docstring."""
-    if not isinstance(
-        parent, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
-    ):
-        return
-    if ast.get_docstring(expected_parent, clean=False) != ast.get_docstring(
-        parent, clean=False
-    ):
-        raise RefusalError(
-            SimplifyConstantConditionCodes.DOCSTRING_WOULD_CHANGE,
-            "A string would become the first statement of its body, and so its docstring.",
-            file.location_of_offsets(
-                file.start_offset(statement), file.end_offset(statement.test)
-            ),
-        )
-
-
-def _scope_owner(parents: dict[int, ast.AST], node: ast.AST) -> ast.AST:
-    """The innermost function, class, or module whose own code the node is in (statements are never in a lambda)."""
-    parent = parents.get(id(node))
-    while not isinstance(
-        parent, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module)
-    ):
-        parent = parents[id(parent)]
-    return parent
-
-
-def _nodes_of_the_same_scope(nodes: list[ast.AST]) -> Iterator[ast.AST]:
-    """The nodes and their descendants, without the bodies of nested functions and classes."""
-    for node in nodes:
-        yield node
-        if isinstance(
-            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
-        ):
-            continue
-        yield from _nodes_of_the_same_scope(list(ast.iter_child_nodes(node)))
-
-
-def _check_no_annotation_is_dropped(
-    file: SourceFile,
-    parents: dict[int, ast.AST],
-    statement: ast.If,
-    dropped: list[ast.AST],
-) -> None:
-    """A module or class body that holds an annotation has its annotations set up, even when the annotation never runs."""
-    if isinstance(
-        _scope_owner(parents, statement), (ast.FunctionDef, ast.AsyncFunctionDef)
-    ):
-        return
-    for node in _nodes_of_the_same_scope(dropped):
-        if isinstance(node, ast.AnnAssign):
-            raise RefusalError(
-                SimplifyConstantConditionCodes.DROPPED_ANNOTATION,
-                "The dropped code has an annotated assignment outside a function; its presence alone sets up the "
-                "annotations of the module or class.",
-                file.location_of_node(node),
-            )
 
 
 def _line_of(file: SourceFile, offset: int) -> int:
@@ -526,165 +520,9 @@ def _ending_like(file: SourceFile, end: int, text: str) -> str:
     return text.rstrip("\r\n")
 
 
-def _scope_classification(symbol: symtable.Symbol) -> str:
-    """How the compiler looks the name up; `is_global` is avoided, as it is wrong in functions named "top"."""
-    if symbol.is_free():
-        return "free"
-    if symbol.is_declared_global():
-        return "declared global"
-    if symbol.is_local():
-        return "local"
-    return "implicit global"
-
-
-def _same_lookup(is_module: bool, before: str, after: str) -> bool:
-    """At module level a local and an implicit global are both looked up by name in the module's namespace."""
-    module_level_names = {"local", "implicit global"}
-    if is_module and before in module_level_names and after in module_level_names:
-        return True
-    return before == after
-
-
-def _check_scopes_stay(file: SourceFile, new_text: str, dropped: list[ast.AST]) -> None:
-    """Every name that is left is local, global, or free in the same scopes as before.
-
-    Dropped code can be what makes a name local (an assignment, import, or `del`) or global (a `global`
-    declaration), so removing it could change which variable the code that is left uses.
-    """
-    dropped_lines = set()
-    for node in dropped:
-        dropped_lines.update(range(node.lineno, node.end_lineno + 1))
-    try:
-        before = symtable.symtable(file.text, file.path, "exec")
-        after = symtable.symtable(new_text, file.path, "exec")
-    except SyntaxError as error:
-        raise RefusalError(
-            RefusalCodes.INTERNAL_VERIFICATION_FAILED,
-            f"The symbol table cannot be built: {error}",
-        ) from None
-
-    def refuse(message: str) -> RefusalError:
-        return RefusalError(
-            SimplifyConstantConditionCodes.DROPPED_CODE_CHANGES_SCOPES, message
-        )
-
-    def compare(old: symtable.SymbolTable, new: symtable.SymbolTable) -> None:
-        if (old.get_type(), old.get_name()) != (new.get_type(), new.get_name()):
-            raise refuse(
-                f"The scope {old.get_name()} does not match {new.get_name()} after the change."
-            )
-        scope = f"the {old.get_type()} {old.get_name()}"
-        if old.get_type() == "module":
-            scope = "the module"
-        for name in new.get_identifiers():
-            try:
-                old_symbol = old.lookup(name)
-            except KeyError:
-                raise refuse(
-                    f"{name} appears in {scope} only after the change."
-                ) from None
-            old_classification = _scope_classification(old_symbol)
-            new_classification = _scope_classification(new.lookup(name))
-            if not _same_lookup(
-                old.get_type() == "module", old_classification, new_classification
-            ):
-                raise refuse(
-                    f"{name} in {scope} is {old_classification} only because of the dropped code; "
-                    f"without it, it would be {new_classification}."
-                )
-        old_children = [
-            child
-            for child in old.get_children()
-            if child.get_lineno() not in dropped_lines
-        ]
-        new_children = new.get_children()
-        if len(old_children) != len(new_children):
-            raise refuse(f"The scopes inside {scope} differ after the change.")
-        for old_child, new_child in zip(old_children, new_children):
-            compare(old_child, new_child)
-
-    compare(before, after)
-
-
-def _check_enclosing_code_stays(
-    file: SourceFile, parents: dict[int, ast.AST], statement: ast.If, new_text: str
-) -> None:
-    """Dropped code can decide what kind of code an enclosing function or class body compiles to.
-
-    A `yield` makes a function a generator even when it never runs. Zero-argument `super()` or `__class__` makes the
-    class body create `__class__` (passed to the metaclass as `__classcell__`), and an annotation scope makes it
-    create `__classdict__` (`__classdictcell__`).
-    """
-    old_codes = list(_code_objects(_compiled(file, file.text)))
-    new_codes = list(_code_objects(_compiled(file, new_text)))
-    node = parents.get(id(statement))
-    while node is not None:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            old_code = _code_of(old_codes, node)
-            new_code = _code_of(new_codes, node)
-            if isinstance(node, ast.ClassDef) and set(old_code.co_cellvars) != set(
-                new_code.co_cellvars
-            ):
-                raise RefusalError(
-                    SimplifyConstantConditionCodes.CLASS_CELL_WOULD_CHANGE,
-                    f"The dropped code is what makes the class {node.name} create "
-                    f"{', '.join(sorted(set(old_code.co_cellvars) - set(new_code.co_cellvars)))}, which its metaclass "
-                    "receives.",
-                    file.location_of_node(node),
-                )
-            old_kind = old_code.co_flags & _GENERATOR_AND_COROUTINE_FLAGS
-            if (
-                not isinstance(node, ast.ClassDef)
-                and old_kind != new_code.co_flags & _GENERATOR_AND_COROUTINE_FLAGS
-            ):
-                raise RefusalError(
-                    SimplifyConstantConditionCodes.FUNCTION_KIND_WOULD_CHANGE,
-                    f"The dropped code has the only yield of {node.name}, so it would stop being a generator.",
-                    file.location_of_node(node),
-                )
-        node = parents.get(id(node))
-
-
-def _compiled(file: SourceFile, text: str) -> types.CodeType:
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        return compile(text, file.path, "exec", dont_inherit=True)
-
-
-def _code_of(
-    codes: list[types.CodeType],
-    definition: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef,
-) -> types.CodeType:
-    """The code of a definition that starts before the edit, so its first line is the same before and after it."""
-    first_line = min(
-        [
-            definition.lineno,
-            *(decorator.lineno for decorator in definition.decorator_list),
-        ]
-    )
-    found = [
-        code
-        for code in codes
-        if code.co_name == definition.name and code.co_firstlineno == first_line
-    ]
-    if len(found) != 1:
-        raise RefusalError(
-            RefusalCodes.INTERNAL_VERIFICATION_FAILED,
-            f"The code of {definition.name} was not found exactly once.",
-        )
-    return found[0]
-
-
-def _code_objects(code: types.CodeType) -> Iterator[types.CodeType]:
-    yield code
-    for constant in code.co_consts:
-        if isinstance(constant, types.CodeType):
-            yield from _code_objects(constant)
-
-
 DESCRIPTOR = RefactoringDescriptor(
     name="simplify-constant-condition",
-    help="replace an if or elif whose condition is made of literals with the branch that runs",
+    help="replace an if or elif whose condition literals decide with the branch that runs, or take True and False out of it",
     location_kind=AtCursor(),
     request_class=SimplifyConstantConditionRequest,
     run=simplify_constant_condition,

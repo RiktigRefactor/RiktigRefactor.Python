@@ -22,10 +22,10 @@ When the user asked only for a fix or a feature, make only the refactorings that
 | Put behavior where its data is | `make-method-static`, `move-static-member`, `convert-to-instance-method` |
 | Remove duplication | `replace-duplicate-function`, `consolidate-duplicate-conditional-fragments`, `extract-constant` |
 | Simplify a signature | `extract-object-from-arguments`, `replace-parameter-with-value`, `reorder-parameters` |
-| Untangle conditions | `split-and-condition`, `join-nested-ifs`, `chain-exclusive-ifs`, `return-from-each-branch` |
+| Untangle conditions | `split-and-condition`, `join-nested-ifs`, `chain-exclusive-ifs`, `return-from-each-branch`, `collapse-else-if`, `remove-empty-conditional` |
 | Specialize code for one case, then simplify it | `inline-function`, `unroll-loop`, `simplify-constant-condition` |
 | Remove a needless layer | `inline-function` |
-| Give each case of a nested tangle its own branch | `introduce-empty-conditional`, `move-statement-into-branches`, `replace-condition-with-known-value`, `simplify-constant-condition` |
+| Give each case of a nested tangle its own branch | `introduce-empty-conditional`, `move-statement-into-branches`, `replace-condition-with-known-value`, `simplify-constant-condition`, `remove-empty-conditional`, `collapse-else-if` |
 
 For when each one helps, and when to leave the code alone, see [When and why to refactor](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/when-and-why.md).
 One refactoring is often only a step: the [recipes](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/recipes.md) say how to combine them, by the problem in the code.
@@ -54,7 +54,7 @@ Review the diff and run the tests after using one.
 | `replace-parameter-with-value` | cursor on the parameter | Drops a parameter that every call passes the same literal, and assigns the literal in the body. |
 | `reorder-parameters --parameters NAME... [--allow-evaluation-order-changes]` | cursor on the function | Puts the parameters in the given order (name all of them) and updates every call; `--allow-evaluation-order-changes` also reorders arguments that may depend on each other and cannot be passed by keyword, which can change behavior. |
 | `unroll-loop` | cursor on `for` | Replaces a small `for` over `range(...)` or a tuple of literals with a copy of its body per value. |
-| `simplify-constant-condition` | cursor on `if` or `elif` | Replaces an `if` or `elif` whose condition is made of literals, such as `1 == 1`, with the branch that runs. |
+| `simplify-constant-condition` | cursor on `if` or `elif` | Replaces an `if` or `elif` whose condition literals decide, such as `1 == 1` or `False and a`, with the branch that runs; `True and a` becomes `a`. |
 | `convert-to-instance-method --receiver NAME` | cursor on the function | Makes a module-level function a method of the class whose `self` every call passes as `NAME`. |
 | `make-method-static [--receiver-name NAME]` | cursor on the method, or on a `self.method` call | Makes a method of a closed class a `@staticmethod` taking its receiver as `NAME` (default: the class name in snake_case), and rewrites each `self.m(args)` to `Class.m(self, args)`. |
 | `extract-constant --new-name NAME [--all \| --also RANGE...]` | range | Moves a literal to a new module-level constant; `--all` replaces every copy of it in the file. |
@@ -66,8 +66,11 @@ Review the diff and run the tests after using one.
 | `consolidate-duplicate-conditional-fragments` | cursor on `if` | Moves the statement that every branch of an `if` with an `else` ends with to after the `if`. |
 | `move-statement-into-branches` | cursor on the statement after an `if` | Moves the statement to the end of each branch of the `if` with an `else` before it, except branches that end with `return`, `raise`, `break`, or `continue`. |
 | `chain-exclusive-ifs [--allow-custom-equality]` | cursor on `if` | Turns the `if` and the next `if`, each `name == literal` with different literals, into one `if` / `elif` chain. |
-| `introduce-empty-conditional --condition CONDITION [--allow-custom-equality]` | cursor on the statement | Puts `if CONDITION: pass` with `else: pass` before the statement; the condition tests only locals, such as `kind == "night"` or `name is None`. |
-| `replace-condition-with-known-value [--allow-custom-equality]` | range on the condition | Writes `True` or `False` for a condition that an `if` around it already decided. |
+| `collapse-else-if` | cursor on `else`, or on the `if` in it | Turns an `else:` that holds only an `if` into an `elif`. |
+| `expand-else-if` | cursor on `elif` | Turns an `elif` into an `else:` that holds an `if`. |
+| `introduce-empty-conditional --condition CONDITION [--allow-custom-equality] [--allow-unproven-boolean]` | cursor on the statement | Puts `if CONDITION: pass` with `else: pass` before the statement; the condition tests only locals, such as `kind == "night"` or `name is None`; a flag, such as `verbose` or `self.verbose`, needs `--allow-unproven-boolean`, which can change behavior. |
+| `remove-empty-conditional [--allow-custom-equality] [--allow-unproven-boolean] [--allow-fewer-evaluations]` | cursor on `if`, `elif`, or `else` | Deletes the clause and those after it when they hold only `pass`; a condition that may do something, such as `item.quality > 0`, needs `--allow-fewer-evaluations`, which can change behavior. |
+| `replace-condition-with-known-value [--allow-custom-equality] [--allow-unproven-boolean]` | range on the condition | Writes `True` or `False` for a condition that an `if` around it already decided. |
 | `extract-generator` | range of whole statements | Moves statements that yield into a nested generator, called with `yield from`. |
 | `replace-duplicate-function (--keep-at LINE:COLUMN \| --keep-selection-pattern REGEX)` | cursor on the duplicate | Calls the identical function to keep instead, and deletes the duplicate. |
 | `move-to-module --target MODULE` | cursor on the function | Moves a module-level function to another module, copying the imports it uses; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |

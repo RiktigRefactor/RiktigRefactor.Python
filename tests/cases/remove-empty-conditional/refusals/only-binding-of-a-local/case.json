@@ -1,0 +1,12 @@
+{
+  "options": {
+    "allowFewerEvaluations": true
+  },
+  "refuse": "dropped-code-changes-scopes",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.12 Assignment expressions"
+  ],
+  "minimumPythonVersion": "3.8"
+}

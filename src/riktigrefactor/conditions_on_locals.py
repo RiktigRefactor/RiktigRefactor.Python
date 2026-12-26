@@ -1,15 +1,17 @@
-"""Conditions that only test local variables of a function, for Introduce Empty Conditional and Replace Condition with
-Known Value: evaluating one runs no code of the program and cannot raise, so it can be evaluated once more, or once less.
+"""Conditions that only test local variables of a function, for Introduce Empty Conditional, Remove Empty Conditional, and
+Replace Condition with Known Value: evaluating one runs no code of the program and cannot raise, so it can be evaluated once more, or once less.
 
 A condition is made of these tests, `not`, `and`, and `or`:
 
 - `name == literal` and `name != literal`, when the variable holds only values with the builtin equality;
 - `name is None` and `name is not None`, and the same with `True`, `False`, and `...`, which run no code for any value;
-- `name` alone, when the variable holds only values with the builtin truth.
+- `name` alone, when the variable holds only values with the builtin truth;
+- with `allowUnprovenBoolean`, any other `name` alone, and `name.attribute` alone, which are assumed to be plain booleans.
 """
 
 from __future__ import annotations
 
+import argparse
 import ast
 import enum
 from collections.abc import Callable, Iterator
@@ -23,6 +25,7 @@ from riktigrefactor.local_variables import (
 )
 from riktigrefactor.protocol import (
     ALLOW_CUSTOM_EQUALITY_OPTION,
+    ALLOW_UNPROVEN_BOOLEAN_OPTION,
     Location,
     RefactoringWarning,
     RefusalError,
@@ -41,9 +44,24 @@ TRUTH_NOT_PROVEN = "truth-not-proven"
 VARIABLE_MAY_CHANGE = "variable-may-change"
 VARIABLE_MAY_BE_UNBOUND = "variable-may-be-unbound"
 CUSTOM_EQUALITY_WARNING = "custom-equality-assumed"
+BOOLEAN_ASSUMED_WARNING = "boolean-assumed"
 
 _SINGLETONS = (type(None), bool, type(Ellipsis))
 _OPERATORS_THAT_GIVE_A_BOOL = (ast.Is, ast.IsNot, ast.In, ast.NotIn)
+
+
+def add_options_that_assume_plain_values(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--allow-custom-equality",
+        action="store_true",
+        help="go on even if a variable might hold an object with its own __eq__; this can change behavior",
+    )
+    command.add_argument(
+        "--allow-unproven-boolean",
+        action="store_true",
+        help="assume that a variable or an attribute that is a test by itself, as in `if verbose:`, holds True or False; "
+        "this can change behavior",
+    )
 
 
 class Relation(enum.Enum):
@@ -54,16 +72,25 @@ class Relation(enum.Enum):
 
 @dataclass(frozen=True)
 class LocalTest:
-    """`name == value`, `name is value`, or the truth of `name`, maybe negated with `!=` or `is not`."""
+    """`name == value`, `name is value`, or the truth of `name` or `name.attribute`, maybe negated with `!=` or `is not`."""
 
     name: ast.Name
     relation: Relation
     value: object = None
     is_negated: bool = False
+    attribute: str | None = None
+
+    @property
+    def text(self) -> str:
+        return (
+            self.name.id
+            if self.attribute is None
+            else f"{self.name.id}.{self.attribute}"
+        )
 
     def truth_implied_by(self, other: LocalTest, other_is_true: bool) -> bool | None:
         """What this test gives when the other one, of the same variable with the same value, gives `other_is_true`."""
-        if self.relation is not other.relation:
+        if self.relation is not other.relation or self.attribute != other.attribute:
             return None
         other_holds = other_is_true != other.is_negated
         same = self.relation is Relation.TRUTH or (
@@ -83,6 +110,8 @@ class LocalTest:
 def local_test(node: ast.expr) -> LocalTest | None:
     if isinstance(node, ast.Name):
         return LocalTest(node, Relation.TRUTH)
+    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+        return LocalTest(node.value, Relation.TRUTH, attribute=node.attr)
     if not (isinstance(node, ast.Compare) and len(node.ops) == 1):
         return None
     left, [operator], [right] = node.left, node.ops, node.comparators
@@ -128,6 +157,19 @@ def not_supported(location: Location | None) -> RefusalError:
     )
 
 
+def _attribute_not_supported(test: LocalTest, location: Location) -> RefusalError:
+    if test.attribute is not None and test.attribute.startswith("__"):
+        return not_supported(location)
+    return RefusalError(
+        CONDITION_NOT_SUPPORTED,
+        f"{test.text} is an attribute, so reading it may run code, raise, or give another value the next time.",
+        location,
+        "Make every condition read one local first, with Extract Variable; or, if it always holds True or False and "
+        "reading it runs no code, set the option "
+        f"{ALLOW_UNPROVEN_BOOLEAN_OPTION}, which changes behavior where that is wrong.",
+    )
+
+
 class ConditionsOnLocals:
     """Proves what a condition needs of the variables that it tests."""
 
@@ -136,12 +178,14 @@ class ConditionsOnLocals:
         context: AnalyzedWorkspace,
         file: SourceFile,
         allow_custom_equality: bool,
+        allow_unproven_boolean: bool = False,
     ) -> None:
         self.context = context
         self.file = file
         self.allow_custom_equality = allow_custom_equality
+        self.allow_unproven_boolean = allow_unproven_boolean
         self.warnings: list[RefactoringWarning] = []
-        self._checked: dict[tuple[Symbol, Relation], None] = {}
+        self._checked: dict[tuple[Symbol, Relation, str | None], None] = {}
 
     def symbol_of(self, test: LocalTest) -> Symbol:
         return local_tested_by(
@@ -150,10 +194,15 @@ class ConditionsOnLocals:
 
     def check_has_no_effect(self, test: LocalTest) -> Symbol:
         """Refuses unless testing the variable, once it is bound, runs no code of the program and cannot raise."""
+        if test.attribute is not None and (
+            not self.allow_unproven_boolean or test.attribute.startswith("__")
+        ):
+            raise _attribute_not_supported(test, self.file.location_of_node(test.name))
         symbol = self.symbol_of(test)
-        if (symbol, test.relation) in self._checked:
+        key = symbol, test.relation, test.attribute
+        if key in self._checked:
             return symbol
-        self._checked[symbol, test.relation] = None
+        self._checked[key] = None
         for _, description, location in find_dynamic_access(self.context, [symbol]):
             raise RefusalError(
                 DYNAMIC_ACCESS_POSSIBLE,
@@ -163,6 +212,8 @@ class ConditionsOnLocals:
         self._check_nothing_else_binds(symbol, test)
         if test.relation is Relation.EQUALS:
             self._check_equality(symbol, test)
+        elif test.attribute is not None:
+            self._assume_boolean(test)
         elif test.relation is Relation.TRUTH:
             self._check_truth(symbol, test)
         return symbol
@@ -226,11 +277,28 @@ class ConditionsOnLocals:
     def _check_truth(self, symbol: Symbol, test: LocalTest) -> None:
         if self._is_always(symbol, _has_builtin_equality_and_truth):
             return
+        if self.allow_unproven_boolean:
+            self._assume_boolean(test)
+            return
         raise RefusalError(
             TRUTH_NOT_PROVEN,
             f"{test.name.id} is bound other than by a literal, `not`, `is`, or `in`, so it might hold an object, such "
             "as a list, whose truth can change, or whose __bool__ or __len__ runs code.",
             self.file.location_of_node(test.name),
+            "If it always holds True or False, set the option "
+            f"{ALLOW_UNPROVEN_BOOLEAN_OPTION}, which changes behavior where that is wrong.",
+        )
+
+    def _assume_boolean(self, test: LocalTest) -> None:
+        what = f"{test.text} is assumed to hold True or False"
+        if test.attribute is not None:
+            what += ", to exist, and to run no code when it is read"
+        self.warnings.append(
+            RefactoringWarning(
+                BOOLEAN_ASSUMED_WARNING,
+                f"{what}; if that is wrong, the program may behave differently.",
+                self.file.location_of_node(test.name),
+            )
         )
 
     def _is_always(self, symbol: Symbol, is_expected: Callable) -> bool:

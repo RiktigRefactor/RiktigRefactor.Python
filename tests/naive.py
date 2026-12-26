@@ -11,6 +11,7 @@ import ast
 import io
 import re
 import tokenize
+from collections.abc import Callable
 
 from unparsing import source_segment, unparse
 
@@ -20,8 +21,10 @@ from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.extract_method import extract_method
 from riktigrefactor.protocol import (
     ChainExclusiveIfsRequest,
+    CollapseElseIfRequest,
     ConsolidateDuplicateConditionalFragmentsRequest,
     ConvertToInstanceMethodRequest,
+    ExpandElseIfRequest,
     ExtractConstantRequest,
     ExtractGeneratorRequest,
     ExtractIifeRequest,
@@ -41,6 +44,7 @@ from riktigrefactor.protocol import (
     Position,
     RefusalError,
     RemoveDeadAssignmentRequest,
+    RemoveEmptyConditionalRequest,
     RemoveUnusedImportRequest,
     RenameRequest,
     ReorderParametersRequest,
@@ -863,6 +867,7 @@ def naive_simplify_constant_condition(
 
     The branch's lines lose as many leading characters as it is indented more than the `if`, strings included; the
     `if` statement goes away with all its other lines, even when that leaves its block empty.
+    When that raises, it deletes the constant operands of `and` and `or` from the condition's text.
     """
     file = workspace.file(request.file)
     statement = next(
@@ -870,10 +875,18 @@ def naive_simplify_constant_condition(
         for node in ast.walk(file.tree)
         if isinstance(node, ast.If) and node.lineno == request.position.line
     )
-    condition = eval(
-        source_segment(file.text, statement.test),
-        {"__builtins__": __builtins__},
-    )
+    condition_text = source_segment(file.text, statement.test)
+    try:
+        condition = eval(condition_text, {"__builtins__": __builtins__})
+    except SyntaxError:  # such as a yield
+        condition = False
+    except NameError:
+        shorter = re.sub(
+            r"\b(?:True and|False or) | (?:and (?:True|False)|or (?:True|False))\b",
+            "",
+            condition_text,
+        )
+        return {file.path: file.text.replace(condition_text, shorter, 1)}
     branch = statement.body if condition else statement.orelse
     lines = file.text.splitlines(keepends=True)
     kept = []
@@ -1206,6 +1219,73 @@ def naive_chain_exclusive_ifs(
     lines[statement.lineno - 1] = (
         line[: statement.col_offset] + "el" + line[statement.col_offset :]
     )
+    return {file.path: "".join(lines)}
+
+
+def _naive_reindented_to_the_end_of_the_block(
+    lines: list[str], first: int, change: Callable[[str], str]
+) -> None:
+    """Changes the lines from `first` on, up to the first one that is indented less, without looking at strings."""
+    indentation = len(lines[first]) - len(lines[first].lstrip())
+    for index in range(first, len(lines)):
+        line = lines[index]
+        if line.strip() and len(line) - len(line.lstrip()) < indentation:
+            return
+        lines[index] = change(line)
+
+
+def naive_collapse_else_if(
+    workspace: Workspace, request: CollapseElseIfRequest
+) -> dict[str, str]:
+    """Joins `else:` and the `if` below it, whatever else the `else` holds, and dedents the rest."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    index = request.position.line - 1
+    if not lines[index].lstrip().startswith("else"):
+        index -= 1
+    outer = lines[index][: len(lines[index]) - len(lines[index].lstrip())]
+    if index + 1 < len(lines):
+        step = len(lines[index + 1]) - len(lines[index + 1].lstrip()) - len(outer)
+        _naive_reindented_to_the_end_of_the_block(
+            lines, index + 1, lambda line: line[step:] if line.strip() else line
+        )
+        lines[index : index + 2] = [f"{outer}el{lines[index + 1].lstrip()}"]
+    return {file.path: "".join(lines)}
+
+
+def naive_expand_else_if(
+    workspace: Workspace, request: ExpandElseIfRequest
+) -> dict[str, str]:
+    """Writes `else:` above the clause and indents the rest, also inside strings."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    index = request.position.line - 1
+    outer = lines[index][: len(lines[index]) - len(lines[index].lstrip())]
+    _naive_reindented_to_the_end_of_the_block(
+        lines, index, lambda line: "    " + line if line.strip() else line
+    )
+    lines[index : index + 1] = [
+        f"{outer}else:\n",
+        lines[index].replace("elif", "if", 1),
+    ]
+    return {file.path: "".join(lines)}
+
+
+def naive_remove_empty_conditional(
+    workspace: Workspace, request: RemoveEmptyConditionalRequest
+) -> dict[str, str]:
+    """Deletes the cursor's line and the lines after it that are indented more or start another clause."""
+    file = workspace.file(request.file)
+    lines = file.text.splitlines(keepends=True)
+    first = request.position.line - 1
+    outer = len(lines[first]) - len(lines[first].lstrip())
+    end = first + 1
+    while end < len(lines) and (
+        len(lines[end]) - len(lines[end].lstrip()) > outer
+        or lines[end].lstrip().startswith(("elif", "else"))
+    ):
+        end += 1
+    lines[first:end] = [" " * outer + "pass\n"]
     return {file.path: "".join(lines)}
 
 

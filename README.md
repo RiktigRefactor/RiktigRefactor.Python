@@ -96,7 +96,10 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Consolidate Duplicate Conditional Fragments](docs/consolidate-duplicate-conditional-fragments.md) | 🟡 |
 | [Move Statement into Branches](docs/move-statement-into-branches.md) | 🟡 |
 | [Chain Exclusive Ifs](docs/chain-exclusive-ifs.md) | 🟡 |
+| [Collapse Else-If](docs/collapse-else-if.md) | 🟡 |
+| [Expand Else-If](docs/expand-else-if.md) | 🟡 |
 | [Introduce Empty Conditional](docs/introduce-empty-conditional.md) | 🟡 |
+| [Remove Empty Conditional](docs/remove-empty-conditional.md) | 🟡 |
 | [Replace Condition with Known Value](docs/replace-condition-with-known-value.md) | 🟡 |
 | [Extract Generator](docs/extract-generator.md) | 🟡 |
 | [Move to Module](docs/move-to-module.md) | 🟡 |
@@ -208,7 +211,7 @@ See [docs/unroll-loop.md](docs/unroll-loop.md).
 
 ### Simplify Constant Condition
 
-Replaces an `if` statement or `elif` clause whose condition is made of literals, such as `if 1 == 1:`, with the branch that runs.
+Replaces an `if` statement or `elif` clause whose condition literals decide, such as `if 1 == 1:`, with the branch that runs, and shortens a condition such as `True and a`.
 See [docs/simplify-constant-condition.md](docs/simplify-constant-condition.md).
 
 ### Convert to Instance Method
@@ -277,10 +280,25 @@ See [docs/move-statement-into-branches.md](docs/move-statement-into-branches.md)
 Joins an `if` statement with the next one into an `if` / `elif` chain, when both compare one local variable with different literals.
 See [docs/chain-exclusive-ifs.md](docs/chain-exclusive-ifs.md).
 
+### Collapse Else-If
+
+Turns an `else:` that holds only an `if` into an `elif`.
+See [docs/collapse-else-if.md](docs/collapse-else-if.md).
+
+### Expand Else-If
+
+Turns an `elif` into an `else:` that holds an `if`.
+See [docs/expand-else-if.md](docs/expand-else-if.md).
+
 ### Introduce Empty Conditional
 
 Puts `if condition: pass` with `else: pass` before a statement, as the first step of [lifting a condition](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/recipes.md#the-same-condition-is-tested-again-and-again-in-nested-code).
 See [docs/introduce-empty-conditional.md](docs/introduce-empty-conditional.md).
+
+### Remove Empty Conditional
+
+Deletes an `if` whose branches hold only `pass`, or the clauses at its end that do, such as `else: pass`.
+See [docs/remove-empty-conditional.md](docs/remove-empty-conditional.md).
 
 ### Replace Condition with Known Value
 
