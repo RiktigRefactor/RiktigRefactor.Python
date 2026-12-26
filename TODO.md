@@ -48,6 +48,11 @@
 - `visible-outside-workspace` does not follow a star import that makes a private module's name public.
 - Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship an executable with an embedded interpreter, which asks the project's own Python for what depends on its version, and refuses where that matters and it finds none.
 - Windows before Python 3.15: check that output with characters outside the code page, such as a non-ASCII name in a commit message, can be piped; if not, write standard output as UTF-8.
+- Release the newer refactorings: npm 0.2.0 and `next` lack Introduce Empty Conditional, Replace Condition with Known Value, Remove Empty Conditional and Collapse Else-If, which the [Gilded Rose tutorial](https://github.com/RiktigRefactor/RiktigRefactor.Tutorial.GildedRose) needs, and PyPI has no package yet.
+- Refusals name an option only as in a request, such as `allowFewerEvaluations`; name the flag `--allow-fewer-evaluations` too, as Java and TypeScript do.
+- `expression-not-stable` of Extract Variable is hard to read, also in `explain-refusal`: say first that the expression could change between its occurrences, and which option accepts that.
+- `pattern-not-found` and `pattern-ambiguous` show the pattern as a Python literal, so `\n` comes out as `\\n`; show it as it was given.
+- `npm install -g github:RiktigRefactor/RiktigRefactor.Python` leaves a broken link (npm 10 with Node.js 22); the URL of the `main.tar.gz` archive works.
 - `riktig-py doctor` says to update with `npm install --global`, also for an installation from PyPI.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
