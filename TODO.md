@@ -7,6 +7,7 @@
   Rename refuses a module-level name that many files use in every project of 15,000 lines or more that was tried, with up to 40 candidate names each (prompt_toolkit, pip, sqlfluff, LibCST, rich, black, jedi, scrapy, werkzeug, urllib3, click, starlette, isort and others).
   The reasons: `dynamic-access-possible` for `from m import *`, `inspect.getmembers`, `exec` and `getattr` anywhere in the workspace, even when only a test uses it; `binding-would-change` for a class body that looks the name up when the metaclass is not known, and for the builtin check.
   Pendulum (12,333 lines in `src/`) is the only project of 10,000 lines or more where a class used in several files passes; it is the 10k project.
+- Batch: a name in an option, such as `parameters` of Reorder Parameters, is read after the batch's renames, not in the original files as the specification asks. With two parameters swapped in the same batch, it means the other one, and nothing is refused.
 - Refusals that are not needed, found by an adversarial pass:
   - Extract Method takes `class _:` for a class that mangles private names, an async generator expression for `await`, a class wholly inside the selection whose method calls `super()` for a class cell, and `global G` with its assignment wholly inside the selection for a write of a global; it refuses a nested `def` that captures a parameter that never changes (`declaration-escapes`) where the lambda form is accepted.
   - One file of the workspace that does not parse, such as a Python 2 script, stops every refactoring.
