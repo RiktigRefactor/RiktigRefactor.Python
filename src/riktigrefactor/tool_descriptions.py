@@ -110,6 +110,10 @@ OPTIONS = {
         "Go on although an expression is then evaluated fewer times, or no longer. This can change behavior: ask the "
         "user first."
     ),
+    "allowRepeatedTruthTests": _boolean(
+        "Name a condition such as `a < b and c < d` although the truth of an operand is then tested twice, which only an "
+        "object with its own `__bool__` or `__len__` can notice. This can change behavior: ask the user first."
+    ),
     "allowCustomEquality": _boolean(
         "Go on although the variable might hold an object with its own `__eq__`. This can change behavior: ask the "
         "user first."
@@ -402,7 +406,7 @@ TOOL_DESCRIPTIONS = {
             "non-local-control-flow",
             "writes-lost-on-exception",
         ),
-        ("newName",),
+        ("newName", "allowRepeatedTruthTests"),
         ("newName",),
     ),
     "extract-generator": ToolDescription(
@@ -437,6 +441,7 @@ TOOL_DESCRIPTIONS = {
             "additionalOccurrences",
             "allOccurrences",
             "allowFewerEvaluations",
+            "allowRepeatedTruthTests",
         ),
         ("newName",),
     ),

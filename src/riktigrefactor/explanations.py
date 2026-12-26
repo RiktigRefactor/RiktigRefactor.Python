@@ -123,10 +123,10 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "non-local-control-flow": Explanation(
-        "Extract Non-capturing Lambda / IIFE: the selection contains a `break` or `continue` that leaves it, or a `return` although it is not the end of the function's body. Extract Generator: the selection contains any `return` of the function.",
+        "Extract Non-capturing Lambda / IIFE: the selection contains a `break` or `continue` that leaves it, or a `return` although a path can go on after the selection and the function's body does not end there. Extract Generator: the selection contains any `return` of the function.",
         (
             "Widen the selection to include the whole loop, or narrow it to leave out `break`, `continue`, or `return`.",
-            "For a `return`, select to the end of the function's body.",
+            "For a `return`, select statements that return or raise on every path, or to the end of the function's body.",
         ),
         "# Refused: selecting only the `if` leaves `break` without its loop.\nfor item in items:\n    if item is None:\n        break\n# Select the whole `for` statement.\n",
     ),
@@ -191,15 +191,16 @@ EXPLANATIONS: dict[str, Explanation] = {
         "# Refused: `discount` is assigned only on one path before the selection.\nif member:\n    discount = 10\napply(discount)\n# Select the `if` together with the call.\n",
     ),
     "writes-lost-on-exception": Explanation(
-        "Extract Non-capturing Lambda / IIFE: the statements assign a variable the function reads afterwards, inside a `try` body, a `try` that has a finally clause, or a `with` body that could observe the assignments an exception would lose, and an exception can leave the selection after an assignment. Not when every statement after the first assignment only copies constants and local variables of the function, so it cannot raise (a global or a builtin may be missing), nor when the `try` has no finally clause and each except clause only returns or raises, reading no variable that the selection assigns, and nothing around the `try` can observe either. A `with` statement whose context managers are all calls of the builtin `open`, which nothing in the workspace may bind or replace, cannot observe a lost write.",
+        "Extract Non-capturing Lambda / IIFE: the statements assign a variable the function reads afterwards, inside a `try` body, a `try` that has a finally clause, or a `with` body that could observe the assignments an exception would lose, and an exception can leave the selection after an assignment. Not when every statement after the first assignment only copies constants and local variables of the function, so it cannot raise (a global or a builtin may be missing), nor when the `try` has no finally clause and each except clause only returns or raises, reading no variable that the selection assigns, and nothing around the `try` can observe either. A `with` statement whose context managers are all calls of the builtin `open`, which nothing in the workspace may bind or replace, cannot observe a lost write. The same for statements that return: a `finally` clause runs after the `return`, and sees the variables as they were before.",
         (
             "Select the whole `try` or `with` statement, or only the statements before the first assignment, or only the expressions.",
         ),
     ),
     "truth-test-count-changes": Explanation(
-        "Extract Non-capturing Lambda / IIFE, Extract Method, and Extract Variable: the expression is `and`, `or`, a chained comparison, or `not` or a conditional expression around one, and it is a condition (of an `if`, `elif`, `while`, `assert`, conditional expression, comprehension, or `match` guard) or an operand of `and`, `or`, or `not`, which Python tests by jumping; as a value, the operand that decides it would be tested for truth twice. Inline Function: the function returns such an expression, and the call is such a condition. Split And-Condition and Join Nested Ifs, with Python 3.5 and 3.6 only: an operand may be neither a bool nor a constant, and these versions may test it once or twice. Introduce Guard Clause, with these versions only: the same for a condition with `and` or `or` that would be negated. Simplify Constant Condition: Python 3.5 or 3.6 may test an operand before the constant twice.",
+        "Extract Non-capturing Lambda / IIFE, Extract Method, and Extract Variable: the expression is `and`, `or`, a chained comparison, or `not` or a conditional expression around one, and it is a condition (of an `if`, `elif`, `while`, `assert`, conditional expression, comprehension, or `match` guard) or an operand of `and`, `or`, or `not`, which Python tests by jumping; as a value, the operand that decides it would be tested for truth twice, and that operand is not proven to be a bool or another plain value. `allowRepeatedTruthTests` lifts it for Extract Method and Extract Variable. Inline Function: the function returns such an expression, and the call is such a condition. Split And-Condition and Join Nested Ifs, with Python 3.5 and 3.6 only: an operand may be neither a bool nor a constant, and these versions may test it once or twice. Introduce Guard Clause, with these versions only: the same for a condition with `and` or `or` that would be negated. Simplify Constant Condition: Python 3.5 or 3.6 may test an operand before the constant twice.",
         (
-            "Select the whole condition, or the whole statement that has it, not a part that Python tests by jumping.",
+            "Select the whole statement that has the condition, or one operand.",
+            "After asking the user, `allowRepeatedTruthTests` tests the operand twice, which only an object with its own `__bool__` or `__len__` can notice.",
         ),
     ),
     "closure-captures-variable": Explanation(
@@ -1030,6 +1031,12 @@ EXPLANATIONS: dict[str, Explanation] = {
         "Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value with `allowUnprovenBoolean`: a variable or an attribute that is a test by itself is assumed to hold `True` or `False`, and reading the attribute to run no code; where that is wrong, the program can behave differently.",
         (
             "Check that the flag only ever holds `True` or `False`, that an attribute is not a property, and that nothing sets it with `setattr` or `__dict__`.",
+        ),
+    ),
+    "truth-tested-again": Explanation(
+        "Extract Method and Extract Variable with `allowRepeatedTruthTests`: an operand of the condition is now tested for truth twice where it decides the condition, so the program can behave differently where testing it runs code or its answer changes.",
+        (
+            "Check that the operand gives a plain value, such as a comparison of numbers does, and run the tests.",
         ),
     ),
     "custom-equality-assumed": Explanation(

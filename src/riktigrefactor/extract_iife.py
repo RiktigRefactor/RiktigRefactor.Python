@@ -55,6 +55,7 @@ from riktigrefactor.protocol import (
     ALL_OCCURRENCES_OPTION,
     ExtractIifeRequest,
     Location,
+    RefactoringWarning,
     RefusalCodes,
     RefusalError,
     Result,
@@ -69,6 +70,10 @@ from riktigrefactor.refactoring_descriptor import (
     required_name,
 )
 from riktigrefactor.rename import workspace_imports_main
+from riktigrefactor.repeated_truth_tests import (
+    operand_whose_test_may_be_seen,
+    truth_tested_again,
+)
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     LAZY_ANNOTATIONS_AVAILABLE,
@@ -503,6 +508,7 @@ class Extraction:
     ACCEPTS_BODIES_OF_GENERIC_DEFINITIONS = False
     """Whether the selection may be in the body of a generic function or class, when it uses none of its type parameters."""
     ACCEPTS_RETURN_AT_THE_END_OF_THE_FUNCTION = True
+    SUGGESTION_FOR_REPEATED_TRUTH_TESTS = "Select the whole statement, or an operand."
 
     def __init__(self, request: ExtractIifeRequest, workspace: Workspace) -> None:
         self.workspace = workspace
@@ -514,6 +520,10 @@ class Extraction:
         self.end = self.selection.end
         self.region_end = self.end
         self.is_statements = self.selection.expression is None
+        self.warnings: list[RefactoringWarning] = []
+        self.allows_repeated_truth_tests = getattr(
+            request, "allow_repeated_truth_tests", False
+        )
         self.returns_from_the_function = False
         """Whether the selection has a `return` of the function around it, and so ends that function on every path."""
         self.bindings: WorkspaceBindings = analyze_workspace(workspace)
@@ -702,15 +712,24 @@ class Extraction:
         if self.is_statements:
             return
         expression = self.selection.expression
-        if truth_tests_would_change(
+        if not truth_tests_would_change(
             expression, expression, lambda node: self.parents.get(id(node))
         ):
-            raise self.refuse(
-                Codes.TRUTH_TEST_COUNT_CHANGES,
-                "The selection is a condition that Python tests by jumping, such as `a and b` or `a < b < c` in an "
-                "`if`; returned from a function, the operand that decides it would be tested for truth twice. "
-                "Select the whole statement, or an operand.",
-            )
+            return
+        operand = operand_whose_test_may_be_seen(self.context, self.file, expression)
+        if operand is None:
+            return
+        if self.allows_repeated_truth_tests:
+            self.warnings.append(truth_tested_again(self.file, operand))
+            return
+        raise RefusalError(
+            Codes.TRUTH_TEST_COUNT_CHANGES,
+            "The selection is a condition, of which Python tests each operand once, by jumping; returned from a "
+            "function, the operand that decides it would be tested for truth twice. That could be seen for "
+            f"`{self.file.text_of(operand)}`, which is not proven to be a bool or another plain value.",
+            self.file.location_of_offsets(self.start, self.end),
+            self.SUGGESTION_FOR_REPEATED_TRUTH_TESTS,
+        )
 
     def check_not_a_target(self) -> None:
         context = getattr(self.selection.expression, "ctx", None)
@@ -950,20 +969,86 @@ class Extraction:
         return False
 
     def check_selection_ends_the_function(self) -> None:
-        """After the end of the function's body nothing runs, so `return f(...)` there does what the selection's `return` did.
+        """`return f(...)` does what the selection's `return` did when no path goes on after the selection, wherever it is.
 
-        Falling off the end of the new function returns None, as falling off the end of this one does.
+        It also does where only the end of the function's body is after the selection: falling off the end of the new
+        function returns None, as falling off the end of this one does.
         """
         if (
             self.ACCEPTS_RETURN_AT_THE_END_OF_THE_FUNCTION
             and isinstance(self.scope_node, _FUNCTION_NODES)
-            and self.selection.statements[-1] is self.scope_node.body[-1]
+            and (
+                self.only_the_end_of_the_function_follows()
+                or (
+                    # The call in an async generator is no `return`, so the code after the selection would run.
+                    not self.is_in_an_async_generator()
+                    and self.no_path_reaches_the_end_of_the_selection()
+                )
+            )
         ):
             return
         raise self.refuse(
             Codes.NON_LOCAL_CONTROL_FLOW,
             "The selection contains return, and code of the function may run after the selection.",
         )
+
+    def only_the_end_of_the_function_follows(self) -> bool:
+        """Whether the selection is last in the function's body, or in a branch of an `if` or `match` that is."""
+        child: ast.AST = self.selection.statements[-1]
+        parent = self.parents[id(child)]
+        while parent is not self.scope_node:
+            if isinstance(parent, ast.If):
+                blocks = [parent.body, parent.orelse]
+            elif isinstance(parent, newer_syntax.match_case):
+                blocks = [parent.body]
+            elif isinstance(parent, newer_syntax.Match):
+                blocks = []  # nothing of it runs after a case
+            else:
+                return False
+            if blocks and not any(block and block[-1] is child for block in blocks):
+                return False
+            child, parent = parent, self.parents[id(parent)]
+        return self.scope_node.body[-1] is child
+
+    def no_path_reaches_the_end_of_the_selection(self) -> bool:
+        """Whether every path through the selection returns, raises, or never ends."""
+        for statement in self.selection.statements:
+            for node in ast.walk(statement):
+                leaves_a_finally_clause = any(
+                    isinstance(inner, (ast.Break, ast.Continue))
+                    for final in getattr(node, "finalbody", [])
+                    for inner in ast.walk(final)
+                )
+                if leaves_a_finally_clause:
+                    return False  # it takes back a `return`, which the analysis does not follow
+        flow = AssignmentFlow(
+            self.context,
+            self.file,
+            self.module,
+            self.index,
+            self.scope.path,
+            constant_conditions_decide=True,
+        )
+        return flow.block(self.selection.statements, frozenset()) is None
+
+    def check_no_code_after_the_return_sees_the_writes(self) -> None:
+        """A `finally` clause runs after a `return`, and a `try` or `with` around the selection can end an exception that
+        left it. The writes stay in the new function, so that code would see the variables as they were before.
+        """
+        if not self.try_like_ancestor:
+            return
+        for occurrence in self.index.within(self.start, self.end):
+            symbol = occurrence.symbol
+            if (
+                occurrence.role in _WRITE_OR_DELETE_ROLES
+                and symbol.scope == self.scope.path
+                and self.may_be_read_after(symbol)
+            ):
+                raise self.refuse(
+                    Codes.WRITES_LOST_ON_EXCEPTION,
+                    f"The selection assigns or deletes {occurrence.source_name}, which a try or with statement around "
+                    "it could see after the selection returned or raised.",
+                )
 
     def is_in_an_async_generator(self) -> bool:
         return isinstance(self.scope_node, ast.AsyncFunctionDef) and any(
@@ -1646,6 +1731,8 @@ class Extraction:
             must_assign = frozenset(self.writes) if end_state is None else end_state
             self.check_bare_annotations()
             self.check_reads_are_reachable(exposed)
+            if self.returns_from_the_function:
+                self.check_no_code_after_the_return_sees_the_writes()
             for symbol in self.writes:
                 if self.returns_from_the_function:
                     self.check_no_closure_observes(symbol)
@@ -2532,7 +2619,7 @@ class Extraction:
             new_workspace, self.start + generated_offset, kind, name, plan
         )
         self.verify_same_code(new_workspace, edit, generated, plan)
-        return Success(self.workspace.root_text, (edit,))
+        return Success(self.workspace.root_text, (edit,), tuple(self.warnings))
 
     def imports_returned_by(self, plan: Plan) -> frozenset[Symbol]:
         """The names that an import in the selection binds and the generated function returns like a variable."""
