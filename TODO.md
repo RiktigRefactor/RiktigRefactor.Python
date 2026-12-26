@@ -76,7 +76,7 @@
   Where only one file can have the name, and it is not the name of an installed module, the import could be followed and changed.
 - Replace Duplicate Function keeps only a function of the same file (`keep` in another file is refused).
 - `visible-outside-workspace` does not follow a star import that makes a private module's name public.
-- Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship an executable with an embedded interpreter, which asks the project's own Python for what depends on its version, and refuses where that matters and it finds none.
+- Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship an executable that starts without Python, and then runs the analysis with [the version that is chosen](docs/command-line.md#the-python-version), as now.
 - Windows before Python 3.15: check that output with characters outside the code page, such as a non-ASCII name in a commit message, can be piped; if not, write standard output as UTF-8.
 - Release the newer refactorings: npm 0.2.0 and `next` lack Introduce Empty Conditional, Replace Condition with Known Value, Remove Empty Conditional and Collapse Else-If, which the [Gilded Rose tutorial](https://github.com/RiktigRefactor/RiktigRefactor.Tutorial.GildedRose) needs.
 - Refusals name an option only as in a request, such as `allowFewerEvaluations`; name the flag `--allow-fewer-evaluations` too, as Java and TypeScript do.
