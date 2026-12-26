@@ -35,7 +35,7 @@ def step(a, b):
     return a, b
 ```
 
-Statements that hold a `return` are accepted when they are the end of the function's body, and the call is returned:
+Statements that hold a `return` are accepted anywhere when every path through them returns or raises, and also where only the end of the function's body follows; the call is returned:
 
 ```python
 # Before
@@ -102,8 +102,10 @@ After the edit the tool checks just that: with the lambda written at each call, 
 - Statements at the top level of a module return and re-assign every variable they bind, even one that nothing else reads, because module variables are attributes of the module that other code can see (`getattr`, `vars`, star imports, code outside the workspace).
   They are supported when no function or other module uses such a variable, and no file uses `__main__`, unless the statements only copy constants and names into plain names, which cannot run other code.
 - Statements with a `return` of the function pass no variable back, because the function ends with them; the call is `return _extracted1(...)`.
-  A path that falls off the end returns `None`, from the new function as from the original.
-  In an async generator, which cannot return a value, the call is a statement of its own, and the last one.
+  They can be in a branch, a loop, a `try`, or a `with` when no path goes on after them: each one returns, raises, or never ends, as in `while True:` without a `break`.
+  Where a path can fall off their end, they have to be last in the function's body, or in a branch of an `if` or `match` that is; that path returns `None`, from the new function as from the original.
+  Inside a `try` or `with`, a variable that they assign and that other code could still see, in a `finally` or `except` clause or after a context manager that suppresses the exception, is refused (`writes-lost-on-exception`).
+  In an async generator, which cannot return a value, the call is a statement of its own, so there only the end of the function's body may follow.
   They may return a function or class that they define, as a decorator returns its wrapper; only its `__qualname__` changes (see [limitations](limitations.md#extract-non-capturing-lambda--iife)).
 - An import in the statements whose name is used afterwards (at module level, always) returns the name like a variable; the post-edit check is told that this name is no longer an import alias.
   `import a.b` binds `a`, and that is the name returned.

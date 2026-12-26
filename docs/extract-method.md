@@ -41,7 +41,7 @@ def area_and_perimeter(width, height):
     return area, perimeter
 ```
 
-Statements that hold a `return` are accepted when they are the end of the function's body, and the call is returned (see [Extract Non-capturing Lambda / IIFE](extract-iife.md#what-is-passed-and-returned)):
+Statements that hold a `return` are accepted when every path through them returns or raises, or when only the end of the function's body follows, and the call is returned (see [Extract Non-capturing Lambda / IIFE](extract-iife.md#what-is-passed-and-returned)):
 
 ```python
 # Before
