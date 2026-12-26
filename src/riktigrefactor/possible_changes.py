@@ -207,8 +207,8 @@ class PossibleChanges:
                 contents = True
                 attributes |= self._attributes_named_in(node)
                 anything |= self._may_read_anything(node)
-            elif not isinstance(node, (ast.Constant, ast.expr_context)):
-                contents = True
+            elif isinstance(node, ast.expr) and not isinstance(node, ast.Constant):
+                contents |= not _only_compares_identity(node)
         if contents and not attributes and not anything:
             contents = not all(self._has_no_parts(symbol) for symbol in names)
         if contents:
@@ -750,6 +750,19 @@ class PossibleChanges:
             or origin.name not in _READING_BUILTINS
             or origin.name in _BUILTINS_THAT_MAY_GIVE_WHAT_THEY_GET
         )
+
+
+def _only_compares_identity(node: ast.AST) -> bool:
+    """`a is None`, and `and`, `or` and `not` of these, which read nothing of the objects."""
+    if isinstance(node, ast.Compare):
+        return all(isinstance(operator, (ast.Is, ast.IsNot)) for operator in node.ops)
+    if isinstance(node, ast.BoolOp):
+        return all(map(_only_compares_identity, node.values))
+    return (
+        isinstance(node, ast.UnaryOp)
+        and isinstance(node.op, ast.Not)
+        and _only_compares_identity(node.operand)
+    )
 
 
 def _is_builtin(origin: Symbol, *names: str) -> bool:

@@ -208,6 +208,10 @@ def test_the_elements_of_a_list_that_was_just_made():
         ("'{0.total}'.format(order)", "other.total = 1", False),
         ("str(prices)", "other.name = 'x'", False),
         ("[1, 2]", "other()", True),
+        ("prices is None or other is not None", "other()", True),
+        ("prices is None or other", "other()", False),
+        ("order.total is None", "other()", False),
+        ("[price for price in prices]", "other()", False),
     ],
 )
 def test_what_an_expression_reads(expression, middle, expected):
