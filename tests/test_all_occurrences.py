@@ -3,12 +3,18 @@
 import json
 import re
 import shlex
+import sys
 
 import pytest
 
 from riktigrefactor import cli
 from riktigrefactor.batch import BatchRequestError, parse_actions, run_batch
 from riktigrefactor.workspace import Workspace
+
+needs_f_strings = pytest.mark.skipif(
+    sys.version_info < (3, 6), reason="new in Python 3.6"
+)
+
 
 SUM_WITH_A_CHANGE_IN_THE_MIDDLE = """\
 def report(a, b, log):
@@ -137,6 +143,7 @@ def test_the_commit_message_has_the_option(tmp_path, capsys):
     assert trailer in capsys.readouterr().out
 
 
+@needs_f_strings
 def test_a_refusal_names_every_occurrence_that_cannot_be_replaced(tmp_path, capsys):
     program = """\
 def f(size, log):
@@ -305,7 +312,10 @@ def f(a, log):
     "program",
     [
         "def f(a, b, c):\n    c(a + b)\n    a = 1\n    return lambda: a + b\n",
-        "def f(a, b, c):\n    c(a + b)\n    a = 1\n    c(a + b, f'{a + b}')\n",
+        pytest.param(
+            "def f(a, b, c):\n    c(a + b)\n    a = 1\n    c(a + b, f'{a + b}')\n",
+            marks=needs_f_strings,
+        ),
         "def f(a, b, c):\n    c(a)\n    a = b\n    c(a)\n",
     ],
     ids=["nested function", "f-string", "only a name"],
@@ -321,6 +331,7 @@ def test_a_function_is_not_advised_where_it_does_not_help(tmp_path, capsys, prog
     assert "extract-iife" not in capsys.readouterr().err
 
 
+@needs_f_strings
 def test_a_selection_in_the_text_of_an_f_string_is_refused(tmp_path):
     program = 'def f(x):\n    return f"abc{x}"\n'
     assert extract(tmp_path, program, "--range", "2:14-2:17", "--all") == 1
