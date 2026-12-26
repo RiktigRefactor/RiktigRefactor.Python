@@ -106,6 +106,8 @@ Everything else counts as a change: a call of a parameter or of another library,
 So does `groups[key]` where a file of the workspace mentions `defaultdict` or `__missing__`, since reading may add an element.
 
 An operator, an iteration, and the reading of an attribute count as harmless, unless the attribute is a property of the workspace that does something.
+So an iterator that the expression or a loop in the middle uses up is not seen: `list(lines)` for an open file gives nothing the second time.
+Neither is `size += 1` for a number that is an array of a library, which changes the array itself.
 
 ### When the value changes in the middle
 
