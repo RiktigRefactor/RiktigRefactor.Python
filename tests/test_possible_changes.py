@@ -4,6 +4,7 @@ occurrence.
 
 from __future__ import annotations
 
+import sys
 import textwrap
 
 import pytest
@@ -12,6 +13,10 @@ from riktigrefactor.extract_variable import extract_variable
 from riktigrefactor.protocol import ExtractVariableRequest, Success
 from riktigrefactor.selection_pattern import locate_by_pattern
 from riktigrefactor.workspace import Workspace
+
+pytestmark = pytest.mark.skipif(
+    sys.version_info < (3, 7), reason="the programs have a dataclass"
+)
 
 DEFINITIONS = """
 import logging
