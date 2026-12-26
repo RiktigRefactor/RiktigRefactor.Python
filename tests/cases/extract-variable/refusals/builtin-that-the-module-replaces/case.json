@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "has_both"
+  },
+  "refuse": "truth-test-count-changes",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §6.11 Boolean operations",
+    "Python §4.2.4 Builtins and restricted execution"
+  ]
+}

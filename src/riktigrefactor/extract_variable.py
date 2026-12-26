@@ -37,6 +37,7 @@ from riktigrefactor.new_local_name import (
 from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
     ALL_OCCURRENCES_OPTION,
+    ALLOW_REPEATED_TRUTH_TESTS_OPTION,
     ExtractIifeRequest,
     ExtractVariableRequest,
     Location,
@@ -55,9 +56,15 @@ from riktigrefactor.protocol import (
 from riktigrefactor.refactoring_descriptor import (
     OverRange,
     RefactoringDescriptor,
+    add_option_for_repeated_truth_tests,
     add_options_for_additional_occurrences,
     additional_occurrences_from_command_line,
     required_name,
+)
+from riktigrefactor.repeated_truth_tests import (
+    SUGGESTION_TO_ALLOW_REPEATED_TRUTH_TESTS,
+    operand_whose_test_may_be_seen,
+    truth_tested_again,
 )
 from riktigrefactor.selected_expression import SelectedExpression, selected_expression
 from riktigrefactor.selection_pattern import (
@@ -79,7 +86,10 @@ from riktigrefactor.source_statements import (
     newline_of,
 )
 from riktigrefactor.syntax_trees import is_same_code
-from riktigrefactor.truth_tests import truth_tests_would_change
+from riktigrefactor.truth_tests import (
+    is_compiled_to_jumps_when_tested,
+    may_be_tested_by_jumps,
+)
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_changes import VisibleChanges
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -159,7 +169,9 @@ def _extract(
     selection = selected_expression(request.file, request.start, request.end, workspace)
     file, parents, expression = selection.file, selection.parents, selection.expression
     _check_expression_can_stand_alone(file, expression)
-    _check_truth_is_tested_as_often(file, parents, expression, expression)
+    seen_operand = _operand_whose_second_test_may_be_seen(workspace, file, expression)
+    refused_operand = None if request.allow_repeated_truth_tests else seen_operand
+    _check_truth_is_tested_as_often(file, parents, expression, refused_operand)
     evaluated_before, statement = _evaluated_before_in_statement(
         file, parents, expression
     )
@@ -209,9 +221,18 @@ def _extract(
                 )
 
     additional = _additional_occurrences(
-        workspace, selection, statement, request.additional_occurrences
+        workspace,
+        selection,
+        statement,
+        request.additional_occurrences,
+        refused_operand,
     )
     warnings: tuple[RefactoringWarning, ...] = ()
+    if seen_operand is not None and any(
+        may_be_tested_by_jumps(place.expression, lambda node: parents.get(id(node)))
+        for place in (selection, *additional)
+    ):
+        warnings = (truth_tested_again(file, seen_operand),)
     if additional and not _one_value_can_serve_every_occurrence(
         stability, selection, additional
     ):
@@ -223,6 +244,7 @@ def _extract(
             refuses_changes_of_objects,
         )
         warnings = (
+            *warnings,
             RefactoringWarning(
                 FEWER_EVALUATIONS_WARNING,
                 "The expression is now evaluated once where it was evaluated at each occurrence, so the program "
@@ -407,9 +429,18 @@ class _EveryOccurrence:
         self, first: SelectedExpression, others: list[SelectedExpression]
     ) -> dict[int, Reason]:
         statement = statement_of(first.parents, first.expression)
+        refused_operand = None
+        if not self.request.allow_repeated_truth_tests:
+            refused_operand = _operand_whose_second_test_may_be_seen(
+                self.workspace, first.file, first.expression
+            )
         return reasons_against(
             lambda node: _check_additional_occurrence(
-                first, statement, self.function, self._selection_of(node)
+                first,
+                statement,
+                self.function,
+                self._selection_of(node),
+                refused_operand,
             ),
             [one.expression for one in others],
         )
@@ -529,18 +560,37 @@ def _is_lambda_without_defaults(node: ast.AST) -> bool:
     )
 
 
+def _operand_whose_second_test_may_be_seen(
+    workspace: Workspace, file: SourceFile, value: ast.expr
+) -> ast.expr | None:
+    if not is_compiled_to_jumps_when_tested(value):
+        return None
+    context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
+    return operand_whose_test_may_be_seen(context, file, value)
+
+
 def _check_truth_is_tested_as_often(
-    file: SourceFile, parents: dict[int, ast.AST], value: ast.expr, place: ast.expr
+    file: SourceFile,
+    parents: dict[int, ast.AST],
+    place: ast.expr,
+    operand: ast.expr | None,
 ) -> None:
-    """`if a and b:` tests `a` once; `v = a and b` tests it, and `if v:` tests the `a` it kept again."""
-    if truth_tests_would_change(value, place, lambda node: parents.get(id(node))):
-        raise _refuse(
-            ExtractVariableCodes.TRUTH_TEST_COUNT_CHANGES,
-            "The expression is a condition that Python tests by jumping, such as `a and b` or `a < b < c` in an "
-            "`if`; assigned to a variable, the operand that decides it would be tested for truth twice.",
-            file,
-            place,
-        )
+    """`if a and b:` tests `a` once; `v = a and b` tests it, and `if v:` tests the `a` it kept again.
+
+    `operand` is the one for which that could be seen, or None.
+    """
+    if operand is None or not may_be_tested_by_jumps(
+        place, lambda node: parents.get(id(node))
+    ):
+        return
+    raise RefusalError(
+        ExtractVariableCodes.TRUTH_TEST_COUNT_CHANGES,
+        "Python tests each operand of a condition once, by jumping; assigned to a variable, the operand that decides "
+        "it would be tested for truth twice. That could be seen for "
+        f"`{file.text_of(operand)}`, which is not proven to be a bool or another plain value.",
+        file.location_of_node(place),
+        SUGGESTION_TO_ALLOW_REPEATED_TRUTH_TESTS,
+    )
 
 
 def _evaluated_before_in_statement(
@@ -749,6 +799,7 @@ def _additional_occurrences(
     selection: SelectedExpression,
     statement: ast.stmt,
     locations: tuple[Location, ...],
+    refused_operand: ast.expr | None,
 ) -> list[SelectedExpression]:
     file = selection.file
     selection_function = function_of_statement(file, selection.parents, statement)
@@ -779,7 +830,7 @@ def _additional_occurrences(
                 node,
             )
         _check_additional_occurrence(
-            selection, statement, selection_function, occurrence
+            selection, statement, selection_function, occurrence, refused_operand
         )
         found.append(occurrence)
     return found[1:]
@@ -790,12 +841,11 @@ def _check_additional_occurrence(
     statement: ast.stmt,
     selection_function: ast.AST,
     occurrence: SelectedExpression,
+    refused_operand: ast.expr | None,
 ) -> None:
     file, node = selection.file, occurrence.expression
     block = block_containing(selection.parents, statement)
-    _check_truth_is_tested_as_often(
-        file, occurrence.parents, selection.expression, node
-    )
+    _check_truth_is_tested_as_often(file, occurrence.parents, node, refused_operand)
     if not (
         file.start_offset(statement) <= occurrence.start
         and occurrence.end <= file.end_offset(block[-1])
@@ -1409,6 +1459,7 @@ def _add_variable_options(command: argparse.ArgumentParser) -> None:
         action="store_true",
         help="replace --all or --also occurrences of any expression, which can change what the program does",
     )
+    add_option_for_repeated_truth_tests(command)
 
 
 def _variable_request_from_command_line(
@@ -1424,6 +1475,7 @@ def _variable_request_from_command_line(
         also,
         arguments.allow_fewer_evaluations,
         all_occurrences=arguments.all,
+        allow_repeated_truth_tests=arguments.allow_repeated_truth_tests,
     )
 
 
@@ -1444,6 +1496,9 @@ DESCRIPTOR = RefactoringDescriptor(
         ),
         allow_fewer_evaluations_from_options(options),
         all_occurrences=true_or_false_option(options, ALL_OCCURRENCES_OPTION),
+        allow_repeated_truth_tests=true_or_false_option(
+            options, ALLOW_REPEATED_TRUTH_TESTS_OPTION
+        ),
     ),
     add_command_line_options=_add_variable_options,
     request_from_command_line=_variable_request_from_command_line,
