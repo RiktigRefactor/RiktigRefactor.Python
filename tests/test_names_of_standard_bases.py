@@ -16,6 +16,7 @@ import json
 import os
 import pkgutil
 import re
+import sys
 import textwrap
 import threading
 import typing
@@ -79,11 +80,21 @@ def _names_of_modules_of_unittest():
         "pytestmark", "runTest", "setup", "setup_class", "setup_method", "teardown", "teardown_class", "teardown_method"
     }  # fmt: skip
     """What pytest and the loader look for."""
-    for module in pkgutil.iter_modules(unittest.__path__):
-        if module.name not in ("__main__", "mock"):
+    for _, module, _ in pkgutil.iter_modules(unittest.__path__):
+        if module not in ("__main__", "mock"):
             names |= _spelled_in(
-                _source_of(importlib.import_module(f"unittest.{module.name}"))
+                _source_of(importlib.import_module(f"unittest.{module}"))
             )
+    return names
+
+
+def _known(path):
+    """In Python 3.5 and 3.6, also what a class has there and in no later version, which Rename refuses there."""
+    names = set(NAMES_OF_STANDARD_BASES.get(path, "").split())
+    module, _, name = path.rpartition(".")
+    if sys.version_info < (3, 7) and module:
+        base = getattr(importlib.import_module(module), name)
+        names |= names_of_standard_base(base) or set()
     return names
 
 
@@ -115,10 +126,7 @@ def _derived():
 
 def test_the_table_has_every_name_of_the_running_python():
     derived = _derived()
-    missing = {
-        path: sorted(names - set(NAMES_OF_STANDARD_BASES.get(path, "").split()))
-        for path, names in derived.items()
-    }
+    missing = {path: sorted(names - _known(path)) for path, names in derived.items()}
     missing = {
         path: names
         for path, names in missing.items()
