@@ -823,6 +823,7 @@ class ExtractGeneratorRequest(_ExperimentalRequest, ExtractIifeRequest):
 
 
 ALLOW_REPEATED_TRUTH_TESTS_OPTION = "allowRepeatedTruthTests"
+ALLOW_ATTRIBUTE_READS_OPTION = "allowAttributeReads"
 
 
 @dataclass(frozen=True)
@@ -940,9 +941,12 @@ class ExtractVariableRequest(_RequestWithOccurrences):
     experimental: bool = False
     all_occurrences: bool = False
     allow_repeated_truth_tests: bool = False
+    allow_attribute_reads: bool = False
 
     def _request_json(self, workspace: str) -> dict[str, Any]:
         options = {"newName": self.new_name, **self._occurrence_options()}
+        if self.allow_attribute_reads:
+            options[ALLOW_ATTRIBUTE_READS_OPTION] = True
         if self.allow_fewer_evaluations:
             options[ALLOW_FEWER_EVALUATIONS_OPTION] = True
         if self.allow_repeated_truth_tests:

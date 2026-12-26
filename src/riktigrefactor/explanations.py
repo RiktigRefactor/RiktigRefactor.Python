@@ -581,6 +581,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         (
             "Give each occurrence a call of one function, which is evaluated with the values of that moment: `extract-iife --all --new-name NAME`.",
             "Replace one occurrence only.",
+            "For attribute reads such as `item.name`, after asking the user: `allowAttributeReads` takes their word that the value stays the same.",
             "After asking the user, `allowFewerEvaluations` changes how often it is evaluated.",
         ),
     ),
@@ -1073,6 +1074,12 @@ EXPLANATIONS: dict[str, Explanation] = {
     "earlier-release": Explanation(
         "Remove Unused Returned Value with `allowEarlierRelease`: the value is freed when the function returns, not when the caller ends, so the program can behave differently if that does something.",
         ("Check that the value is not an object that cleans up when it is freed.",),
+    ),
+    "attribute-reads-assumed": Explanation(
+        "Extract Variable with `allowAttributeReads`: reading the attribute is assumed to give the same value at each occurrence and to have no side effects; where that is wrong, the program can behave differently.",
+        (
+            "Check that the attribute is no property or other descriptor that runs code, and that nothing between the occurrences assigns it, such as a method that is called there.",
+        ),
     ),
     "truth-tested-again": Explanation(
         "Extract Method and Extract Variable with `allowRepeatedTruthTests`: an operand of the condition is now tested for truth twice where it decides the condition, so the program can behave differently where testing it runs code or its answer changes.",

@@ -47,6 +47,10 @@
   - Move Statement into Branches refuses a branch on its header's line that would get no copy (`if a: return None`), although the branch does not change.
 - Extract Variable refuses a new name that the function already uses (`name-already-used`), so it cannot give each branch the same `cost = ...; res["cost"] = cost` that Consolidate Duplicate Conditional Fragments needs; the `lift-pass-cost` kata starts after that step.
   Allowing it where reusing the name provably cannot change what any read of it sees (such as an `UnboundLocalError` or an earlier value) would close the chain.
+- Worth doing soon: Extract Variable refuses `names.append(item.name)` and `log.info(item.name)` as the first occurrence, also with `--allow-attribute-reads` (`evaluation-order-changes`), because `names.append` is evaluated before the selection.
+  Common in real code; the user already vouches that the read has no side effects, so the order cannot be seen, unless looking up `names.append` changes the value or raises.
+- Extract Variable with `--all` on attribute reads such as `item.name` needs `--allow-attribute-reads` even where the tool could prove that nothing in between changes them: accept that without an option.
+  `update_quality` of the Gilded Rose is the example: `Item` is a plain class of the workspace, and the method assigns only other attributes.
 - `--all` of Extract Variable and Extract Non-capturing Lambda / IIFE refuses occurrences that could be replaced: in a plain f-string field without `=`, in a comprehension or lambda that runs at once, and in both branches of an `if` when the expression is a literal or a name.
 - An import by a name that means nothing from the root, such as `from shop import Order` for `backend/shop.py`, is refused wherever a refactoring would have to change it.
   Where only one file can have the name, and it is not the name of an installed module, the import could be followed and changed.

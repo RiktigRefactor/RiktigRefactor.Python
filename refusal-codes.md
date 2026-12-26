@@ -232,3 +232,4 @@ A result can have these warnings (the refactoring succeeds).
 | `name-differs-at-call` | Introduce Parameter: a global, an import, or a builtin that the selection reads means something else at a call, or nothing: the file does not import it, a local variable hides it, or it is not certain to have the same value there. |
 | `argument-not-repeatable` | Introduce Parameter: the selection reads a parameter, so the call's argument for it would be evaluated twice, and it is not a literal or a variable that keeps its value. |
 | `default-value-not-immutable` | Introduce Parameter with `useDefaultValue`: the selection is not an immutable literal, and Python evaluates a default value only once, when it defines the function. |
+| `attribute-reads-assumed` | Extract Variable with `allowAttributeReads`: reading the attribute is assumed to give the same value at each occurrence and to have no side effects; where that is wrong, the program can behave differently. |
