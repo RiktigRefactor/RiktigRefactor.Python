@@ -14,7 +14,9 @@ _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _NODES_THAT_RUN_NO_OTHER_CODE = (
     ast.Name, ast.Constant, ast.BoolOp, ast.UnaryOp, ast.Compare, ast.If, ast.Pass, ast.Assign, ast.Break, ast.Continue,
 )  # fmt: skip
-"""But a comparison other than `is`, and the truth of a variable, can run code; `_may_run_other_code` looks for these."""
+"""But a comparison other than `is`, a sign or `~` before a variable, and the truth of a variable can run code;
+`_may_run_other_code` looks for these.
+"""
 
 
 def attribute_change(
@@ -22,9 +24,10 @@ def attribute_change(
     file: SourceFile,
     selection: ast.expr,
     spans: Sequence[tuple[int, int]],
+    holder: str,
     attribute: str,
 ) -> Place | None:
-    """Where an attribute with this name, of any object, is assigned or deleted by the code of the spans, or by code that
+    """Where an attribute with the name of the flag `holder.attribute`, of any object, is assigned or deleted by the code of the spans, or by code that
     it may run. Assignments by the attribute's spelling (`setattr`, `__dict__`) are not found.
     """
     assignments = list(_assignments(context, attribute))
@@ -32,7 +35,7 @@ def attribute_change(
         start, end = assigning_file.start_offset(node), assigning_file.end_offset(node)
         if assigning_file is file and any(a <= start < b for a, b in spans):
             return assigning_file, start, end
-    if not _may_run_other_code(file, spans, attribute):
+    if not _may_run_other_code(file, spans, holder, attribute):
         return None
     an_init_may_run = _is_in_init(context, file, selection) or _calls_init(context)
     for assigning_file, node in _global_declarations(context, attribute):
@@ -77,18 +80,29 @@ def _global_declarations(
 
 
 def _may_run_other_code(
-    file: SourceFile, spans: Sequence[tuple[int, int]], flag: str
+    file: SourceFile, spans: Sequence[tuple[int, int]], holder: str, flag: str
 ) -> bool:
-    """Reading the flag itself is assumed to run no code."""
+    """Reading the flag itself is assumed to run no code; the same attribute of another object can be a property."""
     for node in ast.walk(file.tree):
         if not hasattr(node, "lineno"):
             continue
         start = file.start_offset(node)
         if not any(a <= start < b for a, b in spans):
             continue
-        if isinstance(node, ast.Attribute) and node.attr == flag:
+        if (
+            isinstance(node, ast.Attribute)
+            and node.attr == flag
+            and isinstance(node.value, ast.Name)
+            and node.value.id == holder
+        ):
             continue
         if not isinstance(node, _NODES_THAT_RUN_NO_OTHER_CODE):
+            return True
+        if (
+            isinstance(node, ast.UnaryOp)
+            and not isinstance(node.op, ast.Not)
+            and not isinstance(node.operand, ast.Constant)
+        ):
             return True
         if isinstance(node, ast.Compare) and not all(
             isinstance(operator, (ast.Is, ast.IsNot)) for operator in node.ops

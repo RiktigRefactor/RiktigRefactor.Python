@@ -239,7 +239,12 @@ class _KnownValues:
         if attribute is None:
             return None
         return attribute_change(
-            self.context, self.file, self.selection.expression, spans, attribute
+            self.context,
+            self.file,
+            self.selection.expression,
+            spans,
+            symbol.name,
+            attribute,
         )
 
 
