@@ -34,7 +34,7 @@ from riktigrefactor.new_local_name import (
     check_name_is_unused_in_function,
     check_new_local_name,
 )
-from riktigrefactor.possible_changes import PossibleChanges
+from riktigrefactor.possible_changes import changes_between
 from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
     ALL_OCCURRENCES_OPTION,
@@ -1031,18 +1031,16 @@ def _changes_of_objects(
             targets = getattr(statement, "targets", None) or [statement.target]
             if not any(last.expression is one for t in targets for one in ast.walk(t)):
                 runs_after.update(id(one) for t in targets for one in ast.walk(t))
-    nodes = [
-        node
-        for node in ast.walk(stability.function_scope.node)
-        if hasattr(node, "lineno")
-        and node is not stability.function_scope.node
-        and id(node) not in runs_after
-        and file.start_offset(node) < end
-    ]
-    return PossibleChanges(stability.context, file).of_what_is_read_by(
+    block = block_containing(parents, stability.statement)
+    first = next(i for i, one in enumerate(block) if one is stability.statement)
+    return changes_between(
+        stability.context,
+        file,
         selection.expression,
-        nodes,
         [one.expression for one in (selection, *additional)],
+        [one for one in block[first:] if file.start_offset(one) < end],
+        end,
+        runs_after,
     )
 
 

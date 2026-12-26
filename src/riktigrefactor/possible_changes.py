@@ -1,26 +1,20 @@
 """Finds the code that may change something that an expression reads, for a place where the expression's value is kept.
 
-Code counts as a change unless it is known to change nothing that the expression reads. A call is followed into a function
-of the workspace; of other functions only those listed here are known. An object counts as possibly the one that the
-expression reads, unless it was made in the function and has not been given away.
-
-What Python does without a call that is written counts as harmless: an operator, an iteration, or the reading of an
-attribute, unless the workspace defines a property for it that does something.
+Everything counts as a change but the little that is listed here. A list of the ways to change an object is never
+complete, and neither is one of the functions that change nothing: a property, a handler of `logging`, or an `__str__` of
+the program can run in many of them.
 """
 
 from __future__ import annotations
 
 import ast
-import builtins
-from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass
-from typing import Tuple
+from collections.abc import Collection, Iterable, Iterator, Sequence
 
 from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.independent_expressions import IndependentExpressions
 from riktigrefactor.literals import is_immutable_literal
-from riktigrefactor.plain_values import holds_only_plain_values
+from riktigrefactor.plain_values import holds_only_plain_values, is_plain_value
 from riktigrefactor.semantics import (
     BINDING_ROLES,
     OccurrenceRole,
@@ -30,277 +24,403 @@ from riktigrefactor.semantics import (
 )
 from riktigrefactor.workspace import SourceFile
 
-Effect = Tuple[str, str]
-"""What code may change: `_ATTRIBUTE` with the attribute's name, `_GLOBAL` with the variable's name, or `_CONTENTS` or
-`_ANYTHING` with an empty string."""
-
-_ATTRIBUTE = "attribute"
-_GLOBAL = "global"
-_CONTENTS = "contents"
-_ANYTHING = "anything"
-_NOTHING: frozenset[Effect] = frozenset()
-_EVERYTHING: frozenset[Effect] = frozenset({(_ANYTHING, "")})
-_CHANGED_CONTENTS: frozenset[Effect] = frozenset({(_CONTENTS, "")})
-_MOST_CALLS_DEEP = 8
-
-_CHANGING_METHODS = {
-    name
-    for changeable, fixed in ((list, tuple), (dict, ()), (set, frozenset), (bytearray, bytes))
-    for name in set(dir(changeable)) - set(dir(fixed))
-    if not name.startswith("_")
-} - {"copy", "get", "items", "keys", "values", "fromkeys"} | {"appendleft", "extendleft", "popleft", "rotate"}  # fmt: skip
-_READING_METHODS = {
-    name
-    for type_ in (str, bytes, int, float, complex, tuple, frozenset, range)
-    for name in dir(type_)
-    if not name.startswith("_")
-} | {
-    "copy", "findall", "finditer", "fullmatch", "get", "group", "groupdict", "groups", "isoformat", "items", "keys",
-    "match", "search", "strftime", "sub", "subn", "total_seconds", "values",
+_FUNCTIONS_THAT_GIVE_A_PLAIN_VALUE = (
+    "abs", "bool", "chr", "float", "int", "len", "max", "min", "ord", "repr", "round", "str",
+)  # fmt: skip
+"""Of a plain value; and `len` also of a new list."""
+_FUNCTIONS_THAT_CHANGE_SOMETHING = {
+    "add", "append", "appendleft", "clear", "delattr", "difference_update", "discard", "extend", "extendleft",
+    "heapify", "heappop", "heappush", "heappushpop", "heapreplace", "insert", "insort", "insort_left", "insort_right",
+    "intersection_update", "next", "pop", "popitem", "popleft", "remove", "reverse", "rotate", "send", "setattr",
+    "setdefault", "shuffle", "sort", "symmetric_difference_update", "update",
 }  # fmt: skip
-"""Of the builtin types, compiled patterns, matches, and dates."""
-_METHODS_THAT_KEEP_ONLY_THE_ELEMENTS = {"extend", "extendleft", "join", "update"}
-_READING_BUILTINS = {
-    "abs", "all", "any", "ascii", "bin", "bool", "bytearray", "bytes", "callable", "chr", "classmethod", "complex",
-    "dict", "divmod", "enumerate", "filter", "float", "format", "frozenset", "getattr", "hasattr", "hash", "hex", "id",
-    "int", "isinstance", "issubclass", "iter", "len", "list", "map", "max", "min", "object", "oct", "ord", "pow",
-    "print", "property", "range", "repr", "reversed", "round", "set", "slice", "sorted", "staticmethod", "str", "sum",
-    "super", "tuple", "type", "zip",
-} | {
-    name
-    for name, value in vars(builtins).items()
-    if isinstance(value, type) and issubclass(value, BaseException)
+_LOGGING_FUNCTIONS = {"critical", "debug", "error", "info", "warning"}
+_NAMES_THAT_REPLACE_THE_OUTPUT = {
+    "__stdout__", "capsys", "capfd", "displayhook", "redirect_stdout", "stdout",
 }  # fmt: skip
-_NEW_CONTAINERS = ("bytearray", "dict", "list", "set")
-_NEW_CONTAINERS_OF_COLLECTIONS = {
-    "collections.Counter", "collections.OrderedDict", "collections.defaultdict", "collections.deque",
+_NAMES_THAT_ADD_CODE_TO_LOGGING = {
+    "Filter", "Formatter", "Handler", "addFilter", "addHandler", "assertLogs", "caplog", "disable", "makeRecord",
+    "setLogRecordFactory", "setLoggerClass",
 }  # fmt: skip
-_BUILTINS_THAT_MAY_GIVE_WHAT_THEY_GET = {"getattr", "iter", "max", "min"}
-_READING_MODULES = {
-    "base64", "calendar", "cmath", "collections", "copy", "dataclasses", "datetime", "decimal", "enum", "fnmatch",
-    "fractions", "hashlib", "html", "itertools", "keyword", "logging", "math", "numbers", "operator", "re", "shlex",
-    "statistics", "string", "struct", "textwrap", "time", "typing", "unicodedata", "urllib.parse", "uuid",
-}  # fmt: skip
-_MODULES_THAT_READ_EVERY_ATTRIBUTE = {"copy", "dataclasses"}
-_READING_MEMBERS = {
-    "bisect.bisect", "bisect.bisect_left", "bisect.bisect_right", "contextlib.suppress", "functools.partial",
-    "heapq.nlargest", "heapq.nsmallest", "json.dumps", "json.loads", "os.path.basename", "os.path.dirname",
-    "os.path.exists", "os.path.isdir", "os.path.isfile", "os.path.join", "os.path.split", "os.path.splitext",
-    "warnings.warn",
-}  # fmt: skip
-_FUNCTIONS_THAT_CHANGE_THEIR_FIRST_ARGUMENT = {
-    "bisect.insort", "bisect.insort_left", "bisect.insort_right", "heapq.heapify", "heapq.heappop", "heapq.heappush",
-    "heapq.heappushpop", "heapq.heapreplace", "operator.delitem", "operator.iadd", "operator.iand", "operator.iconcat",
-    "operator.imul", "operator.ior", "operator.isub", "operator.ixor", "operator.setitem", "random.shuffle",
-}  # fmt: skip
-_MEMBERS_THAT_CALL_OTHER_CODE = {
-    "operator.attrgetter", "operator.call", "operator.itemgetter", "operator.methodcaller",
-}  # fmt: skip
-_LOGGING_METHODS = {
-    "critical", "debug", "error", "exception", "info", "isEnabledFor", "log", "warning",
-}  # fmt: skip
-_NAMES_OF_ARGUMENTS_THAT_ARE_CALLED = {"default_factory", "func", "function", "key"}
-_FUNCTIONS_THAT_CALL_THEIR_FIRST_ARGUMENT = {
-    "accumulate", "defaultdict", "dropwhile", "filter", "filterfalse", "map", "partial", "reduce", "starmap",
-    "takewhile",
-}  # fmt: skip
+_WAYS_TO_READ_AN_ATTRIBUTE_WITH_CODE = {"__getattr__", "__getattribute__"}
+_WAYS_TO_READ_AN_ELEMENT_WITH_CODE = {"__getitem__", "__missing__", "defaultdict"}
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
-_NEW_OBJECTS = (
-    ast.List, ast.Set, ast.Dict, ast.ListComp, ast.SetComp, ast.DictComp, ast.JoinedStr,
-)  # fmt: skip
-_RUNS_OTHER_CODE = (
-    ast.Await, ast.Yield, ast.YieldFrom, ast.AsyncFor, ast.AsyncWith, ast.Import, ast.ImportFrom,
-)  # fmt: skip
-_TYPES_WITHOUT_PARTS = {"bool", "bytes", "complex", "float", "int", "str"}
-_NAMESPACES = {"__class__", "__dict__"}
-_ONLY_READS_ITS_OPERANDS = (
-    ast.AugAssign, ast.BinOp, ast.Compare, ast.FormattedValue, ast.Return, ast.Expr, ast.If, ast.While, ast.Assert,
-)  # fmt: skip
+_IDENTITY = (ast.Is, ast.IsNot)
 
 
-@dataclass(frozen=True)
-class _Reads:
-    """What the value of an expression depends on, besides which objects its local variables hold."""
+def changes_between(
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    expression: ast.expr,
+    occurrences: Sequence[ast.expr],
+    statements: Sequence[ast.stmt],
+    end: int,
+    runs_after: Collection[int],
+) -> Iterator[ast.AST]:
+    """The code in the statements, from the one of the first occurrence on, that may change an object that the expression
+    reads. `end` is where the last occurrence ends, and `runs_after` has the `id` of each node before that which still runs
+    later.
+    """
+    check = _Middle(context, file, occurrences, end, runs_after)
+    reads = check.what_is_read_by(expression)
+    if reads is not None:
+        for occurrence in occurrences:
+            yield from (
+                node for node in ast.walk(occurrence) if _changes_something(node)
+            )
+        for statement in statements:
+            yield from check.changes_in(statement, may_only_calculate=reads)
 
-    attributes: frozenset[str]
-    names: frozenset[Symbol]
-    globals: frozenset[str]
-    """The global variables that are not certain to keep their value."""
-    contents: bool
-    """What is in an object, such as its elements, or whatever an operator or a builtin reads of it."""
-    anything: bool
 
-    def may_see(self, effect: Effect) -> bool:
-        kind, name = effect
-        if self.anything:
-            return True
-        if kind == _GLOBAL:
-            return name in self.globals
-        if kind == _ATTRIBUTE:
-            return name in self.attributes
-        if kind == _CONTENTS:
-            return self.contents
-        return self.contents or bool(self.attributes) or bool(self.globals)
+def _changes_something(node: ast.AST) -> bool:
+    """`prices.pop()` in the expression itself, by the name of the function."""
+    if not isinstance(node, ast.Call):
+        return False
+    name = getattr(node.func, "attr", getattr(node.func, "id", None))
+    return name in _FUNCTIONS_THAT_CHANGE_SOMETHING
 
 
-class PossibleChanges:
-    def __init__(self, context: AnalyzedWorkspace, file: SourceFile) -> None:
+class _Middle:
+    def __init__(
+        self,
+        context: AnalyzedWorkspace,
+        file: SourceFile,
+        occurrences: Sequence[ast.expr],
+        end: int,
+        runs_after: Collection[int],
+    ) -> None:
         self.context = context
         self.file = file
-        self._methods: dict[str, list[tuple[SourceFile, ast.AST]]] = {}
-        """By name, what the class bodies of the workspace define with `def`."""
-        self._reading_an_element_may_add_it = False
+        self.occurrences = {id(occurrence) for occurrence in occurrences}
+        self.end = end
+        self.runs_after = runs_after
+        self.may_only_calculate = False
+        self.globals = IndependentExpressions(context)
+        self.words: set[str] = set()
+        """Every name, attribute and string of the workspace."""
+        self.names_in_classes: set[str] = set()
+        """What the class bodies of the workspace define, apart from plain values."""
+        self.has_special_methods = False
         for other in context.workspace.files.values():
-            self._reading_an_element_may_add_it |= any(
-                name in other.text for name in ("defaultdict", "__missing__")
-            )
             for node in ast.walk(other.tree):
-                if isinstance(node, _FUNCTIONS) and self._is_in_a_class(other, node):
-                    self._methods.setdefault(node.name, []).append((other, node))
-        self._globals = IndependentExpressions(context)
-        self._effects_by_function: dict[int, frozenset[Effect]] = {}
-        self._being_followed: list[int] = []
-        self._is_new_by_variable: dict[Symbol, bool] = {}
-        self._read_variables: frozenset[Symbol] = frozenset()
+                self._note(node)
 
-    def of_what_is_read_by(
-        self,
-        expression: ast.expr,
-        nodes: Iterable[ast.AST],
-        occurrences: Sequence[ast.expr],
-    ) -> Iterator[ast.AST]:
-        """Those of the nodes that may change something that the expression reads.
-
-        A call in an occurrence counts only when it is known to change its object or its argument.
-        """
-        reads = self._reads(expression)
-        self._read_variables = reads.names
-        in_occurrences = {
-            id(node) for occurrence in occurrences for node in ast.walk(occurrence)
-        }
-        for node in nodes:
-            if id(node) in in_occurrences and not self._is_known_to_change(node):
-                continue
-            if any(reads.may_see(effect) for effect in self._effects(self.file, node)):
-                yield node
+    def _note(self, node: ast.AST) -> None:
+        for name in ("id", "attr", "name", "arg"):
+            word = getattr(node, name, None)
+            if isinstance(word, str):
+                self.words.update(word.split("."))
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            self.words.update(node.value.split(".")[-1:])
+        if not isinstance(node, ast.ClassDef):
+            return
+        for statement in ast.walk(node):
+            if isinstance(statement, _FUNCTIONS):
+                self.names_in_classes.add(statement.name)
+                self.has_special_methods |= is_dunder_name(statement.name) and (
+                    statement.name != "__init__"
+                )
+            elif isinstance(statement, ast.Assign) and not is_immutable_literal(
+                statement.value
+            ):
+                self.names_in_classes.update(
+                    target.id
+                    for target in statement.targets
+                    if isinstance(target, ast.Name)
+                )
 
     # ---- what the expression reads ---------------------------------------------------------------------------
 
-    def _reads(self, expression: ast.expr) -> _Reads:
-        attributes: set[str] = set()
-        names: set[Symbol] = set()
-        contents = anything = False
-        called = {
-            id(node.func) for node in ast.walk(expression) if isinstance(node, ast.Call)
-        }
+    def what_is_read_by(self, expression: ast.expr) -> bool | None:
+        """None when nothing can change it; else whether it runs code, which may read anything."""
+        if self._is_plain(expression):
+            return None
+        if isinstance(expression, ast.Name) and self._is_local(expression):
+            return None  # which object the variable holds; its assignments are found elsewhere
         for node in ast.walk(expression):
-            if isinstance(node, ast.Name):
-                if id(node) not in called and not self._is_a_module(self.file, node):
-                    for occurrence in self._occurrences(self.file, node):
-                        names.update((occurrence.symbol, *occurrence.alternatives))
-            elif isinstance(node, ast.Attribute):
-                if id(node) in called:
-                    continue
-                attributes.add(node.attr)
-                anything |= node.attr in self._methods
-            elif isinstance(node, ast.Call):
-                contents = True
-                attributes |= self._attributes_named_in(node)
-                anything |= self._may_read_anything(node)
-            elif isinstance(node, ast.expr) and not isinstance(node, ast.Constant):
-                contents |= not _only_compares_identity(node)
-        if contents and not attributes and not anything:
-            contents = not all(self._has_no_parts(symbol) for symbol in names)
-        if contents:
-            attributes |= self._attributes_that_special_methods_read()
-        changeable = {
-            symbol.name
-            for symbol in names
-            if not symbol.scope and not self._keeps_its_value(symbol)
-        }
-        return _Reads(
-            frozenset(attributes),
-            frozenset(names),
-            frozenset(changeable),
-            contents,
-            anything,
+            is_read_plainly = (
+                isinstance(node, (ast.Name, ast.Constant, ast.expr_context))
+                or (isinstance(node, ast.Attribute) and self._reads_no_code(node))
+                or (isinstance(node, ast.Subscript) and self._reads_no_code(node))
+                or (
+                    isinstance(node, (ast.operator, ast.unaryop, ast.boolop, ast.cmpop))
+                )
+                or (
+                    isinstance(
+                        node,
+                        (ast.BinOp, ast.UnaryOp, ast.BoolOp, ast.Compare, ast.IfExp),
+                    )
+                    and not self.has_special_methods
+                )
+                or isinstance(node, (ast.Tuple, ast.List, ast.Slice))
+            )
+            if not is_read_plainly:
+                return True
+        return False
+
+    def _reads_no_code(self, node: ast.expr) -> bool:
+        """Reading the attribute or the element runs no code of the workspace."""
+        if isinstance(node, ast.Attribute):
+            return node.attr not in self.names_in_classes and self.words.isdisjoint(
+                _WAYS_TO_READ_AN_ATTRIBUTE_WITH_CODE
+            )
+        return self.words.isdisjoint(_WAYS_TO_READ_AN_ELEMENT_WITH_CODE)
+
+    # ---- statements ------------------------------------------------------------------------------------------
+
+    def changes_in(
+        self, statement: ast.stmt, *, may_only_calculate: bool
+    ) -> Iterator[ast.AST]:
+        self.may_only_calculate = may_only_calculate
+        yield from self._changes_in_statement(statement)
+
+    def _changes_in_statement(self, statement: ast.AST) -> Iterator[ast.AST]:
+        """Every statement inside is looked at by itself, so that each change has its own place."""
+        if self.file.start_offset(statement) >= self.end:
+            return
+        parts: Iterable[ast.expr | None]
+        if isinstance(statement, (ast.Expr, ast.Return)):
+            parts = [statement.value]
+        elif isinstance(statement, ast.Assign):
+            parts = [statement.value]
+            for target in statement.targets:
+                yield from self._changes_by_assigning(target)
+        elif isinstance(statement, ast.AnnAssign):
+            parts = [statement.value]
+            yield from self._changes_by_assigning(statement.target)
+        elif isinstance(statement, ast.AugAssign):
+            parts = [statement.value]
+            if id(statement) not in self.runs_after and not (
+                self._is_plain(statement.target) and self._is_plain(statement.value)
+            ):
+                yield statement
+        elif isinstance(statement, (ast.If, ast.While)):
+            parts = [statement.test]
+            if not self._runs_after_or_ends(statement.test):
+                if not self._has_plain_truth(statement.test):
+                    yield statement.test
+                    parts = []
+        elif isinstance(statement, ast.For):
+            parts = []
+            yield from self._changes_by_assigning(statement.target)
+            if self._runs_after_or_ends(statement.iter):
+                parts = [statement.iter]
+            elif not self._is_known_to_be_iterated(statement.iter):
+                yield statement.iter
+        elif isinstance(statement, ast.Raise):
+            parts = [statement.exc, statement.cause]
+        elif isinstance(statement, (ast.Try, ast.Pass, ast.Break, ast.Continue)):
+            parts = []
+        else:
+            yield statement
+            return
+        for part in parts:
+            if part is not None:
+                yield from self._changes_in_expression(part)
+        for block in ("body", "handlers", "orelse", "finalbody"):
+            for inner in getattr(statement, block, []):
+                if isinstance(inner, ast.ExceptHandler):
+                    if inner.type is not None:
+                        yield from self._changes_in_expression(inner.type)
+                    for one in inner.body:
+                        yield from self._changes_in_statement(one)
+                else:
+                    yield from self._changes_in_statement(inner)
+
+    def _runs_after_or_ends(self, node: ast.expr) -> bool:
+        """The condition or the iterable holds the last occurrence, so what the statement does with it comes after."""
+        return any(id(inner) in self.occurrences for inner in ast.walk(node)) and (
+            self.file.end_offset(node) >= self.end
         )
 
-    def _may_read_anything(self, call: ast.Call) -> bool:
-        """Whether the function of a call in the expression may read more than its object and its arguments."""
-        function = call.func
-        if isinstance(function, ast.Attribute) and not self._is_a_module(
-            self.file, function.value
+    def _changes_by_assigning(self, target: ast.expr) -> Iterator[ast.AST]:
+        if id(target) in self.runs_after:
+            return
+        if isinstance(target, (ast.Tuple, ast.List)):
+            for item in target.elts:
+                yield from self._changes_by_assigning(item)
+        elif isinstance(target, ast.Subscript):
+            is_harmless = (
+                not self.may_only_calculate
+                and self._is_new(target.value)
+                and self._is_plain(target.slice)
+            )
+            if not is_harmless:
+                yield target
+        elif not (isinstance(target, ast.Name) and self._is_local(target)):
+            yield target
+
+    # ---- expressions -----------------------------------------------------------------------------------------
+
+    def _changes_in_expression(self, node: ast.expr) -> Iterator[ast.AST]:
+        """The innermost places that may run code of the program, or change something."""
+        if (
+            id(node) in self.occurrences
+            or self.file.start_offset(node) >= self.end
+            or self._is_plain(node)
         ):
-            known = _READING_METHODS | _CHANGING_METHODS
+            return
+        if id(node) in self.runs_after:
+            is_harmless = True
+        elif isinstance(node, ast.Lambda):
+            return
+        elif isinstance(node, (ast.Attribute, ast.Subscript)):
+            is_harmless = self._reads_no_code(node) and (
+                isinstance(node, ast.Attribute)
+                or isinstance(node.slice, ast.Slice)
+                or self._is_plain(node.slice)
+            )
+        elif isinstance(node, ast.Call):
+            if self._is_a_harmless_call(node):
+                return
+            is_harmless = False
+        elif isinstance(node, (ast.BoolOp, ast.UnaryOp, ast.IfExp, ast.Compare)):
+            is_harmless = self._has_plain_truth(node) or (
+                isinstance(node, ast.IfExp) and self._has_plain_truth(node.test)
+            )
+        elif isinstance(node, ast.Dict):
+            is_harmless = all(
+                key is not None and self._is_plain(key) for key in node.keys
+            )
+        else:
+            is_harmless = isinstance(
+                node, (ast.Name, ast.Tuple, ast.List, ast.Slice)
+            )  # an f-string, a set, an operator and a comprehension may run special methods
+        if not is_harmless:
+            yield node
+            return
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.keyword):
+                child = child.value
+            if isinstance(child, ast.expr):
+                yield from self._changes_in_expression(child)
+
+    def _is_a_harmless_call(self, call: ast.Call) -> bool:
+        arguments = [*call.args, *(keyword.value for keyword in call.keywords)]
+        are_plain = all(
+            self._is_plain(argument) or id(argument) in self.runs_after
+            for argument in arguments
+        )
+        function = call.func
+        if isinstance(function, ast.Attribute) and self._is_new(function.value):
             return (
-                function.attr not in known
-                or function.attr in self._methods
-                or (
-                    function.attr in ("format", "format_map")
-                    and "." in getattr(function.value, "value", ".")  # `{0.total}`
-                )
+                not self.may_only_calculate
+                and function.attr == "append"
+                and len(arguments) == 1
+                and not any(True for _ in self._changes_in_expression(arguments[0]))
             )
         origin = origin_of_expression(self.context, self.file, function)
-        if origin is None or origin.module in _MODULES_THAT_READ_EVERY_ATTRIBUTE:
-            return True
-        if _changes_its_first_argument(origin):
+        if origin is None:
             return False
-        names_no_attribute = _is_builtin(
-            origin, "getattr", "hasattr"
-        ) and not self._attributes_named_in(call)
+        if origin.kind is SymbolKind.BUILTIN:
+            if not self._is_for_good(function):
+                return False
+            if origin.name == "print":
+                return (
+                    are_plain
+                    and not self.may_only_calculate
+                    and all(one.arg in ("sep", "end") for one in call.keywords)
+                    and self.words.isdisjoint(_NAMES_THAT_REPLACE_THE_OUTPUT)
+                )
+            value = getattr(__import__("builtins"), origin.name, None)
+            is_an_exception = isinstance(value, type) and issubclass(value, Exception)
+            return are_plain and is_an_exception
         return (
-            names_no_attribute
-            or not _is_a_reading_function(origin)
-            or self._effects_of_functions_passed(self.file, call) != _NOTHING
-            or any(self._names_a_function(argument) for argument in call.args)
-            or any(self._names_a_function(one.value) for one in call.keywords)
+            are_plain
+            and not self.may_only_calculate
+            and origin.kind is SymbolKind.EXTERNAL
+            and origin.module == "logging"
+            and origin.name in _LOGGING_FUNCTIONS
+            and not call.keywords
+            and self.words.isdisjoint(_NAMES_THAT_ADD_CODE_TO_LOGGING)
         )
 
-    def _attributes_named_in(self, call: ast.Call) -> set[str]:
-        """`total` in `getattr(order, "total")`."""
-        if getattr(call.func, "id", None) not in ("getattr", "hasattr"):
-            return set()
-        return {
-            argument.value
-            for argument in call.args[1:2]
-            if isinstance(argument, ast.Constant) and isinstance(argument.value, str)
-        }
+    def _has_plain_truth(self, node: ast.expr) -> bool:
+        """Testing it runs no code of a class: it is a plain value, or `a is None`, or `and`, `or` and `not` of these."""
+        if isinstance(node, ast.BoolOp):
+            return all(map(self._has_plain_truth, node.values))
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            return self._has_plain_truth(node.operand)
+        if isinstance(node, ast.Compare):
+            if all(isinstance(operator, _IDENTITY) for operator in node.ops):
+                return True
+        return self._is_plain(node)
 
-    def _names_a_function(self, argument: ast.expr) -> bool:
-        origin = origin_of_expression(self.context, self.file, argument)
-        return origin is not None and any(
-            isinstance(definition.node, (*_FUNCTIONS, ast.ClassDef))
-            for definition in self.context.bindings.binding_occurrences_of(origin)
-        )
+    def _is_known_to_be_iterated(self, node: ast.expr) -> bool:
+        if (
+            isinstance(node, ast.Call)
+            and not node.keywords
+            and all(map(self._is_plain, node.args))
+        ):
+            origin = origin_of_expression(self.context, self.file, node.func)
+            return (
+                origin is not None
+                and (origin.kind, origin.name) == (SymbolKind.BUILTIN, "range")
+                and self._is_for_good(node.func)
+            )
+        return self._is_plain(node) or self._is_new(node)
 
-    def _has_no_parts(self, symbol: Symbol) -> bool:
-        """The variable holds a number, a string or the like, by what it is assigned or by its annotation."""
-        if symbol.kind is not SymbolKind.BINDING:
+    # ---- values ----------------------------------------------------------------------------------------------
+
+    def _is_plain(self, node: ast.expr) -> bool:
+        """A number, a string or the like, which nothing can change, by an operation that runs no code of a class."""
+        if isinstance(node, ast.JoinedStr):
+            return all(
+                isinstance(part, ast.Constant)
+                or (
+                    self._is_plain(part.value)
+                    and (part.format_spec is None or self._is_plain(part.format_spec))
+                )
+                for part in node.values
+            )
+        if isinstance(node, ast.Compare):
+            return all(map(self._is_plain, (node.left, *node.comparators)))
+        if isinstance(node, ast.UnaryOp):
+            return self._is_plain(node.operand)
+        if isinstance(node, ast.BinOp):
+            return self._is_plain(node.left) and self._is_plain(node.right)
+        if isinstance(node, (ast.BoolOp, ast.IfExp, ast.Tuple)):
+            return all(
+                self._is_plain(child)
+                for child in ast.iter_child_nodes(node)
+                if isinstance(child, ast.expr)
+            )
+        if isinstance(node, ast.Call):
+            origin = origin_of_expression(self.context, self.file, node.func)
+            return (
+                origin is not None
+                and origin.kind is SymbolKind.BUILTIN
+                and origin.name in _FUNCTIONS_THAT_GIVE_A_PLAIN_VALUE
+                and self._is_for_good(node.func)
+                and not node.keywords
+                and (
+                    all(map(self._is_plain, node.args))
+                    or (origin.name == "len" and all(map(self._is_new, node.args)))
+                )
+            )
+        if isinstance(node, ast.Name):
+            return self._is_plain_variable(node)
+        return is_plain_value(node, self._is_plain_variable)
+
+    def _is_plain_variable(self, name: ast.Name) -> bool:
+        symbol = self._symbol(name)
+        if symbol is None or symbol.kind is not SymbolKind.BINDING:
             return False
         if symbol.is_module_global:
             return self._is_a_constant(symbol)
-        bindings = self.context.bindings.binding_occurrences_of(symbol)
-        return bool(bindings) and (
-            all(
-                binding.role is OccurrenceRole.PARAMETER
-                and getattr(getattr(binding.node, "annotation", None), "id", None)
-                in _TYPES_WITHOUT_PARTS
-                for binding in bindings
-            )
-            or holds_only_plain_values(self.context, self.file, symbol)
-        )
-
-    def _keeps_its_value(self, symbol: Symbol) -> bool:
-        return not symbol.is_module_global or self._globals.is_bound_once_for_good(
-            symbol
+        return self._is_local(name) and holds_only_plain_values(
+            self.context, self.file, symbol
         )
 
     def _is_a_constant(self, symbol: Symbol) -> bool:
         """`RATE` after `RATE = 1.25`, also where another file imports it."""
-        origin = self.context.bindings.origin_of(symbol)
-        definitions = self.context.bindings.binding_occurrences_of(origin)
-        if len(definitions) != 1 or not self._keeps_its_value(symbol):
+        bindings = self.context.bindings
+        chain = bindings.alias_chain(symbol)
+        definitions = bindings.binding_occurrences_of(chain[-1])
+        if len(definitions) != 1 or not all(
+            one.is_module_global and self.globals.is_bound_once_for_good(one)
+            for one in chain
+        ):
             return False
         statement = self.context.parents.of(
             self.context.file(definitions[0].file), definitions[0].node
@@ -309,488 +429,83 @@ class PossibleChanges:
             statement.value
         )
 
-    def _attributes_that_special_methods_read(self) -> set[str]:
-        """What `__len__`, `__eq__` and so on of the workspace's classes read, which an operator or builtin calls; also
-        those that a decorator such as `dataclass` writes.
-        """
-        read = {
-            node.attr
-            for name, methods in self._methods.items()
-            if is_dunder_name(name) and name not in ("__init__", "__new__", "__del__")
-            for _, method in methods
-            for node in ast.walk(method)
-            if isinstance(node, ast.Attribute)
-        }
-        return read | {
-            statement.target.id
-            for file in self.context.workspace.files.values()
-            for node in ast.walk(file.tree)
-            if isinstance(node, ast.ClassDef) and node.decorator_list
-            for statement in node.body
-            if isinstance(statement, ast.AnnAssign)
-            and isinstance(statement.target, ast.Name)
-        }
-
-    # ---- what a node may change ------------------------------------------------------------------------------
-
-    def _is_known_to_change(self, node: ast.AST) -> bool:
-        if not isinstance(node, ast.Call):
-            return False
-        function = node.func
-        if isinstance(function, ast.Attribute) and function.attr in _CHANGING_METHODS:
-            return True
-        origin = origin_of_expression(self.context, self.file, function)
-        return origin is not None and (
-            _changes_its_first_argument(origin)
-            or _is_builtin(origin, "setattr", "delattr")
-        )
-
-    def _effects(self, file: SourceFile, node: ast.AST) -> frozenset[Effect]:
-        """Of the node itself, without the nodes inside it."""
-        if isinstance(node, _RUNS_OTHER_CODE):
-            return _EVERYTHING
-        if any(one.is_async for one in getattr(node, "generators", ())):
-            return _EVERYTHING
-        if isinstance(node, (*_FUNCTIONS, ast.ClassDef)):
-            runs_other_code = node.decorator_list or getattr(node, "keywords", None)
-            return _EVERYTHING if runs_other_code else _NOTHING
-        if isinstance(node, ast.With):
-            is_known = all(
-                self._opens_or_suppresses(file, item.context_expr)
-                for item in node.items
-            )
-            return _NOTHING if is_known else _EVERYTHING
-        if isinstance(node, ast.Name):
-            return self._effects_of_name(file, node)
-        if isinstance(node, ast.Attribute):
-            return self._effects_of_attribute(file, node)
-        if isinstance(node, ast.Subscript):
-            return self._effects_of_subscript(file, node)
-        if isinstance(node, ast.AugAssign):
-            return self._effects_of_augmented_assignment(file, node)
-        if isinstance(node, ast.Call):
-            return self._effects_of_call(file, node)
-        return _NOTHING
-
-    def _effects_of_name(self, file: SourceFile, node: ast.Name) -> frozenset[Effect]:
-        if isinstance(node.ctx, ast.Load):
-            return _NOTHING
-        return frozenset(
-            (_GLOBAL, occurrence.symbol.name)
-            for occurrence in self._occurrences(file, node)
-            if not occurrence.symbol.scope
-        )
-
-    def _effects_of_attribute(
-        self, file: SourceFile, node: ast.Attribute
-    ) -> frozenset[Effect]:
-        if isinstance(node.ctx, ast.Load):
-            found = _NOTHING
-            for other, method in self._methods.get(node.attr, ()):
-                if method.decorator_list:  # type: ignore[attr-defined]
-                    found |= self._effects_of_function(other, method)
-            return found
-        if node.attr in _NAMESPACES or node.attr in self._methods:
-            return _EVERYTHING
-        if self._is_new(file, node.value):
-            return _NOTHING
-        return frozenset({(_ATTRIBUTE, node.attr), (_GLOBAL, node.attr)})
-
-    def _effects_of_subscript(
-        self, file: SourceFile, node: ast.Subscript
-    ) -> frozenset[Effect]:
-        if isinstance(node.ctx, ast.Load) and (
-            not self._reading_an_element_may_add_it or isinstance(node.slice, ast.Slice)
-        ):
-            return _NOTHING
-        if self._is_new(file, node.value):
-            return _NOTHING
-        holds_variables = any(
-            getattr(inner, "attr", None) in _NAMESPACES
-            or getattr(getattr(inner, "func", None), "id", None)
-            in ("vars", "globals", "locals")
-            for inner in ast.walk(node.value)
-        )
-        is_changed = not isinstance(node.ctx, ast.Load)
-        return _EVERYTHING if holds_variables and is_changed else _CHANGED_CONTENTS
-
-    def _effects_of_augmented_assignment(
-        self, file: SourceFile, node: ast.AugAssign
-    ) -> frozenset[Effect]:
-        """`prices += more` changes the list itself; what is assigned is an effect of the target."""
-        is_harmless = (
-            is_immutable_literal(node.value)
-            or isinstance(node.value, ast.JoinedStr)
-            or self._is_new(file, node.target)
-        )
-        return _NOTHING if is_harmless else _CHANGED_CONTENTS
-
-    # ---- calls -----------------------------------------------------------------------------------------------
-
-    def _effects_of_call(self, file: SourceFile, call: ast.Call) -> frozenset[Effect]:
-        function = call.func
-        if isinstance(function, ast.Attribute) and not self._is_a_module(
-            file, function.value
-        ):
-            return self._effects_of_method_call(file, call, function)
-        origin = origin_of_expression(self.context, file, function)
-        if origin is None:
-            return _EVERYTHING
-        if _is_builtin(origin, "setattr", "delattr") and len(call.args) > 1:
-            name = call.args[1]
-            if isinstance(name, ast.Constant) and isinstance(name.value, str):
-                return frozenset({(_ATTRIBUTE, name.value), (_GLOBAL, name.value)})
-            return _EVERYTHING
-        if _changes_its_first_argument(origin):
-            if not call.args:
-                return _EVERYTHING
-            is_new = self._is_new(file, call.args[0])
-            return _NOTHING if is_new else _CHANGED_CONTENTS
-        if _is_builtin(origin, "open") or _is_a_reading_function(origin):
-            return self._effects_of_functions_passed(file, call)
-        return self._effects_of_definition(origin)
-
-    def _effects_of_method_call(
-        self, file: SourceFile, call: ast.Call, function: ast.Attribute
-    ) -> frozenset[Effect]:
-        name = function.attr
-        if name in self._methods:
-            if not self._is_own_object(file, function.value):
-                return _EVERYTHING
-            found = _NOTHING
-            for other, method in self._methods[name]:
-                found |= self._effects_of_function(other, method)
-            return found
-        passed = self._effects_of_functions_passed(file, call)
-        if name in _CHANGING_METHODS:
-            is_new = self._is_new(file, function.value)
-            return passed if is_new else passed | _CHANGED_CONTENTS
-        if name in _READING_METHODS and not (name == "get" and not call.args):
-            return passed
-        if name in _LOGGING_METHODS and self._is_a_logger(file, function.value):
-            return _NOTHING
-        return _EVERYTHING
-
-    def _effects_of_definition(self, origin: Symbol) -> frozenset[Effect]:
-        definitions = self.context.bindings.binding_occurrences_of(origin)
-        if len(definitions) != 1 or origin.kind is not SymbolKind.BINDING:
-            return _EVERYTHING
-        node, file = definitions[0].node, self.context.file(definitions[0].file)
-        if isinstance(node, _FUNCTIONS):
-            return self._effects_of_function(file, node)
-        if isinstance(node, ast.ClassDef):
-            return self._effects_of_making_an_object(file, node)
-        return _EVERYTHING
-
-    def _effects_of_making_an_object(
-        self, file: SourceFile, node: ast.ClassDef
-    ) -> frozenset[Effect]:
-        for decorator in node.decorator_list:
-            called = decorator.func if isinstance(decorator, ast.Call) else decorator
-            origin = origin_of_expression(self.context, file, called)
-            if _dotted(origin) != "dataclasses.dataclass":
-                return _EVERYTHING
-        if node.keywords:
-            return _EVERYTHING
-        found = _NOTHING
-        for base in node.bases:
-            origin = origin_of_expression(self.context, file, base)
-            if origin is None:
-                return _EVERYTHING
-            is_harmless = (
-                origin.kind is SymbolKind.BUILTIN and origin.name in _READING_BUILTINS
-            ) or _dotted(origin) in ("abc.ABC", "typing.NamedTuple")
-            if not is_harmless:
-                found |= self._effects_of_definition(origin)
-        for statement in node.body:
-            if isinstance(statement, _FUNCTIONS) and statement.name in (
-                "__init__",
-                "__new__",
-                "__post_init__",
-                "__setattr__",
-            ):
-                found |= self._effects_of_function(file, statement)
-        return found
-
-    def _effects_of_function(
-        self, file: SourceFile, function: ast.AST
-    ) -> frozenset[Effect]:
-        """Whatever its body may do, in any order; a parameter may be any object."""
-        key = id(function)
-        if key in self._effects_by_function:
-            return self._effects_by_function[key]
-        if key in self._being_followed:
-            return _NOTHING  # its effects are being added up already
-        if len(self._being_followed) >= _MOST_CALLS_DEEP or any(
-            getattr(decorator, "id", None)
-            not in ("staticmethod", "classmethod", "property")
-            for decorator in function.decorator_list  # type: ignore[attr-defined]
-        ):
-            return _EVERYTHING
-        self._being_followed.append(key)
-        found = _NOTHING
-        for statement in function.body:  # type: ignore[attr-defined]
-            for node in ast.walk(statement):
-                found |= self._effects(file, node)
-        self._being_followed.pop()
-        if not self._being_followed or found >= _EVERYTHING:
-            self._effects_by_function[key] = found
-        return found
-
-    def _effects_of_functions_passed(
-        self, file: SourceFile, call: ast.Call
-    ) -> frozenset[Effect]:
-        """`sorted(orders, key=weigh)` calls `weigh`, and `map(prices.append, more)` changes `prices`."""
-        name = getattr(call.func, "id", getattr(call.func, "attr", None))
-        called = [
-            keyword.value
-            for keyword in call.keywords
-            if keyword.arg in _NAMES_OF_ARGUMENTS_THAT_ARE_CALLED
-        ]
-        if name in _FUNCTIONS_THAT_CALL_THEIR_FIRST_ARGUMENT:
-            called += call.args[:1]
-        if name in ("accumulate", "groupby"):
-            called += call.args[1:]
-        found = _NOTHING
-        for argument in called:
-            found |= self._effects_of_calling(file, argument)
-        for argument in (*call.args, *(keyword.value for keyword in call.keywords)):
-            if (
-                isinstance(argument, ast.Attribute)
-                and argument.attr in _CHANGING_METHODS
-                and not self._is_new(file, argument.value)
-            ):
-                return _EVERYTHING
-        return found
-
-    def _effects_of_calling(
-        self, file: SourceFile, function: ast.expr
-    ) -> frozenset[Effect]:
-        """What it does to be called some time, when only the function itself is written."""
-        if isinstance(function, (ast.Constant, ast.Lambda)):
-            return _NOTHING  # what is written in a lambda is counted by itself
-        if isinstance(function, ast.Attribute) and not self._is_a_module(
-            file, function.value
-        ):
-            is_known = (
-                function.attr in _READING_METHODS and function.attr not in self._methods
-            )
-            return _NOTHING if is_known else _EVERYTHING
-        origin = origin_of_expression(self.context, file, function)
-        if origin is None:
-            return _EVERYTHING
-        if _is_a_reading_function(origin):
-            return _NOTHING
-        return self._effects_of_definition(origin)
-
-    def _opens_or_suppresses(self, file: SourceFile, node: ast.expr) -> bool:
-        if not isinstance(node, ast.Call):
-            return False
-        origin = origin_of_expression(self.context, file, node.func)
-        return origin is not None and (
-            _is_builtin(origin, "open") or _dotted(origin) == "contextlib.suppress"
-        )
-
-    def _is_a_logger(self, file: SourceFile, node: ast.expr) -> bool:
-        """A variable that is only ever assigned `logging.getLogger(...)`."""
-        occurrences = self._occurrences(file, node)
-        if not isinstance(node, ast.Name) or len(occurrences) != 1:
-            return False
-        bindings = self.context.bindings.binding_occurrences_of(
-            self.context.bindings.origin_of(occurrences[0].symbol)
-        )
-        for binding in bindings:
-            binding_file = self.context.file(binding.file)
-            statement = self.context.parents.of(binding_file, binding.node)
-            value = getattr(statement, "value", None)
-            if not isinstance(statement, ast.Assign) or not isinstance(value, ast.Call):
-                return False
-            made_by = origin_of_expression(self.context, binding_file, value.func)
-            if _dotted(made_by) != "logging.getLogger":
-                return False
-        return bool(bindings)
-
-    # ---- objects ---------------------------------------------------------------------------------------------
-
-    def _occurrences(self, file: SourceFile, node: ast.AST):
-        return self.context.bindings.module_of_file(file.path).occurrences_of_node(node)
-
-    def _is_a_module(self, file: SourceFile, node: ast.expr) -> bool:
-        origin = origin_of_expression(self.context, file, node)
-        return origin is not None and (
-            origin.kind is SymbolKind.MODULE
-            or (origin.kind is SymbolKind.EXTERNAL and not origin.name)
-            or _dotted(origin) == "os.path"
-        )
-
-    def _is_in_a_class(self, file: SourceFile, function: ast.AST) -> bool:
-        parent = self.context.parents.of(file, function)
-        while isinstance(parent, (ast.If, ast.Try)):
-            parent = self.context.parents.of(file, parent)
-        return isinstance(parent, ast.ClassDef)
-
-    def _is_own_object(self, file: SourceFile, node: ast.expr) -> bool:
-        """`self`, `cls` or `super()` in a method: its methods are those of the workspace's classes."""
-        if isinstance(node, ast.Call):
-            return getattr(node.func, "id", None) == "super"
-        method = self._method_around(file, node)
-        if not isinstance(node, ast.Name) or method is None:
-            return False
-        parameters = [*method.args.posonlyargs, *method.args.args]
-        return bool(parameters) and any(
-            occurrence.symbol == parameter.symbol
-            for occurrence in self._occurrences(file, node)
-            for parameter in self._occurrences(file, parameters[0])
-        )
-
-    def _method_around(self, file: SourceFile, node: ast.AST):
-        parent = self.context.parents.of(file, node)
-        while parent is not None:
-            if isinstance(parent, _FUNCTIONS) and self._is_in_a_class(file, parent):
-                return parent
-            parent = self.context.parents.of(file, parent)
-        return None
-
-    def _is_new(self, file: SourceFile, node: ast.expr) -> bool:
-        """A variable of a function that holds only objects that were made there, and that nothing else has got."""
-        if not isinstance(node, ast.Name):
-            return False
-        occurrences = self._occurrences(file, node)
+    def _symbol(self, name: ast.expr) -> Symbol | None:
+        occurrences = self.context.bindings.module_of_file(
+            self.file.path
+        ).occurrences_of_node(name)
         if len(occurrences) != 1 or occurrences[0].alternatives:
-            return False
-        symbol = occurrences[0].symbol
-        if symbol in self._read_variables or not symbol.scope:
-            return False
-        if symbol not in self._is_new_by_variable:
-            self._is_new_by_variable[symbol] = False  # while it is being found
-            self._is_new_by_variable[symbol] = self._find_is_new(file, node, symbol)
-        return self._is_new_by_variable[symbol]
+            return None
+        return occurrences[0].symbol
 
-    def _find_is_new(self, file: SourceFile, node: ast.Name, symbol: Symbol) -> bool:
-        if symbol.kind is not SymbolKind.BINDING:
+    def _is_local(self, name: ast.expr) -> bool:
+        """A variable of a function that only the function itself assigns."""
+        symbol = self._symbol(name)
+        if symbol is None or symbol.kind is not SymbolKind.BINDING or not symbol.scope:
             return False
-        method = self._method_around(file, node)
-        is_being_made = (
-            method is not None
-            and method.name in ("__init__", "__post_init__")
-            and self._is_own_object(file, node)
+        return all(
+            occurrence.scope.path == symbol.scope
+            for occurrence in self.context.bindings.occurrences_of(symbol)
+            if occurrence.role in BINDING_ROLES
+            or occurrence.role
+            in (OccurrenceRole.DELETE, OccurrenceRole.NONLOCAL_DECLARATION)
         )
-        for occurrence in self.context.bindings.occurrences_of(symbol):
-            if occurrence.role in BINDING_ROLES:
-                is_the_parameter = occurrence.role is OccurrenceRole.PARAMETER
-                if not (is_being_made and is_the_parameter) and not (
-                    self._is_given_a_new_object(file, occurrence.node)
-                ):
-                    return False
-            elif occurrence.role is OccurrenceRole.READ and not is_being_made:
-                if self._may_give_away(file, occurrence.node):
-                    return False
-        return True
 
-    def _is_given_a_new_object(self, file: SourceFile, target: ast.AST) -> bool:
-        statement = self.context.parents.of(file, target)
-        if isinstance(statement, ast.AugAssign):
-            return True  # `total += more` changes the new object, or makes another
-        if isinstance(statement, ast.Assign):
-            if len(statement.targets) != 1 or statement.targets[0] is not target:
-                return False
-        elif not isinstance(statement, ast.AnnAssign):
+    def _is_for_good(self, function: ast.expr) -> bool:
+        return isinstance(function, ast.Name) and self.globals.is_stable_name(
+            self.file, function
+        )
+
+    def _is_new(self, node: ast.expr) -> bool:
+        """A variable that only holds lists or dicts that the function made with `[]`, `{}`, `list()` or `dict()`, and that
+        is only used to append, to assign or read an element, to loop, and for its length: nothing else can have it.
+        """
+        symbol = self._symbol(node) if isinstance(node, ast.Name) else None
+        if symbol is None or not self._is_local(node):
+            return False
+        return all(
+            self._is_given_a_new_object(occurrence.node)
+            if occurrence.role in BINDING_ROLES
+            else occurrence.scope.path == symbol.scope
+            and self._keeps_the_object(occurrence.node)
+            for occurrence in self.context.bindings.occurrences_of(symbol)
+        )
+
+    def _is_given_a_new_object(self, target: ast.AST) -> bool:
+        statement = self.context.parents.of(self.file, target)
+        if not isinstance(statement, ast.Assign) or len(statement.targets) != 1:
             return False
         value = statement.value
-        if value is None or isinstance(value, _NEW_OBJECTS):
-            return True
-        if is_immutable_literal(value):
-            return True
-        if not isinstance(value, ast.Call):
-            return False
-        origin = origin_of_expression(self.context, file, value.func)
-        if origin is None:
-            return False
-        if (
-            _is_builtin(origin, *_NEW_CONTAINERS)
-            or _dotted(origin) in _NEW_CONTAINERS_OF_COLLECTIONS
-        ):
-            return True
-        definitions = self.context.bindings.binding_occurrences_of(origin)
+        if isinstance(value, (ast.List, ast.Dict)):
+            return statement.targets[0] is target
+        origin = (
+            origin_of_expression(self.context, self.file, value.func)
+            if isinstance(value, ast.Call) and not value.args and not value.keywords
+            else None
+        )
         return (
-            len(definitions) == 1
-            and isinstance(definitions[0].node, ast.ClassDef)
-            and not self._effects_of_definition(origin)
+            origin is not None
+            and origin.kind is SymbolKind.BUILTIN
+            and origin.name in ("dict", "list")
+            and self._is_for_good(value.func)  # type: ignore[attr-defined]
         )
 
-    def _may_give_away(self, file: SourceFile, read: ast.AST) -> bool:
-        """Whether another variable or object may hold the object after this use of the variable."""
-        parent = self.context.parents.of(file, read)
-        if isinstance(parent, ast.Attribute):
-            around = self.context.parents.of(file, parent)
-            if isinstance(around, ast.Call) and around.func is parent:
-                return parent.attr in self._methods
-            return isinstance(parent.ctx, ast.Load) and (
-                parent.attr in _CHANGING_METHODS | _READING_METHODS | _NAMESPACES
-                or parent.attr in self._methods
-            )
+    def _keeps_the_object(self, read: ast.AST) -> bool:
+        """Whether nothing else has the object after this use."""
+        parents = self.context.parents
+        parent = parents.of(self.file, read)
         if isinstance(parent, ast.Subscript):
-            return parent.value is not read
-        if isinstance(parent, (ast.For, ast.comprehension)):
-            return parent.iter is not read
-        if isinstance(parent, ast.UnaryOp):
-            return not isinstance(parent.op, ast.Not)
-        if not isinstance(parent, ast.Call):
-            return not isinstance(parent, _ONLY_READS_ITS_OPERANDS)
-        function = parent.func
-        if isinstance(function, ast.Attribute) and not self._is_a_module(
-            file, function.value
-        ):
-            return function.attr not in _METHODS_THAT_KEEP_ONLY_THE_ELEMENTS
-        origin = origin_of_expression(self.context, file, function)
+            return parent.value is read and not isinstance(parent.slice, ast.Slice)
+        if isinstance(parent, ast.For):
+            return parent.iter is read
+        if isinstance(parent, ast.Attribute):
+            around = parents.of(self.file, parent)
+            return (
+                parent.attr == "append"
+                and isinstance(around, ast.Call)
+                and around.func is parent
+            )
         return (
-            function is read
-            or origin is None
-            or origin.kind is not SymbolKind.BUILTIN
-            or origin.name not in _READING_BUILTINS
-            or origin.name in _BUILTINS_THAT_MAY_GIVE_WHAT_THEY_GET
-        )
-
-
-def _only_compares_identity(node: ast.AST) -> bool:
-    """`a is None`, and `and`, `or` and `not` of these, which read nothing of the objects."""
-    if isinstance(node, ast.Compare):
-        return all(isinstance(operator, (ast.Is, ast.IsNot)) for operator in node.ops)
-    if isinstance(node, ast.BoolOp):
-        return all(map(_only_compares_identity, node.values))
-    return (
-        isinstance(node, ast.UnaryOp)
-        and isinstance(node.op, ast.Not)
-        and _only_compares_identity(node.operand)
-    )
-
-
-def _is_builtin(origin: Symbol, *names: str) -> bool:
-    return origin.kind is SymbolKind.BUILTIN and origin.name in names
-
-
-def _dotted(origin: Symbol | None) -> str:
-    if origin is None or origin.kind is not SymbolKind.EXTERNAL:
-        return ""
-    module = "os.path" if origin.module in ("posixpath", "ntpath") else origin.module
-    return f"{module}.{origin.name}".rstrip(".")
-
-
-def _changes_its_first_argument(origin: Symbol) -> bool:
-    return (
-        _is_builtin(origin, "next")
-        or _dotted(origin) in _FUNCTIONS_THAT_CHANGE_THEIR_FIRST_ARGUMENT
-    )
-
-
-def _is_a_reading_function(origin: Symbol) -> bool:
-    if origin.kind is SymbolKind.BUILTIN:
-        return origin.name in _READING_BUILTINS
-    path = _dotted(origin)
-    module, _, member = path.rpartition(".")
-    return path in _READING_MEMBERS or (
-        module in _READING_MODULES
-        and bool(member)
-        and path not in _MEMBERS_THAT_CALL_OTHER_CODE
-        and path not in _FUNCTIONS_THAT_CHANGE_THEIR_FIRST_ARGUMENT
-    )
+            isinstance(parent, ast.Call)
+            and getattr(parent.func, "id", None) == "len"
+            and self._is_for_good(parent.func)
+        ) or isinstance(parent, ast.Return)

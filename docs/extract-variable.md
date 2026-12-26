@@ -94,20 +94,21 @@ def report(size, log):
 
 ### What is known to change nothing
 
-- Calls of builtins that only read, such as `len`, `sorted`, `print` and `isinstance`; of modules such as `math`, `re`, `itertools` and `datetime`; of `logging` functions, and of a logger that is assigned `logging.getLogger(...)`.
-- Calls of the methods that only read the builtin types, such as `prices.count(5)` and `names.get("a")`, unless a class of the workspace has a method of that name.
-- Calls of a function of the workspace, of a method through `self`, and of a class, when the same holds for all of its body.
-- An assignment to another attribute: `order.name = ""` for `order.total * 2`, but not when `total` is a property.
-  Every object counts as possibly the same one: `other.total = 5` is a change of `order.total`.
-- A change of an object that the function made itself, such as `found.append(1)` after `found = []`, and that it has not put into another object or passed on.
-- Anything, when the expression reads only numbers and strings: a parameter such as `size: int`, or a variable or a global that is only assigned such values.
+A list of the ways to change an object is never complete, so everything counts as a change but this:
 
-Everything else counts as a change: a call of a parameter or of another library, a `with` of anything but `open`, `await`, `yield`, an `import`, a decorator.
-So does `groups[key]` where a file of the workspace mentions `defaultdict` or `__missing__`, since reading may add an element.
+- assignments to local variables of the function;
+- operations, and the builtins `abs`, `bool`, `chr`, `float`, `int`, `len`, `max`, `min`, `ord`, `repr`, `round` and `str`, on plain values: literals, and variables and globals that are only assigned numbers, strings and the like;
+- reading an attribute or an element, where no class of the workspace has code for that, such as a property or `__getattr__`;
+- `if` and `while` on such a value or on `a is None`, `for` over `range(...)`, and `raise ValueError("...")`;
+- for a list or a dict that the function made with `[]` or `{}`, and has not passed on: `append`, assigning an element, `len`, and a loop over it;
+- `print("...")`, and `logging.info("...")` and its relatives, with plain values, unless the workspace mentions something that can replace the output or handle the records, such as `sys.stdout` or `logging.Handler`.
 
-An operator, an iteration, and the reading of an attribute count as harmless, unless the attribute is a property of the workspace that does something.
-So an iterator that the expression or a loop in the middle uses up is not seen: `list(lines)` for an open file gives nothing the second time.
-Neither is `size += 1` for a number that is an array of a library, which changes the array itself.
+When the expression itself has a call, a comprehension or a property, it can read anything, and then the last two do not count as harmless either.
+`print(sum(prices))` is no obstacle around the last occurrence, but it is around an earlier one.
+
+So most functions with calls between the occurrences are refused.
+The way out is a function that each occurrence calls, as in the next section.
+What an expression of plain values reads cannot change, so `size * 2` for `size = 5` is always fine.
 
 ### When the value changes in the middle
 

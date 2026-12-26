@@ -1,12 +1,9 @@
-import math
-
-
 def report(prices):
     unit = sum(prices)
     first = unit
-    copy = list(prices)
-    copy.append(math.floor(1.5) + prices.count(5))
-    return first, unit
+    size = 0
+    size += 2 * 3
+    return first, unit, size
 
 
-assert report([5, 7]) == (12, 12)
+assert report([5, 7]) == (12, 12, 6)
