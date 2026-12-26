@@ -28,7 +28,8 @@ from riktigrefactor.protocol import (
     RefusalError,
     RequestMistakeError,
 )
-from riktigrefactor.source_files import files_under
+from riktigrefactor.setup_script import calls_of_setup
+from riktigrefactor.source_files import files_of_the_program
 from riktigrefactor.toml_values import TomlError, read_toml
 from riktigrefactor.version_specifiers import SpecifierError, minor_versions_allowed
 
@@ -111,7 +112,7 @@ def choose_version(workspace_root: str | Path, option: str | None) -> ChosenVers
 def _version_that_the_project_names(root: Path) -> ChosenVersion:
     directories = {root}
     directories.update(
-        path.parent for path in files_under(root) if path.name in _READERS
+        path.parent for path in files_of_the_program(root) if path.name in _READERS
     )
     cache: dict[Path, _Statements] = {}
 
@@ -297,7 +298,10 @@ def _values_in_toml(
         value: Any = table
         for key in path:
             if not isinstance(value, dict):
-                break  # a value that is not read, which may hold the key
+                value = (
+                    None  # not a table, or one that is not read and may hold the key
+                )
+                break
             if key not in value:
                 value = {}
                 break
@@ -319,24 +323,30 @@ def _of_setup_cfg(content: bytes) -> Iterator[tuple[str, Any]]:
 
 
 def _of_setup_py(content: bytes) -> Iterator[tuple[str, Any]]:
-    if b"python_requires" not in content:
-        return
-    values = []
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             tree = syntax_trees.parse(content.decode("utf-8-sig"))
-        values = [node.value for node in ast.walk(tree) if _is_python_requires(node)]
+            mentions = ast.dump(tree).count("python_requires")
+            calls = calls_of_setup(tree)
     except (SyntaxError, ValueError, RecursionError, MemoryError):
-        pass  # MemoryError is for code that is nested too deeply
-    if len(values) == 1 and isinstance(values[0], ast.Constant):
+        # MemoryError is for code that is nested too deeply.
+        if b"python_requires" in content or b"**" in content:
+            yield "python_requires", None
+        return
+    keywords = [keyword for call in calls or () for keyword in call.keywords]
+    values = [k.value for k in keywords if k.arg == "python_requires"]
+    may_be_set_out_of_sight = calls is None or any(k.arg is None for k in keywords)
+    if mentions == 0 and not may_be_set_out_of_sight:
+        return
+    if (
+        len(calls or ()) == len(values) == mentions == 1
+        and not may_be_set_out_of_sight
+        and isinstance(values[0], ast.Constant)
+    ):
         yield "python_requires", values[0].value
     else:
         yield "python_requires", None
-
-
-def _is_python_requires(node: ast.AST) -> bool:
-    return isinstance(node, ast.keyword) and node.arg == "python_requires"
 
 
 _WHEN_NOT_READABLE = {

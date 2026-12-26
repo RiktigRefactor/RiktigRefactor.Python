@@ -198,7 +198,6 @@ def test_projects_of_one_workspace_that_name_different_versions(project):
         {"pyproject.toml": requires("==3.8.*"), "setup.cfg": setup_cfg(">=3.8")},
         {"pyproject.toml": requires("==3.8.*"), "riktig.toml": "python = "},
         {"pyproject.toml": setting("3.8"), "riktig.toml": own_file("3.9")},
-        {"setup.py": "setup(**{'python_requires': '==3.8.*'})\n"},
         {"setup.py": "print 'python_requires'\n"},
         {"setup.cfg": "python_requires = ==3.8.*\n"},
     ],
@@ -251,6 +250,74 @@ def test_without_a_lowest_version_the_running_one_is_the_suggestion(project):
 def test_the_suggestion_is_a_version_that_riktig_can_use(project):
     write(project, {"pyproject.toml": requires(">=2.7")})
     assert '"python": "3.5"' in refusal(project)
+
+
+SETUP = "from setuptools import setup\n"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        SETUP + "setup(python_requires='==3.8.*')\n",
+        "from distutils.core import setup\nsetup(python_requires='==3.8.*')\n",
+        "import setuptools\nsetuptools.setup(python_requires='==3.8.*')\n",
+        "import distutils.core\ndistutils.core.setup(python_requires='==3.8.*')\n",
+        "try:\n    from setuptools import setup\nexcept ImportError:\n    from distutils.core import setup\n"
+        "setup(python_requires='==3.8.*')\n",
+        "# python_requires is that of the server\n"
+        + SETUP
+        + "setup(python_requires='==3.8.*')\n",
+        SETUP
+        + "def readme(**options): return open('R', **options).read()\nsetup(python_requires='==3.8.*')\n",
+    ],
+    ids=range(7),
+)
+def test_the_call_of_setup_names_the_version(project, text):
+    write(project, {"setup.py": text})
+    assert chosen(project) == '3.8 from python_requires = "==3.8.*" in setup.py'
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "def note(python_requires): pass\nnote(python_requires='==3.8.*')\n"
+        + SETUP
+        + "setup(**{'python_requires': '==3.9.*'})\n",
+        SETUP + "other(python_requires='==3.8.*')\nsetup()\n",
+        SETUP + "setup(python_requires='==3.8.*', **more)\n",
+        SETUP + "setup(python_requires='==3.8.*')\nsetup()\n",
+        SETUP
+        + "setup(python_requires='==3.8.*')\nsettings = {'python_requires': ''}\n",
+        SETUP
+        + "setup(python_requires='==3.8.*')\ndistribution.python_requires = '==3.9.*'\n",
+        SETUP
+        + "from functools import partial\nsetup = partial(setup)\nsetup(python_requires='==3.8.*')\n",
+        SETUP + "run = setup\nsetup(python_requires='==3.8.*')\n",
+        "from setuptools import setup as run\nrun(python_requires='==3.8.*')\n",
+        "from ours import setup\nsetup(python_requires='==3.8.*')\n",
+        SETUP + "from ours import *\nsetup(python_requires='==3.8.*')\n",
+        "import setuptools as s\ns.setup(python_requires='==3.8.*')\n",
+        "import ours\nours.setup(python_requires='==3.8.*')\n",
+        "import setuptools\nsetuptools.setup = f\nsetuptools.setup(python_requires='==3.8.*')\n",
+        "def setup(**k): pass\nsetup(python_requires='==3.8.*')\n",
+    ],
+    ids=range(15),
+)
+def test_a_setup_py_that_may_set_the_version_in_another_way_cannot_be_read(
+    project, text
+):
+    write(project, {"setup.py": text})
+    assert "python_requires in setup.py cannot be read" in refusal(project)
+
+
+def test_a_setup_py_that_may_set_the_version_out_of_sight_is_no_match_for_another_file(
+    project,
+):
+    exact = requires("==3.8.*")
+    write(project, {"pyproject.toml": exact, "setup.py": SETUP + "setup(**settings)\n"})
+    assert "python_requires in setup.py cannot be read" in refusal(project)
+    write(project, {"pyproject.toml": exact, "setup.py": SETUP + "setup(name='x')\n"})
+    assert chosen(project).startswith("3.8 ")
 
 
 def test_setup_py_is_not_run(project):
@@ -308,6 +375,19 @@ class TestSeveralProjects:
             {
                 "pyproject.toml": requires("==3.8.*"),
                 "web/pyproject.toml": "[tool.black]\n",
+            },
+        )
+        assert chosen(project).startswith("3.8 ")
+
+    @pytest.mark.parametrize(
+        "directory", ["node_modules/node-gyp/gyp", "build/lib", "dist", ".tox/py", ".x"]
+    )
+    def test_projects_in_skipped_directories_do_not_count(self, project, directory):
+        write(
+            project,
+            {
+                "pyproject.toml": requires("==3.8.*"),
+                f"{directory}/pyproject.toml": requires(">=3.6"),
             },
         )
         assert chosen(project).startswith("3.8 ")
@@ -411,6 +491,31 @@ def test_commands_that_only_read_need_no_version(project, capsys, monkeypatch):
         "Python to check against: a refactoring would be refused with [python-version-needed]"
         in capsys.readouterr().out
     )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '[[project]]\nrequires-python = "==3.8.*"\n',
+        'project = "==3.8.*"\n',
+        "tool = 1\n",
+        "[tool]\npoetry = [1]\nriktig = 3.8\n",
+        "[project]\nrequires-python = [3.8]\nscripts = 1\n",
+        "[tool.poetry]\ndependencies = []\nscripts = [{}]\n",
+        "[[tool.riktig]]\npython = '3.8'\n",
+    ],
+    ids=range(7),
+)
+def test_an_odd_shape_of_pyproject_is_reported_and_refused(
+    project, capsys, monkeypatch, text
+):
+    monkeypatch.setenv("CI", "1")
+    write(project, {"pyproject.toml": text})
+    assert cli.main(["doctor", "--workspace", str(project)]) == cli.EXIT_SUCCESS
+    assert "[python-version-needed]" in capsys.readouterr().out
+    command = [*RENAME, "--workspace", str(project)]
+    assert cli.main(command) == cli.EXIT_REFUSED
+    assert cli.main([*command, "--python", RUNNING]) == cli.EXIT_SUCCESS
 
 
 def test_doctor_says_which_version_and_where_it_comes_from(

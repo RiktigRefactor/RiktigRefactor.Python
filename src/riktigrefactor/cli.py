@@ -458,9 +458,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def run_with_this_python(given: Sequence[str]) -> int:
-    """For other_python.py: runs the command as `main` does, with this Python as the version that was chosen."""
-    arguments = build_argument_parser().parse_args(given)
+    """For other_python.py: runs the command as `main` does, with this Python as the version that was chosen. The first
+    argument says what chose it, since this Python may read less of a project's files.
+    """
+    arguments = build_argument_parser().parse_args(given[1:])
     arguments.is_the_chosen_python = True
+    arguments.source_of_the_version = given[0]
     return _with_a_deep_stack(lambda: _main_reporting_failures(arguments))
 
 
@@ -611,6 +614,7 @@ def _main(arguments: argparse.Namespace) -> int:
             newer_version.fetch_dist_tags,
             doctor.python_interpreter(),
             arguments.python,
+            getattr(arguments, "source_of_the_version", None),
         )
         sys.stdout.write(doctor.render(report, arguments.json))
         return doctor.exit_code_for(report)

@@ -15,7 +15,7 @@ import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from riktigrefactor.name_locations import words_in_text
 from riktigrefactor.protocol import Location, Position
@@ -140,11 +140,17 @@ def _words_of_entry_point_tables(text: str) -> frozenset[str]:
         content = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
         return frozenset()  # an installer cannot read it either
-    project = content.get("project", {})
+    project = _table_in(content, "project")
     tables = [project.get(table) for table in _ENTRY_POINT_TABLES]
-    poetry = content.get("tool", {}).get("poetry", {})
+    poetry = _table_in(_table_in(content, "tool"), "poetry")
     tables += [poetry.get(table) for table in _ENTRY_POINT_TABLES_OF_POETRY]
     return words_in_text("\n".join(_strings_in(tables)))
+
+
+def _table_in(table: dict[str, Any], key: str) -> dict[str, Any]:
+    """Empty for a value that is not a table, such as that of `[[project]]`, which no installer takes for one."""
+    value = table.get(key)
+    return value if isinstance(value, dict) else {}
 
 
 def _strings_in(value: object) -> Iterator[str]:

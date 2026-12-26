@@ -241,6 +241,20 @@ def test_doctor_loads_the_workspace_with_the_chosen_python(project, capfd, monke
     assert f"Python to check against: {name_of(version)}, from" in printed
 
 
+def test_doctor_says_what_chose_the_version_as_the_python_that_read_it(
+    project, capfd, monkeypatch
+):
+    """Before Python 3.11, there is no reader for all of TOML."""
+    monkeypatch.setenv("CI", "1")
+    version = another_installed_version()
+    write_program(project, "count = 1\n", version)
+    chosen = ChosenVersion(version, "what the first Python read")
+    monkeypatch.setattr(cli, "choose_version", lambda workspace, option: chosen)
+    assert cli.main(["doctor", "--workspace", str(project)]) == 0
+    line = f"Python to check against: {name_of(version)}, from what the first Python read\n"
+    assert line in capfd.readouterr().out.replace("\r\n", "\n")
+
+
 def test_modules_beside_the_package_are_not_imported(project, tmp_path, capfd):
     """An installed riktig-py is in site-packages, where a backport could take the place of a standard module."""
     version = another_installed_version()

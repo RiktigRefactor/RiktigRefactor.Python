@@ -12,7 +12,7 @@ from typing import Any
 from riktigrefactor import git_commit, newer_version, other_python
 from riktigrefactor.newer_version import FetchDistTags
 from riktigrefactor.protocol import RefusalError, RequestMistakeError
-from riktigrefactor.python_version import RUNNING_VERSION, choose_version
+from riktigrefactor.python_version import RUNNING_VERSION, choose_version, name_of
 from riktigrefactor.refactorings import REFACTORINGS
 from riktigrefactor.report_issue import TOOL_NAME, operating_system, python_runtime
 from riktigrefactor.version import VERSION
@@ -76,10 +76,15 @@ def _workspace(workspace_argument: str | None, interpreter: str) -> dict[str, An
     }
 
 
-def _python(workspace_argument: str | None, option: str | None) -> dict[str, Any]:
+def _python(
+    workspace_argument: str | None, option: str | None, known_source: str | None
+) -> dict[str, Any]:
     """The version that a refactoring would be checked against."""
     if workspace_argument is None:
         return {"status": "skipped", "reason": "no --workspace"}
+    if known_source is not None:
+        version = name_of(RUNNING_VERSION)
+        return {"status": "chosen", "version": version, "source": known_source}
     chosen: dict[str, Any] = {}
     try:
         choice = choose_version(workspace_argument, option)
@@ -163,12 +168,13 @@ def build_report(
     fetch_dist_tags: FetchDistTags,
     interpreter: str,
     python_option: str | None = None,
+    source_of_the_version: str | None = None,
 ) -> dict[str, Any]:
     return {
         "tool": _tool(),
         "newerVersion": _newer_version(environment, fetch_dist_tags),
         "workspace": _workspace(workspace_argument, interpreter),
-        "python": _python(workspace_argument, python_option),
+        "python": _python(workspace_argument, python_option, source_of_the_version),
         "refactorings": _refactorings(),
         "git": _git(workspace_argument),
         "skill": _skill(environment, working_directory, home_directory),

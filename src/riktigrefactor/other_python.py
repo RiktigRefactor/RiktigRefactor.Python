@@ -44,6 +44,7 @@ _START = (
 class OtherPython:
     executable: str
     package: Path
+    chosen: ChosenVersion
 
     def command(self, function_of_cli: str, arguments: Sequence[str]) -> list[str]:
         options = ["-X", "utf8"] if getattr(sys.flags, "utf8_mode", 0) else []
@@ -60,7 +61,7 @@ class OtherPython:
 
     def run_command_line(self, arguments: Sequence[str]) -> int:
         sys.stdout.flush()
-        command = self.command("run_with_this_python", arguments)
+        command = self.command("run_with_this_python", [self.chosen.source, *arguments])
         return subprocess.call(command, env=_environment())
 
     def answer_mcp_call(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -100,7 +101,7 @@ def find_python(chosen: ChosenVersion) -> OtherPython:
     for command in _commands_to_try(chosen.version):
         found = _version_and_executable(command)
         if found is not None and found[0] == chosen.name:
-            return OtherPython(found[1], package)
+            return OtherPython(found[1], package, chosen)
     raise _not_available(
         f"The project is checked against Python {chosen.name} ({chosen.source}), so riktig-py has to run with it, and "
         "found none in RIKTIG_PYTHON, the active virtual environment, PATH, or uv.",

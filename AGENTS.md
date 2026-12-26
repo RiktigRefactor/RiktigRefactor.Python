@@ -20,7 +20,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `workspace.py`: loading a project root, module names, and offset/position conversion (`ast` columns are UTF-8 bytes; protocol columns are Unicode scalar values).
 - `source_files.py`: which files are source, links to directories, and whether `src` is a package.
 - `enclosing_project.py`: whether a workspace is only a part of a project, which is a mistake in the request.
-- `python_version.py`: which version of Python a workspace is checked against, from the option, a setting, or an exact version in the project's files (`version_specifiers.py` reads specifiers, `toml_values.py` TOML without `tomllib`); `other_python.py` finds that Python and runs the tool with it.
+- `python_version.py`: which version of Python a workspace is checked against, from the option, a setting, or an exact version in the project's files (`version_specifiers.py` reads specifiers, `toml_values.py` TOML without `tomllib`, and `setup_script.py` finds the call of `setup` in a `setup.py`); `other_python.py` finds that Python and runs the tool with it.
   Only the command line and the MCP server choose a version; the library and most tests check against the running Python.
   A test of what users get has the marker `projects_name_their_python`, or a `riktig.toml` when it starts a process.
 - `semantics.py`: the binding model; every name occurrence and the symbol it binds to.
