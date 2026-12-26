@@ -138,6 +138,20 @@ An expression that spans lines is copied with its comments and parenthesized, so
 
 After the edit, the tool checks that the file compiles, that every other name binds to the same symbol as before, that every name in the copied expression binds as it did in the selection, and that the new name is one new local of the function, written once and read once for each occurrence.
 
+## Naming a condition
+
+A condition such as `isinstance(age, int) and "adult" in kinds and age >= 18` can be named when every operand that is tested again certainly gives a bool or another plain value:
+
+- `is`, `is not`, `in`, `not in`, and `not`;
+- `isinstance`, `issubclass`, `callable`, `hasattr`, `bool`, `any`, and `all`, when the name is certainly the builtin;
+- literals, local variables that are only ever assigned plain values, and operations and comparisons on these.
+
+The last operand of `and` and `or` can be anything, since it is tested once in both forms.
+
+`first < 4` for a parameter is not proven: the `__lt__` of an object can return anything, though it is a bool for every number.
+`--allow-repeated-truth-tests` (`allowRepeatedTruthTests`) names such a condition too, with the warning `truth-tested-again`.
+Only an object with its own `__bool__` or `__len__` that has an effect, or changes its answer, can tell the difference.
+
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
@@ -148,6 +162,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The statement is not one of those above, does not start its line, or is a docstring, or is at module level or in a class body (`statement-not-supported`).
 - The expression might not be evaluated exactly once (`evaluated-conditionally`).
 - The expression is `and`, `or`, a chained comparison, or `not` or a conditional expression around one, and the selection or an additional occurrence is a condition (of an `if`, `elif`, `while`, `assert`, conditional expression, comprehension, or `match` guard, or a branch of a conditional expression that is one) or an operand of `and`, `or`, or `not`: Python tests such a condition by jumping, so `if a and b:` tests `a` once, where `v = a and b` tests it and `if v:` tests the `a` it kept again (`truth-test-count-changes`).
+  That is accepted when nothing can see the second test, because [each operand that may decide gives a plain value](#naming-a-condition).
 - Something evaluated before it in the statement is not stable, and neither is the expression; or a `:=` is evaluated before it; or a keyword argument is written before a positional one in a call around it (`evaluation-order-changes`).
 - The function uses `locals()`, `vars()`, `dir()`, `eval`, or `exec`, or the workspace uses frames, which could see the new variable (`dynamic-access-possible`).
 

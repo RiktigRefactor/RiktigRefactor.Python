@@ -44,6 +44,7 @@ from riktigrefactor.refactoring_descriptor import (
     RefactoringDescriptor,
     UsageError,
 )
+from riktigrefactor.repeated_truth_tests import operand_whose_test_may_be_seen
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     BINDING_ROLES,
@@ -643,8 +644,12 @@ def _plan_call(
             location,
         )
     statement = _statement_that_evaluates_the_call_first(context, file, call)
-    if truth_tests_would_change(
-        function.returned, call, lambda node: context.parents.of(file, node)
+    if (
+        truth_tests_would_change(
+            function.returned, call, lambda node: context.parents.of(file, node)
+        )
+        and operand_whose_test_may_be_seen(context, function.file, function.returned)
+        is not None
     ):
         raise _refuse(
             InlineFunctionCodes.TRUTH_TEST_COUNT_CHANGES,
