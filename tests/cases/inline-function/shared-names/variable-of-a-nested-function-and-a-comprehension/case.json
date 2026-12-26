@@ -2,5 +2,6 @@
   "spec": [
     "Python §6.3.4 Calls",
     "Python §4.2.1 Binding of names"
-  ]
+  ],
+  "minimumPythonVersion": "3.6"
 }
