@@ -10,7 +10,6 @@ import argparse
 import ast
 import copy
 import re
-import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Union
@@ -569,7 +568,7 @@ class _IntroduceParameter:
     ) -> str:
         """The text of the selection, with the call's arguments in place of the parameters."""
         start = self.selection.start
-        original = text = self.file.text[start : self.selection.end]
+        text = self.file.text[start : self.selection.end]
         reads = [
             (node, name)
             for node in ast.walk(self.expression)
@@ -582,23 +581,23 @@ class _IntroduceParameter:
             value_file, value = self._argument_that_can_be_repeated(
                 file, call, bound, name
             )
+            parent = self.selection.parents[id(read)]
+            if read is not self.expression and _python_warns_about(value, read, parent):
+                raise RefusalError(
+                    _Codes.ARGUMENT_NOT_REPEATABLE,
+                    f"Python would warn about the expression with this call's literal in place of {name}.",
+                    file.location_of_node(call),
+                    "Extract the argument to a variable first.",
+                )
             new = value_file.text_of(value)
             if isinstance(value, ast.Tuple) and not is_fully_parenthesized(new):
                 new = f"({new})"
             if read is not self.expression:
-                parent = self.selection.parents[id(read)]
                 new = in_place_of(self.file, read, parent, value, new)
             text = (
                 text[: self.file.start_offset(read) - start]
                 + new
                 + text[self.file.end_offset(read) - start :]
-            )
-        if _python_warns_about(text) and not _python_warns_about(original):
-            raise RefusalError(
-                _Codes.ARGUMENT_NOT_REPEATABLE,
-                "Python would warn about the expression with this call's literal in it.",
-                file.location_of_node(call),
-                "Extract the argument to a variable first.",
             )
         return text
 
@@ -885,15 +884,24 @@ def _assigns(expression: ast.expr, name: str) -> bool:
     )
 
 
-def _python_warns_about(expression: str) -> bool:
-    """As about `5 is 5` and `5()`."""
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        try:
-            compile(f"({expression}\n)", "<expression>", "eval")
-        except (SyntaxError, SyntaxWarning, DeprecationWarning):
-            return True
-    return False
+def _python_warns_about(value: ast.expr, read: ast.Name, parent: ast.AST) -> bool:
+    """Whether some version of Python has a `SyntaxWarning` for the literal in the place of the name, as for `5()`, `5[0]`
+    and `x is 5`; not every version has, so this does not ask the running one.
+    """
+    if not is_immutable_literal(value):
+        return False
+    if isinstance(parent, ast.Call):
+        return parent.func is read
+    if isinstance(parent, ast.Subscript):
+        return parent.value is read
+    is_a_singleton = isinstance(value, ast.Constant) and (
+        value.value is None or value.value is Ellipsis or isinstance(value.value, bool)
+    )
+    return (
+        isinstance(parent, ast.Compare)
+        and any(isinstance(operator, (ast.Is, ast.IsNot)) for operator in parent.ops)
+        and not is_a_singleton
+    )
 
 
 def _first(text: str, start: int, end: int, character: str) -> int:

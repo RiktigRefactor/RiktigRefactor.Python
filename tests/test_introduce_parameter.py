@@ -223,6 +223,23 @@ def test_an_argument_that_the_selection_repeats(caller, is_accepted):
     assert (outcome(program) != "argument-not-repeatable") == is_accepted
 
 
+@pytest.mark.parametrize(
+    ("expression", "argument", "is_accepted"),
+    [
+        ("a()", "5", False),
+        ("a[0]", "'text'", False),
+        ("b.c is not a", "5", False),
+        ("b.c is a", "None", True),
+        ("b.c is a", "x", True),
+        ("b.c[a](a)", "5", True),
+    ],
+)
+def test_a_literal_that_python_may_warn_about(expression, argument, is_accepted):
+    program = f"def f(a, b):\n    return «{expression}»\n\n\ndef g(x):\n    return f({argument}, x)\n"
+
+    assert (outcome(program) != "argument-not-repeatable") == is_accepted
+
+
 @pytest.mark.skipif(sys.version_info < (3, 8), reason="new in Python 3.8")
 def test_an_argument_that_another_argument_assigns():
     program = (
