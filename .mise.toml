@@ -13,15 +13,17 @@ _.python.venv = { path = ".venv", create = true, uv_create_args = ["--seed"] }
 
 [tasks.build-and-test]
 description = "Check the types, install the dev dependencies, and run all tests"
-run = [
-  { task = "mypy" },
-  "python -m pip install --quiet --editable \".[dev]\"",
-  "python -m pytest -n auto",
-]
+depends = ["install-dev-dependencies", "mypy"]
+run = "python -m pytest -n auto"
 
 [tasks.mypy]
 description = "Check the types"
-run = "uv run --no-project --with mypy==2.5.0 scripts/check_types.py"
+depends = ["install-dev-dependencies"]
+run = "python -m mypy"
+
+[tasks.install-dev-dependencies]
+description = "Install the package and the dev dependencies"
+run = "python -m pip install --quiet --editable \".[dev]\""
 
 [tasks.tidy-code]
 description = "Lint and format the code and update markdown snippets"
