@@ -61,6 +61,7 @@ from riktigrefactor.source_statements import (
     start_including_comments_above,
     statement_fills_its_lines,
 )
+from riktigrefactor.strings_as_types import check_no_string_names_as_a_type
 from riktigrefactor.verification import OffsetShifter, verify_edits
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -120,6 +121,7 @@ def replace_duplicate_function(
     check_function_has_no_role(
         context, duplicate_symbol, file.location_of_node(duplicate)
     )
+    check_no_string_names_as_a_type(context, duplicate.name)
     kept_symbol = Symbol(SymbolKind.BINDING, file.module_key, (), kept.name)
     check_no_import_only_may_mean(context, duplicate_symbol)
     calls = _calls_to_retarget(context, file, duplicate, duplicate_symbol)

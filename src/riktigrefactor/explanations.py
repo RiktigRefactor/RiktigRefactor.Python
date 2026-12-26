@@ -197,9 +197,10 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "truth-test-count-changes": Explanation(
-        "Extract Non-capturing Lambda / IIFE, Extract Method, Extract Variable, and Introduce Parameter: the expression is `and`, `or`, a chained comparison, or `not` or a conditional expression around one, and it is a condition (of an `if`, `elif`, `while`, `assert`, conditional expression, comprehension, or `match` guard) or an operand of `and`, `or`, or `not`, which Python tests by jumping; as a value, the operand that decides it would be tested for truth twice. Inline Function: the function returns such an expression, and the call is such a condition. Split And-Condition and Join Nested Ifs, with Python 3.5 and 3.6 only: an operand may be neither a bool nor a constant, and these versions may test it once or twice. Introduce Guard Clause, with these versions only: the same for a condition with `and` or `or` that would be negated. Simplify Constant Condition: Python 3.5 or 3.6 may test an operand before the constant twice.",
+        "Extract Non-capturing Lambda / IIFE, Extract Method, Extract Variable, and Introduce Parameter: the expression is `and`, `or`, a chained comparison, or `not` or a conditional expression around one, and it is a condition (of an `if`, `elif`, `while`, `assert`, conditional expression, comprehension, or `match` guard) or an operand of `and`, `or`, or `not`, which Python tests by jumping; as a value, the operand that decides it would be tested for truth twice, and that operand is not proven to be a bool or another plain value. `allowRepeatedTruthTests` lifts it for Extract Method and Extract Variable. Inline Function: the function returns such an expression, and the call is such a condition. Split And-Condition and Join Nested Ifs, with Python 3.5 and 3.6 only: an operand may be neither a bool nor a constant, and these versions may test it once or twice. Introduce Guard Clause, with these versions only: the same for a condition with `and` or `or` that would be negated. Simplify Constant Condition: Python 3.5 or 3.6 may test an operand before the constant twice.",
         (
-            "Select the whole condition, or the whole statement that has it, not a part that Python tests by jumping.",
+            "Select the whole statement that has the condition, or one operand.",
+            "After asking the user, `allowRepeatedTruthTests` tests the operand twice, which only an object with its own `__bool__` or `__len__` can notice.",
         ),
     ),
     "closure-captures-variable": Explanation(
@@ -574,7 +575,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "expression-not-stable": Explanation(
-        "Extract Variable with additional occurrences, or all of them: the selection is not a literal, a name that nothing can rebind, or a lambda that is called at once everywhere, and `allowFewerEvaluations` is not given; or, also with that option, the function assigns or deletes a variable that the expression reads, where that can run between the first occurrence and the last; with `allOccurrences`, also when it visibly changes an object that the expression reads there, as `prices[0] = 0` or `prices.append(1)` does for `sum(prices)`.",
+        "Extract Variable with additional occurrences, or all of them: the selection is not a literal, a name that nothing can rebind, or a lambda that is called at once everywhere, and `allowFewerEvaluations` is not given; or, also with that option, the function assigns or deletes a variable that the expression reads, where that can run between the first occurrence and the last; with `allOccurrences`, also when anything there is not known to leave the objects that the expression reads alone, such as `prices.append(1)`, or a call of a parameter or of another library, for `sum(prices)`.",
         (
             "Give each occurrence a call of one function, which is evaluated with the values of that moment: `extract-iife --all --new-name NAME`.",
             "Replace one occurrence only.",
@@ -662,7 +663,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Pass the argument explicitly in the call.",),
     ),
     "local-name-taken": Explanation(
-        "Inline Function: the caller already uses the name a parameter or local of the function would get.",
+        "Inline Function: the caller already uses the name a parameter or local of the function would get, and the inlined code cannot share the caller's variable: its value may still be read, a nested function uses it, an argument reads or assigns it at the wrong time, or it may hold an object that would be freed earlier.",
         ("Give `newLocalNames` another name for the local.",),
     ),
     "global-resolves-differently": Explanation(
@@ -1005,7 +1006,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Write `__all__` as a list of string literals in the module itself first.",),
     ),
     "string-names-symbol": Explanation(
-        'Split Variable: a read to rename is in an f-string `=` field or a template string. Rename: a string or template string that the program can observe as source text names the symbol: an f-string `=` field whose text cannot be copied safely, a template string interpolation, a string annotation, or a string that `typing` takes for a type (`Optional["Order"]`).',
+        'Split Variable: a read to rename is in an f-string `=` field or a template string. Rename: a string or template string that the program can observe as source text names the symbol: an f-string `=` field whose text cannot be copied safely, a template string interpolation, a string annotation, or a string that `typing` takes for a type (`Optional["Order"]`). Move Static Member, Move to Module, Replace Duplicate Function, Convert to Instance Method, and Inline Function with `inlineAll`: a string that is used as a type names the member or function that would no longer be there.',
         ("Change the string that the message names first.",),
     ),
     "not-a-git-repository": Explanation(
@@ -1084,6 +1085,12 @@ EXPLANATIONS: dict[str, Explanation] = {
     "earlier-release": Explanation(
         "Remove Unused Returned Value with `allowEarlierRelease`: the value is freed when the function returns, not when the caller ends, so the program can behave differently if that does something.",
         ("Check that the value is not an object that cleans up when it is freed.",),
+    ),
+    "truth-tested-again": Explanation(
+        "Extract Method and Extract Variable with `allowRepeatedTruthTests`: an operand of the condition is now tested for truth twice where it decides the condition, so the program can behave differently where testing it runs code or its answer changes.",
+        (
+            "Check that the operand gives a plain value, such as a comparison of numbers does, and run the tests.",
+        ),
     ),
     "custom-equality-assumed": Explanation(
         "Chain Exclusive Ifs with `allowCustomEquality`: the variable is assumed to compare as the builtin types do; an `__eq__` of its own could make the chain behave differently. Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value with `allowCustomEquality`: the same, for a condition that is evaluated once more, or no longer.",

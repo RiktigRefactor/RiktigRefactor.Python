@@ -56,6 +56,7 @@ from riktigrefactor.names_in_strings import find_strings_naming_globals
 from riktigrefactor.names_looked_up import NAMES_THE_LANGUAGE_LOOKS_UP
 from riktigrefactor.names_set_from_outside import (
     star_import_that_may_bind,
+    why_builtins_may_be_replaced_in,
     why_global_may_be_set_from_outside,
 )
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
@@ -96,6 +97,7 @@ from riktigrefactor.source_statements import (
     statement_start,
 )
 from riktigrefactor.strict_zip import zip_strict
+from riktigrefactor.strings_as_types import check_no_string_names_as_a_type
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -347,6 +349,7 @@ class _Move:
             self._check_target_body_does_not_read_the_name(target_class)
         references = self._references(target_class)
         check_dynamic_access(self.context, member_symbol, name)
+        check_no_string_names_as_a_type(self.context, name)
         self._check_uses_have_the_source_class(references)
         self._check_no_star_import_binds_the_classes(references)
         self._check_no_metaclass_looks_up_the_classes(references)
@@ -562,8 +565,8 @@ class _Move:
                     self._check_builtin_is_no_global_at_run_time(occurrence.source_name)
 
     def _check_neither_module_replaces_its_builtins(self) -> None:
-        """A module that binds `__builtins__` looks up every builtin in what it binds, so a builtin in the moved code
-        may mean another object, including those that import statements and class statements look up.
+        """A builtin in the moved code may otherwise mean another object, including those that import statements and class
+        statements look up.
         """
         uses = [
             node
@@ -579,18 +582,10 @@ class _Move:
         if not uses:
             return
         for file in (self.source, self.target):
-            if (
-                "__builtins__"
-                in self.context.bindings.module_of_file(file.path).module_level_names
-            ):
-                why, location = f"{file.path} binds __builtins__", None
-            else:
-                found = why_global_may_be_set_from_outside(
-                    self.context, file, "__builtins__"
-                )
-                if found is None:
-                    continue
-                why, location = f"{found[0]}, in {file.path}", found[1]
+            found = why_builtins_may_be_replaced_in(self.context, file)
+            if found is None:
+                continue
+            why, location = found
             raise self.refuse(
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
                 f"{self.name} uses builtins, which may be other objects in one of the modules: {why}.",

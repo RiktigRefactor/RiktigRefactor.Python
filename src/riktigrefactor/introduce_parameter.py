@@ -20,7 +20,6 @@ from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.extract_variable import (
     ExtractVariableCodes,
     _check_expression_can_stand_alone,
-    _check_truth_is_tested_as_often,
     _evaluated_before_in_statement,
 )
 from riktigrefactor.independent_expressions import IndependentExpressions
@@ -64,6 +63,7 @@ from riktigrefactor.reorder_parameters import (
     _Signature,
 )
 from riktigrefactor.reordered_lists import significant_characters
+from riktigrefactor.repeated_truth_tests import operand_whose_test_may_be_seen
 from riktigrefactor.selected_expression import SelectedExpression, selected_expression
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
@@ -81,6 +81,7 @@ from riktigrefactor.source_statements import (
     newline_of,
     statement_fills_its_lines,
 )
+from riktigrefactor.truth_tests import may_be_tested_by_jumps
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -177,9 +178,7 @@ class _IntroduceParameter:
         self.assignment = self._assignment_that_the_parameter_replaces()
         self._check_new_name()
         _check_expression_can_stand_alone(self.file, self.expression)
-        _check_truth_is_tested_as_often(
-            self.file, selection.parents, self.expression, self.expression
-        )
+        self._check_truth_is_tested_as_often()
         self.may_be_evaluated_anywhere = is_immutable_literal(self.expression) or (
             isinstance(self.expression, ast.Name)
             and self._is_defined_outside_functions(self.expression)
@@ -287,6 +286,22 @@ class _IntroduceParameter:
             )
 
     # ---- the expression --------------------------------------------------------------------------------------
+
+    def _check_truth_is_tested_as_often(self) -> None:
+        """`if a and b:` tests `a` once; as an argument it is tested, and `if new:` tests the `a` that it kept again."""
+        operand = operand_whose_test_may_be_seen(
+            self.context, self.file, self.expression
+        )
+        if operand is not None and may_be_tested_by_jumps(
+            self.expression, lambda node: self.selection.parents.get(id(node))
+        ):
+            raise RefusalError(
+                _Codes.TRUTH_TEST_COUNT_CHANGES,
+                f"As an argument, `{self.file.text_of(operand)}` would be tested for truth twice where it decides the "
+                "condition, and it is not proven to be a bool or another plain value.",
+                self._location(self.expression),
+                "Select one operand of the condition.",
+            )
 
     def _is_stable(self, expression: ast.AST) -> bool:
         return is_immutable_literal(expression) or (

@@ -86,14 +86,28 @@ def report(size, log):
   `a + b` is one in `a + b + c`, but not in `c + a + b`, which adds `c + a` first.
 - The variable is assigned before the statement of the first occurrence, and every other occurrence follows the rules of [additional occurrences](#additional-occurrences).
 - An occurrence that the variable cannot replace refuses the whole: in another branch, a nested function, lambda, comprehension, or class, an f-string, a match pattern (also `case None:`), an annotation, a type alias, or the target of an augmented assignment such as `size += 1`, which reads it.
-- What the function assigns or deletes in the middle refuses it too, also with `--allow-fewer-evaluations`: a variable that the expression reads, or an object that it reads.
-  For `sum(prices)` that is `prices[0] = 0`, `del prices[1:]`, `prices += more`, and a method call such as `prices.append(1)`, unless a method of that name only reads the builtin types, as `count` does.
-  The same through a likely alias: after `best = prices`, or for `price` in `for price in prices`.
-  `order.total * 2` reads one attribute, so `order.name = ""` is no change, but `order.update()` is.
-  A call that gets the object, such as `fill(prices)`, is not seen as a change; `--allow-fewer-evaluations` accepts it.
-  In the middle is from the statement of the first occurrence to the end of the statement of the last, or of a loop around it, and in a nested function that exists by then.
+- What may change the value in the middle refuses it too, also with `--allow-fewer-evaluations`: an assignment of a variable that the expression reads, and any code that is not known to leave what the expression reads alone ([below](#what-is-known-to-change-nothing)).
+  In the middle is from the statement of the first occurrence to the last occurrence, or to the end of a loop around it, and in a nested function that exists by then.
+  A call around the last occurrence, or the assignment of its value, comes after it: `log(order.total)` is no obstacle when nothing follows.
 - The refusal has a reason with a location for each of these, and suggests only what was tried and succeeds: the `--also` options for the occurrences that are safe, and the command of the next section.
 - The result has `replacedOccurrences`, and the command prints it; one is a success too.
+
+### What is known to change nothing
+
+- Calls of builtins that only read, such as `len`, `sorted`, `print` and `isinstance`; of modules such as `math`, `re`, `itertools` and `datetime`; of `logging` functions, and of a logger that is assigned `logging.getLogger(...)`.
+- Calls of the methods that only read the builtin types, such as `prices.count(5)` and `names.get("a")`, unless a class of the workspace has a method of that name.
+- Calls of a function of the workspace, of a method through `self`, and of a class, when the same holds for all of its body.
+- An assignment to another attribute: `order.name = ""` for `order.total * 2`, but not when `total` is a property.
+  Every object counts as possibly the same one: `other.total = 5` is a change of `order.total`.
+- A change of an object that the function made itself, such as `found.append(1)` after `found = []`, and that it has not put into another object or passed on.
+- Anything, when the expression reads only numbers and strings: a parameter such as `size: int`, or a variable or a global that is only assigned such values.
+
+Everything else counts as a change: a call of a parameter or of another library, a `with` of anything but `open`, `await`, `yield`, an `import`, a decorator.
+So does `groups[key]` where a file of the workspace mentions `defaultdict` or `__missing__`, since reading may add an element.
+
+An operator, an iteration, and the reading of an attribute count as harmless, unless the attribute is a property of the workspace that does something.
+So an iterator that the expression or a loop in the middle uses up is not seen: `list(lines)` for an open file gives nothing the second time.
+Neither is `size += 1` for a number that is an array of a library, which changes the array itself.
 
 ### When the value changes in the middle
 
@@ -138,6 +152,20 @@ An expression that spans lines is copied with its comments and parenthesized, so
 
 After the edit, the tool checks that the file compiles, that every other name binds to the same symbol as before, that every name in the copied expression binds as it did in the selection, and that the new name is one new local of the function, written once and read once for each occurrence.
 
+## Naming a condition
+
+A condition such as `isinstance(age, int) and "adult" in kinds and age >= 18` can be named when every operand that is tested again certainly gives a bool or another plain value:
+
+- `is`, `is not`, `in`, `not in`, and `not`;
+- `isinstance`, `issubclass`, `callable`, `hasattr`, `bool`, `any`, and `all`, when the name is certainly the builtin;
+- literals, local variables that are only ever assigned plain values, and operations and comparisons on these.
+
+The last operand of `and` and `or` can be anything, since it is tested once in both forms.
+
+`first < 4` for a parameter is not proven: the `__lt__` of an object can return anything, though it is a bool for every number.
+`--allow-repeated-truth-tests` (`allowRepeatedTruthTests`) names such a condition too, with the warning `truth-tested-again`.
+Only an object with its own `__bool__` or `__len__` that has an effect, or changes its answer, can tell the difference.
+
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
@@ -148,6 +176,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The statement is not one of those above, does not start its line, or is a docstring, or is at module level or in a class body (`statement-not-supported`).
 - The expression might not be evaluated exactly once (`evaluated-conditionally`).
 - The expression is `and`, `or`, a chained comparison, or `not` or a conditional expression around one, and the selection or an additional occurrence is a condition (of an `if`, `elif`, `while`, `assert`, conditional expression, comprehension, or `match` guard, or a branch of a conditional expression that is one) or an operand of `and`, `or`, or `not`: Python tests such a condition by jumping, so `if a and b:` tests `a` once, where `v = a and b` tests it and `if v:` tests the `a` it kept again (`truth-test-count-changes`).
+  That is accepted when nothing can see the second test, because [each operand that may decide gives a plain value](#naming-a-condition).
 - Something evaluated before it in the statement is not stable, and neither is the expression; or a `:=` is evaluated before it; or a keyword argument is written before a positional one in a call around it (`evaluation-order-changes`).
 - The function uses `locals()`, `vars()`, `dir()`, `eval`, or `exec`, or the workspace uses frames, which could see the new variable (`dynamic-access-possible`).
 

@@ -144,6 +144,15 @@ def add_options_for_additional_occurrences(
     )
 
 
+def add_option_for_repeated_truth_tests(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--allow-repeated-truth-tests",
+        action="store_true",
+        help="name a condition such as `a < b and c < d` although the truth of an operand is then tested twice, which can "
+        "change what the program does where testing it runs code",
+    )
+
+
 def additional_occurrences_from_command_line(
     location: Location, arguments: argparse.Namespace
 ) -> tuple[GivenLocation, ...]:
