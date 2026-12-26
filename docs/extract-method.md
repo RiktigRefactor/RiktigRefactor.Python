@@ -4,15 +4,21 @@ Extract Method moves a selected expression, or whole statements of one block, in
 It is [Extract Non-capturing Lambda / IIFE](extract-iife.md) with a name and a new home: the selection, its checks, and what is passed and returned are the same, and only the place of the function differs.
 The specification's page is [extract-method.md](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/extract-method.md).
 
+## An expression
+
 An expression becomes the returned value:
 
+### Before
+
 ```python
-# Before
 def invoice(subtotal, rate):
     tax = subtotal * rate
     return subtotal + tax
+```
 
-# After
+### After
+
+```python
 def compute_tax(subtotal, rate):
     return subtotal * rate
 
@@ -21,16 +27,22 @@ def invoice(subtotal, rate):
     return subtotal + tax
 ```
 
+## Statements
+
 Statements become the body, and the variables they assign come back in a tuple:
 
+### Before
+
 ```python
-# Before
 def area_and_perimeter(width, height):
     area = width * height
     perimeter = 2 * (width + height)
     return area, perimeter
+```
 
-# After
+### After
+
+```python
 def extracted(width, height):
     area = width * height
     perimeter = 2 * (width + height)
@@ -43,16 +55,22 @@ def area_and_perimeter(width, height):
 
 A condition such as `a and b` in an `if` is accepted when [testing an operand for truth twice cannot be seen](extract-variable.md#naming-a-condition), or with `--allow-repeated-truth-tests`.
 
+## Statements with a `return`
+
 Statements that hold a `return` are accepted when every path through them returns or raises, or when only the end of the function's body follows, and the call is returned (see [Extract Non-capturing Lambda / IIFE](extract-iife.md#what-is-passed-and-returned)):
 
+### Before
+
 ```python
-# Before
 def total(subtotal, discount):
     if subtotal < discount:
         return 0
     return subtotal - discount
+```
 
-# After
+### After
+
+```python
 def extracted(subtotal, discount):
     if subtotal < discount:
         return 0
