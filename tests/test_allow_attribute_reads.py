@@ -6,6 +6,7 @@ import sys
 import textwrap
 
 import pytest
+from running_python import save_the_running_version_for
 from test_mcp import call, result_of
 
 from riktigrefactor import cli
@@ -357,6 +358,7 @@ def test_the_commit_message_names_the_option_and_the_warning(tmp_path, capsys):
 
 def test_the_option_through_mcp(tmp_path):
     (tmp_path / "main.py").write_text(program_with("log(item)"))
+    save_the_running_version_for(tmp_path)
     arguments = {
         "workspace": str(tmp_path),
         "location": {"file": "main.py", "selectionPattern": r"log\((item\.name)\)"},

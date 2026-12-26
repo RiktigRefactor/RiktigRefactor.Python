@@ -11,11 +11,12 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from riktigrefactor import batch_switch, report_issue
+from riktigrefactor import batch_switch, other_python, report_issue
 from riktigrefactor.batch import (
     BatchRequestError,
     BatchStatus,
     action_from_json,
+    python_of_the_batch,
     run_batch,
 )
 from riktigrefactor.commit_message import commit_message
@@ -23,11 +24,13 @@ from riktigrefactor.explanations import UnknownCodeError, explain
 from riktigrefactor.protocol import (
     ALLOW_CALLER_INFO_CHANGES_OPTION,
     EXPERIMENTAL_OPTION,
+    PYTHON_OPTION,
     RefusalError,
     Refused,
     RequestMistakeError,
     Success,
 )
+from riktigrefactor.python_version import RUNNING_VERSION, choose_version
 from riktigrefactor.refactoring_descriptor import OverRange
 from riktigrefactor.refactorings import REFACTORINGS, REFACTORINGS_BY_NAME
 from riktigrefactor.tool_descriptions import (
@@ -121,6 +124,11 @@ def _options_schema(refactoring):
             "type": "boolean",
             "description": "Accepted as in other languages; Python has no caller information, so it changes nothing.",
         }
+    properties[PYTHON_OPTION] = {
+        "type": "string",
+        "description": 'The version of Python to check the change against, such as "3.9". Needed unless the project '
+        "names exactly one version or has a setting; the refusal `python-version-needed` says which to give.",
+    }
     properties[EXPERIMENTAL_OPTION] = {
         "type": "boolean",
         "description": "Run an experimental refactoring, which might change behavior in cases that nobody has found "
@@ -326,10 +334,14 @@ def _write(workspace, edits):
         raise _CallError(f"Cannot apply the changes: {error}. {outcome}") from error
 
 
+def _is_refused_as_experimental(refactoring, options):
+    return refactoring.is_experimental and not options.get(EXPERIMENTAL_OPTION)
+
+
 def _run_refactoring(refactoring, arguments):
     path = arguments["workspace"]
     options = arguments.get("options", {})
-    if refactoring.is_experimental and not options.get(EXPERIMENTAL_OPTION):
+    if _is_refused_as_experimental(refactoring, options):
         # The library refuses this too; here it comes before the workspace is looked for.
         reason = refactoring.experimental_refusal_reason()
         return Refused(str(Path(path).resolve()), (reason,))
@@ -394,8 +406,34 @@ def _list_refactorings():
     }
 
 
-def _structured_result(name, arguments, schema):
-    _check(arguments, schema, "arguments")
+def _python_of_the_call(name, arguments):
+    """The option `python` of a call, and whether the call needs a version at all."""
+    if name in ("explain_refusal", "list_refactorings"):
+        return None, False
+    if name == "batch":
+        try:
+            return python_of_the_batch(arguments["actions"]), True
+        except BatchRequestError as error:
+            raise _CallError(str(error)) from error
+    options = arguments.get("options", {})
+    refactoring = REFACTORINGS_BY_NAME[name.replace("_", "-")]
+    return options.get(PYTHON_OPTION), not _is_refused_as_experimental(
+        refactoring, options
+    )
+
+
+def _other_python_for(name, arguments):
+    """The Python that must answer the call, or None for the running one; raises `RefusalError`."""
+    option, needs_a_version = _python_of_the_call(name, arguments)
+    if not needs_a_version:
+        return None
+    chosen = choose_version(_existing_workspace(arguments["workspace"]), option)
+    if chosen.version == RUNNING_VERSION:
+        return None
+    return other_python.find_python(chosen)
+
+
+def _structured_result(name, arguments):
     if name == "explain_refusal":
         try:
             return explain(arguments["code"]), False
@@ -413,7 +451,13 @@ def _text_result(text, is_error):
     return {"content": [{"type": "text", "text": text}], "isError": is_error}
 
 
-def call_tool(name, arguments):
+def _structured_content_result(structured, is_error):
+    result = _text_result(json.dumps(structured, ensure_ascii=False), is_error)
+    result["structuredContent"] = structured
+    return result
+
+
+def call_tool(name, arguments, *, is_the_chosen_python=False):
     """The `tools/call` result; raises `UnknownToolError`."""
     if name == "batch" and not batch_switch.BATCH_IS_ON:
         return _text_result(batch_switch.BATCH_IS_OFF_MESSAGE, True)
@@ -421,7 +465,17 @@ def call_tool(name, arguments):
     if name not in schemas:
         raise UnknownToolError(f"Unknown tool: {name}")
     try:
-        structured, is_error = _structured_result(name, arguments, schemas[name])
+        _check(arguments, schemas[name], "arguments")
+        if not is_the_chosen_python:
+            try:
+                other = _other_python_for(name, arguments)
+            except RefusalError as error:
+                root = str(Path(arguments["workspace"]).resolve())
+                refused = Refused(root, (error.to_reason(),))
+                return _structured_content_result(refused.to_json(), True)
+            if other is not None:
+                return other.answer_mcp_call(name, arguments)
+        structured, is_error = _structured_result(name, arguments)
     except (_CallError, RequestMistakeError) as error:
         return _text_result(str(error), True)
     except RecursionError:
@@ -434,6 +488,4 @@ def call_tool(name, arguments):
             f"{report_issue.crash_line(VERSION)}",
             True,
         )
-    result = _text_result(json.dumps(structured, ensure_ascii=False), is_error)
-    result["structuredContent"] = structured
-    return result
+    return _structured_content_result(structured, is_error)

@@ -18,6 +18,7 @@ from riktigrefactor import (
     git_commit,
     markers,
     newer_version,
+    other_python,
     report_issue,
 )
 from riktigrefactor.batch import (
@@ -25,6 +26,7 @@ from riktigrefactor.batch import (
     BatchResult,
     BatchStatus,
     parse_actions,
+    python_of_actions,
     run_batch,
 )
 from riktigrefactor.commit_message import commit_message
@@ -32,8 +34,10 @@ from riktigrefactor.diff import unified_diff
 from riktigrefactor.explanations import UnknownCodeError, explain, text_of_explanation
 from riktigrefactor.install_instructions import install_instructions_from
 from riktigrefactor.mcp_server import serve_standard_streams
+from riktigrefactor.mcp_tools import call_tool
 from riktigrefactor.protocol import (
     ALLOW_CALLER_INFO_CHANGES_OPTION,
+    PYTHON_OPTION,
     Location,
     Reason,
     RefactoringWarning,
@@ -45,6 +49,7 @@ from riktigrefactor.protocol import (
     Success,
     to_json,
 )
+from riktigrefactor.python_version import RUNNING_VERSION, choose_version
 from riktigrefactor.refactoring_descriptor import (
     OverRange,
     UsageError,
@@ -74,6 +79,15 @@ def _add_experimental_argument(command: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_python_argument(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--python",
+        metavar="VERSION",
+        help="the version of Python to check against, such as 3.9; needed unless the project names exactly one"
+        " version, or has a setting: python in [tool.riktig] of pyproject.toml, or in riktig.toml",
+    )
+
+
 def _add_batch_command(commands) -> None:
     batch_command = commands.add_parser(
         "batch", help="run several refactorings together, from a JSON Lines file"
@@ -87,6 +101,7 @@ def _add_batch_command(commands) -> None:
         "actions",
         help="the JSON Lines file of requests, with locations in the original files",
     )
+    _add_python_argument(batch_command)
     mode = batch_command.add_mutually_exclusive_group()
     mode.add_argument(
         "--atomic",
@@ -140,6 +155,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
             "--file",
             help="the file to refactor; optional when exactly one file has selection markers",
         )
+        _add_python_argument(command)
         command.add_argument(
             "--apply",
             action="store_true",
@@ -220,6 +236,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
         "--workspace",
         help="the project root directory to check; without it, the workspace and git checks are skipped",
     )
+    _add_python_argument(doctor_command)
     doctor_command.add_argument(
         "--json",
         action="store_true",
@@ -318,6 +335,8 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
         given_options = request.to_json("")["options"]
         if getattr(arguments, "allow_caller_info_changes", False):
             given_options[ALLOW_CALLER_INFO_CHANGES_OPTION] = True
+        if arguments.python is not None:
+            given_options[PYTHON_OPTION] = arguments.python
         message = commit_message(
             refactoring.name, request, workspace, result, given_options
         )
@@ -367,6 +386,9 @@ def _main_batch(arguments: argparse.Namespace) -> int:
         else:
             print(_describe_refusal(refusal), file=sys.stderr)
         return EXIT_REFUSED
+    exit_code = _run_with_other_python(arguments)
+    if exit_code is not None:
+        return exit_code
     try:
         workspace = Workspace.load(arguments.workspace)
         actions_text = Path(arguments.actions).read_text(encoding="utf-8")
@@ -430,7 +452,73 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error: {batch_switch.BATCH_IS_OFF_MESSAGE}", file=sys.stderr)
         return EXIT_ERROR
     arguments = build_argument_parser().parse_args(given)
+    arguments.given = given
+    arguments.is_the_chosen_python = False
     return _with_a_deep_stack(lambda: _main_reporting_failures(arguments))
+
+
+def run_with_this_python(given: Sequence[str]) -> int:
+    """For other_python.py: runs the command as `main` does, with this Python as the version that was chosen. The first
+    argument says what chose it, since this Python may read less of a project's files.
+    """
+    arguments = build_argument_parser().parse_args(given[1:])
+    arguments.is_the_chosen_python = True
+    arguments.source_of_the_version = given[0]
+    return _with_a_deep_stack(lambda: _main_reporting_failures(arguments))
+
+
+def answer_one_mcp_call(_: Sequence[str]) -> int:
+    """For other_python.py: reads a call of an MCP tool from stdin, and prints its result."""
+    call = json.loads(sys.stdin.read())
+
+    def answer() -> int:
+        result = call_tool(call["name"], call["arguments"], is_the_chosen_python=True)
+        print(json.dumps(result))
+        return EXIT_SUCCESS
+
+    return _with_a_deep_stack(answer)
+
+
+def _other_python_for(arguments: argparse.Namespace) -> other_python.OtherPython | None:
+    """The Python that must run the command, or None for the running one; raises `RefusalError`."""
+    if arguments.is_the_chosen_python:
+        return None
+    option = arguments.python
+    if option is None and arguments.command == "batch":
+        option = python_of_actions(Path(arguments.actions).read_text(encoding="utf-8"))
+    chosen = choose_version(arguments.workspace, option)
+    if chosen.version == RUNNING_VERSION:
+        return None
+    return other_python.find_python(chosen)
+
+
+def _run_with_other_python(arguments: argparse.Namespace) -> int | None:
+    """The exit code of the command, run by the Python that it needs; None when that is the running one."""
+    try:
+        other = _other_python_for(arguments)
+    except RefusalError as refusal:
+        root = str(Path(arguments.workspace).resolve())
+        _report_refusal(Refused(root, (refusal.to_reason(),)), arguments.json)
+        return EXIT_REFUSED
+    except (OSError, BatchRequestError, RequestMistakeError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    if other is None:
+        return None
+    exit_code = other.run_command_line(arguments.given)
+    # A signal that ended it gives another code.
+    return exit_code if 0 <= exit_code <= EXIT_COMMIT_FAILED else EXIT_ERROR
+
+
+def _doctor_with_other_python(arguments: argparse.Namespace) -> int | None:
+    """As `_run_with_other_python`, but the running Python makes the report when no other one can."""
+    if arguments.workspace is None:
+        return None
+    try:
+        other = _other_python_for(arguments)
+    except (RefusalError, RequestMistakeError):
+        return None  # the report says so
+    return None if other is None else other.run_command_line(arguments.given)
 
 
 def _with_a_deep_stack(run: Callable[[], int]) -> int:
@@ -515,6 +603,9 @@ def _main(arguments: argparse.Namespace) -> int:
         sys.stdout.write(report_issue.current_draft_issue())
         return EXIT_SUCCESS
     if arguments.command == "doctor":
+        exit_code = _doctor_with_other_python(arguments)
+        if exit_code is not None:
+            return exit_code
         report = doctor.build_report(
             arguments.workspace,
             os.environ,
@@ -522,6 +613,8 @@ def _main(arguments: argparse.Namespace) -> int:
             Path.home(),
             newer_version.fetch_dist_tags,
             doctor.python_interpreter(),
+            arguments.python,
+            getattr(arguments, "source_of_the_version", None),
         )
         sys.stdout.write(doctor.render(report, arguments.json))
         return doctor.exit_code_for(report)
@@ -539,6 +632,9 @@ def _main(arguments: argparse.Namespace) -> int:
         reason = refactoring.experimental_refusal_reason()
         _report_refusal(Refused(root, (reason,)), arguments.json)
         return EXIT_REFUSED
+    exit_code = _run_with_other_python(arguments)
+    if exit_code is not None:
+        return exit_code
     try:
         original, workspace, result = _run(arguments)
     except RefusalError as error:
