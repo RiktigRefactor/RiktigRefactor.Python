@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from riktigrefactor.protocol import Refused, RemoveUnusedReturnedValueRequest
 from riktigrefactor.remove_unused_returned_value import remove_unused_returned_value
 from riktigrefactor.selection_pattern import locate_by_pattern
 from riktigrefactor.workspace import Workspace
+
+ANY_DECORATOR = pytest.mark.skipif(
+    sys.version_info < (3, 9), reason="a decorator is a dotted name before Python 3.9"
+)
 
 
 def outcome(program: str, pattern: str = r"return[ (\[]*\s*(unread)", **options: bool):
@@ -201,10 +207,10 @@ def test_a_return_of_a_nested_function_is_another_one():
         "later = lambda a=(yield): 0",
         "def later(a=(yield)): pass",
         "def later(*, a=(yield)): pass",
-        "@(yield)\n    def later(): pass",
+        pytest.param("@(yield)\n    def later(): pass", marks=ANY_DECORATOR),
         "class Later((yield)): pass",
         "class Later(metaclass=(yield)): pass",
-        "@(yield)\n    class Later: pass",
+        pytest.param("@(yield)\n    class Later: pass", marks=ANY_DECORATOR),
     ],
 )
 def test_a_yield_in_the_header_of_a_nested_scope_makes_a_generator(statement):
