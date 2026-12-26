@@ -7,7 +7,7 @@ once, and is used only by calling it; then `self` in its undecorated methods is 
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, reads_that_make_a_module
 from riktigrefactor.names_in_strings import (
@@ -167,9 +167,30 @@ def why_a_class_may_have_unseen_subclasses(
     return context.cache[key]
 
 
+def look_for_unseen_subclasses(
+    context: AnalyzedWorkspace, class_symbols: Iterable[Symbol]
+) -> None:
+    """Remembers for all the classes at once when nothing reaches any of them by its spelling, which is the usual case."""
+    symbols = list(class_symbols)
+    key = ("nothing-reaches-by-spelling", frozenset(symbols))
+    if len(symbols) > 1 and key not in context.cache:
+        context.cache[key] = not any(
+            find_access_by_spelling(context, symbols, follows_star_imports=True)
+        )
+        if context.cache[key]:
+            context.cache.update(
+                {("nothing-reaches-by-spelling", symbol): True for symbol in symbols}
+            )
+
+
 def _find_why_a_class_may_have_unseen_subclasses(
     context: AnalyzedWorkspace, class_symbol: Symbol
 ) -> str | None:
+    accesses = []
+    if not context.cache.get(("nothing-reaches-by-spelling", class_symbol)):
+        accesses = find_access_by_spelling(
+            context, [class_symbol], follows_star_imports=True
+        )
     known_uses = set()
     for occurrence in context.bindings.occurrences_with_origin(class_symbol):
         file = context.file(occurrence.file)
@@ -178,9 +199,7 @@ def _find_why_a_class_may_have_unseen_subclasses(
         )
         if isinstance(occurrence.node, ast.Attribute):
             known_uses.add(file.location_of_node(occurrence.node.value))
-    for _, description, location in find_access_by_spelling(
-        context, [class_symbol], follows_star_imports=True
-    ):
+    for _, description, location in accesses:
         if location not in known_uses:
             return f"may be reached by its spelling, by {description}"
     key = "why-a-class-may-have-unseen-subclasses"

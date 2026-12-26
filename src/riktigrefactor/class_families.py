@@ -1,8 +1,8 @@
 """Families of classes, and which objects certainly belong to one.
 
 A family is a class with all the classes of the workspace that it is related to through base classes, in either
-direction. Its members have one base class at most, so the methods that an object of the family has are those of the
-family and of `object`, and nothing else.
+direction. Every base class is in the family, or is one of the standard library whose names are known, so the methods that
+an object of the family has are those of the family and of these base classes, and nothing else.
 
 `ClassFamilies.family_of_receiver` proves what `x` in `x.name` is. That rests on every object that a method of the family
 gets as `self` being of the family, and on no code making a subclass that this does not see. So `why_open` finds each
@@ -17,20 +17,33 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax
-from riktigrefactor.class_namespaces import origin_of_expression
+from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.closed_classes import (
     METHODS_RECEIVING_THE_CLASS,
+    look_for_unseen_subclasses,
     method_whose_first_parameter_is,
     symbol_of_class,
     why_a_class_may_have_unseen_subclasses,
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
-from riktigrefactor.names_in_strings import global_may_be_rebound
+from riktigrefactor.names_in_strings import (
+    global_may_be_rebound,
+    look_for_paths_naming_globals,
+)
+from riktigrefactor.names_of_standard_bases import (
+    WORDS_THAT_CHANGE_WHAT_UNITTEST_FINDS,
+    is_enumeration,
+    is_exception,
+    is_test_case,
+    may_be_used_by_standard_base,
+    names_of_standard_base,
+)
 from riktigrefactor.protocol import Location
 from riktigrefactor.reflection import (
     attribute_names_in_call,
     decorates_for_pytest,
     imports_other_packages,
+    is_a_file_of_the_workspace_too,
     is_standard_module,
 )
 from riktigrefactor.semantics import (
@@ -124,6 +137,14 @@ class ClassDefinition:
 Family = frozenset  # of the symbols of its classes
 
 
+def _is_plain_literal(file: SourceFile, node: ast.expr) -> bool:
+    return isinstance(node, _LITERALS) and not isinstance(node, ast.JoinedStr)
+
+
+def without_subscript(node: ast.expr) -> ast.expr:
+    return node.value if isinstance(node, ast.Subscript) else node
+
+
 class ClassFamilies:
     """With `trusts_type_hints`, a class that an annotation names is not open for that, and `type_hints` says what else
     an object is.
@@ -151,6 +172,7 @@ class ClassFamilies:
                     self._related[symbol].add(base)
                     self._related[base].add(symbol)
         self._why_open: dict[Family, list[tuple[str, Location]]] = {}
+        self._standard_bases: dict[Family, list[tuple[ClassDefinition, object]]] = {}
         self._why_not_understood: dict[Family, tuple[str, Location] | None] = {}
         self.type_hints = TypeHints(self) if trusts_type_hints else None
 
@@ -200,6 +222,7 @@ class ClassFamilies:
     def why_not_understood(self, family: Family) -> tuple[str, Location] | None:
         """What in the class statements keeps the methods of the objects from being those that the classes define."""
         if family not in self._why_not_understood:
+            look_for_paths_naming_globals(self.context, family)
             self._why_not_understood[family] = next(
                 (
                     (f"{member.node.name} {why}", member.location)
@@ -213,12 +236,12 @@ class ClassFamilies:
 
     def _why_class_is_not_understood(self, member: ClassDefinition) -> str | None:
         node = member.node
-        if node not in member.file.tree.body:
-            return "is not defined at the top level of the module"
-        if len(node.bases) > 1:
-            return "has more than one base class"
+        scope = member.symbol.scope
+        is_in_a_function = bool(scope) and scope[-1].kind is ScopeKind.FUNCTION
+        if node not in member.file.tree.body and not is_in_a_function:
+            return "is not defined at the top level of the module or in a function"
         if any(not self._is_known_base(member.file, base) for base in node.bases):
-            return "has a base class that is not a class of the workspace, which may define or look up the name"
+            return "has a base class that is not known, which may define or look up the name"
         if node.keywords or node.decorator_list or getattr(node, "type_params", None):
             return "has a class keyword, decorator, or type parameter"
         scope = self.bindings.module_of_file(member.file.path).scope_of(node)
@@ -234,9 +257,90 @@ class ClassFamilies:
         return None
 
     def _is_known_base(self, file: SourceFile, base: ast.expr) -> bool:
-        return self._is_builtin(file, base, "object") or (
-            self.class_named_by(file, base) is not None
+        base = without_subscript(base)
+        return (
+            self._is_builtin(file, base, "object")
+            or self.class_named_by(file, base) is not None
+            or self._names_of_standard_base(file, base) is not None
         )
+
+    def _names_of_standard_base(
+        self, file: SourceFile, base: ast.expr
+    ) -> frozenset[str] | None:
+        origin = origin_of_expression(self.context, file, base)
+        if origin is None or is_a_file_of_the_workspace_too(self.context, origin):
+            return None
+        return names_of_standard_base(standard_object(origin))
+
+    def standard_bases(self, family: Family) -> list[tuple[ClassDefinition, object]]:
+        """The classes from the standard library that classes of the family are based on, other than `object`."""
+        if family not in self._standard_bases:
+            self._standard_bases[family] = [
+                (member, standard_object(origin))
+                for member in self.members(family)
+                for base in map(without_subscript, member.node.bases)
+                if self._names_of_standard_base(member.file, base) is not None
+                for origin in [origin_of_expression(self.context, member.file, base)]
+            ]
+        return self._standard_bases[family]
+
+    def why_a_base_may_use(
+        self, family: Family, names: set[str]
+    ) -> tuple[str, Location] | None:
+        """Why a base class from the standard library may have one of the names, or find a method by it."""
+        for member, base in self.standard_bases(family):
+            name = next(
+                (n for n in sorted(names) if may_be_used_by_standard_base(base, n)),
+                None,
+            )
+            if name is not None:
+                return (
+                    f"{member.node.name} has the base class {base.__name__}, which may have {name} or look it up",
+                    member.location,
+                )
+        for member, base in self.standard_bases(family):
+            if is_test_case(base) and self._chooses_tests_by_another_prefix():
+                return (
+                    f"the workspace changes by which names unittest finds the methods of {member.node.name}",
+                    member.location,
+                )
+        if any(is_exception(base) for _, base in self.standard_bases(family)):
+            return self._class_that_may_have_a_caught_class_as_its_base(names)
+        return None
+
+    def _chooses_tests_by_another_prefix(self) -> bool:
+        return any(
+            word in file.text
+            for file in self.context.workspace.files.values()
+            for word in WORDS_THAT_CHANGE_WHAT_UNITTEST_FINDS
+        )
+
+    def _may_be_any_class(self, file: SourceFile, base: ast.expr) -> bool:
+        base = without_subscript(base)
+        origin = origin_of_expression(self.context, file, base)
+        return (
+            origin is None
+            or origin.kind not in (SymbolKind.BUILTIN, SymbolKind.EXTERNAL)
+        ) and self.class_named_by(file, base) is None
+
+    def _class_that_may_have_a_caught_class_as_its_base(
+        self, names: set[str]
+    ) -> tuple[str, Location] | None:
+        """`sys.exc_info()` and `__exit__` give the class of an exception, which a class statement can use as a base."""
+        for definitions in self.definitions.values():
+            for definition in definitions:
+                if any(
+                    self.bindings_in_class(definition, name) for name in names
+                ) and any(
+                    self._may_be_any_class(definition.file, base)
+                    for base in definition.node.bases
+                ):
+                    return (
+                        f"{definition.node.name} has a base class that is not known, which may be the class of a "
+                        "caught exception",
+                        definition.location,
+                    )
+        return None
 
     def class_named_by(self, file: SourceFile, node: ast.expr) -> Symbol | None:
         origin = origin_of_expression(self.context, file, node)
@@ -326,7 +430,19 @@ class ClassFamilies:
             self.bindings_in_class(member, "__new__")
             for member in self.members(self.family_of(symbol))
         )
-        return None if makes_other_objects else symbol
+        if makes_other_objects or self.may_create_a_class(call, symbol):
+            return None
+        return symbol
+
+    def may_create_a_class(self, call: ast.Call, called: Symbol) -> bool:
+        """`Color("Shade", "RED BLUE")` makes a class, where Color is an Enum without members."""
+        gets_one_value = len(call.args) == 1 and not (
+            call.keywords or isinstance(call.args[0], ast.Starred)
+        )
+        return not gets_one_value and any(
+            is_enumeration(base)
+            for _, base in self.standard_bases(self.family_of(called))
+        )
 
     def class_of_super(self, file: SourceFile, call: ast.Call) -> Symbol | None:
         """The class whose methods `super()` or `super(C, self)` is written for."""
@@ -378,13 +494,20 @@ class ClassFamilies:
         families = {self.family_of(class_symbol) for class_symbol in classes}
         return classes[0] if len(families) == 1 else None
 
-    def is_builtin_value(self, file: SourceFile, node: ast.expr) -> bool:
-        """Whether the value is certainly of a builtin type: a literal, `str(x)`, or a variable that only holds those."""
-        return self._makes_builtin_value(file, node) or (
+    def is_builtin_value(
+        self, file: SourceFile, node: ast.expr, other_than: Family
+    ) -> bool:
+        """Whether the value is certainly of a builtin type: a literal, `str(x)`, or a variable that only holds those; and
+        not of the family, since `str(x)` can give an object of a subclass of `str`.
+        """
+        is_builtin = self._makes_builtin_value
+        if self.standard_bases(other_than):
+            is_builtin = _is_plain_literal
+        return is_builtin(file, node) or (
             isinstance(node, (ast.Name, ast.Attribute))
             and bool(self._values_of_variable(file, node))
             and all(
-                self._makes_builtin_value(value_file, value)
+                is_builtin(value_file, value)
                 for value_file, value in self._values_of_variable(file, node)
             )
         )
@@ -452,6 +575,7 @@ class ClassFamilies:
         return self._why_open[family]
 
     def _find_why_open(self, family: Family) -> Iterator[tuple[str, Location]]:
+        look_for_unseen_subclasses(self.context, family)
         for symbol in sorted(family, key=lambda symbol: (symbol.module, symbol.name)):
             for occurrence in self.bindings.occurrences_with_origin(symbol):
                 file = self.context.file(occurrence.file)
@@ -747,12 +871,19 @@ class ClassFamilies:
         parent = self.context.parents.of(file, node)
         if isinstance(parent, ast.Attribute):
             return self._keeps_functions_to_objects(file, parent, family)
+        if isinstance(parent, ast.Subscript) and parent.value is node:  # `Base[int]`
+            node, parent = parent, self.context.parents.of(file, parent)
+            return isinstance(parent, ast.ClassDef) and node in parent.bases
         if isinstance(parent, ast.ClassDef):
             return node in parent.bases
+        if isinstance(parent, (ast.ExceptHandler, ast.Raise)):
+            return True
         if isinstance(parent, ast.Compare):
             return all(isinstance(o, (ast.Is, ast.IsNot)) for o in parent.ops)
         if isinstance(parent, ast.Tuple):
             node, parent = parent, self.context.parents.of(file, parent)
+            if isinstance(parent, ast.ExceptHandler):
+                return True
             return isinstance(parent, ast.Call) and self._is_type_tested(
                 file, parent, node
             )

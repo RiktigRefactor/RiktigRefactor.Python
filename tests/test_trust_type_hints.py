@@ -146,7 +146,7 @@ _SETTLED_AS_ANOTHER_OBJECT = {
     "a class of Python": "import pathlib\ndef f(path: pathlib.Path): path.save()",
     "a collection": "def f(names: list[str]): names.save()",
     "a union": "def f(x: Invoice | str | None): x.save()",
-    "self of a class in a function": "def f():\n    class Local:\n        def run(self): self.save()",
+    "self of a class in a function": "import json\ndef f():\n    class Local(json.JSONEncoder):\n        def run(self): self.save()",
     "self in a property setter": "class Shop:\n    @property\n    def a(self): ...\n    @a.setter\n    def a(self, x): self.save()",
     "a class with a base class of a library": "import collections\nclass Book(collections.UserDict):\n    def save(self): ...\ndef f(book: Book): book.save()",
 }
@@ -182,6 +182,10 @@ _NOT_SETTLED = {
     "tested in another function": ("def f(x):\n    if isinstance(x, Order):\n        return lambda: x.save()\n    x = 1", "x has no type hint"),
     "an attribute that other code sets": ("class Shop:\n    def __init__(self):\n        self.order = Order()\n    def f(self): self.order.save()\ndef g(shop): shop.order = 1", "shop has no type hint"),
     "an attribute of a library's subclass": ("import threading\nclass Shop(threading.Thread):\n    def __init__(self):\n        self.order = Order()\n    def f(self): self.order.save()", "from outside the workspace"),
+    "a class that the method's class is based on": (
+        "class Book(dict, Order): ...\ndef f(book: dict): book.save()",
+        "an object of dict can be an object of Book",
+    ),
     "a list that other code can add to": (
         "def f():\n    orders = [Order()]\n    orders.append(Invoice())\n    for order in orders: order.save()",
         "what the items of an object of list are",
@@ -219,6 +223,90 @@ def test_the_option_is_not_suggested_where_it_does_not_help(code):
     result = _rename(_program(code), trust_type_hints=False)
 
     assert "trustTypeHints" not in (result.reasons[0].suggestion or "")
+
+
+@pytest.mark.skipif(sys.version_info < (3, 8), reason="Protocol is new in Python 3.8")
+def test_a_hint_that_names_a_protocol_in_the_family_is_not_believed():
+    result = _rename(
+        _program(
+            "class Saver(Protocol):\n    def run(self): ...\nclass Both(Saver, Order): ...\n"
+            "def f(x: Saver): x.save()"
+        )
+    )
+
+    assert "Saver is a protocol" in result.reasons[0].message
+
+
+_BASED_ON_INT = """\
+from typing import Dict, List, Optional, Tuple, Union, cast
+
+class Order(int):
+    def total(self): ...
+
+Number = float
+Prices = List["float"]
+
+"""
+
+
+@pytest.mark.parametrize(
+    ("base", "hint"),
+    [
+        ("int", "float"),
+        ("int", "complex"),
+        ("float", "complex"),
+        ("int", "Optional[float]"),
+        ("int", "Union[str, complex]"),
+        ("int", "'float'"),
+        ("int", "Number"),
+    ],
+)
+def test_a_hint_that_type_checkers_also_accept_another_type_for(base, hint):
+    program = _BASED_ON_INT.replace("(int)", f"({base})")
+
+    result = _rename(f"{program}def f(x: {hint}): x.total()", "def total")
+
+    assert f"an object of {base} can be an object of Order" in (
+        result.reasons[0].message
+    )
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "def f(xs: List[float]):\n    for x in xs: x.total()",
+        "def f(xs: Dict[str, complex]): xs['a'].total()",
+        "def f(xs: Tuple[float, ...]): xs[0].total()",
+        "def f(xs: Prices): xs[0].total()",
+        "def make() -> float: ...\nmake().total()",
+        "def f(x): cast(float, x).total()",
+        "class Shop:\n    price: float\ndef f(shop: Shop): shop.price.total()",
+        "def f(x: float):\n    if not isinstance(x, float): x.total()",
+    ],
+)
+def test_such_a_hint_in_every_place_of_a_hint(code):
+    result = _rename(_BASED_ON_INT + code, "def total")
+
+    assert "an object of int can be an object of Order" in result.reasons[0].message
+
+
+def test_a_class_based_on_bytearray_is_refused_whatever_the_hint():
+    program = _BASED_ON_INT.replace("(int)", "(bytearray)")
+
+    result = _rename(f"{program}def f(x: bytes): x.total()", "def total")
+
+    assert result.reasons[0].code == "attribute-not-supported"
+
+
+def test_a_type_test_for_float_leaves_out_int():
+    program = (
+        _BASED_ON_INT + "def f(x: float):\n    if isinstance(x, float): x.total()\n"
+    )
+
+    result = _rename(program, "def total")
+
+    assert isinstance(result, Success), result.reasons[0]
+    assert [edit.start.line for edit in result.edits] == [4]
 
 
 def test_the_new_name_on_an_object_of_the_class_refuses():

@@ -108,6 +108,27 @@ def path_naming_global(context: AnalyzedWorkspace, symbol: Symbol) -> NameInText
     return context.cache[key]
 
 
+def look_for_paths_naming_globals(
+    context: AnalyzedWorkspace, symbols: Iterable[Symbol]
+) -> None:
+    """Answers `path_naming_global` for all of them at once, which is the usual case that no text names any."""
+    unanswered = [
+        symbol
+        for symbol in symbols
+        if symbol.is_module_global
+        and ("path-naming-global", symbol) not in context.cache
+    ]
+    names_by_module: dict[str, set[str]] = {}
+    for symbol in unanswered:
+        names_by_module.setdefault(symbol.module, set()).add(symbol.name)
+    if len(unanswered) > 1 and not any(
+        _Finder(context, names_by_module, None).find_paths()
+    ):
+        context.cache.update(
+            {("path-naming-global", symbol): None for symbol in unanswered}
+        )
+
+
 def find_strings_naming_globals(
     context: AnalyzedWorkspace,
     symbols: Iterable[Symbol],

@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "amount"
+  },
+  "warnings": [
+    "visible-outside-workspace"
+  ],
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ],
+  "minimumPythonVersion": "3.7"
+}
