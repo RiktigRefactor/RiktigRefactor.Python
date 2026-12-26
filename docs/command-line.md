@@ -5,6 +5,8 @@ To run it from a clone instead, run `./build-and-test` once, then use `.venv/bin
 Without `-P`, Python looks for modules in the current directory first, so a file of the workspace named like a module of the standard library, such as `types.py`, would run in place of that module.
 `-P` needs Python 3.11 or later; with an earlier one, use the `riktig-py` of the clone.
 
+Every refactoring needs a [version of Python](#the-python-version) to check against; the examples below leave out `--python`, as in a project that names one.
+
 There is a command for each refactoring, plus `explain-refusal`, `mcp` (the [MCP server](mcp.md)), `skill`, `install`, `report-issue`, and `doctor`; `riktig-py --help` lists them, and each refactoring's page shows an example.
 
 ```shell
@@ -44,6 +46,45 @@ With `--json`, an error that has a [refusal code](../refusal-codes.md), such as 
 `--apply` writes all the files or none: it checks every file before it writes any, and if a write fails, it puts back what it wrote and removes what it created.
 It writes nothing when a file cannot be written or has changed since it was read, when a file to create exists already, or when a link leads from the workspace to a file outside it.
 Each refusal has a code, listed in [refusal codes](../refusal-codes.md); see also [refusals and limitations](limitations.md).
+
+## The Python version
+
+riktig-py checks a change against one version of Python: it parses, compiles, and analyzes the code as that version does.
+If a project targets several, it does not ensure that a change is valid on all of them.
+Only the major and minor version count, so `3.8.5` means `3.8`.
+
+What names the version, in this order:
+
+1. The option `--python 3.8`; in a protocol request and in the MCP tools, `"python": "3.8"` in `options`.
+   It is a string, since the number 3.10 is 3.1.
+1. The setting `python = "3.8"`, in the table `[tool.riktig]` of `pyproject.toml`, or alone in a file `riktig.toml`.
+1. The project, if it allows exactly one minor version, such as `==3.8`, `==3.8.*`, `==3.8.5`, `~=3.8.0`, or `>=3.8,<3.9`: `requires-python` in `[project]` or `python` in `[tool.poetry.dependencies]` of `pyproject.toml`, or `python_requires` in `setup.cfg` or `setup.py`, which is read and never run.
+
+Otherwise the refactoring is refused (`python-version-needed`), before the code is read; the message says what the project declares, and the suggestion has the option to add and the setting that saves it.
+So it is for a range, for a value that cannot be read, such as one that `setup.py` computes, and when two of these files disagree.
+
+- A workspace with several projects needs one version for all of them.
+  Each project takes the nearest setting, its own or that of a directory around it, or else the nearest declaration.
+  If they differ, or one has none, give `--python`, or save a setting in the workspace root, which serves every project without its own.
+- A workspace inside a git repository also takes what the directories above it say, up to the root of the repository.
+- `--commit` needs a new setting to be committed first, as it does for every file that it reads.
+
+riktig-py then runs itself with that version, if it is not the one that it started with.
+It takes the first of that version from:
+
+1. `RIKTIG_PYTHON`, the path of a Python.
+   It says where a Python is, and not which version to check against: one of another version only starts the tool.
+1. The active virtual environment (`VIRTUAL_ENV`).
+1. `py -3.8`, on Windows.
+1. `python3.8`, `python3`, and `python` on `PATH`.
+1. The versions that uv has installed, when `uv` is on `PATH`.
+
+It downloads nothing, and does not run a Python that it finds inside the workspace, such as an inactive `.venv`.
+When there is none, it refuses (`python-not-available`); install it, such as with `uv python install 3.8`, or set `RIKTIG_PYTHON`.
+Python 3.5 and 3.6 need the npm package; the PyPI package runs on Python 3.7 and later.
+
+With `uvx --from riktigrefactor riktig-py`, the option `--python` before the name of the command is that of uvx: write it after the refactoring.
+`doctor`, `explain-refusal`, `skill`, `install`, `report-issue`, `mcp`, and `--help` need no version.
 
 ## Experimental refactorings
 
@@ -127,8 +168,8 @@ When riktig-py crashes, it ends its error output with how to run this command.
 
 ## Doctor
 
-`riktig-py doctor [--workspace DIR] [--json]` reports whether riktig-py can refactor in a workspace, and changes nothing.
-It reports the tool, operating system, and Python; whether npm has a newer version (it waits for the registry, and reports an error instead of staying silent; it is skipped when `CI`, `NO_UPDATE_NOTIFIER`, or `RIKTIG_NO_UPDATE_CHECK` is set, or for a build from source); whether the workspace loads, and with which Python, or the refusal code a refactoring would get; each refactoring, with `[experimental]` marked; whether `git` is on the path and the workspace is in a repository, which `--commit` needs; and, under Claude Code (`CLAUDECODE=1`), whether `.claude/skills/riktig-py/SKILL.md` is in the current directory or a parent up to the git root, or in `CLAUDE_CONFIG_DIR` or `~/.claude`.
+`riktig-py doctor [--workspace DIR] [--python VERSION] [--json]` reports whether riktig-py can refactor in a workspace, and changes nothing.
+It reports the tool, operating system, and Python; whether npm has a newer version (it waits for the registry, and reports an error instead of staying silent; it is skipped when `CI`, `NO_UPDATE_NOTIFIER`, or `RIKTIG_NO_UPDATE_CHECK` is set, or for a build from source); whether the workspace loads, and with which Python, or the refusal code a refactoring would get; the [version of Python](#the-python-version) to check against and what names it, or the refusal; each refactoring, with `[experimental]` marked; whether `git` is on the path and the workspace is in a repository, which `--commit` needs; and, under Claude Code (`CLAUDECODE=1`), whether `.claude/skills/riktig-py/SKILL.md` is in the current directory or a parent up to the git root, or in `CLAUDE_CONFIG_DIR` or `~/.claude`.
 Without `--workspace` it skips the workspace and git checks.
 It exits with 1 when the workspace does not load, and with 0 otherwise.
 See the specification's [Doctor](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/library-cli-mcp-and-editor-interfaces.md#doctor).

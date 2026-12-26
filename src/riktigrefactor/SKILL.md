@@ -91,6 +91,16 @@ Give `--also` only when some equal literals or expressions mean something else, 
 riktig-py extract-constant --experimental --workspace . --file src/order.py --selection-pattern 'price \* (0\.2)' --new-name TAX_RATE --all
 ```
 
+## The Python version
+
+riktig-py checks a change against one version of Python, and refuses with `python-version-needed` until it knows which.
+It knows when the project requires exactly one version, such as `==3.8.*`; `>=3.8` is not enough.
+Do what the suggestion of the refusal says: add `--python 3.8` with the lowest version that the project supports.
+If the project declares nothing, look for the version that it runs on, such as in `.python-version`, its CI workflows, or its Dockerfile, before you take the one that the suggestion names.
+When more refactorings will follow, offer to save it, as `python = "3.8"` in `[tool.riktig]` of `pyproject.toml`, or in a file `riktig.toml` in the root of a project without one; commit it on its own.
+If the refusal is `python-not-available`, install that version with the user's consent, and do not pick a later one only because it is installed.
+If the project supports several versions, tell the user that the change is not checked on the others, and run the tests on them.
+
 ## Locations
 
 ```shell
@@ -145,7 +155,7 @@ The `--allow-...` options of `rename`, and `--trust-type-hints`, can change beha
 
 ## MCP
 
-`riktig-py mcp` is an MCP server with the same refactorings as tools: `extract-method` is `extract_method`, and `--new-name` is `newName` in `options`.
+`riktig-py mcp` is an MCP server with the same refactorings as tools: `extract-method` is `extract_method`, and `--new-name` is `newName` and `--python` is `python` in `options`.
 `location` takes `file` and `selectionPattern`, and `apply: true` writes the files; without it, the call is a preview.
 
 ## Reporting an issue

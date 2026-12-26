@@ -37,6 +37,10 @@ looks easy and the code has no tests. Refactor for a reason, in small steps, and
 Locations: give `file` and a `selectionPattern` whose one group is the target, and leave out the line and column. \
 Each tool says whether it takes a cursor (the whole identifier or keyword) or a range.
 
+Python version: a change is checked against one version of Python, not against every version that a project supports. \
+Unless the project names exactly one, give it as `python` in `options`, such as "3.8", the lowest that the project \
+supports; the refusal `python-version-needed` says how.
+
 Refusals: a refusal is a fact about the code. Do what its suggestion says, often another selection or a refactoring to \
 do first; `explain_refusal` says more. Ask the user before any `allow...` option. Never make the same change by hand \
 without telling the user that nothing has checked it. Ask before opting in to an experimental refactoring, and review \
