@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from running_python import save_the_running_version_for
 from toml_reader import loads
 
 REPOSITORY = Path(__file__).parent.parent
@@ -40,6 +41,7 @@ def test_skill_prints_the_skill_without_needing_python():
 
 def test_a_refactoring_runs_with_the_python_it_finds(tmp_path):
     (tmp_path / "app.py").write_text("count = 1\nprint(count)\n", encoding="utf-8")
+    save_the_running_version_for(tmp_path)
 
     result = run_launcher(
         ["rename", "--file", "app.py", "--at", "1:1", "--new-name", "total"],

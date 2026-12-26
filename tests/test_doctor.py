@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from inline_approval import verify_inline
+from running_python import NAME_OF_RUNNING_VERSION
 
 from riktigrefactor import cli, doctor
 from riktigrefactor.version import VERSION
@@ -48,6 +49,8 @@ def text_of(report, tmp_path):
     text = doctor.describe(report)
     text = text.replace(report["tool"]["operatingSystem"], "Windows 10.0.26300")
     text = text.replace(report["tool"]["runtime"] + "\n", "Python 3.15.0\n", 1)
+    running = f"against: {NAME_OF_RUNNING_VERSION},"
+    text = text.replace(running, "against: 3.15,")
     for path in (tmp_path.resolve(), tmp_path):
         text = text.replace(str(path), "<tmp>")
     return text.replace("\\", "/")
@@ -78,6 +81,7 @@ def test_a_good_workspace_in_a_git_repository(tmp_path, project):
       Python 3.15.0
     Newer version: 9.0.0 is available; this is VERSION. Update with: npm install --global riktig-py@latest
     Workspace: <tmp>/project loads with Python 3.15.0 (/usr/bin/python3); 1 Python file(s)
+    Python to check against: 3.15, from the tests
     Refactorings:
       rename
       move-to-module-level [experimental]

@@ -11,6 +11,7 @@ from inline_approval import (
     verify_inline,
     with_the_error_wording_of_the_latest_python,
 )
+from running_python import save_the_running_version_for
 
 from riktigrefactor import batch, cli
 from riktigrefactor.protocol import Position, Success, TextEdit
@@ -58,6 +59,7 @@ def test_the_documented_python_m_command_does_not_run_files_of_the_workspace(
             "raise SystemExit('the workspace file ran')\n", encoding="utf-8"
         )
     (tmp_path / "app.py").write_text("_count = 1\nprint(_count)\n", encoding="utf-8")
+    save_the_running_version_for(tmp_path)
 
     completed = subprocess.run(
         [

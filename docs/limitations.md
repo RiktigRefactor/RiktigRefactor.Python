@@ -4,6 +4,17 @@ Each refusal has a code, listed in [refusal-codes.md](../refusal-codes.md).
 
 See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md) for what is out of scope, such as reflection, serialization by name, and updating comments and strings.
 
+## One version of Python
+
+Riktig checks a change against one version of Python, which the project or the caller [names](command-line.md#the-python-version).
+If a project targets several versions, Riktig does **not** ensure that the changes are valid on all of them.
+For example, checked against Python 3.15:
+
+- Inline Function can give `for word in "<", *words:`, and Extract Non-capturing Lambda / IIFE can give the decorator `@(lambda: loud)()`; both are syntax errors before Python 3.9.
+- `inlineAll` deletes a `def` whose annotations call a function, which Python runs before 3.14.
+
+Choose the lowest version that the project supports, and run the tests on the others: that a change is valid on the lowest does not prove that it is on a later one.
+
 ## What a program can observe about itself
 
 These are not behavior for any refactoring, and are neither refused nor warned about unless another section says so.
@@ -408,7 +419,7 @@ This applies to every refactoring that checks for code using a module-level name
 ## The semantic model
 
 - The scope analysis is the tool's own, written from the Language Reference and cross-checked against CPython's `symtable`; it refuses a file where the two disagree.
-- Which scopes annotations are evaluated in depends on the Python version (annotation scopes exist from Python 3.14, unless `from __future__ import annotations` is used), and the tool follows the interpreter that runs it.
+- Which scopes annotations are evaluated in depends on the Python version (annotation scopes exist from Python 3.14, unless `from __future__ import annotations` is used), and the tool follows the [version that it checks against](#one-version-of-python).
 - Code nested too deeply for the interpreter that runs the tool is an error, and nothing is changed.
   Python 3.12 and 3.13 allow about 3,000 levels on Windows and 10,000 on Linux, and an expression such as `a + b + c` nests one level for each `+`; later versions allow more.
 - Imports are resolved from the workspace's paths alone: an installed package that shadows a workspace module, or a directory outside the workspace that PYTHONPATH names, is not seen.

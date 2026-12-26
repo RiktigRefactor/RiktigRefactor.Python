@@ -34,6 +34,9 @@ The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAss
 
 The request of an [experimental refactoring](command-line.md#experimental-refactorings) also takes `experimental`; without `experimental=True`, its function refuses with `experimental-refactoring`.
 
+The library checks a change against the Python that runs it, whatever the project says: run it with the version that the project targets.
+Only the command line and the MCP server [choose a version](command-line.md#the-python-version) and start it.
+
 Every request also takes `selection_pattern`, which makes the refactoring refuse a location that holds [something else](command-line.md#checking-the-location).
 `riktigrefactor.selection_pattern.locate_by_pattern(file, selection_pattern, is_range, workspace)` finds a location from the pattern alone ([locating by pattern](command-line.md#locating-by-pattern)), or raises `RefusalError`.
 
