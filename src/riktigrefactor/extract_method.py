@@ -13,6 +13,7 @@ import copy
 import keyword
 import re
 import unicodedata
+from collections.abc import Iterator
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.dynamic_access import (
@@ -149,7 +150,7 @@ def _may_mean(identifier: str, name: str) -> bool:
     )
 
 
-def _identifiers_in(root: ast.AST):
+def _identifiers_in(root: ast.AST) -> Iterator[tuple[str, ast.AST]]:
     """Every identifier that the syntax under the root spells, with the node that holds it: not the text of strings."""
     for node in ast.walk(root):
         if isinstance(node, ast.Constant):
@@ -670,7 +671,7 @@ class _MethodExtraction(Extraction):
         position = _position(call_site)
 
         class SelectionForCall(ast.NodeTransformer):
-            def visit(self, node: ast.AST):
+            def visit(self, node: ast.AST) -> ast.AST | list[ast.AST]:
                 if type(node) is type(call_site) and _position(node) == position:
                     return old_roots if is_statements else old_roots[0]
                 return self.generic_visit(node)
@@ -690,7 +691,7 @@ class _MethodExtraction(Extraction):
 
 def _strings_spelling_the_module_and_the_name(
     workspace: Workspace, file: SourceFile, name: str
-):
+) -> Iterator[tuple[SourceFile, ast.Constant]]:
     """`pickle.loads(b"cprices\\ntax\\n.")` imports the module by its name and reads the name, both spelled in one string.
 
     The opcode before the name of the module is a letter, so only the end of the name of the module is a word boundary.
@@ -725,7 +726,9 @@ def _module_names_with_their_packages(file: SourceFile) -> set[str]:
     }
 
 
-def _strings_naming_the_module(workspace: Workspace, file: SourceFile):
+def _strings_naming_the_module(
+    workspace: Workspace, file: SourceFile
+) -> Iterator[tuple[SourceFile, ast.Constant]]:
     """`ForwardRef("tax", module="prices")` and `pydoc.locate` import the module, or a package that holds it, by the name
     in the string, where the tool does not follow it.
     """

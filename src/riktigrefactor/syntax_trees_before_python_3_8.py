@@ -16,9 +16,9 @@ import sys
 import tokenize
 import unicodedata
 import warnings
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import Union
+from typing import TypeVar, Union
 
 from riktigrefactor.text_positions import (
     TextPositions,
@@ -56,6 +56,7 @@ class _Tree:
 
 
 _Node = Union[ast.expr, ast.stmt, ast.arg, ast.excepthandler]
+_AnyNode = TypeVar("_AnyNode", bound=ast.AST)
 
 
 def as_in_python_3_8(tree: ast.AST, text: str | None, mode: str) -> ast.AST:
@@ -205,7 +206,12 @@ class _Positions:
     def statements(self, nodes: list[ast.stmt], tree: _Tree | None) -> None:
         self.each(self.statement, nodes, _statements_of(tree))
 
-    def each(self, place, nodes: Iterable, trees: Iterable[_Tree]) -> None:
+    def each(
+        self,
+        place: Callable[[_AnyNode, _Tree], None],
+        nodes: Iterable[_AnyNode],
+        trees: Iterable[_Tree],
+    ) -> None:
         nodes, trees = list(nodes), list(trees)
         if len(nodes) != len(trees):
             where = f" on line {self.tokens[trees[0].first].start[0]}" if trees else ""

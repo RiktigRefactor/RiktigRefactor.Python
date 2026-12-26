@@ -32,6 +32,11 @@ else:
     MatchSingleton = _InNoSyntaxTree
     MatchStar = _InNoSyntaxTree
 
+if sys.version_info >= (3, 11):
+    TryStar = ast.TryStar
+else:
+    TryStar = _InNoSyntaxTree
+
 if sys.version_info >= (3, 14):
     Interpolation = ast.Interpolation
 else:

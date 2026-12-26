@@ -1023,7 +1023,7 @@ class _Grouping:
         grouping = self
 
         class Rewrite(ast.NodeTransformer):
-            def visit_Name(self, node: ast.Name):
+            def visit_Name(self, node: ast.Name) -> ast.expr:
                 if position(node) in read_positions:
                     return ast.Attribute(
                         ast.Name(grouping.parameter_name, ast.Load()),
@@ -1032,7 +1032,7 @@ class _Grouping:
                     )
                 return node
 
-            def visit_Call(self, node: ast.Call):
+            def visit_Call(self, node: ast.Call) -> ast.expr:
                 call = calls.get((position(node), node.end_col_offset))
                 self.generic_visit(node)
                 if call is None:

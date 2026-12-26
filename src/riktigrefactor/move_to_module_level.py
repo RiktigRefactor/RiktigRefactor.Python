@@ -9,6 +9,7 @@ import ast
 import builtins
 import io
 import re
+from typing import Union
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -58,6 +59,7 @@ class MoveToModuleLevelCodes:
 
 
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
+_FunctionNode = Union[ast.FunctionDef, ast.AsyncFunctionDef]
 
 
 def _refuse(code: str, message: str, location: Location | None = None) -> RefusalError:
@@ -141,7 +143,10 @@ def _nested_function_at(
 
 
 def _check_definition(
-    context: AnalyzedWorkspace, file: SourceFile, function, location: Location
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    function: _FunctionNode,
+    location: Location,
 ) -> None:
     arguments = function.args
     all_arguments = [
@@ -177,7 +182,10 @@ def _check_definition(
 
 
 def _check_captures_nothing(
-    context: AnalyzedWorkspace, file: SourceFile, function, location: Location
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    function: _FunctionNode,
+    location: Location,
 ) -> None:
     module = context.bindings.module_of_file(file.path)
     function_path = module.scope_of(function).path
@@ -226,7 +234,10 @@ def _check_captures_nothing(
 
 
 def _check_every_use_is_a_call_after_the_definition(
-    context: AnalyzedWorkspace, file: SourceFile, function, symbol: Symbol
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    function: _FunctionNode,
+    symbol: Symbol,
 ) -> None:
     parent = context.parents.of(file, function)
     block = next(

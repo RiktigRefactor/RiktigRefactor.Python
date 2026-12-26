@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import ast
 import builtins
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
-from riktigrefactor.extract_iife import Extraction
+from riktigrefactor.extract_iife import Extraction, Plan
 from riktigrefactor.own_scope import children_in_the_scope
 from riktigrefactor.protocol import (
     ExtractGeneratorRequest,
@@ -46,7 +46,7 @@ class _GeneratorExtraction(Extraction):
     def call_of_generated_function(self, name: str, arguments: str) -> str:
         return f"yield from {name}({arguments})"
 
-    def plan(self):
+    def plan(self) -> Plan:
         for symbol in {*self.reads, *self.writes}:
             if symbol.scope != self.scope.path:
                 raise self.refuse(
@@ -166,7 +166,7 @@ def _may_jump_out(statements: list[ast.stmt]) -> bool:
     return False
 
 
-def _yields(statements: list) -> bool:
+def _yields(statements: Sequence[ast.AST]) -> bool:
     return any(
         isinstance(node, (ast.Yield, ast.YieldFrom))
         for statement in statements

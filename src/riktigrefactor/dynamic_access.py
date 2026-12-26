@@ -14,6 +14,7 @@ from riktigrefactor.name_locations import words_in_text
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.protocol import DynamicAccess, Location
 from riktigrefactor.semantics import (
+    ModuleBindings,
     Occurrence,
     OccurrenceRole,
     ScopeKind,
@@ -1286,7 +1287,9 @@ def _find_name_strings_given_to_the_runtime(
                 )
 
 
-def _imports_the_namespace_of_a_module(module, alias: ast.alias) -> bool:
+def _imports_the_namespace_of_a_module(
+    module: ModuleBindings, alias: ast.alias
+) -> bool:
     """`from lib import __dict__`, `__setattr__`, and the like, as `lib.__dict__` is."""
     if not is_dunder_name(alias.name):
         return False
@@ -1319,7 +1322,9 @@ def import_of_the_namespace_of(
     return None
 
 
-def _is_workspace_class_name(context: AnalyzedWorkspace, module, node: ast.AST) -> bool:
+def _is_workspace_class_name(
+    context: AnalyzedWorkspace, module: ModuleBindings, node: ast.AST
+) -> bool:
     """True for a name that is bound only by `class` statements: attributes of a class are not module globals."""
     if not isinstance(node, ast.Name):
         return False

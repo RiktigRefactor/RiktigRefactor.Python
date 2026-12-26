@@ -12,6 +12,7 @@ import copy
 import keyword
 import re
 import unicodedata
+from collections.abc import Callable
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.closed_classes import (
@@ -422,7 +423,11 @@ def _calls_of_method(
 
 
 def _check_call_can_name_the_class(
-    context, file: SourceFile, call: ast.Call, class_node: ast.ClassDef, not_convertible
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    call: ast.Call,
+    class_node: ast.ClassDef,
+    not_convertible: Callable[[str], RefusalError],
 ) -> None:
     why = why_the_class_cannot_be_named_at(context, file, call, class_node.name)
     if why is not None:
@@ -575,7 +580,7 @@ def _verify_new_tree(
         )
 
 
-def _receiver_name_from_options(options: dict) -> str | None:
+def _receiver_name_from_options(options: dict[str, object]) -> str | None:
     if options.get(PASS_OPTION, "receiver") != "receiver":
         raise ValueError(
             f'the option "{PASS_OPTION}" can only be "receiver": Python has no members that cannot change.'

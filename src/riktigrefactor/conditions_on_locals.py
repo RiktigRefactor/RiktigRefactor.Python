@@ -302,7 +302,9 @@ class ConditionsOnLocals:
             )
         )
 
-    def _is_always(self, symbol: Symbol, is_expected: Callable) -> bool:
+    def _is_always(
+        self, symbol: Symbol, is_expected: Callable[[ast.expr], bool]
+    ) -> bool:
         occurrences = self.occurrences_of(symbol)
         return binding_of_another_value(self.context, occurrences, is_expected) is None
 

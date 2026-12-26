@@ -383,7 +383,7 @@ def _verify_syntax_tree(
     """The new tree is the old one with only the intended restructuring."""
 
     class Restructure(ast.NodeTransformer):
-        def visit_If(self, node: ast.If):
+        def visit_If(self, node: ast.If) -> ast.AST | list[ast.stmt]:
             if (node.lineno, node.col_offset) == (
                 statement.lineno,
                 statement.col_offset,

@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import ast
 import shlex
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 
 from riktigrefactor import newer_syntax
@@ -56,6 +56,7 @@ from riktigrefactor.protocol import (
     RefusalForSeveralReasons,
     Result,
     Success,
+    TextEdit,
     allow_fewer_evaluations_from_options,
     experimental_refactoring,
     locations_from_json,
@@ -733,7 +734,7 @@ def _evaluated_before_in_expression(
     )
 
 
-def _before(child: ast.AST, in_order: list) -> list[ast.AST]:
+def _before(child: ast.AST, in_order: Sequence[ast.AST | None]) -> list[ast.AST]:
     position = next(index for index, node in enumerate(in_order) if node is child)
     return [node for node in in_order[:position] if node is not None]
 
@@ -1520,7 +1521,7 @@ def _edits(
     statement: ast.stmt,
     additional: list[SelectedExpression],
     new_name: str,
-):
+) -> tuple[list[TextEdit], _Layout]:
     file = selection.file
     text = file.text
     statement_offset = file.start_offset(statement)

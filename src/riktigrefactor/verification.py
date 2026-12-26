@@ -32,7 +32,7 @@ from riktigrefactor.semantics import (
     WorkspaceBindings,
     analyze_workspace,
 )
-from riktigrefactor.workspace import EditSpan, Workspace
+from riktigrefactor.workspace import EditSpan, SourceFile, Workspace
 
 
 def _verification_failed(message: str) -> RefusalError:
@@ -409,7 +409,7 @@ def _compare_region(
         )
 
 
-def _line(file, occurrence: Occurrence) -> int:
+def _line(file: SourceFile, occurrence: Occurrence) -> int:
     return file.position_of_offset(occurrence.start_offset).line
 
 

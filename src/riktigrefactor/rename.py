@@ -1760,7 +1760,7 @@ def _debug_field_edits(
     field_node: ast.FormattedValue,
     previous: ast.AST | None,
     in_spec: bool,
-    renamed_inside,
+    renamed_inside: Callable[[int, int], bool],
 ) -> list[TextEdit]:
     text = file.text
     brace = _opening_brace_of_field(text, file.start_offset(field_node.value))
