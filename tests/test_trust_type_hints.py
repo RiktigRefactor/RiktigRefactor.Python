@@ -304,6 +304,30 @@ def test_an_attribute_on_an_object_without_a_hint_refuses():
     assert "counter has no type hint (main.py:9)" in result.reasons[0].message
 
 
+@pytest.mark.parametrize(
+    "code",
+    [
+        "import functools\n@functools.singledispatch\ndef f(x): ...\n@f.register\ndef g(x: Order): ...\nkinds = list(f.registry)",
+        "import dataclasses\n@dataclasses.dataclass\nclass Shop:\n    order: Order\nkinds = [f.type for f in dataclasses.fields(Shop)]",
+    ],
+    ids=["singledispatch", "fields of a dataclass"],
+)
+def test_code_that_visibly_gets_a_class_from_a_hint_refuses(code):
+    result = _rename(_program(code))
+
+    assert result.reasons[0].code == "dynamic-access-possible"
+
+
+def test_self_of_a_method_with_an_unknown_decorator_is_named():
+    result = _rename(
+        _program(
+            "def twice(f): return f\nclass Shop(Order):\n    @twice\n    def run(self): self.save()"
+        )
+    )
+
+    assert "the parameter `self` of Shop.run" in result.warnings[0].message
+
+
 def test_a_wrong_hint_is_named_since_the_rename_breaks_the_program():
     program = _program("def f(order: Order): return order.save()\nf(Invoice())")
 

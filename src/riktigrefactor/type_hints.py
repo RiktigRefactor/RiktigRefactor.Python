@@ -715,8 +715,13 @@ class TypeHints:
         )
         found = Known(frozenset({OneOf(class_symbol, is_the_class=gets_the_class)}))
         family = self.families.family_of(class_symbol)
-        if self.families.why_not_understood(family) is None and not (
-            self.families.why_open(family)
+        gets_what_python_gives = self.families.receives_an_object(
+            file, method
+        ) or self.families.receives_a_class(file, method)
+        if (
+            gets_what_python_gives
+            and self.families.why_not_understood(family) is None
+            and not self.families.why_open(family)
         ):
             return found
         what = f"the class {class_node.name}" if gets_the_class else class_node.name

@@ -228,6 +228,8 @@ when the function has a decorator that may change its result; when the object ma
 Not every contradiction is looked for: run a type checker to find them.
 The items of a list that the code makes, as in `orders = [Order()]`, are not known without a hint, since other code can add to it.
 
+Code that visibly gets a class from a hint is refused (`dynamic-access-possible`): `.registry` and `.dispatch` where the workspace uses `functools.singledispatch`, and `.type` where it uses `dataclasses.fields`.
+
 The option lifts nothing else: [reflection](#reflection), [access by spelling](#dynamic-access-options), a base class from outside the workspace, two base classes, and strings with the name refuse as before.
 `allowOpenClass` is independent of it: a class that is also used as a value, as in `kinds = [Order]`, needs both options, and the result has both warnings.
 

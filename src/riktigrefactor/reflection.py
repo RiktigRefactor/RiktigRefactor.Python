@@ -181,6 +181,7 @@ def find_reflection(
     """
     private_names = _private_names_of_the_workspace(context)
     may_run_in_pytest = _may_run_in_pytest(context)
+    attributes_giving_hinted_classes = _attributes_giving_hinted_classes(context)
     for file in context.workspace.files.values():
         docstrings = docstrings_in(file.tree)
         for node in ast.walk(file.tree):
@@ -192,6 +193,16 @@ def find_reflection(
             ):
                 continue
             found = _why_reflective(context, file, node, docstrings)
+            if (
+                found is None
+                and trusts_type_hints
+                and isinstance(node, ast.Attribute)
+                and node.attr in attributes_giving_hinted_classes
+            ):
+                found = (
+                    DynamicAccess.GETATTR,
+                    f"the use of .{node.attr}, which may give a class that a type hint names,",
+                )
             if found is None and isinstance(node, ast.Attribute):
                 found = _why_attribute_of_a_library_is_reflective(
                     context, file, node, private_names, may_run_in_pytest
@@ -203,6 +214,21 @@ def find_reflection(
                     else file.location_of_node(context.parents.of(file, node))
                 )
                 yield found[0], found[1], location
+
+
+def _attributes_giving_hinted_classes(context: AnalyzedWorkspace) -> set[str]:
+    """`show.registry` of `functools.singledispatch`, and `field.type` of a dataclass, where the workspace uses those."""
+    words = {
+        word
+        for file in context.workspace.files.values()
+        for word in re.findall(r"\w+", file.text)
+    }
+    found = set()
+    if words & {"singledispatch", "singledispatchmethod"}:
+        found |= {"dispatch", "registry"}
+    if {"dataclasses", "fields"} <= words:
+        found.add("type")
+    return found
 
 
 def _why_reflective(

@@ -271,7 +271,7 @@ class ClassFamilies:
             found = method_whose_first_parameter_is(self.context, file, node)
             if found is not None:
                 class_node, method = found
-                if not self._receives_an_object(file, method):
+                if not self.receives_an_object(file, method):
                     return None
                 return symbol_of_class(self.context, file, class_node)
         if isinstance(node, (ast.Name, ast.Attribute)):
@@ -285,11 +285,11 @@ class ClassFamilies:
         if not isinstance(node, ast.Name):
             return None
         found = method_whose_first_parameter_is(self.context, file, node)
-        if found is None or not self._receives_a_class(file, found[1]):
+        if found is None or not self.receives_a_class(file, found[1]):
             return None
         return symbol_of_class(self.context, file, found[0])
 
-    def _receives_an_object(self, file: SourceFile, method: ast.AST) -> bool:
+    def receives_an_object(self, file: SourceFile, method: ast.AST) -> bool:
         return method.name not in METHODS_RECEIVING_THE_CLASS and (
             not method.decorator_list
             or self._is_only_decorated_with(file, method, "property")
@@ -299,7 +299,7 @@ class ClassFamilies:
             )
         )
 
-    def _receives_a_class(self, file: SourceFile, method: ast.AST) -> bool:
+    def receives_a_class(self, file: SourceFile, method: ast.AST) -> bool:
         if method.name == "__new__":
             return not method.decorator_list
         return self._is_only_decorated_with(file, method, "classmethod")
@@ -534,7 +534,7 @@ class ClassFamilies:
                 found = method_whose_first_parameter_is(self.context, file, node)
                 is_open = (
                     found is not None
-                    and self._receives_a_class(file, found[1])
+                    and self.receives_a_class(file, found[1])
                     and not self._keeps_the_class_to_itself(file, node, family)
                 )
             elif isinstance(node, _FUNCTION_DEFINITIONS):
@@ -707,7 +707,7 @@ class ClassFamilies:
         ):
             return True  # another decorator gets the class
         positional = [*method.args.posonlyargs, *method.args.args]
-        if not self._receives_a_class(file, method) or not isinstance(
+        if not self.receives_a_class(file, method) or not isinstance(
             self.context.parents.of(file, method), ast.ClassDef
         ):
             return False
@@ -735,7 +735,7 @@ class ClassFamilies:
             not call.args
             and isinstance(method, _FUNCTION_DEFINITIONS)
             and isinstance(self.context.parents.of(file, method), ast.ClassDef)
-            and self._receives_an_object(file, method)
+            and self.receives_an_object(file, method)
         )
 
     def _keeps_the_class_to_itself(
