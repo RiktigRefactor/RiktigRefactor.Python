@@ -1,0 +1,8 @@
+{
+  "refuse": "non-local-control-flow",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §8.1 The if statement"
+  ]
+}
