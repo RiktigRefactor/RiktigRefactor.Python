@@ -349,6 +349,21 @@ class ReplaceParameterWithValueRequest(CursorRequest):
     refactoring = "replace-parameter-with-value"
 
 
+ALLOW_EARLIER_RELEASE_OPTION = "allowEarlierRelease"
+
+
+@dataclass(frozen=True)
+class RemoveUnusedReturnedValueRequest(CursorRequest):
+    allow_earlier_release: bool = False
+    refactoring = "remove-unused-returned-value"
+
+    def _request_json(self, workspace: str) -> dict[str, Any]:
+        result = super()._request_json(workspace)
+        if self.allow_earlier_release:
+            result["options"] = {ALLOW_EARLIER_RELEASE_OPTION: True}
+        return result
+
+
 class UnrollLoopRequest(CursorRequest):
     refactoring = "unroll-loop"
 

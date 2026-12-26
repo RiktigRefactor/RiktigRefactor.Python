@@ -25,6 +25,7 @@ KIND_OF_WARNING: dict[str, WarningKind] = {
     "commit-failed": WarningKind.NOTHING_BREAKS,  # about git, after the change
     "custom-equality-assumed": WarningKind.SOMETHING_MAY_BREAK,
     "dynamic-access": WarningKind.SOMETHING_MAY_BREAK,
+    "earlier-release": WarningKind.SOMETHING_MAY_BREAK,
     "evaluation-order-changed": WarningKind.SOMETHING_MAY_BREAK,
     "fewer-evaluations": WarningKind.SOMETHING_MAY_BREAK,
     "framework-may-use": WarningKind.SOMETHING_MAY_BREAK,

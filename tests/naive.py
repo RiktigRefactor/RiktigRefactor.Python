@@ -46,6 +46,7 @@ from riktigrefactor.protocol import (
     RemoveDeadAssignmentRequest,
     RemoveEmptyConditionalRequest,
     RemoveUnusedImportRequest,
+    RemoveUnusedReturnedValueRequest,
     RenameRequest,
     ReorderParametersRequest,
     ReplaceConditionWithKnownValueRequest,
@@ -487,6 +488,35 @@ def naive_replace_parameter_with_value(
                 text = text[:start] + replacement + text[end:]
             changed[path] = text
     return changed
+
+
+def naive_remove_unused_returned_value(
+    workspace: Workspace, request: RemoveUnusedReturnedValueRequest
+) -> dict[str, str]:
+    """Drops the element at the cursor's place from every tuple that the file returns, and from every tuple of targets."""
+    file = workspace.file(request.file)
+    offset = file.offset_of_position(request.position)
+    tree = syntax_trees.parse(file.text)
+    index = next(
+        index
+        for node in ast.walk(file.tree)
+        if isinstance(node, (ast.Tuple, ast.List))
+        for index, item in enumerate(node.elts)
+        if file.start_offset(item) <= offset < file.end_offset(item)
+    )
+
+    def without_the_element(node: ast.expr) -> ast.expr:
+        if not isinstance(node, (ast.Tuple, ast.List)) or index >= len(node.elts):
+            return node
+        del node.elts[index]
+        return node.elts[0] if len(node.elts) == 1 else node
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Return) and node.value is not None:
+            node.value = without_the_element(node.value)
+        elif isinstance(node, ast.Assign):
+            node.targets = [without_the_element(target) for target in node.targets]
+    return {file.path: unparse(tree) + "\n"}
 
 
 def naive_reorder_parameters(

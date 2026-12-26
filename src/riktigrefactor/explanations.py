@@ -377,7 +377,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "calls-not-traced": Explanation(
-        "Replace Parameter with Value: the function may be called where the tool cannot see it: it is a method, a lambda, decorated, bound more than once, used as a value, or reachable by its spelling. Reorder Parameters: the same, or a class body looks the function up and its metaclass may answer the name, or a file imports `__main__`.",
+        "Replace Parameter with Value and Remove Unused Returned Value: the function may be called where the tool cannot see it: it is a method, a lambda, decorated, bound more than once, used as a value, or reachable by its spelling. Reorder Parameters: the same, or a class body looks the function up and its metaclass may answer the name, or a file imports `__main__`.",
         (
             "Change the uses that the message names to direct calls first.",
             "Or follow a star import or a computed access by explicit names.",
@@ -792,6 +792,32 @@ EXPLANATIONS: dict[str, Explanation] = {
             "Put the cursor on a later `elif`, or on the `else`, if only the clauses from there on hold only `pass`.",
         ),
     ),
+    "not-a-returned-value": Explanation(
+        "Remove Unused Returned Value: the cursor is not on one of several values in a `return` of a function, or on a variable that receives one from a call of a function of the workspace.",
+        ("Put the cursor on the value in `return value, other`.",),
+    ),
+    "returns-not-supported": Explanation(
+        "Remove Unused Returned Value: a `return` does not write out the same number of values, the end of the function may be reached, the function is async or a generator, or its return annotation is not `tuple[...]` with one type for each value.",
+        (
+            "Make every `return` of the function write out all values, such as `return a, b`.",
+        ),
+    ),
+    "returned-value-not-removable": Explanation(
+        "Remove Unused Returned Value: the value in a `return` is an expression that may do something, or a variable that may be unassigned.",
+        ("Run `extract-variable` on the value in the `return` first.",),
+    ),
+    "value-end-may-matter": Explanation(
+        "Remove Unused Returned Value: the value is not proven to be a number, a string, or another plain value, so it may be an object that does something when it is freed, such as a `TemporaryDirectory`; it would be freed when the function returns.",
+        ("After asking the user, `allowEarlierRelease` removes it anyway.",),
+    ),
+    "returned-value-is-used": Explanation(
+        "Remove Unused Returned Value: a call does not take the values apart, as `lead, result = f()` does, or the variable that receives the value is read, deleted, or declared somewhere, or is not a local variable.",
+        ("Take the values apart at each call first, or keep the value.",),
+    ),
+    "returned-value-layout-not-supported": Explanation(
+        "Remove Unused Returned Value: parentheses or a line continuation are next to the value.",
+        ("Remove them first.",),
+    ),
     "if-layout-not-supported": Explanation(
         "Introduce Guard Clause: code follows the colon of the header or `else`, or a block starts on its header's line. Simplify Constant Condition: a block starts on the line of its `if`, `elif`, or `else:`, or is not indented more than the statement. Split And-Condition and Join Nested Ifs: the body's indentation does not extend the header's, has a form feed, or mixes tabs and spaces in different ways; or a line that ends with a backslash comes right before an `if` or a statement of the body. Consolidate Duplicate Conditional Fragments and Move Statement into Branches: a statement that would move, or the last statement of a branch, shares a line with a header or another statement; a branch is not indented more than the `if`; or the statement cannot be re-indented, for the same reasons as a body. Collapse Else-If, Expand Else-If, and Remove Empty Conditional: a header or a line to re-indent has something other than spaces and tabs before it, or comes after a line that ends with a backslash, or the lines mix tabs and spaces in different ways.",
         ("Put each header and each block on lines of their own.",),
@@ -960,7 +986,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "dynamic-access-possible": Explanation(
-        'Extract Method (the new name, also spelled by code in a string of another file, such as `"sys.modules[\'lib\'].name"`, or with the module in one string, as pickle data does), Remove Unused Import, Replace Duplicate Function, Move to Module, Extract Object from Arguments, Rename, Move to Module Level, Remove Dead Assignment, Inline Variable, Return from Each Branch, Replace Parameter with Value, Convert to Instance Method, Make Method Static, Move Static Member, Extract Constant, Extract Variable, Inline Function, Chain Exclusive Ifs, Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value: `eval`, `exec`, `compile`, `locals`, `vars`, `globals`, `from m import *`, `getattr` and its relatives with the old or the new name, frames (for a variable or parameter: anything that can give a frame, a traceback, or the cells of a closure, such as `inspect.stack`, `__traceback__`, or `inspect.getclosurevars`), `import __main__`, `dir()`, or `module.__dict__` may use the name by its spelling; for Rename and Move Static Member also a path in a string (`mock.patch("lib.describe")`, `"lib:describe"`) a format field (`"{0.describe}".format(lib)`), code in a string (doctests, `timeit`, `cProfile.run`, `exec`, `-c`, the `input` of a process), a script without a suffix that mentions the name, or a module made from a file (`module_from_spec`), and for Rename an attribute of a name that may or may not be the module, a module that is used as a value, or that other code replaces (`pkg.lib = fake`, `patch("pkg.lib")`). Unroll Loop: `range` might not be the builtin, because of a star import, a submodule named `range`, code that may set the module\'s globals, or a use of the `builtins` module or `__builtins__`. Reorder Parameters: any of these may use the function by its spelling or see the order of its parameters, a string has a call of it, or data for `pickle` names it.',
+        'Extract Method (the new name, also spelled by code in a string of another file, such as `"sys.modules[\'lib\'].name"`, or with the module in one string, as pickle data does), Remove Unused Import, Replace Duplicate Function, Move to Module, Extract Object from Arguments, Rename, Move to Module Level, Remove Dead Assignment, Inline Variable, Return from Each Branch, Replace Parameter with Value, Remove Unused Returned Value, Convert to Instance Method, Make Method Static, Move Static Member, Extract Constant, Extract Variable, Inline Function, Chain Exclusive Ifs, Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value: `eval`, `exec`, `compile`, `locals`, `vars`, `globals`, `from m import *`, `getattr` and its relatives with the old or the new name, frames (for a variable or parameter: anything that can give a frame, a traceback, or the cells of a closure, such as `inspect.stack`, `__traceback__`, or `inspect.getclosurevars`), `import __main__`, `dir()`, or `module.__dict__` may use the name by its spelling; for Rename and Move Static Member also a path in a string (`mock.patch("lib.describe")`, `"lib:describe"`) a format field (`"{0.describe}".format(lib)`), code in a string (doctests, `timeit`, `cProfile.run`, `exec`, `-c`, the `input` of a process), a script without a suffix that mentions the name, or a module made from a file (`module_from_spec`), and for Rename an attribute of a name that may or may not be the module, a module that is used as a value, or that other code replaces (`pkg.lib = fake`, `patch("pkg.lib")`). Unroll Loop: `range` might not be the builtin, because of a star import, a submodule named `range`, code that may set the module\'s globals, or a use of the `builtins` module or `__builtins__`. Reorder Parameters: any of these may use the function by its spelling or see the order of its parameters, a string has a call of it, or data for `pickle` names it.',
         (
             "Read the message: it names the code that may use the name by its spelling. Change that code, or choose another name.",
             "For Rename, after asking the user, the `allow...Access` options give up this guarantee.",
@@ -1031,6 +1057,10 @@ EXPLANATIONS: dict[str, Explanation] = {
         (
             "Check that the flag only ever holds `True` or `False`, that an attribute is not a property, and that nothing sets it with `setattr` or `__dict__`.",
         ),
+    ),
+    "earlier-release": Explanation(
+        "Remove Unused Returned Value with `allowEarlierRelease`: the value is freed when the function returns, not when the caller ends, so the program can behave differently if that does something.",
+        ("Check that the value is not an object that cleans up when it is freed.",),
     ),
     "custom-equality-assumed": Explanation(
         "Chain Exclusive Ifs with `allowCustomEquality`: the variable is assumed to compare as the builtin types do; an `__eq__` of its own could make the chain behave differently. Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value with `allowCustomEquality`: the same, for a condition that is evaluated once more, or no longer.",
