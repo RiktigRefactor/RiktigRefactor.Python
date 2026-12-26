@@ -74,7 +74,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `if_chains.py`: the branches of an `if`/`elif`/`else` chain, and what may move into or out of them, for Consolidate Duplicate Conditional Fragments and Move Statement into Branches (Chain Exclusive Ifs uses `is_elif`).
 - `conditions_on_locals.py`: conditions that run no code and cannot raise, and what one says about another, for Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value; `changes_of_flags.py`: what may assign an attribute that is assumed to be a flag; `tested_locals.py`: what these share with Chain Exclusive Ifs; `selected_expression.py`: the expression that a range selects.
 - `dropped_code.py`: whether code that goes away, although it never ran or did nothing, decided how the rest compiles; `partly_constant_conditions.py`: taking literals out of `and`, `or`, and `not`, for Simplify Constant Condition.
-- `batch.py`: batch mode, which runs refactorings together.
+- `batch.py`: batch mode, which runs refactorings together; `names_in_options.py`: the options that hold names, which must mean the same after the other actions.
 - `mcp_server.py`: the protocol of `riktig-py mcp`, written without the MCP SDK (see [docs/mcp.md](docs/mcp.md)); `mcp_tools.py`: its tools, which read requests as batch mode does; `tool_descriptions.py`: what they say and which options they take.
 - `explanations.py`: every refusal and warning code, for `explain-refusal`.
 - `warning_kinds.py`: what each warning says about breaking something, which decides the commit message's prefix and body.

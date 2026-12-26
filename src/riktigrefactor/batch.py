@@ -30,6 +30,10 @@ from riktigrefactor.commit_message import (
     allow_options_relied_on,
     batch_commit_message,
 )
+from riktigrefactor.names_in_options import (
+    existing_names_in_options,
+    new_names_in_options,
+)
 from riktigrefactor.protocol import (
     ALLOW_CALLER_INFO_CHANGES_OPTION,
     EXPERIMENTAL_OPTION,
@@ -497,6 +501,9 @@ class _Batch:
             if index in self.refusals:
                 continue
             overlapping = [other for other in kept if self.overlap(other, index)]
+            changing_a_name = [
+                other for other in kept if self.names_that_would_change(other, index)
+            ]
             if overlapping:
                 self.refuse(
                     index,
@@ -504,8 +511,40 @@ class _Batch:
                     f"The action edits text that line {self.describe_lines(overlapping)} also edits.",
                     overlapping,
                 )
+            elif changing_a_name:
+                names = set().union(
+                    *(
+                        self.names_that_would_change(other, index)
+                        for other in changing_a_name
+                    )
+                )
+                self.refuse(
+                    index,
+                    BatchRefusalCodes.SEMANTIC_CONFLICT,
+                    f"Together with line {self.describe_lines(changing_a_name)}, the name {', '.join(sorted(names))} in "
+                    "an option could mean something else than in the original files.",
+                    changing_a_name,
+                )
             else:
                 kept.append(index)
+
+    def names_that_would_change(self, first: int, second: int) -> set[str]:
+        """The names in the options of one action that the other gives to something, or takes from it."""
+        return (
+            self.names_in_options(first) & self.names_given_or_taken(second)
+            | self.names_in_options(second) & self.names_given_or_taken(first)
+        )  # fmt: skip
+
+    def names_in_options(self, index: int) -> set[str]:
+        return existing_names_in_options(self.options(index))
+
+    def names_given_or_taken(self, index: int) -> set[str]:
+        if index in self.rename_plans:
+            return self.names_of(index)
+        return new_names_in_options(self.options(index))
+
+    def options(self, index: int) -> dict[str, Any]:
+        return self.actions[index].request.to_json("").get("options", {})
 
     def overlap(self, first: int, second: int) -> bool:
         if first in self.rename_plans and second in self.rename_plans:

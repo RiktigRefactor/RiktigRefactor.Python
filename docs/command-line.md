@@ -158,6 +158,8 @@ Blank lines are skipped, and selection markers are not used.
 - `--commit-message` also prints one commit message for all the edits, or with `--json` puts it in the result as `commit`.
 - `--commit` is refused.
 
+A name in an option, such as `parameters` of Reorder Parameters or `target` of Move Static Member, means what has that name in the original files.
+An action with such a name conflicts with one that renames something from or to it, or gives it to something new, wherever that is.
 When two actions conflict, the later one in the actions file is usually refused, with the code `batch-edits-overlap` or `batch-semantic-conflict`, and names the lines it conflicts with.
 Renames are checked together, so a swap (`a→b` with `b→a`) or a rotation is accepted, and `a→c` with `b→c` in one scope is refused.
 Every other refactoring runs again on the result of the actions before it, in file and position order, so one whose text contains a renamed name uses the new name.
