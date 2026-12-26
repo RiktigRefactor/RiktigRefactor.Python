@@ -6,7 +6,7 @@ Every `file` is relative to the workspace root and uses "/" as the separator.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import wraps
 from typing import TYPE_CHECKING, Any, ClassVar, Union
@@ -135,6 +135,8 @@ class Success:
     edits: tuple[TextEdit, ...]
     warnings: tuple[RefactoringWarning, ...] = ()
     commit: CommitMessage | None = None
+    replaced_occurrences: int | None = None
+    """How many occurrences a request with `allOccurrences` replaced, counting the selection."""
     status: str = field(default="success", init=False)
 
     def to_json(self) -> dict[str, Any]:
@@ -144,6 +146,8 @@ class Success:
             "edits": [edit.to_json() for edit in self.edits],
             "warnings": [warning.to_json() for warning in self.warnings],
         }
+        if self.replaced_occurrences is not None:
+            result["replacedOccurrences"] = self.replaced_occurrences
         if self.commit is not None:
             result["commit"] = self.commit.to_json()
         return result
@@ -263,15 +267,28 @@ class ExtractIifeRequest:
     start: Position
     end: Position
     selection_pattern: str | None = None
+    new_name: str | None = None
+    """The local variable that holds the function, with `all_occurrences`."""
+    all_occurrences: bool = False
+
+    def __post_init__(self) -> None:
+        if self.all_occurrences != (self.new_name is not None):
+            raise RequestMistakeError(
+                f"{ALL_OCCURRENCES_OPTION} (--all) and newName (--new-name) go together: the name is that of the "
+                "function that every occurrence calls."
+            )
 
     def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {}
+        if self.all_occurrences:
+            options = {"newName": self.new_name, ALL_OCCURRENCES_OPTION: True}
         return {
             "refactoring": "extract-iife",
             "workspace": workspace,
             "location": Location(
                 self.file, self.start, self.end, self.selection_pattern
             ).to_json(),
-            "options": {},
+            "options": options,
         }
 
 
@@ -778,8 +795,33 @@ class ExtractMethodRequest:
         }
 
 
+ADDITIONAL_OCCURRENCES_OPTION = "additionalOccurrences"
+ALL_OCCURRENCES_OPTION = "allOccurrences"
+
+
+class _RequestWithOccurrences(_ExperimentalRequest):
+    """A request that also replaces other occurrences of the selection: the given ones, or all of them."""
+
+    def __post_init__(self) -> None:
+        if self.all_occurrences and self.additional_occurrences:
+            raise RequestMistakeError(
+                f"{ALL_OCCURRENCES_OPTION} (--all) replaces every occurrence, so it cannot be combined with "
+                f"{ADDITIONAL_OCCURRENCES_OPTION} (--also)."
+            )
+
+    def _occurrence_options(self) -> dict[str, Any]:
+        options: dict[str, Any] = {}
+        if self.additional_occurrences:
+            options[ADDITIONAL_OCCURRENCES_OPTION] = [
+                location.to_json() for location in self.additional_occurrences
+            ]
+        if self.all_occurrences:
+            options[ALL_OCCURRENCES_OPTION] = True
+        return options
+
+
 @dataclass(frozen=True)
-class ExtractConstantRequest(_ExperimentalRequest):
+class ExtractConstantRequest(_RequestWithOccurrences):
     file: str
     start: Position
     end: Position
@@ -787,13 +829,10 @@ class ExtractConstantRequest(_ExperimentalRequest):
     additional_occurrences: tuple[GivenLocation, ...] = ()
     selection_pattern: str | None = None
     experimental: bool = False
+    all_occurrences: bool = False
 
     def _request_json(self, workspace: str) -> dict[str, Any]:
-        options: dict[str, Any] = {"newName": self.new_name}
-        if self.additional_occurrences:
-            options[ADDITIONAL_OCCURRENCES_OPTION] = [
-                location.to_json() for location in self.additional_occurrences
-            ]
+        options = {"newName": self.new_name, **self._occurrence_options()}
         return {
             "refactoring": "extract-constant",
             "workspace": workspace,
@@ -802,9 +841,6 @@ class ExtractConstantRequest(_ExperimentalRequest):
             ).to_json(),
             "options": options,
         }
-
-
-ADDITIONAL_OCCURRENCES_OPTION = "additionalOccurrences"
 
 
 def locations_from_json(values: Any, default_file: str) -> tuple[GivenLocation, ...]:
@@ -840,7 +876,7 @@ def location_from_json(
 
 
 @dataclass(frozen=True)
-class ExtractVariableRequest(_ExperimentalRequest):
+class ExtractVariableRequest(_RequestWithOccurrences):
     file: str
     start: Position
     end: Position
@@ -849,13 +885,10 @@ class ExtractVariableRequest(_ExperimentalRequest):
     additional_occurrences: tuple[GivenLocation, ...] = ()
     allow_fewer_evaluations: bool = False
     experimental: bool = False
+    all_occurrences: bool = False
 
     def _request_json(self, workspace: str) -> dict[str, Any]:
-        options: dict[str, Any] = {"newName": self.new_name}
-        if self.additional_occurrences:
-            options[ADDITIONAL_OCCURRENCES_OPTION] = [
-                location.to_json() for location in self.additional_occurrences
-            ]
+        options = {"newName": self.new_name, **self._occurrence_options()}
         if self.allow_fewer_evaluations:
             options[ALLOW_FEWER_EVALUATIONS_OPTION] = True
         return {
@@ -952,6 +985,19 @@ class RefusalError(Exception):
     def to_reason(self) -> Reason:
         return Reason(self.code, self.message, self.location, self.suggestion)
 
+    def to_reasons(self) -> tuple[Reason, ...]:
+        return (self.to_reason(),)
+
+
+class RefusalForSeveralReasons(RefusalError):
+    def __init__(self, reasons: Sequence[Reason]) -> None:
+        first = reasons[0]
+        super().__init__(first.code, first.message, first.location, first.suggestion)
+        self.reasons = tuple(reasons)
+
+    def to_reasons(self) -> tuple[Reason, ...]:
+        return self.reasons
+
 
 class RequestMistakeError(Exception):
     """The request cannot be acted on, such as one for a file outside the workspace.
@@ -1020,7 +1066,7 @@ def returning_refusals(
         try:
             result = refactoring(request, workspace)
         except RefusalError as refusal:
-            return Refused(workspace.root_text, (refusal.to_reason(),))
+            return Refused(workspace.root_text, refusal.to_reasons())
         except RecursionError:
             reason = nested_too_deeply("A file of the workspace").to_reason()
             return Refused(workspace.root_text, (reason,))

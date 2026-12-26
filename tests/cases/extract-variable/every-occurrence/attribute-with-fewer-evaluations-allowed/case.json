@@ -1,0 +1,14 @@
+{
+  "options": {
+    "newName": "unit",
+    "allowFewerEvaluations": true,
+    "allOccurrences": true
+  },
+  "warnings": [
+    "fewer-evaluations"
+  ],
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ],
+  "notes": "The assignment comes after the last occurrence, and is no occurrence itself."
+}

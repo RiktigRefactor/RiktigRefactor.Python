@@ -83,6 +83,37 @@ def _dump(value: object) -> str:
     return f"{type(value).__name__}({fields})"
 
 
+def is_same_code(
+    first: ast.AST, second: ast.AST, *, ignoring_context: bool = False
+) -> bool:
+    """Whether two syntax trees mean the same but for what their names refer to: positions, and the `u` of `u"text"`, do
+    not count. `ignoring_context` also lets a target, as in `a.b = 1`, equal a value.
+    """
+    to_compare: list[tuple[object, object]] = [(first, second)]
+    while to_compare:
+        one, other = to_compare.pop()
+        if type(one) is not type(other):
+            return False
+        if isinstance(one, list):
+            if len(one) != len(other):
+                return False
+            to_compare.extend(zip(one, other))
+        elif isinstance(one, ast.expr_context):
+            continue
+        elif isinstance(one, ast.AST):
+            for name in one._fields:
+                if name == "kind" and isinstance(one, ast.Constant):
+                    continue
+                if name == "ctx" and ignoring_context:
+                    continue
+                to_compare.append(
+                    (getattr(one, name, None), getattr(other, name, None))
+                )
+        elif one != other:
+            return False
+    return True
+
+
 def spelled_in(node: ast.AST) -> list[str]:
     """The names and the strings in an expression."""
     spelled = []

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "unit",
+    "allOccurrences": true
+  },
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "The variable is assigned before the first occurrence, wherever the selection is; parentheses make no difference."
+}

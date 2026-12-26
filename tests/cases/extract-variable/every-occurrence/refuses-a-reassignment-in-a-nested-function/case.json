@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "unit",
+    "allOccurrences": true
+  },
+  "refuse": "expression-not-stable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.13 The nonlocal statement"
+  ],
+  "notes": "The nested function is written before the first occurrence, and runs between the two."
+}

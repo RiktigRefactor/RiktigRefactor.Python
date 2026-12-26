@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "LIMIT",
+    "allOccurrences": true
+  },
+  "refuse": "literal-position-not-supported",
+  "naiveShouldFail": true,
+  "minimumPythonVersion": "3.10",
+  "spec": [
+    "Python §8.6.4.3 Literal Patterns"
+  ],
+  "notes": "The syntax tree has `None` in a pattern as a value, not as an expression."
+}

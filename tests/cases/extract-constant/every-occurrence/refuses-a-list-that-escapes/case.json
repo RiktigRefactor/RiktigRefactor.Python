@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "LIMIT",
+    "allOccurrences": true
+  },
+  "refuse": "mutable-literal-may-escape",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.2.5 List displays"
+  ],
+  "notes": "The second list is changed."
+}

@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "unit",
+    "allowFewerEvaluations": true,
+    "allOccurrences": true
+  },
+  "refuse": "expression-not-stable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2.1 Augmented assignment statements"
+  ],
+  "notes": "The assignment gives the list another name."
+}

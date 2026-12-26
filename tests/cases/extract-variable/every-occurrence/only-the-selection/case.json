@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "unit",
+    "allOccurrences": true
+  },
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "An only occurrence succeeds, also for an expression that may give another value each time."
+}

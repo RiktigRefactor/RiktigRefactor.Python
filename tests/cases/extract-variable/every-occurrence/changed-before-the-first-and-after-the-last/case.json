@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "unit",
+    "allOccurrences": true
+  },
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "Only a change between the first occurrence and the last is in the middle."
+}

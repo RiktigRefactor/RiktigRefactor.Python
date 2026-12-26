@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "unit",
+    "allowFewerEvaluations": true,
+    "allOccurrences": true
+  },
+  "refuse": "expression-not-stable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements"
+  ],
+  "notes": "The expression reads the list, not one element, and the assignment visibly changes it."
+}

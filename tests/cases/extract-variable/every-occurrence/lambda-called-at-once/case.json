@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "add",
+    "allOccurrences": true
+  },
+  "spec": [
+    "Python §6.14 Lambdas"
+  ],
+  "notes": "Nothing gets hold of a lambda that is called at once, so one can serve every occurrence, also when what it is called with changes."
+}

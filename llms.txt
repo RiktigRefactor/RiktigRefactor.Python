@@ -4,6 +4,7 @@
 
 Install it with `npm install -g riktig-py`; it needs Node.js 22 or later to install, and Python 3.5 or later to run.
 Run `riktig-py skill` for the instructions for AI agents that match the installed version.
+To change an expression or literal everywhere, first run `riktig-py extract-variable` or `extract-constant` with `--all`, which replaces every occurrence or refuses, and then change the one place that is left; `extract-iife --all --new-name NAME` does it with a function where the value changes in between.
 Start the MCP server with `riktig-py mcp` (stdio), for example `claude mcp add riktig-py -- riktig-py mcp`.
 
 ## Docs

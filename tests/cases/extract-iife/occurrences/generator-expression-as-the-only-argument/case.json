@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "total",
+    "allOccurrences": true
+  },
+  "spec": [
+    "Python §6.2.8 Generator expressions"
+  ],
+  "notes": "The parentheses of the call belong to the generator expression too."
+}

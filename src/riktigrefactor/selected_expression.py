@@ -6,11 +6,15 @@ import ast
 from dataclasses import dataclass
 
 from riktigrefactor.protocol import Position, RefusalCodes, RefusalError
-from riktigrefactor.source_statements import is_fully_parenthesized, parent_map
+from riktigrefactor.source_statements import (
+    expressions_by_span,
+    is_fully_parenthesized,
+    parents_in,
+)
 from riktigrefactor.workspace import SourceFile, Workspace
 
 
-@dataclass
+@dataclass(eq=False)
 class SelectedExpression:
     file: SourceFile
     parents: dict[int, ast.AST]
@@ -38,12 +42,7 @@ def selected_expression(
         end -= 1
     if start == end:
         raise RefusalError(RefusalCodes.INVALID_SELECTION, "The selection is empty.")
-    expression_by_span: dict[tuple[int, int], ast.expr] = {}
-    for node in ast.walk(file.tree):
-        if isinstance(node, ast.expr):
-            expression_by_span.setdefault(
-                (file.start_offset(node), file.end_offset(node)), node
-            )
+    expression_by_span = expressions_by_span(file)
     inner_start, inner_end = start, end
     while inner_start < inner_end:
         expression = expression_by_span.get((inner_start, inner_end))
@@ -51,7 +50,7 @@ def selected_expression(
             if not (inner_start == start or is_fully_parenthesized(text[start:end])):
                 break
             return SelectedExpression(
-                file, parent_map(file.tree), inner_start, inner_end, expression
+                file, parents_in(file), inner_start, inner_end, expression
             )
         if not (text[inner_start] == "(" and text[inner_end - 1] == ")"):
             break

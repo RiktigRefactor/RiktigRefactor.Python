@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "total",
+    "allOccurrences": true
+  },
+  "refuse": "statement-not-supported",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.1 Binding of names"
+  ],
+  "notes": "The new variable would be an attribute of the module."
+}
