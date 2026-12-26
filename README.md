@@ -45,6 +45,8 @@ Without Node.js, install the [PyPI package](https://pypi.org/project/riktigrefac
 pip install riktigrefactor
 ```
 
+To learn by doing, follow the [Gilded Rose tutorial](https://github.com/RiktigRefactor/RiktigRefactor.Tutorial.GildedRose).
+
 ## Use it from an AI agent over MCP
 
 `riktig-py mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) server on stdin and stdout, so an agent can use the refactorings as tools.
