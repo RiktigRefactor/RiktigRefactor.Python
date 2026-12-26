@@ -5,7 +5,7 @@ import pytest
 from inline_approval import verify_inline
 
 from riktigrefactor import cli
-from riktigrefactor.batch import BatchRequestError, parse_actions, run_batch
+from riktigrefactor.batch import BatchRequestError, parse_actions, run_actions_together
 from riktigrefactor.extract_iife import extract_iife
 from riktigrefactor.inline_function import inline_function
 from riktigrefactor.inline_variable import inline_variable
@@ -186,7 +186,7 @@ def batch_line(request):
 )
 def test_batch_lines_check_the_pattern(request_with_wrong_pattern):
     actions = parse_actions(batch_line(request_with_wrong_pattern))
-    result = run_batch(actions, workspace_of())
+    result = run_actions_together(actions, workspace_of())
     assert result.actions[0].result.reasons[0].code == "selection-pattern-mismatch"
 
 

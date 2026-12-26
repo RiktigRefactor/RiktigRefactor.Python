@@ -21,7 +21,7 @@ from test_cases import (
 )
 
 from riktigrefactor import markers
-from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
+from riktigrefactor.batch import BatchStatus, parse_actions, run_actions_together
 from riktigrefactor.protocol import Position, Success
 from riktigrefactor.workspace import Workspace
 
@@ -31,7 +31,7 @@ KATAS_ROOT = Path(__file__).parent / "katas"
 def apply_step(actions_text: str, workspace: Workspace) -> dict[str, str]:
     request_lines = actions_text.splitlines()
     if len(request_lines) > 1:
-        batch_result = run_batch(
+        batch_result = run_actions_together(
             parse_actions(actions_text, workspace), workspace, allow_experimental=True
         )
         assert batch_result.status == BatchStatus.SUCCESS, batch_result

@@ -12,7 +12,14 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from riktigrefactor import doctor, git_commit, markers, newer_version, report_issue
+from riktigrefactor import (
+    batch_switch,
+    doctor,
+    git_commit,
+    markers,
+    newer_version,
+    report_issue,
+)
 from riktigrefactor.batch import (
     BatchRequestError,
     BatchResult,
@@ -59,82 +66,15 @@ _STACK_SIZE = 128 * 1024 * 1024
 _RECURSION_LIMIT = 100_000
 
 
-def build_argument_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="riktig-py",
-        description="Seriously safe refactorings for Python.",
-        epilog="AI agents: run `riktig-py skill` before using this tool.",
+def _add_experimental_argument(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--experimental",
+        action="store_true",
+        help="allow refactorings marked [experimental] in --help",
     )
-    commands = parser.add_subparsers(dest="command")
-    commands.required = True
 
-    def add_experimental_argument(command: argparse.ArgumentParser) -> None:
-        command.add_argument(
-            "--experimental",
-            action="store_true",
-            help="allow refactorings marked [experimental] in --help",
-        )
 
-    def add_common_arguments(command: argparse.ArgumentParser) -> None:
-        command.add_argument(
-            "--workspace",
-            default=".",
-            help="the project root directory (default: the current directory)",
-        )
-        command.add_argument(
-            "--file",
-            help="the file to refactor; optional when exactly one file has selection markers",
-        )
-        command.add_argument(
-            "--apply",
-            action="store_true",
-            help="write the changes to disk instead of printing a diff",
-        )
-        command.add_argument(
-            "--json",
-            action="store_true",
-            help="print the protocol result as JSON instead of a diff",
-        )
-        command.add_argument(
-            "--selection-pattern",
-            help="a regular expression for the code you mean to change; refuse if the location holds something else."
-            " Without --at, --range, or markers, its one group gives the location",
-        )
-        command.add_argument(
-            "--commit-message",
-            action="store_true",
-            help="print the generated commit message (it is in the JSON result as `commit`)",
-        )
-        command.add_argument(
-            "--commit",
-            action="store_true",
-            help="apply the changes, then commit only the edited files with the generated commit message",
-        )
-        add_experimental_argument(command)
-
-    for refactoring in REFACTORINGS:
-        mark = " [experimental]" if refactoring.is_experimental else ""
-        command = commands.add_parser(refactoring.name, help=refactoring.help + mark)
-        add_common_arguments(command)
-        if isinstance(refactoring.location_kind, OverRange):
-            command.add_argument(
-                "--range",
-                help=f"{refactoring.location_kind.what_the_range_holds}, LINE:COLUMN-LINE:COLUMN;"
-                " omit it to use markers in the file or --selection-pattern",
-            )
-        else:
-            command.add_argument(
-                "--at",
-                help="the cursor, LINE:COLUMN; omit it to use a marker in the file or --selection-pattern",
-            )
-        refactoring.add_command_line_options(command)
-        if refactoring.name != "rename":
-            command.add_argument(
-                "--allow-caller-info-changes",
-                action="store_true",
-                help="accepted as in the tools for other languages; Python has no caller information, so it changes nothing",
-            )
-
+def _add_batch_command(commands) -> None:
     batch_command = commands.add_parser(
         "batch", help="run several refactorings together, from a JSON Lines file"
     )
@@ -178,7 +118,80 @@ def build_argument_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="not supported: batch results cannot be committed yet",
     )
-    add_experimental_argument(batch_command)
+    _add_experimental_argument(batch_command)
+
+
+def build_argument_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="riktig-py",
+        description="Seriously safe refactorings for Python.",
+        epilog="AI agents: run `riktig-py skill` before using this tool.",
+    )
+    commands = parser.add_subparsers(dest="command")
+    commands.required = True
+
+    def add_common_arguments(command: argparse.ArgumentParser) -> None:
+        command.add_argument(
+            "--workspace",
+            default=".",
+            help="the project root directory (default: the current directory)",
+        )
+        command.add_argument(
+            "--file",
+            help="the file to refactor; optional when exactly one file has selection markers",
+        )
+        command.add_argument(
+            "--apply",
+            action="store_true",
+            help="write the changes to disk instead of printing a diff",
+        )
+        command.add_argument(
+            "--json",
+            action="store_true",
+            help="print the protocol result as JSON instead of a diff",
+        )
+        command.add_argument(
+            "--selection-pattern",
+            help="a regular expression for the code you mean to change; refuse if the location holds something else."
+            " Without --at, --range, or markers, its one group gives the location",
+        )
+        command.add_argument(
+            "--commit-message",
+            action="store_true",
+            help="print the generated commit message (it is in the JSON result as `commit`)",
+        )
+        command.add_argument(
+            "--commit",
+            action="store_true",
+            help="apply the changes, then commit only the edited files with the generated commit message",
+        )
+        _add_experimental_argument(command)
+
+    for refactoring in REFACTORINGS:
+        mark = " [experimental]" if refactoring.is_experimental else ""
+        command = commands.add_parser(refactoring.name, help=refactoring.help + mark)
+        add_common_arguments(command)
+        if isinstance(refactoring.location_kind, OverRange):
+            command.add_argument(
+                "--range",
+                help=f"{refactoring.location_kind.what_the_range_holds}, LINE:COLUMN-LINE:COLUMN;"
+                " omit it to use markers in the file or --selection-pattern",
+            )
+        else:
+            command.add_argument(
+                "--at",
+                help="the cursor, LINE:COLUMN; omit it to use a marker in the file or --selection-pattern",
+            )
+        refactoring.add_command_line_options(command)
+        if refactoring.name != "rename":
+            command.add_argument(
+                "--allow-caller-info-changes",
+                action="store_true",
+                help="accepted as in the tools for other languages; Python has no caller information, so it changes nothing",
+            )
+
+    if batch_switch.BATCH_IS_ON:
+        _add_batch_command(commands)
     explain_command = commands.add_parser(
         "explain-refusal",
         help="say what a refusal or warning code means, and what to do next",
@@ -412,7 +425,11 @@ def _write(workspace: Workspace, new_texts: Mapping[str, str]) -> bool:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    arguments = build_argument_parser().parse_args(argv)
+    given = sys.argv[1:] if argv is None else list(argv)
+    if given[:1] == ["batch"] and not batch_switch.BATCH_IS_ON:
+        print(f"error: {batch_switch.BATCH_IS_OFF_MESSAGE}", file=sys.stderr)
+        return EXIT_ERROR
+    arguments = build_argument_parser().parse_args(given)
     return _with_a_deep_stack(lambda: _main_reporting_failures(arguments))
 
 

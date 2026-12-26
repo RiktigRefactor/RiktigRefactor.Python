@@ -235,6 +235,7 @@ def test_every_refactoring_but_rename_takes_allow_caller_info_changes(capsys):
     assert without == ["rename"]
 
 
+@pytest.mark.usefixtures("batch_switched_on")
 def test_an_error_with_a_code_is_a_json_result_in_a_batch_with_json(project, capsys):
     (project / "broken.py").write_text("def (\n", encoding="utf-8")
     (project / "actions.jsonl").write_text("", encoding="utf-8")
@@ -342,6 +343,20 @@ def write_batch(tmp_path, *requests):
     return ["batch", "--workspace", str(tmp_path), str(actions)]
 
 
+@pytest.mark.parametrize("flags", [["--apply"], ["--json"], ["--help"]])
+def test_batch_is_switched_off(tmp_path, capsys, flags):
+    arguments = write_batch(tmp_path, (7, "c"))
+    assert cli.main([*arguments, *flags]) == cli.EXIT_ERROR
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == (
+        "error: batch is switched off for now: run the refactorings one at a time."
+        " Nothing was changed.\n"
+    )
+    assert (tmp_path / "app.py").read_text() == BATCH_PROGRAM
+
+
+@pytest.mark.usefixtures("batch_switched_on")
 def test_batch_previews_and_applies_a_swap(tmp_path, capsys):
     """
     --- a/app.py
@@ -365,6 +380,7 @@ def test_batch_previews_and_applies_a_swap(tmp_path, capsys):
     )
 
 
+@pytest.mark.usefixtures("batch_switched_on")
 def test_atomic_batch_with_a_conflict_applies_nothing(tmp_path, capsys):
     """
     line 2 (conflicts with line 1): refused [batch-semantic-conflict] (app.py:1:10): Together with line 1, the rename would change what a name refers to: app.py does not compile after the edits: duplicate parameter 'c' in function definition (app.py, line 1)
@@ -376,12 +392,14 @@ def test_atomic_batch_with_a_conflict_applies_nothing(tmp_path, capsys):
     verify_inline(with_the_error_wording_of_the_latest_python(errors))
 
 
+@pytest.mark.usefixtures("batch_switched_on")
 def test_best_effort_batch_applies_the_actions_without_conflict(tmp_path):
     arguments = write_batch(tmp_path, (7, "c"), (10, "c"))
     assert cli.main([*arguments, "--best-effort", "--apply"]) == cli.EXIT_REFUSED
     assert (tmp_path / "app.py").read_text() == "def f(c, b):\n    return c - b\n"
 
 
+@pytest.mark.usefixtures("batch_switched_on")
 def test_batch_json_prints_the_batch_result(tmp_path, capsys):
     """
     {
@@ -520,12 +538,14 @@ def test_batch_json_prints_the_batch_result(tmp_path, capsys):
     verify_inline(with_the_error_wording_of_the_latest_python(text))
 
 
+@pytest.mark.usefixtures("batch_switched_on")
 def test_batch_has_no_commit_in_the_json_result_unless_asked(tmp_path, capsys):
     arguments = write_batch(tmp_path, (7, "c"))
     assert cli.main([*arguments, "--json"]) == cli.EXIT_SUCCESS
     assert "commit" not in json.loads(capsys.readouterr().out)
 
 
+@pytest.mark.usefixtures("batch_switched_on")
 def test_batch_prints_the_commit_message_after_the_diff(tmp_path, capsys):
     arguments = write_batch(tmp_path, (7, "c"))
     assert cli.main([*arguments, "--commit-message"]) == cli.EXIT_SUCCESS
@@ -534,6 +554,7 @@ def test_batch_prints_the_commit_message_after_the_diff(tmp_path, capsys):
     assert 'Refactor: rename python app.py:1:7 {"newName":"c"}\n' in printed
 
 
+@pytest.mark.usefixtures("batch_switched_on")
 def test_batch_with_a_bad_line_or_missing_file_is_an_error(tmp_path, capsys):
     arguments = write_batch(tmp_path, (7, "c"))
     (tmp_path / "actions.jsonl").write_text("{oops\n", encoding="utf-8")
@@ -684,6 +705,7 @@ def test_an_unexpected_exception_is_an_error_with_exit_code_2(
     )
 
 
+@pytest.mark.usefixtures("batch_switched_on")
 def test_an_unexpected_exception_in_a_batch_is_an_error_with_exit_code_2(
     tmp_path, capsys, monkeypatch
 ):

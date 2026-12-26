@@ -45,6 +45,8 @@ Without Node.js, install the [PyPI package](https://pypi.org/project/riktigrefac
 pip install riktigrefactor
 ```
 
+To learn by doing, follow the [Gilded Rose tutorial](https://github.com/RiktigRefactor/RiktigRefactor.Tutorial.GildedRose).
+
 ## Use it from an AI agent over MCP
 
 `riktig-py mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) server on stdin and stdout, so an agent can use the refactorings as tools.
@@ -61,12 +63,12 @@ Other MCP clients usually take a configuration such as:
 { "mcpServers": { "riktig-py": { "command": "riktig-py", "args": ["mcp"] } } }
 ```
 
-There is a tool for each refactoring, such as `extract_method`, plus `batch`, `explain_refusal`, and `list_refactorings`.
+There is a tool for each refactoring, such as `extract_method`, plus `explain_refusal` and `list_refactorings`.
 See [the MCP server](docs/mcp.md) for how the tools work.
 
 ## What it can do
 
-The tool has these refactorings, and Batch to run any of them together:
+The tool has these refactorings:
 
 | Refactoring | Status |
 |---|:-:|
@@ -343,19 +345,12 @@ See [docs/extract-method.md](docs/extract-method.md).
 Groups some parameters of a function into a new frozen dataclass (Introduce Parameter Object), and updates its calls.
 See [docs/extract-object-from-arguments.md](docs/extract-object-from-arguments.md).
 
-### Batch
-
-Batch runs several refactorings together, with every location referring to the original files.
-It is all-or-nothing by default, refuses actions whose edits overlap or that change each other's meaning, and accepts swaps such as `a→b` with `b→a`.
-See more details in [the command line](docs/command-line.md#batch).
-
 ## Using it
 
 After [installing it](#install), for example:
 
 ```shell
 riktig-py rename --workspace . --file src/order.py --at 12:5 --new-name count
-riktig-py batch --workspace . actions.jsonl --apply
 ```
 
 See [the command line](docs/command-line.md) for the options and exit codes, [the MCP server](docs/mcp.md), [the library](docs/library.md) for using it from code, and [refusals and limitations](docs/limitations.md).

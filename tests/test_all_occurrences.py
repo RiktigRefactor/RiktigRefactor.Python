@@ -8,7 +8,7 @@ import sys
 import pytest
 
 from riktigrefactor import cli
-from riktigrefactor.batch import BatchRequestError, parse_actions, run_batch
+from riktigrefactor.batch import BatchRequestError, parse_actions, run_actions_together
 from riktigrefactor.workspace import Workspace
 
 needs_f_strings = pytest.mark.skipif(
@@ -108,7 +108,7 @@ def action(pattern, refactoring="extract-variable", **options):
 def run_actions(program, *requests):
     workspace = Workspace.from_texts("/project", {"app.py": program})
     text = "\n".join(json.dumps(request) for request in requests)
-    result = run_batch(
+    result = run_actions_together(
         parse_actions(text, workspace), workspace, allow_experimental=True
     )
     return result, workspace.apply_edits(result.edits).get("app.py")

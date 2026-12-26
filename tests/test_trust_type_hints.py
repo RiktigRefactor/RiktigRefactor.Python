@@ -6,7 +6,7 @@ import textwrap
 
 import pytest
 
-from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
+from riktigrefactor.batch import BatchStatus, parse_actions, run_actions_together
 from riktigrefactor.cli import main
 from riktigrefactor.protocol import Position, RenameRequest, Success
 from riktigrefactor.rename import rename
@@ -451,7 +451,9 @@ def test_batch_swaps_two_methods_by_what_hints_say():
         for line, new_name in ((2, "load"), (3, "save"))
     )
 
-    result = run_batch(parse_actions(actions, workspace), workspace, best_effort=False)
+    result = run_actions_together(
+        parse_actions(actions, workspace), workspace, best_effort=False
+    )
 
     assert result.status == BatchStatus.SUCCESS
 

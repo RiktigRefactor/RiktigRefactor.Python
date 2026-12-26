@@ -193,8 +193,6 @@ It is refused too when [a library visibly gets the class or an object of it](mov
 pytest finds methods by their names in a class whose name starts with `Test`: such a rename has the warning `framework-may-use`, as for a [function](#names-that-pytest-looks-up).
 A test method of a `unittest.TestCase` is refused, since unittest finds it by its name and runs the tests in the order of their names.
 
-In a [batch](command-line.md), two methods of one family can swap their names, and `a→b` with `b→c` is accepted; two that get one name are refused.
-
 [class_families.py](../src/riktigrefactor/class_families.py) proves what an object is, and [method_names.py](../src/riktigrefactor/method_names.py) checks the uses.
 
 ### Base classes from the standard library

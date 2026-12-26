@@ -12,7 +12,7 @@ import test_cases
 from inline_approval import verify_inline
 
 from riktigrefactor import cli, extract_object_from_arguments
-from riktigrefactor.batch import parse_actions, run_batch
+from riktigrefactor.batch import parse_actions, run_actions_together
 from riktigrefactor.commit_message import commit_message, title_of
 from riktigrefactor.protocol import Success
 from riktigrefactor.refactorings import REFACTORINGS
@@ -294,6 +294,7 @@ def test_commit_is_refused_outside_a_git_repository(tmp_path, capsys):
     assert (tmp_path / "order.py").read_text(encoding="utf-8") == ORDER
 
 
+@pytest.mark.usefixtures("batch_switched_on")
 def test_commit_is_refused_with_batch(repository, capsys):
     (repository / "actions.jsonl").write_text("", encoding="utf-8")
 
@@ -491,7 +492,9 @@ def test_the_trailer_of_a_batch_has_the_options_as_given_with_relative_files(tmp
     }
     workspace = Workspace.load(tmp_path)
 
-    result = run_batch(parse_actions(json.dumps(action), workspace), workspace)
+    result = run_actions_together(
+        parse_actions(json.dumps(action), workspace), workspace
+    )
 
     assert result.commit.trailer.splitlines()[0] == (
         "Refactor: replace-duplicate-function python app.py:5:5 "

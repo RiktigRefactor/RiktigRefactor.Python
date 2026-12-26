@@ -5,12 +5,11 @@ To run it from a clone instead, run `./build-and-test` once, then use `.venv/bin
 Without `-P`, Python looks for modules in the current directory first, so a file of the workspace named like a module of the standard library, such as `types.py`, would run in place of that module.
 `-P` needs Python 3.11 or later; with an earlier one, use the `riktig-py` of the clone.
 
-There is a command for each refactoring, plus `batch`, `explain-refusal`, `mcp` (the [MCP server](mcp.md)), `skill`, `install`, `report-issue`, and `doctor`; `riktig-py --help` lists them, and each refactoring's page shows an example.
+There is a command for each refactoring, plus `explain-refusal`, `mcp` (the [MCP server](mcp.md)), `skill`, `install`, `report-issue`, and `doctor`; `riktig-py --help` lists them, and each refactoring's page shows an example.
 
 ```shell
 riktig-py rename --workspace . --file src/order.py --at 12:5 --new-name count
 riktig-py extract-iife --workspace . --file src/order.py --range 12:5-14:20
-riktig-py batch --workspace . actions.jsonl [--best-effort]
 ```
 
 The workspace is a project root directory (the default is the current directory): every `*.py` and `*.pyw` file under it, except the [files that are not read](limitations.md#files-that-are-not-read).
@@ -37,12 +36,11 @@ The markers are removed from the file when the changes are previewed or applied.
   Files that git ignores, and files that it does not read, such as most text files, may have any state.
   It never amends, pushes, or skips hooks.
   When the commit fails, for example because a hook rejects it, the changes stay applied: the result is a success with the warning `commit-failed`, which holds git's output, and the exit code is 3, which nothing else uses.
-  `batch` refuses `--commit` with `commit-unsupported-for-batch`.
 
 The exit code is 0 on success, 1 when the refactoring is refused, and 2 on an error such as an unknown file, a file that does not parse, a file that cannot be written, or a failure of the tool itself.
 It is 3 only when `--commit` applied the changes but git made no commit.
 A mistake in the request, such as a file that is not in the workspace, a position outside its file, or an option that the refactoring does not take, has no refusal code: the command says on stderr what to correct, also with `--json`.
-With `--json`, an error that has a [refusal code](../refusal-codes.md), such as `file-not-parseable` or `ambiguous-module-name`, is printed as a refused result with that code, and the exit code is still 2; this holds for `batch` too.
+With `--json`, an error that has a [refusal code](../refusal-codes.md), such as `file-not-parseable` or `ambiguous-module-name`, is printed as a refused result with that code, and the exit code is still 2.
 `--apply` writes all the files or none: it checks every file before it writes any, and if a write fails, it puts back what it wrote and removes what it created.
 It writes nothing when a file cannot be written or has changed since it was read, when a file to create exists already, or when a link leads from the workspace to a file outside it.
 Each refusal has a code, listed in [refusal codes](../refusal-codes.md); see also [refusals and limitations](limitations.md).
@@ -54,7 +52,6 @@ An experimental refactoring does not yet meet the specification's [Experimental 
 
 `--experimental` runs it; without the option, the command refuses with the code `experimental-refactoring`, before it reads the workspace.
 In a protocol request, the option is `"experimental": true` in `options`.
-`batch --experimental` gives the option to every action; without it, only the experimental actions that do not have the option themselves are refused.
 The option changes nothing for the other refactorings.
 
 ## Checking the location
@@ -92,7 +89,6 @@ In a protocol request, leave out `start` and `end`:
 ```
 
 If the pattern matches nowhere, the refactoring is refused with `pattern-not-found`, and if it matches more than once, with `pattern-ambiguous`, which lists the places.
-In a batch, such a location is found in the files as they are before the batch, like every other location.
 The locations in `keep` and `additionalOccurrences` can be given this way too.
 
 ## Several locations
@@ -136,36 +132,3 @@ It reports the tool, operating system, and Python; whether npm has a newer versi
 Without `--workspace` it skips the workspace and git checks.
 It exits with 1 when the workspace does not load, and with 0 otherwise.
 See the specification's [Doctor](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/library-cli-mcp-and-editor-interfaces.md#doctor).
-
-## Batch
-
-`batch` runs several refactorings together, following the specification's [batch mode](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/request-and-result-protocol.md#batch-mode).
-The file holds JSON Lines: one [protocol](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/request-and-result-protocol.md) request per line, such as:
-
-```json
-{"refactoring": "rename", "location": {"file": "src/order.py", "start": {"line": 12, "column": 5}, "end": {"line": 12, "column": 5}}, "options": {"newName": "count"}}
-{"refactoring": "extract-iife", "location": {"file": "src/order.py", "start": {"line": 14, "column": 12}, "end": {"line": 14, "column": 30}}, "options": {}}
-```
-
-Every location refers to the files as they are before the batch, whatever the other actions change.
-A location may give only `selectionPattern` ([locating by pattern](#locating-by-pattern)).
-A request may leave out `workspace`; if it has one, it must be the batch's workspace.
-Blank lines are skipped, and selection markers are not used.
-
-- By default the batch is atomic (`--atomic`): if any action is refused or conflicts with another, nothing is applied.
-- `--best-effort` applies the actions that succeed without conflict, and reports the rest.
-- `--apply` and `--json` work as for the other commands.
-- `--commit-message` also prints one commit message for all the edits, or with `--json` puts it in the result as `commit`.
-- `--commit` is refused.
-
-When two actions conflict, the later one in the actions file is usually refused, with the code `batch-edits-overlap` or `batch-semantic-conflict`, and names the lines it conflicts with.
-Renames are checked together, so a swap (`a→b` with `b→a`) or a rotation is accepted, and `a→c` with `b→c` in one scope is refused.
-Every other refactoring runs again on the result of the actions before it, in file and position order, so one whose text contains a renamed name uses the new name.
-Because of that order, when two of them conflict only in meaning, the later one in the source files is refused.
-
-The JSON result has an overall `status` (`success`, `partial` when `--best-effort` applies only some actions, or `refused` when nothing is applied), the `edits` to apply, relative to the original files, and `results`: one result per action, in order.
-Each result has the action's `line` in the file, its `refactoring`, and the protocol result: its own share of the edits, or its `reasons`, plus `conflictsWith` (the lines of the actions it conflicts with) for a conflict.
-With `--commit-message`, unless nothing is applied, `commit` is one commit message for all the edits, with a `Refactor:` trailer for each applied action.
-In an atomic batch that is refused, the actions that would succeed still show their edits, but the overall `edits` are empty.
-
-The exit code is 0 when every action succeeds, 1 when any action is refused (even when `--best-effort` applied the others), and 2 when a line is not a request, the workspace cannot be loaded, a file cannot be written, or the tool itself fails.

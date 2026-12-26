@@ -2,7 +2,7 @@ import json
 
 from inline_approval import verify_inline
 
-from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
+from riktigrefactor.batch import BatchStatus, parse_actions, run_actions_together
 from riktigrefactor.cli import build_argument_parser
 from riktigrefactor.protocol import Position, Refused, RenameRequest
 from riktigrefactor.rename import rename
@@ -62,7 +62,9 @@ def test_batch_renames_the_attribute_of_an_open_class(tmp_path):
     request = RenameRequest("main.py", Position(3, 14), "y", allow_open_class=True)
     action = json.dumps(request.to_json(workspace.root_text))
 
-    result = run_batch(parse_actions(action, workspace), workspace, best_effort=False)
+    result = run_actions_together(
+        parse_actions(action, workspace), workspace, best_effort=False
+    )
 
     assert result.status == BatchStatus.SUCCESS, result.to_json()
     new_text = workspace.apply_edits(result.edits)["main.py"]

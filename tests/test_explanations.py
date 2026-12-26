@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from riktigrefactor.cli import main
-from riktigrefactor.explanations import EXPLANATIONS, explain
+from riktigrefactor.explanations import EXPLANATIONS, EXPLANATIONS_OF_BATCH, explain
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 CODES_FILE = REPOSITORY / "refusal-codes.md"
@@ -60,7 +60,7 @@ def codes_in_the_source():
 
 
 def test_every_code_that_the_tool_can_return_has_an_explanation():
-    codes = codes_in_the_source()
+    codes = codes_in_the_source() - set(EXPLANATIONS_OF_BATCH)
 
     assert codes - set(EXPLANATIONS) == set(), "explain these in explanations.py"
     assert set(EXPLANATIONS) - codes == set(), "no code returns these"

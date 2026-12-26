@@ -10,7 +10,7 @@ import pytest
 from test_batch_refactorings import request
 
 from riktigrefactor import syntax_trees
-from riktigrefactor.batch import parse_actions, run_batch
+from riktigrefactor.batch import parse_actions, run_actions_together
 from riktigrefactor.protocol import (
     Location,
     Position,
@@ -132,7 +132,9 @@ def test_a_batch_works_or_refuses():
     if workspace is None:
         return
 
-    result = run_batch(actions, workspace, best_effort=True, allow_experimental=True)
+    result = run_actions_together(
+        actions, workspace, best_effort=True, allow_experimental=True
+    )
 
     reasons = [
         reason.code

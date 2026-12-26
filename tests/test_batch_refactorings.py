@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from riktigrefactor.batch import parse_actions, run_batch
+from riktigrefactor.batch import parse_actions, run_actions_together
 from riktigrefactor.cli import build_argument_parser
 from riktigrefactor.refactorings import REFACTORINGS
 from riktigrefactor.workspace import Workspace
@@ -17,7 +17,6 @@ def test_the_command_line_has_a_subcommand_for_every_refactoring_and_no_other():
     )
     assert list(subparsers.choices) == [
         *(refactoring.name for refactoring in REFACTORINGS),
-        "batch",
         "explain-refusal",
         "mcp",
         "skill",
@@ -40,7 +39,9 @@ def run_and_execute(program, requests):
     exec(compile(program, "main.py", "exec"), {})
     workspace = Workspace.from_texts("/project", {"main.py": program})
     actions = parse_actions("\n".join(json.dumps(one) for one in requests))
-    result = run_batch(actions, workspace, best_effort=True, allow_experimental=True)
+    result = run_actions_together(
+        actions, workspace, best_effort=True, allow_experimental=True
+    )
     new_program = workspace.apply_edits(result.edits).get("main.py", program)
     exec(compile(new_program, "main.py", "exec"), {})
     return result, new_program
@@ -54,7 +55,9 @@ def test_an_action_that_creates_a_file_is_refused():
             request("move-to-module", (1, 5), target="helpers", createTarget=True)
         )
     )
-    result = run_batch(actions, workspace, best_effort=True, allow_experimental=True)
+    result = run_actions_together(
+        actions, workspace, best_effort=True, allow_experimental=True
+    )
     assert [action.result.reasons[0].code for action in result.actions] == [
         "not-implemented"
     ]

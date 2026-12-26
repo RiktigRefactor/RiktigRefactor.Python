@@ -148,20 +148,6 @@ The `--allow-...` options of `rename`, and `--trust-type-hints`, can change beha
 `riktig-py mcp` is an MCP server with the same refactorings as tools: `extract-method` is `extract_method`, and `--new-name` is `newName` in `options`.
 `location` takes `file` and `selectionPattern`, and `apply: true` writes the files; without it, the call is a preview.
 
-## Batch
-
-`riktig-py batch actions.jsonl` runs several refactorings together; use it when their locations come from the same version of the files.
-Each line is a request, with `selectionPattern` inside `location`:
-
-```json
-{"refactoring": "rename", "location": {"file": "src/order.py", "start": {"line": 12, "column": 5}, "selectionPattern": "totl"}, "options": {"newName": "total"}}
-```
-
-A location may leave out `start` and `end` and give only `selectionPattern`, as with `--selection-pattern` alone.
-Every location refers to the files before the batch.
-Nothing is applied if any action is refused, unless you pass `--best-effort`.
-Pass `--experimental` if the batch has an experimental refactoring.
-
 ## Reporting an issue
 
 Report an issue when the output changed behavior or did not compile, when riktig-py crashed, or when a refusal looks wrong or its suggested next step did not help.
