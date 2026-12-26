@@ -86,17 +86,29 @@ def report(size, log):
   `a + b` is one in `a + b + c`, but not in `c + a + b`, which adds `c + a` first.
 - The variable is assigned before the statement of the first occurrence, and every other occurrence follows the rules of [additional occurrences](#additional-occurrences).
 - An occurrence that the variable cannot replace refuses the whole: in another branch, a nested function, lambda, comprehension, or class, an f-string, a match pattern (also `case None:`), an annotation, a type alias, or the target of an augmented assignment such as `size += 1`, which reads it.
-- What the function assigns or deletes in the middle refuses it too, also with `--allow-fewer-evaluations`: a variable that the expression reads, or an object that it reads.
-  For `sum(prices)` that is `prices[0] = 0`, `del prices[1:]`, `prices += more`, and a method call such as `prices.append(1)`, unless a method of that name only reads the builtin types, as `count` does.
-  The same through a likely alias: after `best = prices`, for `price` in `for price in prices`, in a filtered or copied list, and after `with manager(order) as same`.
-  What a call gives may be its argument or anything in it, so `smallest = min(lines)` and then `smallest.count = 0` is a change of `lines`, except for calls that give a plain value, such as `len` and `str.join`.
-  A bound method counts too: `push = prices.append` and then `push(1)`, or `map(prices.append, more)`; and so do functions that are known to change their first argument, such as `heapq.heappush` and `random.shuffle`.
-  Where a file of the workspace mentions `defaultdict` or `__missing__`, `groups[key]` is a change of `groups`, since reading may add an element.
-  `order.total * 2` reads one attribute, so `order.name = ""` is no change, but `order.update()` is.
-  Another call that gets the object, such as `fill(prices)`, is not seen as a change; `--allow-fewer-evaluations` accepts it.
-  In the middle is from the statement of the first occurrence to the end of the statement of the last, or of a loop around it, and in a nested function that exists by then.
+- What may change the value in the middle refuses it too, also with `--allow-fewer-evaluations`: an assignment of a variable that the expression reads, and any code that is not known to leave what the expression reads alone ([below](#what-is-known-to-change-nothing)).
+  In the middle is from the statement of the first occurrence to the last occurrence, or to the end of a loop around it, and in a nested function that exists by then.
+  A call around the last occurrence, or the assignment of its value, comes after it: `log(order.total)` is no obstacle when nothing follows.
 - The refusal has a reason with a location for each of these, and suggests only what was tried and succeeds: the `--also` options for the occurrences that are safe, and the command of the next section.
 - The result has `replacedOccurrences`, and the command prints it; one is a success too.
+
+### What is known to change nothing
+
+A list of the ways to change an object is never complete, so everything counts as a change but this:
+
+- assignments to local variables of the function;
+- operations, and the builtins `abs`, `bool`, `chr`, `float`, `int`, `len`, `max`, `min`, `ord`, `repr`, `round` and `str`, on plain values: literals, and variables and globals that are only assigned numbers, strings and the like;
+- reading an attribute or an element, where no class of the workspace has code for that, such as a property or `__getattr__`;
+- `if` and `while` on such a value or on `a is None`, `for` over `range(...)`, and `raise ValueError("...")`;
+- for a list or a dict that the function made with `[]` or `{}`, and has not passed on: `append`, assigning an element, `len`, and a loop over it;
+- `print("...")`, and `logging.info("...")` and its relatives, with plain values, unless the workspace mentions something that can replace the output or handle the records, such as `sys.stdout` or `logging.Handler`.
+
+When the expression itself has a call, a comprehension or a property, it can read anything, and then the last two do not count as harmless either.
+`print(sum(prices))` is no obstacle around the last occurrence, but it is around an earlier one.
+
+So most functions with calls between the occurrences are refused.
+The way out is a function that each occurrence calls, as in the next section.
+What an expression of plain values reads cannot change, so `size * 2` for `size = 5` is always fine.
 
 ### When the value changes in the middle
 

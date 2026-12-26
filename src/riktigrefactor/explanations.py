@@ -575,7 +575,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "expression-not-stable": Explanation(
-        "Extract Variable with additional occurrences, or all of them: the selection is not a literal, a name that nothing can rebind, or a lambda that is called at once everywhere, and `allowFewerEvaluations` is not given; or, also with that option, the function assigns or deletes a variable that the expression reads, where that can run between the first occurrence and the last; with `allOccurrences`, also when it visibly changes an object that the expression reads there, as `prices[0] = 0` or `prices.append(1)` does for `sum(prices)`.",
+        "Extract Variable with additional occurrences, or all of them: the selection is not a literal, a name that nothing can rebind, or a lambda that is called at once everywhere, and `allowFewerEvaluations` is not given; or, also with that option, the function assigns or deletes a variable that the expression reads, where that can run between the first occurrence and the last; with `allOccurrences`, also when anything there is not known to leave the objects that the expression reads alone, such as `prices.append(1)`, or a call of a parameter or of another library, for `sum(prices)`.",
         (
             "Give each occurrence a call of one function, which is evaluated with the values of that moment: `extract-iife --all --new-name NAME`.",
             "Replace one occurrence only.",
