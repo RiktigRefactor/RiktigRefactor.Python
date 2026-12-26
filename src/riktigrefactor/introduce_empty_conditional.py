@@ -101,7 +101,7 @@ def _parsed_condition(text: str) -> tuple[str, ast.expr]:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            tree = ast.parse(f"if {text}:\n    pass\n")
+            tree = syntax_trees.parse(f"if {text}:\n    pass\n")
     except (SyntaxError, ValueError):
         tree = None
     is_one_line_condition = (

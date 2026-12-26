@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from riktigrefactor.introduce_empty_conditional import introduce_empty_conditional
@@ -176,7 +178,13 @@ def test_each_option_has_a_warning(condition, option, warning):
 @pytest.mark.parametrize(
     ("statements", "code"),
     [
-        ("if (z := x):\n    pass\nreturn z\n", "dropped-code-changes-scopes"),
+        pytest.param(
+            "if (z := x):\n    pass\nreturn z\n",
+            "dropped-code-changes-scopes",
+            marks=pytest.mark.skipif(
+                sys.version_info < (3, 8), reason="new in Python 3.8"
+            ),
+        ),
         ("if (yield):\n    pass\nreturn x\n", "function-kind-would-change"),
         ("if x is None:\n    pass\n'text'\n", "docstring-would-change"),
     ],
