@@ -4,5 +4,6 @@
   "spec": [
     "Python §7.6 The return statement",
     "Python §6.2.9.3 Asynchronous generator functions"
-  ]
+  ],
+  "minimumPythonVersion": "3.7"
 }

@@ -5,6 +5,7 @@
   "refuse": "binding-would-change",
   "naiveShouldFail": true,
   "spec": [
-    "Python \u00a76.3.1 Attribute references"
-  ]
+    "Python §6.3.1 Attribute references"
+  ],
+  "minimumPythonVersion": "3.6"
 }
