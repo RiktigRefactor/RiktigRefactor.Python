@@ -20,12 +20,16 @@ from riktigrefactor import newer_syntax
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.closed_classes import (
     METHODS_RECEIVING_THE_CLASS,
+    look_for_unseen_subclasses,
     method_whose_first_parameter_is,
     symbol_of_class,
     why_a_class_may_have_unseen_subclasses,
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
-from riktigrefactor.names_in_strings import global_may_be_rebound
+from riktigrefactor.names_in_strings import (
+    global_may_be_rebound,
+    look_for_paths_naming_globals,
+)
 from riktigrefactor.names_of_standard_bases import (
     WORDS_THAT_CHANGE_WHAT_UNITTEST_FINDS,
     is_enumeration,
@@ -218,6 +222,7 @@ class ClassFamilies:
     def why_not_understood(self, family: Family) -> tuple[str, Location] | None:
         """What in the class statements keeps the methods of the objects from being those that the classes define."""
         if family not in self._why_not_understood:
+            look_for_paths_naming_globals(self.context, family)
             self._why_not_understood[family] = next(
                 (
                     (f"{member.node.name} {why}", member.location)
@@ -570,6 +575,7 @@ class ClassFamilies:
         return self._why_open[family]
 
     def _find_why_open(self, family: Family) -> Iterator[tuple[str, Location]]:
+        look_for_unseen_subclasses(self.context, family)
         for symbol in sorted(family, key=lambda symbol: (symbol.module, symbol.name)):
             for occurrence in self.bindings.occurrences_with_origin(symbol):
                 file = self.context.file(occurrence.file)
