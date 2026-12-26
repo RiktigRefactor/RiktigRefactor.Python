@@ -96,6 +96,7 @@ from riktigrefactor.source_statements import (
     statement_start,
 )
 from riktigrefactor.strict_zip import zip_strict
+from riktigrefactor.strings_as_types import check_no_string_names_as_a_type
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -347,6 +348,7 @@ class _Move:
             self._check_target_body_does_not_read_the_name(target_class)
         references = self._references(target_class)
         check_dynamic_access(self.context, member_symbol, name)
+        check_no_string_names_as_a_type(self.context, name)
         self._check_uses_have_the_source_class(references)
         self._check_no_star_import_binds_the_classes(references)
         self._check_no_metaclass_looks_up_the_classes(references)

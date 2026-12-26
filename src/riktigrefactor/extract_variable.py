@@ -945,9 +945,11 @@ def _changes_in_the_middle(
         module = stability.bindings.module_of_file(file.path)
         nodes.extend(
             (node, file.start_offset(node), file.end_offset(node))
-            for node in VisibleChanges(module, function).of_objects_read_by(
-                selection.expression, occurrences
-            )
+            for node in VisibleChanges(
+                module,
+                function,
+                _has_containers_that_add_what_is_read(stability.context.workspace),
+            ).of_objects_read_by(selection.expression, occurrences)
         )
     for node, node_start, node_end in nodes:
         if start <= node_start < end or (
@@ -956,6 +958,15 @@ def _changes_in_the_middle(
         ):
             changes[node_start] = file.location_of_offsets(node_start, node_end)
     return [changes[offset] for offset in sorted(changes)]
+
+
+def _has_containers_that_add_what_is_read(workspace: Workspace) -> bool:
+    """Reading a missing element of a `defaultdict` adds it, and `__missing__` can do anything."""
+    return any(
+        name in file.text
+        for file in workspace.files.values()
+        for name in ("defaultdict", "__missing__")
+    )
 
 
 def _end_of_repeated_code(

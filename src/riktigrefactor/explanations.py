@@ -979,7 +979,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Write `__all__` as a list of string literals in the module itself first.",),
     ),
     "string-names-symbol": Explanation(
-        'Split Variable: a read to rename is in an f-string `=` field or a template string. Rename: a string or template string that the program can observe as source text names the symbol: an f-string `=` field whose text cannot be copied safely, a template string interpolation, a string annotation, or a string that `typing` takes for a type (`Optional["Order"]`).',
+        'Split Variable: a read to rename is in an f-string `=` field or a template string. Rename: a string or template string that the program can observe as source text names the symbol: an f-string `=` field whose text cannot be copied safely, a template string interpolation, a string annotation, or a string that `typing` takes for a type (`Optional["Order"]`). Move Static Member, Move to Module, Replace Duplicate Function, Convert to Instance Method, and Inline Function with `inlineAll`: a string that is used as a type names the member or function that would no longer be there.',
         ("Change the string that the message names first.",),
     ),
     "not-a-git-repository": Explanation(
