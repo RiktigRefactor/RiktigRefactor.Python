@@ -642,7 +642,9 @@ def _why_patch_replaces_what_is_trusted(
     if not given:
         return None
     target = given[0]
-    path = target.value if isinstance(target, ast.Constant) else None
+    path = None
+    if isinstance(target, ast.Constant) and isinstance(target.value, str):
+        path = target.value
     names = [k.arg for k in node.keywords if k.arg != "target"]
     if function == "multiple" and (path is None or None in names):
         paths = [f"builtins.{name}" for name in names if name is not None]
@@ -650,7 +652,7 @@ def _why_patch_replaces_what_is_trusted(
     elif function == "multiple":
         paths, is_known = [f"{path}.{name}" for name in names], True
     else:
-        paths = [path] if isinstance(path, str) else []
+        paths = [] if path is None else [path]
         gets_an_object = function == "setattr" and len(node.args) > 2
         is_known = bool(paths) or gets_an_object
     if not is_known and _may_patch(context):
@@ -731,7 +733,8 @@ def _is_only_tested_for(
     context: AnalyzedWorkspace, file: SourceFile, node: ast.Attribute
 ) -> bool:
     """`isinstance(x, types.MethodType)`, also in a tuple."""
-    tested, call = node, context.parents.of(file, node)
+    tested: ast.expr = node
+    call = context.parents.of(file, node)
     if isinstance(call, ast.Tuple):
         tested, call = call, context.parents.of(file, call)
     return (
