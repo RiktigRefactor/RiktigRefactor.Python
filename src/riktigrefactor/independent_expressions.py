@@ -145,7 +145,7 @@ class IndependentExpressions:
         if symbol.kind is SymbolKind.BUILTIN:
             return set() if self._is_certainly_the_builtin(occurrence) else None
         if symbol.is_module_global:
-            return set() if self._is_bound_once_for_good(symbol) else None
+            return set() if self.is_bound_once_for_good(symbol) else None
         if symbol.kind is SymbolKind.BINDING:
             return self._variables_of_stable_local(file, occurrence)
         return None
@@ -158,7 +158,7 @@ class IndependentExpressions:
             )
         return self._is_stable_builtin[key]
 
-    def _is_bound_once_for_good(self, symbol: Symbol) -> bool:
+    def is_bound_once_for_good(self, symbol: Symbol) -> bool:
         if symbol not in self._is_stable_global:
             self._is_stable_global[symbol] = self._find_is_bound_once_for_good(symbol)
         return self._is_stable_global[symbol]

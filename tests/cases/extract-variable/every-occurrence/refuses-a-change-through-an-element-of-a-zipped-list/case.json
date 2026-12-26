@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "count",
+    "allOccurrences": true,
+    "allowFewerEvaluations": true
+  },
+  "refuse": "expression-not-stable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §6.3.4 Calls"
+  ]
+}

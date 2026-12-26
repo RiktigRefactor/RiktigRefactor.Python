@@ -30,6 +30,37 @@ def check_no_string_names_as_a_type(context: AnalyzedWorkspace, name: str) -> No
             "rewritten.",
             where,
         )
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if (
+                isinstance(node, ast.Constant)
+                and node.value == name
+                and _is_put_into_a_text(context, file, node)
+            ):
+                raise RefusalError(
+                    RenameRefusalCodes.STRING_NAMES_SYMBOL,
+                    f"The string {name!r} is put into another string here, which may be used as a type and evaluated by "
+                    "name later; strings are not rewritten.",
+                    file.location_of_node(node),
+                )
+
+
+def _is_put_into_a_text(
+    context: AnalyzedWorkspace, file: SourceFile, string: ast.Constant
+) -> bool:
+    """`"Annotated[int, {}]".format("check")`, `"".join(["Annotated[int, ", "check", "]"])`, and `%`."""
+    child: ast.AST = string
+    parent = context.parents.of(file, child)
+    while isinstance(parent, (ast.List, ast.Tuple, ast.Dict, ast.Set, ast.keyword)):
+        child, parent = parent, context.parents.of(file, parent)
+    if isinstance(parent, ast.BinOp):
+        return isinstance(parent.op, ast.Mod) and parent.right is child
+    return (
+        isinstance(parent, ast.Call)
+        and parent.func is not child
+        and isinstance(parent.func, ast.Attribute)
+        and parent.func.attr in ("format", "format_map", "join")
+    )
 
 
 def string_annotation_naming(
@@ -111,6 +142,9 @@ def names_in_expression(text: str, *, also_attributes: bool = False) -> set[str]
     return names
 
 
+_READ_ROLES = (OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ)
+
+
 def _reaches_a_type_position(
     context: AnalyzedWorkspace, file: SourceFile, node: ast.expr, followed: set[Symbol]
 ) -> bool:
@@ -145,9 +179,7 @@ def _reaches_a_type_position(
             continue
         followed.add(origin)
         for occurrence in context.bindings.occurrences_with_origin(origin):
-            if occurrence.role is OccurrenceRole.READ and isinstance(
-                occurrence.node, ast.expr
-            ):
+            if occurrence.role in _READ_ROLES and isinstance(occurrence.node, ast.expr):
                 if _reaches_a_type_position(
                     context, context.file(occurrence.file), occurrence.node, followed
                 ):

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "moved",
+    "createTarget": true
+  },
+  "refuse": "string-names-symbol",
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

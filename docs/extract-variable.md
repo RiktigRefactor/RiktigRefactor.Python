@@ -86,17 +86,26 @@ def report(size, log):
   `a + b` is one in `a + b + c`, but not in `c + a + b`, which adds `c + a` first.
 - The variable is assigned before the statement of the first occurrence, and every other occurrence follows the rules of [additional occurrences](#additional-occurrences).
 - An occurrence that the variable cannot replace refuses the whole: in another branch, a nested function, lambda, comprehension, or class, an f-string, a match pattern (also `case None:`), an annotation, a type alias, or the target of an augmented assignment such as `size += 1`, which reads it.
-- What the function assigns or deletes in the middle refuses it too, also with `--allow-fewer-evaluations`: a variable that the expression reads, or an object that it reads.
-  For `sum(prices)` that is `prices[0] = 0`, `del prices[1:]`, `prices += more`, and a method call such as `prices.append(1)`, unless a method of that name only reads the builtin types, as `count` does.
-  The same through a likely alias: after `best = prices`, for `price` in `for price in prices`, in a filtered or copied list, and after `with manager(order) as same`.
-  What a call gives may be its argument or anything in it, so `smallest = min(lines)` and then `smallest.count = 0` is a change of `lines`, except for calls that give a plain value, such as `len` and `str.join`.
-  A bound method counts too: `push = prices.append` and then `push(1)`, or `map(prices.append, more)`; and so do functions that are known to change their first argument, such as `heapq.heappush` and `random.shuffle`.
-  Where a file of the workspace mentions `defaultdict` or `__missing__`, `groups[key]` is a change of `groups`, since reading may add an element.
-  `order.total * 2` reads one attribute, so `order.name = ""` is no change, but `order.update()` is.
-  Another call that gets the object, such as `fill(prices)`, is not seen as a change; `--allow-fewer-evaluations` accepts it.
-  In the middle is from the statement of the first occurrence to the end of the statement of the last, or of a loop around it, and in a nested function that exists by then.
+- What may change the value in the middle refuses it too, also with `--allow-fewer-evaluations`: an assignment of a variable that the expression reads, and any code that is not known to leave what the expression reads alone ([below](#what-is-known-to-change-nothing)).
+  In the middle is from the statement of the first occurrence to the last occurrence, or to the end of a loop around it, and in a nested function that exists by then.
+  A call around the last occurrence, or the assignment of its value, comes after it: `log(order.total)` is no obstacle when nothing follows.
 - The refusal has a reason with a location for each of these, and suggests only what was tried and succeeds: the `--also` options for the occurrences that are safe, and the command of the next section.
 - The result has `replacedOccurrences`, and the command prints it; one is a success too.
+
+### What is known to change nothing
+
+- Calls of builtins that only read, such as `len`, `sorted`, `print` and `isinstance`; of modules such as `math`, `re`, `itertools` and `datetime`; of `logging` functions, and of a logger that is assigned `logging.getLogger(...)`.
+- Calls of the methods that only read the builtin types, such as `prices.count(5)` and `names.get("a")`, unless a class of the workspace has a method of that name.
+- Calls of a function of the workspace, of a method through `self`, and of a class, when the same holds for all of its body.
+- An assignment to another attribute: `order.name = ""` for `order.total * 2`, but not when `total` is a property.
+  Every object counts as possibly the same one: `other.total = 5` is a change of `order.total`.
+- A change of an object that the function made itself, such as `found.append(1)` after `found = []`, and that it has not put into another object or passed on.
+- Anything, when the expression reads only numbers and strings: a parameter such as `size: int`, or a variable or a global that is only assigned such values.
+
+Everything else counts as a change: a call of a parameter or of another library, a `with` of anything but `open`, `await`, `yield`, an `import`, a decorator.
+So does `groups[key]` where a file of the workspace mentions `defaultdict` or `__missing__`, since reading may add an element.
+
+An operator, an iteration, and the reading of an attribute count as harmless, unless the attribute is a property of the workspace that does something.
 
 ### When the value changes in the middle
 

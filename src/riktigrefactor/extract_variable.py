@@ -1064,9 +1064,7 @@ def _end_of_repeated_code(
     return end
 
 
-def _is_repeated(
-    parents: dict[int, ast.AST], first: ast.stmt, node: ast.AST
-) -> bool:
+def _is_repeated(parents: dict[int, ast.AST], first: ast.stmt, node: ast.AST) -> bool:
     """Whether the node is a loop, or is in one, that starts with the first statement or after it."""
     around: ast.AST | None = node
     while around is not None and around is not parents[id(first)]:

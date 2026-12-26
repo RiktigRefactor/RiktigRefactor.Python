@@ -18,6 +18,7 @@ from typing import Tuple
 
 from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.independent_expressions import IndependentExpressions
 from riktigrefactor.literals import is_immutable_literal
 from riktigrefactor.plain_values import holds_only_plain_values
 from riktigrefactor.semantics import (
@@ -123,6 +124,8 @@ class _Reads:
 
     attributes: frozenset[str]
     names: frozenset[Symbol]
+    globals: frozenset[str]
+    """The global variables that are not certain to keep their value."""
     contents: bool
     """What is in an object, such as its elements, or whatever an operator or a builtin reads of it."""
     anything: bool
@@ -131,17 +134,13 @@ class _Reads:
         kind, name = effect
         if self.anything:
             return True
-        reads_global = any(
-            not symbol.scope and (kind != _GLOBAL or symbol.name == name)
-            for symbol in self.names
-        )
         if kind == _GLOBAL:
-            return reads_global
+            return name in self.globals
         if kind == _ATTRIBUTE:
             return name in self.attributes
         if kind == _CONTENTS:
             return self.contents
-        return self.contents or bool(self.attributes) or reads_global
+        return self.contents or bool(self.attributes) or bool(self.globals)
 
 
 class PossibleChanges:
@@ -158,6 +157,7 @@ class PossibleChanges:
             for node in ast.walk(other.tree):
                 if isinstance(node, _FUNCTIONS) and self._is_in_a_class(other, node):
                     self._methods.setdefault(node.name, []).append((other, node))
+        self._globals = IndependentExpressions(context)
         self._effects_by_function: dict[int, frozenset[Effect]] = {}
         self._being_followed: list[int] = []
         self._is_new_by_variable: dict[Symbol, bool] = {}
@@ -213,7 +213,18 @@ class PossibleChanges:
             contents = not all(self._has_no_parts(symbol) for symbol in names)
         if contents:
             attributes |= self._attributes_that_special_methods_read()
-        return _Reads(frozenset(attributes), frozenset(names), contents, anything)
+        changeable = {
+            symbol.name
+            for symbol in names
+            if not symbol.scope and not self._keeps_its_value(symbol)
+        }
+        return _Reads(
+            frozenset(attributes),
+            frozenset(names),
+            frozenset(changeable),
+            contents,
+            anything,
+        )
 
     def _may_read_anything(self, call: ast.Call) -> bool:
         """Whether the function of a call in the expression may read more than its object and its arguments."""
@@ -265,8 +276,10 @@ class PossibleChanges:
 
     def _has_no_parts(self, symbol: Symbol) -> bool:
         """The variable holds a number, a string or the like, by what it is assigned or by its annotation."""
-        if not symbol.scope or symbol.kind is not SymbolKind.BINDING:
+        if symbol.kind is not SymbolKind.BINDING:
             return False
+        if symbol.is_module_global:
+            return self._is_a_constant(symbol)
         bindings = self.context.bindings.binding_occurrences_of(symbol)
         return bool(bindings) and (
             all(
@@ -278,9 +291,28 @@ class PossibleChanges:
             or holds_only_plain_values(self.context, self.file, symbol)
         )
 
+    def _keeps_its_value(self, symbol: Symbol) -> bool:
+        return not symbol.is_module_global or self._globals.is_bound_once_for_good(
+            symbol
+        )
+
+    def _is_a_constant(self, symbol: Symbol) -> bool:
+        """`RATE` after `RATE = 1.25`, also where another file imports it."""
+        origin = self.context.bindings.origin_of(symbol)
+        definitions = self.context.bindings.binding_occurrences_of(origin)
+        if len(definitions) != 1 or not self._keeps_its_value(symbol):
+            return False
+        statement = self.context.parents.of(
+            self.context.file(definitions[0].file), definitions[0].node
+        )
+        return isinstance(statement, ast.Assign) and is_immutable_literal(
+            statement.value
+        )
+
     def _attributes_that_special_methods_read(self) -> set[str]:
         """What `__len__`, `__eq__` and so on of the workspace's classes read, which an operator or builtin calls; also
-        those that a decorator such as `dataclass` writes."""
+        those that a decorator such as `dataclass` writes.
+        """
         read = {
             node.attr
             for name, methods in self._methods.items()
