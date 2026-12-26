@@ -41,7 +41,7 @@
   - Move Statement into Branches refuses a branch on its header's line that would get no copy (`if a: return None`), although the branch does not change.
 - Extract Variable refuses a new name that the function already uses (`name-already-used`), so it cannot give each branch the same `cost = ...; res["cost"] = cost` that Consolidate Duplicate Conditional Fragments needs; the `lift-pass-cost` kata starts after that step.
   Allowing it where reusing the name provably cannot change what any read of it sees (such as an `UnboundLocalError` or an earlier value) would close the chain.
-- `--all` of Extract Variable refuses occurrences that could be replaced: in a plain f-string field without `=`, in a comprehension or lambda that runs at once, and in both branches of an `if` when the expression is a literal or a name.
+- `--all` of Extract Variable and Extract Non-capturing Lambda / IIFE refuses occurrences that could be replaced: in a plain f-string field without `=`, in a comprehension or lambda that runs at once, and in both branches of an `if` when the expression is a literal or a name.
 - An import by a name that means nothing from the root, such as `from shop import Order` for `backend/shop.py`, is refused wherever a refactoring would have to change it.
   Where only one file can have the name, and it is not the name of an installed module, the import could be followed and changed.
 - Replace Duplicate Function keeps only a function of the same file (`keep` in another file is refused).

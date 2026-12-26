@@ -19,6 +19,16 @@ def report(a, b, log):
 """
 
 
+SUM_AS_A_FUNCTION = """\
+def report(a, b, log):
+    new = lambda a, b: a + b
+    log(new(a, b))
+    a = a * 2
+    log(new(a, b))
+    return new(a, b)
+"""
+
+
 def extract(directory, program, *arguments, refactoring="extract-variable"):
     path = directory / "app.py"
     path.write_text(program, encoding="utf-8")
@@ -200,41 +210,105 @@ def test_the_advised_options_for_a_constant_leave_out_what_is_refused(tmp_path, 
     assert extract(tmp_path, program, *selection, *also, refactoring=refactoring) == 0
 
 
-def commands_advised(capsys):
+def command_advised(capsys):
     advice = capsys.readouterr().err
-    commands = re.search(r"riktig-py extract-iife.*--apply", advice).group()
-    return [shlex.split(command)[1:] for command in commands.split(" && ")]
+    return shlex.split(re.search(r"`riktig-py (extract-iife[^`]*)`", advice).group(1))
 
 
-def test_the_advised_commands_give_one_function_that_every_occurrence_calls(
-    tmp_path, capsys
-):
-    program = SUM_WITH_A_CHANGE_IN_THE_MIDDLE
-    assert extract(tmp_path, program, "--range", "4:9-4:14", "--all") == 1
-    for command in commands_advised(capsys):
-        assert cli.main(command) == 0
-    assert (
-        text_of(tmp_path)
-        == """\
+@pytest.mark.parametrize(
+    ("program", "selection", "after"),
+    [
+        (
+            SUM_WITH_A_CHANGE_IN_THE_MIDDLE,
+            "4:9-4:14",
+            """\
 def report(a, b, log):
     new = lambda a, b: a + b
-    log((new)(a, b))
+    log(new(a, b))
     a = a * 2
-    log((new)(a, b))
-    return (new)(a, b)
+    log(new(a, b))
+    return new(a, b)
+""",
+        ),
+        (
+            "def f(a, b):\n    if b:\n        return a + b\n    return 1 + (a + b)\n",
+            "3:16-3:21",
+            "def f(a, b):\n    new = lambda a, b: a + b\n    if b:\n        return new(a, b)\n    return 1 + (new(a, b))\n",
+        ),
+    ],
+    ids=["changed in the middle", "other branch"],
+)
+def test_the_advised_command_gives_one_function_that_every_occurrence_calls(
+    tmp_path, capsys, program, selection, after
+):
+    assert extract(tmp_path, program, "--range", selection, "--all") == 1
+    assert cli.main([*command_advised(capsys), "--apply"]) == 0
+    assert "occurrences in the function" in capsys.readouterr().err
+    assert text_of(tmp_path) == after
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("def mean(xs):\n    new = sum(xs)\n    return new / 2\n", ""),
+        ("", "def call(new):\n    return new(1, 2)\n"),
+        ("class Report:\n    new = 0\n", "x = Report.new\n"),
+        ("def call(a, b):\n    new = max\n    return new(a, b)\n", ""),
+    ],
+    ids=["variable", "called parameter", "class attribute", "called variable"],
+)
+def test_the_name_of_the_function_may_mean_something_else_elsewhere(
+    tmp_path, capsys, before, after
+):
+    program = f"{before}{SUM_WITH_A_CHANGE_IN_THE_MIDDLE}{after}"
+    line = before.count("\n") + 2
+    assert extract(tmp_path, program, "--range", f"{line}:9-{line}:14", "--all") == 1
+    assert cli.main([*command_advised(capsys), "--apply"]) == 0
+    assert text_of(tmp_path) == before + SUM_AS_A_FUNCTION + after
+
+
+@pytest.mark.parametrize(
+    "arguments", [["--all"], ["--new-name", "add"]], ids=["no name", "only a name"]
+)
+def test_extract_iife_takes_a_name_only_with_all(tmp_path, capsys, arguments):
+    path = tmp_path / "app.py"
+    path.write_text(SUM_WITH_A_CHANGE_IN_THE_MIDDLE, encoding="utf-8")
+    where = ["--workspace", str(tmp_path), "--file", "app.py", "--range", "4:9-4:14"]
+    assert cli.main(["extract-iife", *where, *arguments]) == cli.EXIT_ERROR
+    assert "go together" in capsys.readouterr().err
+
+
+def test_a_refused_function_names_every_occurrence_that_cannot_call_it(
+    tmp_path, capsys
+):
+    program = """\
+def f(a, log):
+    log([len(a) for _ in log])
+    log(len(a))
+    del a
+    log(len(a))
+    return lambda: len(a)
 """
-    )
+    path = tmp_path / "app.py"
+    path.write_text(program, encoding="utf-8")
+    where = ["--workspace", str(tmp_path), "--file", "app.py", "--range", "3:9-3:15"]
+    arguments = [*where, "--all", "--new-name", "size", "--json"]
+    assert cli.main(["extract-iife", *arguments]) == cli.EXIT_REFUSED
+    assert reasons(capsys) == [
+        ("occurrence-not-supported", 2, 10),
+        ("possibly-unbound-variable", 5, 9),
+        ("occurrence-not-supported", 6, 20),
+    ]
 
 
 @pytest.mark.parametrize(
     "program",
     [
-        "def f(a, b, c):\n    if c:\n        return a + b\n    a = 1\n    return a + b\n",
         "def f(a, b, c):\n    c(a + b)\n    a = 1\n    return lambda: a + b\n",
         "def f(a, b, c):\n    c(a + b)\n    a = 1\n    c(a + b, f'{a + b}')\n",
         "def f(a, b, c):\n    c(a)\n    a = b\n    c(a)\n",
     ],
-    ids=["other branch", "nested function", "f-string", "only a name"],
+    ids=["nested function", "f-string", "only a name"],
 )
 def test_a_function_is_not_advised_where_it_does_not_help(tmp_path, capsys, program):
     pattern = r"return (a \+ b)|c\((a(?: \+ b)?)[,)]"

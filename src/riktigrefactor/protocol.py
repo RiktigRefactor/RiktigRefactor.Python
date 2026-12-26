@@ -267,15 +267,28 @@ class ExtractIifeRequest:
     start: Position
     end: Position
     selection_pattern: str | None = None
+    new_name: str | None = None
+    """The local variable that holds the function, with `all_occurrences`."""
+    all_occurrences: bool = False
+
+    def __post_init__(self) -> None:
+        if self.all_occurrences != (self.new_name is not None):
+            raise RequestMistakeError(
+                f"{ALL_OCCURRENCES_OPTION} (--all) and newName (--new-name) go together: the name is that of the "
+                "function that every occurrence calls."
+            )
 
     def to_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {}
+        if self.all_occurrences:
+            options = {"newName": self.new_name, ALL_OCCURRENCES_OPTION: True}
         return {
             "refactoring": "extract-iife",
             "workspace": workspace,
             "location": Location(
                 self.file, self.start, self.end, self.selection_pattern
             ).to_json(),
-            "options": {},
+            "options": options,
         }
 
 

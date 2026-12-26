@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "total",
+    "allOccurrences": true
+  },
+  "refuse": "possibly-unbound-variable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.5 The del statement"
+  ],
+  "notes": "One occurrence that Extract IIFE refuses alone refuses the whole."
+}

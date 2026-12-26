@@ -92,7 +92,7 @@ def report(size, log):
   `order.total * 2` reads one attribute, so `order.name = ""` is no change, but `order.update()` is.
   A call that gets the object, such as `fill(prices)`, is not seen as a change; `--allow-fewer-evaluations` accepts it.
   In the middle is from the statement of the first occurrence to the end of the statement of the last, or of a loop around it, and in a nested function that exists by then.
-- The refusal has a reason with a location for each of these, and suggests only what was tried and succeeds: the `--also` options for the occurrences that are safe, and the commands of the next section.
+- The refusal has a reason with a location for each of these, and suggests only what was tried and succeeds: the `--also` options for the occurrences that are safe, and the command of the next section.
 - The result has `replacedOccurrences`, and the command prints it; one is a success too.
 
 ### When the value changes in the middle
@@ -106,15 +106,15 @@ def report(a, b, log):
 ```
 
 One variable cannot be both sums, but one function can, because each call evaluates the expression with the values of that moment.
-The refusal has the commands: [Extract Non-capturing Lambda / IIFE](extract-iife.md) on each occurrence, and Extract Variable with `--all` on the lambda, which gives:
+The refusal has the command, when it succeeds: [Extract Non-capturing Lambda / IIFE with `--all`](extract-iife.md#all-occurrences), which gives:
 
 ```python
 def report(a, b, log):
     add = lambda a, b: a + b
-    log((add)(a, b))
+    log(add(a, b))
     a = a * 2
-    log((add)(a, b))
-    return (add)(a, b)
+    log(add(a, b))
+    return add(a, b)
 ```
 
 ## Additional occurrences

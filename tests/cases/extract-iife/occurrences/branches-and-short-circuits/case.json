@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "total",
+    "allOccurrences": true
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement"
+  ],
+  "notes": "Making the function has no effect, so it can be made where no occurrence runs; the new statement goes before the `if`, since none can go before an `elif`."
+}

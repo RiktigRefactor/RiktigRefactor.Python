@@ -121,8 +121,11 @@ def naive_extract_iife(
 
     An expression becomes `(lambda a, b: <expr>)(a, b)` and statements become `def _extracted1(a, b): ...` followed by
     `_extracted1(a, b)`, or by `return _extracted1(a, b)` when they hold a `return` at the end of the function: reads
-    are passed, but writes are lost, and no precondition is checked.
+    are passed, but writes are lost, and no precondition is checked. For all occurrences, a variable takes the place of
+    the function.
     """
+    if request.all_occurrences:
+        return naive_extract_variable(workspace, request)
     selection = locate_selection(request, workspace)
     text = selection.file.text
     parents = selection.parents

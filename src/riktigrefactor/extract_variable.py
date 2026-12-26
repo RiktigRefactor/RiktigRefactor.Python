@@ -163,7 +163,7 @@ def _extract(
     evaluated_before, statement = _evaluated_before_in_statement(
         file, parents, expression
     )
-    function = _function_of_statement(file, parents, statement)
+    function = function_of_statement(file, parents, statement)
     _check_statement_starts_its_line(file, statement)
 
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
@@ -292,8 +292,8 @@ class _EveryOccurrence:
         )
         file, parents = self.selection.file, self.selection.parents
         _check_expression_can_stand_alone(file, self.selection.expression)
-        self.function = _function_of_statement(
-            file, parents, _statement_of(parents, self.selection.expression)
+        self.function = function_of_statement(
+            file, parents, statement_of(parents, self.selection.expression)
         )
         self.context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
         self.module = self.context.bindings.module_of_file(file.path)
@@ -329,9 +329,9 @@ class _EveryOccurrence:
     def find_first(self) -> None:
         """Of the occurrences in the first statement that has one, the first that Extract Variable accepts alone."""
         parents = self.selection.parents
-        statement = _statement_of(parents, self.occurrences[0].expression)
+        statement = statement_of(parents, self.occurrences[0].expression)
         for occurrence in self.occurrences:
-            if _statement_of(parents, occurrence.expression) is not statement:
+            if statement_of(parents, occurrence.expression) is not statement:
                 continue
             try:
                 self.extract(occurrence, [])
@@ -400,13 +400,13 @@ class _EveryOccurrence:
             first.file,
             first.parents,
             self.module.scope_of(self.function),
-            _statement_of(first.parents, first.expression),
+            statement_of(first.parents, first.expression),
         )
 
     def _reasons_against(
         self, first: SelectedExpression, others: list[SelectedExpression]
     ) -> dict[int, Reason]:
-        statement = _statement_of(first.parents, first.expression)
+        statement = statement_of(first.parents, first.expression)
         return reasons_against(
             lambda node: _check_additional_occurrence(
                 first, statement, self.function, self._selection_of(node)
@@ -423,11 +423,11 @@ class _EveryOccurrence:
                 at_start = None if first is self.selection else self.location_of(first)
                 advice.append(advice_to_give_some(also, at_start))
                 break
-        commands = self._commands_that_call_one_function()
-        if commands:
+        command = self._command_that_calls_one_function()
+        if command:
             advice.append(
                 "To have one place to change the expression, make it a function that each occurrence calls with the "
-                f"values of that moment: {' && '.join(commands)}"
+                f"values of that moment: `{command}`"
             )
         return advice
 
@@ -452,64 +452,25 @@ class _EveryOccurrence:
                 return [self.location_of(one) for one in safe]
         return []
 
-    def _commands_that_call_one_function(self) -> list[str]:
-        """Extract IIFE on each occurrence, from the last, so that the others stay where they are; then one lambda."""
+    def _command_that_calls_one_function(self) -> str | None:
+        """Extract IIFE of every occurrence, where that gives one place to change an expression that has something to change."""
         if (
             isinstance(self.selection.expression, (ast.Name, ast.Constant, ast.Lambda))
             or not 2 <= len(self.occurrences) <= _MOST_OCCURRENCES_TO_TRY
-            or self.reasons_against_what_is_no_value
         ):
-            return []
-        path = self.selection.file.path
-        workspace = self.workspace
-        commands = []
-        options = (
-            f"--workspace {shlex.quote(workspace.root_text)} --file {shlex.quote(path)}"
+            return None
+        where = self.location_of(self.selection)
+        name = self.request.new_name
+        request = ExtractIifeRequest(
+            where.file, where.start, where.end, new_name=name, all_occurrences=True
         )
-        for occurrence in reversed(self.occurrences):
-            where = self.location_of(occurrence)
-            result = extract_iife(
-                ExtractIifeRequest(path, where.start, where.end), workspace
-            )
-            if not isinstance(result, Success):
-                return []
-            workspace = workspace.with_texts(workspace.apply_edits(result.edits))
-            commands.append(
-                f"riktig-py extract-iife {options} --range {range_text(where)} --apply"
-            )
-        file = workspace.file(path)
-        function = next(
-            (
-                node
-                for node in ast.walk(file.tree)
-                if isinstance(node, ast.Lambda)
-                and file.start_offset(node) - self.occurrences[0].start in (0, 1)
-            ),
-            None,
+        if not isinstance(extract_iife(request, self.workspace), Success):
+            return None
+        root, file = self.workspace.root_text, where.file
+        return (
+            f"riktig-py extract-iife --workspace {shlex.quote(root)} --file {shlex.quote(file)} "
+            f"--range {range_text(where)} --new-name {name} --all"
         )
-        if function is None:
-            return []
-        where = file.location_of_node(function)
-        request = ExtractVariableRequest(
-            path,
-            where.start,
-            where.end,
-            self.request.new_name,
-            all_occurrences=True,
-        )
-        try:
-            every = _EveryOccurrence(request, workspace)
-            every.find_first()
-            if every.obstacles() or len(every.occurrences) != len(self.occurrences):
-                return []
-            every.extract(every.first, every.others)
-        except RefusalError:
-            return []
-        commands.append(
-            f"riktig-py extract-variable --experimental {options} --range {range_text(where)} "
-            f"--new-name {self.request.new_name} --all --apply"
-        )
-        return commands
 
 
 _MOST_OCCURRENCES_TO_TRY = 20
@@ -748,7 +709,7 @@ def _evaluated_before_in_statement_itself(
     )
 
 
-def _function_of_statement(
+def function_of_statement(
     file: SourceFile, parents: dict[int, ast.AST], statement: ast.stmt
 ) -> ast.AST:
     node: ast.AST = statement
@@ -790,7 +751,7 @@ def _additional_occurrences(
     locations: tuple[Location, ...],
 ) -> list[SelectedExpression]:
     file = selection.file
-    selection_function = _function_of_statement(file, selection.parents, statement)
+    selection_function = function_of_statement(file, selection.parents, statement)
     found = [selection]
     for location in locations:
         if workspace.file(location.file).path != file.path:
@@ -831,7 +792,7 @@ def _check_additional_occurrence(
     occurrence: SelectedExpression,
 ) -> None:
     file, node = selection.file, occurrence.expression
-    block = _block_containing(selection.parents, statement)
+    block = block_containing(selection.parents, statement)
     _check_truth_is_tested_as_often(
         file, occurrence.parents, selection.expression, node
     )
@@ -846,10 +807,10 @@ def _check_additional_occurrence(
             file,
             node,
         )
-    _check_a_local_can_stand_there(occurrence, selection_function)
+    check_a_local_can_stand_there(occurrence, selection_function)
 
 
-def _block_containing(
+def block_containing(
     parents: dict[int, ast.AST], statement: ast.stmt
 ) -> list[ast.stmt]:
     for _, value in ast.iter_fields(parents[id(statement)]):
@@ -860,7 +821,7 @@ def _block_containing(
     )
 
 
-def _check_a_local_can_stand_there(
+def check_a_local_can_stand_there(
     occurrence: SelectedExpression, selection_function: ast.AST
 ) -> None:
     def not_supported(why: str) -> RefusalError:
@@ -1004,7 +965,7 @@ def _end_of_repeated_code(
     occurrence: ast.expr,
 ) -> int:
     """The end of the occurrence's statement, or of the outermost loop around it in the block of `statement`."""
-    around = _statement_of(parents, occurrence)
+    around = statement_of(parents, occurrence)
     end = file.end_offset(around)
     block_owner = parents[id(statement)]
     node: ast.AST | None = around
@@ -1015,7 +976,7 @@ def _end_of_repeated_code(
     return end
 
 
-def _statement_of(parents: dict[int, ast.AST], node: ast.AST) -> ast.stmt:
+def statement_of(parents: dict[int, ast.AST], node: ast.AST) -> ast.stmt:
     while not isinstance(node, ast.stmt):
         node = parents[id(node)]
     return node

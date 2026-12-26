@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "total",
+    "allOccurrences": true
+  },
+  "spec": [
+    "Python §2.1.6 Implicit line joining"
+  ],
+  "notes": "The function has the text and the comments of the first occurrence, in parentheses since it spans lines."
+}

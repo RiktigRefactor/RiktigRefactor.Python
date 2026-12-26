@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "total",
+    "allOccurrences": true
+  },
+  "refuse": "occurrence-not-supported",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2.1 Augmented assignment statements"
+  ],
+  "notes": "It reads the element, so it would stay behind."
+}

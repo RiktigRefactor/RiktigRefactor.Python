@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "total",
+    "allOccurrences": true
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "Each call evaluates the expression with the values of that moment, which a variable cannot."
+}

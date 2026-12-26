@@ -46,8 +46,11 @@ ACCEPTED_ALTHOUGH_EXTRACT_IIFE_REFUSES = {
 
 
 def extract_iife_cases() -> list[Path]:
+    """Without those for all occurrences, which Extract Method does not take."""
     return sorted(
-        path.parent for path in (CASES_ROOT / "extract-iife").rglob("case.json")
+        path.parent
+        for path in (CASES_ROOT / "extract-iife").rglob("case.json")
+        if "allOccurrences" not in path.read_text(encoding="utf-8")
     )
 
 
