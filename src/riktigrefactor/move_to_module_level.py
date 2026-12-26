@@ -35,6 +35,7 @@ from riktigrefactor.semantics import (
     analyze_workspace,
 )
 from riktigrefactor.source_statements import (
+    end_of_blank_lines,
     lines_of_statement,
     newline_of,
     start_including_comments_above,
@@ -180,7 +181,7 @@ def _check_captures_nothing(
     context: AnalyzedWorkspace, file: SourceFile, function, location: Location
 ) -> None:
     module = context.bindings.module_of_file(file.path)
-    function_path = module.scope_of(function).path
+    function_path = module.existing_scope_of(function).path
     start, end = file.start_offset(function), file.end_offset(function)
     ancestor = context.parents.of(file, function)
     is_inside_class = False
@@ -311,7 +312,7 @@ def _end_including_blank_lines_after(file: SourceFile, start: int, end: int) -> 
         or re.search(r"\n[ \t]*\r?\n$", text_before)
     ):
         return end
-    return end + re.match(r"(?:[ \t]*\r?\n)*", file.text[end:]).end()
+    return end_of_blank_lines(file.text, end)
 
 
 def _indentation_of(file: SourceFile, statement: ast.stmt) -> str:

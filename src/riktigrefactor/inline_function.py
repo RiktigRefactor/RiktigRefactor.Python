@@ -297,7 +297,7 @@ def _function_named_at(context: AnalyzedWorkspace, occurrence: Occurrence) -> _F
             "The def is not directly at module level.",
             location,
         )
-    path = module.scope_of(node).path
+    path = module.existing_scope_of(node).path
     body = list(node.body)
     if len(body) > 1 and _is_string_statement(body[0]):
         body = body[1:]

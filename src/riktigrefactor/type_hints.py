@@ -1076,9 +1076,9 @@ class TypeHints:
             if any(b is not object for b in self._bases(symbol) if not isinstance(b, Symbol)):  # fmt: skip
                 return f"{symbol.name} has a base class from outside the workspace"
             for definition in self.families.definitions[symbol]:
-                scope = self.bindings.module_of_file(definition.file.path).scope_of(
-                    definition.node
-                )
+                scope = self.bindings.module_of_file(
+                    definition.file.path
+                ).existing_scope_of(definition.node)
                 hooks = scope.bound_names & _METHODS_THAT_CONTROL_ATTRIBUTES
                 if hooks:
                     return f"{symbol.name} defines {min(hooks)}"

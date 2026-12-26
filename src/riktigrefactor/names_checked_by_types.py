@@ -99,7 +99,9 @@ def runtime_protocol_declaring(
             }
             if names & (
                 declared
-                | context.bindings.module_of_file(file.path).scope_of(node).bound_names
+                | context.bindings.module_of_file(file.path)
+                .existing_scope_of(node)
+                .bound_names
             ):
                 return file.location_of_node(node)
     return None

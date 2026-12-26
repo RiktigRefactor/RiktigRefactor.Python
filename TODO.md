@@ -3,13 +3,14 @@
 ## Remaining work
 
 - Check the types with mypy as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
-  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 1006 findings that are left, in 91 of the 148 files of `src`.
+  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 977 findings that are left, in 89 of the 148 files of `src`.
   Next, one kind of finding or a few at a time, deleting their suppressions.
   Nothing reports a suppression that no finding needs any more, so look for those by hand each time: run mypy without the suppressions and compare.
-  1. Missing types: `no-untyped-def` (101), `no-untyped-call` (100) and `type-arg` (69).
-     They come early because mypy finds more in a function once it has types.
-  2. Null checks and wrong types: `attr-defined` (179), `arg-type` (170), `union-attr` (112) and `assignment` (26).
+  1. Null checks and wrong types: `attr-defined` (179), `arg-type` (169), `union-attr` (84) and `assignment` (26).
      Many have a few causes, such as `parents.of` returning `ast.AST | None`.
+  2. Missing types: `no-untyped-def` (101), `no-untyped-call` (100) and `type-arg` (69).
+     They wait for the refactoring Add Type Annotation, which is to make these changes; [#96](https://github.com/RiktigRefactor/RiktigRefactor.Python/pull/96) shows which types they are.
+     mypy finds more in a function once it has types.
   3. `explicit-override` (53), like `override` in C#.
      `typing.override` is new in Python 3.12, so older versions need a replacement for it.
   4. `Any`, which is like `dynamic` in C#: `explicit-any` (143) and `no-any-return` (35).

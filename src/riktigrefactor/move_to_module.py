@@ -341,7 +341,9 @@ class _Move:
             self.source.end_offset(self.function),
         )
         own_scope = (
-            self.bindings.module_of_file(self.source.path).scope_of(self.function).path
+            self.bindings.module_of_file(self.source.path)
+            .existing_scope_of(self.function)
+            .path
         )
         for occurrence in self.bindings.occurrences_in_file(self.source.path):
             if (

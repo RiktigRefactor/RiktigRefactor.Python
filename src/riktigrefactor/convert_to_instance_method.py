@@ -67,6 +67,7 @@ from riktigrefactor.semantics import (
     analyze_workspace,
 )
 from riktigrefactor.source_statements import (
+    end_of_blank_lines,
     lines_of_statement,
     newline_of,
     statement_fills_its_lines,
@@ -622,7 +623,7 @@ def _edits_moving_the_function(
         separator = newline * 2
     text_before = file.text[:start]
     if text_before == "" or re.search(r"(?:^|\n)[ \t]*\r?\n$", text_before):
-        end += re.match(r"(?:[ \t]*\r?\n)*", file.text[end:]).end()
+        end = end_of_blank_lines(file.text, end)
     return [
         workspace.edit(file.path, start, end, ""),
         workspace.edit(file.path, insert_at, insert_at, separator + moved_text),

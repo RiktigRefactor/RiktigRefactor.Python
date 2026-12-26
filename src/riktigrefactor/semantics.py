@@ -250,6 +250,10 @@ class ModuleBindings:
     def scope_of(self, scope_creating_node: ast.AST) -> Scope | None:
         return self.scope_by_node_id.get(id(scope_creating_node))
 
+    def existing_scope_of(self, scope_creating_node: ast.AST) -> Scope:
+        """For a function, class, or module of the file, each of which has a scope."""
+        return self.scope_by_node_id[id(scope_creating_node)]
+
     def occurrences_of_node(self, node: ast.AST) -> list[Occurrence]:
         return self.occurrences_by_node_id.get(id(node), [])
 

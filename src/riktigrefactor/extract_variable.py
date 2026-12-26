@@ -433,7 +433,7 @@ class _EveryOccurrence:
             self.context,
             first.file,
             first.parents,
-            self.module.scope_of(self.function),
+            self.module.existing_scope_of(self.function),
             statement_of(first.parents, first.expression),
         )
 
@@ -1195,7 +1195,11 @@ def _end_of_the_middle(
             runs_after.add(id(node))
         end = last.end
         if isinstance(statement, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
-            targets = getattr(statement, "targets", None) or [statement.target]
+            targets = (
+                statement.targets
+                if isinstance(statement, ast.Assign)
+                else [statement.target]
+            )
             if not any(last.expression is one for t in targets for one in ast.walk(t)):
                 runs_after.update(id(one) for t in targets for one in ast.walk(t))
     return end, runs_after

@@ -91,6 +91,7 @@ from riktigrefactor.semantics import (
     analyze_workspace,
 )
 from riktigrefactor.source_statements import (
+    end_of_blank_lines,
     lines_of_statement,
     newline_of,
     statement_fills_its_lines,
@@ -98,10 +99,12 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.strict_zip import zip_strict
 from riktigrefactor.strings_as_types import check_no_string_names_as_a_type
+from riktigrefactor.text_positions import end_of_match
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
 
+_REST_OF_THE_LINE = re.compile(r"[^\n]*\n?")
 _STRING_WITH_SOURCE_TEXT_NODES = tuple(
     getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name)
 )
@@ -1120,7 +1123,7 @@ class _Move:
                 continue
             if self.target_class_name in self.context.bindings.module_of_file(
                 file.path
-            ).scope_of(file.tree).bound_names or any(
+            ).existing_scope_of(file.tree).bound_names or any(
                 isinstance(node, ast.Name) and node.id == self.target_class_name
                 for node in ast.walk(file.tree)
             ):
@@ -1295,7 +1298,7 @@ class _Move:
             if (
                 "__getattr__"
                 in self.context.bindings.module_of_file(self.target.path)
-                .scope_of(self.target.tree)
+                .existing_scope_of(self.target.tree)
                 .bound_names
             ):
                 raise self.refuse(
@@ -1376,13 +1379,13 @@ class _Move:
         removed_start, removed_end = start, end
         if member is self.source_class.body[-1]:
             previous_text = text_before.rstrip()
-            removed_start = len(previous_text) + len(
-                re.match(r"[^\n]*\n?", text_before[len(previous_text) :]).group(0)
+            removed_start = end_of_match(
+                _REST_OF_THE_LINE, text_before, len(previous_text)
             )
         elif member is self.source_class.body[0] or re.search(
             r"(?:^|\n)[ \t]*\r?\n$", text_before
         ):
-            removed_end += re.match(r"(?:[ \t]*\r?\n)*", source.text[end:]).end()
+            removed_end = end_of_blank_lines(source.text, end)
         edits.append(workspace.edit(source.path, removed_start, removed_end, ""))
         if target_class is None:
             edits.append(

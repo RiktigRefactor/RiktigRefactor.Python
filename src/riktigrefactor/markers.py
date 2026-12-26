@@ -205,6 +205,7 @@ def strip_all_markers(text: str) -> MarkedText:
         output_line_number = len(output_lines) + 1
         for label, quoted, cursor in matches:
             match = quoted or cursor
+            assert match is not None
             target = match.group("text")
             occurrence = int(match.group("occurrence") or 1)
             index = _nth_occurrence(code, target, occurrence, line_number)

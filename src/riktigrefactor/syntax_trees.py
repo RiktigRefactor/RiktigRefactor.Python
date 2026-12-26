@@ -28,7 +28,7 @@ from riktigrefactor.syntax_trees_before_python_3_8 import (
     as_before_python_3_6,
     as_in_python_3_8,
 )
-from riktigrefactor.text_positions import TextPositions, tokens_of
+from riktigrefactor.text_positions import TextPositions, end_of_match, tokens_of
 
 if TYPE_CHECKING:
     from typing import Literal
@@ -372,7 +372,7 @@ def _extend_over(
     if before.rstrip("(") != separator:
         raise _unexplained(part)
     for _ in range(before.count("(")):
-        end = _WITHOUT_MEANING.match(source.text, end).end()
+        end = end_of_match(_WITHOUT_MEANING, source.text, end)
         if source.text[end : end + 1] != ")":
             raise _unexplained(part)
         end += 1

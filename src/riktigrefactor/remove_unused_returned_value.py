@@ -254,7 +254,7 @@ def _returns_of(context: AnalyzedWorkspace, value: ReturnedValue) -> list[ast.Tu
         file,
         module,
         OccurrenceIndex(module.occurrences),
-        module.scope_of(function).path,
+        module.existing_scope_of(function).path,
         constant_conditions_decide=True,
         lets_exceptions_through=lambda statement: lets_exceptions_through(
             context, file, statement
@@ -327,7 +327,7 @@ def _variable_that_is_certainly_assigned(
     if not isinstance(item, ast.Name):
         return None
     module = context.bindings.module_of_file(value.file.path)
-    path = module.scope_of(value.function).path
+    path = module.existing_scope_of(value.function).path
     occurrences = module.occurrences_of_node(item)
     if (
         len(occurrences) != 1

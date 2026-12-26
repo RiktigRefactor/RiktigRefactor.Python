@@ -209,7 +209,9 @@ class ClassFamilies:
 
     def bindings_in_class(self, member: ClassDefinition, name: str) -> list[Occurrence]:
         """Every occurrence of the name as a name of the class body, also one that only may be."""
-        scope = self.bindings.module_of_file(member.file.path).scope_of(member.node)
+        scope = self.bindings.module_of_file(member.file.path).existing_scope_of(
+            member.node
+        )
         if name not in scope.bound_names:
             return []
         symbol = Symbol(SymbolKind.BINDING, member.symbol.module, scope.path, name)
@@ -244,7 +246,7 @@ class ClassFamilies:
             return "has a base class that is not known, which may define or look up the name"
         if node.keywords or node.decorator_list or getattr(node, "type_params", None):
             return "has a class keyword, decorator, or type parameter"
-        scope = self.bindings.module_of_file(member.file.path).scope_of(node)
+        scope = self.bindings.module_of_file(member.file.path).existing_scope_of(node)
         hooks = scope.bound_names & _HOOKS_THAT_CHANGE_WHAT_A_CLASS_IS
         if hooks:
             return f"defines {min(hooks)}"
@@ -618,7 +620,9 @@ class ClassFamilies:
         self, member: ClassDefinition
     ) -> Iterator[tuple[str, Location]]:
         """`describers.append(describe)` in the class body gives a plain function, which can be called with any object."""
-        scope = self.bindings.module_of_file(member.file.path).scope_of(member.node)
+        scope = self.bindings.module_of_file(member.file.path).existing_scope_of(
+            member.node
+        )
         methods = {
             o.symbol.name
             for o in self.bindings.occurrences_in_file(member.file.path)
@@ -770,7 +774,9 @@ class ClassFamilies:
         """
         if not imports_other_packages(self.context):
             return
-        scope = self.bindings.module_of_file(member.file.path).scope_of(member.node)
+        scope = self.bindings.module_of_file(member.file.path).existing_scope_of(
+            member.node
+        )
         statements = [
             self._statement_binding(member, binding)
             for name in sorted(scope.bound_names)
