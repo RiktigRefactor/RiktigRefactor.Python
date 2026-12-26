@@ -20,7 +20,7 @@ import keyword
 import re
 import unicodedata
 from collections.abc import Callable, Container, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from riktigrefactor.class_families import Family, class_families
@@ -67,6 +67,7 @@ from riktigrefactor.names_set_from_outside import (
 from riktigrefactor.outside_callers import why_outside_code_may_call
 from riktigrefactor.protocol import (
     ALL_DYNAMIC_ACCESSES,
+    TRUST_TYPE_HINTS_OPTION,
     DynamicAccess,
     Location,
     RefactoringWarning,
@@ -79,6 +80,7 @@ from riktigrefactor.protocol import (
     allow_open_class_from_options,
     allowed_dynamic_accesses_from_options,
     returning_refusals,
+    true_or_false_option,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.rename_allow_list import (
@@ -211,23 +213,55 @@ def plan_rename(
     check_selection_pattern(request, workspace)
     file = workspace.file(request.file)
     offset = file.offset_of_position(request.position)
-    bindings = analyze_workspace(workspace)
-    context = AnalyzedWorkspace(workspace, bindings)
+    context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
     _refuse_syntax_not_understood(workspace)
+    try:
+        return _plan(context, request, file, offset, requests_in_the_batch)
+    except RefusalError as refusal:
+        if not request.trust_type_hints and refusal.code in (
+            RenameRefusalCodes.ATTRIBUTE_NOT_SUPPORTED,
+            RenameRefusalCodes.BINDING_WOULD_CHANGE,
+        ):
+            trusting = replace(request, trust_type_hints=True)
+            try:
+                _plan(context, trusting, file, offset, requests_in_the_batch)
+            except RefusalError:
+                raise refusal from None
+            raise _suggesting_to_trust_type_hints(refusal) from refusal
+        raise
 
+
+def _suggesting_to_trust_type_hints(refusal: RefusalError) -> RefusalError:
+    suggestion = f"To rename by what the type hints say, which changes behavior where one is wrong, set the option {TRUST_TYPE_HINTS_OPTION}."
+    if refusal.suggestion:
+        suggestion = f"{refusal.suggestion} {suggestion}"
+    return RefusalError(refusal.code, refusal.message, refusal.location, suggestion)
+
+
+def _plan(
+    context: AnalyzedWorkspace,
+    request: RenameRequest,
+    file: SourceFile,
+    offset: int,
+    requests_in_the_batch: Sequence[RenameRequest],
+) -> RenamePlan:
+    workspace = context.workspace
+    bindings = context.bindings
     at_cursor = bindings.occurrences_at_cursor(file.path, offset)
     if not at_cursor:
         raise _refuse(RefusalCodes.NO_SYMBOL, "There is no name at the cursor.")
     for occurrence in at_cursor:
-        family = family_whose_method_is_at(context, occurrence)
+        family = family_whose_method_is_at(
+            context, occurrence, trusts_type_hints=request.trust_type_hints
+        )
         if family is not None:
             given_up = _names_given_up(context, family, requests_in_the_batch)
             return _plan_method_rename(context, family, occurrence, request, given_up)
-        class_node = class_whose_instance_attribute_is_at(context, occurrence)
-        if class_node is not None:
-            return _plan_instance_attribute_rename(
-                context, class_node, occurrence, request
-            )
+        found = class_whose_instance_attribute_is_at(
+            context, occurrence, trusts_type_hints=request.trust_type_hints
+        )
+        if found is not None:
+            return _plan_instance_attribute_rename(context, *found, occurrence, request)
         _refuse_unsupported_kind(context, occurrence, occurrence.symbol)
     start = {occurrence.symbol for occurrence in at_cursor}
     symbols = _close_over_imports(context, start, follows_star_imports=True)
@@ -324,6 +358,7 @@ def plan_rename(
 
 def _plan_instance_attribute_rename(
     context: AnalyzedWorkspace,
+    class_file: SourceFile,
     class_node: ast.ClassDef,
     cursor: Occurrence,
     request: RenameRequest,
@@ -333,10 +368,16 @@ def _plan_instance_attribute_rename(
     _check_old_names(context, [cursor])
     if cursor.source_name == new_name:
         return RenamePlan((), {}, ())
-    _refuse_names_in_build_files(context, cursor.symbol.name, context.file(cursor.file))
-    _refuse_names_in_stubs(context, cursor.symbol, context.file(cursor.file))
+    _refuse_names_in_build_files(context, cursor.symbol.name, class_file)
+    _refuse_names_in_stubs(context, cursor.symbol, class_file)
     uses = uses_of_instance_attribute(
-        context, class_node, cursor, new_name, request.allow_open_class
+        context,
+        class_file,
+        class_node,
+        cursor,
+        new_name,
+        request.allow_open_class,
+        trusts_type_hints=request.trust_type_hints,
     )
     occurrences = uses.occurrences_to_rename
     _check_old_names(context, occurrences)
@@ -355,10 +396,11 @@ def _plan_instance_attribute_rename(
         {cursor.symbol: new_name},
         (
             *uses.open_class_warnings,
+            *uses.type_hint_warnings,
             *warnings,
             *warnings_about_attribute(
                 context,
-                symbol_of_class(context, context.file(cursor.file), class_node),
+                symbol_of_class(context, class_file, class_node),
                 cursor.symbol.name,
                 f"would have to use the new name, {new_name}",
             ),
@@ -384,7 +426,10 @@ def _names_given_up(
         except RefusalError:
             continue
         for occurrence in context.bindings.occurrences_at_cursor(file.path, offset):
-            if family_whose_method_is_at(context, occurrence) == family:
+            its_family = family_whose_method_is_at(
+                context, occurrence, trusts_type_hints=request.trust_type_hints
+            )
+            if its_family == family:
                 names.add(occurrence.symbol.name)
     return frozenset(names)
 
@@ -408,6 +453,7 @@ def _plan_method_rename(
         new_name,
         request.allow_open_class,
         new_name in names_given_up,
+        trusts_type_hints=request.trust_type_hints,
     )
     occurrences = uses.occurrences_to_rename
     _check_old_names(context, occurrences)
@@ -425,7 +471,11 @@ def _plan_method_rename(
             request.allowed_dynamic_accesses,
             checks_uses_of_classes=False,
         ),
-        *check_reflection(context, request.allowed_dynamic_accesses),
+        *check_reflection(
+            context,
+            request.allowed_dynamic_accesses,
+            trusts_type_hints=request.trust_type_hints,
+        ),
     ]
     edits = [
         context.workspace.edit(
@@ -448,6 +498,7 @@ def _plan_method_rename(
         {definition.symbol: new_name for _, definition in uses.definitions},
         (
             *uses.open_class_warnings,
+            *uses.type_hint_warnings,
             *dynamic_access_warnings,
             *warnings_for_outside_code,
             *warnings_about_methods_of_pytest(
@@ -2024,6 +2075,11 @@ def _add_rename_options(command: argparse.ArgumentParser) -> None:
         action="store_true",
         help="rename a method or self.name even if the class is used other than by calling it; this can change behavior",
     )
+    command.add_argument(
+        "--trust-type-hints",
+        action="store_true",
+        help="believe type hints about which object a method or attribute is used on; a wrong hint can change behavior",
+    )
 
 
 def _rename_request_from_command_line(
@@ -2040,6 +2096,7 @@ def _rename_request_from_command_line(
         allowed_dynamic_accesses,
         arguments.allow_open_class,
         location.selection_pattern,
+        arguments.trust_type_hints,
     )
 
 
@@ -2058,6 +2115,7 @@ def _rename_request_from_options(
         allowed_dynamic_accesses,
         allow_open_class,
         location.selection_pattern,
+        true_or_false_option(options, TRUST_TYPE_HINTS_OPTION),
     )
 
 

@@ -33,5 +33,6 @@ KIND_OF_WARNING: dict[str, WarningKind] = {
     "open-class": WarningKind.SOMETHING_MAY_BREAK,
     "string-matches-name": WarningKind.SOMETHING_MAY_BREAK,  # a lookup by the string fails
     "truth-tested-again": WarningKind.SOMETHING_MAY_BREAK,
+    "type-hint-trusted": WarningKind.SOMETHING_MAY_BREAK,
     "visible-outside-workspace": WarningKind.CODE_OUTSIDE_MAY_BE_AFFECTED,
 }

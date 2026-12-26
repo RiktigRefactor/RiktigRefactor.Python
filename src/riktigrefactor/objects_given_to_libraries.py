@@ -105,6 +105,8 @@ class _Search:
         self.names = names
         self.bindings = context.bindings
         self.followed: set[object] = set()
+        self.known_not_to_be_outside: set[int] = set()
+        """The `id` of each expression."""
         self.pending: list[tuple[SourceFile, ast.AST]] = []
         self.reads_of: dict[Symbol, list[Occurrence]] = defaultdict(list)
         self.bindings_of_attribute: dict[str, list[Occurrence]] = defaultdict(list)
@@ -650,32 +652,48 @@ class _Search:
 
     # ---- objects from outside ----
 
-    def is_outside(
-        self, file: SourceFile, node: ast.expr, seen: frozenset[int] = frozenset()
-    ) -> bool:
+    def is_outside(self, file: SourceFile, node: ast.expr) -> bool:
         """Whether the expression is visibly an object, function, or class of a library: `csv`, `logging.getLogger(x)`,
         or a variable or attribute that is assigned one.
         """
-        if id(node) in seen or len(seen) > 40:
-            return False
-        seen |= {id(node)}
-        if isinstance(node, ast.Call):
-            origin = origin_of_expression(self.context, file, node.func)
+        seen: set[int] = set()
+        pending = [(file, node)]
+        while pending:
+            file, node = pending.pop()
+            if id(node) in seen or id(node) in self.known_not_to_be_outside:
+                continue
+            seen.add(id(node))
+            origin = self.origin_when_visible(file, node)
             if origin is not None and origin.kind is SymbolKind.EXTERNAL:
-                return not _takes_any_object(origin)
-            if isinstance(node.func, ast.Attribute) and self.is_outside(
-                file, node.func.value, seen
-            ):
-                return True
-            return any(
-                self.is_outside(function_file, returned.value, seen)
-                for found in self.functions_called(file, node.func, set())
-                if found is not None
-                and isinstance(found[1], (ast.FunctionDef, ast.AsyncFunctionDef))
-                for function_file in [found[0]]
-                for returned in ast.walk(found[1])
-                if isinstance(returned, ast.Return) and returned.value is not None
-            )
+                if not _takes_any_object(origin):
+                    return True
+                continue
+            pending.extend(self.expressions_giving_the_value(file, node, origin))
+        self.known_not_to_be_outside |= seen
+        return False
+
+    def origin_when_visible(self, file: SourceFile, node: ast.expr) -> Symbol | None:
+        """Of the expression, or of what it calls."""
+        return origin_of_expression(
+            self.context, file, node.func if isinstance(node, ast.Call) else node
+        )
+
+    def expressions_giving_the_value(
+        self, file: SourceFile, node: ast.expr, origin: Symbol | None
+    ) -> Iterator[tuple[SourceFile, ast.expr]]:
+        """The expressions that the value of this one may come from; when one is from a library, so is this one."""
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Attribute):
+                yield file, node.func.value
+            for found in self.functions_called(file, node.func, set()):
+                if found is None or not isinstance(
+                    found[1], (ast.FunctionDef, ast.AsyncFunctionDef)
+                ):
+                    continue
+                for returned in ast.walk(found[1]):
+                    if isinstance(returned, ast.Return) and returned.value is not None:
+                        yield found[0], returned.value
+            return
         if isinstance(
             node,
             (
@@ -687,29 +705,20 @@ class _Search:
                 ast.Subscript,
             ),
         ):
-            return any(self.is_outside(file, part, seen) for part in _parts(node))
-        origin = origin_of_expression(self.context, file, node)
+            for part in _parts(node):
+                yield file, part
+            return
         if origin is None or origin.kind is SymbolKind.BUILTIN:
-            return False
-        if origin.kind is SymbolKind.EXTERNAL:
-            return not _takes_any_object(origin)
-        if origin.kind is SymbolKind.ATTRIBUTE and self.is_outside(
-            file, node.value, seen
-        ):
-            return True
-        is_attribute = origin.kind is SymbolKind.ATTRIBUTE or _is_in_class(origin)
+            return
+        if origin.kind is SymbolKind.ATTRIBUTE:
+            yield file, node.value
         bound = (
             self.bindings_of_attribute[origin.name]
-            if is_attribute
+            if origin.kind is SymbolKind.ATTRIBUTE or _is_in_class(origin)
             else self.bindings.binding_occurrences_of(origin)
         )
-        return any(
-            self.is_outside(value_file, value, seen)
-            for binding in bound
-            for value_file, value in self.values_of_binding(
-                self.context.file(binding.file), binding
-            )
-        )
+        for binding in bound:
+            yield from self.values_of_binding(self.context.file(binding.file), binding)
 
 
 def definitions_at_the_top_of_any_module(

@@ -44,9 +44,12 @@ from riktigrefactor.semantics import (
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.strings_as_types import (
+    is_in_a_type_hint,
+    places_of_strings_in_type_hints,
     string_annotation_naming,
     string_used_as_a_type_naming,
 )
+from riktigrefactor.type_hints import TypeHints
 from riktigrefactor.workspace import SourceFile
 
 _FUNCTION_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -122,7 +125,13 @@ Family = frozenset  # of the symbols of its classes
 
 
 class ClassFamilies:
-    def __init__(self, context: AnalyzedWorkspace) -> None:
+    """With `trusts_type_hints`, a class that an annotation names is not open for that, and `type_hints` says what else
+    an object is.
+    """
+
+    def __init__(
+        self, context: AnalyzedWorkspace, *, trusts_type_hints: bool = False
+    ) -> None:
         self.context = context
         self.bindings = context.bindings
         self.definitions: dict[Symbol, list[ClassDefinition]] = {}
@@ -143,6 +152,7 @@ class ClassFamilies:
                     self._related[base].add(symbol)
         self._why_open: dict[Family, list[tuple[str, Location]]] = {}
         self._why_not_understood: dict[Family, tuple[str, Location] | None] = {}
+        self.type_hints = TypeHints(self) if trusts_type_hints else None
 
     def _classes_mentioned_in_bases(
         self, definition: ClassDefinition
@@ -225,10 +235,10 @@ class ClassFamilies:
 
     def _is_known_base(self, file: SourceFile, base: ast.expr) -> bool:
         return self._is_builtin(file, base, "object") or (
-            self._class_named_by(file, base) is not None
+            self.class_named_by(file, base) is not None
         )
 
-    def _class_named_by(self, file: SourceFile, node: ast.expr) -> Symbol | None:
+    def class_named_by(self, file: SourceFile, node: ast.expr) -> Symbol | None:
         origin = origin_of_expression(self.context, file, node)
         return origin if origin in self.definitions else None
 
@@ -247,7 +257,7 @@ class ClassFamilies:
         class_symbol = (
             self._class_of_object(file, node)
             or self._class_received_as_first_parameter(file, node)
-            or self._class_named_by(file, node)
+            or self.class_named_by(file, node)
         )
         return None if class_symbol is None else self.family_of(class_symbol)
 
@@ -261,7 +271,7 @@ class ClassFamilies:
             found = method_whose_first_parameter_is(self.context, file, node)
             if found is not None:
                 class_node, method = found
-                if not self._receives_an_object(file, method):
+                if not self.receives_an_object(file, method):
                     return None
                 return symbol_of_class(self.context, file, class_node)
         if isinstance(node, (ast.Name, ast.Attribute)):
@@ -275,11 +285,11 @@ class ClassFamilies:
         if not isinstance(node, ast.Name):
             return None
         found = method_whose_first_parameter_is(self.context, file, node)
-        if found is None or not self._receives_a_class(file, found[1]):
+        if found is None or not self.receives_a_class(file, found[1]):
             return None
         return symbol_of_class(self.context, file, found[0])
 
-    def _receives_an_object(self, file: SourceFile, method: ast.AST) -> bool:
+    def receives_an_object(self, file: SourceFile, method: ast.AST) -> bool:
         return method.name not in METHODS_RECEIVING_THE_CLASS and (
             not method.decorator_list
             or self._is_only_decorated_with(file, method, "property")
@@ -289,7 +299,7 @@ class ClassFamilies:
             )
         )
 
-    def _receives_a_class(self, file: SourceFile, method: ast.AST) -> bool:
+    def receives_a_class(self, file: SourceFile, method: ast.AST) -> bool:
         if method.name == "__new__":
             return not method.decorator_list
         return self._is_only_decorated_with(file, method, "classmethod")
@@ -309,7 +319,7 @@ class ClassFamilies:
         )
 
     def _class_constructed_by(self, file: SourceFile, call: ast.Call) -> Symbol | None:
-        symbol = self._class_named_by(file, call.func)
+        symbol = self.class_named_by(file, call.func)
         if symbol is None:
             return None
         makes_other_objects = any(
@@ -318,11 +328,17 @@ class ClassFamilies:
         )
         return None if makes_other_objects else symbol
 
+    def class_of_super(self, file: SourceFile, call: ast.Call) -> Symbol | None:
+        """The class whose methods `super()` or `super(C, self)` is written for."""
+        if not self._is_builtin(file, call.func, "super"):
+            return None
+        return self._class_whose_super_it_is(file, call)
+
     def _class_whose_super_it_is(
         self, file: SourceFile, call: ast.Call
     ) -> Symbol | None:
         if call.args:
-            return self._class_named_by(file, call.args[0])
+            return self.class_named_by(file, call.args[0])
         function = self._function_around(file, call)
         while function is not None:
             holder = self._definition_around(file, function)
@@ -396,7 +412,7 @@ class ClassFamilies:
                 return []
         elif global_may_be_rebound(
             self.context, origin
-        ) or self._may_be_set_through_an_object(origin.name):
+        ) or self.may_be_set_through_an_object(origin.name):
             return []
         values = []
         for binding in self.bindings.binding_occurrences_of(origin):
@@ -410,7 +426,7 @@ class ClassFamilies:
             values.append((binding_file, statement.value))
         return values
 
-    def _may_be_set_through_an_object(self, name: str) -> bool:
+    def may_be_set_through_an_object(self, name: str) -> bool:
         """`x.order = ...`, where x may be the module of the variable, however the code got it."""
         return any(
             o.symbol.kind is SymbolKind.ATTRIBUTE
@@ -439,6 +455,10 @@ class ClassFamilies:
         for symbol in sorted(family, key=lambda symbol: (symbol.module, symbol.name)):
             for occurrence in self.bindings.occurrences_with_origin(symbol):
                 file = self.context.file(occurrence.file)
+                if self.type_hints is not None and is_in_a_type_hint(
+                    self.context, file, occurrence.node
+                ):
+                    continue
                 is_attribute_of_a_class = (
                     occurrence.role is OccurrenceRole.IMPORT_BINDING
                     and occurrence.scope.kind is ScopeKind.CLASS
@@ -514,7 +534,7 @@ class ClassFamilies:
                 found = method_whose_first_parameter_is(self.context, file, node)
                 is_open = (
                     found is not None
-                    and self._receives_a_class(file, found[1])
+                    and self.receives_a_class(file, found[1])
                     and not self._keeps_the_class_to_itself(file, node, family)
                 )
             elif isinstance(node, _FUNCTION_DEFINITIONS):
@@ -548,10 +568,7 @@ class ClassFamilies:
     def _class_of_super_is_in(
         self, file: SourceFile, call: ast.Call, family: Family
     ) -> bool:
-        return (
-            self._is_builtin(file, call.func, "super")
-            and self._class_whose_super_it_is(file, call) in family
-        )
+        return self.class_of_super(file, call) in family
 
     def _is_open_super(self, file: SourceFile, call: ast.Call, family: Family) -> bool:
         return (
@@ -565,9 +582,19 @@ class ClassFamilies:
     ) -> Iterator[tuple[str, Location]]:
         """Whoever evaluates a string annotation gets the class."""
         names = self._names_of_classes(family)
-        found = string_annotation_naming(
-            self.context, names
-        ) or string_used_as_a_type_naming(self.context, names, also_as_attributes=True)
+        if self.type_hints is None:
+            found = string_annotation_naming(
+                self.context, names
+            ) or string_used_as_a_type_naming(
+                self.context, names, also_as_attributes=True
+            )
+        else:
+            found = string_used_as_a_type_naming(
+                self.context,
+                names,
+                places_of_strings_in_type_hints(self.context),
+                also_as_attributes=True,
+            )
         if found is not None:
             text, name, where = found
             yield f"the string {text!r}, which is used as a type, names {name}", where
@@ -680,7 +707,7 @@ class ClassFamilies:
         ):
             return True  # another decorator gets the class
         positional = [*method.args.posonlyargs, *method.args.args]
-        if not self._receives_a_class(file, method) or not isinstance(
+        if not self.receives_a_class(file, method) or not isinstance(
             self.context.parents.of(file, method), ast.ClassDef
         ):
             return False
@@ -708,7 +735,7 @@ class ClassFamilies:
             not call.args
             and isinstance(method, _FUNCTION_DEFINITIONS)
             and isinstance(self.context.parents.of(file, method), ast.ClassDef)
-            and self._receives_an_object(file, method)
+            and self.receives_an_object(file, method)
         )
 
     def _keeps_the_class_to_itself(
@@ -821,7 +848,7 @@ class ClassFamilies:
             return False
         made = self._class_received_as_first_parameter(
             file, call.args[0]
-        ) or self._class_named_by(file, call.args[0])
+        ) or self.class_named_by(file, call.args[0])
         return made in family
 
     def _is_called_with_an_object_of_the_family(
@@ -852,9 +879,27 @@ class ClassFamilies:
             and self._class_of_object(file, first_argument) in family
         )
 
+    # ---- type hints ----
 
-def class_families(context: AnalyzedWorkspace) -> ClassFamilies:
-    key = "class-families"
+    def places_where_type_hints_name(self, family: Family) -> list[Location]:
+        """Each place that would open the family if type hints were not trusted."""
+        places = [
+            file.location_of_offsets(occurrence.start_offset, occurrence.end_offset)
+            for symbol in family
+            for occurrence in self.bindings.occurrences_with_origin(symbol)
+            for file in [self.context.file(occurrence.file)]
+            if is_in_a_type_hint(self.context, file, occurrence.node)
+        ]
+        found = string_annotation_naming(self.context, self._names_of_classes(family))
+        if found is not None:
+            places.append(found[2])
+        return sorted(places, key=lambda p: (p.file, p.start.line, p.start.column))
+
+
+def class_families(
+    context: AnalyzedWorkspace, *, trusts_type_hints: bool = False
+) -> ClassFamilies:
+    key = ("class-families", trusts_type_hints)
     if key not in context.cache:
-        context.cache[key] = ClassFamilies(context)
+        context.cache[key] = ClassFamilies(context, trusts_type_hints=trusts_type_hints)
     return context.cache[key]

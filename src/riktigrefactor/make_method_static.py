@@ -182,7 +182,8 @@ def _method_at(
         cursor.symbol.kind is SymbolKind.ATTRIBUTE
         and cursor.role is OccurrenceRole.ATTRIBUTE_READ
     ):
-        class_node = class_whose_instance_attribute_is_at(context, cursor)
+        found = class_whose_instance_attribute_is_at(context, cursor)
+        class_node = None if found is None else found[1]
         if class_node is not None:
             definitions = [
                 statement

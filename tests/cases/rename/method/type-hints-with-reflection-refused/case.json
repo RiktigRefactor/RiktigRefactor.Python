@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "amount",
+    "trustTypeHints": true
+  },
+  "refuse": "dynamic-access-possible",
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ],
+  "notes": "The option says what an object is, not which name is looked up on it."
+}

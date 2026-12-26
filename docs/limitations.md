@@ -112,6 +112,8 @@ Files under other hidden directories, hidden files, and files under directories 
 - Rename covers names (locals, parameters, functions, classes, and module-level names, including through imports of workspace modules) [methods](rename.md#methods) whose every use is proven, and some [instance attributes](rename.md#instance-attributes).
   Other attributes and fields, which are reached with `obj.name`, are not renamed and are refused with a code.
   A method is refused where a parameter, an item of a container, or `self.order` has a use of its name, since that may be any object, and in a class with a base class from outside the workspace.
+- With `trustTypeHints`, Rename believes [type hints](rename.md#type-hints), so a wrong one can change behavior.
+  It believes less than a type checker does, and a class with a base class from outside the workspace, such as `Generic[T]`, `Exception` or `TestCase`, is still refused.
 - With `allowOpenClass`, Rename does not follow the objects of a class that is used other than by calling it, or that a library gets, so it can change behavior.
 - Renaming a method or an instance attribute changes what code outside the workspace, and data saved by name (such as pickles), must use.
 - Names that Python looks up by spelling at run time are not followed: `globals()`, `locals()`, `vars()`, `getattr` and its relatives, `eval`, `exec`, and keyword arguments forwarded through `**kwargs` or `functools.partial`.

@@ -159,6 +159,17 @@ def why_a_class_may_have_unseen_subclasses(
     does `object.__subclasses__()`; a subclass of it can define the methods of the class again.
     So can code that reaches the class by its spelling, such as `getattr(module, "Order")`.
     """
+    key = ("why-a-class-may-have-unseen-subclasses", class_symbol)
+    if key not in context.cache:
+        context.cache[key] = _find_why_a_class_may_have_unseen_subclasses(
+            context, class_symbol
+        )
+    return context.cache[key]
+
+
+def _find_why_a_class_may_have_unseen_subclasses(
+    context: AnalyzedWorkspace, class_symbol: Symbol
+) -> str | None:
     known_uses = set()
     for occurrence in context.bindings.occurrences_with_origin(class_symbol):
         file = context.file(occurrence.file)

@@ -140,7 +140,8 @@ A refusal has a code, a message, usually a location, and sometimes a suggestion.
 Change the selection or the code as it says, then retry.
 `riktig-py explain-refusal CODE` says more about a refusal or warning code.
 Do not make the same change by hand to get around a refusal without telling the user that it is not verified.
-The `--allow-...` options of `rename` can change behavior; ask the user before using one.
+The `--allow-...` options of `rename`, and `--trust-type-hints`, can change behavior; ask the user before using one.
+`--trust-type-hints` believes annotations such as `order: Order`, which most renames of a method or an attribute need.
 
 ## MCP
 

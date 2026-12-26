@@ -1,0 +1,14 @@
+{
+  "options": {
+    "newName": "amount",
+    "trustTypeHints": true
+  },
+  "warnings": [
+    "type-hint-trusted",
+    "visible-outside-workspace"
+  ],
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ],
+  "minimumPythonVersion": "3.6"
+}

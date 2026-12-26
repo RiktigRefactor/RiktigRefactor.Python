@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax
-from riktigrefactor.class_families import Family, class_families
+from riktigrefactor.class_families import ClassFamilies, Family, class_families
 from riktigrefactor.closed_classes import uses_of_class_other_than_calls
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -44,6 +44,11 @@ from riktigrefactor.rename_codes import (
     RenameRefusalCodes,
 )
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind
+from riktigrefactor.type_hint_warnings import (
+    warnings_about_type_hints,
+    what_is_missing,
+)
+from riktigrefactor.type_hints import Hint, IsAnotherObject, IsOfFamily, NotKnown
 from riktigrefactor.workspace import SourceFile
 
 _NAME = re.compile(r"\w+")
@@ -85,15 +90,31 @@ def _unsupported(message: str, location: Location | None = None) -> RefusalError
 
 
 def class_whose_instance_attribute_is_at(
-    context: AnalyzedWorkspace, occurrence: Occurrence
-) -> ast.ClassDef | None:
-    """The class C when the occurrence is `self.name` in a method of C, else None."""
+    context: AnalyzedWorkspace,
+    occurrence: Occurrence,
+    *,
+    trusts_type_hints: bool = False,
+) -> tuple[SourceFile, ast.ClassDef] | None:
+    """The class C, and its file, when the occurrence is `self.name` in a method of C, or `x.name` where a type hint says that x is of C,
+    else None.
+    """
     if (
         occurrence.role not in ATTRIBUTE_ROLES
         or occurrence.symbol.kind is not SymbolKind.ATTRIBUTE
     ):
         return None
-    return _class_of_self(context, context.file(occurrence.file), occurrence)
+    file = context.file(occurrence.file)
+    class_node = _class_of_self(context, file, occurrence)
+    if class_node is not None:
+        return file, class_node
+    if not trusts_type_hints:
+        return None
+    families = class_families(context, trusts_type_hints=True)
+    hinted = families.type_hints.class_of(file, occurrence.node.value)
+    if hinted is None:
+        return None
+    [definition, *others] = families.definitions[hinted]
+    return None if others else (definition.file, definition.node)
 
 
 def _class_of_self(
@@ -133,21 +154,24 @@ class InstanceAttributeUses:
     occurrences_to_rename: list[Occurrence]
     other_classes_occurrences: list[Occurrence]
     open_class_warnings: list[RefactoringWarning]
+    type_hint_warnings: list[RefactoringWarning]
 
 
 def uses_of_instance_attribute(
     context: AnalyzedWorkspace,
+    class_file: SourceFile,
     class_node: ast.ClassDef,
     cursor: Occurrence,
     new_name: str,
     allow_open_class: bool,
+    *,
+    trusts_type_hints: bool = False,
 ) -> InstanceAttributeUses:
     """Raises `RefusalError` unless the occurrences to rename are provably all the uses of the attribute.
 
     With `allow_open_class`, objects that reach other code through the class are not proven.
     """
     old_name = cursor.symbol.name
-    class_file = context.file(cursor.file)
     _check_class_definition_is_closed(
         context, class_file, class_node, {old_name, new_name}
     )
@@ -155,6 +179,11 @@ def uses_of_instance_attribute(
         context, _symbol_of_class(context, class_file, class_node)
     )
     open_class_warnings = []
+    families = class_families(context, trusts_type_hints=trusts_type_hints)
+    family = families.family_of_class(class_file, class_node)
+    if trusts_type_hints:
+        hinted = set(families.places_where_type_hints_name(family))
+        uses_other_than_calls = (u for u in uses_other_than_calls if u not in hinted)
     for location in uses_other_than_calls:
         message = (
             f"{class_node.name} is used other than by calling it (such as a base class or a value), so objects "
@@ -195,9 +224,8 @@ def uses_of_instance_attribute(
         )
     occurrences: list[Occurrence] = []
     other_classes_occurrences: list[Occurrence] = []
-    other_objects = _ObjectsOfOtherClasses(
-        context, class_file, class_node, allow_open_class
-    )
+    hints: set[Hint] = set()
+    other_objects = _ObjectsOfOtherClasses(context, families, family, allow_open_class)
     for occurrence in context.bindings.occurrences:
         if (
             occurrence.role not in ATTRIBUTE_ROLES
@@ -221,10 +249,29 @@ def uses_of_instance_attribute(
         ):
             other_classes_occurrences.append(occurrence)
             continue
+        settled = None
+        if families.type_hints is not None and class_of_self is not class_node:
+            settled = families.type_hints.settle(
+                file, occurrence.node.value, family, occurrence.symbol.name
+            )
+            if isinstance(settled, IsAnotherObject):
+                hints |= settled.hints
+                other_classes_occurrences.append(occurrence)
+                continue
+            if isinstance(settled, IsOfFamily) and occurrence.symbol.name == old_name:
+                hints |= settled.hints
+                occurrences.append(occurrence)
+                continue
         if occurrence.symbol.name == new_name:
             raise RefusalError(
                 RenameRefusalCodes.BINDING_WOULD_CHANGE,
                 f"An attribute named {new_name} is already used, on what may be an instance of {class_node.name}.",
+                location,
+            )
+        if isinstance(settled, NotKnown):
+            raise _unsupported(
+                f"The type hints do not say whether .{old_name} is that of {class_node.name} here: "
+                f"{what_is_missing(settled)}.",
                 location,
             )
         if class_of_self is not class_node:
@@ -234,6 +281,8 @@ def uses_of_instance_attribute(
                 location,
             )
         occurrences.append(occurrence)
+    if hints:
+        _refuse_name_in_the_body_of_a_subclass(families, family, {old_name, new_name})
     if not any(o.role is OccurrenceRole.ATTRIBUTE_WRITE for o in occurrences):
         raise _unsupported(
             f"{class_node.name} never assigns self.{old_name}, so it comes from somewhere else."
@@ -254,7 +303,23 @@ def uses_of_instance_attribute(
         occurrences,
         other_classes_occurrences,
         [*open_class_warnings, *other_objects.warnings()],
+        warnings_about_type_hints(families, family, hints),
     )
+
+
+def _refuse_name_in_the_body_of_a_subclass(
+    families: ClassFamilies, family: Family, names: set[str]
+) -> None:
+    """An object that a hint says is of the class can be of the subclass, where the name means something else."""
+    for member in families.members(family):
+        for name in names:
+            for binding in families.bindings_in_class(member, name):
+                raise _unsupported(
+                    f"{member.node.name} defines {name} in its body.",
+                    member.file.location_of_offsets(
+                        binding.start_offset, binding.end_offset
+                    ),
+                )
 
 
 def _has_base(class_node: ast.ClassDef) -> bool:
@@ -274,13 +339,13 @@ class _ObjectsOfOtherClasses:
     def __init__(
         self,
         context: AnalyzedWorkspace,
-        file: SourceFile,
-        class_node: ast.ClassDef,
+        families: ClassFamilies,
+        family: Family,
         allow_open_class: bool,
     ) -> None:
         self.context = context
-        self.families = class_families(context)
-        self.family = self.families.family_of_class(file, class_node)
+        self.families = families
+        self.family = family
         self.allow_open_class = allow_open_class
         self.open_families: list[Family] = []
         """Those that only the option lets pass."""
