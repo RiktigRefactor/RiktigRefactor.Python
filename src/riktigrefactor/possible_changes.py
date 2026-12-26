@@ -8,7 +8,7 @@ the program can run in many of them.
 from __future__ import annotations
 
 import ast
-from collections.abc import Collection, Iterable, Iterator, Sequence
+from collections.abc import Container, Iterable, Iterator, Sequence
 
 from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -55,7 +55,7 @@ def changes_between(
     occurrences: Sequence[ast.expr],
     statements: Sequence[ast.stmt],
     end: int,
-    runs_after: Collection[int],
+    runs_after: Container[int],
 ) -> Iterator[ast.AST]:
     """The code in the statements, from the one of the first occurrence on, that may change an object that the expression
     reads. `end` is where the last occurrence ends, and `runs_after` has the `id` of each node before that which still runs
@@ -87,7 +87,7 @@ class _Middle:
         file: SourceFile,
         occurrences: Sequence[ast.expr],
         end: int,
-        runs_after: Collection[int],
+        runs_after: Container[int],
     ) -> None:
         self.context = context
         self.file = file
