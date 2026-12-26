@@ -3,7 +3,8 @@
     "newName": "extracted"
   },
   "spec": [
-    "Python \u00a73.1 Objects, values and types"
+    "Python §3.1 Objects, values and types"
   ],
-  "notes": "is_long is returned: a comparison can give an object of any class."
+  "notes": "is_long is returned: a comparison can give an object of any class.",
+  "minimumPythonVersion": "3.6"
 }

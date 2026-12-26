@@ -7,5 +7,6 @@
   "spec": [
     "Python §2.6 Literals"
   ],
-  "notes": "Only the same type and value is an occurrence, however it is spelled; the text of a string is none."
+  "notes": "Only the same type and value is an occurrence, however it is spelled; the text of a string is none.",
+  "minimumPythonVersion": "3.6"
 }

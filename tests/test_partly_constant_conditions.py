@@ -17,6 +17,11 @@ from riktigrefactor.selection_pattern import locate_by_pattern
 from riktigrefactor.simplify_constant_condition import simplify_constant_condition
 from riktigrefactor.workspace import Workspace
 
+needs_f_strings = pytest.mark.skipif(
+    sys.version_info < (3, 6), reason="new in Python 3.6"
+)
+
+
 needs_assignment_expressions = pytest.mark.skipif(
     sys.version_info < (3, 8), reason="new in Python 3.8"
 )
@@ -122,7 +127,7 @@ def test_what_is_left_of_a_condition(condition, expected):
         "a is True",
         "a == True",
         "x[a and True]",
-        "f'{True and a}'",
+        pytest.param("f'{True and a}'", marks=needs_f_strings),
         "(True and a).b",
         "(lambda: True and a)",
     ],
