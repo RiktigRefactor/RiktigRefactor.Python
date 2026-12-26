@@ -1,0 +1,11 @@
+{
+  "options": {
+    "condition": "self.verbose"
+  },
+  "refuse": "condition-not-supported",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.1 The if statement",
+    "Python §3.3.2 Customizing attribute access"
+  ]
+}

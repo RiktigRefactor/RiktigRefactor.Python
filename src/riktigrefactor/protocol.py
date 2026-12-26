@@ -375,6 +375,14 @@ class JoinNestedIfsRequest(CursorRequest):
     refactoring = "join-nested-ifs"
 
 
+class CollapseElseIfRequest(CursorRequest):
+    refactoring = "collapse-else-if"
+
+
+class ExpandElseIfRequest(CursorRequest):
+    refactoring = "expand-else-if"
+
+
 class ConsolidateDuplicateConditionalFragmentsRequest(CursorRequest):
     refactoring = "consolidate-duplicate-conditional-fragments"
 
@@ -394,6 +402,37 @@ def allow_custom_equality_from_options(options: dict[str, Any]) -> bool:
             f'the option "{ALLOW_CUSTOM_EQUALITY_OPTION}" is true or false.'
         )
     return allow_custom_equality
+
+
+ALLOW_UNPROVEN_BOOLEAN_OPTION = "allowUnprovenBoolean"
+
+
+@dataclass(frozen=True)
+class RemoveEmptyConditionalRequest(_ExperimentalRequest):
+    file: str
+    position: Position
+    allow_custom_equality: bool = False
+    allow_unproven_boolean: bool = False
+    allow_fewer_evaluations: bool = False
+    selection_pattern: str | None = None
+    experimental: bool = False
+
+    def _request_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {}
+        if self.allow_custom_equality:
+            options[ALLOW_CUSTOM_EQUALITY_OPTION] = True
+        if self.allow_unproven_boolean:
+            options[ALLOW_UNPROVEN_BOOLEAN_OPTION] = True
+        if self.allow_fewer_evaluations:
+            options[ALLOW_FEWER_EVALUATIONS_OPTION] = True
+        return {
+            "refactoring": "remove-empty-conditional",
+            "workspace": workspace,
+            "location": Location(
+                self.file, self.position, self.position, self.selection_pattern
+            ).to_json(),
+            "options": options,
+        }
 
 
 @dataclass(frozen=True)
@@ -429,11 +468,14 @@ class IntroduceEmptyConditionalRequest(_ExperimentalRequest):
     allow_custom_equality: bool = False
     selection_pattern: str | None = None
     experimental: bool = False
+    allow_unproven_boolean: bool = False
 
     def _request_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {CONDITION_OPTION: self.condition}
         if self.allow_custom_equality:
             options[ALLOW_CUSTOM_EQUALITY_OPTION] = True
+        if self.allow_unproven_boolean:
+            options[ALLOW_UNPROVEN_BOOLEAN_OPTION] = True
         return {
             "refactoring": "introduce-empty-conditional",
             "workspace": workspace,
@@ -460,11 +502,14 @@ class ReplaceConditionWithKnownValueRequest(_ExperimentalRequest):
     allow_custom_equality: bool = False
     selection_pattern: str | None = None
     experimental: bool = False
+    allow_unproven_boolean: bool = False
 
     def _request_json(self, workspace: str) -> dict[str, Any]:
         options: dict[str, Any] = {}
         if self.allow_custom_equality:
             options[ALLOW_CUSTOM_EQUALITY_OPTION] = True
+        if self.allow_unproven_boolean:
+            options[ALLOW_UNPROVEN_BOOLEAN_OPTION] = True
         return {
             "refactoring": "replace-condition-with-known-value",
             "workspace": workspace,

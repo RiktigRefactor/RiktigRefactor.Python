@@ -56,6 +56,11 @@ So the repeat gives what the outer test implies, and not evaluating it cannot be
 
 `allowCustomEquality` (`--allow-custom-equality`) assumes the equality of the builtin types where it is not proven, with the warning `custom-equality-assumed`.
 
+`allowUnprovenBoolean` (`--allow-unproven-boolean`) does the same for the truth of [a flag](introduce-empty-conditional.md#plain-booleans), `verbose` or `self.verbose`, with the warning `boolean-assumed`.
+An attribute can change through another name, so for `self.verbose` nothing in between may assign an attribute `verbose` of any object.
+Where the code in between may run other code, such as a call, no code of the workspace may assign one either, except `self.verbose = ...` in an `__init__`, or declare `global verbose`, since the object may be a module.
+The tool does not find assignments by spelling, such as `setattr(self, name, value)`.
+
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
@@ -63,7 +68,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - No `if` around the selection decides it (`condition-not-known`).
 - The variable may be bound or deleted in between (`variable-may-change`).
   Everything in a loop around the selection counts, when the loop is inside the branch, and so does everything in the statement that holds the selection.
-- The condition has another test, such as one of an attribute, which any call could change (`condition-not-supported`), or the variable is not a local of the function that directly holds the selection (`variable-not-local`).
+- The condition has another test, such as a comparison of an attribute, which any call could change (`condition-not-supported`), or the variable is not a local of the function that directly holds the selection (`variable-not-local`).
 - The equality or truth is not proven (`equality-not-proven`, `truth-not-proven`).
 - The value of `name` is used, not only its truth, as in `return name` (`condition-value-is-used`).
 - An operand that never runs would go away, and it assigns, yields, or has a scope of its own (`dropped-operand-not-supported`).

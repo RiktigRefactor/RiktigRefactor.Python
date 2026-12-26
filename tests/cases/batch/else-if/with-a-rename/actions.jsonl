@@ -1,0 +1,4 @@
+{"refactoring": "rename", "location": {"file": "main.py", "selectionPattern": "def cost\\((kind)\\)"}, "options": {"newName": "ticket"}}
+{"refactoring": "remove-empty-conditional", "location": {"file": "main.py", "selectionPattern": "(if) kind is None"}, "options": {}}
+{"refactoring": "simplify-constant-condition", "location": {"file": "main.py", "selectionPattern": "(if) True and kind"}, "options": {}}
+{"refactoring": "collapse-else-if", "location": {"file": "main.py", "selectionPattern": "(else):\\n        if kind is True"}, "options": {}}

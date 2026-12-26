@@ -14,6 +14,7 @@ from dataclasses import replace
 from riktigrefactor import syntax_trees
 from riktigrefactor.conditions_on_locals import (
     ConditionsOnLocals,
+    add_options_that_assume_plain_values,
     local_test,
     not_supported,
     tests_in,
@@ -21,6 +22,7 @@ from riktigrefactor.conditions_on_locals import (
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.if_chains import block_containing, is_elif
 from riktigrefactor.protocol import (
+    ALLOW_UNPROVEN_BOOLEAN_OPTION,
     IntroduceEmptyConditionalRequest,
     RefactoringWarning,
     RefusalCodes,
@@ -31,6 +33,7 @@ from riktigrefactor.protocol import (
     allow_custom_equality_from_options,
     condition_from_options,
     experimental_refactoring,
+    true_or_false_option,
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.reindentation import indentation_of
@@ -73,7 +76,7 @@ def introduce_empty_conditional(
     _check_tree(file, new_file, statement, condition)
     try:
         assumptions = _prove_evaluation_has_no_effect(
-            new_workspace, new_file, edit.start.line, request.allow_custom_equality
+            new_workspace, new_file, edit.start.line, request
         )
     except RefusalError as refusal:
         # Its location is in the edited file, which the caller never sees.
@@ -235,10 +238,12 @@ def _prove_evaluation_has_no_effect(
     new_workspace: Workspace,
     new_file: SourceFile,
     line: int,
-    allow_custom_equality: bool,
+    request: IntroduceEmptyConditionalRequest,
 ) -> list[RefactoringWarning]:
     context = AnalyzedWorkspace(new_workspace, analyze_workspace(new_workspace))
-    conditions = ConditionsOnLocals(context, new_file, allow_custom_equality)
+    conditions = ConditionsOnLocals(
+        context, new_file, request.allow_custom_equality, request.allow_unproven_boolean
+    )
     new_if = next(
         node
         for node in ast.walk(new_file.tree)
@@ -258,11 +263,7 @@ def _add_options(command: argparse.ArgumentParser) -> None:
         required=True,
         help="the condition, such as 'kind == \"night\"', which tests only local variables",
     )
-    command.add_argument(
-        "--allow-custom-equality",
-        action="store_true",
-        help="go on even if a variable might hold an object with its own __eq__; this can change behavior",
-    )
+    add_options_that_assume_plain_values(command)
 
 
 DESCRIPTOR = RefactoringDescriptor(
@@ -277,6 +278,9 @@ DESCRIPTOR = RefactoringDescriptor(
         condition_from_options(options),
         allow_custom_equality_from_options(options),
         location.selection_pattern,
+        allow_unproven_boolean=true_or_false_option(
+            options, ALLOW_UNPROVEN_BOOLEAN_OPTION
+        ),
     ),
     add_command_line_options=_add_options,
     request_from_command_line=lambda location, arguments: (
@@ -286,6 +290,7 @@ DESCRIPTOR = RefactoringDescriptor(
             arguments.condition,
             arguments.allow_custom_equality,
             location.selection_pattern,
+            allow_unproven_boolean=arguments.allow_unproven_boolean,
         )
     ),
 )
