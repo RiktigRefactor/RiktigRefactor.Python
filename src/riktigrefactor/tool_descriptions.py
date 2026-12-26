@@ -118,6 +118,10 @@ OPTIONS = {
         "Assume that a variable or an attribute that is a test by itself, as in `if verbose:` or `if self.verbose:`, "
         "holds True or False. This can change behavior: ask the user first."
     ),
+    "useDefaultValue": _boolean(
+        "Give the new parameter the literal as its default value, and leave every call as it is. For a method, or a "
+        "function whose callers are not all known."
+    ),
     "allowEarlierRelease": _boolean(
         "Remove a value although it may be an object that does something when it is freed, such as a "
         "`TemporaryDirectory`. This can change behavior: ask the user first."
@@ -224,6 +228,16 @@ TOOL_DESCRIPTIONS = {
         "A cursor on the parameter in the `def`.",
         "Every call of the function is visible and passes the same immutable literal.",
         ("calls-not-traced", "argument-values-differ", "call-not-analyzable"),
+    ),
+    "introduce-parameter": ToolDescription(
+        "Turns an expression in a function into a parameter, and passes the expression at every call.",
+        "A function has a value built in that its callers should choose, or that a test wants to replace.",
+        "A range: a whole expression in the body of the function.",
+        "Every call is found, and the expression is a literal or a constant, or the function evaluates it once and "
+        "before anything else.",
+        ("evaluation-order-changes", "calls-not-traced", "name-differs-at-call"),
+        ("newName", "useDefaultValue"),
+        ("newName",),
     ),
     "remove-unused-returned-value": ToolDescription(
         "Takes a value that no caller reads out of every `return` of a function, and out of every call.",

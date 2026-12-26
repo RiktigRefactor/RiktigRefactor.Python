@@ -336,6 +336,14 @@ This applies to every refactoring that checks for code using a module-level name
 - It refuses a variable that is bound anywhere in the statement that holds the selection, and anywhere in a loop around it inside the branch, although some of these bindings run later.
 - A trace function (`sys.settrace`) sees the lines of the new `if`.
 
+## Introduce Parameter
+
+- Without `useDefaultValue`, only functions whose every call is found: no methods, decorated functions, or functions that are used as a value.
+- The parameter gets no annotation, and other places with the same expression stay.
+- The signature changes, in `inspect.signature`, `__code__`, `__defaults__`, and tracebacks, and the expression runs in the caller's frame; the frame of the function is not checked for code that a call in the expression runs.
+- The value lives until the function ends, where it may have been freed earlier: `open(path).read()` with `open(path)` selected.
+- A call that fails because it passes one argument too many can succeed after `useDefaultValue`; only calls that the tool can follow are checked.
+
 ## Remove Unused Returned Value
 
 - Only functions whose every call is found: no methods, decorated functions, or functions that are used as a value.

@@ -350,6 +350,7 @@ class ReplaceParameterWithValueRequest(CursorRequest):
 
 
 ALLOW_EARLIER_RELEASE_OPTION = "allowEarlierRelease"
+USE_DEFAULT_VALUE_OPTION = "useDefaultValue"
 
 
 @dataclass(frozen=True)
@@ -362,6 +363,30 @@ class RemoveUnusedReturnedValueRequest(CursorRequest):
         if self.allow_earlier_release:
             result["options"] = {ALLOW_EARLIER_RELEASE_OPTION: True}
         return result
+
+
+@dataclass(frozen=True)
+class IntroduceParameterRequest(_ExperimentalRequest):
+    file: str
+    start: Position
+    end: Position
+    new_name: str
+    selection_pattern: str | None = None
+    use_default_value: bool = False
+    experimental: bool = False
+
+    def _request_json(self, workspace: str) -> dict[str, Any]:
+        options: dict[str, Any] = {"newName": self.new_name}
+        if self.use_default_value:
+            options[USE_DEFAULT_VALUE_OPTION] = True
+        return {
+            "refactoring": "introduce-parameter",
+            "workspace": workspace,
+            "location": Location(
+                self.file, self.start, self.end, self.selection_pattern
+            ).to_json(),
+            "options": options,
+        }
 
 
 class UnrollLoopRequest(CursorRequest):

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "new_number"
+  },
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §6.16 Evaluation order"
+  ]
+}

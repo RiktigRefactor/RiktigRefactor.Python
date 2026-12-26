@@ -79,6 +79,7 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Replace Duplicate Method (Python: function)](docs/replace-duplicate-function.md) | 🟡 |
 | [Replace Parameter with Value](docs/replace-parameter-with-value.md) | 🟡 |
 | [Reorder Parameters](docs/reorder-parameters.md) | 🟡 |
+| [Introduce Parameter](docs/introduce-parameter.md) | 🟡 |
 | [Remove Unused Returned Value](docs/remove-unused-returned-value.md) | 🟡 |
 | [Return from Each Branch](docs/return-from-each-branch.md) | 🟡 |
 | [Unroll Loop](docs/unroll-loop.md) | 🟡 |
@@ -199,6 +200,11 @@ See [docs/return-from-each-branch.md](docs/return-from-each-branch.md).
 
 When every call passes the same literal for a parameter, assigns it in the body and drops the parameter and the arguments.
 See [docs/replace-parameter-with-value.md](docs/replace-parameter-with-value.md).
+
+### Introduce Parameter
+
+Turns an expression in a function into a parameter, and passes the expression at every call, or makes it the default value.
+See [docs/introduce-parameter.md](docs/introduce-parameter.md).
 
 ### Remove Unused Returned Value
 

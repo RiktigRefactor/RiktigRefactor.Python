@@ -35,6 +35,7 @@ from riktigrefactor.protocol import (
     InlineVariableRequest,
     IntroduceEmptyConditionalRequest,
     IntroduceGuardClauseRequest,
+    IntroduceParameterRequest,
     JoinNestedIfsRequest,
     MakeMethodStaticRequest,
     MoveStatementIntoBranchesRequest,
@@ -488,6 +489,38 @@ def naive_replace_parameter_with_value(
                 text = text[:start] + replacement + text[end:]
             changed[path] = text
     return changed
+
+
+def naive_introduce_parameter(
+    workspace: Workspace, request: IntroduceParameterRequest
+) -> dict[str, str]:
+    """Adds the parameter to the function around the selection, and the text of the selection to every call by its name."""
+    file = workspace.file(request.file)
+    start = file.offset_of_position(request.start)
+    end = file.offset_of_position(request.end)
+    text = file.text[start:end]
+    tree = syntax_trees.parse(file.text[:start] + request.new_name + file.text[end:])
+    line = request.start.line
+    function = max(
+        (
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.lineno <= line
+        ),
+        key=lambda node: node.lineno,
+    )
+    function.args.args.append(ast.arg(request.new_name, None))
+    if function.args.defaults or request.use_default_value:
+        function.args.defaults.append(ast.parse(f"({text})", mode="eval").body)
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and getattr(node.func, "id", None) == function.name
+            and not request.use_default_value
+        ):
+            node.args.append(ast.parse(f"({text})", mode="eval").body)
+    return {file.path: unparse(tree) + "\n"}
 
 
 def naive_remove_unused_returned_value(
