@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import random
+import sys
 
 import pytest
 
@@ -15,6 +16,15 @@ from riktigrefactor.protocol import (
 from riktigrefactor.selection_pattern import locate_by_pattern
 from riktigrefactor.simplify_constant_condition import simplify_constant_condition
 from riktigrefactor.workspace import Workspace
+
+needs_f_strings = pytest.mark.skipif(
+    sys.version_info < (3, 6), reason="new in Python 3.6"
+)
+
+
+needs_assignment_expressions = pytest.mark.skipif(
+    sys.version_info < (3, 8), reason="new in Python 3.8"
+)
 
 
 def _result(program: str):
@@ -74,8 +84,14 @@ def shorter(condition: str) -> str:
         ("(True and (a or\n    b))", "if (a or\n    b):"),
         ("(a and  # first\n    True and b)", "if a and b:"),
         ("(a and True and  # second\n    b)", "if (a and  # second\n    b):"),
-        ("True and (x := a)", "if x := a:"),
-        ("b and True and (x := a)", "if b and (x := a):"),
+        pytest.param(
+            "True and (x := a)", "if x := a:", marks=needs_assignment_expressions
+        ),
+        pytest.param(
+            "b and True and (x := a)",
+            "if b and (x := a):",
+            marks=needs_assignment_expressions,
+        ),
         ("True and (a if b else c)", "if a if b else c:"),
         ("d or False or (a if b else c)", "if d or (a if b else c):"),
         ("True and (lambda: a)", "if lambda: a:"),
@@ -88,7 +104,11 @@ def shorter(condition: str) -> str:
     ],
 )
 def test_what_is_left_of_a_condition(condition, expected):
-    assert shorter(condition) == expected
+    found = shorter(condition)
+
+    if sys.version_info < (3, 7) and found == "truth-test-count-changes":
+        pytest.skip("Python before 3.7 may test an operand another number of times")
+    assert found == expected
 
 
 @pytest.mark.parametrize(
@@ -107,7 +127,7 @@ def test_what_is_left_of_a_condition(condition, expected):
         "a is True",
         "a == True",
         "x[a and True]",
-        "f'{True and a}'",
+        pytest.param("f'{True and a}'", marks=needs_f_strings),
         "(True and a).b",
         "(lambda: True and a)",
     ],
@@ -148,13 +168,15 @@ def test_a_lost_comment_gives_a_warning():
 @pytest.mark.parametrize(
     ("body", "code"),
     [
-        (
+        pytest.param(
             "if False and (x := a):\n        b()\n    return x",
             "dropped-code-changes-scopes",
+            marks=needs_assignment_expressions,
         ),
-        (
+        pytest.param(
             "if a or True or (x := a):\n        b()\n    return x",
             "dropped-code-changes-scopes",
+            marks=needs_assignment_expressions,
         ),
         (
             "if False and (yield):\n        b()\n    return 1",

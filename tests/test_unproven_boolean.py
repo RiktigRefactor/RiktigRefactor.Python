@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import textwrap
 
 import pytest
@@ -180,7 +181,13 @@ def test_an_attribute_that_nothing_in_between_changes(between, other):
         ("x = lines[0]", "self.verbose = False"),
         ("x = lines.size", "self.verbose = False"),
         ("x = lines.verbose", "self.verbose = False"),
-        ("x = f'{lines}'", "self.verbose = False"),
+        pytest.param(
+            "x = f'{lines}'",
+            "self.verbose = False",
+            marks=pytest.mark.skipif(
+                sys.version_info < (3, 6), reason="new in Python 3.6"
+            ),
+        ),
         ("x = 1 in lines", "self.verbose = False"),
         ("x, y = lines", "self.verbose = False"),
         ("x = [*lines]", "self.verbose = False"),
