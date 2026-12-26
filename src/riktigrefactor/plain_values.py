@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Callable
+from collections.abc import Callable, Container
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.literals import is_immutable_literal
@@ -46,9 +46,14 @@ def is_plain_value(node: ast.expr, is_plain_name: Callable[[ast.Name], bool]) ->
 
 
 def holds_only_plain_values(
-    context: AnalyzedWorkspace, file: SourceFile, variable: Symbol
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    variable: Symbol,
+    targets_to_skip: Container[int] = (),
 ) -> bool:
-    """Whether every binding of the variable of a function is an assignment of a plain value."""
+    """Whether every binding of the variable of a function is an assignment of a plain value, apart from the targets whose
+    `id` is given.
+    """
     module = context.bindings.module_of_file(file.path)
     checked: set[Symbol] = set()
 
@@ -58,6 +63,7 @@ def holds_only_plain_values(
         checked.add(symbol)
         return all(
             binding.role is OccurrenceRole.ANNOTATION_ONLY
+            or id(binding.node) in targets_to_skip
             or assigns_a_plain_value(binding.node)
             for binding in context.bindings.binding_occurrences_of(symbol)
         )

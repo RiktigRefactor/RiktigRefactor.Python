@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §7.2 Assignment statements"
+  ],
+  "notes": "The rename changes the call whose target goes away, in the same statement."
+}

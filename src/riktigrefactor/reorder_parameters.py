@@ -371,8 +371,7 @@ def _check_function(context: AnalyzedWorkspace, function: _Function) -> None:
             file.path
         ).occurrences_of_node(parameter)
     ]
-    uses = context.bindings.occurrences_with_origin(symbol)
-    names = {use.symbol for use in uses if use.symbol.kind is SymbolKind.BINDING}
+    names = names_of_function(context, symbol)
     for _, description, where in find_dynamic_access(
         context, [*names, *parameters], follows_star_imports=True
     ):
@@ -385,18 +384,7 @@ def _check_function(context: AnalyzedWorkspace, function: _Function) -> None:
         (name for name in names if name.is_module_global),
         key=lambda name: (name.module, name.name),
     )
-    spellings = {name.name for name in global_names}
-    for found in (
-        *find_strings_naming_globals(context, global_names),
-        *find_code_in_strings_naming(context, spellings),
-        *doctests_naming(context, spellings),
-        *_strings_that_may_call(context, names),
-    ):
-        raise RefusalError(
-            _Codes.DYNAMIC_ACCESS_POSSIBLE,
-            f"{found.description} may name {node.name}, and text is not changed.",
-            found.location,
-        )
+    check_no_text_names(context, node.name, names)
     for name in global_names:
         _check_global(context, name, location)
     if global_names and workspace_imports_main(context):
@@ -413,6 +401,39 @@ def _check_function(context: AnalyzedWorkspace, function: _Function) -> None:
             "A type comment gives the types of the parameters in their order.",
             location,
         )
+
+
+def check_no_text_names(
+    context: AnalyzedWorkspace, function: str, names: set[Symbol]
+) -> None:
+    """Refuses when a string, a doctest, or data for `pickle` may name the function, by one of the names that it has in
+    the workspace.
+    """
+    global_names = sorted(
+        (name for name in names if name.is_module_global),
+        key=lambda name: (name.module, name.name),
+    )
+    spellings = {name.name for name in global_names}
+    for found in (
+        *find_strings_naming_globals(context, global_names),
+        *find_code_in_strings_naming(context, spellings),
+        *doctests_naming(context, spellings),
+        *_strings_that_may_call(context, names),
+    ):
+        raise RefusalError(
+            _Codes.DYNAMIC_ACCESS_POSSIBLE,
+            f"{found.description} may name {function}, and text is not changed.",
+            found.location,
+        )
+
+
+def names_of_function(context: AnalyzedWorkspace, function: Symbol) -> set[Symbol]:
+    """Where the workspace defines it, and where an import binds it."""
+    return {
+        use.symbol
+        for use in context.bindings.occurrences_with_origin(function)
+        if use.symbol.kind is SymbolKind.BINDING
+    }
 
 
 def _strings_that_may_call(

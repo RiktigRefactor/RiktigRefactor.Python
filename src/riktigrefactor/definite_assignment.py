@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 import bisect
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import FrozenSet, Union
 
 from riktigrefactor import newer_syntax
@@ -115,11 +115,17 @@ class AssignmentFlow:
         index: OccurrenceIndex,
         owner_path: tuple,
         constant_conditions_decide: bool = False,
+        lets_exceptions_through: Callable[[ast.AST], bool] | None = None,
     ) -> None:
         """`constant_conditions_decide` makes the code after `while True:` without a `break` unreachable; the caller has to
         look for a `break` in a `finally` clause, which can end the loop where this sees no way out.
+        `lets_exceptions_through` tells whether a `with` statement never suppresses an exception; else only one that opens
+        files counts.
         """
         self.constant_conditions_decide = constant_conditions_decide
+        self.lets_exceptions_through = lets_exceptions_through or (
+            lambda statement: never_suppresses(context, module, statement)
+        )
         self.context = context
         self.file = file
         self.module = module
@@ -227,7 +233,7 @@ class AssignmentFlow:
                     targets |= self.target_symbols(item.optional_vars)
             inner = self._union(state, targets)
             body_end = self.block(statement.body, inner)
-            if never_suppresses(self.context, self.module, statement):
+            if self.lets_exceptions_through(statement):
                 return body_end
             after = self._union(
                 state, self.targets_bound_before_anything_is_suppressed(statement)

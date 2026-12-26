@@ -8,6 +8,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
     EXPERIMENTAL_OPTION,
@@ -317,6 +318,24 @@ class _Names:
         qualifier = self._qualifier(occurrence)
         return f"{qualifier}.{name}" if qualifier else name
 
+    def returned_value(self) -> str:
+        """The name of the value that Remove Unused Returned Value removes, and its function; also from a call."""
+        from riktigrefactor.remove_unused_returned_value import returned_value_at
+
+        file = self.workspace.file(self.request.file)
+        context = AnalyzedWorkspace(self.workspace, analyze_workspace(self.workspace))
+        value = returned_value_at(context, file, self.offset)
+        definition = context.bindings.binding_occurrences_of(value.symbol)[0]
+        function = f"of `{self._qualified(value.symbol.name, definition)}`"
+        names = {
+            item.id
+            for node in ast.walk(value.function)
+            if isinstance(node, ast.Return) and isinstance(node.value, ast.Tuple)
+            for item in node.value.elts[value.index : value.index + 1]
+            if isinstance(item, ast.Name)
+        }
+        return f"`{names.pop()}` {function}" if len(names) == 1 else function
+
     def kept_name(self) -> str:
         """The name of the function that Replace Duplicate Function keeps."""
         request = with_further_locations_found(self.request, self.workspace)
@@ -382,6 +401,9 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     "replace-parameter-with-value": lambda n: (
         f"Replace Parameter `{n.symbol_spelling()}` of "
         f"`{n.qualifier_of_symbol()}` with Value"
+    ),
+    "remove-unused-returned-value": lambda n: (
+        f"Remove Unused Returned Value {n.returned_value()}"
     ),
     "reorder-parameters": lambda n: (
         f"Reorder Parameters of `{n.symbol_where_it_is_defined()}`"
