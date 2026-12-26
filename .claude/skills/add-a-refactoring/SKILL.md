@@ -16,6 +16,7 @@ Read the specification's `README.md`, `correctness-and-refusal-principles.md`, a
   The command line, batch mode, and `tests/test_cases.py` read this list, so they need no other change.
 - [ ] `tool_descriptions.py`: what the MCP server says about it, and its options.
 - [ ] `protocol.py`: the request class and any option parsing.
+- [ ] `selection_pattern.py`: a new request class that takes a range goes in `check_selection_pattern`, or it fails at run time.
 - [ ] `__init__.py`: export the request like the others.
 - [ ] `explanations.py`: every new refusal or warning code, with its meaning and next steps, and the same row in `refusal-codes.md`; every new warning code also in `warning_kinds.py`.
 
@@ -26,6 +27,7 @@ A request whose location is not `position`, or `start` and `end`, plus `addition
 Tests fail until the first three are done.
 
 - [ ] `tests/cases/<name>/`: success cases and a case per refusal.
+- [ ] Give a case that needs newer syntax or library names a `minimumPythonVersion`.
 - [ ] `tests/naive.py`: the naive implementation that edge cases must defeat, and its entry in `NAIVE_IMPLEMENTATIONS` in `tests/test_cases.py`.
 - [ ] RiktigRefactor.FuzzTesting (a sibling clone, `../RiktigRefactor.FuzzTesting`): places to try the refactoring in `RiktigRefactor.FuzzTesting/Curation/find_refactoring_sites.py` (fresh-name options are filled in `CandidateGenerator.WithFreshNames`), and code in the tiny project of `RiktigPyIntegrationTests.cs` that riktig-py accepts it on.
   Its `CurationHasPlacesToTryEveryRefactoringOfRiktigPy` test fails until then.
@@ -33,6 +35,7 @@ Tests fail until the first three are done.
   Run that repo's `./build-and-test` (about 2 minutes) and commit there too.
 - [ ] A batch test that combines it with a refactoring that could interact with it.
 - [ ] Extend a kata in `tests/katas/` if it fits.
+- [ ] Run the "Older Python Versions" workflow on the branch before the first attack and again before merging, since pushes don't run it: `gh workflow run older-python-versions.yml --ref <branch>`.
 
 Run `./build-and-test`: it is the only way to run every test, and takes about 2.5 minutes.
 For a quick check while working, run the test files you touched with `python -m pytest -q <files>` in `.venv`.
@@ -49,4 +52,7 @@ For a quick check while working, run the test files you touched with `python -m 
 - Tried: adding this checklist and a test that batch accepts every command-line refactoring.
 - Result: refactorings were still added in several hand-written lists (command line, batch, test cases), and six went unfuzzed.
 - Tried: one descriptor per refactoring module, listed once in `refactorings.py`, which the command line, batch mode, the tests, and a FuzzTesting test read.
+- Result: not yet known.
+- Problem: the list left out `selection_pattern.py`, and said nothing about older Python versions, which pushes don't test.
+- Tried: adding these steps from what the author of a new refactoring learned.
 - Result: not yet known.

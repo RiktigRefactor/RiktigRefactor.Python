@@ -5,8 +5,9 @@ It is a narrow version of the specification's [Move Static Member](https://githu
 
 ## Before
 
+**`shop.py`:**
+
 ```python
-# shop.py
 import pricing
 
 
@@ -19,8 +20,9 @@ print(total([1, 2]))
 
 ## After
 
+**`shop.py`:**
+
 ```python
-# shop.py
 import pricing
 
 

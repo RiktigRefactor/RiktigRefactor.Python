@@ -2,30 +2,42 @@
 
 Extract Non-capturing Lambda / IIFE wraps a selected expression, or whole statements of one block, in an immediately-invoked lambda or nested function that captures nothing from enclosing function scopes: it takes every local it reads as a parameter, and returns every local it writes that the rest of the function reads.
 
+## An expression
+
 An expression becomes a `lambda`:
 
+### Before
+
 ```python
-# Before
 def total_cost(price, qty, shipping):
     subtotal = price * qty
     return subtotal + shipping
+```
 
-# After
+### After
+
+```python
 def total_cost(price, qty, shipping):
     subtotal = price * qty
     return (lambda subtotal, shipping: subtotal + shipping)(subtotal, shipping)
 ```
 
+## Statements
+
 Statements become a nested `def` named `_extractedN` (the first N that the file does not use), defined immediately before its call:
 
+### Before
+
 ```python
-# Before
 def step(a, b):
     a += 1
     b = a * 2
     return a, b
+```
 
-# After
+### After
+
+```python
 def step(a, b):
     def _extracted1(a):
         a += 1
@@ -35,18 +47,24 @@ def step(a, b):
     return a, b
 ```
 
+## Statements with a `return`
+
 Statements that hold a `return` are accepted anywhere when every path through them returns or raises, and also where only the end of the function's body follows; the call is returned:
 
+### Before
+
 ```python
-# Before
 def shipping(weight, zones):
     base = weight * 2
     for zone in zones:
         if zone > base:
             return zone
     return base
+```
 
-# After
+### After
+
+```python
 def shipping(weight, zones):
     base = weight * 2
     def _extracted1(zones, base):
@@ -63,15 +81,19 @@ def shipping(weight, zones):
 Then the expression has one place to change, and each call still evaluates it there and then.
 So it works where [Extract Variable](extract-variable.md#when-the-value-changes-in-the-middle) refuses, because a variable is evaluated once:
 
+### Before
+
 ```python
-# Before
 def report(a, b, log):
     log(a + b)
     a = a * 2
     log(a + b)
     return a + b
+```
 
-# After, with --all --new-name add
+### After, with `--all --new-name add`
+
+```python
 def report(a, b, log):
     add = lambda a, b: a + b
     log(add(a, b))
