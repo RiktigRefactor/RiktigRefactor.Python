@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "UNIT",
+    "allOccurrences": true
+  },
+  "refuse": "literal-position-not-supported",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §2.6 Literals"
+  ],
+  "notes": "The function would lose its docstring."
+}

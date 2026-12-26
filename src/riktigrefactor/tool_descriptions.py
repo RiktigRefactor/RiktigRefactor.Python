@@ -106,6 +106,10 @@ OPTIONS = {
         "Also reorder arguments that may depend on each other. This can change behavior: ask the user first."
     ),
     "additionalOccurrences": LOCATIONS,
+    "allOccurrences": _boolean(
+        "Replace every occurrence (in the function around the selection; in the file for extract-constant), or refuse "
+        "and name each that cannot be replaced. Prefer it when the expression is to have one place to change."
+    ),
     "allowFewerEvaluations": _boolean(
         "Also replace occurrences of an expression that is then evaluated fewer times. This can change behavior: ask "
         "the user first."
@@ -350,7 +354,9 @@ TOOL_DESCRIPTIONS = {
     "extract-iife": ToolDescription(
         "Extract Non-capturing Lambda / IIFE: wraps an expression or whole statements in a function that captures "
         "nothing and is called at once.",
-        "To see what a block reads and writes before deciding where it belongs.",
+        "To see what a block reads and writes before deciding where it belongs; or, with `allOccurrences` and "
+        "`newName`, to give an expression that is written several times one place to change: a local function that each "
+        "occurrence calls, also where a value changes in between.",
         "A range: a whole expression, or whole statements.",
         "Control flow stays inside the selection, and what it reads and writes can be passed and returned.",
         (
@@ -359,6 +365,7 @@ TOOL_DESCRIPTIONS = {
             "writes-lost-on-exception",
             "dynamic-scope-access",
         ),
+        ("newName", "allOccurrences"),
     ),
     "extract-method": ToolDescription(
         "Moves an expression or whole statements of a function into a new module-level function and calls it.",
@@ -385,13 +392,14 @@ TOOL_DESCRIPTIONS = {
         "Moves a literal to a new module-level constant and uses its name.",
         "A literal has a meaning that its value does not tell.",
         "A range: the literal.",
-        "A literal where a name behaves the same; give `additionalOccurrences` only for the same fact.",
+        "A literal where a name behaves the same; give `allOccurrences` if it is the same fact everywhere in the file, or "
+        "`additionalOccurrences` for some.",
         (
             "literal-position-not-supported",
             "constant-name-taken",
             "mutable-literal-may-escape",
         ),
-        ("newName", "additionalOccurrences"),
+        ("newName", "additionalOccurrences", "allOccurrences"),
         ("newName",),
     ),
     "extract-variable": ToolDescription(
@@ -400,7 +408,12 @@ TOOL_DESCRIPTIONS = {
         "A range: a whole expression.",
         "Evaluating the expression first cannot be observed.",
         ("evaluation-order-changes", "evaluated-conditionally", "name-already-used"),
-        ("newName", "additionalOccurrences", "allowFewerEvaluations"),
+        (
+            "newName",
+            "additionalOccurrences",
+            "allOccurrences",
+            "allowFewerEvaluations",
+        ),
         ("newName",),
     ),
     "make-method-static": ToolDescription(

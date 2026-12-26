@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "OPEN",
+    "allOccurrences": true
+  },
+  "spec": [
+    "Python §2.6 Literals"
+  ],
+  "notes": "In another scope, as another spelling of the same value, in parentheses, and as a default."
+}

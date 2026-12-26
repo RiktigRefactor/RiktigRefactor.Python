@@ -569,9 +569,21 @@ def _main(arguments: argparse.Namespace) -> int:
     else:
         if arguments.commit_message:
             print(result.commit.text, end="")
+        if result.replaced_occurrences is not None:
+            print(
+                _describe_occurrences(result.replaced_occurrences, arguments.command),
+                file=sys.stderr,
+            )
         for warning in result.warnings:
             print(f"warning [{warning.code}]: {warning.message}", file=sys.stderr)
     return exit_code
+
+
+def _describe_occurrences(count: int, refactoring: str) -> str:
+    scope = "file" if refactoring == "extract-constant" else "function"
+    if count == 1:
+        return f"the selection is the only occurrence in the {scope}"
+    return f"all {count} occurrences in the {scope}"
 
 
 def _report_error_with_a_code(

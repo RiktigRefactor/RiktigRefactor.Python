@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "total",
+    "allOccurrences": true
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.1 Expression statements"
+  ],
+  "notes": "An expression that is a whole statement is an expression here too."
+}

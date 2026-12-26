@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "UNIT",
+    "allOccurrences": true
+  },
+  "refuse": "literal-position-not-supported",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §2.6.6 f-strings"
+  ],
+  "notes": "The f-string shows its source text."
+}

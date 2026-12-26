@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "unit",
+    "allOccurrences": true
+  },
+  "spec": [
+    "Python §7.2 Assignment statements"
+  ],
+  "notes": "Python evaluates the value before the target, so the first in the text is not the one to assign before."
+}

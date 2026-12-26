@@ -1,7 +1,7 @@
 # Extract Constant
 
 Moves a selected literal to a new module-level constant, with a name the caller gives, and writes the name in its place.
-The caller can give more occurrences of the same literal in the same file to replace with the constant; the tool does not look for them itself.
+The caller can ask for all occurrences of the literal in the file (`--all`), or give some (`--also`).
 See the specification's [Extract Constant](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/extract-constant.md).
 
 ## Before
@@ -30,6 +30,18 @@ def running_score(points):
   A literal has no names and no effects, so evaluating it earlier, and once, cannot change anything.
 - A literal next to a keyword or name, as in `return"x"`, gets a space around the name.
 
+## All occurrences
+
+`--all` (protocol option `allOccurrences`) replaces every occurrence of the literal in the file, or refuses.
+Use it when the literal is the same fact everywhere in the file, so that it can be changed in one place afterwards; where equal literals mean different things, give the right ones with `--also`.
+
+- An occurrence is a literal of the same type and value, however it is spelled: `16`, `0x10`, and `1_6` are the same, and `16.0` is another.
+  Text in a string, comment, or the text part of an f-string is none.
+  The `1` in `(1, 2)` and in `-1` is one.
+- An occurrence that `--also` would refuse refuses the whole, and so does `case None:`.
+- The refusal has a reason with a location for each, and suggests the `--also` options for the others when they succeed.
+- The result has `replacedOccurrences`, and the command prints it; one is a success too.
+
 ## What is refused
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
@@ -49,6 +61,6 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 riktig-py extract-constant --experimental --workspace . --file src/tennis.py --range 12:20-12:67 --selection-pattern '\{0: "Love".*\}' --new-name POINT_NAMES --also 30:12-30:59
 ```
 
-In a protocol request, the refactoring is `extract-constant`, the location is a range, and the options are `newName` (required) and `additionalOccurrences`.
+In a protocol request, the refactoring is `extract-constant`, the location is a range, and the options are `newName` (required), `additionalOccurrences`, and `allOccurrences`.
 `--also` gives an additional occurrence in the same file, and may be repeated; `additionalOccurrences` is a list of locations, each with its own optional `selectionPattern`.
 `--selection-pattern` checks only the selected literal; each additional occurrence is checked for being the same literal.

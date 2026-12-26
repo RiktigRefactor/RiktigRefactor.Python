@@ -568,12 +568,15 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Give only occurrences written exactly as the selection.",),
     ),
     "occurrence-not-supported": Explanation(
-        "Extract Variable: an additional occurrence is in another file, not in the selection's statement or a later statement of its block, or somewhere the new variable would not behave the same (a nested scope, f-string, match pattern, annotation, or constant expression).",
-        ("Leave out the occurrence that the message names.",),
+        "Extract Variable: an additional occurrence is in another file, not in the selection's statement or a later statement of its block, or somewhere the new variable would not behave the same (a nested scope, f-string, match pattern, annotation, type alias, or constant expression). With `allOccurrences`, one of the occurrences in the function is; the first one takes the place of the selection. Extract Non-capturing Lambda / IIFE with `allOccurrences`: an occurrence is where the new function's variable would not behave the same.",
+        (
+            "Leave out the occurrence that the message names; instead of `allOccurrences`, give the others in `additionalOccurrences`.",
+        ),
     ),
     "expression-not-stable": Explanation(
-        "Extract Variable with additional occurrences: the selection is not a literal or a name that nothing can rebind, and `allowFewerEvaluations` is not given or the expression reads a local that is assigned from the statement on, or that a generator expression assigns with `:=`.",
+        "Extract Variable with additional occurrences, or all of them: the selection is not a literal, a name that nothing can rebind, or a lambda that is called at once everywhere, and `allowFewerEvaluations` is not given; or, also with that option, the function assigns or deletes a variable that the expression reads, where that can run between the first occurrence and the last; with `allOccurrences`, also when it visibly changes an object that the expression reads there, as `prices[0] = 0` or `prices.append(1)` does for `sum(prices)`.",
         (
+            "Give each occurrence a call of one function, which is evaluated with the values of that moment: `extract-iife --all --new-name NAME`.",
             "Replace one occurrence only.",
             "After asking the user, `allowFewerEvaluations` changes how often it is evaluated.",
         ),
@@ -599,11 +602,11 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Give another name.",),
     ),
     "name-already-used": Explanation(
-        "Extract Variable and Split Variable: the function, or a function or class inside it, already uses the new name. Extract Object from Arguments: the type or parameter name is taken or unusable, or `dataclass` means something else.",
+        "Extract Variable, Split Variable, and Extract Non-capturing Lambda / IIFE with `allOccurrences`: the function, or a function or class inside it, already uses the new name. Extract Object from Arguments: the type or parameter name is taken or unusable, or `dataclass` means something else.",
         ("Give another name that the function does not use.",),
     ),
     "statement-not-supported": Explanation(
-        "Extract Variable: the expression is not in the value of an expression statement, assignment, augmented assignment, `return`, or `raise`, the condition of an `if`, or the iterable of a `for`, of a function; or the statement does not start its line, or is a docstring. Introduce Empty Conditional: the cursor is on no statement, on an `elif` clause, on a statement that does not start its line, or on one outside a function.",
+        "Extract Variable: the expression is not in the value of an expression statement, assignment, augmented assignment, `return`, or `raise`, the condition of an `if`, or the iterable of a `for`, of a function; or the statement does not start its line, or is a docstring. Introduce Empty Conditional: the cursor is on no statement, on an `elif` clause, on a statement that does not start its line, or on one outside a function. Extract Non-capturing Lambda / IIFE with `allOccurrences`: the selection is at module level or directly in a class body, or no statement around the occurrences starts its line.",
         (
             "Select an expression in an assignment, expression statement, `return`, `raise`, `if`, or `for` header.",
         ),
@@ -713,7 +716,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "invalid-identifier": Explanation(
-        "Rename, Extract Variable, and Split Variable: the new name is not an identifier, is a keyword, is not NFKC-normalized, or a soft keyword that changes how the program parses; for Extract Variable and Split Variable, also a name that starts with two underscores.",
+        "Rename, Extract Variable, Split Variable, and Extract Non-capturing Lambda / IIFE with `allOccurrences`: the new name is not an identifier, is a keyword, is not NFKC-normalized, or a soft keyword that changes how the program parses; for all but Rename, also a name that starts with two underscores.",
         ("Give a plain identifier that is not a keyword.",),
     ),
     "name-in-a-stub": Explanation(

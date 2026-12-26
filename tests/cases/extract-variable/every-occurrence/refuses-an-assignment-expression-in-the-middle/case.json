@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "unit",
+    "allOccurrences": true
+  },
+  "refuse": "expression-not-stable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.12 Assignment expressions"
+  ],
+  "notes": "The assignment is in the same statement as the occurrences."
+}

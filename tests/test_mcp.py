@@ -586,6 +586,8 @@ def _a_value_of(name):
         return []
     if "enum" in schema:
         return schema["enum"][0]
+    if name == "allOccurrences":
+        return True  # Extract IIFE takes `newName` only with it
     return {"string": "name", "boolean": False, "array": [], "object": {}}[
         schema["type"]
     ]

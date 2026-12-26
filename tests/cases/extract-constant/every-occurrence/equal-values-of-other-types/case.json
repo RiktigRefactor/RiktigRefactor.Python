@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "LIMIT",
+    "allOccurrences": true
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §2.6 Literals"
+  ],
+  "notes": "Only the same type and value is an occurrence, however it is spelled; the text of a string is none."
+}

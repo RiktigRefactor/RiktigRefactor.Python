@@ -35,7 +35,7 @@ One refactoring is often only a step: the [recipes](https://github.com/RiktigRef
 | Command | Location | What it does |
 | --- | --- | --- |
 | `rename --new-name NAME` | cursor | Renames a local, parameter, function, class, module-level name, method (with its overrides), or `self.name` attribute, with its references. |
-| `extract-iife` | range | Wraps an expression or whole statements in an immediately-invoked function that captures nothing. |
+| `extract-iife [--all --new-name NAME]` | range | Wraps an expression or whole statements in an immediately-invoked function that captures nothing; `--all` makes one local function `NAME` for an expression, and calls it at every occurrence in the function. |
 | `move-static-member --target CLASS [--create-target] [--allow-import-changes] [--allow-open-class]` | cursor on the member name, or on a `Source.name` use | Moves a `@staticmethod` or constant class attribute to another closed class (`CLASS` or `module.CLASS`), rewrites `Source.name` to `Target.name`, and adds `from module import CLASS` to each user file; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |
 | `extract-method --new-name NAME` | range | Moves an expression or whole statements of a function into a new module-level function `NAME` that captures nothing, and calls it in their place. |
 
@@ -57,8 +57,8 @@ Review the diff and run the tests after using one.
 | `simplify-constant-condition` | cursor on `if` or `elif` | Replaces an `if` or `elif` whose condition is made of literals, such as `1 == 1`, with the branch that runs. |
 | `convert-to-instance-method --receiver NAME` | cursor on the function | Makes a module-level function a method of the class whose `self` every call passes as `NAME`. |
 | `make-method-static [--receiver-name NAME]` | cursor on the method, or on a `self.method` call | Makes a method of a closed class a `@staticmethod` taking its receiver as `NAME` (default: the class name in snake_case), and rewrites each `self.m(args)` to `Class.m(self, args)`. |
-| `extract-constant --new-name NAME [--also RANGE]... [--also-selection-pattern REGEX]...` | range | Moves a literal to a new module-level constant; `--also` replaces more copies of it in the same file. |
-| `extract-variable --new-name NAME` | range on the expression | Assigns an expression to a new local just before its statement and uses the local in its place; `--also RANGE` replaces later occurrences of the same literal or name (any expression with `--allow-fewer-evaluations`, which can change behavior). |
+| `extract-constant --new-name NAME [--all \| --also RANGE...]` | range | Moves a literal to a new module-level constant; `--all` replaces every copy of it in the file. |
+| `extract-variable --new-name NAME [--all \| --also RANGE...]` | range on the expression | Assigns an expression to a new local just before its statement and uses the local in its place; `--all` replaces every occurrence in the function: of a literal or a name, or of any expression with `--allow-fewer-evaluations`, which can change behavior. |
 | `remove-unused-import` | cursor on the imported name | Deletes an import of a name that nothing uses, when not running it cannot be observed. |
 | `introduce-guard-clause` | cursor on `if` | Un-nests an `if` by leaving early with `return`, `continue`, or the jump a branch already ends with or that follows it. |
 | `split-and-condition` | cursor on `if` or `elif` | Turns `if a and b:` without `else` into `if a:` with `if b:` inside it. |
@@ -73,6 +73,18 @@ Review the diff and run the tests after using one.
 | `move-to-module --target MODULE` | cursor on the function | Moves a module-level function to another module, copying the imports it uses; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |
 | `extract-object-from-arguments --parameters NAME,NAME... --type-name NAME [--parameter-name NAME]` | cursor on the function | Groups parameters into a new frozen dataclass and updates the calls. |
 | `inline-function [--inline-all] [--new-local-name OLD=NEW]` | cursor on the call's name | Replaces a call of a module-level function with its body; `--inline-all` inlines every call and deletes the `def`. |
+
+### All occurrences
+
+When the user wants to change an expression or literal everywhere, first extract it with `--all`, then change the one place that is left.
+Prefer `--all` to finding the occurrences yourself and giving each with `--also RANGE` or `--also-selection-pattern REGEX`: it misses none, and it refuses when it cannot replace one, or when the value changes between two.
+Such a refusal names every obstacle, and its suggestion has options or a command that were tried and succeed; run those instead of editing the rest by hand.
+For a value that changes, `extract-iife --all --new-name NAME` makes the expression one function that every occurrence calls.
+Give `--also` only when some equal literals or expressions mean something else, and should stay.
+
+```shell
+riktig-py extract-constant --experimental --workspace . --file src/order.py --selection-pattern 'price \* (0\.2)' --new-name TAX_RATE --all
+```
 
 ## Locations
 

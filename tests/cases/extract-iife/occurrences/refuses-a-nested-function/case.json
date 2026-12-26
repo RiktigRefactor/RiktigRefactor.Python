@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "total",
+    "allOccurrences": true
+  },
+  "refuse": "occurrence-not-supported",
+  "spec": [
+    "Python §6.14 Lambdas"
+  ],
+  "notes": "The nested function would capture the new variable."
+}
