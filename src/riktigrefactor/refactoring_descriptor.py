@@ -128,7 +128,7 @@ class RefactoringDescriptor:
 
 
 def add_options_for_additional_occurrences(
-    command: argparse.ArgumentParser, what: str
+    command: argparse.ArgumentParser, what: str, scope: str
 ) -> None:
     command.add_argument("--also", action="append", metavar="RANGE", help=what)
     command.add_argument(
@@ -136,6 +136,11 @@ def add_options_for_additional_occurrences(
         action="append",
         metavar="REGEX",
         help="like --also, but given by a regular expression whose one group is the occurrence; may be repeated",
+    )
+    command.add_argument(
+        "--all",
+        action="store_true",
+        help=f"replace every occurrence in {scope}, or refuse and name each one that cannot be replaced",
     )
 
 

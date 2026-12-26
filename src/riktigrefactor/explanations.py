@@ -568,12 +568,15 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Give only occurrences written exactly as the selection.",),
     ),
     "occurrence-not-supported": Explanation(
-        "Extract Variable: an additional occurrence is in another file, not in the selection's statement or a later statement of its block, or somewhere the new variable would not behave the same (a nested scope, f-string, match pattern, annotation, or constant expression).",
-        ("Leave out the occurrence that the message names.",),
+        "Extract Variable: an additional occurrence is in another file, not in the selection's statement or a later statement of its block, or somewhere the new variable would not behave the same (a nested scope, f-string, match pattern, annotation, type alias, or constant expression). With `allOccurrences`, one of the occurrences in the function is; the first one takes the place of the selection.",
+        (
+            "Leave out the occurrence that the message names; instead of `allOccurrences`, give the others in `additionalOccurrences`.",
+        ),
     ),
     "expression-not-stable": Explanation(
-        "Extract Variable with additional occurrences: the selection is not a literal or a name that nothing can rebind, and `allowFewerEvaluations` is not given or the expression reads a local that is assigned from the statement on, or that a generator expression assigns with `:=`.",
+        "Extract Variable with additional occurrences, or all of them: the selection is not a literal, a name that nothing can rebind, or a lambda that is called at once everywhere, and `allowFewerEvaluations` is not given; or, also with that option, the function assigns or deletes a variable that the expression reads, where that can run between the first occurrence and the last; with `allOccurrences`, also when it visibly changes an object that the expression reads there, as `prices[0] = 0` or `prices.append(1)` does for `sum(prices)`.",
         (
+            "Give each occurrence a call of one function, which is evaluated with the values of that moment, with the commands that the suggestion has.",
             "Replace one occurrence only.",
             "After asking the user, `allowFewerEvaluations` changes how often it is evaluated.",
         ),

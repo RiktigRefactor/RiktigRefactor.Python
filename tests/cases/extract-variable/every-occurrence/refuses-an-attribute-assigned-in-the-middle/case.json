@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "unit",
+    "allowFewerEvaluations": true,
+    "allOccurrences": true
+  },
+  "refuse": "expression-not-stable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ],
+  "notes": "`allowFewerEvaluations` accepts what the tool cannot prove, not a change that it sees."
+}

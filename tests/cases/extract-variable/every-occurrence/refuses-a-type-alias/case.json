@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "unit",
+    "allOccurrences": true
+  },
+  "refuse": "occurrence-not-supported",
+  "naiveShouldFail": true,
+  "minimumPythonVersion": "3.12",
+  "spec": [
+    "Python §7.14 The type statement"
+  ],
+  "notes": "A type alias is evaluated when something asks for its value, maybe in the next iteration."
+}

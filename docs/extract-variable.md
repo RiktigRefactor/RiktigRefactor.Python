@@ -2,7 +2,7 @@
 
 Assigns a selected expression to a new local variable, in a statement inserted just before the expression's statement, and puts the variable in place of the expression.
 The caller gives the name (`newName`).
-The caller can also give more occurrences to replace; the tool does not look for them itself.
+The caller can also ask for all occurrences in the function (`--all`), or give some (`--also`).
 The specification's page is `refactorings/extract-variable.md`.
 
 ## Before
@@ -40,7 +40,7 @@ Stable means that evaluating it has no effect, cannot raise, and gives the same 
 
 - a literal, a negative number, or a tuple or list of stable items;
 - a lambda without default arguments: creating it runs no code, and it reads the variables it captures only when it is called;
-- a parameter, or a local assigned by an earlier `name = value` statement of a block that contains the statement, that is never deleted, bound by `except ... as`, or assigned by a nested function, nor by a `:=` in a generator expression that may exist by then, as in `later = (n := x for x in items)`, where `next(later)` assigns `n`;
+- a parameter, or a local assigned by an earlier `name = value` statement of a block that contains the statement, or by the header of a `for` or `with` whose body contains it, that is never deleted, bound by `except ... as`, or assigned by a nested function, nor by a `:=` in a generator expression that may exist by then, as in `later = (n := x for x in items)`, where `next(later)` assigns `n`;
 - a module global of the same file bound once, by a top-level `def`, `class`, import, or `name = value` before the function's top-level statement, that no `global` statement names and that nothing rebinds from outside (an attribute write, `setattr`, `globals()`, and the like);
 - a builtin that the module does not bind and that nothing in the workspace may replace: not by an attribute assignment, `setattr`, or `delattr`, nor through `builtins.__dict__`, a string that names it, such as the one `mock.patch` takes, or a name that code computes.
 
@@ -60,16 +60,73 @@ A function that makes the call can, because the call itself stays where it was:
 
 The function or lambda must itself be where it is always evaluated, so not after `and`.
 
+## All occurrences
+
+`--all` (protocol option `allOccurrences`) replaces every occurrence of the expression in the function, or refuses.
+Use it to change the expression in one place afterwards: no occurrence stays behind unnoticed.
+The selection can be any of them.
+
+```python
+# Before
+def report(size, log):
+    log(size)
+    if size > 1:
+        log("large", size)
+
+# After, with --all
+def report(size, log):
+    length = size
+    log(length)
+    if length > 1:
+        log("large", length)
+```
+
+- An occurrence is the same expression in the syntax tree, whatever its formatting, comments and parentheses, with names that can mean the same.
+  `rate` is another variable in `[rate for rate in rates]`, and `"rate"` is text, so neither is one.
+  `a + b` is one in `a + b + c`, but not in `c + a + b`, which adds `c + a` first.
+- The variable is assigned before the statement of the first occurrence, and every other occurrence follows the rules of [additional occurrences](#additional-occurrences).
+- An occurrence that the variable cannot replace refuses the whole: in another branch, a nested function, lambda, comprehension, or class, an f-string, a match pattern (also `case None:`), an annotation, a type alias, or the target of an augmented assignment such as `size += 1`, which reads it.
+- What the function assigns or deletes in the middle refuses it too, also with `--allow-fewer-evaluations`: a variable that the expression reads, or an object that it reads.
+  For `sum(prices)` that is `prices[0] = 0`, `del prices[1:]`, `prices += more`, and a method call such as `prices.append(1)`, unless a method of that name only reads the builtin types, as `count` does.
+  The same through a likely alias: after `best = prices`, or for `price` in `for price in prices`.
+  `order.total * 2` reads one attribute, so `order.name = ""` is no change, but `order.update()` is.
+  A call that gets the object, such as `fill(prices)`, is not seen as a change; `--allow-fewer-evaluations` accepts it.
+  In the middle is from the statement of the first occurrence to the end of the statement of the last, or of a loop around it, and in a nested function that exists by then.
+- The refusal has a reason with a location for each of these, and suggests only what was tried and succeeds: the `--also` options for the occurrences that are safe, and the commands of the next section.
+- The result has `replacedOccurrences`, and the command prints it; one is a success too.
+
+### When the value changes in the middle
+
+```python
+def report(a, b, log):
+    log(a + b)
+    a = a * 2
+    log(a + b)
+    return a + b
+```
+
+One variable cannot be both sums, but one function can, because each call evaluates the expression with the values of that moment.
+The refusal has the commands: [Extract Non-capturing Lambda / IIFE](extract-iife.md) on each occurrence, and Extract Variable with `--all` on the lambda, which gives:
+
+```python
+def report(a, b, log):
+    add = lambda a, b: a + b
+    log((add)(a, b))
+    a = a * 2
+    log((add)(a, b))
+    return (add)(a, b)
+```
+
 ## Additional occurrences
 
 `--also RANGE` (protocol option `additionalOccurrences`, as in [Extract Constant](extract-constant.md)) replaces further occurrences with the same variable.
 
 - Each is written the same as the selection, and is in the selection's statement or a later statement of the same block, including nested blocks.
-- The selection is a literal (a number, string, bytes, `True`, `False`, `None`, `...`, a signed number, or a tuple of these), or a stable name that is not assigned from the statement on.
-  Other expressions, such as `price * qty`, `[]`, or a lambda, are refused: they may run code, or give another object each time.
+- The selection is a literal (a number, string, bytes, `True`, `False`, `None`, `...`, a signed number, or a tuple of these), or a stable name that is not assigned [in the middle](#all-occurrences), or a lambda without default arguments that each occurrence calls at once: creating it has no effect, nothing gets hold of it, and it reads the variables that it captures when it is called.
+  Other expressions, such as `price * qty`, `[]`, or a lambda that is passed on, are refused: they may run code, or give another object each time.
   An operator is treated like any other function call.
 - `--allow-fewer-evaluations` (protocol option `allowFewerEvaluations`) accepts them, with a `fewer-evaluations` warning, and gives up behavior preservation: the one value is used at every occurrence, whatever evaluating it there would have given.
-  A local that the expression reads and that the function assigns from the statement on, or that a generator expression may assign, is still refused.
+  A variable that the expression reads and that the function assigns or deletes in the middle, or that a generator expression may assign, is still refused; a change of an object only with `--all`.
 
 ## Text
 
@@ -79,7 +136,7 @@ An expression that spans lines is copied with its comments and parenthesized, so
 
 ## Checks
 
-After the edit, the tool checks that the file compiles, that every other name binds to the same symbol as before, that every name in the copied expression binds as it did in the selection, and that the new name is one new local of the function, written once and read once.
+After the edit, the tool checks that the file compiles, that every other name binds to the same symbol as before, that every name in the copied expression binds as it did in the selection, and that the new name is one new local of the function, written once and read once for each occurrence.
 
 ## What is refused
 

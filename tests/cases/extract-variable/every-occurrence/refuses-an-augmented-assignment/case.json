@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "unit",
+    "allOccurrences": true
+  },
+  "refuse": "occurrence-not-supported",
+  "spec": [
+    "Python §7.2.1 Augmented assignment statements"
+  ],
+  "notes": "It comes after the last value, but reads the variable, so it would stay behind."
+}

@@ -299,6 +299,7 @@ class _Replayed:
     warnings: tuple[RefactoringWarning, ...] = ()
     allow_options_relied_on: tuple[str, ...] = ()
     """The `allow...` options that the action needs on the result of the actions before it."""
+    replaced_occurrences: int | None = None
 
 
 @dataclass
@@ -802,6 +803,7 @@ class _Batch:
                 "The batch's edits do not reproduce the replayed action.",
             )
         self.replayed[index].warnings = result.warnings
+        self.replayed[index].replaced_occurrences = result.replaced_occurrences
         self.replayed[index].allow_options_relied_on = allow_options_relied_on(
             action.refactoring, request, current, result
         )
@@ -874,6 +876,11 @@ class _Batch:
             return self.rename_plans[index].warnings
         return self.replayed[index].warnings
 
+    def replaced_occurrences_of(self, index: int) -> int | None:
+        if index in self.rename_plans:
+            return None
+        return self.replayed[index].replaced_occurrences
+
     def result(self, best_effort: bool) -> BatchResult:
         root = self.snapshot.root_text
         results = []
@@ -889,7 +896,12 @@ class _Batch:
                     )
                 )
             else:
-                success = Success(root, self.edits_of(index), self.warnings_of(index))
+                success = Success(
+                    root,
+                    self.edits_of(index),
+                    self.warnings_of(index),
+                    replaced_occurrences=self.replaced_occurrences_of(index),
+                )
                 results.append(ActionResult(action.line, action.refactoring, success))
         succeeded = [action for action in results if isinstance(action.result, Success)]
         if not self.refusals:

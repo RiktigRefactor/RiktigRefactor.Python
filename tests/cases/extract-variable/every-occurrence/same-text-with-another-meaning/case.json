@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "unit",
+    "allOccurrences": true
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "Names of a comprehension and of a nested function, strings, and comments are not occurrences."
+}

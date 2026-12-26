@@ -10,8 +10,16 @@ import ast
 import builtins
 import keyword
 import unicodedata
+from dataclasses import replace
 
 from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor.all_occurrences import (
+    advice_to_give_some,
+    in_order_of_the_file,
+    occurrences_in_scope,
+    reasons_against,
+    reasons_against_what_is_no_value,
+)
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.literals import is_immutable_literal
 from riktigrefactor.members_with_a_role import role_of_global
@@ -24,15 +32,18 @@ from riktigrefactor.names_set_from_outside import (
 from riktigrefactor.parentheses import has_line_break
 from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
+    ALL_OCCURRENCES_OPTION,
     ExtractConstantRequest,
     Location,
     RefusalCodes,
     RefusalError,
+    RefusalForSeveralReasons,
     Result,
     Success,
     TextEdit,
     experimental_refactoring,
     locations_from_json,
+    true_or_false_option,
 )
 from riktigrefactor.refactoring_descriptor import (
     OverRange,
@@ -53,6 +64,7 @@ from riktigrefactor.semantics import (
     analyze_workspace,
 )
 from riktigrefactor.source_statements import (
+    expressions_by_span,
     is_fully_parenthesized,
     is_trivia,
     newline_of,
@@ -60,6 +72,7 @@ from riktigrefactor.source_statements import (
     statement_start,
 )
 from riktigrefactor.spelled_names import is_spelled_nowhere
+from riktigrefactor.syntax_trees import is_same_code
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -89,6 +102,59 @@ _TYPE_PARAMETER_NODES = tuple(
 
 @experimental_refactoring
 def extract_constant(request: ExtractConstantRequest, workspace: Workspace) -> Result:
+    if request.all_occurrences:
+        return _extract_with_every_occurrence(request, workspace)
+    return _extract(request, workspace)
+
+
+def _extract_with_every_occurrence(
+    request: ExtractConstantRequest, workspace: Workspace
+) -> Success:
+    """As if every other occurrence were given, or a refusal with a reason for each that cannot be replaced."""
+    location = Location(
+        request.file, request.start, request.end, request.selection_pattern
+    )
+    check_location_pattern(location, workspace)
+    file = workspace.file(request.file)
+    selected = _expression_at(file, location, ExtractConstantCodes.NOT_A_LITERAL)
+    if not _is_literal(selected):
+        raise _not_a_literal(file, selected)
+    found = occurrences_in_scope(file, None, [file.tree], selected)
+    others = [node for node in found.values if node is not selected]
+
+    def extract(additional: list[ast.expr]) -> Success:
+        locations = tuple(file.location_of_node(node) for node in additional)
+        given = replace(
+            request, all_occurrences=False, additional_occurrences=locations
+        )
+        return _extract(given, workspace)
+
+    parents = parent_map(file.tree)
+    refused = reasons_against(
+        lambda node: _check_occurrence(file, parents, node), [selected, *others]
+    )
+    reasons = [
+        *refused.values(),
+        *reasons_against_what_is_no_value(
+            file, ExtractConstantCodes.LITERAL_POSITION_NOT_SUPPORTED, found
+        ),
+    ]
+    if not reasons:
+        return replace(extract(others), replaced_occurrences=1 + len(others))
+    reasons = in_order_of_the_file(reasons)
+    safe = [node for node in others if id(node) not in refused]
+    if safe and id(selected) not in refused:
+        try:
+            extract(safe)
+        except RefusalError as refusal:
+            reasons.append(refusal.to_reason())
+        else:
+            advice = advice_to_give_some([file.location_of_node(node) for node in safe])
+            reasons[0] = replace(reasons[0], suggestion=advice)
+    raise RefusalForSeveralReasons(reasons)
+
+
+def _extract(request: ExtractConstantRequest, workspace: Workspace) -> Success:
     request = with_further_locations_found(request, workspace)
     selected_location = Location(
         request.file, request.start, request.end, request.selection_pattern
@@ -101,14 +167,8 @@ def extract_constant(request: ExtractConstantRequest, workspace: Workspace) -> R
     selected = _expression_at(
         file, selected_location, ExtractConstantCodes.NOT_A_LITERAL
     )
-    is_display = isinstance(selected, _DISPLAY_NODES)
     if not _is_literal(selected):
-        raise RefusalError(
-            ExtractConstantCodes.NOT_A_LITERAL,
-            "The selection is not a literal that Extract Constant accepts: a number, string, bytes, True, False, "
-            "None, ..., a signed number, a tuple of these, or a dict, list, or set display of these.",
-            file.location_of_node(selected),
-        )
+        raise _not_a_literal(file, selected)
     occurrences = [
         selected,
         *_additional_occurrences(
@@ -116,9 +176,7 @@ def extract_constant(request: ExtractConstantRequest, workspace: Workspace) -> R
         ),
     ]
     for occurrence in occurrences:
-        _check_position(file, parents, occurrence)
-        if is_display:
-            _check_use_cannot_change_or_reveal(file, parents, occurrence)
+        _check_occurrence(file, parents, occurrence)
 
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
     constant = Symbol(SymbolKind.BINDING, file.module_key, (), request.new_name)
@@ -156,6 +214,15 @@ def extract_constant(request: ExtractConstantRequest, workspace: Workspace) -> R
         context, new_workspace, file, constant, selected, edits, replacements
     )
     return Success(workspace.root_text, tuple(edits))
+
+
+def _not_a_literal(file: SourceFile, selected: ast.expr) -> RefusalError:
+    return RefusalError(
+        ExtractConstantCodes.NOT_A_LITERAL,
+        "The selection is not a literal that Extract Constant accepts: a number, string, bytes, True, False, "
+        "None, ..., a signed number, a tuple of these, or a dict, list, or set display of these.",
+        file.location_of_node(selected),
+    )
 
 
 def _check_dynamic_access(context: AnalyzedWorkspace, constant: Symbol) -> None:
@@ -229,10 +296,7 @@ def _expression_at(file: SourceFile, location: Location, code: str) -> ast.expr:
     start = file.offset_of_position(location.start)
     end = file.offset_of_position(location.end)
     text = file.text
-    by_span: dict[tuple[int, int], ast.expr] = {}
-    for node in ast.walk(file.tree):
-        if isinstance(node, ast.expr):
-            by_span.setdefault((file.start_offset(node), file.end_offset(node)), node)
+    by_span = expressions_by_span(file)
     while start < end:
         while start < end and text[start].isspace():
             start += 1
@@ -272,7 +336,6 @@ def _additional_occurrences(
     locations: tuple[Location, ...],
 ) -> list[ast.expr]:
     found: list[ast.expr] = []
-    written = syntax_trees.dump(selected)
     for location in locations:
         if workspace.file(location.file).path != file.path:
             raise RefusalError(
@@ -282,7 +345,7 @@ def _additional_occurrences(
                 location,
             )
         node = _expression_at(file, location, ExtractConstantCodes.OCCURRENCE_NOT_EQUAL)
-        if syntax_trees.dump(node) != written:
+        if not is_same_code(node, selected):
             raise RefusalError(
                 ExtractConstantCodes.OCCURRENCE_NOT_EQUAL,
                 "The additional occurrence is not a literal written the same as the selection, so it may be a "
@@ -297,6 +360,14 @@ def _additional_occurrences(
             )
         found.append(node)
     return found
+
+
+def _check_occurrence(
+    file: SourceFile, parents: dict[int, ast.AST], node: ast.expr
+) -> None:
+    _check_position(file, parents, node)
+    if isinstance(node, _DISPLAY_NODES):
+        _check_use_cannot_change_or_reveal(file, parents, node)
 
 
 def _check_position(
@@ -495,15 +566,11 @@ def _verify_constant(
         and isinstance(statement.targets[0], ast.Name)
         and statement.targets[0].id == constant.name
     ]
-    if len(definitions) != 1 or syntax_trees.dump(
-        definitions[0].value
-    ) != syntax_trees.dump(selected):
+    if len(definitions) != 1 or not is_same_code(definitions[0].value, selected):
         raise failed(
             "the constant is not defined once, at module level, as the selected literal"
         )
-    replaced_spans = [
-        _span_after_edits(file, edits, replacement) for replacement in replacements
-    ]
+    _definition, *replaced_spans = _spans_after_edits(file, edits)
     uses = after.occurrences_of(constant)
     writes = [o for o in uses if o.role is not OccurrenceRole.READ]
     reads = [o for o in uses if o.role is OccurrenceRole.READ]
@@ -512,22 +579,20 @@ def _verify_constant(
         reads
     ) != len(replacements):
         raise failed("the constant is not used exactly where the literals were")
-    for read in reads:
-        if read.file != file.path or read.alternatives:
-            raise failed("a use of the constant could find another name")
-        if not any(
-            start <= read.start_offset and read.end_offset <= end
-            for start, end in replaced_spans
-        ):
+    if any(read.file != file.path or read.alternatives for read in reads):
+        raise failed("a use of the constant could find another name")
+    reads.sort(key=lambda read: read.start_offset)
+    for read, (start, end) in zip(reads, replaced_spans):
+        if not (start <= read.start_offset and read.end_offset <= end):
             raise failed("the constant is used where no literal was")
     if any(
         o.symbol.name == constant.name and o.symbol != constant
         for o in after.occurrences_in_file(file.path)
     ):
         raise failed("the constant's name means something else somewhere in the file")
-    if syntax_trees.dump(
-        _with_literal_for_name(new_file.text, constant.name, selected)
-    ) != syntax_trees.dump(file.tree):
+    if not is_same_code(
+        _with_literal_for_name(new_file.text, constant.name, selected), file.tree
+    ):
         raise failed(
             "the module is not the same as before, once the constant's name is read as the literal"
         )
@@ -557,19 +622,18 @@ def _with_literal_for_name(text: str, name: str, literal: ast.expr) -> ast.Modul
     return NameToLiteral().visit(tree)
 
 
-def _span_after_edits(
-    file: SourceFile, edits: list[TextEdit], replacement: TextEdit
-) -> tuple[int, int]:
-    start = file.offset_of_position(replacement.start)
+def _spans_after_edits(
+    file: SourceFile, edits: list[TextEdit]
+) -> list[tuple[int, int]]:
+    """Where the new text of each edit is; the edits are in the order of the file."""
+    spans = []
     shift = 0
     for edit in edits:
-        edit_start, edit_end = (
-            file.offset_of_position(edit.start),
-            file.offset_of_position(edit.end),
-        )
-        if edit_end <= start and edit is not replacement:
-            shift += len(edit.new_text) - (edit_end - edit_start)
-    return start + shift, start + shift + len(replacement.new_text)
+        start = file.offset_of_position(edit.start) + shift
+        end = start + len(edit.new_text)
+        spans.append((start, end))
+        shift = end - file.offset_of_position(edit.end)
+    return spans
 
 
 def _add_constant_options(command: argparse.ArgumentParser) -> None:
@@ -579,6 +643,7 @@ def _add_constant_options(command: argparse.ArgumentParser) -> None:
     add_options_for_additional_occurrences(
         command,
         "another literal in the same file, written the same, to replace with the constant; may be repeated",
+        "the file",
     )
 
 
@@ -593,6 +658,7 @@ def _constant_request_from_command_line(
         arguments.new_name,
         also,
         location.selection_pattern,
+        all_occurrences=arguments.all,
     )
 
 
@@ -611,6 +677,7 @@ DESCRIPTOR = RefactoringDescriptor(
             options.get(ADDITIONAL_OCCURRENCES_OPTION, []), location.file
         ),
         location.selection_pattern,
+        all_occurrences=true_or_false_option(options, ALL_OCCURRENCES_OPTION),
     ),
     add_command_line_options=_add_constant_options,
     request_from_command_line=_constant_request_from_command_line,

@@ -17,6 +17,7 @@ pattern = getattr(ast, "pattern", _InNoSyntaxTree)
 MatchAs = getattr(ast, "MatchAs", _InNoSyntaxTree)
 MatchClass = getattr(ast, "MatchClass", _InNoSyntaxTree)
 MatchMapping = getattr(ast, "MatchMapping", _InNoSyntaxTree)
+MatchSingleton = getattr(ast, "MatchSingleton", _InNoSyntaxTree)
 MatchStar = getattr(ast, "MatchStar", _InNoSyntaxTree)
 
 # New in Python 3.14:

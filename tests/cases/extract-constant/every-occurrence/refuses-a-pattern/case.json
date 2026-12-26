@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "LIMIT",
+    "allOccurrences": true
+  },
+  "refuse": "literal-position-not-supported",
+  "naiveShouldFail": true,
+  "minimumPythonVersion": "3.10",
+  "spec": [
+    "Python §8.6.4.3 Literal Patterns"
+  ],
+  "notes": "A name in the pattern would capture every value."
+}
