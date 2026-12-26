@@ -6,6 +6,7 @@ Everything else is updated by hand.
 - The tools in `.mise.toml`: change the version, run `mise lock <tool>`, and commit both files.
   Python is `latest`, so it moves only with `mise lock --bump python`.
 - `habit-hooks` and `deptry`, in the `habit-hooks` task of `.mise.toml`.
+- `mypy`, in the `mypy` task of `.mise.toml`.
 - In `.github/workflows`: the Python and Node versions given to `actions/setup-python` and `actions/setup-node`, and `npm@` in `publish.yml`.
   The Python versions of the test matrices are the supported ones, not dependencies.
 

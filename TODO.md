@@ -2,13 +2,21 @@
 
 ## Remaining work
 
-- Check the types with mypy, as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
-  `mise mypy` runs it, and so does `./build-and-test`.
-  In increments:
-  1. Add mypy, with every existing finding in `src` suppressed in `mypy.ini`, so that new code is checked from the first day.
-  2. Remove the suppressions, one kind of finding at a time.
-  3. Turn on the settings that are stricter than `--strict`, one at a time.
-  4. Check `tests` too.
+- Check the types with mypy as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
+  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 1181 findings that were there, in 101 of the 148 files of `src`.
+  Next, one kind of finding or a few at a time, deleting their suppressions:
+  1. The 18 kinds with at most 11 findings each (103 together), such as `unreachable`, `possibly-undefined` and `comparison-overlap`.
+  2. Missing types: `no-untyped-def` (101), `no-untyped-call` (100) and `type-arg` (68).
+     They come early because mypy finds more in a function once it has types.
+  3. Null checks and wrong types: `attr-defined` (199), `arg-type` (178), `union-attr` (160) and `assignment` (41).
+     Many have a few causes, such as `syntax_trees.parse` returning `ast.AST`, `parents.of` returning `ast.AST | None`, and the stand-ins in `newer_syntax.py`.
+  4. `explicit-override` (53), like `override` in C#.
+     `typing.override` is new in Python 3.12, so older versions need a replacement for it.
+  5. `Any`, which is like `dynamic` in C#: `explicit-any` (143) and `no-any-return` (35).
+     Then turn on `disallow_any_decorated` (38 more), most of which come from one decorator of the refactorings.
+  6. `tests`, which is not checked yet: 1762 findings in 90 of 102 files with these settings, of which 1439 are functions without types and calls of them; without `--strict` there are 141.
+  7. Decide about `disallow_any_expr` (4415 more), which is not realistic for all of `src`: `ast.iter_fields`, `getattr` with a computed name, `json.loads` and the arguments of `argparse` give `Any`.
+     It could be on for the modules that use none of these.
 - Run a new [adversarial pass](docs/adversarial-pass.md) over the ✅ refactorings (Rename, Extract Non-capturing Lambda / IIFE, Extract Method and Move Static Member) until one is clean: the [pass of 2026-12-25](docs/hazards.md#adversarial-passes) found two problems that were not documented, so [they need one to keep their ✅](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#when-a-behavior-change-turns-up-later).
 - The npm launcher ignores a `.venv` that is not activated and uses `python3` from `PATH`, so Move to Module can create a module that hides an installed package.
 - Performance benchmark (`perf/`): add the 100k project.

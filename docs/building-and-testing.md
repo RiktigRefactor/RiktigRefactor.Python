@@ -7,7 +7,7 @@ Mise provides Python and creates a virtual environment in `.venv`, so nothing el
 ./build-and-test
 ```
 
-`build-and-test` installs the package, pytest, and ApprovalTests into the virtual environment and runs every test; `build-and-test.cmd` does the same on Windows through Git for Windows' Bash.
+`build-and-test` checks the types, installs the package, pytest, and ApprovalTests into the virtual environment and runs every test; `build-and-test.cmd` does the same on Windows through Git for Windows' Bash.
 Without Mise, in a virtual environment: `python -m pip install -e ".[dev]"` and `python -m pytest`.
 
 The tool needs Python 3.7 or later and has no run-time dependencies: it uses only `ast` and `symtable` from the standard library.
@@ -16,6 +16,15 @@ It stops with an error when the code uses something of `dataclasses` that the co
 To test the copy, run `python npm/older_python.py --with-tests <directory>`, and then pytest in that directory with Python 3.5 or 3.6.
 CI tests every push with Python 3.10 and later; the workflow [Older Python Versions](../.github/workflows/older-python-versions.yml) tests the older ones, up to 3.9, once a week and on demand (`gh workflow run older-python-versions.yml --ref <branch>`), so run it for a change that they may not support.
 Tests run the programs of the test cases with the same interpreter that runs pytest.
+
+## Types
+
+`mise mypy` checks the types with [mypy](https://mypy.readthedocs.io), as strictly as `mypy.ini` says; `build-and-test` runs it too.
+`mypy.ini` suppresses the findings that were there when mypy was added, for each module and kind of finding.
+New code gets no suppression, and one that nothing needs any more fails the check: delete it from `mypy.ini`.
+
+mypy assumes Python 3.15, the target.
+It cannot assume a version before 3.10, so only the tests find what Python 3.7 to 3.9 do not have, and it does not check the copy for Python 3.5 and 3.6.
 
 ## Publishing
 
