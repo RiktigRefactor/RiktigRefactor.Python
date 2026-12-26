@@ -44,14 +44,18 @@ A recursive call in the body stays a call, so recursion is unrolled one level.
 
 A parameter or local of the function can share a variable of the caller with the same name when nothing can see that the inlined code assigns it:
 
+### Before
+
 ```python
-# Before
 def describe(count):
     word = "none"
     word = name_of(count, word)
     return word
+```
 
-# After
+### After
+
+```python
 def describe(count):
     word = "none"
     if count:

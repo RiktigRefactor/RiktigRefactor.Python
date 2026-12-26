@@ -66,14 +66,18 @@ The function or lambda must itself be where it is always evaluated, so not after
 Use it to change the expression in one place afterwards: no occurrence stays behind unnoticed.
 The selection can be any of them.
 
+### Before
+
 ```python
-# Before
 def report(size, log):
     log(size)
     if size > 1:
         log("large", size)
+```
 
-# After, with --all
+### After, with `--all`
+
+```python
 def report(size, log):
     length = size
     log(length)

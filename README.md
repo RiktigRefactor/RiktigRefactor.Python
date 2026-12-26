@@ -120,8 +120,9 @@ It also renames a method, with its overrides, or a `self.name` instance attribut
 
 #### Before
 
+Rename `total` to `grand_total`:
+
 ```python
-# rename `total` to `grand_total`
 def total(items):
     return sum(items)
 
