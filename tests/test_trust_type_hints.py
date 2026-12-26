@@ -322,6 +322,71 @@ def test_code_that_visibly_gets_a_class_from_a_hint_refuses(code):
     assert result.reasons[0].code == "dynamic-access-possible"
 
 
+_SHOP = """\
+class Shop:
+    def make(self) -> Order: return Order()
+    @staticmethod
+    def made() -> Order: return Order()
+    @property
+    def order(self) -> Order: return Order()
+    def __enter__(self) -> Order: return Order()
+    def __exit__(self, *error): ...
+    def __iter__(self) -> Iterator[Order]: ...
+    def __getitem__(self, key) -> Order: ...
+"""
+_REPLACEMENTS = {
+    "a method on the class": ("shop.make().save()", "Shop.make = lambda self: Invoice()"),
+    "a method on an object": ("shop.make().save()", "def g(s: Shop): s.make = Invoice"),
+    "a method on an object without a hint": ("shop.make().save()", "def g(s): s.make = Invoice"),
+    "a method by its spelling": ("shop.make().save()", "setattr(Shop, 'make', Invoice)"),
+    "a method by mock": ("shop.make().save()", "from unittest import mock\nmock.patch.object(Shop, 'make', Invoice)"),
+    "a method that is deleted": ("shop.make().save()", "del Shop.make"),
+    "a static method": ("Shop.made().save()", "Shop.made = Invoice"),
+    "a property": ("shop.order.save()", "Shop.order = property(Invoice)"),
+    "__enter__": ("\n    with shop as order: order.save()", "Shop.__enter__ = lambda self: Invoice()"),
+    "__iter__": ("\n    for order in shop: order.save()", "Shop.__iter__ = lambda self: iter([Invoice()])"),
+    "__getitem__": ("shop[0].save()", "Shop.__getitem__ = lambda self, key: Invoice()"),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize(("use", "_"), _REPLACEMENTS.values(), ids=_REPLACEMENTS)
+def test_the_result_of_a_method_that_nothing_replaces_is_believed(use, _):
+    assert isinstance(_rename(_program(f"{_SHOP}def f(shop: Shop): {use}")), Success)
+
+
+@pytest.mark.parametrize(
+    ("use", "replacement"), _REPLACEMENTS.values(), ids=_REPLACEMENTS
+)
+def test_the_result_of_a_method_that_code_replaces_is_not_believed(use, replacement):
+    result = _rename(_program(f"{_SHOP}def f(shop: Shop): {use}\n{replacement}"))
+
+    assert "may replace" in result.reasons[0].message
+
+
+def test_a_method_that_another_file_replaces_is_not_believed():
+    program = _program(f"{_SHOP}def f(shop: Shop): shop.make().save()")
+    other = "import main\nmain.Shop.make = lambda self: main.Invoice()\n"
+    line = program.splitlines().index("    def save(self):") + 1
+
+    result = rename(
+        RenameRequest("main.py", Position(line, 9), "store", trust_type_hints=True),
+        Workspace.from_texts("/project", {"main.py": program, "patch.py": other}),
+    )
+
+    assert "Shop.make (patch.py:2)" in result.reasons[0].message
+
+
+def test_a_hinted_parameter_that_with_assigns_is_not_believed():
+    result = _rename(
+        _program(
+            "import contextlib\ndef f(order: Order, x: Invoice):\n"
+            "    with contextlib.nullcontext(x) as order: order.save()"
+        )
+    )
+
+    assert "`with` gives order something else" in result.reasons[0].message
+
+
 def test_self_of_a_method_with_an_unknown_decorator_is_named():
     result = _rename(
         _program(

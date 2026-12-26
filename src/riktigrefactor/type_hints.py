@@ -636,6 +636,13 @@ class TypeHints:
         if isinstance(found, NotKnown):
             return found
         for file, binding, value in given:
+            if isinstance(value, NotKnown) and isinstance(
+                self.context.parents.of(file, binding.node), ast.withitem
+            ):
+                return NotKnown(
+                    f"`with` gives {name} something else than its type hint may say",
+                    _location(file, binding),
+                )
             if self._contradict(found, value):
                 return NotKnown(
                     f"the type hint of {name} says {self._describe_all(found)}, and the code gives it "
@@ -921,6 +928,11 @@ class TypeHints:
                     if self._is_member_of_an_enumeration(symbol, binding):
                         return Known(frozenset({OneOf(symbol)}))
                     if binding.role is OccurrenceRole.DEFINITION:
+                        replaced = self._where_replaced(
+                            class_symbol, name, objects_can_replace_it=False
+                        )
+                        if isinstance(replaced, NotKnown):
+                            return replaced
                         declared.append(
                             self._result_of_property(definition.file, binding, choice)
                         )
@@ -967,6 +979,42 @@ class TypeHints:
                 for file, binding, _ in given
             )
         return found
+
+    def _where_replaced(
+        self, class_symbol: Symbol, name: str, *, objects_can_replace_it: bool = True
+    ) -> Type:
+        """`NotKnown` where code may give the class, or an object of it, something else than what the class bodies define
+        as the name. An object cannot replace a property: assigning it calls its setter.
+        """
+        question = ("replaced", class_symbol, name, objects_can_replace_it)
+        return self._answer(
+            question,
+            lambda: self._find_where_replaced(
+                class_symbol, name, objects_can_replace_it
+            ),
+        )
+
+    def _find_where_replaced(
+        self, class_symbol: Symbol, name: str, objects_can_replace_it: bool
+    ) -> Type:
+        what = f"{class_symbol.name}.{name}"
+        related = self._classes_sharing_attributes(class_symbol)
+        for use in self._attributes_named(name):
+            if use.role is OccurrenceRole.ATTRIBUTE_READ:
+                continue
+            file = self.context.file(use.file)
+            owner = self.type_of(file, use.node.value)
+            if isinstance(owner, NotKnown) or any(
+                choice.of_workspace in related
+                and (choice.is_the_class or objects_can_replace_it)
+                for choice in owner.choices
+            ):
+                return NotKnown(
+                    f"other code may replace or delete {what}", _location(file, use)
+                )
+        if name in self._names_set_by_spelling():
+            return NotKnown(f"code may replace {what} by its spelling")
+        return _NOTHING_YET
 
     def _classes_sharing_attributes(self, class_symbol: Symbol) -> list[Symbol]:
         """The class, its base classes, and its subclasses, of the workspace."""
@@ -1096,6 +1144,9 @@ class TypeHints:
             if choice.of_library in (type, object, super):
                 return NotKnown("nothing says what class it is")
             return Known(frozenset({OneOf(of_library=choice.of_library)}))
+        replaced = self._where_replaced(choice.of_workspace, "__new__")
+        if isinstance(replaced, NotKnown):
+            return replaced
         name = choice.of_workspace.name
         for ancestor in self._ancestors(choice.of_workspace):
             if ancestor is None or isinstance(ancestor, str):
@@ -1226,6 +1277,9 @@ class TypeHints:
             )
         if any(not isinstance(b.node, _FUNCTION_DEFINITIONS) for _, b in found):
             return NotKnown(f"{choice.of_workspace.name}.{name} is not only a method")
+        replaced = self._where_replaced(choice.of_workspace, name)
+        if isinstance(replaced, NotKnown):
+            return replaced
         return _union([self._hinted_result(d.file, b.node, choice) for d, b in found])
 
     def _result_of_library_method(

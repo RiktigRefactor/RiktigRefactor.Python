@@ -224,7 +224,7 @@ A union with another class is accepted where that class certainly does not have 
 ### What is not believed
 
 The use is refused (`attribute-not-supported`), with what is missing and where, when the hint is missing or is `Any`, `object`, a protocol, an abstract class of the standard library, which any class can satisfy, a type variable, a callable, or a class of another package;
-when the function has a decorator that may change its result; when the object may also be of another class that may have the name; and when the hint contradicts another hint, a type test, or a value whose class is known, as `order: Order = Invoice()` does.
+when the function has a decorator that may change its result; when the object may also be of another class that may have the name; when other code may replace the function, method or property that has the hint, as `Shop.make = ...`, `shop.make = ...`, or `mock.patch.object(Shop, "make")` does; when `with ... as order` assigns a hinted variable something that is not known; and when the hint contradicts another hint, a type test, or a value whose class is known, as `order: Order = Invoice()` does.
 Not every contradiction is looked for: run a type checker to find them.
 The items of a list that the code makes, as in `orders = [Order()]`, are not known without a hint, since other code can add to it.
 
