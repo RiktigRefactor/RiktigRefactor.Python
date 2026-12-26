@@ -2,6 +2,7 @@ This repo implements the Python side of RiktigRefactor.
 The specification is the source of truth: <https://github.com/RiktigRefactor/riktigrefactor.spec>
 Read its `README.md`, `correctness-and-refusal-principles.md`, and the page for the refactoring you are changing before you change behavior.
 Soundness comes before completeness: refusing is always acceptable, and wrong output never is.
+A refactoring gets its ✅ only by the steps in [hardening.md](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md).
 
 When asked to "build" or "test", run `./build-and-test`.
 Also run it automatically before each commit.

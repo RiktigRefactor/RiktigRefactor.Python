@@ -111,7 +111,8 @@ The tool has these refactorings:
 
 ✅ available · 🚧 in development · 🟡 experimental: may change behavior of your program · ❌ not yet
 
-The last two adversarial passes over the ✅ refactorings found nothing; they were run by Sonnet, a weaker attacker than Fable, so they are weaker evidence (see [docs/hazards.md](docs/hazards.md)).
+The latest adversarial pass over the ✅ refactorings, by Fable (about 10,900 tries, about 4,980 accepted), found two ways to change behavior.
+One is fixed, and the other, that recursive code reaches the recursion limit sooner, is a documented [limitation](docs/limitations.md#extract-non-capturing-lambda--iife).
 
 The 🟡 refactorings run only with [`--experimental`](docs/command-line.md#experimental-refactorings).
 
