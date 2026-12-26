@@ -114,7 +114,12 @@ class AssignmentFlow:
         module: ModuleBindings,
         index: OccurrenceIndex,
         owner_path: tuple,
+        constant_conditions_decide: bool = False,
     ) -> None:
+        """`constant_conditions_decide` makes the code after `while True:` without a `break` unreachable; the caller has to
+        look for a `break` in a `finally` clause, which can end the loop where this sees no way out.
+        """
+        self.constant_conditions_decide = constant_conditions_decide
         self.context = context
         self.file = file
         self.module = module
@@ -318,6 +323,8 @@ class AssignmentFlow:
                 if decides_at == 1
                 else (_meet(*decided), state)
             )
+        if self.constant_conditions_decide and isinstance(node, ast.Constant):
+            return (state, None) if node.value else (None, state)
         after = self.expression(node, state)
         return after, after
 

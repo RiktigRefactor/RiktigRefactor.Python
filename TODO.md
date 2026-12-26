@@ -18,7 +18,7 @@
   - Extract Variable and Extract Method refuse to name a compound condition, such as `(a < 4 and b < 4) and (a + b < 6)` in an `if` (`truth-test-count-changes`), also where every operand certainly gives a `bool`, whose truth can be tested any number of times; there is no option to allow it.
   - Extract Constant refuses a list that is assigned to a local which is only indexed (`mutable-literal-may-escape`), and Remove Dead Assignment refuses `temp = 0` where a later assignment comes before every read (`variable-is-used`); Split Variable first helps with the second.
   - Make Method Static refuses a call with parentheses around its first argument, such as `self.scaled((x))`, which it could keep.
-  - Extract Method and Extract Non-capturing Lambda / IIFE refuse statements with a `return` that end the body of an `if` or `else` that ends the function, and a variable that only unreachable code reads, which could be passed.
+  - Extract Method and Extract Non-capturing Lambda / IIFE refuse a variable that only unreachable code reads, which could be passed.
   - Extract Non-capturing Lambda / IIFE refuses statements at module level that assign `__version__` or `__author__`, as it does for every dunder name, and names that a class body with a third-party base class reads.
   - Extract Non-capturing Lambda / IIFE takes a list or object that the program makes for one that may hold anything once a function outside the workspace gets it, such as `monkeypatch.setitem` or `weakref.ref`, and so returns it or refuses.
   - Move Static Member and Rename of `self.name` refuse an object that is only passed through a library, as in `Thread(target=run, args=(order,))` and `executor.submit(run, order)`.
