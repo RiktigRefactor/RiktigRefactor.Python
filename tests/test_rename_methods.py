@@ -1,6 +1,7 @@
 """Rename of a method: what the case tests under tests/cases/rename/method do not show."""
 
 import json
+import sys
 
 import pytest
 
@@ -232,4 +233,9 @@ class Names({base}):
 
     result = _rename_first(program, "shown", new_name)
 
-    assert f"the base class {name}" in result.reasons[0].message
+    # Python 3.5 and 3.6 give the classes of typing a metaclass, so the tool does not know them.
+    is_known = sys.version_info >= (3, 7)
+    expected = (
+        f"the base class {name}," if is_known else "a base class that is not known"
+    )
+    assert expected in result.reasons[0].message
