@@ -50,7 +50,7 @@ from riktigrefactor.module_import_effects import (
 )
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.names_in_strings import find_access_by_spelling
-from riktigrefactor.plain_values import is_plain_value
+from riktigrefactor.plain_values import holds_only_plain_values
 from riktigrefactor.protocol import (
     ALL_OCCURRENCES_OPTION,
     ExtractIifeRequest,
@@ -1314,43 +1314,9 @@ class Extraction:
         )
         return (
             is_still_a_variable_of_the_function
-            and self.holds_only_plain_values(symbol, set())
+            and holds_only_plain_values(self.context, self.file, symbol)
             and next(reads_of_variables(self.context), None) is None
         )
-
-    def holds_only_plain_values(self, symbol: Symbol, checked: set[Symbol]) -> bool:
-        """Whether every binding of the variable, in the selection or not, is an assignment of a plain value."""
-        if symbol in checked:
-            return True  # its bindings are checked once, and one that is not plain decides for all
-        checked.add(symbol)
-
-        def is_plain_name(name: ast.Name) -> bool:
-            occurrences = self.module.occurrences_of_node(name)
-            return (
-                len(occurrences) == 1
-                and not occurrences[0].alternatives
-                and occurrences[0].symbol.kind is SymbolKind.BINDING
-                and occurrences[0].symbol.scope == self.scope.path
-                and self.holds_only_plain_values(occurrences[0].symbol, checked)
-            )
-
-        for binding in self.bindings.binding_occurrences_of(symbol):
-            if binding.role is OccurrenceRole.ANNOTATION_ONLY:
-                continue
-            statement = self.parents.get(id(binding.node))
-            is_assigned_a_value = (
-                isinstance(statement, ast.Assign)
-                and any(target is binding.node for target in statement.targets)
-            ) or (
-                isinstance(statement, (ast.AugAssign, ast.AnnAssign))
-                and statement.target is binding.node
-                and statement.value is not None
-            )
-            if not is_assigned_a_value or not is_plain_value(
-                statement.value, is_plain_name
-            ):
-                return False
-        return True
 
     def is_kept_only(self, symbol: Symbol) -> bool:
         """Returned only so that its value is freed when it was, as nothing outside the selection uses the variable."""
