@@ -162,6 +162,8 @@ def test_expressions_that_a_caller_can_evaluate(expression, expected):
         ("return «c.__secret»", "expression-not-extractable"),
         ("return «[b for b in a]»", "expression-not-extractable"),
         ("return «lambda: a»", "expression-not-extractable"),
+        ("return «a.info('ran')»", "expression-not-extractable"),
+        ("return «len(c.walk_stack(a.error(1)))»", "expression-not-extractable"),
         ("return «super()»", "dynamic-access-possible"),
         ("return «c.currentframe()»", "expression-not-extractable"),
         pytest.param("return f'{«c»}'", "expression-not-extractable", marks=PYTHON_3_6),
@@ -287,3 +289,36 @@ def test_a_call_that_passes_the_name_of_the_new_parameter():
     program = "class A:\n    def f(self):\n        return «5»\n\n\ndef g(a):\n    a.f(new=1)\n"
 
     assert outcome(program, use_default_value=True) == "call-not-analyzable"
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "warnings.warn('old')",
+        "warn('old')",
+        "logging.info('ran')",
+        "traceback.extract_stack()",
+        "log.info('ran')",
+    ],
+)
+def test_a_call_that_reports_the_function_it_runs_in(call):
+    program = (
+        "import logging\nimport traceback\nimport warnings\nfrom warnings import warn\n\n"
+        f"log = logging.getLogger()\n\n\ndef f():\n    return «{call}»\n\n\nf()\n"
+    )
+
+    assert outcome(program) == "expression-not-extractable"
+
+
+def test_the_logarithm_is_no_logging():
+    program = "import math\n\n\ndef f(a):\n    return «math.log(a)»\n\n\nf(1)\n"
+
+    assert outcome(program).endswith("\nf(1, math.log(1))\n")
+
+
+@pytest.mark.parametrize("name", ["test_price", "pytest_configure"])
+def test_pytest_would_look_for_a_fixture(name):
+    program = f"def {name}():\n    assert «5»\n"
+
+    assert outcome(program) == "runtime-protocol-name"
+    assert outcome(program, use_default_value=True).startswith(f"def {name}(new=5)")

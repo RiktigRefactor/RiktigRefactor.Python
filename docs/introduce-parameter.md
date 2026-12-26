@@ -78,7 +78,7 @@ The tool finds every call, and checks in the new program that each name in the n
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
 - The new name is not a valid name (`invalid-identifier`), or the function uses it (`name-already-used`).
-- The selection is not in the body of a `def` (`statement-not-supported`), or is in an f-string, a pattern, or an annotation, or has a comprehension, `lambda`, `await`, `:=`, a private name, or something that sees the running function (`expression-not-extractable`).
+- The selection is not in the body of a `def` (`statement-not-supported`), or is in an f-string, a pattern, or an annotation, or has a comprehension, `lambda`, `await`, `:=`, a private name, or something that sees the running function, or reports it, such as `locals()`, `warnings.warn(...)`, or a call of `logging` (`expression-not-extractable`).
 - It is not evaluated exactly once (`evaluated-conditionally`), or something runs before it (`evaluation-order-changes`), or it is a condition whose truth would be tested twice, as for [Extract Variable](extract-variable.md) (`truth-test-count-changes`).
 - It reads a local variable, or a parameter that was assigned before (`expression-uses-local`).
 - A name in it means something else at a call, or nothing: a local variable hides it, or the file does not import it (`name-differs-at-call`).
@@ -87,6 +87,10 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The function has `*args`, `**kwargs`, or a decorator (`function-not-supported`); with `--use-default-value`, `@staticmethod` and `@classmethod` are fine.
 - Not every call can be found, or text such as a doctest may call the function (`calls-not-traced`, `dynamic-access-possible`), or a call unpacks arguments or does not bind (`call-not-analyzable`).
 - With `--use-default-value`: the selection is not an immutable literal (`default-value-not-immutable`), or a call passes an argument that the new parameter would take (`call-not-analyzable`).
+- Something may call the function because of its name (`runtime-protocol-name`), such as pytest, which would look for a fixture with the name of the parameter; with `--use-default-value` it still can.
+
+The tool assumes that no code depends on a call failing because it passes too many arguments.
+With `--use-default-value`, a direct call that does so is refused, but not one that the tool does not follow, such as `Shop(4, 9)` for a parameter of `__init__`, or `total(*prices)`.
 
 When code outside the workspace may call the function, the result has the warning `visible-outside-workspace`, except with a default value.
 

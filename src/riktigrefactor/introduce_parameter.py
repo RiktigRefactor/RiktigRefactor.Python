@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Union
 
 from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.extract_variable import (
     ExtractVariableCodes,
@@ -28,6 +29,7 @@ from riktigrefactor.inline_function import (
     _NAMES_THAT_SEE_THE_RUNNING_FRAME,
 )
 from riktigrefactor.literals import is_immutable_literal
+from riktigrefactor.names_of_test_frameworks import pytest_gives_arguments_to
 from riktigrefactor.new_local_name import (
     NewLocalNameCodes,
     check_name_is_unused_in_function,
@@ -120,6 +122,13 @@ _PARTS_OF_A_MOVABLE_EXPRESSION = (
     ast.UnaryOp, ast.BinOp, ast.BoolOp, ast.Compare, ast.IfExp, ast.Tuple, ast.List, ast.Set, ast.Dict,
     ast.expr_context, ast.operator, ast.unaryop, ast.boolop, ast.cmpop,
 )  # fmt: skip
+_FUNCTIONS_THAT_REPORT_THEIR_FRAME = {
+    "traceback.extract_stack", "traceback.format_stack", "traceback.print_stack", "traceback.walk_stack",
+    "warnings.warn",
+}  # fmt: skip
+_LOGGING_METHODS = {
+    "critical", "debug", "error", "exception", "fatal", "info", "log", "warn", "warning",
+}  # fmt: skip
 _USE_THE_DEFAULT_VALUE = (
     f"The option {USE_DEFAULT_VALUE_OPTION} makes the literal the default value of the parameter, so that no call has "
     "to change."
@@ -351,6 +360,10 @@ class _IntroduceParameter:
             )
         if isinstance(node, ast.Attribute) and node.attr in _FRAME_ATTRIBUTES:
             raise not_extractable(f".{node.attr} may see the function that it runs in.")
+        if isinstance(node, ast.Call) and self._reports_the_frame_it_runs_in(node.func):
+            raise not_extractable(
+                "This call reports the function and the line that it runs in, which would be those of the caller."
+            )
         if not isinstance(node, ast.Name):
             return
         symbol = self._occurrence(node).symbol
@@ -368,6 +381,18 @@ class _IntroduceParameter:
                 self._location(node),
                 "Select an expression that includes how the variable gets its value, or inline the variable first.",
             )
+
+    def _reports_the_frame_it_runs_in(self, function: ast.expr) -> bool:
+        """`warnings.warn`, which shows a warning once for each line, `logging.info` and `logger.info`, which can log the
+        name of the function, and `traceback.print_stack`.
+        """
+        origin = origin_of_expression(self.context, self.file, function)
+        if origin is not None and origin.kind is SymbolKind.EXTERNAL:
+            path = f"{origin.module}.{origin.name}"
+            return path in _FUNCTIONS_THAT_REPORT_THEIR_FRAME or (
+                origin.module == "logging" and origin.name in _LOGGING_METHODS
+            )
+        return isinstance(function, ast.Attribute) and function.attr in _LOGGING_METHODS
 
     def _check_parameter_still_has_its_argument(
         self, name: ast.Name, symbol: Symbol
@@ -492,6 +517,16 @@ class _IntroduceParameter:
                 f"Not every call of {self.node.name} can be found, because {calls.description}.",
                 calls.location or self._location(self.node),
                 _USE_THE_DEFAULT_VALUE if is_literal else None,
+            )
+        if pytest_gives_arguments_to(self.context, self.file, self.node):
+            raise RefusalError(
+                RefusalCodes.RUNTIME_PROTOCOL_NAME,
+                f"pytest may run {self.node.name} because of its name, and would look for a fixture with the name of the "
+                "new parameter.",
+                self._location(self.node),
+                _USE_THE_DEFAULT_VALUE
+                if is_immutable_literal(self.expression)
+                else None,
             )
         _check_function(self.context, _Function(self.file, self.node, self.symbol))
         return [self._new_argument(file, call) for file, call in calls]
