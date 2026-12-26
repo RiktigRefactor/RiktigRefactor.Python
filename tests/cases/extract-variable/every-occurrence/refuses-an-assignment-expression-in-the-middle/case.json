@@ -8,5 +8,6 @@
   "spec": [
     "Python §6.12 Assignment expressions"
   ],
-  "notes": "The assignment is in the same statement as the occurrences."
+  "notes": "The assignment is in the same statement as the occurrences.",
+  "minimumPythonVersion": "3.8"
 }
