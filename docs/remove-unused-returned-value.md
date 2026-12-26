@@ -55,7 +55,7 @@ So the value must certainly be a plain one: every assignment to the returned var
 Anything else, also `first - second` for parameters, is refused (`value-end-may-matter`), unless `--allow-earlier-release` (`allowEarlierRelease`) accepts it, with the warning `earlier-release`.
 
 The assignment that goes away may also have freed what the caller's variable held before, as after `_, path = make_files()`.
-So when the variable may already hold something, that must be a plain value too, or the option is needed.
+So when the variable may already hold something, that must be a plain value too, or a number from `for _ in range(...)`, or the option is needed.
 
 ## Inside `with`
 
@@ -65,7 +65,10 @@ So a `return` of two values may be inside `with` only where each manager certain
 - `open(...)`, and those of the standard library that do, such as `threading.Lock()`, `tempfile.TemporaryDirectory()`, `contextlib.closing(...)` and `sqlite3.connect(...)`;
 - an object of a class of the workspace without base classes, whose `__exit__` returns nothing, `None` or `False`;
 - a function with `@contextlib.contextmanager` whose `yield` is not in a `try` with an `except`, nor in a `with` that may suppress;
-- a variable, or an attribute of `self`, that is only ever assigned one of these.
+- a variable that is only ever assigned one of these;
+- an attribute such as `self._lock` that is only ever assigned one of these, where the class assigns it, has no base class, subclass or decorator, and sets no attributes in another way, such as `__getattr__` or `self.__dict__`.
+
+A manager that gets its `__exit__` from an argument is refused, such as `threading.Condition(lock)`.
 
 ## What is refused
 
