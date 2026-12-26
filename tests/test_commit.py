@@ -394,6 +394,7 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     . r Remove Dead Assignment `points` in `score`
     . r Return from Each Branch in `choose`
     . r Replace Parameter `factor` of `scaled` with Value
+    ! r Remove Unused Returned Value `lead` of `endgame`
     . r Reorder Parameters of `total`
     . r Unroll Loop
     . r Simplify Constant Condition in `check`
