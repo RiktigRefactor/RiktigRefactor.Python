@@ -186,10 +186,6 @@ _NOT_SETTLED = {
         "class Book(dict, Order): ...\ndef f(book: dict): book.save()",
         "an object of dict can be an object of Book",
     ),
-    "a protocol that the method's class is": (
-        "class Saver(Protocol):\n    def run(self): ...\nclass Both(Saver, Order): ...\ndef f(x: Saver): x.save()",
-        "Saver is a protocol",
-    ),
     "a list that other code can add to": (
         "def f():\n    orders = [Order()]\n    orders.append(Invoice())\n    for order in orders: order.save()",
         "what the items of an object of list are",
@@ -227,6 +223,18 @@ def test_the_option_is_not_suggested_where_it_does_not_help(code):
     result = _rename(_program(code), trust_type_hints=False)
 
     assert "trustTypeHints" not in (result.reasons[0].suggestion or "")
+
+
+@pytest.mark.skipif(sys.version_info < (3, 8), reason="Protocol is new in Python 3.8")
+def test_a_hint_that_names_a_protocol_in_the_family_is_not_believed():
+    result = _rename(
+        _program(
+            "class Saver(Protocol):\n    def run(self): ...\nclass Both(Saver, Order): ...\n"
+            "def f(x: Saver): x.save()"
+        )
+    )
+
+    assert "Saver is a protocol" in result.reasons[0].message
 
 
 def test_the_new_name_on_an_object_of_the_class_refuses():

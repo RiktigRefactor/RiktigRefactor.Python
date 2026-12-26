@@ -1,6 +1,7 @@
 """The table in names_of_standard_bases.py holds every name of the running Python.
 
-Run with RIKTIG_WRITE_EXPECTED=1 to add what a new version has.
+Run with RIKTIG_WRITE_EXPECTED=1 to add what a new version has. For versions and systems that are not at hand, the failure
+in CI says what to add. A name stays when a newer version no longer has it.
 """
 
 import abc
@@ -11,6 +12,7 @@ import collections.abc
 import enum
 import importlib
 import inspect
+import json
 import os
 import pkgutil
 import re
@@ -125,8 +127,8 @@ def test_the_table_has_every_name_of_the_running_python():
 
     if missing and os.environ.get("RIKTIG_WRITE_EXPECTED"):
         _write({**NAMES_OF_STANDARD_BASES}, derived)
-    else:
-        assert missing == {}
+    elif missing:
+        pytest.fail(f"Add to the table: {json.dumps(missing, sort_keys=True)}")
 
 
 def _write(table, derived):
