@@ -39,6 +39,7 @@ Each answer starts with one of these:
 An adversarial pass looks for ways to change behavior that the table above misses.
 It is made by a different model than the one that wrote the checks.
 That model sees the specification and the tool, but not the source, the tests, or this page.
+[One clean pass is enough](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#5-adversarial-pass); the rows of 2026-12-06 and 2026-12-07 still counted two in a row.
 
 | Date | Attacks | Found |
 |---|---|---|
