@@ -1,0 +1,347 @@
+"""Rename of a method or an attribute with `trustTypeHints`: what a hint settles, and what goes on being refused."""
+
+import json
+import textwrap
+
+import pytest
+
+from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
+from riktigrefactor.cli import main
+from riktigrefactor.protocol import Position, RenameRequest, Success
+from riktigrefactor.rename import rename
+from riktigrefactor.workspace import Workspace
+
+_CLASSES = """\
+from __future__ import annotations
+import typing
+from typing import Any, Iterator, Optional, Protocol, Self, TypeVar, Union, cast
+
+class Order:
+    def save(self):
+        return "order"
+
+    def copy_of(self) -> Self:
+        return self
+
+class RushOrder(Order):
+    def save(self):
+        return "rush"
+
+class Invoice:
+    def save(self):
+        return "invoice"
+
+class Note:
+    pass
+
+class CanSave(Protocol):
+    def save(self): ...
+
+T = TypeVar("T")
+
+"""
+
+
+def _rename(text, name="def save", new_name="store", **options):
+    options.setdefault("trust_type_hints", True)
+    line, column = next(
+        (number, line.index(name) + 1 + len(name) - len(name.split(" ")[-1]))
+        for number, line in enumerate(text.splitlines(), 1)
+        if name in line
+    )
+    request = RenameRequest("main.py", Position(line, column), new_name, **options)
+    return rename(request, Workspace.from_texts("/project", {"main.py": text}))
+
+
+def _program(code):
+    return _CLASSES + textwrap.dedent(code)
+
+
+def _renamed_lines(result, text):
+    """The lines of the program after the classes where the rename changes something."""
+    lines = text.splitlines()
+    first = len(_CLASSES.splitlines())
+    return [
+        lines[edit.start.line - 1].strip()
+        for edit in result.edits
+        if edit.start.line > first
+    ]
+
+
+_SETTLED_AS_THE_METHOD = {
+    "a parameter": "def f(order: Order): order.save()",
+    "a string": "def f(order: 'Order'): order.save()",
+    "a string with an optional": "def f(order: 'Order | None'): order.save()",
+    "a subclass": "def f(order: RushOrder): order.save()",
+    "a keyword-only parameter": "def f(*, order: Order = None): order.save()",
+    "a variable that is only declared": "order: Order\norder.save()",
+    "a variable with a value": "def f(x):\n    order: Order = x\n    order.save()",
+    "an assignment of a parameter": "def f(order: Order):\n    other = order\n    other.save()",
+    "the result of a function": "def make() -> Order: return Order()\nmake().save()",
+    "a variable with the result of a function": "def make() -> Order: ...\norder = make()\norder.save()",
+    "the result of a coroutine": "async def make() -> Order: ...\nasync def f(): (await make()).save()",
+    "Optional": "def f(order: Optional[Order]):\n    if order: order.save()",
+    "a union with None": "def f(order: Order | None):\n    if order is not None: order.save()",
+    "a union with a class without the name": "def f(order: Union[RushOrder, None, int]): order.save()",
+    "Self": "def f(order: Order): order.copy_of().save()",
+    "a loop over a list": "def f(orders: list[Order]):\n    for order in orders: order.save()",
+    "a comprehension": "def f(orders: typing.Sequence[Order]): return [o.save() for o in orders]",
+    "an item of a list": "def f(orders: list[Order]): orders[0].save()",
+    "a part of a list": "def f(orders: list[Order]):\n    for order in orders[1:]: order.save()",
+    "the values of a dict": "def f(orders: dict[str, Order]):\n    for order in orders.values(): order.save()",
+    "the items of a dict": "def f(orders: dict[str, Order]):\n    for key, order in orders.items(): order.save()",
+    "an item of a dict": "def f(orders: dict[str, Order]): orders['a'].save()",
+    "get of a dict": "def f(orders: dict[str, Order]): orders.get('a').save()",
+    "enumerate": "def f(orders: list[Order]):\n    for n, order in enumerate(orders): order.save()",
+    "a tuple": "def f(pair: tuple[int, Order]):\n    n, order = pair\n    order.save()",
+    "a generator": "def all_orders() -> Iterator[Order]: yield Order()\nfor order in all_orders(): order.save()",
+    "variable arguments": "def f(*orders: Order):\n    for order in orders: order.save()",
+    "a cast": "def f(x): cast(Order, x).save()",
+    "a cast to a string": "def f(x): cast('Order', x).save()",
+    "isinstance": "def f(x):\n    if isinstance(x, Order): x.save()",
+    "isinstance after and": "def f(x): return isinstance(x, Order) and x.save()",
+    "isinstance in an assertion": "def f(x: Any):\n    assert isinstance(x, Order)\n    x.save()",
+    "a guard": "def f(x: object):\n    if not isinstance(x, Order): return\n    x.save()",
+    "the rest of a union": "def f(x: Order | Invoice):\n    if isinstance(x, Invoice): return\n    x.save()",
+    "a class": "def f(kind: type[Order]): kind().save()",
+    "an alias of a type": "Orders = list['Order']\ndef f(orders: Orders):\n    for order in orders: order.save()",
+    "an attribute declared in the class": "class Shop:\n    order: Order\ndef f(shop: Shop): shop.order.save()",
+    "an attribute declared in __init__": "class Shop:\n    def __init__(self, x):\n        self.order: Order = x\n    def f(self): self.order.save()",
+    "an attribute assigned a parameter": "class Shop:\n    def __init__(self, order: Order):\n        self.order = order\n    def f(self): self.order.save()",
+    "an attribute assigned a new object": "class Shop:\n    def __init__(self):\n        self.order = Order()\n    def f(self): self.order.save()",
+    "a property": "class Shop:\n    @property\n    def order(self) -> Order: ...\n    def f(self): self.order.save()",
+    "a chain that depends on itself": "class Node:\n    next: Node\n    order: Order\ndef f(node: Node):\n    while node:\n        node.order.save()\n        node = node.next",
+    "a test in a comprehension": "def f(xs): return [x.save() for x in xs if isinstance(x, Order)]",
+    "a loop over a new list": "def f(a: Order, b: Order):\n    for order in [a, b]: order.save()",
+    "an asynchronous context manager": "class Shop:\n    async def __aenter__(self) -> Order: ...\nasync def f(shop: Shop):\n    async with shop as order: order.save()",
+    "an asynchronous loop": "class Shop:\n    def __aiter__(self) -> typing.AsyncIterator[Order]: ...\nasync def f(shop: Shop):\n    async for order in shop: order.save()",
+    "a context manager": "import contextlib\n@contextlib.contextmanager\ndef opened() -> Iterator[Order]: yield Order()\ndef f():\n    with opened() as order: order.save()",
+}
+
+
+@pytest.mark.parametrize("code", _SETTLED_AS_THE_METHOD.values(), ids=_SETTLED_AS_THE_METHOD)  # fmt: skip
+def test_a_use_that_a_hint_settles_is_renamed(code):
+    program = _program(code)
+
+    result = _rename(program)
+
+    assert isinstance(result, Success), result.reasons[0]
+    assert ["save(" in line for line in _renamed_lines(result, program)] == [True]
+    assert "type-hint-trusted" in {warning.code for warning in result.warnings}
+
+
+@pytest.mark.parametrize("code", _SETTLED_AS_THE_METHOD.values(), ids=_SETTLED_AS_THE_METHOD)  # fmt: skip
+def test_a_refusal_suggests_the_option_that_settles_it(code):
+    result = _rename(_program(code), trust_type_hints=False)
+
+    assert "trustTypeHints" in result.reasons[0].suggestion
+
+
+_SETTLED_AS_ANOTHER_OBJECT = {
+    "an unrelated class": "def f(invoice: Invoice): invoice.save()",
+    "a class of Python": "import pathlib\ndef f(path: pathlib.Path): path.save()",
+    "a collection": "def f(names: list[str]): names.save()",
+    "a union": "def f(x: Invoice | str | None): x.save()",
+    "self of a class in a function": "def f():\n    class Local:\n        def run(self): self.save()",
+    "self in a property setter": "class Shop:\n    @property\n    def a(self): ...\n    @a.setter\n    def a(self, x): self.save()",
+    "a class with a base class of a library": "import collections\nclass Book(collections.UserDict):\n    def save(self): ...\ndef f(book: Book): book.save()",
+}
+
+
+@pytest.mark.parametrize("code", _SETTLED_AS_ANOTHER_OBJECT.values(), ids=_SETTLED_AS_ANOTHER_OBJECT)  # fmt: skip
+def test_a_use_that_a_hint_says_is_on_another_object_stays(code):
+    program = _program(code)
+
+    result = _rename(program)
+
+    assert isinstance(result, Success), result.reasons[0]
+    assert _renamed_lines(result, program) == []
+    assert "type-hint-trusted" in {warning.code for warning in result.warnings}
+
+
+_NOT_SETTLED = {
+    "no hint": ("def f(order): order.save()", "order has no type hint"),
+    "Any": ("def f(order: Any): order.save()", "Any does not say"),
+    "object": ("def f(order: object): order.save()", "object can be an object of any class"),
+    "a protocol": ("def f(order: CanSave): order.save()", "CanSave is a protocol"),
+    "an abstract collection": ("def f(order: typing.Iterable[int]): order.save()", "Iterable can be"),
+    "a type variable": ("def f(order: T): order.save()", "T is a type variable"),
+    "a union with a class that has the name": ("def f(order: Order | Invoice): order.save()", "Invoice, which may have save"),
+    "a value that contradicts the hint": ("def f(x: Invoice):\n    order: Order = x\n    order.save()", "the code gives it"),
+    "a default that contradicts the hint": ("def f(order: Order = 'none'): order.save()", "the code gives it"),
+    "a result that contradicts the hint": ("def make() -> Order: return Invoice()\nmake().save()", "returns something else"),
+    "a test that contradicts the hint": ("def f(order: Invoice):\n    if isinstance(order, Order): order.save()", "contradict"),
+    "a function without a hint": ("def make(): return Order()\nmake().save()", "make has no type hint for what it returns"),
+    "a decorated function": ("def twice(f): return f\n@twice\ndef make() -> Order: ...\nmake().save()", "decorator twice"),
+    "assigned after a test": ("def f(x, y):\n    if isinstance(x, Order):\n        x = y\n        x.save()", "x has no type hint"),
+    "assigned in a loop after a test": ("def f(x, y):\n    if isinstance(x, Order):\n        while y:\n            x.save()\n            x = y", "has no type hint"),
+    "tested in another function": ("def f(x):\n    if isinstance(x, Order):\n        return lambda: x.save()\n    x = 1", "x has no type hint"),
+    "an attribute that other code sets": ("class Shop:\n    def __init__(self):\n        self.order = Order()\n    def f(self): self.order.save()\ndef g(shop): shop.order = 1", "shop has no type hint"),
+    "an attribute of a library's subclass": ("import threading\nclass Shop(threading.Thread):\n    def __init__(self):\n        self.order = Order()\n    def f(self): self.order.save()", "from outside the workspace"),
+    "a list that other code can add to": (
+        "def f():\n    orders = [Order()]\n    orders.append(Invoice())\n    for order in orders: order.save()",
+        "what the items of an object of list are",
+    ),
+    "a copy that other code can add to": (
+        "def f(known: list[Order]):\n    orders = sorted(known)\n    orders.append(Invoice())\n    for order in orders: order.save()",
+        "what the items of an object of list are",
+    ),
+    "a name that is bound to another class later": (
+        "class Other:\n    pass\nOther = Order\ndef f(order: Other): order.save()",
+        "may be bound to another class",
+    ),
+    "a class whose metaclass decides what its objects are": (
+        "class Meta(type):\n    def __instancecheck__(self, x): return True\nclass Kind(metaclass=Meta):\n    pass\ndef f(x):\n    if isinstance(x, Kind): x.save()",
+        "x has no type hint",
+    ),
+    "a class that others register with": (
+        "import abc\nclass Saver(abc.ABC):\n    pass\nSaver.register(int)\ndef f(x: Saver): x.save()",
+        "Saver registers other classes",
+    ),
+    "a list without a type": ("def f(orders: list):\n    for order in orders: order.save()", "what the items of an object of list are"),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize(("code", "why"), _NOT_SETTLED.values(), ids=_NOT_SETTLED)
+def test_a_use_that_no_hint_settles_refuses(code, why):
+    result = _rename(_program(code))
+
+    assert result.reasons[0].code == "attribute-not-supported"
+    assert why in result.reasons[0].message
+
+
+@pytest.mark.parametrize("code", [code for code, _ in _NOT_SETTLED.values()], ids=_NOT_SETTLED)  # fmt: skip
+def test_the_option_is_not_suggested_where_it_does_not_help(code):
+    result = _rename(_program(code), trust_type_hints=False)
+
+    assert "trustTypeHints" not in (result.reasons[0].suggestion or "")
+
+
+def test_the_new_name_on_an_object_of_the_class_refuses():
+    result = _rename(_program("def f(order: Order): order.store"))
+
+    assert result.reasons[0].code == "binding-would-change"
+
+
+def test_a_class_that_is_a_value_needs_allow_open_class_too():
+    program = _program("kinds = [Order]\ndef f(order: Order): order.save()")
+
+    assert "allowOpenClass" in _rename(program).reasons[0].suggestion
+    refused_without_hints = _rename(
+        program, trust_type_hints=False, allow_open_class=True
+    )
+    assert "trustTypeHints" in refused_without_hints.reasons[0].suggestion
+    result = _rename(program, allow_open_class=True)
+    assert {"open-class", "type-hint-trusted"} <= {w.code for w in result.warnings}
+
+
+def test_the_hint_is_named_once_at_its_place():
+    program = _program("def f(order: Order):\n    order.save()\n    order.save()")
+
+    result = _rename(program)
+
+    [first, about_all] = [w for w in result.warnings if w.code == "type-hint-trusted"]
+    assert "the type hint `order: Order`" in first.message
+    assert first.location.start == Position(len(_CLASSES.splitlines()) + 1, 7)
+    assert "(Order, RushOrder)" in about_all.message
+
+
+def test_a_proven_rename_has_no_warning_about_hints():
+    result = _rename("class Order:\n    def save(self): ...\nOrder().save()\n")
+
+    assert [w.code for w in result.warnings] == ["visible-outside-workspace"]
+
+
+def test_the_cursor_can_be_on_a_use_that_a_hint_settles():
+    result = _rename(
+        _program("def f(order: Order):\n    order.save()"), "    order.save"
+    )
+
+    assert isinstance(result, Success)
+
+
+_COUNTER = """\
+class Counter:
+    def __init__(self):
+        self.count = 0
+
+    @property
+    def is_empty(self):
+        return self.count == 0
+
+"""
+
+
+def test_an_attribute_that_hints_settle_is_renamed():
+    program = _COUNTER + textwrap.dedent("""\
+        class Page:
+            def __init__(self):
+                self.count = 1
+
+        def add(counter: Counter, page: Page):
+            counter.count += page.count
+        """)
+
+    result = _rename(program, "count = 0", "total")
+    column = Position(3, 14)
+    result = rename(
+        RenameRequest("main.py", column, "total", trust_type_hints=True),
+        Workspace.from_texts("/project", {"main.py": program}),
+    )
+
+    assert isinstance(result, Success), result.reasons[0]
+    assert [edit.start.line for edit in result.edits] == [3, 7, 14]
+
+
+def test_an_attribute_on_an_object_without_a_hint_refuses():
+    result = rename(
+        RenameRequest("main.py", Position(3, 14), "total", trust_type_hints=True),
+        Workspace.from_texts(
+            "/project", {"main.py": _COUNTER + "def f(counter): return counter.count\n"}
+        ),
+    )
+
+    assert "counter has no type hint (main.py:9)" in result.reasons[0].message
+
+
+def test_a_wrong_hint_is_named_since_the_rename_breaks_the_program():
+    program = _program("def f(order: Order): return order.save()\nf(Invoice())")
+
+    result = _rename(program)
+
+    assert "`order: Order`" in result.warnings[0].message
+
+
+def test_the_commit_message_names_the_option(tmp_path, capsys):
+    (tmp_path / "main.py").write_text(
+        "class Order:\n    def save(self): ...\ndef f(order: Order): order.save()\n"
+    )
+
+    main(
+        ["rename", "--workspace", str(tmp_path), "--file", "main.py", "--at", "2:9"]
+        + ["--new-name", "store", "--trust-type-hints", "--commit-message"]
+    )
+
+    message = capsys.readouterr().out
+    assert "! r Rename" in message
+    assert "relied on trustTypeHints; warned type-hint-trusted" in message
+
+
+def test_batch_swaps_two_methods_by_what_hints_say():
+    program = (
+        "class Order:\n    def save(self): ...\n    def load(self): ...\n"
+        "def f(order: Order): order.save(), order.load()\n"
+    )
+    workspace = Workspace.from_texts("/project", {"main.py": program})
+    actions = "\n".join(
+        json.dumps(
+            RenameRequest(
+                "main.py", Position(line, 9), new_name, trust_type_hints=True
+            ).to_json("/project")
+        )
+        for line, new_name in ((2, "load"), (3, "save"))
+    )
+
+    result = run_batch(parse_actions(actions, workspace), workspace, best_effort=False)
+
+    assert result.status == BatchStatus.SUCCESS

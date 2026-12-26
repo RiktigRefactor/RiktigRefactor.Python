@@ -1037,6 +1037,12 @@ EXPLANATIONS: dict[str, Explanation] = {
         "A class is used other than by calling it, and `allowOpenClass` accepted that, so the change can alter what the program does.",
         ("Check how the class is used outside its calls, and run the tests.",),
     ),
+    "type-hint-trusted": Explanation(
+        "Rename with `trustTypeHints`: a type hint says what an object is, and Python does not check it, so the rename can change what the program does if the hint is wrong.",
+        (
+            "Check the hints that the warnings name, for example with a type checker, and run the tests.",
+        ),
+    ),
     "string-matches-name": Explanation(
         "Rename: a string equals the old name, and strings are not changed; if the program looks the symbol up with it, the lookup fails.",
         (

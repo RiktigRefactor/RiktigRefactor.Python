@@ -1,0 +1,15 @@
+{
+  "options": {
+    "newName": "amount",
+    "trustTypeHints": true,
+    "allowOpenClass": true
+  },
+  "warnings": [
+    "open-class",
+    "type-hint-trusted",
+    "visible-outside-workspace"
+  ],
+  "spec": [
+    "Python §6.3.1 Attribute references"
+  ]
+}

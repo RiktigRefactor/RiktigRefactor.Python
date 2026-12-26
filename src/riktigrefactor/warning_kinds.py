@@ -30,5 +30,6 @@ KIND_OF_WARNING: dict[str, WarningKind] = {
     "import-change": WarningKind.SOMETHING_MAY_BREAK,
     "open-class": WarningKind.SOMETHING_MAY_BREAK,
     "string-matches-name": WarningKind.SOMETHING_MAY_BREAK,  # a lookup by the string fails
+    "type-hint-trusted": WarningKind.SOMETHING_MAY_BREAK,
     "visible-outside-workspace": WarningKind.CODE_OUTSIDE_MAY_BE_AFFECTED,
 }

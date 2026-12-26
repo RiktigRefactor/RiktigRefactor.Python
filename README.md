@@ -111,7 +111,7 @@ The 🟡 refactorings run only with [`--experimental`](docs/command-line.md#expe
 ### Rename
 
 Rename renames a local, parameter, function, class, or module-level name and every reference to it across the workspace, including through imports.
-It also renames a method, with its overrides, or a `self.name` instance attribute when every use of it can be seen.
+It also renames a method, with its overrides, or a `self.name` instance attribute when every use of it can be seen, or [with an option](docs/rename.md#type-hints), when type hints say what the objects are.
 
 #### Before
 

@@ -227,6 +227,9 @@ def allow_open_class_from_options(options: dict[str, Any]) -> bool:
     return allow_open_class
 
 
+TRUST_TYPE_HINTS_OPTION = "trustTypeHints"
+
+
 @dataclass(frozen=True)
 class RenameRequest:
     file: str
@@ -235,12 +238,15 @@ class RenameRequest:
     allowed_dynamic_accesses: frozenset[DynamicAccess] = frozenset()
     allow_open_class: bool = False
     selection_pattern: str | None = None
+    trust_type_hints: bool = False
 
     def to_json(self, workspace: str) -> dict[str, Any]:
         location = Location(
             self.file, self.position, self.position, self.selection_pattern
         )
         options: dict[str, Any] = {"newName": self.new_name}
+        if self.trust_type_hints:
+            options[TRUST_TYPE_HINTS_OPTION] = True
         if self.allowed_dynamic_accesses == ALL_DYNAMIC_ACCESSES:
             options[ALL_DYNAMIC_ACCESSES_OPTION] = True
         else:

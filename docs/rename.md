@@ -111,11 +111,13 @@ With the cursor on `self.name` in a method, the attribute is renamed when the wo
 - [no library visibly gets the class or an object of it](move-static-member.md#objects-that-a-library-gets), as in `logger.addHandler(self)`, since it can look for any attribute by name;
 - neither name is one that Python itself looks up on any object, such as `keys` for `**x`.
 
+With [`trustTypeHints`](#type-hints), `.name` on another object is accepted where a hint says what the object is, and so is `self` in a method with a decorator, such as a property.
+
 A class that is used other than by calling it (a value in a list, a base class) is refused, because the tool cannot follow it.
 With `allowOpenClass` (`--allow-open-class`), the attribute is renamed in spite of that and of a library that gets an object, and each such use gets the warning `open-class`; the program can behave differently or fail.
 The option also leaves alone `self.name` in the methods of other classes that have no base other than `object` and no class keyword.
 Where another class uses the new name, the option also accepts code that may hand out either class, with the warning `open-class` at each such place.
-The other conditions above still apply, so `.name` on anything but `self`, and `self.name` in a class with a base, are still refused.
+The other conditions above still apply, so without `trustTypeHints`, `.name` on anything but `self`, and `self.name` in a class with a base, are still refused.
 `allowDynamicAccess` does not include this option.
 
 ### Attributes of unrelated classes
@@ -145,7 +147,7 @@ These are certainly of the family of `C`:
 The name may be used as a value, as in `action = order.total`.
 
 These are certainly something else, so their `.name` stays: a literal, `str(x)` and the like, a variable that only holds those, a module of the standard library such as `os.path`, and the same expressions for another family that holds to the rules below.
-Everything else, such as a parameter, an item of a list, or `self.order`, may be any object, and the rename is refused (`attribute-not-supported`), also where an annotation says what it is.
+Everything else, such as a parameter, an item of a list, or `self.order`, may be any object, and the rename is refused (`attribute-not-supported`), also where an annotation says what it is, unless [`trustTypeHints`](#type-hints) is given.
 
 The rename is also refused when:
 
@@ -194,6 +196,43 @@ A test method of a `unittest.TestCase` is refused, as every method of a class wi
 In a [batch](command-line.md), two methods of one family can swap their names, and `a→b` with `b→c` is accepted; two that get one name are refused.
 
 [class_families.py](../src/riktigrefactor/class_families.py) proves what an object is, and [method_names.py](../src/riktigrefactor/method_names.py) checks the uses.
+
+## Type hints
+
+Python does not check type hints when the program runs, so they prove nothing, and most uses of a method in real code are on a parameter or an attribute.
+With `trustTypeHints` (`--trust-type-hints`), Rename of a [method](#methods) or an [instance attribute](#instance-attributes) believes them:
+
+- `order: Order` means that `order` is an `Order` or an object of a subclass, so `order.total` is renamed with `Order.total`, and stays when another class is renamed;
+- an annotation that names a class, also in a string, does not count as code that gets the class.
+
+Each hint that the result rests on gets one warning, `type-hint-trusted`, at the hint; one more names the first annotation of the classes.
+A hint that only confirms what is proven gives none.
+If a hint is wrong, or code evaluates annotations to get a class, the program can behave differently or fail.
+A refusal that this option would lift suggests it.
+
+### What is believed
+
+- An annotation of a parameter, a variable, an attribute, or a returned value: a class of the workspace or of the standard library, `Optional`, `Union` and `|`, `Self`, `type[Order]`, `Annotated`, `Final[...]`, `ClassVar[...]`, an alias of one of these, and collections such as `list[Order]` and `dict[str, Order]`.
+- `cast(Order, x)`, and `isinstance(x, Order)` in the condition around the use, in an `assert`, or in an `if not isinstance(x, Order): return` before it, where nothing assigns `x` in between.
+  In the other branch, `x` is one of the other classes of its union.
+- `self` and `cls`, which type checkers know without a hint, also in a method with a decorator, and in a class that is not at the top level or has a base class from outside.
+- What follows by one of these steps: an assignment, a new object, a call of an annotated function or method, a property, `await`, `with`, an item, a part, or a loop over a collection (also `.values()`, `.items()`, `.get()`, and `enumerate`), and an attribute without a hint, when every assignment to it in the workspace has a known type and the class has no base class from outside.
+
+`None` in a union does not matter, since it has none of the names.
+A union with another class is accepted where that class certainly does not have the name.
+
+### What is not believed
+
+The use is refused (`attribute-not-supported`), with what is missing and where, when the hint is missing or is `Any`, `object`, a protocol, an abstract class of the standard library, which any class can satisfy, a type variable, a callable, or a class of another package;
+when the function has a decorator that may change its result; when the object may also be of another class that may have the name; and when the hint contradicts another hint, a type test, or a value whose class is known, as `order: Order = Invoice()` does.
+Not every contradiction is looked for: run a type checker to find them.
+The items of a list that the code makes, as in `orders = [Order()]`, are not known without a hint, since other code can add to it.
+
+The option lifts nothing else: [reflection](#reflection), [access by spelling](#dynamic-access-options), a base class from outside the workspace, two base classes, and strings with the name refuse as before.
+`allowOpenClass` is independent of it: a class that is also used as a value, as in `kinds = [Order]`, needs both options, and the result has both warnings.
+
+[type_hints.py](../src/riktigrefactor/type_hints.py) infers the types itself.
+A type checker such as mypy or pyright would know more, but would be the only run-time dependency, needs the packages that the project imports, reports `Any` where this refuses with a reason, and takes a wrong step (such as an attribute that other code sets) without saying so.
 
 ## Parameters and keyword arguments
 
@@ -248,6 +287,8 @@ Only spelling changes, so behavior can change only through something that depend
    See [above](#parameters-and-keyword-arguments).
 1. *Strings.*
    See [above](#names-in-strings).
+
+With `trustTypeHints`, what the warnings name is assumed too.
 
 *Assumptions:* the workspace is the whole program; nothing depends on [what a program can observe about itself](limitations.md#what-a-program-can-observe-about-itself); libraries pass only their own keyword arguments; a name that is put together at run time does not name the symbol.
 [hazards.md](hazards.md) answers each hazard, with test cases.

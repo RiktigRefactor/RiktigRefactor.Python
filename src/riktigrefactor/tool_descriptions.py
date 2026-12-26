@@ -77,6 +77,10 @@ OPTIONS = {
     "allowOpenClass": _boolean(
         "Proceed although a class is used other than by calling it. This gives up a guarantee: ask the user first."
     ),
+    "trustTypeHints": _boolean(
+        "Believe type hints about which object a method or attribute is used on. A wrong hint can change behavior: ask "
+        "the user first."
+    ),
     "allowImportChanges": _boolean(
         "Add or drop imports even where that may run a module's code at another time. This can change behavior: ask "
         "the user first."
@@ -148,6 +152,7 @@ TOOL_DESCRIPTIONS = {
         (
             "newName",
             "allowOpenClass",
+            "trustTypeHints",
             *(name for name, _ in _DYNAMIC_ACCESS),
         ),
         ("newName",),

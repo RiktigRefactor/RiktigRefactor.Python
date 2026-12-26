@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Container
+from collections.abc import Container, Iterator
 
 from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.name_locations import words_in_text
 from riktigrefactor.protocol import Location
@@ -20,6 +21,29 @@ def string_annotation_naming(
     """The first string in an annotation, or in another place of a type, that has one of the names as a word: its text,
     the name, and where. It is evaluated by name in the module's globals (`typing.get_type_hints`, dataclasses).
     """
+    for file, string in _strings_in_type_hints(context):
+        named = names & words_in_text(string.value)
+        if named:
+            return string.value, min(named), file.location_of_node(string)
+    return None
+
+
+def places_of_strings_in_type_hints(
+    context: AnalyzedWorkspace,
+) -> frozenset[tuple[str, int]]:
+    """The file and the offset of each string that `string_annotation_naming` looks at."""
+    key = "places-of-strings-in-type-hints"
+    if key not in context.cache:
+        context.cache[key] = frozenset(
+            (file.path, file.start_offset(string))
+            for file, string in _strings_in_type_hints(context)
+        )
+    return context.cache[key]
+
+
+def _strings_in_type_hints(
+    context: AnalyzedWorkspace,
+) -> Iterator[tuple[SourceFile, ast.Constant]]:
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
             annotations: list[ast.expr | None] = []
@@ -43,14 +67,45 @@ def string_annotation_naming(
                     continue
                 for inner in ast.walk(annotation):
                     if isinstance(inner, ast.Constant) and isinstance(inner.value, str):
-                        named = names & words_in_text(inner.value)
-                        if named:
-                            return (
-                                inner.value,
-                                min(named),
-                                file.location_of_node(inner),
-                            )
-    return None
+                        yield file, inner
+
+
+def is_in_a_type_hint(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
+) -> bool:
+    """Whether the node is in an annotation, or in the type that `cast`, `NewType` or `TypeVar` gets, which code uses only
+    as a hint unless it evaluates or inspects it.
+    """
+    child, parent = node, context.parents.of(file, node)
+    while parent is not None:
+        if (
+            isinstance(parent, (ast.arg, ast.AnnAssign)) and parent.annotation is child
+        ) or (
+            isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and parent.returns is child
+        ):
+            return True
+        if isinstance(parent, ast.Call):
+            return _is_a_type_for_a_typing_call(context, file, parent, child)
+        if isinstance(parent, ast.stmt):
+            return False
+        child, parent = parent, context.parents.of(file, parent)
+    return False
+
+
+def _is_a_type_for_a_typing_call(
+    context: AnalyzedWorkspace, file: SourceFile, call: ast.Call, part: ast.AST
+) -> bool:
+    origin = origin_of_expression(context, file, call.func)
+    if (
+        origin is None
+        or origin.kind is not SymbolKind.EXTERNAL
+        or origin.module not in _TYPING_MODULES
+    ):
+        return False
+    if origin.name == "cast":
+        return part in call.args[:1]
+    return origin.name in ("NewType", "TypeVar") and part is not call.func
 
 
 def string_used_as_a_type_naming(

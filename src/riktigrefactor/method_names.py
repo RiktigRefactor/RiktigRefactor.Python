@@ -43,6 +43,11 @@ from riktigrefactor.semantics import (
     ScopeKind,
     SymbolKind,
 )
+from riktigrefactor.type_hint_warnings import (
+    warnings_about_type_hints,
+    what_is_missing,
+)
+from riktigrefactor.type_hints import Hint, IsAnotherObject, IsOfFamily, NotKnown
 from riktigrefactor.workspace import SourceFile
 
 _FUNCTION_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -62,12 +67,12 @@ def _unsupported(message: str, location: Location | None = None) -> RefusalError
 
 
 def family_whose_method_is_at(
-    context: AnalyzedWorkspace, occurrence: Occurrence
+    context: AnalyzedWorkspace, occurrence: Occurrence, *, trusts_type_hints: bool
 ) -> Family | None:
-    """The family of classes when the occurrence is the definition of a method, or `x.name` where x is certainly of a
-    family that defines a method with the name.
+    """The family of classes when the occurrence is the definition of a method, or `x.name` where x is certainly, or by its
+    type hints, of a family that defines a method with the name.
     """
-    families = class_families(context)
+    families = class_families(context, trusts_type_hints=trusts_type_hints)
     file = context.file(occurrence.file)
     if (
         occurrence.symbol.kind is SymbolKind.BINDING
@@ -83,6 +88,9 @@ def family_whose_method_is_at(
         and occurrence.symbol.kind is SymbolKind.ATTRIBUTE
     ):
         family = families.family_of_receiver(file, occurrence.node.value)
+        if family is None and families.type_hints is not None:
+            hinted = families.type_hints.class_of(file, occurrence.node.value)
+            family = None if hinted is None else families.family_of(hinted)
     else:
         return None
     if family is None:
@@ -100,6 +108,7 @@ class MethodUses:
     definitions: list[tuple[ClassDefinition, Occurrence]]
     attributes_to_rename: list[Occurrence]
     open_class_warnings: list[RefactoringWarning]
+    type_hint_warnings: list[RefactoringWarning]
     refusal_unless_new_name_is_given_up: RefusalError | None
 
     @property
@@ -114,13 +123,15 @@ def uses_of_method(
     new_name: str,
     allow_open_class: bool,
     new_name_may_be_given_up: bool = False,
+    *,
+    trusts_type_hints: bool = False,
 ) -> MethodUses:
     """Raises `RefusalError` unless the occurrences to rename are provably all the uses of the method.
 
     With `new_name_may_be_given_up`, another method of the family that has the new name does not refuse, and the result
     has the refusal for the caller to raise. With `allow_open_class`, the classes and their functions may reach code that this does not follow.
     """
-    families = class_families(context)
+    families = class_families(context, trusts_type_hints=trusts_type_hints)
     not_understood = families.why_not_understood(family)
     if not_understood is not None:
         why, where = not_understood
@@ -133,7 +144,7 @@ def uses_of_method(
         raise taken
     definitions = _definitions(families, members, old_name)
     _refuse_names_with_a_role(context, {old_name, new_name}, definitions)
-    to_rename, others = _sort_attributes(
+    to_rename, others, hints = _sort_attributes(
         context,
         families,
         family,
@@ -147,7 +158,13 @@ def uses_of_method(
     )
     open_class_warnings += _warnings_about_other_open_classes(context, families, others)
     _refuse_saving_the_method(context, to_rename)
-    return MethodUses(definitions, to_rename, open_class_warnings, taken)
+    return MethodUses(
+        definitions,
+        to_rename,
+        open_class_warnings,
+        warnings_about_type_hints(families, family, hints),
+        taken,
+    )
 
 
 def _new_name_in_a_body(
@@ -302,10 +319,13 @@ def _sort_attributes(
     new_name: str,
     allow_open_class: bool,
     another_method_has_the_new_name: bool,
-) -> tuple[list[Occurrence], list[Occurrence]]:
-    """The attributes to rename, and those with either name that are certainly of other objects."""
+) -> tuple[list[Occurrence], list[Occurrence], set[Hint]]:
+    """The attributes to rename, those with either name that are certainly of other objects, and the type hints that say
+    the rest.
+    """
     to_rename = []
     others = []
+    hints: set[Hint] = set()
     for occurrence in context.bindings.occurrences:
         if (
             occurrence.role not in ATTRIBUTE_ROLES
@@ -318,14 +338,36 @@ def _sort_attributes(
         its_family = families.family_of_receiver(file, receiver)
         if its_family == family and occurrence.symbol.name == old_name:
             if occurrence.role is not OccurrenceRole.ATTRIBUTE_READ:
-                raise _unsupported(
-                    f"This gives {old_name} another value or deletes it, so the name is not only that of a method.",
-                    _location(file, occurrence),
-                )
+                raise _another_value(file, occurrence)
             to_rename.append(occurrence)
-        elif its_family == family and another_method_has_the_new_name:
             continue
-        elif _is_certainly_another_object(
+        if its_family == family and another_method_has_the_new_name:
+            continue
+        settled = None
+        if families.type_hints is not None and its_family != family:
+            if _is_proven_to_be_another_object(
+                context, families, file, receiver, its_family
+            ):
+                others.append(occurrence)
+                continue
+            settled = families.type_hints.settle(
+                file, receiver, family, occurrence.symbol.name
+            )
+            if isinstance(settled, IsAnotherObject):
+                hints |= settled.hints
+                continue
+            if isinstance(settled, IsOfFamily):
+                hints |= settled.hints
+                if occurrence.symbol.name == old_name and (
+                    occurrence.role is OccurrenceRole.ATTRIBUTE_READ
+                ):
+                    to_rename.append(occurrence)
+                    continue
+                if another_method_has_the_new_name:
+                    continue
+                if occurrence.symbol.name == old_name:
+                    raise _another_value(file, occurrence)
+        if not isinstance(settled, IsOfFamily) and _is_certainly_another_object(
             context, families, file, receiver, family, its_family, allow_open_class
         ):
             others.append(occurrence)
@@ -335,6 +377,11 @@ def _sort_attributes(
                 f"An attribute named {new_name} is already used, on what may be an object with the method.",
                 _location(file, occurrence),
             )
+        elif isinstance(settled, NotKnown):
+            raise _unsupported(
+                f"The type hints do not say whether .{old_name} is the method here: {what_is_missing(settled)}.",
+                _location(file, occurrence),
+            )
         else:
             raise _unsupported(
                 f"The object that .{old_name} is used on here may or may not have the method. Rename knows self and cls "
@@ -342,7 +389,31 @@ def _sort_attributes(
                 "only ever assigned one.",
                 _location(file, occurrence),
             )
-    return to_rename, others
+    return to_rename, others, hints
+
+
+def _another_value(file: SourceFile, occurrence: Occurrence) -> RefusalError:
+    return _unsupported(
+        f"This gives {occurrence.symbol.name} another value or deletes it, so the name is not only that of a method.",
+        _location(file, occurrence),
+    )
+
+
+def _is_proven_to_be_another_object(
+    context: AnalyzedWorkspace,
+    families: ClassFamilies,
+    file: SourceFile,
+    receiver: ast.expr,
+    its_family: Family | None,
+) -> bool:
+    """Without a type hint and without an option; the family is not the one whose method is renamed."""
+    if its_family is None:
+        return families.is_builtin_value(file, receiver) or is_standard_module(
+            context, file, receiver
+        )
+    return families.why_not_understood(its_family) is None and not families.why_open(
+        its_family
+    )
 
 
 def _is_certainly_another_object(
@@ -401,11 +472,16 @@ def _is_called(context: AnalyzedWorkspace, occurrence: Occurrence) -> bool:
 
 
 def check_reflection(
-    context: AnalyzedWorkspace, allowed: frozenset[DynamicAccess]
+    context: AnalyzedWorkspace,
+    allowed: frozenset[DynamicAccess],
+    *,
+    trusts_type_hints: bool = False,
 ) -> list[RefactoringWarning]:
     """Refuses, or warns about, code that may reach the class or the function of a method without naming it."""
     warnings = []
-    for access, description, location in find_reflection(context):
+    for access, description, location in find_reflection(
+        context, trusts_type_hints=trusts_type_hints
+    ):
         message = f"{description} in {location.file} may reach the method without writing its name"
         if access not in allowed:
             raise RefusalError(

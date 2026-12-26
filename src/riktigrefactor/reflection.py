@@ -24,6 +24,7 @@ from riktigrefactor.semantics import (
 )
 from riktigrefactor.source_files import without_suffix
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.strings_as_types import is_in_a_type_hint
 from riktigrefactor.workspace import SourceFile
 
 _FUNCTION_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -172,14 +173,24 @@ _BUILTINS_WRITING_TEXT = {"format", "print", "repr", "str"}
 
 
 def find_reflection(
-    context: AnalyzedWorkspace,
+    context: AnalyzedWorkspace, *, trusts_type_hints: bool = False
 ) -> Iterator[tuple[DynamicAccess, str, Location]]:
-    """Each use of a name, module, or builtin that is not known to be harmless, with the option that allows it."""
+    """Each use of a name, module, or builtin that is not known to be harmless, with the option that allows it.
+
+    With `trusts_type_hints`, `type` in an annotation such as `type[Order]` is harmless.
+    """
     private_names = _private_names_of_the_workspace(context)
     may_run_in_pytest = _may_run_in_pytest(context)
     for file in context.workspace.files.values():
         docstrings = docstrings_in(file.tree)
         for node in ast.walk(file.tree):
+            if (
+                trusts_type_hints
+                and isinstance(node, ast.Name)
+                and node.id == "type"
+                and is_in_a_type_hint(context, file, node)
+            ):
+                continue
             found = _why_reflective(context, file, node, docstrings)
             if found is None and isinstance(node, ast.Attribute):
                 found = _why_attribute_of_a_library_is_reflective(

@@ -12,6 +12,7 @@ from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
     EXPERIMENTAL_OPTION,
     KEEP_OPTION,
+    TRUST_TYPE_HINTS_OPTION,
     Location,
     RefusalError,
     RenameRequest,
@@ -161,7 +162,11 @@ def _allow_options_needed(
 ) -> tuple[str, ...]:
     location = Location(request.file, *_location_of(request))
     needed = dict(request.to_json("")["options"])
-    given = [name for name in needed if name.startswith("allow")]
+    given = [
+        name
+        for name in needed
+        if name.startswith("allow") or name == TRUST_TYPE_HINTS_OPTION
+    ]
     for name in given:
         without = {other: value for other, value in needed.items() if other != name}
         other_request = REFACTORINGS_BY_NAME[refactoring].request_from_protocol(
