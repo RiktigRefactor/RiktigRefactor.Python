@@ -15,6 +15,11 @@ from collections.abc import Iterator
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.closed_classes import class_whose_self_is
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.modules_without_reflection import (
+    HARMLESS_MODULES,
+    HARMLESS_NAMES_OF_MODULES,
+    TYPES_THAT_ARE_HARMLESS_IN_A_TEST,
+)
 from riktigrefactor.protocol import DynamicAccess, Location
 from riktigrefactor.semantics import (
     OccurrenceRole,
@@ -81,7 +86,9 @@ _HARMLESS_STANDARD_MODULES_TEXT = """
     sysconfig syslog tarfile tempfile termios textwrap threading time token tokenize tomllib traceback tty types typing
     unicodedata unittest urllib uuid warnings wave weakref webbrowser winreg winsound xml zipfile zlib zoneinfo
     """
-HARMLESS_STANDARD_MODULES = frozenset(_HARMLESS_STANDARD_MODULES_TEXT.split())
+HARMLESS_STANDARD_MODULES = frozenset(
+    [*_HARMLESS_STANDARD_MODULES_TEXT.split(), *HARMLESS_MODULES]
+)
 """Those that hand out no class and no function which the program did not give them, apart from the names below."""
 
 _HARMLESS_NAMES_OF_SYS_TEXT = """
@@ -91,16 +98,24 @@ _HARMLESS_NAMES_OF_SYS_TEXT = """
     set_int_max_str_digits get_int_max_str_digits setrecursionlimit stderr stdin stdlib_module_names stdout
     thread_info version version_info warnoptions winver getwindowsversion builtin_module_names
     """
+_HARMLESS_NAMES_OF_TYPES_TEXT = """
+    AsyncGeneratorType BuiltinFunctionType BuiltinMethodType CoroutineType EllipsisType FrameType GeneratorType
+    GenericAlias MappingProxyType ModuleType NoneType NotImplementedType SimpleNamespace TracebackType UnionType
+    """
+"""An object of one of these is as harmless as where it comes from; the attributes that lead to code count by name."""
 _HARMLESS_NAMES_OF_MODULES = {
     "sys": frozenset(_HARMLESS_NAMES_OF_SYS_TEXT.split()),
-    "types": frozenset(
-        ["EllipsisType", "GenericAlias", "MappingProxyType", "NoneType", "NotImplementedType", "SimpleNamespace", "UnionType"]
-    ),
-}  # fmt: skip
+    "types": frozenset(_HARMLESS_NAMES_OF_TYPES_TEXT.split()),
+    **{
+        module: frozenset(names.split())
+        for module, names in HARMLESS_NAMES_OF_MODULES.items()
+    },
+}
 _REFLECTIVE_NAMES_OF_MODULES = {
     "abc": {"abstractclassmethod"},
     "logging": {"config"},
     "threading": {"setprofile", "setprofile_all_threads", "settrace", "settrace_all_threads"},
+    "xmlrpc": {"server"},
     "typing": {"ForwardRef", "evaluate_forward_ref", "get_protocol_members", "get_type_hints"},
 }  # fmt: skip
 """The rest of these modules is harmless. `get_type_hints` gives the classes that strings name."""
@@ -217,7 +232,9 @@ def find_reflection(
 
 
 def _attributes_giving_hinted_classes(context: AnalyzedWorkspace) -> set[str]:
-    """`show.registry` of `functools.singledispatch`, and `field.type` of a dataclass, where the workspace uses those."""
+    """`show.registry` of `functools.singledispatch`, `field.type` of a dataclass, and `parameter.annotation` of
+    `inspect.signature`, where the workspace uses those.
+    """
     words = {
         word
         for file in context.workspace.files.values()
@@ -228,6 +245,8 @@ def _attributes_giving_hinted_classes(context: AnalyzedWorkspace) -> set[str]:
         found |= {"dispatch", "registry"}
     if {"dataclasses", "fields"} <= words:
         found.add("type")
+    if words & {"Parameter", "Signature", "signature"}:
+        found |= {"annotation", "return_annotation"}
     return found
 
 
@@ -519,6 +538,8 @@ def _may_be_a_file_of_the_workspace(context: AnalyzedWorkspace, module: str) -> 
 
 
 def _is_reflective_module(name: str) -> bool:
+    if name in _HARMLESS_NAMES_OF_MODULES:
+        return False
     top, _, rest = name.partition(".")
     if top != "__main__" and top not in STANDARD_LIBRARY_MODULES:
         return False
@@ -552,9 +573,33 @@ def _why_use_of_module_is_reflective(
             return DynamicAccess.IMPORT_MODULE, f"the module {module} used as a value"
     if isinstance(node, ast.Attribute):
         module = _standard_module_named_by(context, file, node.value)
-        if module is not None and _is_reflective_member(module, node.attr):
+        if module in HARMLESS_NAMES_OF_MODULES and not isinstance(node.ctx, ast.Load):
+            return DynamicAccess.IMPORT_MODULE, f"the change of {module}.{node.attr}"
+        if (
+            module is not None
+            and _is_reflective_member(module, node.attr)
+            and not (
+                module == "types"
+                and node.attr in TYPES_THAT_ARE_HARMLESS_IN_A_TEST
+                and _is_only_tested_for(context, file, node)
+            )
+        ):
             return DynamicAccess.IMPORT_MODULE, f"the use of {module}.{node.attr}"
     return None
+
+
+def _is_only_tested_for(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.Attribute
+) -> bool:
+    """`isinstance(x, types.MethodType)`, also in a tuple."""
+    tested, call = node, context.parents.of(file, node)
+    if isinstance(call, ast.Tuple):
+        tested, call = call, context.parents.of(file, call)
+    return (
+        isinstance(call, ast.Call)
+        and call.args[1:] == [tested]
+        and _is_call_of_builtin(context, file, call, {"isinstance"})
+    )
 
 
 def _standard_module_named_by(
