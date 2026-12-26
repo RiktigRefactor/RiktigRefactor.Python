@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "numbers_to_check"
+  },
+  "refuse": "string-names-symbol",
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python feature: PEP 484 forward references"
+  ],
+  "minimumPythonVersion": "3.9"
+}

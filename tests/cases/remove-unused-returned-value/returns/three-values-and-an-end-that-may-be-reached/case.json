@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §7.2 Assignment statements"
+  ],
+  "notes": "Taking None apart into two variables raises the same error as into three."
+}

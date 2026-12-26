@@ -21,7 +21,7 @@ When the user asked only for a fix or a feature, make only the refactorings that
 | Test one part of a function | `extract-method`, then `make-method-static` if it needs no object |
 | Put behavior where its data is | `make-method-static`, `move-static-member`, `convert-to-instance-method` |
 | Remove duplication | `replace-duplicate-function`, `consolidate-duplicate-conditional-fragments`, `extract-constant` |
-| Simplify a signature | `extract-object-from-arguments`, `replace-parameter-with-value`, `reorder-parameters` |
+| Simplify a signature | `extract-object-from-arguments`, `replace-parameter-with-value`, `reorder-parameters`, `remove-unused-returned-value` |
 | Untangle conditions | `split-and-condition`, `join-nested-ifs`, `chain-exclusive-ifs`, `return-from-each-branch`, `collapse-else-if`, `remove-empty-conditional` |
 | Specialize code for one case, then simplify it | `inline-function`, `unroll-loop`, `simplify-constant-condition` |
 | Remove a needless layer | `inline-function` |
@@ -37,7 +37,7 @@ One refactoring is often only a step: the [recipes](https://github.com/RiktigRef
 | `rename --new-name NAME` | cursor | Renames a local, parameter, function, class, module-level name, method (with its overrides), or `self.name` attribute, with its references. |
 | `extract-iife [--all --new-name NAME]` | range | Wraps an expression or whole statements in an immediately-invoked function that captures nothing; `--all` makes one local function `NAME` for an expression, and calls it at every occurrence in the function. |
 | `move-static-member --target CLASS [--create-target] [--allow-import-changes] [--allow-open-class]` | cursor on the member name, or on a `Source.name` use | Moves a `@staticmethod` or constant class attribute to another closed class (`CLASS` or `module.CLASS`), rewrites `Source.name` to `Target.name`, and adds `from module import CLASS` to each user file; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |
-| `extract-method --new-name NAME` | range | Moves an expression or whole statements of a function into a new module-level function `NAME` that captures nothing, and calls it in their place. |
+| `extract-method --new-name NAME [--allow-repeated-truth-tests]` | range | Moves an expression or whole statements of a function into a new module-level function `NAME` that captures nothing, and calls it in their place; a condition such as `a < b and c < d` needs `--allow-repeated-truth-tests`, which can change behavior where an operand has its own `__bool__`. |
 
 ## Experimental refactorings
 
@@ -53,12 +53,13 @@ Review the diff and run the tests after using one.
 | `return-from-each-branch` | cursor on `name` in `return name` | Returns the value from each branch of the `if` before `return name`, instead of assigning `name`. |
 | `replace-parameter-with-value` | cursor on the parameter | Drops a parameter that every call passes the same literal, and assigns the literal in the body. |
 | `reorder-parameters --parameters NAME... [--allow-evaluation-order-changes]` | cursor on the function | Puts the parameters in the given order (name all of them) and updates every call; `--allow-evaluation-order-changes` also reorders arguments that may depend on each other and cannot be passed by keyword, which can change behavior. |
+| `remove-unused-returned-value [--allow-earlier-release]` | cursor on the value in `return a, b`, or on its variable at a call | Takes a value that no caller reads out of every `return` and every call; one that may be more than a number or a string needs `--allow-earlier-release`, which can change behavior where freeing it does something. |
 | `unroll-loop` | cursor on `for` | Replaces a small `for` over `range(...)` or a tuple of literals with a copy of its body per value. |
 | `simplify-constant-condition` | cursor on `if` or `elif` | Replaces an `if` or `elif` whose condition literals decide, such as `1 == 1` or `False and a`, with the branch that runs; `True and a` becomes `a`. |
 | `convert-to-instance-method --receiver NAME` | cursor on the function | Makes a module-level function a method of the class whose `self` every call passes as `NAME`. |
 | `make-method-static [--receiver-name NAME]` | cursor on the method, or on a `self.method` call | Makes a method of a closed class a `@staticmethod` taking its receiver as `NAME` (default: the class name in snake_case), and rewrites each `self.m(args)` to `Class.m(self, args)`. |
 | `extract-constant --new-name NAME [--all \| --also RANGE...]` | range | Moves a literal to a new module-level constant; `--all` replaces every copy of it in the file. |
-| `extract-variable --new-name NAME [--all \| --also RANGE...]` | range on the expression | Assigns an expression to a new local just before its statement and uses the local in its place; `--all` replaces every occurrence in the function: of a literal or a name, or of any expression with `--allow-fewer-evaluations`, which can change behavior. |
+| `extract-variable --new-name NAME [--all \| --also RANGE...]` | range on the expression | Assigns an expression to a new local just before its statement and uses the local in its place; `--all` replaces every occurrence in the function: of a literal or a name, or of any expression with `--allow-fewer-evaluations`, which can change behavior; a condition such as `a < b and c < d` needs `--allow-repeated-truth-tests`, as for `extract-method`. |
 | `remove-unused-import` | cursor on the imported name | Deletes an import of a name that nothing uses, when not running it cannot be observed. |
 | `introduce-guard-clause` | cursor on `if` | Un-nests an `if` by leaving early with `return`, `continue`, or the jump a branch already ends with or that follows it. |
 | `split-and-condition` | cursor on `if` or `elif` | Turns `if a and b:` without `else` into `if a:` with `if b:` inside it. |

@@ -174,6 +174,8 @@ Files under other hidden directories, hidden files, and files under directories 
 
 ## Extract Non-capturing Lambda / IIFE
 
+- The new function is one more frame for each call, so recursive code reaches the recursion limit (`sys.setrecursionlimit`) at about half the depth, when the call that recurses is in the selection.
+  Extract Method has the same limitation.
 - Statements become a nested `def`, so their `__qualname__` gains `<locals>` parts (and so does that of a lambda or function defined inside an extracted expression), which shows in `repr` and in `pickle` by name.
   A function or class that is defined in the statements and used after them is refused for the same reason; a lambda is not.
   One that a `return` in the statements gives away is accepted, as in a decorator that ends with `return wrapper`: its `__qualname__` changes from `decorate.<locals>.wrapper` to `decorate.<locals>._extracted1.<locals>.wrapper`, and `functools.wraps` replaces it in both.
@@ -337,6 +339,13 @@ This applies to every refactoring that checks for code using a module-level name
 - Replace Condition with Known Value looks only at `if` statements that have the selection in a branch: not at an earlier `if x is None: return`, a `while`, a conditional expression, or an operand of the same `and`.
 - It refuses a variable that is bound anywhere in the statement that holds the selection, and anywhere in a loop around it inside the branch, although some of these bindings run later.
 - A trace function (`sys.settrace`) sees the lines of the new `if`.
+
+## Remove Unused Returned Value
+
+- Only functions whose every call is found: no methods, decorated functions, or functions that are used as a value.
+- Only values of a tuple that every `return` writes out, not the only value of a function.
+- Every call must take the values apart in an assignment of its own, or be a statement; `f()[1]` and `return f()` are refused.
+- With `allowEarlierRelease`, the value is freed earlier, which a finalizer (`__del__`), a weak reference, or an object such as a `TemporaryDirectory` shows.
 
 ## Extract Method
 

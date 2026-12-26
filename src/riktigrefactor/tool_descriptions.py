@@ -114,6 +114,10 @@ OPTIONS = {
         "Go on although an expression is then evaluated fewer times, or no longer. This can change behavior: ask the "
         "user first."
     ),
+    "allowRepeatedTruthTests": _boolean(
+        "Name a condition such as `a < b and c < d` although the truth of an operand is then tested twice, which only an "
+        "object with its own `__bool__` or `__len__` can notice. This can change behavior: ask the user first."
+    ),
     "allowCustomEquality": _boolean(
         "Go on although the variable might hold an object with its own `__eq__`. This can change behavior: ask the "
         "user first."
@@ -121,6 +125,10 @@ OPTIONS = {
     "allowUnprovenBoolean": _boolean(
         "Assume that a variable or an attribute that is a test by itself, as in `if verbose:` or `if self.verbose:`, "
         "holds True or False. This can change behavior: ask the user first."
+    ),
+    "allowEarlierRelease": _boolean(
+        "Remove a value although it may be an object that does something when it is freed, such as a "
+        "`TemporaryDirectory`. This can change behavior: ask the user first."
     ),
     "condition": _string(
         'The condition to test, such as `kind == "night"`, which may test only local variables.'
@@ -225,6 +233,15 @@ TOOL_DESCRIPTIONS = {
         "A cursor on the parameter in the `def`.",
         "Every call of the function is visible and passes the same immutable literal.",
         ("calls-not-traced", "argument-values-differ", "call-not-analyzable"),
+    ),
+    "remove-unused-returned-value": ToolDescription(
+        "Takes a value that no caller reads out of every `return` of a function, and out of every call.",
+        "A function returns several values, as after `extract_method`, and nobody uses one of them.",
+        "A cursor on the value in a `return a, b`, or on the variable that receives it, as in `a, b = f()`.",
+        "Every call is found and takes the values apart, no caller reads that variable, and the value is a literal or a "
+        "variable that holds plain values.",
+        ("returned-value-is-used", "value-end-may-matter", "calls-not-traced"),
+        ("allowEarlierRelease",),
     ),
     "reorder-parameters": ToolDescription(
         "Puts the parameters of a function in another order and updates every call.",
@@ -407,7 +424,7 @@ TOOL_DESCRIPTIONS = {
             "non-local-control-flow",
             "writes-lost-on-exception",
         ),
-        ("newName",),
+        ("newName", "allowRepeatedTruthTests"),
         ("newName",),
     ),
     "extract-generator": ToolDescription(
@@ -442,6 +459,7 @@ TOOL_DESCRIPTIONS = {
             "additionalOccurrences",
             "allOccurrences",
             "allowFewerEvaluations",
+            "allowRepeatedTruthTests",
         ),
         ("newName",),
     ),

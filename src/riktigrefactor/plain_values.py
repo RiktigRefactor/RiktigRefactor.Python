@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Callable
+from collections.abc import Callable, Container
 
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.literals import is_immutable_literal
+from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind
+from riktigrefactor.workspace import SourceFile
 
 _COMPARISONS_GIVING_BOOL = (ast.Is, ast.IsNot, ast.In, ast.NotIn)
 
@@ -40,3 +43,51 @@ def is_plain_value(node: ast.expr, is_plain_name: Callable[[ast.Name], bool]) ->
             len(node.ops) == 1 and isinstance(node.ops[0], _COMPARISONS_GIVING_BOOL)
         ) or all(is_plain(operand) for operand in (node.left, *node.comparators))
     return False
+
+
+def holds_only_plain_values(
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    variable: Symbol,
+    targets_to_skip: Container[int] = (),
+) -> bool:
+    """Whether every binding of the variable of a function is an assignment of a plain value, apart from the targets whose
+    `id` is given.
+    """
+    module = context.bindings.module_of_file(file.path)
+    checked: set[Symbol] = set()
+
+    def is_plain(symbol: Symbol) -> bool:
+        if symbol in checked:
+            return True  # its bindings are checked once, and one that is not plain decides for all
+        checked.add(symbol)
+        return all(
+            binding.role is OccurrenceRole.ANNOTATION_ONLY
+            or id(binding.node) in targets_to_skip
+            or assigns_a_plain_value(binding.node)
+            for binding in context.bindings.binding_occurrences_of(symbol)
+        )
+
+    def assigns_a_plain_value(target: ast.AST) -> bool:
+        statement = context.parents.of(file, target)
+        is_assigned_a_value = (
+            isinstance(statement, ast.Assign)
+            and any(other is target for other in statement.targets)
+        ) or (
+            isinstance(statement, (ast.AugAssign, ast.AnnAssign))
+            and statement.target is target
+            and statement.value is not None
+        )
+        return is_assigned_a_value and is_plain_value(statement.value, is_plain_name)
+
+    def is_plain_name(name: ast.Name) -> bool:
+        occurrences = module.occurrences_of_node(name)
+        return (
+            len(occurrences) == 1
+            and not occurrences[0].alternatives
+            and occurrences[0].symbol.kind is SymbolKind.BINDING
+            and occurrences[0].symbol.scope == variable.scope
+            and is_plain(occurrences[0].symbol)
+        )
+
+    return is_plain(variable)

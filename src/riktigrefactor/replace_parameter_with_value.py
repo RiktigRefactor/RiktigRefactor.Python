@@ -25,6 +25,7 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.rename import _all_calls_of_function_if_known, _WhyCallsAreNotTraced
+from riktigrefactor.reorder_parameters import check_no_text_names, names_of_function
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, analyze_workspace
 from riktigrefactor.source_statements import (
@@ -95,6 +96,9 @@ def replace_parameter_with_value(
             context, function_symbol, function_file.location_of_node(function)
         )
     calls = _every_call(context, function, function_file)
+    check_no_text_names(
+        context, function.name, names_of_function(context, function_symbol)
+    )
     arguments = [
         (call_file, call, _argument_for(call_file, function, parameter, call))
         for call_file, call in calls

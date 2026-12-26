@@ -14,9 +14,7 @@
     Telling code that only reads `__path__` from code that changes it, and importable entries from data files, would allow them.
   - Extract Method takes a variable assigned under `if 1:` or before `break` in `while True:` for possibly unbound; and it refuses every expression in an f-string field, statements after `;` or on the line of `if a:`, and a type alias statement in the selection.
     A nested `def` or class whose annotations mention a local that does not change is extracted; it is refused (`declaration-escapes`) only when the rest of the function uses it, which is needed, since its `__qualname__` would name the new function.
-  - Extract Method and Extract Non-capturing Lambda / IIFE return a variable that nothing reads when its value could be an object that does something when it is freed, such as `lead = first - second` for parameters, which gives `lead, result = ...`; no refactoring removes the unread name from the assignment.
-    A refactoring that removes an unused returned value, or an option that accepts that the object is freed earlier (which the specification counts as a limitation), would.
-  - Extract Variable and Extract Method refuse to name a compound condition, such as `(a < 4 and b < 4) and (a + b < 6)` in an `if` (`truth-test-count-changes`), also where every operand certainly gives a `bool`, whose truth can be tested any number of times; there is no option to allow it.
+  - Extract Method and Extract Non-capturing Lambda / IIFE return a variable that nothing reads when its value could be an object that does something when it is freed, such as `lead = first - second` for parameters, which gives `lead, result = ...`; Remove Unused Returned Value removes it afterwards, with `allowEarlierRelease`.
   - Extract Constant refuses a list that is assigned to a local which is only indexed (`mutable-literal-may-escape`), and Remove Dead Assignment refuses `temp = 0` where a later assignment comes before every read (`variable-is-used`); Split Variable first helps with the second.
   - Make Method Static refuses a call with parentheses around its first argument, such as `self.scaled((x))`, which it could keep.
   - Extract Method and Extract Non-capturing Lambda / IIFE refuse a variable that only unreachable code reads, which could be passed.
@@ -50,6 +48,11 @@
 - `visible-outside-workspace` does not follow a star import that makes a private module's name public.
 - Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship an executable with an embedded interpreter, which asks the project's own Python for what depends on its version, and refuses where that matters and it finds none.
 - Windows before Python 3.15: check that output with characters outside the code page, such as a non-ASCII name in a commit message, can be piped; if not, write standard output as UTF-8.
+- Release the newer refactorings: npm 0.2.0 and `next` lack Introduce Empty Conditional, Replace Condition with Known Value, Remove Empty Conditional and Collapse Else-If, which the [Gilded Rose tutorial](https://github.com/RiktigRefactor/RiktigRefactor.Tutorial.GildedRose) needs, and PyPI has no package yet.
+- Refusals name an option only as in a request, such as `allowFewerEvaluations`; name the flag `--allow-fewer-evaluations` too, as Java and TypeScript do.
+- `expression-not-stable` of Extract Variable is hard to read, also in `explain-refusal`: say first that the expression could change between its occurrences, and which option accepts that.
+- `pattern-not-found` and `pattern-ambiguous` show the pattern as a Python literal, so `\n` comes out as `\\n`; show it as it was given.
+- `npm install -g github:RiktigRefactor/RiktigRefactor.Python` leaves a broken link (npm 10 with Node.js 22); the URL of the `main.tar.gz` archive works.
 - `riktig-py doctor` says to update with `npm install --global`, also for an installation from PyPI.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.

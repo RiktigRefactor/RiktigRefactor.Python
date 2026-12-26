@@ -147,7 +147,7 @@ In detail:
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
-- `not-a-static-member`, `target-not-usable`, `target-module-not-usable`, `member-name-taken`, `reference-not-movable`, `member-not-movable`, `class-not-closed`, `dynamic-access-possible`, `staticmethod-not-builtin`, `new-import-needed`, `import-cycle`, `re-export-possible`, `syntax-not-supported`, and `module-may-have-another-name`.
+- `not-a-static-member`, `target-not-usable`, `target-module-not-usable`, `member-name-taken`, `reference-not-movable`, `member-not-movable`, `class-not-closed`, `dynamic-access-possible`, `string-names-symbol` (a string that is used as a type names the member), `staticmethod-not-builtin`, `new-import-needed`, `import-cycle`, `re-export-possible`, `syntax-not-supported`, and `module-may-have-another-name`.
 
 ## Command
 

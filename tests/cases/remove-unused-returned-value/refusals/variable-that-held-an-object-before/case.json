@@ -1,0 +1,8 @@
+{
+  "refuse": "value-end-may-matter",
+  "spec": [
+    "Python §7.6 The return statement",
+    "Python §7.2 Assignment statements"
+  ],
+  "notes": "The assignment to _ frees the TemporaryDirectory, whose files are then deleted. The program does not assert that, because Python does not promise when it frees an object."
+}

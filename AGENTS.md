@@ -46,7 +46,9 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `names_in_build_files.py`: the words of `pyproject.toml`, `setup.cfg`, `setup.py`, `tox.ini`, and the files that `setup.cfg` reads, which may name a module and an object in it.
 - `strings_as_types.py`: strings that are evaluated by name as types, such as string annotations.
 - `spelled_names.py`: whether anything in the workspace spells a name; `star_imports.py`: where a star import takes a global; `dunder_all.py`: the one place that decides whether anything but the statements of a module may set its `__all__`; `function_uses.py`: uses of a function that cannot call it; `literals.py`: literals of immutable types.
-- `plain_values.py`: expressions that certainly give a value of an immutable builtin type, whose end nothing can see; the two extractions leave out unread variables that hold only these.
+- `own_scope.py`: the code that a function runs itself, which includes the headers of the functions and classes in it.
+- `context_managers.py`: which `with` statements certainly let every exception go on.
+- `plain_values.py`: expressions that certainly give a value of an immutable builtin type, whose end nothing can see, and variables that hold only these; the two extractions leave such a variable out when it is unread, and Remove Unused Returned Value removes one.
 - `names_in_stubs.py`: stub files (`.pyi`), which may declare a name that Rename would change.
 - `outside_callers.py`: whether code outside the workspace, or a protocol of Python such as `__getnewargs_ex__` or a class created by `type(...)`, may call a function or method, and so pass its parameters by keyword.
 - `names_looked_up.py`: the names that Python and the standard library look up on objects that they get.
@@ -67,6 +69,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `visible_changes.py`: what a function visibly does to an object that an expression reads, also through a likely alias.
 - `reindentation.py`: re-indenting the lines of statements, or refusing where that could change them, and those of an expression that moves.
 - `parentheses.py`: where an expression that takes the place of another one plainly needs no parentheses, for Inline Variable and Inline Function.
+- `names_shared_with_caller.py`: when a local of an inlined function can share a variable of the caller, for Inline Function.
 - `if_headers.py`: the text of `if` and `elif` headers and their bodies, for Split And-Condition, Join Nested Ifs, Collapse Else-If, and Expand Else-If.
 - `if_chains.py`: the branches of an `if`/`elif`/`else` chain, and what may move into or out of them, for Consolidate Duplicate Conditional Fragments and Move Statement into Branches (Chain Exclusive Ifs uses `is_elif`).
 - `conditions_on_locals.py`: conditions that run no code and cannot raise, and what one says about another, for Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value; `changes_of_flags.py`: what may assign an attribute that is assumed to be a flag; `tested_locals.py`: what these share with Chain Exclusive Ifs; `selected_expression.py`: the expression that a range selects.

@@ -79,6 +79,7 @@ The tool has these refactorings, and Batch to run any of them together:
 | [Replace Duplicate Method (Python: function)](docs/replace-duplicate-function.md) | 🟡 |
 | [Replace Parameter with Value](docs/replace-parameter-with-value.md) | 🟡 |
 | [Reorder Parameters](docs/reorder-parameters.md) | 🟡 |
+| [Remove Unused Returned Value](docs/remove-unused-returned-value.md) | 🟡 |
 | [Return from Each Branch](docs/return-from-each-branch.md) | 🟡 |
 | [Unroll Loop](docs/unroll-loop.md) | 🟡 |
 | [Simplify Constant Condition](docs/simplify-constant-condition.md) | 🟡 |
@@ -198,6 +199,11 @@ See [docs/return-from-each-branch.md](docs/return-from-each-branch.md).
 
 When every call passes the same literal for a parameter, assigns it in the body and drops the parameter and the arguments.
 See [docs/replace-parameter-with-value.md](docs/replace-parameter-with-value.md).
+
+### Remove Unused Returned Value
+
+Takes a value that no caller reads out of every `return` of a function, and out of every call.
+See [docs/remove-unused-returned-value.md](docs/remove-unused-returned-value.md).
 
 ### Reorder Parameters
 
