@@ -69,11 +69,12 @@ def refusal(root):
         choose_version(root, None)
     assert raised.value.code == "python-version-needed"
     text = f"{raised.value.message}\nsuggestion: {raised.value.suggestion}"
-    text = text.replace(str(root.resolve()), "<project>").replace("\\", "/")
-    text = text.replace(f"Python {RUNNING},", "Python RUNNING,")
-    return text.replace(f'"{RUNNING}"', '"RUNNING"').replace(
-        f"--python {RUNNING}", "--python RUNNING"
-    )
+    return text.replace(str(root.resolve()), "<project>").replace("\\", "/")
+
+
+def refusal_that_suggests_the_running_version(root):
+    """With RUNNING for the version, which must not be used for a project that names versions itself."""
+    return re.sub(rf"\b{re.escape(RUNNING)}\b", "RUNNING", refusal(root))
 
 
 @pytest.mark.parametrize(
@@ -148,7 +149,7 @@ def test_a_project_that_says_nothing(project):
     suggestion: If the project runs on Python RUNNING, as riktig-py does now, set the option "python": "RUNNING" (--python RUNNING). To save it for the project, create <project>/riktig.toml with:
     python = "RUNNING"
     """
-    verify_inline(refusal(project))
+    verify_inline(refusal_that_suggests_the_running_version(project))
 
 
 def test_a_computed_value_in_setup_py(project):
@@ -158,7 +159,7 @@ def test_a_computed_value_in_setup_py(project):
     python = "RUNNING"
     """
     write(project, {"setup.py": setup_py("'==3.' + open('minor').read()")})
-    verify_inline(refusal(project))
+    verify_inline(refusal_that_suggests_the_running_version(project))
 
 
 def test_a_setting_that_is_not_a_string(project):
@@ -167,7 +168,7 @@ def test_a_setting_that_is_not_a_string(project):
     suggestion: Write the version there as a string, such as python = "RUNNING".
     """
     write(project, {"pyproject.toml": "[tool.riktig]\npython = 3.10\n"})
-    verify_inline(refusal(project))
+    verify_inline(refusal_that_suggests_the_running_version(project))
 
 
 def test_projects_of_one_workspace_that_name_different_versions(project):
@@ -208,7 +209,7 @@ def test_nothing_that_names_one_version_for_sure(project, files):
 
 def test_without_a_lowest_version_the_running_one_is_the_suggestion(project):
     write(project, {"pyproject.toml": requires("<4")})
-    assert '"python": "RUNNING"' in refusal(project)
+    assert f'"python": "{RUNNING}"' in refusal(project)
 
 
 def test_the_suggestion_is_a_version_that_riktig_can_use(project):

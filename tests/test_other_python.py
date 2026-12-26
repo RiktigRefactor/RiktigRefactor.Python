@@ -167,7 +167,9 @@ def test_the_command_runs_with_every_version_that_is_installed(project, capfd, v
 
     code = cli.main([*RENAME, "--workspace", str(project), "--apply"])
 
-    assert (code, capfd.readouterr().out) == (0, "applied changes to 1 file(s)\n")
+    # As from any program, the line ends with \r\n on Windows.
+    printed = capfd.readouterr().out.splitlines()
+    assert (code, printed) == (0, ["applied changes to 1 file(s)"])
     assert (project / "app.py").read_text(encoding="utf-8") == (
         "total = 1\nprint(total)\n"
     )
@@ -182,6 +184,27 @@ def another_installed_version():
                 continue
             return version
     return pytest.skip("needs a second version of Python")
+
+
+def bytes_printed(project, version, *more):
+    """By a process of its own, which starts the other Python when the version is not the running one."""
+    save_version(project, version)
+    command = [sys.executable, "-m", "riktigrefactor", *RENAME, *more]
+    done = subprocess.run(
+        [*command, "--workspace", str(project)],
+        capture_output=True,
+        check=False,
+    )
+    return done.returncode, done.stdout, done.stderr
+
+
+@pytest.mark.parametrize("more", [[], ["--json"]], ids=["diff", "json"])
+def test_the_other_python_prints_the_same_bytes(project, more):
+    other = another_installed_version()
+    write_program(project, "count = 1\nprint(count)\n", RUNNING_VERSION)
+    direct = bytes_printed(project, RUNNING_VERSION, *more)
+    assert direct[0] == 0
+    assert bytes_printed(project, other, *more) == direct
 
 
 def test_the_exit_code_and_json_are_those_of_the_other_python(project, capfd):
@@ -204,9 +227,8 @@ def test_the_mcp_server_answers_with_the_python_of_each_project(project, tmp_pat
     assert not result["isError"]
     assert len(result["structuredContent"]["edits"]) == 2
 
-    arguments["options"]["python"] = name_of(RUNNING_VERSION)
-    here = mcp_tools.call_tool("rename", arguments)["structuredContent"]
-    assert here["edits"] == result["structuredContent"]["edits"]
+    save_version(project, RUNNING_VERSION)
+    assert mcp_tools.call_tool("rename", arguments) == result
 
 
 def test_doctor_loads_the_workspace_with_the_chosen_python(project, capfd, monkeypatch):
