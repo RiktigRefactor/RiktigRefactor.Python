@@ -662,7 +662,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Pass the argument explicitly in the call.",),
     ),
     "local-name-taken": Explanation(
-        "Inline Function: the caller already uses the name a parameter or local of the function would get.",
+        "Inline Function: the caller already uses the name a parameter or local of the function would get, and the inlined code cannot share the caller's variable: its value may still be read, a nested function uses it, an argument reads or assigns it at the wrong time, or it may hold an object that would be freed earlier.",
         ("Give `newLocalNames` another name for the local.",),
     ),
     "global-resolves-differently": Explanation(

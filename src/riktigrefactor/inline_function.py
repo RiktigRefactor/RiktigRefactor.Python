@@ -19,6 +19,7 @@ from riktigrefactor import newer_syntax, parentheses, syntax_trees
 from riktigrefactor.definite_assignment import AssignmentFlow, OccurrenceIndex
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
+from riktigrefactor.independent_expressions import IndependentExpressions
 from riktigrefactor.literals import is_immutable_literal
 from riktigrefactor.lost_comments import comment_lost
 from riktigrefactor.members_with_a_role import check_function_has_no_role
@@ -27,6 +28,7 @@ from riktigrefactor.names_in_strings import (
     global_may_be_rebound,
 )
 from riktigrefactor.names_set_from_outside import why_builtin_may_be_hidden_in
+from riktigrefactor.names_shared_with_caller import NamesInCaller, is_read_by
 from riktigrefactor.protocol import (
     InlineFunctionRequest,
     Location,
@@ -187,6 +189,8 @@ class _CallPlan:
     """Each parameter that is the caller's own parameter of the same name, passed as is, with the argument."""
     insertion: str
     replacement: str
+    statement_goes_away: bool = False
+    """Whether the call's statement would only assign a variable to itself."""
 
 
 @experimental_refactoring
@@ -217,6 +221,12 @@ def inline_function(request: InlineFunctionRequest, workspace: Workspace) -> Res
         line_start = plan.file.line_start_offset(
             plan.file.position_of_offset(plan.file.start_offset(plan.statement)).line
         )
+        if plan.statement_goes_away:
+            _, end = lines_of_statement(plan.file, plan.statement)
+            edits.append(
+                workspace.edit(plan.file.path, line_start, end, plan.insertion)
+            )
+            continue
         if plan.insertion:
             edits.append(
                 workspace.edit(plan.file.path, line_start, line_start, plan.insertion)
@@ -685,8 +695,21 @@ def _plan_call(
         for name, symbol in function.local_symbols.items()
         if symbol not in reused
     }
-    _check_names_are_free_in_caller(
-        context, function, file, caller, new_names, location
+    already_assigned = {
+        name
+        for name, value, value_file in values
+        if value_file is file
+        and isinstance(value, ast.Name)
+        and value.id == new_names.get(name)
+        and _is_bound_variable_of(context, file, caller, value)
+    }
+    """Parameters that get the caller's variable whose name they have."""
+    _check_names_can_be_used_in_caller(
+        function,
+        NamesInCaller(context, file, caller, statement, call),
+        new_names,
+        [value for value in values if value[0] not in already_assigned],
+        location,
     )
     _check_globals_resolve_the_same(context, function, file, caller, location)
     introduced = [
@@ -702,7 +725,7 @@ def _plan_call(
     assignments = []
     for name, value, value_file in values:
         symbol = function.local_symbols.get(name)
-        if symbol in reused:
+        if symbol in reused or name in already_assigned:
             continue
         value_occurrences = [
             o
@@ -749,6 +772,13 @@ def _plan_call(
         reused,
         "".join(lines) + body_text,
         replacement,
+        statement_goes_away=bool(lines or body_text)
+        and isinstance(statement, ast.Assign)
+        and statement.value is call
+        and isinstance(function.returned, ast.Name)
+        and [target.id for target in statement.targets if isinstance(target, ast.Name)]
+        == [replacement]
+        and len(statement.targets) == 1,
     )
 
 
@@ -1081,6 +1111,18 @@ def _values_by_parameter(
     return values
 
 
+def _is_bound_variable_of(
+    context: AnalyzedWorkspace, file: SourceFile, caller: Scope, name: ast.Name
+) -> bool:
+    """Whether the name is a variable of the caller that certainly has a value there."""
+    occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(name)
+    return (
+        len(occurrences) == 1
+        and occurrences[0].symbol.scope == caller.path
+        and IndependentExpressions(context).is_stable_name(file, name)
+    )
+
+
 def _reused_parameters(
     context: AnalyzedWorkspace,
     function: _Function,
@@ -1129,13 +1171,16 @@ def _reused_parameters(
             for o in function.body_occurrences
         )
         if (
-            OccurrenceRole.PARAMETER in roles
-            and roles
+            roles
             <= {
                 OccurrenceRole.PARAMETER,
                 OccurrenceRole.WRITE,
                 OccurrenceRole.AUGMENTED_WRITE,
             }
+            and (
+                OccurrenceRole.PARAMETER in roles
+                or _is_bound_variable_of(context, file, caller, value)
+            )
             and not is_deleted
             and not is_assigned_by_another_scope
             and not is_assigned_during_call
@@ -1145,34 +1190,13 @@ def _reused_parameters(
     return reused
 
 
-def _check_names_are_free_in_caller(
-    context: AnalyzedWorkspace,
+def _check_names_can_be_used_in_caller(
     function: _Function,
-    file: SourceFile,
-    caller: Scope,
+    names: NamesInCaller,
     new_names: dict[str, str],
+    values: list[tuple[str, ast.expr, SourceFile]],
     location: Location,
 ) -> None:
-    caller_node = caller.node
-    start = min(
-        [
-            file.start_offset(caller_node),
-            *(file.start_offset(d) for d in caller_node.decorator_list),
-        ]
-    )
-    end = file.end_offset(caller_node)
-    used = set()
-    for occurrence in context.bindings.occurrences_in_file(file.path):
-        if start <= occurrence.start_offset and occurrence.end_offset <= end:
-            if occurrence.role in (
-                OccurrenceRole.ATTRIBUTE_READ,
-                OccurrenceRole.ATTRIBUTE_WRITE,
-                OccurrenceRole.ATTRIBUTE_DELETE,
-                OccurrenceRole.KEYWORD_ARGUMENT,
-            ):
-                continue
-            used.add(unicodedata.normalize("NFKC", occurrence.source_name))
-            used.add(occurrence.symbol.name)
     used_by_body = {
         o.symbol.name
         for o in function.body_occurrences
@@ -1186,14 +1210,39 @@ def _check_names_are_free_in_caller(
                 location,
                 f"Give the local another name with newLocalNames (--new-local-name {old}=NEW).",
             )
-        if new in used:
+        why = names.why_not_assignable(new)
+        if why is None and _is_assigned_before_an_argument_reads_it(
+            names, old, new, values
+        ):
+            why = "reads its variable in a later argument of the call"
+        if why is not None:
             raise _refuse(
                 InlineFunctionCodes.LOCAL_NAME_TAKEN,
-                f"The caller {caller.display_name} already uses the name {new}, which the function's local {old} "
-                "would become.",
+                f"The caller {names.caller.display_name} already uses the name {new}, which the function's local {old} "
+                f"would become, and {why}.",
                 location,
                 f"Give the local another name with newLocalNames (--new-local-name {old}=NEW).",
             )
+
+
+def _is_assigned_before_an_argument_reads_it(
+    names: NamesInCaller,
+    parameter: str,
+    new_name: str,
+    values: list[tuple[str, ast.expr, SourceFile]],
+) -> bool:
+    """`f(b, a)` for parameters `a, b` would become `a = b` and `b = a`, which reads the new `a`."""
+    order = [name for name, _, _ in values]
+    if parameter not in order:
+        return False
+    variable = Symbol(
+        SymbolKind.BINDING, names.file.module_key, names.caller.path, new_name
+    )
+    return any(
+        value_file is names.file
+        and is_read_by(names.context, names.file, variable, value)
+        for _, value, value_file in values[order.index(parameter) + 1 :]
+    )
 
 
 def _check_globals_resolve_the_same(
@@ -1574,7 +1623,10 @@ def _verify_plan(
             _in_order(function.returned_occurrences, expected),
         )
     ]
-    if plan.insertion:
+    if plan.statement_goes_away:
+        _, end = lines_of_statement(file, plan.statement)
+        regions = [(line_start, end, insertion_expected)]
+    elif plan.insertion:
         regions.append((line_start, line_start, insertion_expected))
     for start, end, region_expected in regions:
         index = next(
@@ -1602,10 +1654,14 @@ def _verify_plan(
             )
 
     expected_statements = _expected_statements(function, plan)
-    new_statement_start = shifter.shift(line_start) + len(plan.indentation)
-    actual_statements = _statements_ending_with(
-        new_file, new_statement_start, len(expected_statements)
-    )
+    if plan.statement_goes_away:
+        expected_statements.pop()
+        actual_statements = _statements_within(new_file, new_start, new_end)
+    else:
+        new_statement_start = shifter.shift(line_start) + len(plan.indentation)
+        actual_statements = _statements_ending_with(
+            new_file, new_statement_start, len(expected_statements)
+        )
     if [_head_dump(s) for s in actual_statements] != [
         _head_dump(s) for s in expected_statements
     ]:
@@ -1665,6 +1721,25 @@ def _copy_with_names(node: ast.AST, names_by_node: dict[int, str]):
         if id(original) in names_by_node:
             copied.id = names_by_node[id(original)]
     return duplicate
+
+
+def _statements_within(file: SourceFile, start: int, end: int) -> list[ast.stmt]:
+    """The outermost statements between the offsets."""
+    found: list[ast.stmt] = []
+
+    def visit(node: ast.AST) -> None:
+        for child in ast.iter_child_nodes(node):
+            if (
+                isinstance(child, ast.stmt)
+                and start <= file.start_offset(child)
+                and file.end_offset(child) <= end
+            ):
+                found.append(child)
+            else:
+                visit(child)
+
+    visit(file.tree)
+    return found
 
 
 def _statements_ending_with(
