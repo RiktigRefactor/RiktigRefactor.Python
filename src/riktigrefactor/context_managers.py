@@ -13,9 +13,7 @@ from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_set_from_outside import why_global_may_be_set_from_outside
 from riktigrefactor.own_scope import FUNCTIONS, nodes_of_the_scope
 from riktigrefactor.semantics import (
-    BINDING_ROLES,
     OccurrenceRole,
-    ScopeKind,
     Symbol,
     SymbolKind,
 )
@@ -30,7 +28,10 @@ _MANAGERS_OF_THE_STANDARD_LIBRARY = {
     "threading.BoundedSemaphore", "threading.Condition", "threading.Lock", "threading.RLock", "threading.Semaphore",
     "zipfile.ZipFile",
 }  # fmt: skip
-"""Their `__exit__` returns None or False."""
+"""Their `__exit__` returns None or False, whatever the arguments, apart from those that `_may_supply_a_manager` finds."""
+_OTHER_WAYS_TO_SET_ATTRIBUTES = {
+    "__dict__", "__getattr__", "__getattribute__", "__new__", "__setattr__", "__setstate__", "delattr", "setattr", "vars",
+}  # fmt: skip
 _TRY_NODES = (ast.Try, *((ast.TryStar,) if hasattr(ast, "TryStar") else ()))
 
 
@@ -80,6 +81,7 @@ class _Managers:
         if origin.kind is SymbolKind.EXTERNAL:
             return (
                 f"{origin.module}.{origin.name}" in _MANAGERS_OF_THE_STANDARD_LIBRARY
+                and not _may_supply_a_manager(call, origin.name)
                 and not self._may_be_replaced(origin.name)
             )
         definitions = self.context.bindings.binding_occurrences_of(origin)
@@ -149,35 +151,66 @@ class _Managers:
     def _is_own_attribute_with_a_known_one(
         self, file: SourceFile, attribute: ast.Attribute
     ) -> bool:
-        """`self._lock`, when whatever the workspace assigns to an attribute of that name is known."""
-        if not (isinstance(attribute.value, ast.Name) and attribute.value.id == "self"):
+        """`self._lock` in a method of a class whose objects get their attributes only by assignments that are written, when
+        whatever the workspace assigns to an attribute of that name is known.
+        """
+        owner = self._class_whose_object_is(file, attribute.value)
+        if owner is None or not self._sets_attributes_only_by_assignment(owner):
             return False
-        is_assigned = False
+        is_assigned_in_the_class = False
+        nodes_of_the_class = {id(node) for node in ast.walk(owner)}
         for other in self.context.workspace.files.values():
             for node in ast.walk(other.tree):
                 if isinstance(node, ast.Constant) and node.value == attribute.attr:
                     return False
+                is_in_the_class = id(node) in nodes_of_the_class
                 if (
                     isinstance(node, ast.Attribute)
                     and node.attr == attribute.attr
                     and not isinstance(node.ctx, ast.Load)
-                ):
+                ) or (is_in_the_class and attribute.attr in _names_bound_by(node)):
                     if not self._is_assigned_a_known_one(other, node):
                         return False
-                    is_assigned = True
-        for occurrence in self.context.bindings.occurrences:
-            if (
-                occurrence.symbol.name == attribute.attr
-                and occurrence.role in BINDING_ROLES
-                and occurrence.symbol.scope
-                and occurrence.symbol.scope[-1].kind is ScopeKind.CLASS
-            ):
-                if not self._is_assigned_a_known_one(
-                    self.context.file(occurrence.file), occurrence.node
-                ):
-                    return False
-                is_assigned = True
-        return is_assigned
+                    is_assigned_in_the_class |= is_in_the_class
+        return is_assigned_in_the_class
+
+    def _class_whose_object_is(
+        self, file: SourceFile, node: ast.expr
+    ) -> ast.ClassDef | None:
+        """The class, for the first parameter of one of its methods, which nothing assigns again."""
+        if not isinstance(node, ast.Name):
+            return None
+        bindings = self.context.bindings
+        occurrences = bindings.module_of_file(file.path).occurrences_of_node(node)
+        if len(occurrences) != 1 or occurrences[0].alternatives:
+            return None
+        assigned = bindings.binding_occurrences_of(occurrences[0].symbol)
+        if len(assigned) != 1 or assigned[0].role is not OccurrenceRole.PARAMETER:
+            return None
+        method = assigned[0].scope.node
+        if (
+            not isinstance(method, FUNCTIONS)
+            or method.decorator_list
+            or assigned[0].node not in [*method.args.args[:1]]
+        ):
+            return None
+        owner = self.context.parents.of(file, method)
+        return owner if isinstance(owner, ast.ClassDef) else None
+
+    def _sets_attributes_only_by_assignment(self, owner: ast.ClassDef) -> bool:
+        if owner.bases or owner.keywords or owner.decorator_list:
+            return False
+        for node in ast.walk(owner):
+            names = {getattr(node, name, None) for name in ("id", "attr", "name")}
+            if names & _OTHER_WAYS_TO_SET_ATTRIBUTES:
+                return False
+        return not any(
+            owner.name in (getattr(base, "id", None), getattr(base, "attr", None))
+            for other in self.context.workspace.files.values()
+            for node in ast.walk(other.tree)
+            if isinstance(node, ast.ClassDef)
+            for base in node.bases
+        )
 
     def _class_returns_nothing_from_exit(
         self, file: SourceFile, definition: ast.ClassDef
@@ -190,7 +223,7 @@ class _Managers:
             if isinstance(statement, FUNCTIONS)
             and statement.name in ("__exit__", "__new__")
         ]
-        is_set_elsewhere = any(
+        is_set_elsewhere = self._may_be_replaced("__exit__") or any(
             occurrence.source_name == "__exit__"
             and occurrence.role not in (OccurrenceRole.DEFINITION, OccurrenceRole.READ)
             for occurrence in self.context.bindings.occurrences
@@ -222,6 +255,8 @@ class _Managers:
             "contextlib",
             "contextmanager",
         ):
+            return False
+        if self._may_be_replaced("contextmanager"):
             return False
         nodes = list(nodes_of_the_scope(function.body))
         self._being_checked.append(id(function))
@@ -259,6 +294,27 @@ class _Managers:
                 return False
             around = self.context.parents.of(file, around)
         return True
+
+
+def _names_bound_by(node: ast.AST) -> tuple[str | None, ...]:
+    if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+        return (node.id,)
+    if isinstance(node, ast.alias):
+        return (node.asname or node.name,)
+    return (getattr(node, "name", None),)
+
+
+def _may_supply_a_manager(call: ast.Call, name: str) -> bool:
+    """`threading.Condition(lock)` leaves `__exit__` to the lock, and `sqlite3.connect(path, factory=Connection)` makes the
+    object that the argument says.
+    """
+    if any(isinstance(argument, ast.Starred) for argument in call.args) or any(
+        keyword.arg in (None, "factory") for keyword in call.keywords
+    ):
+        return True
+    if name == "Condition":
+        return bool(call.args or call.keywords)
+    return name == "connect" and len(call.args) > 1
 
 
 def _is_a_yield(node: ast.AST) -> bool:

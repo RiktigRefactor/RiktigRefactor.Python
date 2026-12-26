@@ -239,6 +239,8 @@ MANAGER_FUNCTION = "import contextlib\n@contextlib.contextmanager\ndef m():\n"
     [
         ("import threading\nlock = threading.Lock()", "lock"),
         ("from threading import Lock\nlock = Lock()", "lock"),
+        ("import threading\nlock = threading.Condition()", "lock"),
+        ("import sqlite3", "sqlite3.connect('a')"),
         ("import tempfile", "tempfile.TemporaryDirectory() as directory"),
         ("import threading\nlock = threading.Lock()", "lock, open(y) as file"),
         (CLASS + "    def __exit__(self, *a): return False", "M()"),
@@ -269,6 +271,10 @@ def test_a_return_inside_with_a_manager_that_suppresses_nothing(setup, manager):
         ("import threading\nlock = threading.Lock()", "lock, x"),
         ("", "x"),
         ("", "x.guard"),
+        ("import threading\nlock = threading.Condition(make())", "lock"),
+        ("import sqlite3", "sqlite3.connect('a', factory=Other)"),
+        ("import sqlite3", "sqlite3.connect('a', **options)"),
+        (CLASS + "    def __exit__(self, *a): pass\nsetattr(M, '__exit__', g)", "M()"),
         (CLASS + "    def __exit__(self, *a): return self.ignores", "M()"),
         (CLASS + "    def __exit__(self, *a): pass\nM.__exit__ = ignore", "M()"),
         (CLASS + "    __exit__ = ignore", "M()"),
@@ -298,6 +304,48 @@ def test_a_return_inside_with_a_manager_that_may_suppress_an_exception(setup, ma
     assert outcome(program_with_manager(setup, manager))[0] == "returns-not-supported"
 
 
+OWN_LOCK = """import threading
+
+
+class Store(Base):
+    def __init__(self):
+        self.lock = threading.Lock()
+
+    def get(self):
+        def f():
+            with self.lock:
+                unread = 1
+                return unread, 2
+
+        unread, b = f()
+        return b
+"""
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "is_accepted"),
+    [
+        ("(Base)", "", True),
+        ("(Base)", "(Base)", False),
+        ("(Base):", ":\n    lock = threading.Lock()\n", True),
+        ("(Base):", ":\n    lock = make()\n", False),
+        ("(Base):", ":\n    def __getattr__(self, name): return 1\n", False),
+        ("(Base):", ":\n    def fill(self, a): self.__dict__.update(a)\n", False),
+        ("(Base):", ":\n    def fill(self, a): vars(self).update(a)\n", False),
+        ("(Base):", ":\n    def fill(self, a): self.lock = a\n", False),
+        ("(Base):", ":\n    def fill(self, a): setattr(self, a, 1)\n", False),
+        ("(Base):", ":\n    @property\n    def lock(self): return 1\n", False),
+        ("self.lock = threading.Lock()", "pass", False),
+        ("get(self)", "get(this, self)", False),
+        ("class Store(Base)", "class Sub(Store, Base): pass\nclass Store", False),
+    ],
+)
+def test_a_return_inside_with_a_lock_of_the_object(old, new, is_accepted):
+    program = OWN_LOCK.replace(old, new).replace("(Base):", ":", old != "(Base)")
+
+    assert (outcome(program)[0] != "returns-not-supported") == is_accepted
+
+
 @pytest.mark.parametrize(
     ("caller", "is_accepted"),
     [
@@ -306,6 +354,8 @@ def test_a_return_inside_with_a_manager_that_may_suppress_an_exception(setup, ma
         ("unread = x < 3\n    unread, b = f(x, 2)", False),
         ("unread = 3\n    unread, b = f(x, 2)", True),
         ("for i in x:\n        unread, b = f(x, 2)\n        unread = x", False),
+        ("for unread in range(3): pass\n    unread, b = f(x, 2)", True),
+        ("for unread in range(3):\n        unread, b = f(x, 2)", True),
         ("for unread in x:\n        unread, b = f(x, 2)", False),
     ],
 )

@@ -19,7 +19,10 @@ from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.function_uses import annotation_only_reads_names
 from riktigrefactor.literals import is_immutable_literal
 from riktigrefactor.members_with_a_role import check_function_has_no_role
-from riktigrefactor.names_set_from_outside import _ROLES_THAT_UNBIND
+from riktigrefactor.names_set_from_outside import (
+    _ROLES_THAT_UNBIND,
+    why_name_may_not_be_the_builtin,
+)
 from riktigrefactor.own_scope import nodes_of_the_scope
 from riktigrefactor.parentheses import is_the_same_without_parentheses
 from riktigrefactor.plain_values import holds_only_plain_values
@@ -434,6 +437,11 @@ def _check_earlier_values_of_targets(
                 for other in context.bindings.binding_occurrences_of(occurrence.symbol)
                 if other.start_offset > occurrence.start_offset
             }
+        skipped |= {
+            id(other.node)
+            for other in context.bindings.binding_occurrences_of(occurrence.symbol)
+            if _counts_a_loop(context, file, other.node)
+        }
         if holds_only_plain_values(context, file, occurrence.symbol, skipped):
             continue
         name, location = occurrence.source_name, file.location_of_node(target)
@@ -455,6 +463,28 @@ def _check_earlier_values_of_targets(
             )
         ]
     return []
+
+
+def _counts_a_loop(
+    context: AnalyzedWorkspace, file: SourceFile, target: ast.AST
+) -> bool:
+    """`_` in `for _ in range(3)`: it holds numbers."""
+    loop = context.parents.of(file, target)
+    if not isinstance(loop, ast.For) or loop.target is not target:
+        return False
+    function = getattr(loop.iter, "func", None)
+    if not isinstance(loop.iter, ast.Call) or not isinstance(function, ast.Name):
+        return False
+    occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(
+        function
+    )
+    return (
+        len(occurrences) == 1
+        and not occurrences[0].alternatives
+        and occurrences[0].symbol.kind is SymbolKind.BUILTIN
+        and occurrences[0].symbol.name == "range"
+        and why_name_may_not_be_the_builtin(context, occurrences[0]) is None
+    )
 
 
 def _is_in_a_loop(context: AnalyzedWorkspace, file: SourceFile, node: ast.AST) -> bool:
