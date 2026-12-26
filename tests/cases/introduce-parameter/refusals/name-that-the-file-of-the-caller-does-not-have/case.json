@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "factor"
+  },
+  "refuse": "name-differs-at-call",
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §4.2.2 Resolution of names"
+  ]
+}

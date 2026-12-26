@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newName": "tax"
+  },
+  "refuse": "call-not-analyzable",
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §6.3.4 Calls"
+  ]
+}

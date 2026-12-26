@@ -249,8 +249,17 @@ def _pytest_passes_arguments_by_name(
 ) -> bool:
     """Whether the parameter is of a test, a hook, or a fixture that is defined in a module or a class."""
     function = context.parents.of(file, context.parents.of(file, parameter))
-    if not isinstance(function, _FUNCTIONS):
-        return False
+    return isinstance(function, _FUNCTIONS) and pytest_gives_arguments_to(
+        context, file, function
+    )
+
+
+def pytest_gives_arguments_to(
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    function: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> bool:
+    """Whether it is a test, a hook, or a fixture: pytest takes a new parameter for the name of a fixture."""
     if not isinstance(context.parents.of(file, function), (ast.Module, ast.ClassDef)):
         return False
     return function.name.startswith(("test", "pytest_")) or _spells_fixture(function)

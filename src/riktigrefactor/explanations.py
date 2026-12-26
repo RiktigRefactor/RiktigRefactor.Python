@@ -197,7 +197,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "truth-test-count-changes": Explanation(
-        "Extract Non-capturing Lambda / IIFE, Extract Method, and Extract Variable: the expression is `and`, `or`, a chained comparison, or `not` or a conditional expression around one, and it is a condition (of an `if`, `elif`, `while`, `assert`, conditional expression, comprehension, or `match` guard) or an operand of `and`, `or`, or `not`, which Python tests by jumping; as a value, the operand that decides it would be tested for truth twice, and that operand is not proven to be a bool or another plain value. `allowRepeatedTruthTests` lifts it for Extract Method and Extract Variable. Inline Function: the function returns such an expression, and the call is such a condition. Split And-Condition and Join Nested Ifs, with Python 3.5 and 3.6 only: an operand may be neither a bool nor a constant, and these versions may test it once or twice. Introduce Guard Clause, with these versions only: the same for a condition with `and` or `or` that would be negated. Simplify Constant Condition: Python 3.5 or 3.6 may test an operand before the constant twice.",
+        "Extract Non-capturing Lambda / IIFE, Extract Method, Extract Variable, and Introduce Parameter: the expression is `and`, `or`, a chained comparison, or `not` or a conditional expression around one, and it is a condition (of an `if`, `elif`, `while`, `assert`, conditional expression, comprehension, or `match` guard) or an operand of `and`, `or`, or `not`, which Python tests by jumping; as a value, the operand that decides it would be tested for truth twice, and that operand is not proven to be a bool or another plain value. `allowRepeatedTruthTests` lifts it for Extract Method and Extract Variable. Inline Function: the function returns such an expression, and the call is such a condition. Split And-Condition and Join Nested Ifs, with Python 3.5 and 3.6 only: an operand may be neither a bool nor a constant, and these versions may test it once or twice. Introduce Guard Clause, with these versions only: the same for a condition with `and` or `or` that would be negated. Simplify Constant Condition: Python 3.5 or 3.6 may test an operand before the constant twice.",
         (
             "Select the whole statement that has the condition, or one operand.",
             "After asking the user, `allowRepeatedTruthTests` tests the operand twice, which only an object with its own `__bool__` or `__len__` can notice.",
@@ -378,14 +378,14 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "calls-not-traced": Explanation(
-        "Replace Parameter with Value and Remove Unused Returned Value: the function may be called where the tool cannot see it: it is a method, a lambda, decorated, bound more than once, used as a value, or reachable by its spelling. Reorder Parameters: the same, or a class body looks the function up and its metaclass may answer the name, or a file imports `__main__`.",
+        "Replace Parameter with Value, Introduce Parameter, and Remove Unused Returned Value: the function may be called where the tool cannot see it: it is a method, a lambda, decorated, bound more than once, used as a value, or reachable by its spelling. Reorder Parameters: the same, or a class body looks the function up and its metaclass may answer the name, or a file imports `__main__`.",
         (
             "Change the uses that the message names to direct calls first.",
             "Or follow a star import or a computed access by explicit names.",
         ),
     ),
     "call-not-analyzable": Explanation(
-        "Replace Parameter with Value: a call uses `*` or `**` unpacking, passes arguments that do not bind to the parameters (so it raises), or has the argument in parentheses or next to a line continuation. Reorder Parameters: a call uses unpacking, does not bind, passes a private name (`__x=`) by keyword, or is where the program can see its source text: in an f-string with `=`, a template string, an annotation, or a type alias.",
+        "Introduce Parameter: a call uses `*` or `**` unpacking, does not bind to the parameters, is part of the selection, or has a generator expression as its only argument; or, with `useDefaultValue`, a call passes an argument that the new parameter would take. Replace Parameter with Value: a call uses `*` or `**` unpacking, passes arguments that do not bind to the parameters (so it raises), or has the argument in parentheses or next to a line continuation. Reorder Parameters: a call uses unpacking, does not bind, passes a private name (`__x=`) by keyword, or is where the program can see its source text: in an f-string with `=`, a template string, an annotation, or a type alias.",
         (
             "Change the call that the message names: pass the arguments without `*` or `**`, outside f-strings and annotations.",
         ),
@@ -603,29 +603,29 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Give another name.",),
     ),
     "name-already-used": Explanation(
-        "Extract Variable, Split Variable, and Extract Non-capturing Lambda / IIFE with `allOccurrences`: the function, or a function or class inside it, already uses the new name. Extract Object from Arguments: the type or parameter name is taken or unusable, or `dataclass` means something else.",
+        "Extract Variable, Introduce Parameter, Split Variable, and Extract Non-capturing Lambda / IIFE with `allOccurrences`: the function, or a function or class inside it, already uses the new name. Extract Object from Arguments: the type or parameter name is taken or unusable, or `dataclass` means something else.",
         ("Give another name that the function does not use.",),
     ),
     "statement-not-supported": Explanation(
-        "Extract Variable: the expression is not in the value of an expression statement, assignment, augmented assignment, `return`, or `raise`, the condition of an `if`, or the iterable of a `for`, of a function; or the statement does not start its line, or is a docstring. Introduce Empty Conditional: the cursor is on no statement, on an `elif` clause, on a statement that does not start its line, or on one outside a function. Extract Non-capturing Lambda / IIFE with `allOccurrences`: the selection is at module level or directly in a class body, or no statement around the occurrences starts its line.",
+        "Introduce Parameter: the selection is not in the body of a function, or not in one of the places below. Extract Variable: the expression is not in the value of an expression statement, assignment, augmented assignment, `return`, or `raise`, the condition of an `if`, or the iterable of a `for`, of a function; or the statement does not start its line, or is a docstring. Introduce Empty Conditional: the cursor is on no statement, on an `elif` clause, on a statement that does not start its line, or on one outside a function. Extract Non-capturing Lambda / IIFE with `allOccurrences`: the selection is at module level or directly in a class body, or no statement around the occurrences starts its line.",
         (
             "Select an expression in an assignment, expression statement, `return`, `raise`, `if`, or `for` header.",
         ),
     ),
     "expression-not-extractable": Explanation(
-        "Extract Variable: the selection is a starred item, a slice, or an assignment target, contains `:=`, a lambda, or a comprehension (except that the whole selection may be one lambda without default arguments), or is inside an f-string or template string or an expression that Python may compute once when it compiles, such as `(1000, 2)`.",
+        "Introduce Parameter: the selection is in an f-string, a pattern, or an annotation, or has a part that a caller cannot evaluate in its place, such as a comprehension, `await`, `locals()`, or a private name. Extract Variable: the selection is a starred item, a slice, or an assignment target, contains `:=`, a lambda, or a comprehension (except that the whole selection may be one lambda without default arguments), or is inside an f-string or template string or an expression that Python may compute once when it compiles, such as `(1000, 2)`.",
         (
             "Select a complete value expression without `:=`, `lambda`, or an assignment target.",
         ),
     ),
     "evaluated-conditionally": Explanation(
-        "Extract Variable: the expression might be evaluated zero times or more than once when its statement runs (after the first operand of `and` or `or`, in a conditional expression's branch, later in a comparison chain, or in a lambda or comprehension).",
+        "Introduce Parameter: the selection is no literal or constant, and is in a branch, a loop, or another block of the function. Extract Variable: the expression might be evaluated zero times or more than once when its statement runs (after the first operand of `and` or `or`, in a conditional expression's branch, later in a comparison chain, or in a lambda or comprehension).",
         (
             "Turn the condition into an `if` statement first, or select the whole expression.",
         ),
     ),
     "evaluation-order-changes": Explanation(
-        "Extract Variable: evaluating the expression before the rest of its statement could be observed, because something evaluated before it may run code, raise, or read what the expression changes.",
+        "Introduce Parameter: the function does something else before it evaluates the selection, or is a generator or async, and one may see what the other does. Extract Variable: evaluating the expression before the rest of its statement could be observed, because something evaluated before it may run code, raise, or read what the expression changes.",
         (
             "Select a larger expression, or run `extract-variable` first on what is evaluated before it.",
         ),
@@ -727,7 +727,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "runtime-protocol-name": Explanation(
-        "Rename: the old or the new name is a dunder name (`__x__`), which Python looks up by spelling; or a name that unittest finds by its spelling, such as `setUpModule`; or, for a method, a name that Python looks up on files, generators, and mappings, such as `write`, or that `isinstance` with a protocol looks for. Convert to Instance Method, Extract Object from Arguments, Inline Function with `inlineAll`, Make Method Static, Reorder Parameters, Replace Duplicate Function, and Replace Parameter with Value: Python, its standard library, unittest, or something that a build file configures may call the function or method by its name, such as `write` of an object that `print` gets.",
+        "Rename: the old or the new name is a dunder name (`__x__`), which Python looks up by spelling; or a name that unittest finds by its spelling, such as `setUpModule`; or, for a method, a name that Python looks up on files, generators, and mappings, such as `write`, or that `isinstance` with a protocol looks for. Convert to Instance Method, Extract Object from Arguments, Inline Function with `inlineAll`, Make Method Static, Reorder Parameters, Replace Duplicate Function, Replace Parameter with Value, Remove Unused Returned Value, and Introduce Parameter: Python, its standard library, unittest, or something that a build file configures may call the function or method by its name, such as `write` of an object that `print` gets.",
         (
             "Keep the name; Python or unittest finds it by its spelling.",
             "Choose another new name if that one is the problem.",
@@ -1058,6 +1058,29 @@ EXPLANATIONS: dict[str, Explanation] = {
         (
             "Check that the flag only ever holds `True` or `False`, that an attribute is not a property, and that nothing sets it with `setattr` or `__dict__`.",
         ),
+    ),
+    "function-not-supported": Explanation(
+        "Introduce Parameter: the function has `*args` or `**kwargs`, which could take the new argument, or a decorator, which may look at the parameters.",
+        ("Add the parameter by hand.",),
+    ),
+    "expression-uses-local": Explanation(
+        "Introduce Parameter: the selection reads a local variable of the function or of one around it, or a parameter that was assigned before, so a caller cannot evaluate it.",
+        (
+            "Select an expression that includes how the variable gets its value.",
+            "Run `inline-variable` on the variable first.",
+        ),
+    ),
+    "name-differs-at-call": Explanation(
+        "Introduce Parameter: a global, an import, or a builtin that the selection reads means something else at a call, or nothing: the file does not import it, a local variable hides it, or it is not certain to have the same value there.",
+        ("Import the name in the file of the call, or rename what hides it.",),
+    ),
+    "argument-not-repeatable": Explanation(
+        "Introduce Parameter: the selection reads a parameter, so the call's argument for it would be evaluated twice, and it is not a literal or a variable that keeps its value.",
+        ("Run `extract-variable` on the argument first.",),
+    ),
+    "default-value-not-immutable": Explanation(
+        "Introduce Parameter with `useDefaultValue`: the selection is not an immutable literal, and Python evaluates a default value only once, when it defines the function.",
+        ("Leave `useDefaultValue` out, so that every call passes the expression.",),
     ),
     "earlier-release": Explanation(
         "Remove Unused Returned Value with `allowEarlierRelease`: the value is freed when the function returns, not when the caller ends, so the program can behave differently if that does something.",

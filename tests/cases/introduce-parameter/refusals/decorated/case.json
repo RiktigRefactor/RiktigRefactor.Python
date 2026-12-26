@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "tax",
+    "useDefaultValue": true
+  },
+  "refuse": "function-not-supported",
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §6.3.4 Calls"
+  ]
+}

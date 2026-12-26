@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "both"
+  },
+  "refuse": "truth-test-count-changes",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §6.11 Boolean operations"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §4.2.1 Binding of names"
+  ],
+  "notes": "The renames change the function that the call names, and the global that the new argument reads."
+}

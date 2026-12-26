@@ -16,6 +16,7 @@ from riktigrefactor.protocol import (
     ExtractMethodRequest,
     ExtractVariableRequest,
     GivenLocation,
+    IntroduceParameterRequest,
     Location,
     RefusalCodes,
     RefusalError,
@@ -36,6 +37,7 @@ def check_selection_pattern(
     | ExtractIifeRequest
     | ExtractMethodRequest
     | ExtractVariableRequest
+    | IntroduceParameterRequest
     | ReplaceConditionWithKnownValueRequest
     | CursorRequest,
     workspace: Workspace,
@@ -47,6 +49,7 @@ def check_selection_pattern(
             ExtractIifeRequest,
             ExtractMethodRequest,
             ExtractVariableRequest,
+            IntroduceParameterRequest,
             ReplaceConditionWithKnownValueRequest,
         ),
     ):

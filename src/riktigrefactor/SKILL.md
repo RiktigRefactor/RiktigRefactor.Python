@@ -21,7 +21,7 @@ When the user asked only for a fix or a feature, make only the refactorings that
 | Test one part of a function | `extract-method`, then `make-method-static` if it needs no object |
 | Put behavior where its data is | `make-method-static`, `move-static-member`, `convert-to-instance-method` |
 | Remove duplication | `replace-duplicate-function`, `consolidate-duplicate-conditional-fragments`, `extract-constant` |
-| Simplify a signature | `extract-object-from-arguments`, `replace-parameter-with-value`, `reorder-parameters`, `remove-unused-returned-value` |
+| Simplify a signature | `extract-object-from-arguments`, `replace-parameter-with-value`, `reorder-parameters`, `introduce-parameter`, `remove-unused-returned-value` |
 | Untangle conditions | `split-and-condition`, `join-nested-ifs`, `chain-exclusive-ifs`, `return-from-each-branch`, `collapse-else-if`, `remove-empty-conditional` |
 | Specialize code for one case, then simplify it | `inline-function`, `unroll-loop`, `simplify-constant-condition` |
 | Remove a needless layer | `inline-function` |
@@ -53,6 +53,7 @@ Review the diff and run the tests after using one.
 | `return-from-each-branch` | cursor on `name` in `return name` | Returns the value from each branch of the `if` before `return name`, instead of assigning `name`. |
 | `replace-parameter-with-value` | cursor on the parameter | Drops a parameter that every call passes the same literal, and assigns the literal in the body. |
 | `reorder-parameters --parameters NAME... [--allow-evaluation-order-changes]` | cursor on the function | Puts the parameters in the given order (name all of them) and updates every call; `--allow-evaluation-order-changes` also reorders arguments that may depend on each other and cannot be passed by keyword, which can change behavior. |
+| `introduce-parameter --new-name NAME [--use-default-value]` | range over an expression in a function | Makes the expression a parameter and passes it at every call; with `--use-default-value`, a literal becomes the default value and no call changes, also for a method. |
 | `remove-unused-returned-value [--allow-earlier-release]` | cursor on the value in `return a, b`, or on its variable at a call | Takes a value that no caller reads out of every `return` and every call; one that may be more than a number or a string needs `--allow-earlier-release`, which can change behavior where freeing it does something. |
 | `unroll-loop` | cursor on `for` | Replaces a small `for` over `range(...)` or a tuple of literals with a copy of its body per value. |
 | `simplify-constant-condition` | cursor on `if` or `elif` | Replaces an `if` or `elif` whose condition literals decide, such as `1 == 1` or `False and a`, with the branch that runs; `True and a` becomes `a`. |

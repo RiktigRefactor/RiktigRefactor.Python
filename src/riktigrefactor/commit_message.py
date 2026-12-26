@@ -402,6 +402,9 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
         f"Replace Parameter `{n.symbol_spelling()}` of "
         f"`{n.qualifier_of_symbol()}` with Value"
     ),
+    "introduce-parameter": lambda n: (
+        f"Introduce Parameter `{n.request.new_name}` of `{n.enclosing()}`"
+    ),
     "remove-unused-returned-value": lambda n: (
         f"Remove Unused Returned Value {n.returned_value()}"
     ),
