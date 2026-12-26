@@ -145,11 +145,20 @@ def update(item):
   For any other expression, such as `item.price * 2`, `item.names[0]` or `item.name()`, it changes nothing.
 - It never skips an occurrence: `--all` still replaces every one or refuses.
 - The tool still refuses what visibly changes the value in the middle: an assignment or `del` of that attribute of the same object, or a new assignment of the variable (`item`).
-  `setattr`, `delattr`, `vars(item)` and `item.__dict__` count when they may be about that attribute, and so does another name that a plain assignment gives the object, such as `same = item`.
-  Your word covers everything else, such as a call that assigns the attribute, or an assignment through a name that only a loop or a call gives the object.
+  `setattr`, `delattr`, `vars(item)` and `item.__dict__` count when they may be about that attribute, and so does another name that a plain assignment in the file gives the object, such as `same = item` or `same, *rest = item, 1`.
+- It refuses too when the file keeps the dictionary of the object's attributes anywhere, such as `d = vars(item)`, since `d["name"] = "x"` does not look like an assignment of the attribute.
 - The variable must be one of the function, or one that is certainly not assigned again elsewhere.
 - The result has the warning `attribute-reads-assumed`, and the commit message names the option.
 - It works with `--also` too.
+
+Your word covers everything else in the middle, and the tool does not warn about it one by one.
+Look for these before you give it:
+
+- a call that assigns the attribute, such as `item.rename()`, or `rename(item)`, also of a nested function;
+- a property or `__getattr__` that gives another value each time;
+- an assignment through a name that the object gets in another way than by a plain assignment: `for same in [item]`, `with item as same`, `same = items[0]`, `same = find()`, or a parameter, as when `other` is `self`;
+- an assignment to the class, such as `type(item).name = "x"` or `Item.name = "x"`, when the object has no attribute of its own;
+- a `yield` or `await`, during which other code can change the object.
 
 ### When the value changes in the middle
 

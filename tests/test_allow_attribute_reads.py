@@ -122,6 +122,94 @@ def test_a_visible_change_is_still_refused(middle):
 
 
 @pytest.mark.parametrize(
+    ("before", "middle", "expected"),
+    [
+        ("d = vars(item)", "d['name'] = 'x'", False),
+        ("d = item.__dict__", "d.update(name='x')", False),
+        ("d = e = vars(item)", "e['name'] = 'x'", False),
+        ("same = item\nd = vars(same)", "d['name'] = 'x'", False),
+        ("d = [vars(item)]", "d[0]['name'] = 'x'", False),
+        ("d = getattr(item, '__dict__')", "d['name'] = 'x'", False),
+        ("d = item.__getattribute__('__dict__')", "d['name'] = 'x'", False),
+        ("d = attrgetter('__dict__')(item)", "d['name'] = 'x'", False),
+        ("get = vars\nd = get(item)", "d['name'] = 'x'", False),
+        ("put = vars(item).update", "put(name='x')", False),
+        ("d = vars(item).__ior__({})", "d['name'] = 'x'", False),
+        ("keep(vars(item))", "log()", False),
+        ("def put(d=vars(item)):\n    d['name'] = 'x'", "put()", False),
+        ("for d in (item.__dict__,):\n    pass", "d['name'] = 'x'", False),
+        ("d = vars(other)", "d['name'] = 'x'", True),
+        ("d = vars(item)['name']", "log(d)", True),
+        ("d = vars(item).get('name')", "log(d)", True),
+        ("d = 'name' in vars(item)", "log(d)", True),
+        ("vars(item)['name'] = 'x'", "log()", True),
+        ("same, *rest = item, 1, 2", "same.name = 'x'", False),
+        ("*rest, same = 1, 2, item", "same.name = 'x'", False),
+        ("a, *rest, same = 1, item", "same.name = 'x'", False),
+        ("a, (same, *rest) = 1, (item, 2)", "same.name = 'x'", False),
+        ("same, *rest = [item, *other]", "same.name = 'x'", False),
+        ("a, same = [*other, item]", "same.name = 'x'", False),
+        ("a, same, b = [*other, item, 1]", "same.name = 'x'", False),
+        ("a, same, *b = [*other, item, 1]", "same.name = 'x'", False),
+        ("same, *rest = other, item, 2", "same.name = 'x'", True),
+        ("item.a = item.b = item", "item.a.b.a.b.a.b.a.b.a.b.name = 'x'", False),
+        ("item.a = item.b = item", "item.a.b.a.b.a.b.a.b.a.b.size = 'x'", True),
+        ("item.a = other", "item.a.a.a.a.a.a.a.a.a.a.name = 'x'", True),
+    ],
+)
+def test_other_ways_to_the_object_from_before_the_first_read(before, middle, expected):
+    program = program_with(middle).replace(
+        "    log(item.name)\n",
+        textwrap.indent(before, "    ") + "\n    log(item.name)\n",
+    )
+
+    assert isinstance(extracted(program, "item.name"), Success) == expected
+
+
+def test_many_names_of_the_object():
+    names = "".join(f"    n{i} = item\n" for i in range(300))
+    program = (
+        "def f(item, log):\n"
+        + names
+        + ("    log(item.name)\n    n299.name = 1\n    log(item.name)\n")
+    )
+
+    assert isinstance(extracted(program, "item.name"), Refused)
+
+
+def test_going_along_a_list_of_nodes():
+    program = (
+        "def f(node, log):\n    while node is not None:\n        a = node.name\n        log(a)\n"
+        "        b = node.name\n        node = node.next\n"
+    )
+
+    assert isinstance(extracted(program, "node.name"), Success)
+    assigning = program.replace("log(a)", "node.next.next.name = 1")
+    assert isinstance(extracted(assigning, "node.name"), Refused)
+
+
+@pytest.mark.parametrize("kept", ["same = config", "D = vars(config)"])
+def test_another_way_to_a_global_object(kept):
+    program = (
+        f"config = make()\n{kept}\n\n\ndef f(log):\n    a = config.debug\n    same.debug = 1\n"
+        "    return a, config.debug\n"
+    )
+
+    assert isinstance(extracted(program, "config.debug"), Refused)
+
+
+@pytest.mark.skipif(sys.version_info < (3, 10), reason="new in Python 3.10")
+def test_a_pattern_that_takes_the_dictionary():
+    program = program_with("d['name'] = 1").replace(
+        "    log(",
+        "    match item:\n        case object(__dict__=d):\n            pass\n    log(",
+        1,
+    )
+
+    assert isinstance(extracted(program, "item.name"), Refused)
+
+
+@pytest.mark.parametrize(
     ("middle", "expected"),
     [
         ("self.order.total = 1", False),

@@ -22,6 +22,7 @@ from riktigrefactor.all_occurrences import (
     reasons_against_what_is_no_value,
 )
 from riktigrefactor.attribute_reads import (
+    dictionary_that_is_kept,
     variable_of_attribute_reads,
     visible_changes_of_attributes,
 )
@@ -407,7 +408,7 @@ class _EveryOccurrence:
             return []
         trusts_attributes = _trusts_attribute_reads(first, self.request)
         if trusts_attributes:
-            refusal = _why_the_variable_may_change_elsewhere(stability, first)
+            refusal = _why_the_value_may_change_unseen(stability, first)
             if refusal is not None:
                 return [refusal.to_reason()]
         changes = _changes_in_the_middle(
@@ -966,7 +967,7 @@ def _check_fewer_evaluations_are_allowed(
     """Even when allowed, a change that the tool sees would leave a later occurrence with an old value."""
     trusts_attributes = _trusts_attribute_reads(selection, request)
     if trusts_attributes:
-        refusal = _why_the_variable_may_change_elsewhere(stability, selection)
+        refusal = _why_the_value_may_change_unseen(stability, selection)
         if refusal is not None:
             raise refusal
     for change in _changes_in_the_middle(
@@ -1028,23 +1029,33 @@ def _only_attribute_reads_are_unproven(
 ) -> bool:
     return (
         variable_of_attribute_reads(selection.expression) is not None
-        and _why_the_variable_may_change_elsewhere(stability, selection) is None
+        and _why_the_value_may_change_unseen(stability, selection) is None
         and not _changes_in_the_middle(
             stability, selection, additional, trusts_attributes=True
         )
     )
 
 
-def _why_the_variable_may_change_elsewhere(
+def _why_the_value_may_change_unseen(
     stability: _Stability, selection: SelectedExpression
 ) -> RefusalError | None:
-    """`item` of `item.name`, when it is no variable of the function: other code can bind it again out of sight."""
+    """`item` of `item.name`, when it is no variable of the function: other code can bind it again out of sight. Or
+    something holds the object's `__dict__`, and an assignment to one of its items is not seen as one to the attribute.
+    """
     name = variable_of_attribute_reads(selection.expression)
     if name is None:
         return None
-    occurrences = stability.bindings.module_of_file(
-        selection.file.path
-    ).occurrences_of_node(name)
+    module = stability.bindings.module_of_file(selection.file.path)
+    assert isinstance(selection.expression, ast.Attribute)
+    kept = dictionary_that_is_kept(module, selection.expression)
+    if kept is not None:
+        return _refuse(
+            ExtractVariableCodes.EXPRESSION_NOT_STABLE,
+            "This may give the dictionary with the object's attributes, through which code can assign them unseen.",
+            selection.file,
+            kept,
+        )
+    occurrences = module.occurrences_of_node(name)
     if (
         len(occurrences) == 1
         and not occurrences[0].alternatives
