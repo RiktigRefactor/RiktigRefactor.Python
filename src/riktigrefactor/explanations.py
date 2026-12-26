@@ -807,7 +807,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Run `extract-variable` on the value in the `return` first.",),
     ),
     "value-end-may-matter": Explanation(
-        "Remove Unused Returned Value: the value is not proven to be a number, a string, or another plain value, so it may be an object that does something when it is freed, such as a `TemporaryDirectory`; it would be freed when the function returns.",
+        "Remove Unused Returned Value: the value is not proven to be a number, a string, or another plain value, so it may be an object that does something when it is freed, such as a `TemporaryDirectory`; it would be freed when the function returns; or the caller's variable may hold such an object already, which the assignment frees.",
         ("After asking the user, `allowEarlierRelease` removes it anyway.",),
     ),
     "returned-value-is-used": Explanation(

@@ -193,3 +193,117 @@ def test_a_return_of_a_nested_function_is_another_one():
     assert outcome(program)[0] == program.replace("unread, x", "x").replace(
         "unread, b", "b"
     )
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "later = lambda a=(yield): 0",
+        "def later(a=(yield)): pass",
+        "def later(*, a=(yield)): pass",
+        "@(yield)\n    def later(): pass",
+        "class Later((yield)): pass",
+        "class Later(metaclass=(yield)): pass",
+        "@(yield)\n    class Later: pass",
+    ],
+)
+def test_a_yield_in_the_header_of_a_nested_scope_makes_a_generator(statement):
+    program = program_with("return unread, x").replace(
+        "    return unread, x", f"    {statement}\n    return unread, x"
+    )
+
+    assert outcome(program)[0] == "returns-not-supported"
+
+
+def program_with_manager(setup: str, manager: str) -> str:
+    return (
+        f"{setup}\n\n\ndef f(x, y):\n    with {manager}:\n        unread = 1\n        return unread, x\n\n\n"
+        "def g(x):\n    unread, b = f(x, 2)\n    return b\n"
+    )
+
+
+CLASS = "class M:\n    def __enter__(self): return self\n"
+MANAGER_FUNCTION = "import contextlib\n@contextlib.contextmanager\ndef m():\n"
+
+
+@pytest.mark.parametrize(
+    ("setup", "manager"),
+    [
+        ("import threading\nlock = threading.Lock()", "lock"),
+        ("from threading import Lock\nlock = Lock()", "lock"),
+        ("import tempfile", "tempfile.TemporaryDirectory() as directory"),
+        ("import threading\nlock = threading.Lock()", "lock, open(y) as file"),
+        (CLASS + "    def __exit__(self, *a): return False", "M()"),
+        (CLASS + "    def __exit__(self, *a): pass\nmanager = M()", "manager"),
+        (MANAGER_FUNCTION + "    yield 1", "m()"),
+        (MANAGER_FUNCTION + "    with open('a') as f:\n        yield f", "m() as f"),
+    ],
+)
+def test_a_return_inside_with_a_manager_that_suppresses_nothing(setup, manager):
+    program = program_with_manager(setup, manager)
+
+    assert outcome(program)[0] == program.replace(
+        "return unread, x", "return x"
+    ).replace("unread, b =", "b =")
+
+
+@pytest.mark.parametrize(
+    ("setup", "manager"),
+    [
+        ("lock = make()", "lock"),
+        ("import threading\nlock = threading.Lock()\nlock = make()", "lock"),
+        (
+            "import threading\nlock = threading.Lock()\ndef h(): global lock; lock = 1",
+            "lock",
+        ),
+        ("import threading\nthreading.Lock = Fake\nlock = threading.Lock()", "lock"),
+        ("import contextlib", "contextlib.suppress(ValueError)"),
+        ("import threading\nlock = threading.Lock()", "lock, x"),
+        ("", "x"),
+        ("", "x.guard"),
+        (CLASS + "    def __exit__(self, *a): return self.ignores", "M()"),
+        (CLASS + "    def __exit__(self, *a): pass\nM.__exit__ = ignore", "M()"),
+        (CLASS + "    __exit__ = ignore", "M()"),
+        (
+            CLASS
+            + "    def __new__(cls): return other\n    def __exit__(self, *a): pass",
+            "M()",
+        ),
+        ("class Base: pass\n" + CLASS.replace("M:", "M(Base):"), "M()"),
+        (
+            MANAGER_FUNCTION + "    try:\n        yield\n    except ValueError: pass",
+            "m()",
+        ),
+        (
+            MANAGER_FUNCTION + "    try:\n        yield\n    finally:\n        return",
+            "m()",
+        ),
+        (
+            MANAGER_FUNCTION
+            + "    with contextlib.suppress(ValueError):\n        yield",
+            "m()",
+        ),
+        (MANAGER_FUNCTION + "    yield from other()", "m()"),
+    ],
+)
+def test_a_return_inside_with_a_manager_that_may_suppress_an_exception(setup, manager):
+    assert outcome(program_with_manager(setup, manager))[0] == "returns-not-supported"
+
+
+@pytest.mark.parametrize(
+    ("caller", "is_accepted"),
+    [
+        ("unread, b = f(x, 2)\n    unread = x", True),
+        ("unread = x\n    unread, b = f(x, 2)", False),
+        ("unread = x < 3\n    unread, b = f(x, 2)", False),
+        ("unread = 3\n    unread, b = f(x, 2)", True),
+        ("for i in x:\n        unread, b = f(x, 2)\n        unread = x", False),
+        ("for unread in x:\n        unread, b = f(x, 2)", False),
+    ],
+)
+def test_what_the_target_held_before(caller, is_accepted):
+    program = program_with("return unread, x").replace("unread, b = f(x, 2)", caller)
+
+    result, _ = outcome(program)
+
+    assert (result != "value-end-may-matter") == is_accepted

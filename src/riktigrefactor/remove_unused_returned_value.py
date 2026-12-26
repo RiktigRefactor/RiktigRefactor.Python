@@ -13,11 +13,14 @@ from dataclasses import dataclass
 from typing import Union
 
 from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor.context_managers import lets_exceptions_through
 from riktigrefactor.definite_assignment import AssignmentFlow, OccurrenceIndex
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.function_uses import annotation_only_reads_names
 from riktigrefactor.literals import is_immutable_literal
 from riktigrefactor.members_with_a_role import check_function_has_no_role
+from riktigrefactor.names_set_from_outside import _ROLES_THAT_UNBIND
+from riktigrefactor.own_scope import nodes_of_the_scope
 from riktigrefactor.parentheses import is_the_same_without_parentheses
 from riktigrefactor.plain_values import holds_only_plain_values
 from riktigrefactor.protocol import (
@@ -35,6 +38,7 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.rename import _all_calls_of_function_if_known, _WhyCallsAreNotTraced
+from riktigrefactor.reorder_parameters import check_no_text_names, names_of_function
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     Occurrence,
@@ -65,7 +69,6 @@ class RemoveUnusedReturnedValueCodes:
 _Codes = RemoveUnusedReturnedValueCodes
 EARLIER_RELEASE_WARNING = "earlier-release"
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
-_SCOPES = (*_FUNCTIONS, ast.ClassDef, ast.Lambda)
 _ListOfValues = Union[ast.Tuple, ast.List]
 _SPACE = r"(?:\s|#[^\r\n]*[\r\n])*"
 _A_COMMA = re.compile(rf"{_SPACE},{_SPACE}")
@@ -106,7 +109,9 @@ def remove_unused_returned_value(
     returns = _returns_of(context, value)
     warnings = _check_returned_value(context, value, returns, request)
     lists = [_Shorter(value.file, one, one) for one in returns]
-    lists += _targets_of_calls(context, value)
+    targets = _targets_of_calls(context, value)
+    lists += targets
+    warnings += _check_earlier_values_of_targets(context, value, targets, request)
     if value.function.returns is not None:
         lists.append(_annotation(context, value, value.function.returns))
     edits = sorted(
@@ -219,7 +224,7 @@ def _returns_of(context: AnalyzedWorkspace, value: ReturnedValue) -> list[ast.Tu
 
     if isinstance(function, ast.AsyncFunctionDef):
         raise not_supported("The function is async.", function)
-    own_nodes = _nodes_of_the_function_itself(function)
+    own_nodes = list(nodes_of_the_scope(function.body))
     returns = []
     for node in own_nodes:
         if isinstance(node, (ast.Yield, ast.YieldFrom)):
@@ -247,7 +252,13 @@ def _returns_of(context: AnalyzedWorkspace, value: ReturnedValue) -> list[ast.Tu
         module,
         OccurrenceIndex(module.occurrences),
         module.scope_of(function).path,
+        constant_conditions_decide=True,
+        lets_exceptions_through=lambda statement: lets_exceptions_through(
+            context, file, statement
+        ),
     )
+    if value.count > 2:
+        return returns  # taking None apart raises the same error, for two targets as for three
     if flow.block(function.body, frozenset()) is not None or any(
         isinstance(node, (ast.Break, ast.Continue))
         for statement in own_nodes
@@ -259,17 +270,6 @@ def _returns_of(context: AnalyzedWorkspace, value: ReturnedValue) -> list[ast.Tu
             function,
         )
     return returns
-
-
-def _nodes_of_the_function_itself(function: ast.FunctionDef) -> list[ast.AST]:
-    found: list[ast.AST] = []
-    to_visit: list[ast.AST] = list(function.body)
-    while to_visit:
-        node = to_visit.pop(0)
-        found.append(node)
-        if not isinstance(node, _SCOPES):
-            to_visit.extend(ast.iter_child_nodes(node))
-    return found
 
 
 def _check_returned_value(
@@ -344,7 +344,7 @@ def _variable_that_is_certainly_assigned(
     )
     flow.block(value.function.body, parameters)
     is_deleted_elsewhere = any(
-        occurrence.role is OccurrenceRole.DELETE and occurrence.scope.path != path
+        occurrence.role in _ROLES_THAT_UNBIND and occurrence.scope.path != path
         for occurrence in context.bindings.occurrences_of(variable)
     )
     if variable in flow.exposed or is_deleted_elsewhere:
@@ -390,6 +390,9 @@ def _targets_of_calls(
             f"Not every call of {value.function.name} can be found, because {calls.description}.",
             calls.location or value.file.location_of_node(value.function),
         )
+    check_no_text_names(
+        context, value.function.name, names_of_function(context, value.symbol)
+    )
     found = []
     for file, call in calls:
         statement = context.parents.of(file, call)
@@ -410,6 +413,57 @@ def _targets_of_calls(
         _check_target_is_unread(context, file, targets[0].elts[value.index])
         found.append(_Shorter(file, targets[0], targets[0]))
     return found
+
+
+def _check_earlier_values_of_targets(
+    context: AnalyzedWorkspace,
+    value: ReturnedValue,
+    targets: list[_Shorter],
+    request: RemoveUnusedReturnedValueRequest,
+) -> list[RefactoringWarning]:
+    """The assignment that goes away may be what frees an object that the variable held before, as `_` often does."""
+    removed = [(one.file, one.elements.elts[value.index]) for one in targets]
+    for file, target in removed:
+        [occurrence] = context.bindings.module_of_file(file.path).occurrences_of_node(
+            target
+        )
+        skipped = {id(other) for _, other in removed}
+        if not _is_in_a_loop(context, file, target):
+            skipped |= {
+                id(other.node)
+                for other in context.bindings.binding_occurrences_of(occurrence.symbol)
+                if other.start_offset > occurrence.start_offset
+            }
+        if holds_only_plain_values(context, file, occurrence.symbol, skipped):
+            continue
+        name, location = occurrence.source_name, file.location_of_node(target)
+        if not request.allow_earlier_release:
+            raise RefusalError(
+                _Codes.VALUE_END_MAY_MATTER,
+                f"{name} may hold another object before this, which the assignment frees, as a TemporaryDirectory that "
+                "then deletes its files; without the assignment it lives until the caller ends.",
+                location,
+                f"Give this variable a name of its own first, with Split Variable, or set the option {ALLOW_EARLIER_RELEASE_OPTION} "
+                "if nothing depends on that.",
+            )
+        return [
+            RefactoringWarning(
+                EARLIER_RELEASE_WARNING,
+                f"What {name} held before is now freed when the caller ends, not here; the program can behave differently "
+                "if that does something.",
+                location,
+            )
+        ]
+    return []
+
+
+def _is_in_a_loop(context: AnalyzedWorkspace, file: SourceFile, node: ast.AST) -> bool:
+    parent = context.parents.of(file, node)
+    while parent is not None and not isinstance(parent, _FUNCTIONS):
+        if isinstance(parent, (ast.For, ast.AsyncFor, ast.While)):
+            return True
+        parent = context.parents.of(file, parent)
+    return False
 
 
 def _check_target_is_unread(
