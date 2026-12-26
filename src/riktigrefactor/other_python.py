@@ -14,7 +14,6 @@ import sys
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from riktigrefactor.protocol import RefusalCodes, RefusalError
 from riktigrefactor.python_version import OLDEST_VERSION, ChosenVersion, name_of
@@ -64,7 +63,9 @@ class OtherPython:
         command = self.command("run_with_this_python", [self.chosen.source, *arguments])
         return subprocess.call(command, env=_environment())
 
-    def answer_mcp_call(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    def answer_mcp_call(
+        self, name: str, arguments: dict[str, object]
+    ) -> dict[str, object]:
         """Raises `ValueError` when there is no answer."""
         call = json.dumps({"name": name, "arguments": arguments})
         done = subprocess.run(
@@ -75,12 +76,13 @@ class OtherPython:
             check=False,
         )
         try:
-            return json.loads(done.stdout.decode("ascii"))
+            result: dict[str, object] = json.loads(done.stdout.decode("ascii"))
         except ValueError as error:
             said = done.stderr.decode("utf-8", "replace").strip()
             raise ValueError(
                 f"{self.executable} ended with exit code {done.returncode}: {said}"
             ) from error
+        return result
 
 
 def find_python(chosen: ChosenVersion) -> OtherPython:
@@ -149,8 +151,8 @@ def _commands_to_try(version: tuple[int, int]) -> Iterator[list[str]]:
         yield [os.environ["RIKTIG_PYTHON"]]
     if os.environ.get("VIRTUAL_ENV"):
         in_environment = ("Scripts", "python") if _IS_WINDOWS else ("bin", "python")
-        path = Path(os.environ["VIRTUAL_ENV"], *in_environment)
-        yield [f"{path}.exe" if _IS_WINDOWS else str(path)]
+        python = Path(os.environ["VIRTUAL_ENV"], *in_environment)
+        yield [f"{python}.exe" if _IS_WINDOWS else str(python)]
     if _IS_WINDOWS:
         for launcher in _programs_on_path("py"):
             yield [launcher, f"-{name}"]

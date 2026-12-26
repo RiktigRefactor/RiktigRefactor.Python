@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import ast
 import configparser
+import itertools
 import re
 import sys
 import warnings
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.enclosing_project import (
@@ -145,12 +145,9 @@ def _deciding_statements(
         ),
         *directories_up_to_the_repository(root),
     ]
-    for kind in ("settings", "declarations"):
-        for place in around:
-            found = getattr(statements_in(place), kind)
-            if found:
-                return found
-    return ()
+    settings = (statements_in(place).settings for place in around)
+    declarations = (statements_in(place).declarations for place in around)
+    return next(filter(None, itertools.chain(settings, declarations)), ())
 
 
 def _one_version(statements: tuple[_Statement, ...]) -> tuple[int, int] | None:
@@ -277,25 +274,25 @@ _KEYS_OF_PYPROJECT = {
 }
 
 
-def _of_pyproject(content: bytes) -> Iterator[tuple[str, Any]]:
+def _of_pyproject(content: bytes) -> Iterator[tuple[str, object]]:
     yield from _values_in_toml(content, _KEYS_OF_PYPROJECT, "requires-python")
 
 
-def _of_settings_file(content: bytes) -> Iterator[tuple[str, Any]]:
+def _of_settings_file(content: bytes) -> Iterator[tuple[str, object]]:
     keys = {_SETTING_IN_ITS_OWN_FILE: ("python",)}
     yield from _values_in_toml(content, keys, _SETTING_IN_ITS_OWN_FILE)
 
 
 def _values_in_toml(
-    content: bytes, keys: dict[str, tuple[str, ...]], when_not_toml: str
-) -> Iterator[tuple[str, Any]]:
+    content: bytes, keys: Mapping[str, tuple[str, ...]], when_not_toml: str
+) -> Iterator[tuple[str, object]]:
     try:
         table = read_toml(content.decode("utf-8-sig"))
     except (TomlError, UnicodeDecodeError):
         yield when_not_toml, None
         return
     for what, path in keys.items():
-        value: Any = table
+        value: object = table
         for key in path:
             if not isinstance(value, dict):
                 value = (
@@ -310,7 +307,7 @@ def _values_in_toml(
             yield what, value
 
 
-def _of_setup_cfg(content: bytes) -> Iterator[tuple[str, Any]]:
+def _of_setup_cfg(content: bytes) -> Iterator[tuple[str, object]]:
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     try:
         parser.read_string(content.decode("utf-8-sig"))
@@ -322,7 +319,7 @@ def _of_setup_cfg(content: bytes) -> Iterator[tuple[str, Any]]:
         yield "python_requires", parser.get("options", "python_requires")
 
 
-def _of_setup_py(content: bytes) -> Iterator[tuple[str, Any]]:
+def _of_setup_py(content: bytes) -> Iterator[tuple[str, object]]:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -355,7 +352,7 @@ _WHEN_NOT_READABLE = {
     "setup.py": "python_requires",
     "setup.cfg": "python_requires",
 }
-_READERS: dict[str, Callable[[bytes], Iterator[tuple[str, Any]]]] = {
+_READERS: dict[str, Callable[[bytes], Iterator[tuple[str, object]]]] = {
     SETTINGS_FILE: _of_settings_file,
     _PYPROJECT: _of_pyproject,
     "setup.py": _of_setup_py,

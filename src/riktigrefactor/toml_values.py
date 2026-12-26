@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 import sys
-from typing import Any
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -17,7 +16,7 @@ class TomlError(ValueError):
     pass
 
 
-def read_toml(text: str) -> dict[str, Any]:
+def read_toml(text: str) -> dict[str, object]:
     if sys.version_info < (3, 11):
         return tables_with_simple_strings(text)
     try:
@@ -45,12 +44,12 @@ _BARE_VALUE = re.compile(r"[^\s#\[\]{}\"',][^\n#]*")
 _END_OF_LINE = re.compile(r"[ \t]*(?:#[^\n]*)?(?:\n|\Z)")
 
 
-def tables_with_simple_strings(text: str) -> dict[str, Any]:
+def tables_with_simple_strings(text: str) -> dict[str, object]:
     """The tables, with the strings of one line without escapes, and `UNREADABLE` for every other value."""
     text = text.replace("\r\n", "\n")
-    root: dict[str, Any] = {}
+    root: dict[str, object] = {}
     table = root
-    position = _BLANK.match(text).end()
+    position = _after_blanks(text, 0)
     while position < len(text):
         in_an_array = _HEADER_IN_AN_ARRAY.match(text, position)
         header = in_an_array or _HEADER.match(text, position)
@@ -76,15 +75,20 @@ def tables_with_simple_strings(text: str) -> dict[str, Any]:
         line_end = _END_OF_LINE.match(text, position)
         if line_end is None:
             raise TomlError(f"line {text.count(chr(10), 0, position) + 1}")
-        position = _BLANK.match(text, line_end.end()).end()
+        position = _after_blanks(text, line_end.end())
     return root
+
+
+def _after_blanks(text: str, position: int) -> int:
+    blanks = _BLANK.match(text, position)
+    return position if blanks is None else blanks.end()
 
 
 def _keys(dotted: str) -> list[str]:
     return [key[1:-1] if key[0] in "\"'" else key for key in _ONE_KEY.findall(dotted)]
 
 
-def _table_at(table: dict[str, Any], keys: list[str]) -> dict[str, Any]:
+def _table_at(table: dict[str, object], keys: list[str]) -> dict[str, object]:
     for key in keys:
         inner = table.setdefault(key, {})
         if not isinstance(inner, dict):
@@ -124,7 +128,7 @@ def _end_of_value(text: str, start: int) -> int:
     raise TomlError(f"line {text.count(chr(10), 0, start) + 1}")
 
 
-def _simple_string(value: str) -> Any:
+def _simple_string(value: str) -> object:
     if value.startswith(('"""', "'''")) or value[0] not in "\"'":
         return UNREADABLE
     if value[0] == '"' and "\\" in value:

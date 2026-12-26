@@ -15,7 +15,7 @@ import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from riktigrefactor.name_locations import words_in_text
 from riktigrefactor.protocol import Location, Position
@@ -147,7 +147,7 @@ def _words_of_entry_point_tables(text: str) -> frozenset[str]:
     return words_in_text("\n".join(_strings_in(tables)))
 
 
-def _table_in(table: dict[str, Any], key: str) -> dict[str, Any]:
+def _table_in(table: dict[str, object], key: str) -> dict[str, object]:
     """Empty for a value that is not a table, such as that of `[[project]]`, which no installer takes for one."""
     value = table.get(key)
     return value if isinstance(value, dict) else {}

@@ -12,11 +12,16 @@ gh = "2.108.0"
 _.python.venv = { path = ".venv", create = true, uv_create_args = ["--seed"] }
 
 [tasks.build-and-test]
-description = "Install the dev dependencies and run all tests"
+description = "Check the types, install the dev dependencies, and run all tests"
 run = [
+  { task = "mypy" },
   "python -m pip install --quiet --editable \".[dev]\"",
   "python -m pytest -n auto",
 ]
+
+[tasks.mypy]
+description = "Check the types"
+run = "uv run --no-project --with mypy==2.5.0 scripts/check_types.py"
 
 [tasks.tidy-code]
 description = "Lint and format the code and update markdown snippets"
