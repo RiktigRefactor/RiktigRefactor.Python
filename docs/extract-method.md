@@ -93,7 +93,7 @@ def total(subtotal, discount):
 
 ## The name
 
-`--new-name` (`newName` in a batch) is the name of the function, and it must be new to the module in every way the tool can see:
+`--new-name` (`newName` in the [MCP server](mcp.md)) is the name of the function, and it must be new to the module in every way the tool can see:
 
 - it is an identifier in the normal form that Python compares names in (NFKC), and not a keyword or a soft keyword (`match`, `case`, `type`, `_`), and not a dunder name;
 - no builtin has the name;
@@ -183,12 +183,6 @@ Everything that [Extract Non-capturing Lambda / IIFE refuses](extract-iife.md#re
 
 ```shell
 riktig-py extract-method --workspace . --file src/order.py --range 12:5-14:20 --new-name compute_tax
-```
-
-In a batch:
-
-```json
-{"refactoring": "extract-method", "location": {"file": "src/order.py", "start": {"line": 12, "column": 5}, "end": {"line": 14, "column": 20}}, "options": {"newName": "compute_tax"}}
 ```
 
 See [the command line](command-line.md) for the options every command accepts.

@@ -151,7 +151,6 @@ def test_every_refactoring_and_the_other_tools_are_listed():
 
     names = [tool["name"] for tool in listed]
     assert names == [r.name.replace("-", "_") for r in REFACTORINGS] + [
-        "batch",
         "explain_refusal",
         "list_refactorings",
     ]
@@ -289,6 +288,7 @@ def assert_is_a_mistake(result, said):
     assert "structuredContent" not in result
 
 
+@pytest.mark.usefixtures("batch_switched_on")
 @pytest.mark.parametrize("is_absolute", [False, True])
 @pytest.mark.parametrize("in_a_batch", [False, True])
 def test_a_file_outside_the_workspace_is_a_mistake_not_a_refusal(
@@ -302,7 +302,7 @@ def test_a_file_outside_the_workspace_is_a_mistake_not_a_refusal(
     if in_a_batch:
         action = {"refactoring": "rename", "location": location, "options": options}
         arguments = {"workspace": str(workspace), "actions": [action], "apply": True}
-        result = result_of(call(1, "batch", arguments))
+        result = mcp_tools.call_tool("batch", arguments)
     else:
         result = result_of(
             call(1, "rename", rename(workspace, location=location, apply=True))
@@ -457,6 +457,15 @@ def test_a_crash_is_an_error_with_the_text_of_the_command_line(monkeypatch, work
     assert "riktig-py report-issue" in result["content"][0]["text"]
 
 
+def test_batch_is_switched_off(workspace):
+    arguments = {"workspace": str(workspace), "actions": [], "apply": True}
+
+    result = result_of(call(1, "batch", arguments))
+
+    assert_is_a_mistake(result, "batch is switched off for now")
+
+
+@pytest.mark.usefixtures("batch_switched_on")
 def test_batch_applies_several_refactorings(workspace):
     actions = [
         {
@@ -472,7 +481,7 @@ def test_batch_applies_several_refactorings(workspace):
     ]
     arguments = {"workspace": str(workspace), "actions": actions, "apply": True}
 
-    result = result_of(call(1, "batch", arguments))
+    result = mcp_tools.call_tool("batch", arguments)
 
     assert result["isError"] is False
     assert [one["line"] for one in result["structuredContent"]["results"]] == [1, 2]
@@ -481,6 +490,7 @@ def test_batch_applies_several_refactorings(workspace):
     assert b"product = length * height" in text
 
 
+@pytest.mark.usefixtures("batch_switched_on")
 @pytest.mark.parametrize(
     ("best_effort", "status", "is_error"),
     [(False, "refused", True), (True, "partial", False)],
@@ -501,13 +511,14 @@ def test_batch_with_a_refused_action(workspace, best_effort, status, is_error):
         "bestEffort": best_effort,
     }
 
-    result = result_of(call(1, "batch", arguments))
+    result = mcp_tools.call_tool("batch", arguments)
 
     assert result["structuredContent"]["status"] == status
     assert result["isError"] is is_error
     assert (workspace / "main.py").read_bytes() == PROGRAM.encode("utf-8")
 
 
+@pytest.mark.usefixtures("batch_switched_on")
 def test_batch_forbids_an_option_of_another_refactoring(workspace):
     action = {
         "refactoring": "rename",
@@ -515,8 +526,8 @@ def test_batch_forbids_an_option_of_another_refactoring(workspace):
         "options": {"newName": "product", "target": "other"},
     }
 
-    result = result_of(
-        call(1, "batch", {"workspace": str(workspace), "actions": [action]})
+    result = mcp_tools.call_tool(
+        "batch", {"workspace": str(workspace), "actions": [action]}
     )
 
     assert result["isError"] is True

@@ -33,7 +33,6 @@ The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAss
 `InlineFunctionRequest` takes a cursor, and `inline_all` and `new_local_names`, for `riktigrefactor.inline_function.inline_function`.
 
 The request of an [experimental refactoring](command-line.md#experimental-refactorings) also takes `experimental`; without `experimental=True`, its function refuses with `experimental-refactoring`.
-`allow_experimental=True` of `run_batch` gives the option to every action.
 
 Every request also takes `selection_pattern`, which makes the refactoring refuse a location that holds [something else](command-line.md#checking-the-location).
 `riktigrefactor.selection_pattern.locate_by_pattern(file, selection_pattern, is_range, workspace)` finds a location from the pattern alone ([locating by pattern](command-line.md#locating-by-pattern)), or raises `RefusalError`.
@@ -41,15 +40,3 @@ Every request also takes `selection_pattern`, which makes the refactoring refuse
 Install the package with `pip install riktigrefactor`.
 The result follows the [protocol](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/request-and-result-protocol.md): a `Success` with edits (1-based lines and columns), or a `Refused` with reason codes; `riktigrefactor.protocol.to_json` gives the JSON form.
 The workspace is not modified; `Workspace.apply_edits(edits)` returns the new text of each changed file.
-
-A batch runs several requests together (see [the command line](command-line.md#batch)):
-
-```python
-from riktigrefactor.batch import parse_actions, run_batch
-
-actions = parse_actions(open("actions.jsonl", encoding="utf-8").read(), workspace)
-result = run_batch(actions, workspace, best_effort=False, allow_experimental=False)
-new_texts = workspace.apply_edits(result.edits)
-```
-
-`result.status` is `success`, `partial`, or `refused`, `result.actions` has one result per action, and `result.to_json()` gives the JSON form.

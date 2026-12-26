@@ -61,7 +61,7 @@ from naive import (
 from program_runner import ProgramOutcome, run_program
 
 from riktigrefactor import markers
-from riktigrefactor.batch import BatchStatus, parse_actions, run_batch
+from riktigrefactor.batch import BatchStatus, parse_actions, run_actions_together
 from riktigrefactor.protocol import (
     KEEP_OPTION,
     Location,
@@ -341,7 +341,7 @@ def run_batch_case(
     actions = parse_actions(
         (case_directory / "actions.jsonl").read_text(encoding="utf-8"), workspace
     )
-    result = run_batch(actions, workspace, allow_experimental=True)
+    result = run_actions_together(actions, workspace, allow_experimental=True)
 
     if "refuse" in metadata:
         assert result.status == BatchStatus.REFUSED, (

@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from riktigrefactor.batch_switch import BATCH_IS_ON
+
 
 @dataclass(frozen=True)
 class Explanation:
@@ -102,7 +104,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "experimental-refactoring": Explanation(
-        "The refactoring is [experimental](docs/command-line.md#experimental-refactorings), and the request does not have the option `experimental` (`--experimental` on the command line, `allow_experimental` of `run_batch`).",
+        "The refactoring is [experimental](docs/command-line.md#experimental-refactorings), and the request does not have the option `experimental` (`--experimental` on the command line).",
         (
             "Ask the user, then add the option `experimental` (`--experimental`), review the diff, and run the tests.",
         ),
@@ -1017,20 +1019,6 @@ EXPLANATIONS: dict[str, Explanation] = {
         "`--commit`: a file that the refactoring would edit, or another source or build file of the workspace, has uncommitted changes, is not tracked, or is deleted.",
         ("Commit or stash the changes that the message names, then retry.",),
     ),
-    "commit-unsupported-for-batch": Explanation(
-        "`batch --commit`: batch results cannot be committed yet.",
-        ("Apply the batch, then commit the changes yourself.",),
-    ),
-    "batch-edits-overlap": Explanation(
-        "Batch: the action edits text that an earlier action of the batch also edits (two renames of the same name, or one extraction inside another). A rename inside the text that another refactoring replaces is not an overlap.",
-        ("Run the refused action again after applying the others.",),
-    ),
-    "batch-semantic-conflict": Explanation(
-        "Batch: the action is fine alone, but together with earlier actions of the batch it would change what a name refers to (such as `a->c` and `b->c` in one scope), or after their edits it refuses, its location has been replaced, or it would replace different text.",
-        (
-            "Run the refused action after the others, or drop one of the actions that the message names.",
-        ),
-    ),
     "binding-cannot-be-followed": Explanation(
         "Any refactoring: after the edits, a module or function would be a value that the tool does not follow, as `package` in `package.module.name` when it becomes the result of a call, or a function that is called with a keyword argument when it becomes a variable; so the tool could not check what `name`, or the keyword, refers to.",
         (
@@ -1151,6 +1139,26 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
 }
+
+EXPLANATIONS_OF_BATCH: dict[str, Explanation] = {
+    "commit-unsupported-for-batch": Explanation(
+        "`batch --commit`: batch results cannot be committed yet.",
+        ("Apply the batch, then commit the changes yourself.",),
+    ),
+    "batch-edits-overlap": Explanation(
+        "Batch: the action edits text that an earlier action of the batch also edits (two renames of the same name, or one extraction inside another). A rename inside the text that another refactoring replaces is not an overlap.",
+        ("Run the refused action again after applying the others.",),
+    ),
+    "batch-semantic-conflict": Explanation(
+        "Batch: the action is fine alone, but together with earlier actions of the batch it would change what a name refers to (such as `a->c` and `b->c` in one scope), or after their edits it refuses, its location has been replaced, or it would replace different text.",
+        (
+            "Run the refused action after the others, or drop one of the actions that the message names.",
+        ),
+    ),
+}
+
+if BATCH_IS_ON:
+    EXPLANATIONS.update(EXPLANATIONS_OF_BATCH)
 
 
 _MARKDOWN_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")

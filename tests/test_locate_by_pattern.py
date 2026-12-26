@@ -6,7 +6,7 @@ import pytest
 from inline_approval import verify_inline
 
 from riktigrefactor import cli
-from riktigrefactor.batch import BatchRequestError, parse_actions, run_batch
+from riktigrefactor.batch import BatchRequestError, parse_actions, run_actions_together
 from riktigrefactor.protocol import Location, Position, RefusalError
 from riktigrefactor.selection_pattern import check_location_pattern, locate_by_pattern
 from riktigrefactor.workspace import Workspace
@@ -153,7 +153,7 @@ def test_a_batch_action_whose_pattern_is_not_found_is_refused_alone():
         batch_line({"file": "main.py", "selectionPattern": "(total) = 0"}),
         workspace_of(),
     )
-    result = run_batch(actions, workspace_of(), best_effort=True)
+    result = run_actions_together(actions, workspace_of(), best_effort=True)
     verify_inline(json.dumps(result.actions[0].to_json()))
 
 
