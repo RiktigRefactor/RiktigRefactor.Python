@@ -52,11 +52,7 @@ def occurrences_in_scope(
             if is_occurrence(node.target):
                 augmented.append(node.target)
         elif isinstance(node, newer_syntax.MatchSingleton):
-            if (
-                isinstance(selected, ast.Constant)
-                and selected.value is node.value
-                and selected.value is not Ellipsis
-            ):
+            if isinstance(selected, ast.Constant) and selected.value is node.value:
                 patterns.append(node)
         elif (
             isinstance(node, ast.expr)

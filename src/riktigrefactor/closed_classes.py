@@ -14,7 +14,7 @@ from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
     global_may_be_rebound,
 )
-from riktigrefactor.protocol import Location
+from riktigrefactor.protocol import DynamicAccess, Location
 from riktigrefactor.semantics import (
     OccurrenceRole,
     ScopeKind,
@@ -186,7 +186,7 @@ def look_for_unseen_subclasses(
 def _find_why_a_class_may_have_unseen_subclasses(
     context: AnalyzedWorkspace, class_symbol: Symbol
 ) -> str | None:
-    accesses = []
+    accesses: Iterable[tuple[DynamicAccess, str, Location | None]] = []
     if not context.cache.get(("nothing-reaches-by-spelling", class_symbol)):
         accesses = find_access_by_spelling(
             context, [class_symbol], follows_star_imports=True

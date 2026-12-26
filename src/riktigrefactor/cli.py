@@ -327,7 +327,7 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
 
 def _describe_refusal(result: Result) -> str:
     lines = []
-    for reason in result.reasons:  # type: ignore[union-attr]
+    for reason in result.reasons:
         where = ""
         if reason.location is not None:
             where = f" ({reason.location.file}:{reason.location.start.line}:{reason.location.start.column})"
@@ -560,9 +560,9 @@ def _main(arguments: argparse.Namespace) -> int:
         path: original.files[path].text for path in new_texts if path in original.files
     }
     if arguments.commit:
-        reason = git_commit.refusal_before_applying(workspace, sorted(new_texts))
-        if reason is not None:
-            _report_refusal(Refused(result.workspace_root, (reason,)), arguments.json)
+        refusal = git_commit.refusal_before_applying(workspace, sorted(new_texts))
+        if refusal is not None:
+            _report_refusal(Refused(result.workspace_root, (refusal,)), arguments.json)
             return EXIT_REFUSED
     exit_code = EXIT_SUCCESS
     if arguments.apply or arguments.commit:

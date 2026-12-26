@@ -74,6 +74,7 @@ def family_whose_method_is_at(
     """
     families = class_families(context, trusts_type_hints=trusts_type_hints)
     file = context.file(occurrence.file)
+    family: Family | None
     if (
         occurrence.symbol.kind is SymbolKind.BINDING
         and occurrence.symbol.scope

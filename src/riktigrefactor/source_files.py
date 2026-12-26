@@ -105,33 +105,33 @@ def is_link(path: Path) -> bool:
 
 
 def _is_junction(path: Path) -> bool:
-    if sys.version_info >= (3, 12):
-        return path.is_junction()
-    if sys.platform != "win32":
-        return False
-    try:
-        return _reparse_tag(path) == _TAG_OF_A_JUNCTION
-    except (OSError, ValueError):
-        return False
+    if sys.version_info < (3, 12):
+        if sys.platform != "win32":
+            return False
+        try:
+            return _reparse_tag(path) == _TAG_OF_A_JUNCTION
+        except (OSError, ValueError):
+            return False
+    return path.is_junction()
 
 
 def _reparse_tag(path: Path) -> int:
-    if sys.version_info >= (3, 8):
-        return path.lstat().st_reparse_tag
-    if not path.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-        return 0
-    import ctypes
-    from ctypes import wintypes
+    if sys.version_info < (3, 8):
+        if not path.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            return 0
+        import ctypes
+        from ctypes import wintypes
 
-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel.FindFirstFileW.restype = wintypes.HANDLE
-    kernel.FindClose.argtypes = [wintypes.HANDLE]
-    found = wintypes.WIN32_FIND_DATAW()
-    handle = kernel.FindFirstFileW(str(path), ctypes.byref(found))
-    if handle == wintypes.HANDLE(-1).value:
-        raise ctypes.WinError(ctypes.get_last_error())
-    kernel.FindClose(handle)
-    return found.dwReserved0
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.FindFirstFileW.restype = wintypes.HANDLE
+        kernel.FindClose.argtypes = [wintypes.HANDLE]
+        found = wintypes.WIN32_FIND_DATAW()
+        handle = kernel.FindFirstFileW(str(path), ctypes.byref(found))
+        if handle == wintypes.HANDLE(-1).value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        kernel.FindClose(handle)
+        return found.dwReserved0
+    return path.lstat().st_reparse_tag
 
 
 def directory_links(root: Path) -> list[tuple[str, str]]:

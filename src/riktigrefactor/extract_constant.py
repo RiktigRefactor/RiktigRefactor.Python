@@ -237,7 +237,7 @@ def _check_dynamic_access(context: AnalyzedWorkspace, constant: Symbol) -> None:
 # ---- names --------------------------------------------------------------------------------------------------
 
 
-def _check_constant_name(name: str) -> None:
+def _check_constant_name(name: object) -> None:
     if not isinstance(name, str) or not name.isidentifier() or keyword.iskeyword(name):
         raise RefusalError(
             ExtractConstantCodes.INVALID_CONSTANT_NAME,
@@ -386,7 +386,7 @@ def _check_position(
     if isinstance(parent, ast.Expr):
         raise refuse("a whole expression statement, such as a docstring")
     is_evaluated_in_a_function = False
-    child = node
+    child: ast.AST = node
     while parent is not None:
         if isinstance(parent, _STRING_WITH_SOURCE_TEXT_NODES):
             raise refuse("in an f-string or template string")

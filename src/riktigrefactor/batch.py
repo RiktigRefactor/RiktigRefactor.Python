@@ -945,7 +945,7 @@ class _Batch:
             )
             warnings = tuple(
                 warning for action in succeeded for warning in action.result.warnings
-            )  # type: ignore[union-attr]
+            )
         message = None
         if status != BatchStatus.REFUSED and succeeded:
             message = batch_commit_message(

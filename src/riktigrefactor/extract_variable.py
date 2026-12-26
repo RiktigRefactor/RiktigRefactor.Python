@@ -299,9 +299,9 @@ def _extract_with_every_occurrence(
             return replace(result, replaced_occurrences=1 + len(found.others))
     advice = found.advice()
     if advice:
-        first = reasons[0]
-        suggestion = " ".join(filter(None, (first.suggestion, *advice)))
-        reasons = [replace(first, suggestion=suggestion), *reasons[1:]]
+        first_reason = reasons[0]
+        suggestion = " ".join(filter(None, (first_reason.suggestion, *advice)))
+        reasons = [replace(first_reason, suggestion=suggestion), *reasons[1:]]
     raise RefusalForSeveralReasons(reasons)
 
 

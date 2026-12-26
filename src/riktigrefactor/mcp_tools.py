@@ -264,10 +264,10 @@ def _check(value, schema, path):
         raise _CallError(f"{path} must be one of: {', '.join(schema['enum'])}.")
     if "minimum" in schema and value < schema["minimum"]:
         raise _CallError(f"{path} must be at least {schema['minimum']}.")
-    if python_type is list:
+    if isinstance(value, list):
         for index, item in enumerate(value):
             _check(item, schema["items"], f"{path}[{index}]")
-    if python_type is dict:
+    if isinstance(value, dict):
         properties = schema.get("properties", {})
         others = schema["additionalProperties"]
         for key in schema.get("required", ()):
