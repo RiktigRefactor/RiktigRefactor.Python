@@ -167,27 +167,27 @@ def f(size, log):
 
 CHANGED_AFTER_TWO = """\
 def f(prices):
-    print(sum(prices))
-    print(sum(prices))
+    a = sum(prices)
+    b = sum(prices)
     prices[0] = 0
-    print(sum(prices))
+    return sum(prices)
 """
 
 
 def test_only_all_refuses_a_visible_change_of_an_object(tmp_path, capsys):
-    selection = ["--range", "2:11-2:22", "--allow-fewer-evaluations"]
+    selection = ["--range", "2:9-2:20", "--allow-fewer-evaluations"]
     assert extract(tmp_path, CHANGED_AFTER_TWO, *selection, "--all", "--json") == 1
     assert reasons(capsys) == [("expression-not-stable", 4, 5)]
-    also = ["--also", "3:11-3:22", "--also", "5:11-5:22"]
+    also = ["--also", "3:9-3:20", "--also", "5:12-5:23"]
     assert extract(tmp_path, CHANGED_AFTER_TWO, *selection, *also) == 0
 
 
 def test_the_advised_options_stop_before_a_visible_change_of_an_object(
     tmp_path, capsys
 ):
-    selection = ["--range", "2:11-2:22", "--allow-fewer-evaluations"]
+    selection = ["--range", "2:9-2:20", "--allow-fewer-evaluations"]
     assert extract(tmp_path, CHANGED_AFTER_TWO, *selection, "--all") == 1
-    assert also_advised(capsys) == ["--also", "3:11-3:22"]
+    assert also_advised(capsys) == ["--also", "3:9-3:20"]
 
 
 def also_advised(capsys):

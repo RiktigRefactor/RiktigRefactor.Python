@@ -50,43 +50,14 @@ class Order:
 
 
 def harmless(order):
-    found = []
-    for line in order.lines:
-        found.append(line)
-    return len(found)
-
-
-def through_another(order):
-    return harmless(order)
-
-
-def changes_total(order):
-    order.total = 0
-
-
-def changes_through_another(order):
-    return changes_total(order)
-
-
-def count_up():
-    global counter
-    counter += 1
-
-
-def calls_itself(order, depth):
-    if depth:
-        calls_itself(order, depth - 1)
-
-
-def generate(order):
-    yield order
+    return 1
 """
 
 
-def is_accepted(expression: str, middle: str) -> bool:
+def is_accepted(expression: str, middle: str, definitions: str = "") -> bool:
     body = textwrap.indent(middle, "    ")
     program = (
-        f"{DEFINITIONS}\n\ndef f(order, prices, other, number: int):\n"
+        f"{DEFINITIONS}\n{definitions}\n\ndef f(order, prices, other, number: int):\n"
         f"    first = {expression}\n{body}\n    second = {expression}\n    return first, second\n"
     )
     workspace = Workspace.from_texts(".", {"_main.py": program})
@@ -111,24 +82,20 @@ def is_accepted(expression: str, middle: str) -> bool:
 @pytest.mark.parametrize(
     "middle",
     [
-        "print(order)",
-        "logger.info('%s', order.total)",
-        "rounded = math.floor(order.total)",
-        "harmless(order)",
-        "through_another(order)",
-        "calls_itself(order, 3)",
-        "tag = Tag('large')",
-        "made = Order(5)",
-        "made = Order(5)\nmade.total = 6",
-        "order.name = 'large'",
-        "order.lines.append(1)",
-        "found = []\nfound.append(order.total)",
-        "seen = {}\nseen[order] = 1",
-        "text = ', '.join(prices)",
-        "for price in sorted(prices, key=abs):\n    print(price)",
-        "with open('log') as file:\n    print(file)",
-        "if other is None:\n    raise ValueError(other)",
-        "count_up()",
+        "a = 1\nb, c = a, 'text'",
+        "a = other",
+        "a = other.name",
+        "a = lambda: other()",
+        "a = 1\na += 2",
+        "a = 'x' * 3 + str(5)",
+        "print('ran')",
+        "logging.info('ran')",
+        "logger = 1",
+        "found = []\nfound.append(other)\nfound[0] = 1\nb = len(found)",
+        "found = {}\nfound['a'] = other",
+        "for i in range(3):\n    a = i",
+        "if other is None:\n    raise ValueError('none')",
+        "try:\n    a = 1\nexcept ValueError:\n    a = 2",
     ],
 )
 def test_what_does_not_change_an_attribute(middle):
@@ -138,31 +105,43 @@ def test_what_does_not_change_an_attribute(middle):
 @pytest.mark.parametrize(
     "middle",
     [
-        "other(order)",
         "other()",
-        "other.total = 5",
-        "other[0].total = 5",
-        "other().total += 5",
+        "harmless(order)",
+        "a = Order(5)",
+        "print(order)",
+        "print('ran', file=other)",
+        "logging.info(other)",
+        "logger.info('ran')",
+        "a = str(other)",
+        "a = len(other)",
+        "a = sorted([1])",
+        "a = getattr(other, 'total')",
+        "a = other.size",
+        "a = other + 1",
+        "a = other == 1",
+        "a = [i for i in other]",
+        "a = f'{other}'",
+        "if other:\n    pass",
+        "while other:\n    pass",
+        "for i in other:\n    pass",
+        "other.name = 1",
+        "other.total += 1",
+        "other[0] = 1",
         "del other.total",
-        "for other.total in prices:\n    pass",
-        "setattr(other, 'total', 5)",
-        "setattr(other, number, 5)",
-        "vars(order)['total'] = 5",
-        "order.__dict__ = {}",
-        "changes_total(other)",
-        "changes_through_another(order)",
-        "order.update()",
-        "list(map(changes_total, prices))",
-        "sorted(prices, key=changes_total)",
-        "sorted(prices, key=other)",
+        "other += 1",
+        "a = other\na += (1,)",
+        "a = other\na.append(1)",
+        "found = []\nother.lines = found\nfound.append(1)",
+        "found = []\n\ndef get(): return found\nfound.append(1)",
+        "found = [order]\nfound[0].total = 1",
+        "found = []\nfound.sort(key=other)",
         "with other:\n    pass",
+        "with open('a', 'w'):\n    pass",
         "import other_module",
         "yield",
-        "made = Order(5)\nprices.append(made)\nmade.total = 6",
-        "made = order\nmade.total = 6",
-        "@other\ndef made(): pass",
-        "class Made(metaclass=other): pass",
-        "def change(): order.total = 5",
+        "global counter\ncounter = 1",
+        "def change(): pass",
+        "assert other",
     ],
 )
 def test_what_may_change_an_attribute(middle):
@@ -170,57 +149,41 @@ def test_what_may_change_an_attribute(middle):
 
 
 @pytest.mark.parametrize(
-    "middle",
-    [
-        "other.append(1)",
-        "other[0] = 1",
-        "del other[0]",
-        "order.lines += [1]",
-        "large = list(filter(None, prices))\nlarge[0].sort()",
-        "next(other)",
-        "found = []\nfound = prices\nfound.append(1)",
-        "found = []\norder.lines = found\nfound.append(1)",
-        "found = [prices]\nfound[0].append(1)",
-        "push = prices.append\npush(1)",
-    ],
-)
-def test_what_may_change_the_elements(middle):
-    assert not is_accepted("len(prices)", middle)
-
-
-def test_the_elements_of_a_list_that_was_just_made():
-    middle = "found = []\nfound.append(1)\nfound[0] = 2\nfound += prices\ndel found[0]"
-
-    assert is_accepted("len(prices)", middle)
-
-
-@pytest.mark.parametrize(
     ("expression", "middle", "expected"),
     [
-        ("number * 2", "other(number)", True),
-        ("number * RATE", "other(number)", True),
-        ("other.price * 2", "other(number)", False),
-        ("counter + 1", "count_up()", False),
-        ("counter + 1", "harmless(order)", True),
-        ("counter + 1", "other()", False),
-        ("order.size", "order.count = 1", False),
-        ("order.size", "print(order)", True),
-        ("other(prices)", "order.count = 1", False),
-        ("other(prices)", "print(prices)", True),
-        ("getattr(order, 'total')", "other.total = 1", False),
-        ("getattr(order, 'total')", "other.color = 1", True),
-        ("getattr(order, other)", "other.name = 1", False),
-        ("'{0.total}'.format(order)", "other.total = 1", False),
-        ("str(prices)", "other.name = 'x'", False),
-        ("[1, 2]", "other()", True),
-        ("prices is None or other is not None", "other()", True),
-        ("prices is None or other", "other()", False),
+        ("RATE * 2", "other()", True),
+        ("[1, 2]", "a = 1", True),
+        ("counter + 1", "a = 1", True),
+        ("counter + 1", "other()", True),
+        ("order.size", "a = 1", True),
+        ("order.size", "print('ran')", False),
+        ("len(prices)", "a = 1\nb = a + 2", True),
+        ("len(prices)", "print('ran')", False),
+        ("len(prices)", "found = []\nfound.append(1)", False),
+        ("other(prices)", "a = other.name", True),
+        ("other.pop()", "a = 1", False),
+        ("next(other)", "a = 1", False),
         ("order.total is None", "other()", False),
-        ("[price for price in prices]", "other()", False),
     ],
 )
 def test_what_an_expression_reads(expression, middle, expected):
     assert is_accepted(expression, middle) == expected
+
+
+@pytest.mark.parametrize(
+    ("definitions", "middle"),
+    [
+        ("class A:\n    def __getattr__(self, name): return 1", "a = other.name"),
+        ("class A:\n    name = property(other)", "a = other.name"),
+        ("class A(logging.Handler): pass", "logging.info('ran')"),
+        ("logging.getLogger().addHandler(1)", "logging.info('ran')"),
+        ("import sys\nsys.stdout = 1", "print('ran')"),
+        ("def print(a): pass", "print('ran')"),
+        ("from collections import defaultdict", "a = other[0]"),
+    ],
+)
+def test_code_of_the_workspace_that_runs_unseen(definitions, middle):
+    assert not is_accepted("order.total", middle, definitions)
 
 
 @pytest.mark.parametrize(
@@ -240,12 +203,12 @@ def test_what_an_expression_reads(expression, middle, expected):
 )
 def test_what_runs_only_after_the_last_occurrence(last, expected):
     program = (
-        "def f(order, prices, other):\n    print(order.total)\n"
+        "def f(order, prices, other):\n    first = order.total\n"
         + textwrap.indent(last, "    ")
     )
     workspace = Workspace.from_texts(".", {"_main.py": program + "\n"})
     location = locate_by_pattern(
-        "_main.py", r"print\((order\.total)\)\n    \w", True, workspace
+        "_main.py", r"first = (order\.total)\n    \w", True, workspace
     )
     result = extract_variable(
         ExtractVariableRequest(
