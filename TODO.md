@@ -2,6 +2,13 @@
 
 ## Remaining work
 
+- Check the types with mypy, as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
+  `mise mypy` runs it, and so does `./build-and-test`.
+  In increments:
+  1. Add mypy, with every existing finding in `src` suppressed in `mypy.ini`, so that new code is checked from the first day.
+  2. Remove the suppressions, one kind of finding at a time.
+  3. Turn on the settings that are stricter than `--strict`, one at a time.
+  4. Check `tests` too.
 - Run a new [adversarial pass](docs/adversarial-pass.md) over the ✅ refactorings (Rename, Extract Non-capturing Lambda / IIFE, Extract Method and Move Static Member) until one is clean: the [pass of 2026-12-25](docs/hazards.md#adversarial-passes) found two problems that were not documented, so [they need one to keep their ✅](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#when-a-behavior-change-turns-up-later).
 - The npm launcher ignores a `.venv` that is not activated and uses `python3` from `PATH`, so Move to Module can create a module that hides an installed package.
 - Performance benchmark (`perf/`): add the 100k project.
