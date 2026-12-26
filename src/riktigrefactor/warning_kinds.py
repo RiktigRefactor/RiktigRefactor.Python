@@ -19,6 +19,7 @@ class WarningKind(Enum):
 
 
 KIND_OF_WARNING: dict[str, WarningKind] = {
+    "boolean-assumed": WarningKind.SOMETHING_MAY_BREAK,
     "comment-lost": WarningKind.NOTHING_BREAKS,  # the behavior is the same
     "comment-not-moved": WarningKind.NOTHING_BREAKS,  # about what a comment says
     "commit-failed": WarningKind.NOTHING_BREAKS,  # about git, after the change

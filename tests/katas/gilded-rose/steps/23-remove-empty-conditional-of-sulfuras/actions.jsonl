@@ -1,0 +1,1 @@
+{"refactoring":"remove-empty-conditional","location":{"file":"gilded_rose.py","start":{"line":33,"column":25},"end":{"line":33,"column":25}},"options":{"allowFewerEvaluations":true}}

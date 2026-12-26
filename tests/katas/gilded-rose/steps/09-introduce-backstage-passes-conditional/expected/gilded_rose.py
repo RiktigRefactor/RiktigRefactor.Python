@@ -20,7 +20,7 @@ class GildedRose(object):
                     pass
                 else:
                     pass
-                if name != "Aged Brie" and name != "Backstage passes to a TAFKAL80ETC concert":
+                if name != "Backstage passes to a TAFKAL80ETC concert":
                     if item.quality > 0:
                         if name != "Sulfuras, Hand of Ragnaros":
                             item.quality = item.quality - 1

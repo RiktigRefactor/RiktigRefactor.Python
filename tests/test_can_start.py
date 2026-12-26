@@ -10,12 +10,12 @@ def test_the_app_can_start_and_prints_help():
     exit code 0
 
     usage: riktig-py [-h]
-                     {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,reorder-parameters,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,introduce-empty-conditional,replace-condition-with-known-value,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,explain-refusal,mcp,skill,install,report-issue,doctor} ...
+                     {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,reorder-parameters,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,collapse-else-if,expand-else-if,introduce-empty-conditional,remove-empty-conditional,replace-condition-with-known-value,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,explain-refusal,mcp,skill,install,report-issue,doctor} ...
 
     Seriously safe refactorings for Python.
 
     positional arguments:
-      {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,reorder-parameters,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,introduce-empty-conditional,replace-condition-with-known-value,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,explain-refusal,mcp,skill,install,report-issue,doctor}
+      {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,reorder-parameters,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,collapse-else-if,expand-else-if,introduce-empty-conditional,remove-empty-conditional,replace-condition-with-known-value,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,batch,explain-refusal,mcp,skill,install,report-issue,doctor}
         rename              rename a symbol and its references
         move-to-module-level
                             move a nested function that captures nothing to module
@@ -41,8 +41,9 @@ def test_the_app_can_start_and_prints_help():
         unroll-loop         replace a small for loop over literal values with a
                             copy of its body per value [experimental]
         simplify-constant-condition
-                            replace an if or elif whose condition is made of
-                            literals with the branch that runs [experimental]
+                            replace an if or elif whose condition literals decide
+                            with the branch that runs, or take True and False out
+                            of it [experimental]
         remove-unused-import
                             delete an import of a name that nothing uses
                             [experimental]
@@ -62,9 +63,16 @@ def test_the_app_can_start_and_prints_help():
         chain-exclusive-ifs
                             join an if statement with the next one into an if/elif
                             chain when at most one can be true [experimental]
+        collapse-else-if    turn `else:` that holds only an `if` into `elif`
+                            [experimental]
+        expand-else-if      turn `elif` into `else:` that holds an `if`
+                            [experimental]
         introduce-empty-conditional
                             put `if CONDITION: pass` / `else: pass` before a
                             statement [experimental]
+        remove-empty-conditional
+                            delete an if whose branches hold only pass, or its
+                            last clauses that do [experimental]
         replace-condition-with-known-value
                             write True or False for a condition that an if
                             statement around it already decided [experimental]

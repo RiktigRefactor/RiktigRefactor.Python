@@ -2,4 +2,5 @@
 {"refactoring":"replace-condition-with-known-value","location":{"file":"gilded_rose.py","start":{"line":19,"column":28},"end":{"line":19,"column":79}},"options":{"allowCustomEquality":true}}
 {"refactoring":"replace-condition-with-known-value","location":{"file":"gilded_rose.py","start":{"line":26,"column":20},"end":{"line":26,"column":56}},"options":{"allowCustomEquality":true}}
 {"refactoring":"replace-condition-with-known-value","location":{"file":"gilded_rose.py","start":{"line":29,"column":24},"end":{"line":29,"column":43}},"options":{"allowCustomEquality":true}}
+{"refactoring":"replace-condition-with-known-value","location":{"file":"gilded_rose.py","start":{"line":40,"column":20},"end":{"line":40,"column":39}},"options":{"allowCustomEquality":true}}
 {"refactoring":"replace-condition-with-known-value","location":{"file":"gilded_rose.py","start":{"line":57,"column":24},"end":{"line":57,"column":43}},"options":{"allowCustomEquality":true}}

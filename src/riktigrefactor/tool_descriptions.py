@@ -107,12 +107,16 @@ OPTIONS = {
         "and name each that cannot be replaced. Prefer it when the expression is to have one place to change."
     ),
     "allowFewerEvaluations": _boolean(
-        "Also replace occurrences of an expression that is then evaluated fewer times. This can change behavior: ask "
-        "the user first."
+        "Go on although an expression is then evaluated fewer times, or no longer. This can change behavior: ask the "
+        "user first."
     ),
     "allowCustomEquality": _boolean(
         "Go on although the variable might hold an object with its own `__eq__`. This can change behavior: ask the "
         "user first."
+    ),
+    "allowUnprovenBoolean": _boolean(
+        "Assume that a variable or an attribute that is a test by itself, as in `if verbose:` or `if self.verbose:`, "
+        "holds True or False. This can change behavior: ask the user first."
     ),
     "condition": _string(
         'The condition to test, such as `kind == "night"`, which may test only local variables.'
@@ -234,10 +238,12 @@ TOOL_DESCRIPTIONS = {
         ("loop-iterable-not-literal", "loop-iteration-count"),
     ),
     "simplify-constant-condition": ToolDescription(
-        "Replaces an `if` or `elif` whose condition is made of literals with the branch that runs.",
+        "Replaces an `if` or `elif` whose condition literals decide with the branch that runs, or takes the literals out of "
+        "a condition that they do not decide, as in `True and a`.",
         "A condition is constant, often after another refactoring wrote a value in place of a name.",
         "A cursor on `if` or `elif`.",
-        "The condition is made only of literals, and the dead code changes nothing by being there.",
+        "The condition is made only of literals, or has one as an operand of `and` or `or`, and the dead code changes "
+        "nothing by being there.",
         ("condition-not-constant", "dropped-code-changes-scopes"),
     ),
     "remove-unused-import": ToolDescription(
@@ -291,6 +297,29 @@ TOOL_DESCRIPTIONS = {
         ("condition-not-supported", "equality-not-proven", "variable-may-change"),
         ("allowCustomEquality",),
     ),
+    "collapse-else-if": ToolDescription(
+        "Turns an `else:` that holds only an `if` into an `elif`.",
+        "Cases are nested in each other that could be one chain.",
+        "A cursor on `else`, or on the `if` in it.",
+        "The `if` is the only statement of the `else`.",
+        ("not-an-else-with-an-if",),
+    ),
+    "expand-else-if": ToolDescription(
+        "Turns an `elif` into an `else:` that holds an `if`.",
+        "A statement is to go before one of the later cases of a chain.",
+        "A cursor on `elif`.",
+        "Each clause starts its line.",
+        ("not-an-elif",),
+    ),
+    "remove-empty-conditional": ToolDescription(
+        "Deletes an `if` whose branches hold only `pass`, or the clauses at its end that do.",
+        "Simplifying left a case with nothing to do, or an `else: pass`.",
+        "A cursor on `if` for the whole statement, or on the `elif` or `else` from which on all is to go.",
+        "Evaluating the conditions that go away does nothing: they test only local variables, as for "
+        "`introduce_empty_conditional`.",
+        ("branch-not-empty", "condition-not-supported", "equality-not-proven"),
+        ("allowCustomEquality", "allowUnprovenBoolean", "allowFewerEvaluations"),
+    ),
     "introduce-empty-conditional": ToolDescription(
         "Puts `if condition: pass` with `else: pass` before a statement.",
         "First step of lifting a condition that nested code repeats: then move the statements after it into both "
@@ -299,7 +328,7 @@ TOOL_DESCRIPTIONS = {
         "The condition is made of `name == literal`, `name is None`, and `name`, with `not`, `and`, and `or`, on "
         "local variables that are certainly assigned.",
         ("condition-not-supported", "equality-not-proven", "variable-may-be-unbound"),
-        ("condition", "allowCustomEquality"),
+        ("condition", "allowCustomEquality", "allowUnprovenBoolean"),
         ("condition",),
     ),
     "replace-condition-with-known-value": ToolDescription(
@@ -308,7 +337,7 @@ TOOL_DESCRIPTIONS = {
         "The whole condition, or one operand of its `and`, `or`, or `not`.",
         "It tests local variables that nothing changes after the outer `if` tested them.",
         ("condition-not-known", "equality-not-proven", "variable-may-change"),
-        ("allowCustomEquality",),
+        ("allowCustomEquality", "allowUnprovenBoolean"),
     ),
     "replace-duplicate-function": ToolDescription(
         "Makes the calls of a duplicate function call an identical function to keep, and deletes the duplicate.",
