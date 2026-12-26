@@ -4,7 +4,8 @@
 
 - Check the types with mypy as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
   All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 1181 findings that were there, in 101 of the 148 files of `src`.
-  Next, one kind of finding or a few at a time, deleting their suppressions:
+  Next, one kind of finding or a few at a time, deleting their suppressions.
+  Nothing reports a suppression that no finding needs any more, so look for those by hand each time: run mypy without the suppressions and compare.
   1. The 18 kinds with at most 11 findings each (103 together), such as `unreachable`, `possibly-undefined` and `comparison-overlap`.
   2. Missing types: `no-untyped-def` (101), `no-untyped-call` (100) and `type-arg` (68).
      They come early because mypy finds more in a function once it has types.
