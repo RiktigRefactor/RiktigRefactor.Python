@@ -335,6 +335,13 @@ This applies to every refactoring that checks for code using a module-level name
 - It refuses a variable that is bound anywhere in the statement that holds the selection, and anywhere in a loop around it inside the branch, although some of these bindings run later.
 - A trace function (`sys.settrace`) sees the lines of the new `if`.
 
+## Remove Unused Returned Value
+
+- Only functions whose every call is found: no methods, decorated functions, or functions that are used as a value.
+- Only values of a tuple that every `return` writes out, not the only value of a function.
+- Every call must take the values apart in an assignment of its own, or be a statement; `f()[1]` and `return f()` are refused.
+- With `allowEarlierRelease`, the value is freed earlier, which a finalizer (`__del__`), a weak reference, or an object such as a `TemporaryDirectory` shows.
+
 ## Extract Method
 
 - The limits of [Extract Non-capturing Lambda / IIFE](#extract-non-capturing-lambda--iife) hold, and so does what a program can observe about itself: the new frame, and so `warnings.warn(..., stacklevel=2)` and `logging` in the selection name another line or function.

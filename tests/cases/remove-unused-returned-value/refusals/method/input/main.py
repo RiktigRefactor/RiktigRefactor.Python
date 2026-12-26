@@ -10,7 +10,8 @@ class Game:
 
 class Other(Game):
     def endgame(self, first):
-        return 1, 2
+        pair = 1, 2
+        return pair
 
 
 assert [Game().score(3), Other().score(3)] == [3, 2]
