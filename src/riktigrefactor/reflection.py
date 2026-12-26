@@ -101,7 +101,7 @@ _REFLECTIVE_NAMES_OF_MODULES = {
     "abc": {"abstractclassmethod"},
     "logging": {"config"},
     "threading": {"setprofile", "setprofile_all_threads", "settrace", "settrace_all_threads"},
-    "typing": {"ForwardRef", "evaluate_forward_ref", "get_type_hints"},
+    "typing": {"ForwardRef", "evaluate_forward_ref", "get_protocol_members", "get_type_hints"},
 }  # fmt: skip
 """The rest of these modules is harmless. `get_type_hints` gives the classes that strings name."""
 _REFLECTIVE_NAMES_OF_ANY_MODULE = {
@@ -500,6 +500,12 @@ def _parts_of_paths(context: AnalyzedWorkspace) -> set[str]:
         for path in context.workspace.files
         for part in without_suffix(path).split("/")
     }
+
+
+def is_a_file_of_the_workspace_too(context: AnalyzedWorkspace, origin: Symbol) -> bool:
+    return origin.kind is SymbolKind.EXTERNAL and _may_be_a_file_of_the_workspace(
+        context, origin.module
+    )
 
 
 def _may_be_a_file_of_the_workspace(context: AnalyzedWorkspace, module: str) -> bool:

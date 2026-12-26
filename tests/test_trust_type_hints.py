@@ -146,7 +146,7 @@ _SETTLED_AS_ANOTHER_OBJECT = {
     "a class of Python": "import pathlib\ndef f(path: pathlib.Path): path.save()",
     "a collection": "def f(names: list[str]): names.save()",
     "a union": "def f(x: Invoice | str | None): x.save()",
-    "self of a class in a function": "def f():\n    class Local:\n        def run(self): self.save()",
+    "self of a class in a function": "import json\ndef f():\n    class Local(json.JSONEncoder):\n        def run(self): self.save()",
     "self in a property setter": "class Shop:\n    @property\n    def a(self): ...\n    @a.setter\n    def a(self, x): self.save()",
     "a class with a base class of a library": "import collections\nclass Book(collections.UserDict):\n    def save(self): ...\ndef f(book: Book): book.save()",
 }
@@ -182,6 +182,14 @@ _NOT_SETTLED = {
     "tested in another function": ("def f(x):\n    if isinstance(x, Order):\n        return lambda: x.save()\n    x = 1", "x has no type hint"),
     "an attribute that other code sets": ("class Shop:\n    def __init__(self):\n        self.order = Order()\n    def f(self): self.order.save()\ndef g(shop): shop.order = 1", "shop has no type hint"),
     "an attribute of a library's subclass": ("import threading\nclass Shop(threading.Thread):\n    def __init__(self):\n        self.order = Order()\n    def f(self): self.order.save()", "from outside the workspace"),
+    "a class that the method's class is based on": (
+        "class Book(dict, Order): ...\ndef f(book: dict): book.save()",
+        "an object of dict can be an object of Book",
+    ),
+    "a protocol that the method's class is": (
+        "class Saver(Protocol):\n    def run(self): ...\nclass Both(Saver, Order): ...\ndef f(x: Saver): x.save()",
+        "Saver is a protocol",
+    ),
     "a list that other code can add to": (
         "def f():\n    orders = [Order()]\n    orders.append(Invoice())\n    for order in orders: order.save()",
         "what the items of an object of list are",

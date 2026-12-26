@@ -138,6 +138,10 @@ def uses_of_method(
         raise _unsupported(
             f"{why}, so {old_name} may be another method on some object.", where
         )
+    used_by_a_base = families.why_a_base_may_use(family, {old_name, new_name})
+    if used_by_a_base is not None:
+        why, where = used_by_a_base
+        raise _unsupported(f"{why}.", where)
     members = families.members(family)
     taken = _new_name_in_a_body(families, members, new_name)
     if taken is not None and not new_name_may_be_given_up:
@@ -346,7 +350,7 @@ def _sort_attributes(
         settled = None
         if families.type_hints is not None and its_family != family:
             if _is_proven_to_be_another_object(
-                context, families, file, receiver, its_family
+                context, families, file, receiver, family, its_family
             ):
                 others.append(occurrence)
                 continue
@@ -404,11 +408,12 @@ def _is_proven_to_be_another_object(
     families: ClassFamilies,
     file: SourceFile,
     receiver: ast.expr,
+    family: Family,
     its_family: Family | None,
 ) -> bool:
     """Without a type hint and without an option; the family is not the one whose method is renamed."""
     if its_family is None:
-        return families.is_builtin_value(file, receiver) or is_standard_module(
+        return families.is_builtin_value(file, receiver, family) or is_standard_module(
             context, file, receiver
         )
     return families.why_not_understood(its_family) is None and not families.why_open(
@@ -438,7 +443,7 @@ def _is_certainly_another_object(
                 where,
             )
         return True
-    return families.is_builtin_value(file, receiver) or is_standard_module(
+    return families.is_builtin_value(file, receiver, family) or is_standard_module(
         context, file, receiver
     )
 

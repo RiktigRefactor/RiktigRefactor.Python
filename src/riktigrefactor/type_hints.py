@@ -244,10 +244,18 @@ class TypeHints:
             return found
         of_family = {c for c in found.choices if c.of_workspace in family}
         others = found.choices - of_family - {_NONE}
+        for choice in of_family:
+            if self._is_protocol(choice.of_workspace):
+                return NotKnown(
+                    f"{choice.of_workspace.name} is a protocol, which any class can satisfy",
+                    self._first_location(found, file, receiver),
+                )
         if not found.choices:
             return NotKnown("this code gets no value", file.location_of_node(receiver))
         for choice in others:
-            why = self._why_it_may_be_of_the_family(choice)
+            why = self._why_it_may_be_of_the_family(
+                choice
+            ) or self._why_the_family_may_be_based_on(choice, family)
             if why is not None:
                 return NotKnown(why, self._first_location(found, file, receiver))
         if of_family:
@@ -344,6 +352,18 @@ class TypeHints:
             return f"{name} registers other classes as its subclasses"
         return None
 
+    def _why_the_family_may_be_based_on(
+        self, choice: OneOf, family: Family
+    ) -> str | None:
+        """An object of `class Order(dict)` is a `dict` too."""
+        if not isinstance(choice.of_library, type):
+            return None
+        for member, base in self.families.standard_bases(family):
+            standard = base if isinstance(base, type) else tuple  # `NamedTuple`
+            if issubclass(standard, choice.of_library):
+                return f"an object of {choice.of_library.__name__} can be an object of {member.node.name}"
+        return None
+
     def _may_be_another_class(self, class_symbol: Symbol) -> bool:
         return any(
             not isinstance(binding.node, ast.ClassDef)
@@ -382,10 +402,12 @@ class TypeHints:
         if choice.of_workspace is None:
             if hasattr(choice.of_library, name):
                 return True
-        elif self.families.why_not_understood(
-            self.families.family_of(choice.of_workspace)
-        ):
-            return True
+        else:
+            its_family = self.families.family_of(choice.of_workspace)
+            if self.families.why_not_understood(
+                its_family
+            ) or self.families.why_a_base_may_use(its_family, {name}):
+                return True
         for symbol, definitions in self.families.definitions.items():
             can_be_what_is_there = symbol not in family and (
                 self._is_subclass(symbol, choice) or None in self._ancestors(symbol)
@@ -1131,7 +1153,16 @@ class TypeHints:
                 lambda choice: self._result_of_method(choice, name, file, call),
             )
         else:
-            found = self._each(self.type_of(file, call.func), self._made_by)
+            found = self._each(
+                self.type_of(file, call.func),
+                lambda choice: (
+                    NotKnown(f"calling {choice.of_workspace.name} may make a class")
+                    if choice.of_workspace is not None
+                    and choice.is_the_class
+                    and self.families.may_create_a_class(call, choice.of_workspace)
+                    else self._made_by(choice)
+                ),
+            )
         if isinstance(found, NotKnown) and found.location is None:
             return replace(found, location=file.location_of_node(call))
         return found
@@ -1274,6 +1305,11 @@ class TypeHints:
         if not found:
             return NotKnown(
                 f"{choice.of_workspace.name} does not define {name} in the workspace"
+            )
+        ancestors = self._ancestors(choice.of_workspace)
+        if any(b not in (object, None) for b in ancestors if not isinstance(b, Symbol)) and not any(definition.symbol in ancestors for definition, _ in found):  # fmt: skip
+            return NotKnown(
+                f"{name} of {choice.of_workspace.name} may be that of a base class from outside the workspace"
             )
         if any(not isinstance(b.node, _FUNCTION_DEFINITIONS) for _, b in found):
             return NotKnown(f"{choice.of_workspace.name}.{name} is not only a method")
