@@ -16,6 +16,8 @@ from riktigrefactor.protocol import (
 from riktigrefactor.replace_parameter_with_value import replace_parameter_with_value
 from riktigrefactor.workspace import Workspace
 
+PYTHON_3_6 = pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
+
 
 def outcome(program: str, name: str = "new", **options: bool) -> str:
     """The new program, or the code of the refusal. The selection is between « and »."""
@@ -47,7 +49,7 @@ def outcome(program: str, name: str = "new", **options: bool) -> str:
         ("(a) -> int", "(a, new) -> int"),
         ("(a=1)", "(a=1, *, new)"),
         ("(a=(1))", "(a=(1), *, new)"),
-        ("(a=(1),)", "(a=(1), *, new,)"),
+        pytest.param("(a=(1),)", "(a=(1), *, new,)", marks=PYTHON_3_6),
         ("(*, a)", "(*, a, new)"),
         ("(\n    a,  # one\n)", "(\n    a,  # one\n    new,\n)"),
         ("(\n    a  # one\n)", "(\n    a, new  # one\n)"),
@@ -162,8 +164,12 @@ def test_expressions_that_a_caller_can_evaluate(expression, expected):
         ("return «lambda: a»", "expression-not-extractable"),
         ("return «super()»", "dynamic-access-possible"),
         ("return «c.currentframe()»", "expression-not-extractable"),
-        ("return f'{«c»}'", "expression-not-extractable"),
-        ("b: «int» = 1\n    return b", "expression-not-extractable"),
+        pytest.param("return f'{«c»}'", "expression-not-extractable", marks=PYTHON_3_6),
+        pytest.param(
+            "b: «int» = 1\n    return b",
+            "expression-not-extractable",
+            marks=PYTHON_3_6,
+        ),
         ("'a'\n    «'b'»", "expression-not-extractable"),
         ("later = lambda b=(yield): 0\n    return «c()»", "evaluation-order-changes"),
     ],
