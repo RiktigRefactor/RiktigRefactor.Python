@@ -94,8 +94,8 @@ def class_whose_instance_attribute_is_at(
     occurrence: Occurrence,
     *,
     trusts_type_hints: bool = False,
-) -> ast.ClassDef | None:
-    """The class C when the occurrence is `self.name` in a method of C, or `x.name` where a type hint says that x is of C,
+) -> tuple[SourceFile, ast.ClassDef] | None:
+    """The class C, and its file, when the occurrence is `self.name` in a method of C, or `x.name` where a type hint says that x is of C,
     else None.
     """
     if (
@@ -105,14 +105,16 @@ def class_whose_instance_attribute_is_at(
         return None
     file = context.file(occurrence.file)
     class_node = _class_of_self(context, file, occurrence)
-    if class_node is not None or not trusts_type_hints:
-        return class_node
+    if class_node is not None:
+        return file, class_node
+    if not trusts_type_hints:
+        return None
     families = class_families(context, trusts_type_hints=True)
     hinted = families.type_hints.class_of(file, occurrence.node.value)
     if hinted is None:
         return None
     [definition, *others] = families.definitions[hinted]
-    return None if others else definition.node
+    return None if others else (definition.file, definition.node)
 
 
 def _class_of_self(
@@ -157,6 +159,7 @@ class InstanceAttributeUses:
 
 def uses_of_instance_attribute(
     context: AnalyzedWorkspace,
+    class_file: SourceFile,
     class_node: ast.ClassDef,
     cursor: Occurrence,
     new_name: str,
@@ -169,7 +172,6 @@ def uses_of_instance_attribute(
     With `allow_open_class`, objects that reach other code through the class are not proven.
     """
     old_name = cursor.symbol.name
-    class_file = context.file(cursor.file)
     _check_class_definition_is_closed(
         context, class_file, class_node, {old_name, new_name}
     )

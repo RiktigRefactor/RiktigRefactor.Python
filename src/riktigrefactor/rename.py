@@ -258,13 +258,11 @@ def _plan(
         if family is not None:
             given_up = _names_given_up(context, family, requests_in_the_batch)
             return _plan_method_rename(context, family, occurrence, request, given_up)
-        class_node = class_whose_instance_attribute_is_at(
+        found = class_whose_instance_attribute_is_at(
             context, occurrence, trusts_type_hints=request.trust_type_hints
         )
-        if class_node is not None:
-            return _plan_instance_attribute_rename(
-                context, class_node, occurrence, request
-            )
+        if found is not None:
+            return _plan_instance_attribute_rename(context, *found, occurrence, request)
         _refuse_unsupported_kind(context, occurrence, occurrence.symbol)
     start = {occurrence.symbol for occurrence in at_cursor}
     symbols = _close_over_imports(context, start, follows_star_imports=True)
@@ -361,6 +359,7 @@ def _plan(
 
 def _plan_instance_attribute_rename(
     context: AnalyzedWorkspace,
+    class_file: SourceFile,
     class_node: ast.ClassDef,
     cursor: Occurrence,
     request: RenameRequest,
@@ -370,10 +369,11 @@ def _plan_instance_attribute_rename(
     _check_old_names(context, [cursor])
     if cursor.source_name == new_name:
         return RenamePlan((), {}, ())
-    _refuse_names_in_build_files(context, cursor.symbol.name, context.file(cursor.file))
-    _refuse_names_in_stubs(context, cursor.symbol, context.file(cursor.file))
+    _refuse_names_in_build_files(context, cursor.symbol.name, class_file)
+    _refuse_names_in_stubs(context, cursor.symbol, class_file)
     uses = uses_of_instance_attribute(
         context,
+        class_file,
         class_node,
         cursor,
         new_name,
@@ -401,7 +401,7 @@ def _plan_instance_attribute_rename(
             *warnings,
             *warnings_about_attribute(
                 context,
-                symbol_of_class(context, context.file(cursor.file), class_node),
+                symbol_of_class(context, class_file, class_node),
                 cursor.symbol.name,
                 f"would have to use the new name, {new_name}",
             ),

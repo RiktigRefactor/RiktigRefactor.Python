@@ -345,3 +345,20 @@ def test_batch_swaps_two_methods_by_what_hints_say():
     result = run_batch(parse_actions(actions, workspace), workspace, best_effort=False)
 
     assert result.status == BatchStatus.SUCCESS
+
+
+def test_the_cursor_can_be_on_an_attribute_of_a_class_in_another_file():
+    use = (
+        "from counters import Counter\ndef f(counter: Counter): return counter.count\n"
+    )
+    workspace = Workspace.from_texts(
+        "/project", {"main.py": use, "counters.py": _COUNTER}
+    )
+    cursor = Position(2, use.splitlines()[1].rindex("count") + 1)
+
+    result = rename(
+        RenameRequest("main.py", cursor, "total", trust_type_hints=True), workspace
+    )
+
+    assert isinstance(result, Success), result.reasons[0]
+    assert [edit.file for edit in result.edits] == ["counters.py"] * 2 + ["main.py"]
