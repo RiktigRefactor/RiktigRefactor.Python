@@ -1,5 +1,7 @@
 """Names of methods that the program computes, for `unittest.TestCase` and for format strings."""
 
+import sys
+
 import pytest
 
 from riktigrefactor import Position, RenameRequest, Workspace
@@ -70,7 +72,13 @@ def test_test_case_that_gets_a_name(body_of_other, statement, is_accepted):
         ("def show(text): text.format(Invoice())", False),
         ("('{a.' + name + '}').format(a=Invoice())", False),
         ("('{a.' + name + '}').format_map({'a': Invoice()})", False),
-        ("f'{{0.{name}}}'.format(Invoice())", False),
+        pytest.param(
+            "f'{{0.{name}}}'.format(Invoice())",
+            False,
+            marks=pytest.mark.skipif(
+                sys.version_info < (3, 6), reason="new in Python 3.6"
+            ),
+        ),
         ("str.format('{0.' + name + '}', Invoice())", False),
         ("str.format('{0.order}', Invoice())", True),
         ("show = ('{0.' + name + '}').format", False),
