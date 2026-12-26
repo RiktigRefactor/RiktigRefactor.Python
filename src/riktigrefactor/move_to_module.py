@@ -77,6 +77,7 @@ from riktigrefactor.source_statements import (
     statement_start,
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.strings_as_types import check_no_string_names_as_a_type
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace, module_name_for_path
 
@@ -616,6 +617,7 @@ class _Move:
                 MoveToModuleCodes.MODULE_NAME_TAKEN,
                 f"The other module already has or uses the name {name}.",
             )
+        check_no_string_names_as_a_type(self.context, name)
         for file in (self.source, self.target):
             role = role_of_global(self.context, file, name)
             if role is not None:

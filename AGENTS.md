@@ -69,6 +69,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `visible_changes.py`: what a function visibly does to an object that an expression reads, also through a likely alias.
 - `reindentation.py`: re-indenting the lines of statements, or refusing where that could change them, and those of an expression that moves.
 - `parentheses.py`: where an expression that takes the place of another one plainly needs no parentheses, for Inline Variable and Inline Function.
+- `names_shared_with_caller.py`: when a local of an inlined function can share a variable of the caller, for Inline Function.
 - `if_headers.py`: the text of `if` and `elif` headers and their bodies, for Split And-Condition, Join Nested Ifs, Collapse Else-If, and Expand Else-If.
 - `if_chains.py`: the branches of an `if`/`elif`/`else` chain, and what may move into or out of them, for Consolidate Duplicate Conditional Fragments and Move Statement into Branches (Chain Exclusive Ifs uses `is_elif`).
 - `conditions_on_locals.py`: conditions that run no code and cannot raise, and what one says about another, for Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value; `changes_of_flags.py`: what may assign an attribute that is assumed to be a flag; `tested_locals.py`: what these share with Chain Exclusive Ifs; `selected_expression.py`: the expression that a range selects.

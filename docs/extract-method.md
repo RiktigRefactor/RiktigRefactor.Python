@@ -41,6 +41,8 @@ def area_and_perimeter(width, height):
     return area, perimeter
 ```
 
+A condition such as `a and b` in an `if` is accepted when [testing an operand for truth twice cannot be seen](extract-variable.md#naming-a-condition), or with `--allow-repeated-truth-tests`.
+
 Statements that hold a `return` are accepted when every path through them returns or raises, or when only the end of the function's body follows, and the call is returned (see [Extract Non-capturing Lambda / IIFE](extract-iife.md#what-is-passed-and-returned)):
 
 ```python

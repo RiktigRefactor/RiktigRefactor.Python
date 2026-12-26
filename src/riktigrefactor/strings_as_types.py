@@ -9,9 +9,27 @@ from collections.abc import Container
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.name_locations import words_in_text
-from riktigrefactor.protocol import Location
+from riktigrefactor.protocol import Location, RefusalError
+from riktigrefactor.rename_codes import RenameRefusalCodes
 from riktigrefactor.semantics import OccurrenceRole, Symbol, SymbolKind
 from riktigrefactor.workspace import SourceFile
+
+
+def check_no_string_names_as_a_type(context: AnalyzedWorkspace, name: str) -> None:
+    """For a refactoring that takes a global or a member of a class away from where it is: refuses when a string that is
+    evaluated as a type later, such as `"typing.Literal[Order.LEVELS]"`, would look for it there.
+    """
+    found = string_annotation_naming(context, {name}) or string_used_as_a_type_naming(
+        context, {name}, also_as_attributes=True
+    )
+    if found is not None:
+        text, _, where = found
+        raise RefusalError(
+            RenameRefusalCodes.STRING_NAMES_SYMBOL,
+            f"The string {text!r} names {name} and is used as a type, which is evaluated by name later; strings are not "
+            "rewritten.",
+            where,
+        )
 
 
 def string_annotation_naming(
