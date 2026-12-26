@@ -1,6 +1,7 @@
 {
   "options": {
-    "newName": "amount"
+    "newName": "amount",
+    "allowOpenClass": true
   },
   "refuse": "dynamic-access-possible",
   "spec": [

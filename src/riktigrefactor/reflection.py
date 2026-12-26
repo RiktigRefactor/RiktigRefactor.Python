@@ -167,6 +167,23 @@ _NAMES_BY_WHICH_PYTEST_GIVES_CODE = {
 """Of `request`, `metafunc`, an item, a fixture definition, or an entry of a traceback."""
 _OPTIONS_OF_EVALUATE = {"globals", "locals", "owner", "type_params", None}
 """Of `ForwardRef.evaluate`, which evaluates a string; None is for `**options`."""
+_MODULES_WHOSE_FUNCTIONS_ARE_TRUSTED = {
+    "abc",
+    "builtins",
+    "collections",
+    "contextlib",
+    "copy",
+    "dataclasses",
+    "enum",
+    "functools",
+    "typing",
+    *HARMLESS_NAMES_OF_MODULES,
+}
+"""What a call of their functions gives or does is known. Of any other module, only what its classes are is trusted."""
+_BUILTINS_WHOSE_RESULT_IS_NOT_TRUSTED = {"builtins.input", "builtins.open"}
+_FUNCTIONS_THAT_PATCH = {"multiple", "patch", "setattr"}
+_WORDS_OF_PATCHING = {"MockerFixture", "mock", "mocker", "monkeypatch"}
+
 _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME = {"attrgetter", "methodcaller"}
 _BUILTINS_TAKING_AN_ATTRIBUTE_NAME = {"delattr", "getattr", "hasattr", "setattr"}
 _TYPES_WITH_INTERNALS_OF_FUNCTIONS = (
@@ -269,9 +286,12 @@ def _why_reflective(
             return DynamicAccess.GETATTR, f"the hook {name}, which gets classes,"
         if _is_reflective_name(name):
             return DynamicAccess.GETATTR, f"the use of {name}"
+    if isinstance(node, ast.Call):
+        return _why_patch_replaces_what_is_trusted(context, file, node)
     if isinstance(node, (ast.Name, ast.Attribute)):
         return (
-            _why_use_of_module_is_reflective(context, file, node)
+            _why_patch_is_a_value(context, file, node)
+            or _why_use_of_module_is_reflective(context, file, node)
             or _why_attribute_name_is_computed(context, file, node)
             or _why_use_of_builtin_is_reflective(context, file, node)
         )
@@ -573,7 +593,11 @@ def _why_use_of_module_is_reflective(
             return DynamicAccess.IMPORT_MODULE, f"the module {module} used as a value"
     if isinstance(node, ast.Attribute):
         module = _standard_module_named_by(context, file, node.value)
-        if module in HARMLESS_NAMES_OF_MODULES and not isinstance(node.ctx, ast.Load):
+        if (
+            module is not None
+            and not isinstance(node.ctx, ast.Load)
+            and _is_trusted_member(module, node.attr)
+        ):
             return DynamicAccess.IMPORT_MODULE, f"the change of {module}.{node.attr}"
         if (
             module is not None
@@ -586,6 +610,121 @@ def _why_use_of_module_is_reflective(
         ):
             return DynamicAccess.IMPORT_MODULE, f"the use of {module}.{node.attr}"
     return None
+
+
+def _is_trusted_member(module: str, name: str) -> bool:
+    """Whether Rename may rely on what it is, so that code which replaces it, as in `datetime.date = fake`, may turn an
+    object of the standard library into any other.
+    """
+    if module in _MODULES_WHOSE_FUNCTIONS_ARE_TRUSTED:
+        return True
+    member = standard_object(Symbol(SymbolKind.EXTERNAL, module, (), name))
+    if member is None:  # only in another version or on another system, or None
+        return module != "sys"
+    return isinstance(member, (type, types.ModuleType))
+
+
+def _why_patch_replaces_what_is_trusted(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.Call
+) -> tuple[DynamicAccess, str] | None:
+    """`mock.patch("datetime.date")`, `mock.patch.multiple("datetime", date=fake)`, and `monkeypatch.setattr` with such
+    a path. When they get the module itself, it counts as a use of the module as a value.
+    """
+    origin = origin_of_expression(context, file, node.func)
+    function = getattr(node.func, "attr", getattr(node.func, "id", ""))
+    if origin is not None and origin.name:
+        function = origin.name.rpartition(".")[2]
+    if function not in _FUNCTIONS_THAT_PATCH or (
+        function == "setattr" and isinstance(node.func, ast.Name)
+    ):
+        return None
+    given = [*node.args[:1], *(k.value for k in node.keywords if k.arg == "target")]
+    if not given:
+        return None
+    target = given[0]
+    path = target.value if isinstance(target, ast.Constant) else None
+    names = [k.arg for k in node.keywords if k.arg != "target"]
+    if function == "multiple" and (path is None or None in names):
+        paths = [f"builtins.{name}" for name in names if name is not None]
+        is_known = None not in names
+    elif function == "multiple":
+        paths, is_known = [f"{path}.{name}" for name in names], True
+    else:
+        paths = [path] if isinstance(path, str) else []
+        gets_an_object = function == "setattr" and len(node.args) > 2
+        is_known = bool(paths) or gets_an_object
+    if not is_known and _may_patch(context):
+        return (
+            DynamicAccess.GETATTR,
+            f"a use of {function} with a name that is not a literal",
+        )
+    for replaced in paths:
+        if _is_path_of_a_trusted_object(context, replaced):
+            return DynamicAccess.MATCHING_STRINGS, f"the replacement of {replaced}"
+    return None
+
+
+def _why_patch_is_a_value(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.Name | ast.Attribute
+) -> tuple[DynamicAccess, str] | None:
+    """`replace = mock.patch`, after which `replace("datetime.date")` does not show that it patches."""
+    origin = origin_of_expression(context, file, node)
+    use = context.parents.of(file, node)
+    if (
+        origin is None
+        or origin.name.rpartition(".")[2] not in {"multiple", "patch"}
+        or "mock" not in f"{origin.module}.{origin.name}"
+        or isinstance(use, ast.Attribute)
+        or (isinstance(use, ast.Call) and use.func is node)
+    ):
+        return None
+    return DynamicAccess.GETATTR, "the use of mock.patch as a value"
+
+
+def _is_path_of_a_trusted_object(context: AnalyzedWorkspace, path: str) -> bool:
+    if path in _BUILTINS_WHOSE_RESULT_IS_NOT_TRUSTED:
+        return False
+    member = _standard_member_of_path(path)
+    if member is not None:
+        return _is_trusted_member(*member)
+    name = path.rpartition(".")[2]  # `main.date`, after `from datetime import date`
+    return any(
+        isinstance(
+            standard_object(Symbol(SymbolKind.EXTERNAL, module, (), name)),
+            (type, types.ModuleType),
+        )
+        for file in context.workspace.files.values()
+        for node in ast.walk(file.tree)
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for module in _modules_imported_by(node)
+    )
+
+
+def _may_patch(context: AnalyzedWorkspace) -> bool:
+    """Also `requests.patch` is a function of that name."""
+    return any(
+        not _WORDS_OF_PATCHING.isdisjoint(re.findall(r"\w+", file.text))
+        for file in context.workspace.files.values()
+    )
+
+
+def _standard_member_of_path(path: str) -> tuple[str, str] | None:
+    """The module and the rest of `datetime.date.today`; None when it does not start with a standard module."""
+    parts = path.split(".")
+    for end in range(len(parts) - 1, 0, -1):
+        module = ".".join(parts[:end])
+        if parts[0] in STANDARD_LIBRARY_MODULES and (
+            end == 1 or _is_standard_submodule(parts[:end])
+        ):
+            return module, ".".join(parts[end:])
+    return None
+
+
+def _is_standard_submodule(parts: list[str]) -> bool:
+    found = standard_object(
+        Symbol(SymbolKind.EXTERNAL, ".".join(parts[:-1]), (), parts[-1])
+    )
+    return isinstance(found, types.ModuleType)
 
 
 def _is_only_tested_for(

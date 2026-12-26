@@ -77,7 +77,7 @@ def _descriptions(text):
         ("import importlib.metadata\nimportlib.metadata.version('x')", []),
         ("from importlib import metadata\nmetadata.version('x')", []),
         (
-            "from importlib import metadata as m\nm.sys",
+            "import importlib as m\nm.sys",
             ["the module sys used as a value"],
         ),
         (
@@ -94,6 +94,36 @@ def _descriptions(text):
         ("import builtins\nbuiltins.open(x)", []),
         ("import builtins\nbuiltins.type(x)", ["the use of builtins.type"]),
         ("import builtins\nbuiltins.str = x", ["the change of builtins.str"]),
+        ("import datetime\ndatetime.date = x", ["the change of datetime.date"]),
+        ("import functools\nfunctools.wraps = x", ["the change of functools.wraps"]),
+        ("import time\ntime.sleep = x", []),
+        ("import sys\nsys.stdout = x", []),
+        ("mock.patch('datetime.date')", ["the replacement of datetime.date"]),
+        ("patch('builtins.str', x)", ["the replacement of builtins.str"]),
+        ("patch(target='builtins.str')", ["the replacement of builtins.str"]),
+        (
+            "monkeypatch.setattr('datetime.date', x)",
+            ["the replacement of datetime.date"],
+        ),
+        (
+            "import datetime as d\npatch('main.d.date')",
+            ["the replacement of main.d.date"],
+        ),
+        (
+            "mock.patch.multiple('datetime', date=x)",
+            ["the replacement of datetime.date"],
+        ),
+        (
+            "mock.patch('builtins.' + name)",
+            ["a use of patch with a name that is not a literal"],
+        ),
+        (
+            "from unittest.mock import patch\np = patch",
+            ["the use of mock.patch as a value"],
+        ),
+        ("mock.patch('time.sleep'), mock.patch('builtins.open')", []),
+        ("mock.patch('main.show'), mock.patch.object(order, 'total')", []),
+        ("client.patch(url, x)", []),
         ("import types\nisinstance(x, types.MethodType)", []),
         ("import types\nisinstance(x, (str, types.MethodType))", []),
         ("import types\ntypes.MethodType(f, x)", ["the use of types.MethodType"]),

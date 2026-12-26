@@ -6,7 +6,7 @@ class Order:
         return 3
 
 
-def make(value):
+def make(*values):
     return Order()
 
 
