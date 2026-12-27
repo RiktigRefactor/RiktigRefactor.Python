@@ -37,4 +37,4 @@ def pytest_xdist_auto_num_workers():
     """Writing expected results is serial: tests that rewrite one file would lose each other's changes."""
     if os.environ.get("RIKTIG_WRITE_EXPECTED"):
         return 0
-    return None
+    return os.cpu_count()  # xdist counts physical cores, but most tests wait for a program

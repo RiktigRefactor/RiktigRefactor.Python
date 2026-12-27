@@ -1,0 +1,98 @@
+name: _test
+
+# Runs all tests with one version of Python on one operating system, for build-and-test.yml.
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        required: true
+        type: string
+      python:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  # The npm package has a copy of the tool for Python 3.5 and 3.6, which npm/older_python.py makes with a newer one.
+  make-copy:
+    if: contains(fromJSON('["3.5", "3.6"]'), inputs.python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - run: python npm/older_python.py --with-tests copy
+      # In an archive, because an artifact has no hidden files and no empty directories.
+      - run: tar --create --file copy.tar --directory copy .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: copy-${{ inputs.os }}-${{ inputs.python }}
+          path: copy.tar
+
+  test:
+    needs: make-copy
+    if: ${{ !cancelled() && needs.make-copy.result != 'failure' }}
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 25
+    env:
+      HAS_MISE: ${{ !contains(fromJSON('["3.5", "3.6", "3.7", "3.8", "3.9"]'), inputs.python) }}
+      IS_COPY: ${{ contains(fromJSON('["3.5", "3.6"]'), inputs.python) }}
+      # Overrides the version in .mise.toml.
+      MISE_PYTHON_VERSION: ${{ inputs.python }}
+      # The tools that only tidy-code and publishing use.
+      MISE_DISABLE_TOOLS: dotnet,gh,ruff,npm:jscpd,npm:markdownlint-cli2
+      # The types are checked for one version of Python (see mypy.ini), so once for each operating system is enough.
+      MISE_TASK_SKIP: ${{ inputs.python != '3.15' && 'mypy' || '' }}
+    # actions/setup-python has no build of the oldest versions for the current Ubuntu.
+    container: ${{ inputs.os == 'ubuntu-latest' && contains(fromJSON('["3.5", "3.6", "3.7", "3.8", "3.9"]'), inputs.python) && format('python:{0}', inputs.python) || null }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.IS_COPY == 'false'
+
+      # Python 3.10 and later
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        if: env.HAS_MISE == 'true'
+        with:
+          # The action installs with --locked, and mise.lock has only one Python version.
+          # build-and-test installs the tools instead.
+          install: false
+          env: false
+      # The tests that start riktig-py with another version of Python.
+      - run: mise install uv && mise exec uv -- uv python install 3.8
+        if: env.HAS_MISE == 'true'
+      - run: ./build-and-test
+        if: env.HAS_MISE == 'true'
+        shell: bash
+        env:
+          RIKTIG_TESTS_NEED_PYTHON_3_8: "1"
+
+      # Older versions
+      - uses: actions/download-artifact@v8
+        if: env.IS_COPY == 'true'
+        with:
+          name: copy-${{ inputs.os }}-${{ inputs.python }}
+      - run: tar --extract --file copy.tar
+        if: env.IS_COPY == 'true'
+      - uses: actions/setup-python@v7
+        if: env.HAS_MISE == 'false' && runner.os == 'Windows'
+        with:
+          python-version: ${{ inputs.python }}
+      - uses: actions/setup-node@v7
+        if: env.HAS_MISE == 'false'
+        with:
+          node-version: 26
+      # As the task build-and-test in .mise.toml does.
+      - run: python -m pip install --editable ".[dev]"
+        if: env.HAS_MISE == 'false' && env.IS_COPY == 'false'
+      - run: python -m pip install astunparse pytest pytest-xdist ${{ inputs.python == '3.5' && 'toml' || 'tomli' }}
+        if: env.IS_COPY == 'true'
+      # Their pip cannot install a package that only has a pyproject.toml, so that it is editable.
+      - run: python -c "import os, site; open(os.path.join(site.getsitepackages()[-1], 'riktigrefactor.pth'), 'w').write(os.path.abspath('src'))"
+        if: env.IS_COPY == 'true'
+      - run: python -m pytest -n auto
+        if: env.HAS_MISE == 'false'
