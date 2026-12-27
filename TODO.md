@@ -88,6 +88,12 @@
 - `npm install -g github:RiktigRefactor/RiktigRefactor.Python` leaves a broken link (npm 10 with Node.js 22); the URL of the `main.tar.gz` archive works.
 - `riktig-py doctor` says to update with `npm install --global`, also for an installation from PyPI.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
+- Add Type Annotation (its trial on 30 places of our own source, with the types of #96):
+  - `typeImports`: 16 or more of them first needed an import, which it does not add yet.
+  - Without `--allow-dynamic-access` it refused all 30: our tests call `inspect.signature` and `typing.get_type_hints` on computed values, and our source has names such as `f_locals` in sets that count as access to frames.
+    Follow what is given to `inspect.signature`, and leave out strings that are only compared.
+  - A method is refused when another class has a method of the same name that is used as a value.
+  - Variables in the body of a class that is certainly plain.
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
   Run adversarial passes on it until one finds nothing, also with stubs, `atexit`, `signal`, pytest plugins and older Pythons than 3.15.
 - Refactorings that must find every call, such as Reorder Parameters and Replace Parameter with Value, still refuse most functions of a project where one place uses `globals()` with a computed name, `exec`, `sys.modules`, or `f_globals`, as in toolz, boltons and flask, or where a doctest names the function.
