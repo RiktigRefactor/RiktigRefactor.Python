@@ -91,7 +91,7 @@ def run(
     text=False,
     encoding=None,
     errors="strict",
-    **others
+    **others,
 ):
     """`subprocess.run`, whose parameters capture_output and text are new in Python 3.7, and encoding and errors in 3.6."""
     if sys.version_info < (3, 6):

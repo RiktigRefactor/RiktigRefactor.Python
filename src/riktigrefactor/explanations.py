@@ -1082,6 +1082,39 @@ EXPLANATIONS: dict[str, Explanation] = {
         "Introduce Parameter: the selection reads a parameter, so the call's argument for it would be evaluated twice, and it is not a literal or a variable that keeps its value.",
         ("Run `extract-variable` on the argument first.",),
     ),
+    "not-annotatable": Explanation(
+        "Add Type Annotation: what the cursor is on cannot get a type, or a type is given for a name that is no parameter of the function.",
+        (
+            "Put the cursor on a parameter of a `def`, or on the name of a function in its `def`.",
+            "Give the types of several parameters by their names, and that of the returned value as `return`.",
+        ),
+    ),
+    "already-annotated": Explanation(
+        "Add Type Annotation: the parameter or the returned value has a type already.",
+        ("Leave it out.",),
+    ),
+    "type-not-certain": Explanation(
+        "Add Type Annotation without a type: only `-> None` is added on its own, for a function whose code certainly returns nothing.",
+        ("Give the type.",),
+    ),
+    "type-not-supported": Explanation(
+        "Add Type Annotation: the type is not made of names, attributes, subscripts, unions, literals and quoted types, or has a name that the module does not have, or that a function or class around it has.",
+        ("Import the name first.",),
+    ),
+    "annotation-may-fail": Explanation(
+        "Add Type Annotation: Python evaluates the type when it runs the `def`, and it is not certain that this works on the project's Python version and at that point of the program.",
+        (
+            'Quote the type, as in `"Order"`.',
+            "Or add `from __future__ import annotations` to the file first, and check what reads its other annotations.",
+        ),
+    ),
+    "annotations-may-be-read": Explanation(
+        "Add Type Annotation: a decorator, a library, or code such as `typing.get_type_hints` may get the function, read its annotations, and do something else when it has them.",
+        (
+            "Look at the place that the message names: it may need the type, or ignore it.",
+            "Where only a computed name could reach the function, `allowDynamicAccess` adds the type anyway; that gives up a guarantee, so ask the user first.",
+        ),
+    ),
     "default-value-not-immutable": Explanation(
         "Introduce Parameter with `useDefaultValue`: the selection is not an immutable literal, and Python evaluates a default value only once, when it defines the function.",
         ("Leave `useDefaultValue` out, so that every call passes the expression.",),

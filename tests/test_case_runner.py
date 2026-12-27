@@ -164,6 +164,14 @@ def test_case_that_needs_a_later_python_is_skipped(cases_root, tmp_path):
         test_cases.test_case(case, tmp_path / "run")
 
 
+def test_case_that_is_for_earlier_pythons_is_skipped(cases_root, tmp_path):
+    case = make_case(
+        cases_root, "old", PROGRAM, {"maximumPythonVersion": "3.0"}, RENAMED
+    )
+    with pytest.raises(pytest.skip.Exception, match="only for Python up to 3.0"):
+        test_cases.test_case(case, tmp_path / "run")
+
+
 def test_case_that_needs_an_earlier_python_runs(cases_root, tmp_path):
     case = make_case(
         cases_root, "earlier", PROGRAM, {"minimumPythonVersion": "3.10"}, "wrong"

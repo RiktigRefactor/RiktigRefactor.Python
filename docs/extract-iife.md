@@ -43,6 +43,7 @@ def step(a, b):
         a += 1
         b = a * 2
         return a, b
+
     a, b = _extracted1(a)
     return a, b
 ```
@@ -67,11 +68,13 @@ def shipping(weight, zones):
 ```python
 def shipping(weight, zones):
     base = weight * 2
+
     def _extracted1(zones, base):
         for zone in zones:
             if zone > base:
                 return zone
         return base
+
     return _extracted1(zones, base)
 ```
 

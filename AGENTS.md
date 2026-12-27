@@ -65,6 +65,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin; every refactoring that moves code to another module, or adds a global, asks it.
 - `source_statements.py`: where statements are in source text.
 - `field_annotations.py`: whether a parameter's annotation can become the annotation of a dataclass field.
+- `annotation_readers.py`: what may read the annotations of a function at run time, for Add Type Annotation.
 - `independent_expressions.py`: whether two expressions can be evaluated in either order, and `reordered_lists.py`: arguments or parameters written in another order with their comments, both for Reorder Parameters.
 - `truth_tests.py`: where CPython tests a condition such as `a and b` by jumping, so that moving it changes how often an operand is tested for truth.
 - `refactorings.py`: the list of every refactoring, which the command line, batch mode, the tests, and the fuzzer read.
