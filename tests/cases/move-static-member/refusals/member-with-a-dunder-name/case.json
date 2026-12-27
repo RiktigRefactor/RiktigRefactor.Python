@@ -1,0 +1,10 @@
+{
+  "options": {
+    "target": "main.Pricing"
+  },
+  "refuse": "member-not-movable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.7 Emulating container types"
+  ]
+}
