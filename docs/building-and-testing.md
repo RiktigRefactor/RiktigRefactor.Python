@@ -71,8 +71,8 @@ The selection is marked in the input with comments, which are removed before the
 
 ```python
 total = price * qty + shipping  # [price * qty]
-total = x + x                    # [x]#2   (the second occurrence)
-print(count)                     # |count  (a cursor at the start of "count")
+total = x + x  # [x]#2   (the second occurrence)
+print(count)  # |count  (a cursor at the start of "count")
 
 # [
 a = f(x)

@@ -7,7 +7,9 @@ from riktigrefactor.rename import rename
 
 workspace = Workspace.load("path/to/project")
 renamed = rename(RenameRequest("src/order.py", Position(12, 5), "count"), workspace)
-extracted = extract_iife(ExtractIifeRequest("src/order.py", Position(12, 19), Position(12, 30)), workspace)
+extracted = extract_iife(
+    ExtractIifeRequest("src/order.py", Position(12, 19), Position(12, 30)), workspace
+)
 ```
 
 `ExtractGeneratorRequest(file, start, end)` goes with `riktigrefactor.extract_generator.extract_generator`.

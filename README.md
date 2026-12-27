@@ -154,6 +154,7 @@ Rename `total` to `grand_total`:
 def total(items):
     return sum(items)
 
+
 def receipt(items):
     return f"Total: {total(items)}"
 ```
@@ -163,6 +164,7 @@ def receipt(items):
 ```python
 def grand_total(items):
     return sum(items)
+
 
 def receipt(items):
     return f"Total: {grand_total(items)}"
@@ -192,6 +194,7 @@ def step(a, b):
         a += 1
         b = a * 2
         return a, b
+
     a, b = _extracted1(a)
     return a, b
 ```
