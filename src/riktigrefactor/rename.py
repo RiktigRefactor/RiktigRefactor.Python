@@ -48,6 +48,7 @@ from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
     names_of_submodules,
 )
+from riktigrefactor.names_given_to_factories import check_no_saved_name
 from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
 from riktigrefactor.names_in_strings import (
     find_strings_naming_globals,
@@ -338,6 +339,7 @@ def _plan(
     _refuse_strings_that_may_be_types(
         context, symbols, new_name, string_edits.updated_spans
     )
+    check_no_saved_name(context, symbols, new_name)
     warnings = _string_warnings(context, symbols, string_edits.updated_spans)
     if allowed:
         warnings.extend(_dynamic_access_warnings(context, symbols, new_name))
