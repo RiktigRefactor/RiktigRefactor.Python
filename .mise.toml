@@ -7,6 +7,7 @@ node = "26.15.1"
 uv = "0.14.0"
 "npm:jscpd" = "5.4.4"
 gh = "2.108.0"
+micromamba = "2.10.0-1"
 
 [env]
 _.python.venv = { path = ".venv", create = true, uv_create_args = ["--seed"] }
@@ -20,6 +21,11 @@ run = "python -m pytest -n auto"
 description = "Check the types"
 depends = ["install-dev-dependencies"]
 run = "python -m mypy"
+
+[tasks.quick-check]
+description = "Before every push: the types, and imports with the newest and the oldest Python, in seconds"
+depends = ["install-dev-dependencies"]
+run = "python scripts/quick_check.py"
 
 [tasks.install-dev-dependencies]
 description = "Install the package and the dev dependencies"
