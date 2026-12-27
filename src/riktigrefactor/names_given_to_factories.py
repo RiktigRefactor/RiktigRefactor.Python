@@ -6,7 +6,8 @@ pickle saves the class, and each object of it, by that string, and looks it up i
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterable, Iterator, Set as AbstractSet
+from collections.abc import Iterable, Iterator
+from collections.abc import Set as AbstractSet
 
 from riktigrefactor import newer_syntax
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
