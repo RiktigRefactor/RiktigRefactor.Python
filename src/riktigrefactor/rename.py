@@ -149,6 +149,7 @@ class RenamePlan:
     warnings: tuple[RefactoringWarning, ...]
     occurrences_keeping_their_name: frozenset[tuple[str, int]] = frozenset()
     renamed_attributes: Mapping[tuple[str, int], str] = field(default_factory=dict)
+    occurrences_with_one_meaning: frozenset[tuple[str, int]] = frozenset()
     method: MethodRename | None = None
     instance_attribute_names: tuple[str, str] | None = None
     """The old and the new name, when the plan renames an instance attribute."""
@@ -458,7 +459,8 @@ def _plan_method_rename(
     occurrences = uses.occurrences_to_rename
     _check_old_names(context, occurrences)
     attribute = Symbol(SymbolKind.ATTRIBUTE, "", (), old_name)
-    for member, _ in uses.definitions:
+    for definition in uses.definitions:
+        member = definition.class_definition
         _refuse_names_in_build_files(context, old_name, member.file)
         _refuse_names_in_stubs(context, attribute, member.file)
     _refuse_annotations_naming(context, {old_name, new_name})
@@ -486,16 +488,16 @@ def _plan_method_rename(
     edits.extend(_edits_for_observable_source_text(context, occurrences))
     warnings_for_outside_code = [
         warning
-        for _, definition in uses.definitions
+        for definition in uses.definitions
         for warning in warnings_about_renaming(
             context,
-            {definition.symbol},
+            {definition.occurrence.symbol},
             f"would have to use the new name, {new_name}",
         )
     ]
     return RenamePlan(
         tuple(sorted(edits, key=_edit_order)),
-        {definition.symbol: new_name for _, definition in uses.definitions},
+        {d.occurrence.symbol: new_name for d in uses.definitions},
         (
             *uses.open_class_warnings,
             *uses.type_hint_warnings,
@@ -504,8 +506,12 @@ def _plan_method_rename(
             *warnings_about_methods_of_pytest(
                 context,
                 [
-                    (member.file, member.node, definition.node)
-                    for member, definition in uses.definitions
+                    (
+                        d.class_definition.file,
+                        d.class_definition.node,
+                        d.occurrence.node,
+                    )
+                    for d in uses.definitions
                 ],
                 [
                     member.node.name
@@ -518,6 +524,11 @@ def _plan_method_rename(
             (occurrence.file, occurrence.start_offset): new_name
             for occurrence in uses.attributes_to_rename
         },
+        occurrences_with_one_meaning=frozenset(
+            (part.file, part.start_offset)
+            for definition in uses.definitions
+            for part in definition.parts
+        ),
         method=MethodRename(
             family, old_name, new_name, uses.refusal_unless_new_name_is_given_up
         ),
@@ -541,6 +552,7 @@ def verify_rename_plan(workspace: Workspace, plan: RenamePlan) -> None:
             renamed_symbols=plan.renamed_symbols,
             occurrences_keeping_their_name=plan.occurrences_keeping_their_name,
             renamed_attributes=plan.renamed_attributes,
+            occurrences_with_one_meaning=plan.occurrences_with_one_meaning,
         )
     except RefusalError as error:
         if error.code != RefusalCodes.INTERNAL_VERIFICATION_FAILED:

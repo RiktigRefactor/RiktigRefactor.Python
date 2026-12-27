@@ -18,6 +18,11 @@ from riktigrefactor.class_families import (
     Family,
     class_families,
 )
+from riktigrefactor.decorators_of_methods import (
+    Made,
+    definitions_of_one_method,
+    what_decorators_make,
+)
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, suggestion_to_allow
 from riktigrefactor.instance_attributes import ATTRIBUTE_ROLES
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
@@ -105,8 +110,18 @@ def family_whose_method_is_at(
 
 
 @dataclass(frozen=True)
+class MethodDefinition:
+    class_definition: ClassDefinition
+    occurrence: Occurrence
+    """The name in the def; for a property, in the def of its getter."""
+    parts: list[Occurrence]
+    """The names in `@total.setter` and in the defs of the setter and the deleter."""
+    made: Made
+
+
+@dataclass(frozen=True)
 class MethodUses:
-    definitions: list[tuple[ClassDefinition, Occurrence]]
+    definitions: list[MethodDefinition]
     attributes_to_rename: list[Occurrence]
     open_class_warnings: list[RefactoringWarning]
     type_hint_warnings: list[RefactoringWarning]
@@ -114,7 +129,10 @@ class MethodUses:
 
     @property
     def occurrences_to_rename(self) -> list[Occurrence]:
-        return [*(o for _, o in self.definitions), *self.attributes_to_rename]
+        return [
+            *(o for d in self.definitions for o in (d.occurrence, *d.parts)),
+            *self.attributes_to_rename,
+        ]
 
 
 def uses_of_method(
@@ -147,8 +165,9 @@ def uses_of_method(
     taken = _new_name_in_a_body(families, members, new_name)
     if taken is not None and not new_name_may_be_given_up:
         raise taken
-    definitions = _definitions(families, members, old_name)
+    definitions = _definitions(context, families, members, old_name)
     _refuse_names_with_a_role(context, {old_name, new_name}, definitions)
+    is_a_property = all(d.made is Made.PROPERTY for d in definitions)
     to_rename, others, hints = _sort_attributes(
         context,
         families,
@@ -157,12 +176,14 @@ def uses_of_method(
         new_name,
         allow_open_class,
         taken is not None,
+        is_a_property,
     )
     open_class_warnings = _open_class_warnings(
         context, families, family, {old_name, new_name}, allow_open_class
     )
     open_class_warnings += _warnings_about_other_open_classes(context, families, others)
-    _refuse_saving_the_method(context, to_rename)
+    if not is_a_property:
+        _refuse_saving_the_method(context, to_rename)
     return MethodUses(
         definitions,
         to_rename,
@@ -186,45 +207,46 @@ def _new_name_in_a_body(
 
 
 def _definitions(
+    context: AnalyzedWorkspace,
     families: ClassFamilies,
     members: list[ClassDefinition],
     old_name: str,
-) -> list[tuple[ClassDefinition, Occurrence]]:
+) -> list[MethodDefinition]:
     definitions = []
     for member in members:
         found = families.bindings_in_class(member, old_name)
         if not found:
             continue
-        for occurrence in found:
-            is_method = (
-                occurrence.role is OccurrenceRole.DEFINITION
-                and isinstance(occurrence.node, _FUNCTION_DEFINITIONS)
-                and occurrence.node in member.node.body
+        defs = definitions_of_one_method(context, member.file, member.node, found)
+        if defs is None:
+            raise _unsupported(
+                f"The body of {member.node.name} uses or defines {old_name} other than by one def directly in it, or "
+                "by a property with its setter and deleter, so what the name means may depend on the order in which "
+                "the code runs.",
+                _location(member.file, found[0]),
             )
-            if not is_method or len(found) > 1:
-                raise _unsupported(
-                    f"The body of {member.node.name} uses or defines {old_name} other than by one def directly in it, "
-                    "so what the name means may depend on the order in which the code runs.",
-                    _location(member.file, occurrence),
-                )
-            if not families.is_plain_static_or_class_method(
-                member.file, occurrence.node
-            ):
-                raise _unsupported(
-                    f"{old_name} has a decorator other than staticmethod or classmethod, which may use its name or "
-                    "make something other than a method of it.",
-                    _location(member.file, occurrence),
-                )
-            definitions.append((member, occurrence))
+        made = what_decorators_make(context, member.file, defs[0].node)
+        if made is None or made is Made.PART_OF_PROPERTY:
+            raise _unsupported(
+                f"{old_name} has a decorator other than property, staticmethod, classmethod and some of the standard "
+                "library, or they are in an order that is not known, so it may use its name or make something other "
+                "than a method of it.",
+                _location(member.file, defs[0]),
+            )
+        definitions.append(
+            MethodDefinition(
+                member, defs[0], [o for o in found if o is not defs[0]], made
+            )
+        )
     return definitions
 
 
 def _refuse_names_with_a_role(
     context: AnalyzedWorkspace,
     names: set[str],
-    definitions: list[tuple[ClassDefinition, Occurrence]],
+    definitions: list[MethodDefinition],
 ) -> None:
-    member, definition = definitions[0]
+    member, definition = definitions[0].class_definition, definitions[0].occurrence
     looked_up = names & NAMES_THE_LANGUAGE_LOOKS_UP
     if looked_up:
         raise RefusalError(
@@ -324,6 +346,7 @@ def _sort_attributes(
     new_name: str,
     allow_open_class: bool,
     another_method_has_the_new_name: bool,
+    is_a_property: bool,
 ) -> tuple[list[Occurrence], list[Occurrence], set[Hint]]:
     """The attributes to rename, those with either name that are certainly of other objects, and the type hints that say
     the rest.
@@ -331,6 +354,14 @@ def _sort_attributes(
     to_rename = []
     others = []
     hints: set[Hint] = set()
+
+    def may_be_renamed(file: SourceFile, attribute: Occurrence) -> bool:
+        """`order.total = 1` calls the setter of a property, but would hide a method."""
+        return attribute.role is OccurrenceRole.ATTRIBUTE_READ or (
+            is_a_property
+            and families.is_certainly_an_object(file, attribute.node.value)
+        )
+
     for occurrence in context.bindings.occurrences:
         if (
             occurrence.role not in ATTRIBUTE_ROLES
@@ -342,7 +373,7 @@ def _sort_attributes(
         receiver = occurrence.node.value
         its_family = families.family_of_receiver(file, receiver)
         if its_family == family and occurrence.symbol.name == old_name:
-            if occurrence.role is not OccurrenceRole.ATTRIBUTE_READ:
+            if not may_be_renamed(file, occurrence):
                 raise _another_value(file, occurrence)
             to_rename.append(occurrence)
             continue
@@ -363,8 +394,8 @@ def _sort_attributes(
                 continue
             if isinstance(settled, IsOfFamily):
                 hints |= settled.hints
-                if occurrence.symbol.name == old_name and (
-                    occurrence.role is OccurrenceRole.ATTRIBUTE_READ
+                if occurrence.symbol.name == old_name and may_be_renamed(
+                    file, occurrence
                 ):
                     to_rename.append(occurrence)
                     continue

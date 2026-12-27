@@ -147,7 +147,7 @@ _SETTLED_AS_ANOTHER_OBJECT = {
     "a collection": "def f(names: list[str]): names.save()",
     "a union": "def f(x: Invoice | str | None): x.save()",
     "self of a class in a function": "import json\ndef f():\n    class Local(json.JSONEncoder):\n        def run(self): self.save()",
-    "self in a property setter": "class Shop:\n    @property\n    def a(self): ...\n    @a.setter\n    def a(self, x): self.save()",
+    "self in a method with a decorator that is not known": "def same(function): return function\nclass Shop:\n    @same\n    def a(self): self.save()",
     "a class with a base class of a library": "import collections\nclass Book(collections.UserDict):\n    def save(self): ...\ndef f(book: Book): book.save()",
 }
 
