@@ -51,6 +51,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `names_in_build_files.py`: the words of `pyproject.toml`, `setup.cfg`, `setup.py`, `tox.ini`, and the files that `setup.cfg` reads, which may name a module and an object in it.
 - `strings_as_types.py`: strings that are evaluated by name as types, such as string annotations.
 - `spelled_names.py`: whether anything in the workspace spells a name; `star_imports.py`: where a star import takes a global; `dunder_all.py`: the one place that decides whether anything but the statements of a module may set its `__all__`; `function_uses.py`: uses of a function that cannot call it; `literals.py`: literals of immutable types.
+- `names_given_to_factories.py`: names that an object gets as a string, by which pickle finds it.
 - `own_scope.py`: the code that a function runs itself, which includes the headers of the functions and classes in it.
 - `context_managers.py`: which `with` statements certainly let every exception go on.
 - `plain_values.py`: expressions that certainly give a value of an immutable builtin type, whose end nothing can see, and variables that hold only these; the two extractions leave such a variable out when it is unread, and Remove Unused Returned Value removes one.

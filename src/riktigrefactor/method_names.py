@@ -26,6 +26,10 @@ from riktigrefactor.decorators_of_methods import (
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, suggestion_to_allow
 from riktigrefactor.instance_attributes import ATTRIBUTE_ROLES
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
+from riktigrefactor.names_given_to_factories import (
+    MODULES_SAVING_OBJECTS,
+    modules_imported_by,
+)
 from riktigrefactor.names_looked_up import NAMES_THE_LANGUAGE_LOOKS_UP
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
 from riktigrefactor.protocol import (
@@ -56,15 +60,6 @@ from riktigrefactor.type_hints import Hint, IsAnotherObject, IsOfFamily, NotKnow
 from riktigrefactor.workspace import SourceFile
 
 _FUNCTION_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
-_MODULES_SAVING_OBJECTS = {
-    "_pickle",
-    "cloudpickle",
-    "copyreg",
-    "dill",
-    "joblib",
-    "pickle",
-    "shelve",
-}
 
 
 def _unsupported(message: str, location: Location | None = None) -> RefusalError:
@@ -489,12 +484,8 @@ def _refuse_saving_the_method(
         return
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            modules = []
-            if isinstance(node, ast.Import):
-                modules = [alias.name for alias in node.names]
-            elif isinstance(node, ast.ImportFrom):
-                modules = [node.module or ""]
-            if any(m.partition(".")[0] in _MODULES_SAVING_OBJECTS for m in modules):
+            modules = modules_imported_by(node)
+            if any(m.partition(".")[0] in MODULES_SAVING_OBJECTS for m in modules):
                 occurrence = used_as_value[0]
                 raise _unsupported(
                     f"The method is used as a value here, and {file.path} imports {modules[0]}, which saves a method "

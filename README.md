@@ -138,6 +138,7 @@ The tool has these refactorings:
 
 The latest adversarial pass over the ✅ refactorings, by Fable (about 10,900 tries, about 4,980 accepted), found two ways to change behavior.
 One is fixed, and the other, that recursive code reaches the recursion limit sooner, is a documented [limitation](docs/limitations.md#extract-non-capturing-lambda--iife).
+A later check of every [hazard answer](docs/hazards.md) found one more, which is fixed.
 
 The 🟡 refactorings run only with [`--experimental`](docs/command-line.md#experimental-refactorings).
 
