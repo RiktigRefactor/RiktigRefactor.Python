@@ -1,5 +1,7 @@
 """Which decorators of a method Rename accepts, and which uses of a property."""
 
+import sys
+
 import pytest
 
 from riktigrefactor import Position, RenameRequest, Workspace
@@ -78,7 +80,13 @@ SETTER = "    @total.setter\n    def total(self, value): pass\n"
         (GETTER + "    def total(self): pass", False),
         (GETTER + "    cost = total", False),
         (GETTER + "    del total", False),
-        (GETTER + "    total: int", False),
+        pytest.param(
+            GETTER + "    total: int",
+            False,
+            marks=pytest.mark.skipif(
+                sys.version_info < (3, 6), reason="new in Python 3.6"
+            ),
+        ),
         (GETTER + SETTER.replace("def total", "def cost"), False),
         (GETTER + "    if True:\n" + SETTER.replace("    ", "        "), False),
         ("    def total(self): pass\n    cost = property(total)", False),
