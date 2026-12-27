@@ -39,6 +39,7 @@ It cannot assume a version before 3.10, so only the tests find what Python 3.7 t
 ./release prerelease  # a prerelease, such as PyPI 0.1.0a9 and npm 0.1.0-main.9
 ```
 
+Before it publishes, the workflow runs all tests, and [uses the packed tool as a user does](https://github.com/RiktigRefactor/RiktigRefactor.FuzzTesting/blob/main/docs/design.md#as-a-user): it follows the tutorial and the katas, and refactors a huge project and runs its tests, which takes about half an hour.
 It needs a GitHub login: run `mise exec -- gh auth login` once.
 
 ## Code smells
