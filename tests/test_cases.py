@@ -243,11 +243,16 @@ def check_refactored_program_passes(
 BATCH = "batch"
 
 
-def skip_unless_python_is_new_enough(metadata: dict[str, Any]) -> None:
+def skip_unless_python_fits(metadata: dict[str, Any]) -> None:
     minimum = metadata.get("minimumPythonVersion", "3.0")
     major, minor = minimum.split(".")
     if sys.version_info < (int(major), int(minor)):
         pytest.skip(f"the case needs Python {minimum}")
+    maximum = metadata.get("maximumPythonVersion")
+    if maximum is not None:
+        major, minor = maximum.split(".")
+        if sys.version_info[:2] > (int(major), int(minor)):
+            pytest.skip(f"the case is only for Python up to {maximum}")
 
 
 def check_metadata(metadata: dict[str, Any], case_directory: Path) -> None:
@@ -277,7 +282,7 @@ def check_metadata(metadata: dict[str, Any], case_directory: Path) -> None:
 def test_case(case_directory: Path, tmp_path: Path) -> None:
     metadata = json.loads((case_directory / "case.json").read_text(encoding="utf-8"))
     check_metadata(metadata, case_directory)
-    skip_unless_python_is_new_enough(metadata)
+    skip_unless_python_fits(metadata)
     python_path = metadata.get("pythonPath", [])
 
     input_files = read_tree(case_directory / "input")
