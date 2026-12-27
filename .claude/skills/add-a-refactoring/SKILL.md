@@ -35,7 +35,6 @@ Tests fail until the first three are done.
   Run that repo's `./build-and-test` (about 2 minutes) and commit there too.
 - [ ] A batch test that combines it with a refactoring that could interact with it.
 - [ ] Extend a kata in `tests/katas/` if it fits.
-- [ ] Run the "Older Python Versions" workflow on the branch before the first attack and again before merging, since pushes don't run it: `gh workflow run older-python-versions.yml --ref <branch>`.
 
 Run `./build-and-test`: it is the only way to run every test, and takes about 2.5 minutes.
 Before every push, run what fails most often and takes a minute:
@@ -62,6 +61,6 @@ For a quick check while working, run the test files you touched with `python -m 
 - Result: refactorings were still added in several hand-written lists (command line, batch, test cases), and six went unfuzzed.
 - Tried: one descriptor per refactoring module, listed once in `refactorings.py`, which the command line, batch mode, the tests, and a FuzzTesting test read.
 - Result: not yet known.
-- Problem: the list left out `selection_pattern.py`, and said nothing about older Python versions, which pushes don't test.
+- Problem: the list left out `selection_pattern.py`, and said nothing about older Python versions, which pushes didn't test.
 - Tried: adding these steps from what the author of a new refactoring learned.
-- Result: not yet known.
+- Result: the older versions were still found out late, by hand; now every pull request tests them.
