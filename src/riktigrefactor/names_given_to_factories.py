@@ -6,7 +6,7 @@ pickle saves the class, and each object of it, by that string, and looks it up i
 from __future__ import annotations
 
 import ast
-from collections.abc import Collection, Iterator
+from collections.abc import Iterable, Iterator, Set as AbstractSet
 
 from riktigrefactor import newer_syntax
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -32,7 +32,7 @@ _ATTRIBUTES_THAT_NAME = {"__name__", "__qualname__"}
 
 
 def check_no_saved_name(
-    context: AnalyzedWorkspace, symbols: Collection[Symbol], new_name: str
+    context: AnalyzedWorkspace, symbols: Iterable[Symbol], new_name: str
 ) -> None:
     """Refuses to rename a global whose object has the old or the new name as a string, where the workspace may pickle it."""
     globals_renamed = [symbol for symbol in symbols if symbol.is_module_global]
@@ -71,7 +71,7 @@ def modules_imported_by(node: ast.AST) -> list[str]:
 
 
 def _strings_that_name_an_object(
-    node: ast.AST, names: Collection[str]
+    node: ast.AST, names: AbstractSet[str]
 ) -> Iterator[ast.Constant]:
     """The strings given to a call whose value one of the names gets, and those assigned to `__name__` or
     `__qualname__`.
