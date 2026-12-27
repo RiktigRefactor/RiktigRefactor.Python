@@ -7,7 +7,9 @@ from riktigrefactor.rename import rename
 
 workspace = Workspace.load("path/to/project")
 renamed = rename(RenameRequest("src/order.py", Position(12, 5), "count"), workspace)
-extracted = extract_iife(ExtractIifeRequest("src/order.py", Position(12, 19), Position(12, 30)), workspace)
+extracted = extract_iife(
+    ExtractIifeRequest("src/order.py", Position(12, 19), Position(12, 30)), workspace
+)
 ```
 
 `ExtractGeneratorRequest(file, start, end)` goes with `riktigrefactor.extract_generator.extract_generator`.
@@ -22,6 +24,7 @@ The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAss
 `ChainExclusiveIfsRequest` takes a cursor and `allow_custom_equality`, for `riktigrefactor.chain_exclusive_ifs.chain_exclusive_ifs`.
 `IntroduceEmptyConditionalRequest` takes a cursor, the `condition`, `allow_custom_equality`, and `allow_unproven_boolean`, for `riktigrefactor.introduce_empty_conditional.introduce_empty_conditional`.
 `IntroduceParameterRequest` takes a range, `new_name` and `use_default_value`, for `riktigrefactor.introduce_parameter.introduce_parameter`.
+`AddTypeAnnotationRequest` takes a cursor, and `type`, or `types`, a tuple of pairs of a name and a type, and `allow_dynamic_access`, for `riktigrefactor.add_type_annotation.add_type_annotation`.
 `RemoveUnusedReturnedValueRequest` takes a cursor and `allow_earlier_release`, for `riktigrefactor.remove_unused_returned_value.remove_unused_returned_value`.
 `RemoveEmptyConditionalRequest` takes a cursor, `allow_custom_equality`, `allow_unproven_boolean`, and `allow_fewer_evaluations`, for `riktigrefactor.remove_empty_conditional.remove_empty_conditional`.
 `ReplaceConditionWithKnownValueRequest` takes a range, `allow_custom_equality`, and `allow_unproven_boolean`, for `riktigrefactor.replace_condition_with_known_value.replace_condition_with_known_value`.

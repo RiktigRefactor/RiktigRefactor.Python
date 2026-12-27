@@ -235,3 +235,9 @@ A result can have these warnings (the refactoring succeeds).
 | `python-version-needed` | riktig-py parses and checks code as one version of Python does, and nothing says which: the request has no option `python`, the project has no setting, and `requires-python` or its like is absent, allows several versions, or cannot be read; or two projects in the workspace name different versions. A change that is correct on one version can fail on another. It is not checked on the others. |
 | `python-not-available` | riktig-py has to run with the version of Python that the project is checked against, and found none of that version, or cannot run on it. |
 | `attribute-reads-assumed` | Extract Variable with `allowAttributeReads`: reading the attribute is assumed to give the same value at each occurrence and to have no side effects; where that is wrong, the program can behave differently. |
+| `not-annotatable` | Add Type Annotation: what the cursor is on cannot get a type, or a type is given for a name that is no parameter of the function. |
+| `already-annotated` | Add Type Annotation: the parameter or the returned value has a type already. |
+| `type-not-certain` | Add Type Annotation without a type: only `-> None` is added on its own, for a function whose code certainly returns nothing. |
+| `type-not-supported` | Add Type Annotation: the type is not made of names, attributes, subscripts, unions, literals and quoted types, or has a name that the module does not have, or that a function or class around it has. |
+| `annotation-may-fail` | Add Type Annotation: Python evaluates the type when it runs the `def`, and it is not certain that this works on the project's Python version and at that point of the program. |
+| `annotations-may-be-read` | Add Type Annotation: a decorator, a library, or code such as `typing.get_type_hints` may get the function, read its annotations, and do something else when it has them. |

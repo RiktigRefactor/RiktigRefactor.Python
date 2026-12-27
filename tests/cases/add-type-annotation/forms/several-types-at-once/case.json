@@ -1,0 +1,15 @@
+{
+  "options": {
+    "types": {
+      "price": "float",
+      "tax": "float",
+      "*fees": "float",
+      "rounded": "bool",
+      "extra": "\"object\"",
+      "return": "float"
+    }
+  },
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

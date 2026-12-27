@@ -178,12 +178,19 @@ def older(text: str) -> str:
     return ast.unparse(ast.fix_missing_locations(tree)) + "\n"
 
 
+def support_module() -> str:
+    """The module that the copy imports, without what a formatter writes and Python 3.5 rejects: `def f(**others,)`."""
+    return ast.unparse(ast.parse(SUPPORT.read_text(encoding="utf-8"))) + "\n"
+
+
 def write_package(target: Path) -> None:
     target.mkdir(parents=True)
     for source in PACKAGE.glob("*.py"):
         text = older(source.read_text(encoding="utf-8"))
         (target / source.name).write_text(text, encoding="utf-8", newline="\n")
-    shutil.copy(SUPPORT, target / "older_python.py")
+    (target / "older_python.py").write_text(
+        support_module(), encoding="utf-8", newline="\n"
+    )
     shutil.copy(PACKAGE / "SKILL.md", target)
 
 
@@ -203,6 +210,8 @@ def write_repository(target: Path) -> None:
         if source.parent == ROOT / "tests" and source.suffix == ".py":
             text = older(source.read_text(encoding="utf-8"))
             copy.write_text(text, encoding="utf-8", newline="\n")
+        elif source == SUPPORT:
+            copy.write_text(support_module(), encoding="utf-8", newline="\n")
         else:
             shutil.copy(source, copy)
     write_package(target / "src" / "riktigrefactor")

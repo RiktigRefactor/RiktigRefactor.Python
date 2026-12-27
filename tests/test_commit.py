@@ -400,6 +400,7 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     . r Introduce Parameter `tax` of `total`
     ! r Remove Unused Returned Value `lead` of `endgame`
     . r Reorder Parameters of `total`
+    . r Add Type Annotation to `copy`
     . r Unroll Loop
     . r Simplify Constant Condition in `check`
     . r Remove Unused Import `dumps`
