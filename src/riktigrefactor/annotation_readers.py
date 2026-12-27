@@ -483,6 +483,20 @@ class AnnotationReaders:
                 return True
         return False
 
+    # ---- modules -----------------------------------------------------------------------------------------------
+
+    def why_module_may_be_read(self, file: SourceFile) -> Reader | None:
+        """What may see that the module has annotations of its variables: also a list of its names has `__annotations__`."""
+        code = self.code_that_reads_annotations()
+        if code is not None:
+            return code
+        annotations = Symbol(SymbolKind.BINDING, file.module_key, (), "__annotations__")
+        for _, description, where in find_dynamic_access(
+            self.context, [annotations], also_when_only_seen=True
+        ):
+            return Reader(description, where or file.location_of_offsets(0, 0), True)
+        return None
+
 
 def _top(module: str) -> str:
     return module.partition(".")[0]

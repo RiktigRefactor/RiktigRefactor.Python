@@ -1,6 +1,6 @@
 # Add Type Annotation
 
-Adds the types that you give to the parameters and the returned value of a function, and proves that the program runs the same with them.
+Adds the types that you give to the parameters and the returned value of a function, or to a variable or an attribute, and proves that the program runs the same with them.
 **It makes no claim that a type is right.**
 Run a type checker, such as mypy, afterwards.
 See the [specification's page](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/add-type-annotation.md).
@@ -25,6 +25,7 @@ class Order:
 
 - With the cursor on a parameter, `--type float` is its type.
 - With the cursor on the name of a function, `--type float` is the type of the returned value.
+- With the cursor on the target of an assignment, such as `lines = []` or `self.count = 0`, `--type` is the type of the variable or attribute: `lines: list[str] = []`.
 - Without `--type`, a function that certainly returns nothing gets `-> None`.
   It has no `yield`, returns no value, and does more than `pass` or `raise`.
   No other type is ever guessed.
@@ -51,6 +52,10 @@ These are the ways to get the function, and each must be ruled out:
 | `getattr`, `vars`, `globals`, frames, or a module found by name | Only when no code of the workspace reads annotations; `--allow-dynamic-access` gives up this check |
 | `eval` or `exec` that may name the function | Only with `--allow-dynamic-access` |
 
+**In a function**, Python neither evaluates nor keeps the annotation of a variable or an attribute, so any type whose names are known is accepted there.
+At module level it does both, so the same checks hold as for a function, and nothing may list the names of the module, which then has `__annotations__`.
+In the body of a class, a variable with a type can be a field, as for `@dataclass`, so it is refused.
+
 Names in a type are names of the module, so no variable of a function around it is kept alive or shared.
 
 ## Hazards
@@ -70,7 +75,7 @@ The [hazards](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/be
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
-- The cursor is on something else, or a type is given for a parameter that is not there (`not-annotatable`).
+- The cursor is on something else, such as one of several targets, a variable of a loop, a `global` name, or a variable in the body of a class, or a type is given for a parameter that is not there, or for a variable or an attribute before Python 3.6 (`not-annotatable`).
 - There is an annotation already (`already-annotated`).
 - No type is given, and `-> None` is not certain (`type-not-certain`).
 - The type has something else than names, attributes, subscripts, `|`, literals and quoted types, or a name that the module does not have (`type-not-supported`).

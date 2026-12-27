@@ -45,8 +45,9 @@ def test_the_app_can_start_and_prints_help():
         reorder-parameters  change the order of a function's parameters and update
                             every call [experimental]
         add-type-annotation
-                            add the type you give to a parameter or a returned
-                            value, where that changes nothing [experimental]
+                            add the type you give to a parameter, a returned
+                            value, a variable, or an attribute, where that changes
+                            nothing [experimental]
         unroll-loop         replace a small for loop over literal values with a
                             copy of its body per value [experimental]
         simplify-constant-condition

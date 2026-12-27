@@ -246,7 +246,7 @@ See [docs/remove-unused-returned-value.md](docs/remove-unused-returned-value.md)
 
 ### Add Type Annotation
 
-Adds the types that you give to the parameters and the returned value of a function, and proves that the program runs the same; a type checker says whether they are right.
+Adds the types that you give to the parameters and the returned value of a function, or to a variable or an attribute, and proves that the program runs the same; a type checker says whether they are right.
 See [docs/add-type-annotation.md](docs/add-type-annotation.md).
 
 ### Reorder Parameters

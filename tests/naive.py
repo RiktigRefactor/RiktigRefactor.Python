@@ -568,6 +568,25 @@ def naive_add_type_annotation(
             node.returns = ast.parse(text, mode="eval").body
         elif isinstance(node, ast.arg) and node.arg in types:
             node.annotation = ast.parse(types[node.arg], mode="eval").body
+        for field in ("body", "orelse"):
+            statements = getattr(node, field, None)
+            if isinstance(statements, list):
+                statements[:] = [
+                    ast.AnnAssign(
+                        one.targets[0],
+                        ast.parse(request.type, mode="eval").body,
+                        one.value,
+                        int(isinstance(one.targets[0], ast.Name)),
+                    )
+                    if isinstance(one, ast.Assign)
+                    and name
+                    in (
+                        getattr(one.targets[0], "id", None),
+                        getattr(one.targets[0], "attr", None),
+                    )
+                    else one
+                    for one in statements
+                ]
     return {file.path: unparse(tree) + "\n"}
 
 

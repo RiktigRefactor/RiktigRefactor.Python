@@ -1,4 +1,4 @@
-"""Add Type Annotation: writes down the type of a parameter or a returned value.
+"""Add Type Annotation: writes down the type of a parameter, a returned value, a variable, or an attribute.
 
 See docs/add-type-annotation.md. The caller gives the type. This module proves that adding it does not change what the
 program does, and makes no claim that the type is right.
@@ -72,7 +72,7 @@ class AddTypeAnnotationCodes:
 
 _Codes = AddTypeAnnotationCodes
 _RETURN = "return"
-_Annotated = Union[ast.arg, ast.FunctionDef, ast.AsyncFunctionDef]
+_Annotated = Union[ast.arg, ast.FunctionDef, ast.AsyncFunctionDef, ast.Assign]
 _PARTS_OF_A_TYPE = (
     ast.Name, ast.Attribute, ast.Subscript, ast.BinOp, ast.BitOr, ast.Tuple, ast.List, ast.Constant, ast.UnaryOp,
     ast.USub, ast.Starred, ast.expr_context,
@@ -141,12 +141,25 @@ class _AddTypeAnnotation:
                 return node
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 return node
+            statement = self._assignment_to(node)
+            if statement is not None:
+                return statement
         raise RefusalError(
             _Codes.NOT_ANNOTATABLE,
-            "The cursor is not on something that can get a type: the name of a function in its def, or a parameter "
-            "there.",
+            "The cursor is not on something that can get a type: the name of a function in its def, a parameter there, or "
+            "the only target of an assignment, a name or an attribute.",
             self.file.location_of_offsets(offset, offset),
         )
+
+    def _assignment_to(self, node: ast.AST) -> ast.Assign | None:
+        parent = self.context.parents.of(self.file, node)
+        while isinstance(parent, ast.Attribute):
+            node, parent = parent, self.context.parents.of(self.file, parent)
+        if isinstance(parent, ast.AnnAssign) and parent.target is node:
+            raise self._already_annotated(parent)
+        if isinstance(parent, ast.Assign) and parent.targets == [node]:
+            return parent
+        return None
 
     def _already_annotated(self, node: ast.AST) -> RefusalError:
         return RefusalError(
@@ -191,7 +204,7 @@ class _AddTypeAnnotation:
         target = self.target
         why = None
         if not isinstance(target, FUNCTIONS):
-            why = "only for a function that returns nothing it is certain from the code"
+            why = "only what a function returns can be certain from the code"
         else:
             own = list(nodes_of_the_scope(target.body))
             returns = [node for node in own if isinstance(node, ast.Return)]
@@ -212,7 +225,7 @@ class _AddTypeAnnotation:
                 _Codes.TYPE_NOT_CERTAIN,
                 f"No type is given, and {why}.",
                 self._location(target),
-                "Give the type.",
+                f"Give the type. {_THE_TYPE_IS_NOT_CHECKED}",
             )
 
     def _annotation(self, node: _Annotated, text: str) -> _Annotation:
@@ -247,6 +260,8 @@ class _AddTypeAnnotation:
             if node.annotation is not None:
                 raise self._already_annotated(node)
             self._check_nothing_reads_function(function)
+        elif isinstance(node, ast.Assign):
+            self._check_assignment(node)
         else:
             if node.returns is not None:
                 raise self._already_annotated(node)
@@ -267,10 +282,76 @@ class _AddTypeAnnotation:
             _Codes.ANNOTATIONS_MAY_BE_READ,
             f"{found.what} may read the annotations of {function.name}, and do something else when it has them.",
             found.where,
+            self._suggestion_to_allow() if found.needs_dynamic_access else None,
+        )
+
+    def _check_assignment(self, statement: ast.Assign) -> None:
+        file, target = self.file, statement.targets[0]
+        after = next(
+            significant_characters(
+                file.text, file.end_offset(target), file.start_offset(statement.value)
+            )
+        )
+        why = None
+        if (
+            not isinstance(target, (ast.Name, ast.Attribute))
+            or file.start_offset(statement) != file.start_offset(target)
+            or file.text[after] != "="
+        ):
+            why = "Only a name or an attribute without parentheses can get a type in an assignment."
+        elif sys.version_info < (3, 6):
+            why = "Before Python 3.6, a variable or attribute cannot have a type."
+        elif sys.version_info < (3, 8) and _needs_parentheses(file, statement.value):
+            why = "Before Python 3.8, the value has to be in parentheses when the variable has a type."
+        holder = self._scope_around(statement)
+        if why is None and not isinstance(holder, FUNCTIONS):
+            why = self._why_not_outside_a_function(holder, target)
+        if why is None and isinstance(target, ast.Name):
+            scope = self.module.scope_of(holder)
+            [occurrence] = self.module.occurrences_of_node(target)
+            if scope is None or occurrence.symbol.scope != scope.path:
+                why = f"{target.id} is a variable of another scope there, and Python does not accept a type for it."
+            elif any(
+                isinstance(node, (ast.Global, ast.Nonlocal)) and target.id in node.names
+                for node in ast.walk(holder)
+            ):
+                why = f"{target.id} is declared global or nonlocal, and Python does not accept a type for it."
+        if why is not None:
+            raise RefusalError(_Codes.NOT_ANNOTATABLE, why, self._location(target))
+
+    def _why_not_outside_a_function(
+        self, holder: ast.AST, target: ast.expr
+    ) -> str | None:
+        if isinstance(target, ast.Attribute):
+            return "Outside a function, only a name can get a type here."
+        if not isinstance(holder, ast.Module):
+            return (
+                "In the body of a class, a variable with a type can be a field, as for @dataclass; that is not supported "
+                "yet."
+            )
+        found = AnnotationReaders(self.context).why_module_may_be_read(self.file)
+        if found is None or self.allows_dynamic_access:
+            return None
+        raise RefusalError(
+            _Codes.ANNOTATIONS_MAY_BE_READ,
+            f"{found.what} may see that the module has annotations.",
+            found.where,
+            self._suggestion_to_allow(),
+        )
+
+    def _scope_around(self, node: ast.AST) -> ast.AST:
+        parent = self.context.parents.of(self.file, node)
+        while parent is not None and not isinstance(
+            parent, (*FUNCTIONS, ast.ClassDef, ast.Module)
+        ):
+            parent = self.context.parents.of(self.file, parent)
+        assert parent is not None
+        return parent
+
+    def _suggestion_to_allow(self) -> str:
+        return (
             "To add the type anyway, which can change behavior, set the option "
             f"{ALL_DYNAMIC_ACCESSES_OPTION}."
-            if found.needs_dynamic_access
-            else None,
         )
 
     # ---- the change --------------------------------------------------------------------------------------------
@@ -284,10 +365,12 @@ class _AddTypeAnnotation:
         if isinstance(node, FUNCTIONS):
             end = self._end_of_the_parameters(node)
             return self._edit(end, end, f" -> {annotation.text}")
-        end = file.end_offset(node)
+        end = file.end_offset(node.targets[0] if isinstance(node, ast.Assign) else node)
         text = file.text
         has_a_default_value_beside_it = (
-            text[end : end + 1] == "=" and not text[end + 1 : end + 2].isspace()
+            isinstance(node, ast.arg)
+            and text[end : end + 1] == "="
+            and not text[end + 1 : end + 2].isspace()
         )
         if has_a_default_value_beside_it:
             return self._edit(end, end + 1, f": {annotation.text} = ")
@@ -335,7 +418,12 @@ class _AddTypeAnnotation:
         for annotation, new in zip(self.annotations, added):
             check = _CheckOfNames(new_context, new_file, self, annotation)
             check.check_names(new)
-            if not (_ANNOTATIONS_ARE_EVALUATED_LATER or has_the_future_import):
+            is_local = isinstance(annotation.node, ast.Assign) and isinstance(
+                self._scope_around(annotation.node), FUNCTIONS
+            )
+            if not (
+                _ANNOTATIONS_ARE_EVALUATED_LATER or has_the_future_import or is_local
+            ):
                 check.check_evaluation(new)
 
     def _added_annotations(self, new_file: SourceFile) -> list[ast.expr]:
@@ -357,6 +445,16 @@ class _AddTypeAnnotation:
                 node.annotation = annotation.type
             elif isinstance(node, FUNCTIONS):
                 node.returns = annotation.type
+            elif isinstance(node, ast.Assign):
+                [target] = node.targets
+                assert isinstance(target, (ast.Name, ast.Attribute))
+                is_name = int(isinstance(target, ast.Name))
+                holder = self.context.parents.of(self.file, annotation.node)
+                _replace(
+                    counterpart[id(holder)],
+                    node,
+                    ast.AnnAssign(target, annotation.type, node.value, is_name),
+                )
         if syntax_trees.dump(expected) != syntax_trees.dump(new_file.tree):
             raise RefusalError(
                 RefusalCodes.INTERNAL_VERIFICATION_FAILED,
@@ -421,7 +519,7 @@ class _CheckOfNames:
             _Codes.TYPE_NOT_SUPPORTED,
             message,
             self.location,
-            "Give a type whose names the module has; import them first if they are missing.",
+            f"Give a type whose names the module has; import them first if they are missing. {_THE_TYPE_IS_NOT_CHECKED}",
         )
 
     def check_evaluation(self, new: ast.expr) -> None:
@@ -531,12 +629,24 @@ def _has_the_future_import(file: SourceFile) -> bool:
     )
 
 
-def _annotatable(tree: ast.AST) -> list[_Annotated]:
+def _replace(holder: ast.AST, old: ast.stmt, new: ast.stmt) -> None:
+    for _, value in ast.iter_fields(holder):
+        if isinstance(value, list):
+            value[:] = [new if item is old else item for item in value]
+
+
+def _needs_parentheses(file: SourceFile, value: ast.expr) -> bool:
+    """`a, b` and `yield`, as they are written."""
+    is_open = isinstance(value, ast.Tuple) and not file.text_of(value).startswith("(")
+    return is_open or isinstance(value, (ast.Yield, ast.YieldFrom))
+
+
+def _annotatable(tree: ast.AST) -> list[ast.AST]:
     """In the same order, whether or not they have a type."""
-    found: list[_Annotated] = []
+    found: list[ast.AST] = []
 
     def visit(node: ast.AST) -> None:
-        if isinstance(node, (ast.arg, *FUNCTIONS)):
+        if isinstance(node, (ast.arg, ast.Assign, ast.AnnAssign, *FUNCTIONS)):
             found.append(node)
         for child in ast.iter_child_nodes(node):
             visit(child)
@@ -545,8 +655,10 @@ def _annotatable(tree: ast.AST) -> list[_Annotated]:
     return found
 
 
-def _annotation_of(node: _Annotated) -> ast.expr:
-    found = node.annotation if isinstance(node, ast.arg) else node.returns
+def _annotation_of(node: ast.AST) -> ast.expr:
+    found = node.returns if isinstance(node, FUNCTIONS) else None
+    if isinstance(node, (ast.arg, ast.AnnAssign)):
+        found = node.annotation
     assert found is not None
     return found
 
@@ -614,7 +726,7 @@ def _add_command_line_options(command: argparse.ArgumentParser) -> None:
 
 DESCRIPTOR = RefactoringDescriptor(
     name="add-type-annotation",
-    help="add the type you give to a parameter or a returned value, where that changes nothing",
+    help="add the type you give to a parameter, a returned value, a variable, or an attribute, where that changes nothing",
     location_kind=AtCursor(),
     request_class=AddTypeAnnotationRequest,
     run=add_type_annotation,

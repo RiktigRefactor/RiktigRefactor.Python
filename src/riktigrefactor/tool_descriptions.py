@@ -74,7 +74,7 @@ LOCATIONS = "locations"
 
 OPTIONS = {
     "type": _string(
-        "The type of the parameter at the cursor, or, on the name of a function, of the returned value. Without it, a function that "
+        "The type of the parameter, variable or attribute at the cursor, or, on the name of a function, of the returned value. Without it, a function that "
         "certainly returns nothing gets `-> None`."
     ),
     "types": {
@@ -281,7 +281,7 @@ TOOL_DESCRIPTIONS = {
         ("parameters",),
     ),
     "add-type-annotation": ToolDescription(
-        "Adds the types that you give to the parameters and the returned value of a function, and proves "
+        "Adds the types that you give to the parameters and the returned value of a function, or to a variable or an attribute, and proves "
         "that the program runs the same. It does not check that a type is right: run a type "
         "checker afterwards.",
         "A type checker reports a missing type, or a reader has to guess it.",
