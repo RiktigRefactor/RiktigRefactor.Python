@@ -202,6 +202,12 @@ def test_values_without_parentheses_before_python_3_8():
     assert _add("def f():\n    ^x = 1, 2\n", type="tuple").startswith("not-annotatable")
 
 
+@pytest.mark.skipif(sys.version_info >= (3, 6), reason="Python 3.6 accepts them")
+def test_a_variable_before_python_3_6():
+    assert _add("def f():\n    ^x = 1\n", type="int").startswith("not-annotatable")
+
+
+@pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
 def test_a_variable_that_has_a_type():
     assert _add("def f():\n    ^x: int = 1\n", type="int").startswith(
         "already-annotated"

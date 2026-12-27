@@ -75,7 +75,7 @@ The [hazards](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/be
 
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
-- The cursor is on something else, such as one of several targets, a variable of a loop, a `global` name, or a variable in the body of a class, or a type is given for a parameter that is not there (`not-annotatable`).
+- The cursor is on something else, such as one of several targets, a variable of a loop, a `global` name, or a variable in the body of a class, or a type is given for a parameter that is not there, or for a variable or an attribute before Python 3.6 (`not-annotatable`).
 - There is an annotation already (`already-annotated`).
 - No type is given, and `-> None` is not certain (`type-not-certain`).
 - The type has something else than names, attributes, subscripts, `|`, literals and quoted types, or a name that the module does not have (`type-not-supported`).

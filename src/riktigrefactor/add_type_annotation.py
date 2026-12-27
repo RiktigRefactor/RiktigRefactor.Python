@@ -299,6 +299,8 @@ class _AddTypeAnnotation:
             or file.text[after] != "="
         ):
             why = "Only a name or an attribute without parentheses can get a type in an assignment."
+        elif sys.version_info < (3, 6):
+            why = "Before Python 3.6, a variable or attribute cannot have a type."
         elif sys.version_info < (3, 8) and _needs_parentheses(file, statement.value):
             why = "Before Python 3.8, the value has to be in parentheses when the variable has a type."
         holder = self._scope_around(statement)
