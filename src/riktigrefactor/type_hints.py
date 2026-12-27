@@ -574,6 +574,8 @@ class TypeHints:
                 _union([self.type_of(file, value) for value in node.values]),
             )
         if isinstance(node, ast.DictComp):
+            if node.value is None:  # `{**each for each in all}`
+                return _library(dict)
             return _new_collection(
                 dict, self.type_of(file, node.key), self.type_of(file, node.value)
             )
@@ -908,8 +910,10 @@ class TypeHints:
             if len(choice.items) == 2:
                 return choice.items[1]
         elif choice.has_one_type_for_each_item:
-            if isinstance(index, ast.Constant) and index.value in range(
-                len(choice.items)
+            if (
+                isinstance(index, ast.Constant)
+                and isinstance(index.value, int)
+                and index.value in range(len(choice.items))
             ):
                 return choice.items[index.value]
             return _union(choice.items)
@@ -1708,6 +1712,8 @@ class _Annotation:
         if origin in self.hints.families.definitions:
             return Known(frozenset({OneOf(origin)}))
         name = origin.name
+        if not arguments and name not in ("tuple", "Tuple"):  # `type[()]`
+            return self._unknown(node, string, "is not a type")
         if origin.kind is SymbolKind.EXTERNAL and origin.module in _TYPING_MODULES:
             if name == "Optional":
                 none = Known(frozenset({_NONE}))

@@ -1,6 +1,7 @@
 """Rename of a method: what the case tests under tests/cases/rename/method do not show."""
 
 import json
+import sys
 
 import pytest
 
@@ -215,3 +216,26 @@ def test_refuses_where_a_fixture_asks_pytest_for_the_class(attribute):
 
     assert isinstance(refused, Refused), refused
     assert refused.reasons[0].code == "dynamic-access-possible"
+
+
+@pytest.mark.parametrize(
+    ("base", "name", "new_name"),
+    [("typing.Dict[str, int]", "Dict", "keys"), ("typing.List[int]", "List", "append")],
+)
+def test_a_name_of_a_base_class_from_typing_refuses(base, name, new_name):
+    program = f"""\
+import typing
+
+class Names({base}):
+    def shown(self):
+        return 1
+"""
+
+    result = _rename_first(program, "shown", new_name)
+
+    # Python 3.5 and 3.6 give the classes of typing a metaclass, so the tool does not know them.
+    is_known = sys.version_info >= (3, 7)
+    expected = (
+        f"the base class {name}," if is_known else "a base class that is not known"
+    )
+    assert expected in result.reasons[0].message

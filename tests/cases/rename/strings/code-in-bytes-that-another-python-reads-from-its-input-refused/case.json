@@ -1,0 +1,12 @@
+{
+  "minimumPythonVersion": "3.7",
+  "options": {
+    "newName": "amount"
+  },
+  "refuse": "dynamic-access-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §2.4.1 String and Bytes literals",
+    "Python feature: python reading a program from standard input"
+  ]
+}

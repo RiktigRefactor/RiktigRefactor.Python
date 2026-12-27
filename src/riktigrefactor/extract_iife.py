@@ -1613,6 +1613,8 @@ class Extraction:
             [node.key, node.value] if isinstance(node, ast.DictComp) else [node.elt]
         )  # type: ignore[attr-defined]
         for element in elements:
+            if element is None:  # `{**each for each in all}` has no value
+                continue
             if self.file.start_offset(
                 element
             ) <= self.start and self.end <= self.file.end_offset(element):

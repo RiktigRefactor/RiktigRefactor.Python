@@ -295,7 +295,7 @@ class ClassFamilies:
             )
             if name is not None:
                 return (
-                    f"{member.node.name} has the base class {base.__name__}, which may have {name} or look it up",
+                    f"{member.node.name} has the base class {_name_of(base)}, which may have {name} or look it up",
                     member.location,
                 )
         for member, base in self.standard_bases(family):
@@ -1034,3 +1034,10 @@ def class_families(
     if key not in context.cache:
         context.cache[key] = ClassFamilies(context, trusts_type_hints=trusts_type_hints)
     return context.cache[key]
+
+
+def _name_of(standard_base: object) -> str:
+    """Before Python 3.10, `typing.List` has no `__name__`."""
+    return getattr(
+        standard_base, "__name__", getattr(standard_base, "_name", None)
+    ) or str(standard_base)
