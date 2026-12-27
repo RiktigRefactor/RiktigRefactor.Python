@@ -403,7 +403,8 @@ This applies to every refactoring that checks for code using a module-level name
 
 ## Add Type Annotation
 
-- Only parameters and returned values of a `def`; not variables, attributes, or class fields.
+- Variables in the body of a class are refused, and so is an attribute that is assigned outside a function.
+- A variable gets its type only where it is assigned: `x: int` without a value is not added.
 - Whether the type is right is not checked, and no import is added for it.
 - Code outside the workspace that reads annotations is not seen: a documentation generator, or a framework that finds the module or a test by itself, as pytest and its plugins do.
 - `__annotations__`, `inspect.signature`, `help`, and the source text show the type; that is refused only where the workspace may read it.

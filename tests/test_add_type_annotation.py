@@ -172,3 +172,37 @@ def test_every_module_of_the_standard_library_that_reads_annotations_is_known():
             reading.add(parts[0].partition(".")[0])
 
     assert reading - _MODULES_THAT_READ_ANNOTATIONS == set()
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "def f():\n    x = ^y = []\n",
+        "def f():\n    (^x) = []\n",
+        "def f():\n    ^x += 1\n",
+        "def f():\n    for ^x in []: pass\n",
+        "def f():\n    ^x, y = 1, 2\n",
+        "def f():\n    x = 1\n    def g():\n        nonlocal x\n        ^x = 2\n",
+        "class A: pass\nA.^x = 1\n",
+    ],
+)
+def test_targets_that_cannot_have_a_type(program):
+    assert _add(program, type="int").startswith("not-annotatable")
+
+
+@pytest.mark.skipif(sys.version_info < (3, 8), reason="needs parentheses")
+def test_values_without_parentheses():
+    program = "class A:\n    def f(self):\n        self.^x = 1, 2\n"
+
+    assert "self.x: tuple = 1, 2\n" in _add(program, type="tuple")
+
+
+@pytest.mark.skipif(sys.version_info >= (3, 8), reason="Python 3.8 accepts them")
+def test_values_without_parentheses_before_python_3_8():
+    assert _add("def f():\n    ^x = 1, 2\n", type="tuple").startswith("not-annotatable")
+
+
+def test_a_variable_that_has_a_type():
+    assert _add("def f():\n    ^x: int = 1\n", type="int").startswith(
+        "already-annotated"
+    )

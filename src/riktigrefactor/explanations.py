@@ -1085,7 +1085,7 @@ EXPLANATIONS: dict[str, Explanation] = {
     "not-annotatable": Explanation(
         "Add Type Annotation: what the cursor is on cannot get a type, or a type is given for a name that is no parameter of the function.",
         (
-            "Put the cursor on a parameter of a `def`, or on the name of a function in its `def`.",
+            "Put the cursor on a parameter of a `def`, on the name of a function in its `def`, or on the only target of an assignment.",
             "Give the types of several parameters by their names, and that of the returned value as `return`.",
         ),
     ),
