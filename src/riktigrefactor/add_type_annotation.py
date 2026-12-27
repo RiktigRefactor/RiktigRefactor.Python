@@ -477,7 +477,7 @@ def _parsed(text: str) -> ast.expr | None:
             parsed = syntax_trees.parse(text.strip(), mode="eval")
     except (SyntaxError, ValueError, SyntaxWarning, DeprecationWarning):
         return None
-    return parsed.body if isinstance(parsed, ast.Expression) else None
+    return parsed.body
 
 
 def _can_be_in_a_type(node: ast.AST) -> bool:
@@ -600,8 +600,8 @@ def _add_command_line_options(command: argparse.ArgumentParser) -> None:
         "--type",
         action="append",
         default=[],
-        metavar="[NAME=]TYPE",
-        help="the type of what the cursor is on; or, on the name of a function, a type for each parameter that is named, "
+        metavar="TYPE",  # one with brackets makes `--help` fail on Python 3.5
+        help="the type of what the cursor is on; or, on the name of a function, NAME=TYPE for each parameter, "
         "and return=TYPE; may be repeated. Without it, a function that returns nothing gets -> None",
     )
     command.add_argument(

@@ -38,6 +38,15 @@ Tests fail until the first three are done.
 - [ ] Run the "Older Python Versions" workflow on the branch before the first attack and again before merging, since pushes don't run it: `gh workflow run older-python-versions.yml --ref <branch>`.
 
 Run `./build-and-test`: it is the only way to run every test, and takes about 2.5 minutes.
+Before every push, run what fails most often and takes a minute:
+
+- `mise mypy`;
+- `python -m pytest --collect-only -q`;
+- the tests about every refactoring: `test_commit.py`, `test_cli.py`, `test_can_start.py`, `test_doctor.py`, `test_mcp.py` and `test_explanations.py`;
+- `test_cases.py -k <name>` on the newest and the oldest Python that you have, since annotations, syntax and `argparse` differ.
+
+`test_commit.py` takes the first case of each refactoring in alphabetical order, so that one has to run on every version.
+
 For a quick check while working, run the test files you touched with `python -m pytest -q <files>` in `.venv`.
 
 ## Documentation
