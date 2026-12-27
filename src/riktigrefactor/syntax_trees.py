@@ -13,6 +13,7 @@ import re
 import sys
 import tokenize
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, TypeVar, overload
 
 from riktigrefactor.f_string_positions import (
     POSITIONS_MAY_BE_WRONG,
@@ -29,6 +30,10 @@ from riktigrefactor.syntax_trees_before_python_3_8 import (
 )
 from riktigrefactor.text_positions import TextPositions, tokens_of
 
+if TYPE_CHECKING:
+    from typing import Literal
+
+_Tree = TypeVar("_Tree", bound=ast.AST)
 IS_BEFORE_PYTHON_3_9 = sys.version_info < (3, 9)
 _OPENING = {"(", "[", "{"}
 _CLOSING = {")", "]", "}"}
@@ -41,6 +46,18 @@ class _Token:
     string: str
     start: int
     end: int
+
+
+@overload
+def parse(
+    text: str | bytes, *, filename: str = ..., mode: Literal["exec"] = ...
+) -> ast.Module: ...
+
+
+@overload
+def parse(
+    text: str | bytes, *, filename: str = ..., mode: Literal["eval"]
+) -> ast.Expression: ...
 
 
 def parse(
@@ -60,9 +77,11 @@ def parse(
     return tree
 
 
-def compilable(tree: ast.AST) -> ast.AST:
+def compilable(tree: _Tree) -> _Tree:
     """The syntax tree as `compile` of the running Python wants it."""
-    return _AsCompiled().visit(copy.deepcopy(tree)) if IS_BEFORE_PYTHON_3_9 else tree
+    if IS_BEFORE_PYTHON_3_9:
+        tree = _AsCompiled().visit(copy.deepcopy(tree))
+    return tree
 
 
 def dump(node: ast.AST) -> str:
@@ -94,7 +113,7 @@ def is_same_code(
         one, other = to_compare.pop()
         if type(one) is not type(other):
             return False
-        if isinstance(one, list):
+        if isinstance(one, list) and isinstance(other, list):
             if len(one) != len(other):
                 return False
             to_compare.extend(zip(one, other))

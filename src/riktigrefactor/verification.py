@@ -146,8 +146,8 @@ class _Mapper:
             (occurrence.file, occurrence.start_offset)
         )
         if new_name is not None:
-            symbol = occurrence.symbol.with_name(new_name)
-            return _Fingerprint(occurrence.role, symbol, (), symbol)
+            renamed = occurrence.symbol.with_name(new_name)
+            return _Fingerprint(occurrence.role, renamed, (), renamed)
         if (
             occurrence.file,
             occurrence.start_offset,

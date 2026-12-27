@@ -307,7 +307,7 @@ class Workspace:
                     f"{existing.path} and {file.path} are both the module {file.module_name}.",
                 )
             self.modules[file.module_name] = file
-        self.analysis_cache: dict[str, Any] = {}
+        self.analysis_cache: dict[object, Any] = {}
         self.directory_links: list[tuple[str, str]] = []
         self.files_changing_the_import_path: list[str] = []
         """Files other than Python code that may put directories on `sys.path` (see source_files.py)."""

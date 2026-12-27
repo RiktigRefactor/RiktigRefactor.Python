@@ -72,13 +72,13 @@ def nesting_would_change_truth_tests(operands: "list[ast.expr]") -> bool:
     it again, unless an optimization of the bytecode finds that it can jump, which depends on how long the code is. To
     test a bool or a constant again has no effect.
     """
-    if sys.version_info >= (3, 7):
-        return False
-    *others, last = operands
-    return not (
-        all(_is_bool_or_constant(operand) for operand in others)
-        and (_is_bool_or_constant(last) or not _has_a_value_tested_again(last))
-    )
+    if sys.version_info < (3, 7):
+        *others, last = operands
+        return not (
+            all(_is_bool_or_constant(operand) for operand in others)
+            and (_is_bool_or_constant(last) or not _has_a_value_tested_again(last))
+        )
+    return False
 
 
 def negating_would_change_truth_tests(condition: ast.expr) -> bool:
@@ -87,15 +87,15 @@ def negating_would_change_truth_tests(condition: ast.expr) -> bool:
     Before Python 3.7, `not` keeps the compiler from jumping on the operands of `and` and `or`, also in a branch of a
     conditional expression: it tests the value that they give once more.
     """
-    if sys.version_info >= (3, 7):
-        return False
-    if isinstance(condition, ast.BoolOp):
-        return nesting_would_change_truth_tests(condition.values)
-    if isinstance(condition, ast.Compare):
-        return False
-    return _has_a_value_tested_again(condition) and is_compiled_to_jumps_when_tested(
-        condition
-    )
+    if sys.version_info < (3, 7):
+        if isinstance(condition, ast.BoolOp):
+            return nesting_would_change_truth_tests(condition.values)
+        if isinstance(condition, ast.Compare):
+            return False
+        return _has_a_value_tested_again(
+            condition
+        ) and is_compiled_to_jumps_when_tested(condition)
+    return False
 
 
 def _is_bool_or_constant(node: ast.expr) -> bool:

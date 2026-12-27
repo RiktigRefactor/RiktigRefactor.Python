@@ -116,6 +116,11 @@ def lines_of_statement(file: SourceFile, statement: ast.stmt) -> tuple[int, int]
     return file.line_start_offset(first_line), len(file.text)
 
 
+def last_line_of(statement: ast.stmt) -> int:
+    assert statement.end_lineno is not None  # it was parsed
+    return statement.end_lineno
+
+
 def is_fully_parenthesized(text: str) -> bool:
     if not (text.startswith("(") and text.endswith(")")):
         return False

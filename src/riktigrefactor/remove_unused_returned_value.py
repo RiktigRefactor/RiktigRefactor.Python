@@ -283,7 +283,7 @@ def _check_returned_value(
 ) -> list[RefactoringWarning]:
     """Reading what the `return` no longer mentions does nothing, and neither does its end."""
     file = value.file
-    warnings = []
+    warnings: list[RefactoringWarning] = []
     for one in returns:
         item = one.elts[value.index]
         location = file.location_of_node(item)

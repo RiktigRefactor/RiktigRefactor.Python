@@ -622,12 +622,13 @@ def _imports_that_may_be_of(
     names_of_file = names_the_file_may_be_imported_as(file) | {"__main__"}
     for other in workspace.files.values():
         for node in ast.walk(other.tree):
-            names: list[str] = []
             if isinstance(node, ast.Import):
                 names = [alias.name for alias in node.names]
             elif isinstance(node, ast.ImportFrom):
                 base = module_imported_from(other, node)
                 names = [base, *(f"{base}.{alias.name}" for alias in node.names)]
+            else:
+                continue
             if names_of_file.intersection(names):
                 yield other, node
 

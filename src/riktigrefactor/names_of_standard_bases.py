@@ -563,6 +563,7 @@ def _names_by_base() -> dict[object, str]:
 
 def names_of_standard_base(base: object) -> frozenset[str] | None:
     """None when the class is not known to look for no other names."""
+    names: str | None
     if is_exception(base):
         names = NAMES_OF_STANDARD_BASES[EXCEPTIONS]
     else:

@@ -401,8 +401,9 @@ def test_an_attribute_on_an_object_without_a_hint_refuses():
     [
         "import functools\n@functools.singledispatch\ndef f(x): ...\n@f.register\ndef g(x: Order): ...\nkinds = list(f.registry)",
         "import dataclasses\n@dataclasses.dataclass\nclass Shop:\n    order: Order\nkinds = [f.type for f in dataclasses.fields(Shop)]",
+        "import inspect\ndef g(x: Order): ...\nkinds = [p.annotation for p in inspect.signature(g).parameters.values()]",
     ],
-    ids=["singledispatch", "fields of a dataclass"],
+    ids=["singledispatch", "fields of a dataclass", "signature"],
 )
 def test_code_that_visibly_gets_a_class_from_a_hint_refuses(code):
     result = _rename(_program(code))

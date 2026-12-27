@@ -201,8 +201,8 @@ class _Places:
             for operand in value.values:
                 self._note(target, operand)
         elif type(value).__name__ == "NamedExpr":
-            self._note(target, value.target)  # type: ignore[union-attr]
-            self._note(target, value.value)  # type: ignore[union-attr]
+            self._note(target, value.target)
+            self._note(target, value.value)
         elif isinstance(target, (ast.Tuple, ast.List)):
             if isinstance(value, (ast.Tuple, ast.List)):
                 for one_target, one_value in _paired(target.elts, value.elts):
@@ -218,7 +218,7 @@ class _Places:
             steps.append(node.attr)
             node = node.value
         if type(node).__name__ == "NamedExpr":
-            node = node.target  # type: ignore[union-attr]
+            node = node.target
         if not isinstance(node, ast.Name):
             return None
         occurrences = self.module.occurrences_of_node(node)

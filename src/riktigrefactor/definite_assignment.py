@@ -408,8 +408,9 @@ class AssignmentFlow:
             deleted_by_finally = self.deleted_in(statement.finalbody)
             recorded = self.break_states[-1]
             for index in range(breaks_before, len(recorded)):
-                if recorded[index] is not None:
-                    recorded[index] = recorded[index] - deleted_by_finally
+                at_break = recorded[index]
+                if at_break is not None:
+                    recorded[index] = at_break - deleted_by_finally
         if statement.finalbody:
             unsafe = self.deleted_in(
                 statement.body + statement.orelse + statement.handlers
