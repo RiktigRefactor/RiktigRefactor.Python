@@ -4,4 +4,8 @@ class Order:
         return 3
 
 
-assert Order().total == 3
+class Free(Order):
+    total = 0
+
+
+assert Free().total == 0
