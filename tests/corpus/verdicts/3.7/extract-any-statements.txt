@@ -1,0 +1,8 @@
+klass/10_16-10_20 257: internal-verification-failed
+defs/10_16-10_21 215: internal-verification-failed
+layout/10_12-12_18 93: invalid-selection
+layout/10_12-12_18 100: invalid-selection
+layout/10_12-12_18 101: invalid-selection
+layout/10_12-12_18 195: invalid-selection
+layout/10_12-12_18 202: invalid-selection
+layout/10_12-12_18 203: invalid-selection

@@ -1,0 +1,1542 @@
+#### hand_sv-1
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        print(x)
+        return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-2
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        raise ValueError(x)
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-3
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        if d:
+            return x
+        else:
+            raise ValueError(x)
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-4
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        if d:
+            return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-5
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        if d:
+            return x
+        elif c > 1:
+            return 5
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-6
+> split-variable --at 5:13 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    try:
+        if c:
+            x = 'new'
+            raise ValueError(x)
+    except ValueError:
+        pass
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-7
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        try:
+            raise ValueError(x)
+        except ValueError:
+            pass
+        return 1
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-8
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        try:
+            return x
+        finally:
+            print('f')
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-9
+> split-variable --at 7:13 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    try:
+        pass
+    finally:
+        if c:
+            x = 'new'
+            return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-10
+> split-variable --at 6:13 --new-name fresh
+--- main.py
+import contextlib
+def f(c, d):
+    x = 'old'
+    with contextlib.suppress(ValueError):
+        if c:
+            x = 'new'
+            raise ValueError(x)
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-11
+> split-variable --at 5:9 --new-name fresh
+--- main.py
+import contextlib
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        with contextlib.suppress(ValueError):
+            raise ValueError(x)
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-12
+> split-variable --at 5:13 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    for i in range(2):
+        if c:
+            x = 'new'
+            return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-13
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        while True:
+            if d:
+                break
+            return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-14
+> split-variable --at 6:13 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    for i in range(2):
+        print(x)
+        if c:
+            x = 'new'
+            if d:
+                raise ValueError(x)
+            else:
+                return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-15
+> split-variable --at 6:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    for i in range(d):
+        pass
+    else:
+        x = 'new'
+        return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-16
+> split-variable --at 6:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    while d:
+        d -= 1
+    else:
+        x = 'new'
+        if c:
+            return x
+        else:
+            raise KeyError(x)
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-17
+: python 3.10
+> split-variable --at 5:13 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    match c:
+        case 1:
+            x = 'new'
+            return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-18
+: python 3.10
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        match d:
+            case 1:
+                return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-19
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        assert d, x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-20
+> split-variable --at 5:13 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    for i in range(2):
+        if c:
+            x = 'new'
+            continue
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-21
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        yield x
+        return
+    yield x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-22
+> split-variable --at 5:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    g = lambda: x
+    if c:
+        x = 'new'
+        return g()
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-23
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        return (lambda: x)()
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-24
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        return sorted(locals())
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-25
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        return eval('x')
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-26
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        del x
+        return 1
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-27
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        return x
+    del x
+    return 1
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-28
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        if d:
+            x += '!'
+        return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-29
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        if d:
+            x = 'other'
+        return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-30
+: python 3.8
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        return (x := 'w') + x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-31
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        for x in 'ab':
+            pass
+        return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-32
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+x = 'G'
+def f(c, d):
+    if c:
+        x = 'new'
+        return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-33
+> split-variable --at 9:9 --new-name fresh
+--- main.py
+x = 'G'
+def f(c, d):
+    try:
+        print(x)
+    except NameError:
+        print('unbound')
+    print(d)
+    if c:
+        x = 'new'
+        return x
+    return 0
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-34
+> split-variable --at 3:5 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    x = 'new'
+    if c:
+        return x
+    else:
+        return x + '!'
+    print(x)
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-35
+> split-variable --at 7:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    while d:
+        d -= 1
+        print(x)
+    if c:
+        x = 'new'
+        return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-36
+> split-variable --at 6:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    def inner():
+        return 1
+    if c:
+        x = 'new'
+        return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-37
+> split-variable --at 6:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    def inner():
+        return x
+    if c:
+        x = 'new'
+        return x
+    return inner()
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-38
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        class K:
+            y = x
+        return K.y
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-39
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        return [x for _ in 'a']
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-40
+: python 3.8
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        return f'{x=}'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-41
+> split-variable --at 5:9 --new-name fresh
+--- main.py
+x = 'G'
+def f(c, d):
+    global x
+    if c:
+        x = 'new'
+        return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-42
+> split-variable --at 6:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    try:
+        1 / c
+    except ZeroDivisionError:
+        x = 'new'
+        return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-43
+> split-variable --at 5:9 --new-name fresh
+--- main.py
+import asyncio
+async def g(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        return x
+    return x
+def f(c, d):
+    return asyncio.run(g(c, d))
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-44
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'; return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-45
+> split-variable --at 3:11 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c: x = 'new'; return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-46
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        for i in range(d):
+            return x
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-47
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        if d:
+            return x
+        else:
+            pass
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-48
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        if d:
+            return x
+        elif c > 1:
+            raise KeyError(x)
+        else:
+            return x * 2
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-49
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        print(x)
+        return x
+    print(x)
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-50
+> split-variable --at 3:9 --new-name fresh
+--- main.py
+def f(c, d):
+    if c:
+        d = 'new'
+        return d
+    return d
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-51
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        return x
+    x = 'later'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-52
+: python 3.7
+> split-variable --at 4:9 --new-name fresh
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'new'
+        return x
+    x: str
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-53
+> return-from-each-branch --at 10:12
+> return-from-each-branch --at 5:13
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            x = 'a'
+        else:
+            x = 'b'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-54
+> return-from-each-branch --at 8:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            x = 'a'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-55
+> return-from-each-branch --at 10:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            x = 'a'
+        else:
+            return 'early'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-56
+> return-from-each-branch --at 10:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            x = 'a'
+        else:
+            raise KeyError(x)
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-57
+> return-from-each-branch --at 7:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        return 1
+    else:
+        raise KeyError(x)
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-58
+> return-from-each-branch --at 5:13
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            x = 'a'
+        else:
+            x = 'b'
+        return x
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-59
+> return-from-each-branch --at 5:13
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            x = 'a'
+        else:
+            x = 'b'
+        print(x)
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-60
+> return-from-each-branch --at 16:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c > 1:
+        x = 'z'
+    elif c:
+        if d:
+            x = 'a'
+        elif d > 5:
+            x = 'q'
+        else:
+            x = x + '!'
+    else:
+        if d:
+            return x
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-61
+> return-from-each-branch --at 12:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'pre'
+        if d:
+            x = x + 'a'
+        else:
+            print(x)
+            x = 'b'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-62
+> return-from-each-branch --at 10:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            x += 'a'
+        else:
+            x = 'b'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-63
+> return-from-each-branch --at 10:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            y = 'a'
+        else:
+            x = 'b'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-64
+> return-from-each-branch --at 10:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            pass
+        else:
+            x = 'b'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-65
+> return-from-each-branch --at 9:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        while d:
+            x = 'b'
+            break
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-66
+> return-from-each-branch --at 10:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        try:
+            x = 'b'
+        finally:
+            print('f')
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-67
+> return-from-each-branch --at 11:16
+--- main.py
+def f(c, d):
+    x = 'old'
+    try:
+        if c:
+            if d:
+                x = 'a'
+            else:
+                raise KeyError(1)
+        else:
+            x = 'c'
+        return x
+    finally:
+        print(x)
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-68
+> return-from-each-branch --at 12:16
+--- main.py
+import contextlib
+def f(c, d):
+    x = 'old'
+    with contextlib.suppress(KeyError):
+        if c:
+            if d:
+                x = 'a'
+            else:
+                raise KeyError(1)
+        else:
+            x = 'c'
+        return x
+    return 'sup'
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-69
+> return-from-each-branch --at 11:16
+--- main.py
+def f(c, d):
+    x = 'old'
+    for i in range(2):
+        if c:
+            if d:
+                x = 'a'
+            else:
+                x = 'b'
+        else:
+            x = 'c'
+        return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-70
+> return-from-each-branch --at 10:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            x = yield 'a'
+        else:
+            x = 'b'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-71
+> return-from-each-branch --at 11:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    g = lambda: x
+    if c:
+        if d:
+            x = 'a'
+        else:
+            x = g()
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-72
+: python 3.8
+> return-from-each-branch --at 10:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if (x := d):
+            x = 'a'
+        else:
+            return x
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-73
+> return-from-each-branch --at 10:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            x = 'a', 'b'
+        else:
+            x = *'ab', 'c'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-74
+> return-from-each-branch --at 12:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            x = ('a'
+                 'b')
+        else:
+            x = 'b' \
+                'c'
+    else:
+        x = 'c'  # note
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-75
+> return-from-each-branch --at 8:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d: x = 'a'
+        else: x = 'b'
+    else:
+        print(1); x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-76
+> return-from-each-branch --at 10:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            x = y = 'a'
+        else:
+            x = 'b'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-77
+: python 3.7
+> return-from-each-branch --at 10:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            x: str = 'a'
+        else:
+            x = 'b'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-78
+> return-from-each-branch --at 10:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            return
+        else:
+            x = 'b'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-80
+> return-from-each-branch --at 12:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    def h():
+        pass
+    if c:
+        if d:
+            x = 'a'
+        else:
+            x = 'b'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-81
+> return-from-each-branch --at 10:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        if d:
+            x = 'a'
+        else:
+            return sorted(locals())
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-82
+> return-from-each-branch --at 11:12
+--- main.py
+def f(c, d):
+    x = 'old'
+    if c:
+        x = 'a'
+    else:
+        print('e')
+        if d:
+            x = 'b'
+        else:
+            x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)
+#### hand_sv-83
+> return-from-each-branch --at 11:12
+--- main.py
+x = 'G'
+def f(c, d):
+    global x
+    if c:
+        if d:
+            x = 'a'
+        else:
+            x = 'b'
+    else:
+        x = 'c'
+    return x
+
+for args in [(0, 0), (0, 1), (1, 0), (1, 1), (2, 3)]:
+    try:
+        r = f(*args)
+        print(list(r) if hasattr(r, '__next__') else r)
+    except Exception as e:
+        print('exc', e.__class__.__name__, e)

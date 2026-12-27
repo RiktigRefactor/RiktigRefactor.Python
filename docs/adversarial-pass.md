@@ -11,6 +11,8 @@ Each pass is recorded in [hazards.md](hazards.md#adversarial-passes).
 4. Give the brief to a fresh agent on another model than the one that wrote the checks (Fable so far), with no other context.
 5. Reproduce each finding, fix it with a case, check whether other refactorings share the gap, and add a row to [hazards.md](hazards.md#adversarial-passes) with what was found and what held.
    The pass is for accepted refactorings that change behavior, which must be refused or done differently; needless refusals matter much less, so note any it reports in [TODO.md](../TODO.md) but do not spend the round on them.
+6. Add its attacks to the [corpus](corpus.md#adding-the-attacks-of-a-pass), including those that found nothing.
+   A pass is not finished until they are there.
 
 ## Brief
 

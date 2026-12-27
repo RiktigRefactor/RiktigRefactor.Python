@@ -1,0 +1,1178 @@
+#### hand_cim-1
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-2
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self,(x))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-3
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, ((x)))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-4
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x), (y))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-5
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x), b=(y))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-6
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, a=(x))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-7
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, *(x, y))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-8
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, *((x, y)))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-9
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, **({'a': x}))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-10
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x, y))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-12
+: python 3.8
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (z := x))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-13
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x) + (y))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-14
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x)[0:1])
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-15
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x).real)
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-16
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (lambda: x)())
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-17
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, ())
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-18
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, ((),))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-19
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self
+            , (x))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-20
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self,  # c)
+            (x))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-21
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self,
+            # ( odd
+            (x),
+            )
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-22
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x),)
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-23
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, ( # c
+            x))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-24
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x) if x else (y))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-25
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, [(x)][0])
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-26
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x)(1) if 0 else 3)
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-27
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show((self), x)
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-28
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show( self , ( x ) )
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-29
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, '(')
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-30
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, ')', (y))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-31
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (')'))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-32
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, ("),"), (y))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-33
+: python 3.7
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, f'{(x)}')
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-34
+: python 3.7
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (f'{x})'))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-35
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x))(0) if 0 else 1
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-36
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            (show)(self, (x))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-37
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (yield_))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-38
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (not x))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-39
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, -(x))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-40
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x))[0]
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-41
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self) if (x) else 0
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-42
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self,)
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-43
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, )
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-44
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self )
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-45
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (  x  ), ( # k
+     y ))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-46
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x), *(y,))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-47
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (x)) + show(self, (y))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-48
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, show(self, (x)))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-49
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (show(self, (x))))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-50
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self,\
+   (x))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-51
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, b=(y), a=(x))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-52
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            [show(self, (i)) for i in (x, y)]
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-53
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, ''')''', (y))
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)
+#### hand_cim-54
+> convert-to-instance-method --at 1:5 --receiver game
+--- main.py
+def show(game, a=None, b=None, *r, **k):
+    return (game.p, a, b, r, k)
+
+
+class Game:
+    def __init__(self, p):
+        self.p = p
+
+    def run(self, x, y, yield_=5):
+        return (
+            show(self, (#)
+  x), y)
+        )
+
+
+for args in [(1, 2), (0, 3), ((1, 2), [3])]:
+    try:
+        print(Game(7).run(*args))
+    except Exception as e:
+        print("exc", e)

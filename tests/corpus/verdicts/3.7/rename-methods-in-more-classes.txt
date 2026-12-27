@@ -1,0 +1,1 @@
+h_namedtuple_tuple 1: accepted

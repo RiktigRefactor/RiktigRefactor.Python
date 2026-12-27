@@ -19,6 +19,19 @@
   5. `tests`, which is not checked yet: 1762 findings in 90 of 102 files with these settings, of which 1439 are functions without types and calls of them; without `--strict` there are 141.
   6. Decide about `disallow_any_expr` (4415 more), which is not realistic for all of `src`: `ast.iter_fields`, `getattr` with a computed name, `json.loads` and the arguments of `argparse` give `Any`.
      It could be on for the modules that use none of these.
+- Bug, found by the [attack corpus](docs/corpus.md) (`h_namedtuple_tuple`): checked with Python 3.7 or 3.8, Rename with `--trust-type-hints` does not see that a class based on `typing.NamedTuple` is a `tuple`, so `total` is renamed in `P` but not in `f`, which then fails with `AttributeError`; from Python 3.9 on, it is refused.
+
+  ```python
+  from typing import NamedTuple
+  class P(NamedTuple):
+      a: int
+      def total(self):
+          return "fam"
+  def f(x: tuple):
+      return x.total()
+  print(f(P(1)))
+  ```
+
 - Decide about a `.py` file that the program runs with `exec` or `compile` instead of importing it:
   - `exec(source, names, others)`, with separate globals and locals: Extract Method in that file breaks it, because its functions find no other function of the file (`NameError`).
     Refusing wherever such a call has code that is not a literal would refuse Extract Method in every project whose `setup.py` reads its version like that, so a limitation seems better.

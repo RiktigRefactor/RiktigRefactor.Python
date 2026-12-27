@@ -1,0 +1,1815 @@
+#### hand_rn-1
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total())
+except Exception as e:
+    print('exc', e)
+try:
+    print(game.win())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-2
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(Match.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-3
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(type(match).total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-4
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.__class__.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-5
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total.__func__(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-6
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+g2 = Game()
+g2.__class__ = Match
+game = Game()
+match = Match()
+game.win()
+try:
+    print(g2.total())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-7
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(getattr(Match, 'total')(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-8
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(globals()['Match'].total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-9
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(sys.modules[__name__].Match.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-10
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+M2 = Match
+game = Game()
+match = Match()
+game.win()
+try:
+    print(M2.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-11
+> rename --at 5:14 --new-name points
+--- main.py
+import sys
+registry = []
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+    registry.append(total)
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(registry[0](game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-12
+> rename --at 5:14 --new-name points
+--- main.py
+import sys
+box = {}
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+    box['f'] = total
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(box['f'](game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-13
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    global stolen
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+    stolen = total
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(stolen(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-14
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self, other=None):
+        def peek(self):
+            return self.points
+        return peek(other) if other else self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-15
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self, other=None):
+        peek = lambda self: self.points
+        return peek(other) if other else self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-16
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self, other=None):
+        class Inner:
+            def peek(self):
+                return self.points
+        Inner.peek(other)
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-17
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self, others=()):
+        out = []
+        for self in others:
+            out.append(self.points)
+        return out
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total([game]))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-18
+: python 3.8
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self, other=None):
+        return (self := other or self).points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-19
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self, other=None):
+        if other:
+            self = other
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-20
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self, other=None):
+        def swap():
+            nonlocal self
+            self = other
+        swap()
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-21
+: python 3.10
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self, other=None):
+        match other:
+            case self:
+                pass
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-22
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self, other=None):
+        try:
+            raise other
+        except Exception as self:
+            return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total(ValueError()))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-23
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total.__call__())
+except Exception as e:
+    print('exc', e)
+try:
+    print(Game.win(self=game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-24
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+    def peek(self):
+        return self.points
+
+
+Match.peek = staticmethod(Match.peek)
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.peek(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-25
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+def peek(self):
+    return self.points
+setattr(Match, 'peek', peek)
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.peek())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-26
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+def peek(self):
+    return self.points
+game = Game()
+match = Match()
+game.win()
+try:
+    print(peek(game))
+except Exception as e:
+    print('exc', e)
+try:
+    print(peek(match))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-27
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(hasattr(game, 'points'))
+except Exception as e:
+    print('exc', e)
+try:
+    print(getattr(game, 'points', 'none'))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-28
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(sorted(vars(game)))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-29
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(sorted(game.__dict__))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-30
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print('points' in dir(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-31
+> rename --at 5:14 --new-name points
+--- main.py
+import sys
+import pickle
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(b'points' in pickle.dumps(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-32
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+match.__dict__.update(game.__dict__)
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-33
+> rename --at 12:14 --new-name points
+--- main.py
+import sys
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+class Game(Match):
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(game.total())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-34
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match(Game):
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total())
+except Exception as e:
+    print('exc', e)
+try:
+    print(match.win())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-35
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+class Both(Game, Match):
+    pass
+game = Game()
+match = Match()
+game.win()
+try:
+    print(Both().win())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-36
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+Both = type('Both', (Game, Match), {})
+game = Game()
+match = Match()
+game.win()
+try:
+    print(Both().win())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-37
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    __slots__ = ('points',)
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-38
+> rename --at 5:14 --new-name points
+--- main.py
+import sys
+class Game:
+    __slots__ = ('p',)
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(game.win())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-39
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    p = 5
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.p)
+except Exception as e:
+    print('exc', e)
+try:
+    print(game.win())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-40
+> rename --at 5:14 --new-name points
+--- main.py
+import sys
+class Game:
+    points = 9
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(game.points if 0 else game.win())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-41
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+def late(self):
+    return 'm'
+Game.points = late
+game = Game()
+match = Match()
+game.win()
+try:
+    print(game.win())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-42
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __getattr__(self, name):
+        return getattr(game, name)
+    def __init__(self):
+        pass
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-43
+: python 3.7
+> rename --at 5:14 --new-name points
+--- main.py
+import sys
+from dataclasses import dataclass
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+@dataclass
+class Match:
+    points: int = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total())
+except Exception as e:
+    print('exc', e)
+try:
+    print(game.win())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-44
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+def make():
+    class Match:
+        def __init__(self):
+            self.points = 3
+
+        def total(self):
+            return self.points
+    return Match
+Match = make()
+game = Game()
+match = Match()
+game.win()
+try:
+    print(Match.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-45
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+Old = None
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points * 2
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-46
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+if len(sys.argv) > 5:
+    Match = None
+else:
+    class Match:
+        def __init__(self):
+            self.points = 3
+
+        def total(self):
+            return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(Match.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-47
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-48
+> rename --at 6:14 --new-name points
+--- main.py
+import sys
+def deco(f):
+    return lambda self: f(game)
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    @deco
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-49
+> rename --at 7:14 --new-name points
+--- main.py
+import sys
+def deco(c):
+    c.total2 = lambda self: c.total(game)
+    return c
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+@deco
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total2())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-50
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match(metaclass=type):
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(Match.total(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-51
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.total())
+except Exception as e:
+    print('exc', e)
+try:
+    print(game.points if hasattr(game, 'points') else 'no')
+except Exception as e:
+    print('exc', e)
+#### hand_rn-52
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+import operator
+game = Game()
+match = Match()
+game.win()
+try:
+    print(operator.attrgetter('points')(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-53
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+import operator
+game = Game()
+match = Match()
+game.win()
+try:
+    print(operator.methodcaller('total')(match))
+except Exception as e:
+    print('exc', e)
+try:
+    print(operator.attrgetter('total')(match).__self__ is match)
+except Exception as e:
+    print('exc', e)
+#### hand_rn-54
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+    def swap(self, other):
+        return Match.total.__get__(other)()
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.swap(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-55
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+    def swap(self, other):
+        return Match.total(other)
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.swap(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-56
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+    def swap(self, other):
+        return self.total.__func__(other)
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.swap(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-57
+> rename --at 5:14 --new-name points
+--- main.py
+import sys
+import functools
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+    def swap(self, other):
+        return functools.partial(self.total)()
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(match.swap(game))
+except Exception as e:
+    print('exc', e)
+#### hand_rn-58
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game.total = match.total
+game = Game()
+match = Match()
+game.win()
+try:
+    print(game.total())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-59
+> rename --at 4:14 --new-name points
+--- main.py
+import sys
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+import types
+game = Game()
+match = Match()
+game.win()
+try:
+    print(types.MethodType(match.total.__func__, game)())
+except Exception as e:
+    print('exc', e)
+#### hand_rn-60
+> rename --at 5:14 --new-name points
+--- main.py
+import sys
+import inspect
+class Game:
+    def __init__(self):
+        self.p = 0
+
+    def win(self):
+        self.p += 1
+        return self.p
+
+
+class Match:
+    def __init__(self):
+        self.points = 3
+
+    def total(self):
+        return self.points
+
+
+game = Game()
+match = Match()
+game.win()
+try:
+    print(dict(inspect.getmembers(match))['total'].__func__(game))
+except Exception as e:
+    print('exc', e)

@@ -27,6 +27,21 @@ description = "Before every push: the types, and imports with the newest and the
 depends = ["install-dev-dependencies"]
 run = "python scripts/quick_check.py"
 
+[tasks.corpus]
+description = "Repeat the attacks of earlier adversarial passes; see docs/corpus.md"
+depends = ["install-dev-dependencies"]
+run = "python scripts/corpus.py"
+
+[tasks.random-attacks]
+description = "Attack new random programs; see docs/corpus.md"
+depends = ["install-dev-dependencies"]
+run = "python tests/corpus/run_random.py"
+
+[tasks.prepare-corpus]
+description = "Find out how new programs of the corpus must run, and leave out those that cannot be compared"
+depends = ["install-dev-dependencies"]
+run = "python tests/corpus/prepare_programs.py"
+
 [tasks.install-dev-dependencies]
 description = "Install the package and the dev dependencies"
 run = "python -m pip install --quiet --editable \".[dev]\""

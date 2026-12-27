@@ -1,0 +1,99 @@
+#### hand_re-1
+> extract-method --range 3:13-5:14 --new-name extracted
+> extract-variable --range 3:13-5:14 --new-name v
+> extract-iife --range 3:13-5:14
+--- main.py
+def f(y):
+    if y:
+        x = "abc\
+        def" + \
+            y
+        return x
+print(repr(f("z")))
+#### hand_re-2
+> extract-method --range 3:13-5:16 --new-name extracted
+> extract-variable --range 3:13-5:16 --new-name v
+> extract-iife --range 3:13-5:16
+--- main.py
+def f(y):
+    if y:
+        x = ("""a
+        b""" +
+             y)
+        return x
+print(repr(f("z")))
+#### hand_re-3
+: python 3.7
+> extract-method --range 3:13-6:17 --new-name extracted
+> extract-variable --range 3:13-6:17 --new-name v
+> extract-iife --range 3:13-6:17
+--- main.py
+def f(y):
+    if y:
+        x = f"""a{
+        y
+        }b
+        c""" + y
+        return x
+print(repr(f("z")))
+#### hand_re-4
+> extract-method --range 3:13-6:2 --new-name extracted
+> extract-variable --range 3:13-6:2 --new-name v
+> extract-iife --range 3:13-6:2
+--- main.py
+def f(y):
+    if y:
+        x = [
+  y,
+            y,
+]
+        return x
+print(repr(f("z")))
+#### hand_re-5
+> extract-method --range 3:7-4:7 --new-name extracted
+> extract-variable --range 3:7-4:7 --new-name v
+> extract-iife --range 3:7-4:7
+--- main.py
+def f(y):
+	if y:
+		x = (y +
+			 y)
+		return x
+print(repr(f("z")))
+#### hand_re-6
+> extract-method --range 3:14-5:14 --new-name extracted
+> extract-variable --range 3:14-5:14 --new-name v
+> extract-iife --range 3:14-5:14
+--- main.py
+def f(y):
+    if y:
+        x = (y +  # one
+             y  # two
+             )
+        return x
+print(repr(f("z")))
+#### hand_re-7
+> extract-method --range 3:14-4:15 --new-name extracted
+> extract-variable --range 3:14-4:15 --new-name v
+> extract-iife --range 3:14-4:15
+--- main.py
+def f(y):
+    if y:
+        x = (y +
+             y)
+        return x
+print(repr(f("z")))
+#### hand_re-8
+> extract-method --range 3:13-7:10 --new-name extracted
+> extract-variable --range 3:13-7:10 --new-name v
+> extract-iife --range 3:13-7:10
+--- main.py
+def f(y):
+    if y:
+        x = max(
+            y,
+            "a",
+            key=len,
+        )
+        return x
+print(repr(f("z")))

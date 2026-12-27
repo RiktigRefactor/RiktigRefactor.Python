@@ -1,0 +1,3873 @@
+#### s-1
+> extract-variable --range 2:9-2:14 --new-name s --all
+> extract-iife --range 2:9-2:14 --new-name s --all
+--- main.py
+def report(a, b, log):
+    log(a + b)
+    a = a * 2
+    log(a + b)
+    return a + b
+
+print(report(1, 2, print))
+#### s-2
+> extract-variable --range 2:9-2:10 --new-name s --all
+> extract-constant --range 6:14-6:15 --new-name ONE --all
+--- main.py
+def report(a, b, log):
+    log(a)
+    log(a + b)
+    return a + b
+X = 1
+print(report(1, 2, print), 1)
+#### K-1
+> extract-constant --range 1:5-1:10 --new-name K --all
+--- main.py
+a = "abc"
+b = u"abc"
+c = 'abc'
+d = "a" "bc"
+e = """abc"""
+f = r"abc"
+print(a, b, c, d, e, f)
+#### K-2
+> extract-constant --range 1:5-1:10 --new-name K --all
+--- main.py
+a = "abc"
+b = b"abc"
+print(a, b)
+#### K-3
+: python 3.7
+> extract-constant --range 1:5-1:7 --new-name K --all
+--- main.py
+a = 16
+b = 0x10
+c = 1_6
+d = 16.0
+e = 0o20
+f = 0b10000
+g = -16
+h = 16j
+print(a, b, c, d, e, f, g, h)
+#### K-4
+> extract-constant --range 1:5-1:8 --new-name K --all
+--- main.py
+a = 1.5
+b = 15e-1
+c = 1.50
+d = 0.15E1
+print(a, b, c, d)
+#### K-5
+> extract-constant --range 1:5-1:6 --new-name K --all
+--- main.py
+a = 1
+b = True
+c = 1.0
+d = "1"
+e = (1, 2)
+f = -1
+g = [1][0]
+print(a, b, c, d, e, f, g, 1 if a else 1)
+#### K-6
+> extract-constant --range 1:5-1:6 --new-name K --all
+--- main.py
+a = 1
+print(1 .real, 1..real, (1).bit_length(), 1.0.is_integer(), a)
+#### K-7
+> extract-constant --range 2:5-2:11 --new-name K --all
+--- main.py
+d = {(1, 2): "t"}
+a = (1, 2)
+b = 1, 2
+def f():
+    return 1, 2
+for i in 1, 2:
+    print(i)
+print(a, b, f(), d[1, 2], *(1, 2), (1, 2, 3), ((1, 2)), (1,
+ 2))
+#### K-8
+> extract-constant --range 3:5-3:9 --new-name K --all
+--- main.py
+d = {(1, 2): "t"}
+a = (1, 2)
+b = 1, 2
+print(a, b, d[1, 2])
+#### K-9
+> extract-constant --range 3:15-3:21 --new-name K --all
+--- main.py
+def g():
+    yield 1, 2
+    x = yield (1, 2)
+print(list(g()))
+#### K-10
+> extract-constant --range 1:8-1:14 --new-name K --all
+--- main.py
+a, b = (1, 2)
+(c, d) = 1, 2
+print(a, b, c, d)
+#### K-11
+: python 3.7
+> extract-constant --range 1:5-1:9 --new-name K --all
+--- main.py
+a = "ab"
+b = "a" "b"
+c = ("a"
+     "b")
+d = "a" \
+  "b"
+print(a, b, c, d, "ab" f"{a}", f"ab", "ab" "c")
+#### K-12
+: python 3.7
+> extract-constant --range 1:5-1:9 --new-name K --all
+--- main.py
+a = "ab"
+print(f"{a} {'ab'}")
+#### K-13
+: python 3.7
+> extract-constant --range 1:5-1:10 --new-name K --all
+--- main.py
+a = ">10"
+x = 5
+print(f"{x:>10}", a)
+#### K-14
+> extract-constant --range 3:12-3:17 --new-name K --all
+--- main.py
+def f():
+    "doc"
+    return "doc"
+print(f())
+#### K-15
+> extract-constant --range 4:12-4:17 --new-name K --all
+--- main.py
+def g():
+    "doc"
+def f():
+    return "doc"
+print(f(), g.__doc__)
+#### K-16
+> extract-constant --range 3:5-3:10 --new-name K --all
+--- main.py
+"""doc"""
+import os
+x = "doc"
+print(x, __doc__)
+#### K-17
+> extract-constant --range 1:5-1:6 --new-name K --all
+--- main.py
+x = 1
+1
+print(x)
+#### K-18
+> extract-constant --range 2:5-2:8 --new-name K --all
+--- main.py
+def f(): ...
+x = ...
+print(x)
+#### K-19
+> extract-constant --range 4:5-4:8 --new-name K --all
+--- main.py
+a = [1,2,3]
+class S:
+    def __getitem__(self, i): return i
+x = ...
+print(S()[...], S()[..., 1], x)
+#### K-20
+> extract-constant --range 2:12-2:16 --new-name K --all
+--- main.py
+def f() -> None:
+    return None
+print(f())
+#### K-21
+: python 3.10
+> extract-constant --range 5:12-5:16 --new-name K --all
+--- main.py
+def f(x):
+    match x:
+        case None:
+            return 1
+    return None
+print(f(None), f(1))
+#### K-22
+: python 3.10
+> extract-constant --range 5:12-5:16 --new-name K --all
+--- main.py
+def f(x):
+    match x:
+        case True:
+            return 1
+    return True
+print(f(True), f(1))
+#### K-23
+: python 3.10
+> extract-constant --range 5:12-5:13 --new-name K --all
+--- main.py
+def f(x):
+    match x:
+        case 1:
+            return 1
+    return 1
+print(f(2), f(1))
+#### K-24
+: python 3.10
+> extract-constant --range 7:12-7:13 --new-name K --all
+--- main.py
+def f(x):
+    match x:
+        case -1:
+            return 5
+        case 1+1j:
+            return 6
+    return 1
+print(f(2), f(-1))
+#### K-25
+: python 3.10
+> extract-constant --range 5:12-5:15 --new-name K --all
+--- main.py
+def f(x):
+    match x:
+        case {"k": v}:
+            return v
+    return "k"
+print(f(2), f({"k": 1}))
+#### K-26
+: python 3.10
+> extract-constant --range 5:12-5:15 --new-name K --all
+--- main.py
+def f(x):
+    match x:
+        case complex(real=1.5):
+            return 0
+    return 1.5
+print(f(2), f(1.5+0j))
+#### K-27
+: python 3.10
+> extract-constant --range 5:12-5:13 --new-name K --all
+--- main.py
+def f(x):
+    match x:
+        case v if v == 1:
+            return 0
+    return 1
+print(f(2), f(1))
+#### K-28
+: python 3.10
+> extract-constant --range 4:24-4:25 --new-name K --all
+--- main.py
+def f(x):
+    match 1:
+        case v:
+            return v + 1
+print(f(2))
+#### K-29
+> extract-constant --range 4:12-4:13 --new-name K --all
+--- main.py
+class A:
+    x = 1
+def f():
+    return 1
+print(f(), A.x)
+#### K-30
+> extract-constant --range 4:12-4:13 --new-name K --all
+--- main.py
+class A:
+    def m(self, x=1): return x
+def f():
+    return 1
+print(f(), A().m())
+#### K-31
+> extract-constant --range 5:12-5:13 --new-name K --all
+--- main.py
+class A:
+    K2 = 5
+    def m(self): return 1
+def f():
+    return 1
+print(f(), A().m())
+#### K-32
+> extract-constant --range 5:12-5:13 --new-name K --all
+--- main.py
+class A:
+    K = 5
+    def m(self): return 1 + self.K
+def f():
+    return 1
+print(f(), A().m())
+#### K-33
+> extract-constant --range 5:12-5:13 --new-name K --all
+--- main.py
+def g():
+    K = 7
+    return K + 1
+def f():
+    return 1
+print(f(), g())
+#### K-34
+> extract-constant --range 4:12-4:13 --new-name K --all
+--- main.py
+def g(K=3):
+    return K + 2
+def f():
+    return 1
+print(f(), g())
+#### K-35
+> extract-constant --range 4:12-4:13 --new-name K --all
+--- main.py
+def g(**kw):
+    return kw
+def f():
+    return 1
+print(f(), g(K=1))
+#### K-36
+> extract-constant --range 3:12-3:13 --new-name K --all
+--- main.py
+class O: K = 4
+def f():
+    return 1 + O.K
+print(f())
+#### K-37
+: python 3.8
+> extract-constant --range 4:12-4:13 --new-name K --all
+--- main.py
+from typing import Literal
+def g(x: Literal[1]): return x
+def f():
+    return 1
+print(f(), g.__annotations__)
+#### K-38
+: python 3.7
+> extract-constant --range 3:12-3:13 --new-name K --all
+--- main.py
+x: int = 1
+def f():
+    return 1
+print(f(), x)
+#### K-39
+: python 3.7
+> extract-constant --range 2:14-2:17 --new-name K --all
+--- main.py
+def f():
+    x: "1" = "1"
+    return x
+print(f())
+#### K-40
+: python 3.12
+> extract-constant --range 4:12-4:13 --new-name K --all
+--- main.py
+from typing import Literal
+type T = Literal[1]
+def f():
+    return 1
+print(f(), T.__value__)
+#### K-41
+: python 3.13
+> extract-constant --range 3:12-3:13 --new-name K --all
+--- main.py
+def g[T: (int, str) = 1](x: T): return x
+def f():
+    return 1
+print(f(), g(1))
+#### K-42
+> extract-constant --range 5:12-5:13 --new-name K --all
+--- main.py
+def deco(n):
+    return lambda f: (lambda: f() + n)
+@deco(1)
+def f():
+    return 1
+print(f())
+#### K-43
+> extract-constant --range 2:12-2:13 --new-name K --all
+--- main.py
+def f(x=1, *, y=1):
+    return 1 + x + y
+print(f())
+#### K-44
+> extract-constant --range 1:21-1:22 --new-name K --all
+--- main.py
+f = lambda x=1: x + 1
+print(f())
+#### K-45
+> extract-constant --range 4:10-4:11 --new-name K --all
+--- main.py
+import sys
+x = 1
+import os
+print(x, 1)
+#### K-46
+> extract-constant --range 2:10-2:11 --new-name K --all
+--- main.py
+import sys; x = 1
+print(x, 1)
+#### K-47
+> extract-constant --range 5:17-5:21 --new-name K --all
+--- main.py
+try:
+    import nonexist
+except ImportError:
+    nonexist = None
+print(nonexist, None)
+#### K-48
+> extract-constant --range 6:7-6:8 --new-name K --all
+--- main.py
+import sys
+if sys.version_info >= (3, 0):
+    import os
+else:
+    os = None
+print(3, 3)
+#### K-49
+: python 3.7
+> extract-constant --range 3:7-3:8 --new-name K --all
+--- main.py
+"""d"""
+from __future__ import annotations
+print(3, 3)
+#### K-50
+: python 3.7
+> extract-constant --range 4:7-4:8 --new-name K --all
+--- main.py
+from __future__ import annotations
+x = 3
+import os
+print(3, 3)
+#### K-51
+> extract-constant --range 3:7-3:8 --new-name K --all
+--- main.py
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+print(3, 3)
+#### K-52
+> extract-constant --range 3:7-3:8 --new-name K --all
+--- main.py
+@staticmethod
+def f(x=3): return x
+print(3)
+#### K-53
+> extract-constant --range 5:7-5:8 --new-name K --all
+--- main.py
+import os, \
+   sys
+from os import (path,
+    sep)
+print(3, 3)
+#### K-54
+> extract-constant --range 2:7-2:8 --new-name K --all
+--- main.py
+import os; import sys; print(3)
+print(3)
+#### K-55
+> extract-constant --range 3:12-3:15 --new-name K --all
+--- main.py
+__all__ = ["f"]
+def f():
+    return "f"
+print(f(), __all__)
+#### K-56
+> extract-constant --range 4:12-4:15 --new-name K --all
+--- main.py
+class A:
+    __slots__ = ("f",)
+def f():
+    return "f"
+print(f())
+#### K-57
+> extract-constant --range 3:12-3:13 --new-name K --all
+--- main.py
+def f():
+    global K
+    return 1
+print(f())
+#### K-58
+> extract-constant --range 3:10-3:11 --new-name K --all
+--- main.py
+x = [1, 2]
+del x[1]
+print(x, 1)
+#### K-59
+> extract-constant --range 1:39-1:40 --new-name K --all
+--- main.py
+print([1 for _ in "ab"], {1: 1}, {1}, 1, (lambda: 1)(), [i for i in range(3) if i == 1])
+#### K-60
+> extract-constant --range 4:16-4:17 --new-name K --all
+--- main.py
+class A:
+    def m(self):
+        return [1 for _ in "ab"]
+print(A().m(), 1)
+#### K-61
+> extract-constant --range 5:12-5:13 --new-name K --all
+--- main.py
+def f():
+    class A:
+        x = 1
+    return A.x
+print(f(), 1)
+#### K-62
+> extract-constant --range 3:16-3:17 --new-name K --all
+--- main.py
+class A:
+    m = lambda self: 1
+print(A().m(), 1)
+#### K-63
+: python 3.8
+> extract-constant --range 1:17-1:18 --new-name K --all
+--- main.py
+print((y := 1), 1, y)
+#### K-64
+> extract-constant --range 2:7-2:8 --new-name K --all
+--- main.py
+assert 1, "x"
+print(1)
+#### K-65
+> extract-constant --range 2:17-2:20 --new-name K --all
+  limitation: whether two equal constants are one object
+--- main.py
+def f(): return 1.5
+def g(): return 1.5
+print(f() is g())
+#### K-66
+> extract-constant --range 2:12-2:13 --new-name K --all
+--- main.py
+x = 5
+print(x is 5)
+#### K-67
+> extract-constant --range 1:5-1:10 --new-name K --all
+--- main.py
+x = "a b"
+d = {"a b": 1}
+print(d[x], d["a b"], "a b".split(), "a b"[0], "a b" "c")
+#### K-68
+> extract-constant --range 1:5-1:9 --new-name K --all
+--- main.py
+x = "é😀"
+y = "é😀"; z = "é😀"  # é😀
+print(x, y, z, "é\U0001F600")
+#### K-69
+> extract-constant --range 1:5-1:9 --new-name K --all
+--- main.py
+x = "\n"
+y = """
+"""
+z = "\x0a"
+print(repr(x), repr(y), repr(z))
+#### K-70
+> extract-constant --range 1:5-1:7 --new-name K --all
+--- main.py
+x = -1
+y = - 1
+z = -(1)
+w = 2-1
+v = -1 ** 2
+u = +1
+print(x, y, z, w, v, u)
+#### K-71
+> extract-constant --range 1:5-1:8 --new-name K --all
+--- main.py
+x = 0.0
+y = -0.0
+z = 0.
+print(x, y, z)
+#### K-72
+> extract-constant --range 1:5-1:7 --new-name K --all
+--- main.py
+x = 1j
+y = 1J
+z = 1+1j
+print(x, y, z)
+#### K-73
+> extract-constant --range 2:19-2:20 --new-name K --all
+--- main.py
+a = list(range(9))
+print(a[1:5:1], a[1], a[-1], a[1,] if 0 else 0)
+#### K-74
+> extract-constant --range 1:7-1:11 --new-name K --all
+--- main.py
+print("\n", end="\n", sep="\n")
+#### K-75
+> extract-constant --range 2:12-2:28 --new-name K --all
+--- main.py
+def f(p):
+    return {0: "a", 1: "b"}[p]
+def g(p):
+    return {0: "a", 1: "b"}[p]
+def h():
+    return {0: "a", 1: "b"}
+print(f(0), g(1), h())
+#### K-76
+> extract-constant --range 2:12-2:28 --new-name K --all
+--- main.py
+def f(p):
+    return {0: "a", 1: "b"}[p]
+def g(p):
+    return {0: "a", 1: "b"}.get(p)
+def h(p):
+    return {0:"a",1:"b",}[p], {1: "b", 0: "a"}[p]
+print(f(0), g(1), h(0))
+#### K-77
+> extract-constant --range 2:17-2:23 --new-name K --all
+--- main.py
+def f(p):
+    return p in [1, 2]
+def g(p):
+    for q in [1, 2]:
+        pass
+    return p not in [1, 2]
+print(f(0), g(1))
+#### K-78
+> extract-constant --range 2:17-2:23 --new-name K --all
+--- main.py
+def f(p):
+    return p in {1, 2}, p in {2, 1}, p in {1, 2, 1}
+print(f(1))
+#### K-79
+> extract-constant --range 2:17-2:23 --new-name K --all
+--- main.py
+def f(p):
+    return p in [1, 2]
+def g(p):
+    [1, 2][0] += 1
+    return [1, 2][0]
+print(f(0), g(1))
+#### K-80
+> extract-constant --range 2:12-2:18 --new-name K --all
+--- main.py
+def f(p):
+    return [1, 2][p]
+def g(p):
+    [1, 2][0] = 5
+    del [1, 2][0]
+    return [1, 2][0]
+print(f(0), g(1), f(0))
+#### K-81
+> extract-constant --range 2:12-2:18 --new-name K --all
+--- main.py
+def f(p):
+    return [1, 2][p]
+def g(p):
+    [1, 2][:] = [5]
+    return [1, 2][1:]
+print(f(0), g(1), f(0))
+#### K-82
+> extract-constant --range 2:12-2:20 --new-name K --all
+--- main.py
+def f(p):
+    return {0: "a"}.get(p, [])
+print(f(0), f(1))
+#### K-83
+> extract-constant --range 2:9-2:17 --new-name K --all
+--- main.py
+def f(p):
+    x = {0: [1]}[p]
+    x.append(2)
+    return x
+print(f(0), f(0))
+#### K-84
+> extract-constant --range 2:9-2:19 --new-name K --all
+--- main.py
+def f(p):
+    x = [[1], [2]][p]
+    x.append(2)
+    return x
+print(f(0), f(0))
+#### K-85
+> extract-constant --range 2:9-2:18 --new-name K --all
+--- main.py
+def f(p):
+    x = [1, 2, 3][p:]
+    x.append(2)
+    return x
+print(f(0), f(0))
+#### K-86
+> extract-constant --range 8:17-8:23 --new-name K --all
+--- main.py
+class I:
+    def __index__(self):
+        return 0
+    def __eq__(self, o):
+        print("eq"); return True
+    __hash__ = None
+def f(p):
+    return p in [1, 2]
+print(f(I()))
+#### K-87
+> extract-constant --range 6:12-6:20 --new-name K --all
+--- main.py
+class Kx:
+    def __hash__(self): return hash(0)
+    def __eq__(self, o):
+        global D; D = o; return True
+def f(p):
+    return {0: "a"}[p]
+print(f(Kx()), f(0))
+#### K-88
+> extract-constant --range 2:5-2:6 --new-name K --all
+--- main.py (escaped)
+import os\r\n
+x = 3\r\n
+def f():\r\n
+\treturn 3\r\n
+print(x, f())\r\n
+#### K-89
+> extract-constant --range 1:5-1:6 --new-name K --all
+--- main.py (escaped)
+x = 3\r\n
+print(x, 3)\r\n
+#### K-90
+> extract-constant --range 3:10-3:11 --new-name K --all
+--- main.py
+def f():
+	if 1:
+		return 3
+	return 3
+
+print(f())
+#### K-91
+> extract-constant --range 1:5-1:6 --new-name K --all
+--- main.py (escaped)
+x = 3\n
+print(x, 3)
+#### K-92
+> extract-constant --range 1:7-1:8 --new-name K --all
+--- main.py (escaped)
+print(3, 3)
+#### print
+> extract-constant --range 1:5-1:6 --new-name print --all
+--- main.py
+x = 3
+print(x, 3)
+#### K-93
+> extract-constant --range 3:5-3:6 --new-name K --all
+--- main.py
+import types
+m = types.SimpleNamespace(K=1)
+x = 3
+print(x, 3, m.K)
+#### K-94
+> extract-constant --range 1:5-1:6 --new-name K --all
+--- main.py
+x = 3
+print(x, 3, "K" in globals())
+#### K-95
+> extract-constant --range 1:5-1:6 --new-name K --all
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+x = 3
+print(x, 3, len(dir()))
+#### K-96
+> extract-constant --range 1:5-1:6 --new-name K --all
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+x = 3
+print(x, 3, sorted(vars()))
+#### K-97
+> extract-constant --range 1:5-1:6 --new-name K --all
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+x = 3
+print(x, 3, len(locals()))
+#### K-98
+> extract-constant --range 2:5-2:6 --new-name K --all
+--- main.py
+import sys
+x = 3
+print(x, 3, getattr(sys.modules[__name__], "K", None))
+#### K-99
+: python 3.7
+> extract-constant --range 2:5-2:6 --new-name K --all
+--- main.py
+import sys
+x = 3
+def __getattr__(n): return 42
+print(x, 3, getattr(sys.modules[__name__], "K"))
+#### t3-1
+> extract-variable --range 3:9-3:13 --new-name v --all
+> extract-iife --range 3:9-3:13 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(rate, rates):
+    log(rate)
+    log([rate for rate in rates])
+    log("rate", rate)
+f(1, [2, 3])
+#### t3-2
+> extract-variable --range 3:9-3:13 --new-name v --all
+> extract-iife --range 3:9-3:13 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(rate, rates):
+    log(rate)
+    log([rate for r in rates])
+f(1, [2, 3])
+#### t3-3
+> extract-variable --range 3:9-3:14 --new-name v --all
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(rate, rates):
+    log(rates)
+    log([r for r in rates])
+f(1, [2, 3])
+#### t3-4
+> extract-variable --range 3:9-3:14 --new-name v --all
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(rate, rates):
+    log(rates)
+    log([r for q in [1] for r in rates])
+f(1, [2, 3])
+#### t3-5
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    g = lambda a: a + b
+    log(g(5), a + b)
+f(1, 2)
+#### t3-6
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    g = lambda: a + b
+    log(g())
+f(1, 2)
+#### t3-7
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    g = lambda q=a + b: q
+    log(g())
+f(1, 2)
+#### t3-8
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    def g(a):
+        return a + b
+    log(g(5), a + b)
+f(1, 2)
+#### t3-9
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    def g():
+        a = 9
+        return a + b
+    log(g(), a + b)
+f(1, 2)
+#### t3-10
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    def g(q=a + b):
+        return q
+    log(g())
+f(1, 2)
+#### t3-11
+: python 3.9
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    @(lambda fn, q=0: fn) if a + b else None
+    def g():
+        return 1
+    log(g())
+f(1, 2)
+#### t3-12
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    def g(q: a + b = 1) -> a + b:
+        return q
+    log(g(), g.__annotations__)
+f(1, 2)
+#### t3-13
+> extract-variable --range 4:9-4:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 4:9-4:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+a = 100
+def f(a, b):
+    log(a + b)
+    def g():
+        global a
+        return a + b
+    log(g(), a + b)
+f(1, 2)
+#### t3-14
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    class K:
+        y = a + b
+    log(K.y)
+f(1, 2)
+#### t3-15
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    class K:
+        a = 50
+        y = a + b
+    log(K.y)
+f(1, 2)
+#### t3-16
+> extract-variable --range 3:9-3:10 --new-name v --all
+> extract-iife --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a)
+    class K(a):
+        pass
+    log(K.__mro__[1].__name__)
+f(int, 2)
+#### t3-17
+: python 3.8
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    log(f"{a + b}", f"{a + b=}", f"{1:{a + b}}")
+f(1, 2)
+#### t3-18
+: python 3.7
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    log(f"a + b {a}", "a + b")  # a + b
+    log(a + b)
+f(1, 2)
+#### t3-19
+: python 3.12
+> extract-variable --range 3:9-3:10 --new-name v --all
+> extract-iife --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a)
+    type T = a
+    log(T.__value__, a)
+f(int, 2)
+#### t3-20
+: python 3.7
+> extract-variable --range 3:9-3:10 --new-name v --all
+> extract-iife --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a)
+    x: a = 5
+    y: a
+    log(x, a)
+f(int, 2)
+#### t3-21
+: python 3.7
+> extract-variable --range 3:9-3:10 --new-name v --all
+> extract-iife --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a)
+    x: "a" = 5
+    log(x, a)
+f(int, 2)
+#### t3-22
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    log((a) + (b), (a+b), a  +  b, (a
+   + b), a + \
+  b, (a  # c
+ + b))
+    log(a + b + 1, 1 + a + b, a + b * 2, (a + b) * 2, b + a, a - b, -a + b)
+f(1, 2)
+#### t3-23
+: python 3.8
+> extract-variable --range 3:9-3:18 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:18 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(max(a, b))
+    log(max(a, b,), max(a,b), max((a), b), max(a, b, key=None), max(*[a, b]))
+f(1, 2)
+#### t3-24
+> extract-variable --range 3:9-3:16 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:16 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(d, a, b):
+    log(d[a, b])
+    log(d[(a, b)], d[a,b], d[(a), (b)], d[a, b,])
+f({(1, 2): 3}, 1, 2)
+#### t3-25
+> extract-variable --range 7:9-7:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 7:9-7:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+class O:
+    x = 1
+    y = None
+O.y = O
+def f(o):
+    log(o.y.x)
+    log(o . y . x, (o.y).x, o.y\
+.x, o.y.x.real, o.y.y.x)
+f(O)
+#### t3-26
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b, c):
+    log(a < b)
+    log(a < b < c, (a < b) < c, a < b, c > a < b)
+f(1, 2, 3)
+#### t3-27
+> extract-variable --range 3:9-3:16 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:16 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b, c):
+    x = a and b
+    y = a and b and c
+    z = (a and b) and c
+    log(x, y, z)
+f(1, 2, 3)
+#### t3-28
+> extract-variable --range 3:9-3:11 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:11 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b, c):
+    x = -a
+    y = - a
+    z = -(a)
+    w = --a
+    u = b -a
+    log(x, y, z, w, u)
+f(1, 2, 3)
+#### t3-29
+> extract-variable --range 3:9-3:15 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:15 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    x = a["k"]
+    y = a['k']
+    z = a["""k"""]
+    w = a[u"k"]
+    u = a["\x6b"]
+    log(x, y, z, w, u)
+f({"k": 1})
+#### t3-30
+: python 3.7
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    x = a[16]
+    y = a[0x10]
+    z = a[1_6]
+    w = a[16.0]
+    log(x, y, z, w)
+f({16: 1})
+#### t3-31
+> extract-variable --range 3:9-3:10 --new-name v --all
+> extract-iife --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a)
+    log(*a, **b)
+    log(a=1) if 0 else None
+    log(x=a) if 0 else None
+    print(*a, sep=a[0])
+f("xy", {})
+#### t3-32
+> extract-variable --range 3:9-3:13 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:13 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(d, k):
+    log(d[k])
+    log(d[k])
+    d[k] = 5
+    del d[k]
+f({1: 2}, 1)
+#### t3-33
+> extract-variable --range 3:9-3:13 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:13 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(d, k):
+    log(d[k])
+    d[k] += 5
+f({1: 2}, 1)
+#### t3-34
+> extract-variable --range 3:9-3:10 --new-name v --all
+> extract-iife --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(d, k):
+    log(k)
+    k += 5
+    return k
+f({1: 2}, 1)
+#### t3-35
+> extract-variable --range 4:9-4:10 --new-name v --all
+> extract-iife --range 4:9-4:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(d, k):
+    k += 5
+    log(k)
+    log(k)
+f({1: 2}, 1)
+#### t3-36
+> extract-variable --range 3:9-3:10 --new-name v --all
+> extract-iife --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(E):
+    log(E)
+    try:
+        raise E("x")
+    except E as e:
+        log(type(e) is E)
+f(ValueError)
+#### t3-37
+: python 3.10
+> extract-variable --range 6:9-6:12 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 6:9-6:12 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+import enum
+class C(enum.Enum):
+    R = 1
+def f(c, x):
+    log(c.R)
+    match x:
+        case c.R:
+            log("r")
+f(C, C.R)
+#### t3-38
+: python 3.10
+> extract-variable --range 3:9-3:10 --new-name v --all
+> extract-iife --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(c, x):
+    log(c)
+    match x:
+        case c():
+            log("is c")
+f(int, 3)
+#### t3-39
+: python 3.10
+> extract-variable --range 3:9-3:10 --new-name v --all
+> extract-iife --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(c, x):
+    log(c)
+    match x:
+        case [c]:
+            log("cap", c)
+    log(c)
+f(int, [3])
+#### t3-40
+> extract-variable --range 4:9-4:10 --new-name v --all
+> extract-iife --range 4:9-4:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+G = 5
+def f():
+    log(G)
+    log(G + 1)
+f()
+#### t3-41
+> extract-variable --range 7:9-7:10 --new-name v --all
+> extract-iife --range 7:9-7:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+G = 5
+def bump():
+    global G
+    G += 1
+def f():
+    log(G)
+    bump()
+    log(G + 1)
+f()
+#### t3-42
+> extract-variable --range 7:9-7:10 --new-name v --all
+> extract-iife --range 7:9-7:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+import sys
+G = 5
+def bump():
+    sys.modules[__name__].G = 9
+def f():
+    log(G)
+    bump()
+    log(G + 1)
+f()
+#### t3-43
+> extract-variable --range 6:9-6:10 --new-name v --all
+> extract-iife --range 6:9-6:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+G = 5
+def bump():
+    globals()["G"] = 9
+def f():
+    log(G)
+    bump()
+    log(G + 1)
+f()
+#### t3-44
+> extract-variable --range 7:9-7:10 --new-name v --all
+> extract-iife --range 7:9-7:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+import sys
+G = 5
+def bump():
+    setattr(sys.modules["__main__"], "G", 9)
+def f():
+    log(G)
+    bump()
+    log(G + 1)
+f()
+#### t3-45
+> extract-variable --range 5:9-5:10 --new-name v --all
+> extract-iife --range 5:9-5:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+G = 5
+G = 6
+def f():
+    log(G)
+    log(G + 1)
+f()
+#### t3-46
+> extract-variable --range 3:9-3:10 --new-name v --all
+> extract-iife --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f():
+    log(G)
+    log(G + 1)
+G = 5
+f()
+#### t3-47
+> extract-variable --range 4:9-4:15 --new-name v --all
+> extract-iife --range 4:9-4:15 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def helper(): return 1
+def f():
+    log(helper())
+    log(helper())
+f()
+#### t3-48
+> extract-variable --range 7:9-7:15 --new-name v --all
+> extract-iife --range 7:9-7:15 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def helper(): return 1
+def patch():
+    global helper
+    helper = lambda: 2
+def f():
+    log(helper())
+    patch()
+    log(helper())
+f()
+#### t3-49
+> extract-variable --range 3:9-3:12 --new-name v --all
+> extract-iife --range 3:9-3:12 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(xs):
+    log(len(xs))
+    log(len(xs) + 1)
+f([1])
+#### t3-50
+> extract-variable --range 4:9-4:12 --new-name v --all
+> extract-iife --range 4:9-4:12 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+import builtins
+def f(xs):
+    log(len(xs))
+    builtins.len = lambda q: 99
+    log(len(xs) + 1)
+f([1])
+#### t3-51
+> extract-variable --range 5:13-5:19 --new-name v --all
+> extract-iife --range 5:13-5:19 --new-name v --all
+> extract-variable --range 5:13-5:17 --new-name v --all
+> extract-iife --range 5:13-5:17 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+class K:
+    def __init__(self): self.t = 1
+    def m(self):
+        log(self.t)
+        self.bump()
+        log(self.t)
+    def bump(self): self.t += 1
+K().m()
+#### t3-52
+> extract-variable --range 5:13-5:21 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 5:13-5:21 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+class K:
+    def __init__(self): self.__t = 1
+    def m(self):
+        log(self.__t)
+        log(self.__t + 1)
+K().m()
+#### t3-53
+> extract-variable --range 6:13-6:24 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 6:13-6:24 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+class B:
+    def m(self): return 1
+class K(B):
+    def m(self):
+        log(super().m())
+        log(super().m() + 1)
+K().m()
+#### t3-54
+> extract-variable --range 4:13-4:22 --new-name v --all
+> extract-iife --range 4:13-4:22 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+class K:
+    def m(self):
+        log(__class__)
+        log(__class__.__name__)
+K().m()
+#### t3-55
+> extract-variable --range 3:9-3:10 --new-name v --all
+> extract-iife --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log(a)
+    log(a, sorted(locals()))
+f(1)
+#### t3-56
+: python 3.7
+> extract-variable --range 5:9-5:19 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 5:9-5:19 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+import asyncio
+async def g(x): return x
+async def f(a):
+    log(await g(a))
+    log(await g(a))
+asyncio.run(f(1))
+#### t3-57
+: python 3.7
+> extract-variable --range 5:17-5:22 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 5:17-5:22 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+import asyncio
+async def g(x): return x
+async def f(a):
+    log(await g(a + 1))
+    a = 5
+    log(await g(a + 1))
+asyncio.run(f(1))
+#### t3-58
+> extract-variable --range 3:9-3:18 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:18 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    x = (yield a)
+    y = (yield a)
+    log(x, y)
+list(f(1))
+#### t3-59
+> extract-variable --range 3:11-3:12 --new-name v --all
+> extract-iife --range 3:11-3:12 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    yield a
+    a2 = yield a
+    yield a
+log(list(f(1)))
+#### t3-60
+: python 3.8
+> extract-variable --range 3:9-3:17 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:9-3:17 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log((q := a))
+    log((q := a))
+f(1)
+#### t3-61
+: python 3.8
+> extract-variable --range 3:15-3:20 --new-name v --all --allow-fewer-evaluations
+> extract-iife --range 3:15-3:20 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log((q := a + 1))
+    log((q := a + 1), q)
+f(1)
+#### t4-1
+> extract-iife --range 8:13-8:18 --new-name v --all
+> extract-variable --range 8:13-8:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    if a:
+        log(a + b)
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-2
+> extract-iife --range 10:13-10:18 --new-name v --all
+> extract-variable --range 10:13-10:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    if a > 5:
+        log(a + b)
+    else:
+        log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-3
+> extract-iife --range 9:10-9:15 --new-name v --all
+> extract-variable --range 9:10-9:15 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    if a > 5:
+        pass
+    elif a + b > 1:
+        log(a + b)
+    else:
+        log(a + b, 'e')
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-4
+> extract-iife --range 9:10-9:15 --new-name v --all
+> extract-variable --range 9:10-9:15 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    if a + b > 5:
+        pass
+    elif a + b > 1:
+        log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-5
+> extract-iife --range 7:11-7:16 --new-name v --all
+> extract-variable --range 7:11-7:16 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    while a + b < 6:
+        a += 1
+        log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-6
+> extract-iife --range 7:20-7:25 --new-name v --all
+> extract-variable --range 7:20-7:25 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    for i in range(a + b):
+        a = a + 1
+        log(a + b)
+    else:
+        log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-7
+> extract-iife --range 8:13-8:18 --new-name v --all
+> extract-variable --range 8:13-8:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    try:
+        log(a + b)
+        1/0
+    except ZeroDivisionError:
+        log(a + b)
+    finally:
+        log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-8
+> extract-iife --range 7:13-7:18 --new-name v --all
+> extract-variable --range 7:13-7:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    with cm(a + b) as q:
+        log(q, a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-9
+> extract-iife --range 7:26-7:31 --new-name v --all
+> extract-variable --range 7:26-7:31 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    with cm(1) as q: log(a + b)
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-10
+> extract-iife --range 7:15-7:20 --new-name v --all
+> extract-variable --range 7:15-7:20 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    if a: log(a + b)
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-11
+> extract-iife --range 7:15-7:20 --new-name v --all
+> extract-variable --range 7:15-7:20 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    if a: log(a + b); log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-12
+> extract-iife --range 7:16-7:21 --new-name v --all
+> extract-variable --range 7:16-7:21 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    a = a; log(a + b); log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-13
+> extract-iife --range 7:9-7:14 --new-name v --all
+> extract-variable --range 7:9-7:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(a + b); log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-14
+> extract-iife --range 8:9-8:14 --new-name v --all
+> extract-variable --range 8:9-8:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    x = 1; \
+    log(a + b)
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-15
+: python 3.10
+> extract-iife --range 8:19-8:24 --new-name v --all
+> extract-variable --range 8:19-8:24 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    match a:
+        case 1 if a + b > 100:
+            log('g')
+        case _:
+            log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-16
+: python 3.10
+> extract-iife --range 7:11-7:16 --new-name v --all
+> extract-variable --range 7:11-7:16 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    match a + b:
+        case 3:
+            log(a + b)
+        case _:
+            pass
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-17
+: python 3.10
+> extract-iife --range 9:17-9:22 --new-name v --all
+> extract-variable --range 9:17-9:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    match a:
+        case 5:
+            log(a + b)
+        case _:
+            log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-18
+: python 3.9
+> extract-iife --range 7:10-7:15 --new-name v --all
+> extract-variable --range 7:10-7:15 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    @log(a + b) or (lambda f: f)
+    def g(): pass
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-19
+> extract-iife --range 7:13-7:18 --new-name v --all
+> extract-variable --range 7:13-7:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    def g(q=a + b): return q
+    log(g(), a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-20
+> extract-iife --range 7:36-7:41 --new-name v --all
+> extract-variable --range 7:36-7:41 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    class K(object, metaclass=type(a + b) and type): pass
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-21
+> extract-iife --range 7:18-7:23 --new-name v --all
+> extract-variable --range 7:18-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    g = lambda q=a + b: q
+    log(g(), a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-22
+> extract-iife --range 7:27-7:32 --new-name v --all
+> extract-variable --range 7:27-7:32 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log([i for i in range(a + b)])
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-23
+> extract-iife --range 7:12-7:17 --new-name v --all
+> extract-variable --range 7:12-7:17 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    assert a + b, a + b
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-24
+> extract-iife --range 8:26-8:31 --new-name v --all
+> extract-variable --range 8:26-8:31 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    try:
+        raise ValueError(a + b) from KeyError(a + b)
+    except ValueError as e:
+        log(e, a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-25
+> extract-iife --range 8:16-8:21 --new-name v --all
+> extract-variable --range 8:16-8:21 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    if b:
+        return a + b
+    return a + b
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-26
+> extract-iife --range 8:11-8:16 --new-name v --all
+> extract-variable --range 8:11-8:16 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    d = {3: 1, 4: 2}
+    del d[a + b]
+    log(d, a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-27
+> extract-iife --range 8:7-8:12 --new-name v --all
+> extract-variable --range 8:7-8:12 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    d = {}
+    d[a + b] = a + b
+    d[a + b] += 1
+    log(d)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-28
+: python 3.8
+> extract-iife --range 7:15-7:20 --new-name v --all
+> extract-variable --range 7:15-7:20 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log((q := a + b))
+    log(q, a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-29
+> extract-iife --range 8:12-8:17 --new-name v --all
+> extract-variable --range 8:12-8:17 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    xs = list(range(9))
+    log(xs[a + b:], xs[:a + b], xs[a + b])
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-30
+> extract-iife --range 7:13-7:18 --new-name v --all
+> extract-variable --range 7:13-7:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(0 < a + b < 5, 0 < a + b, a + b < 5 < a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-31
+> extract-iife --range 7:9-7:14 --new-name v --all
+> extract-variable --range 7:9-7:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(a + b if a + b else a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-32
+> extract-iife --range 7:15-7:20 --new-name v --all
+> extract-variable --range 7:15-7:20 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(a and a + b, a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-33
+> extract-iife --range 7:14-7:19 --new-name v --all
+> extract-variable --range 7:14-7:19 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(b or a + b)
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-34
+> extract-iife --range 7:13-7:18 --new-name v --all
+> extract-variable --range 7:13-7:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(not a + b, not (a + b))
+    if not a + b:
+        log(1)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-35
+> extract-iife --range 7:8-7:13 --new-name v --all
+> extract-variable --range 7:8-7:13 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    if a + b:
+        log(a + b)
+    while a + b:
+        a = -b
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-36
+> extract-iife --range 7:5-7:10 --new-name v --all
+> extract-variable --range 7:5-7:10 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    a + b
+    log(a + b)
+    a + b
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-37
+> extract-iife --range 8:9-8:14 --new-name v --all
+> extract-variable --range 8:9-8:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    a + b
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-38
+> extract-iife --range 7:11-7:16 --new-name v --all
+> extract-variable --range 7:11-7:16 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(*[a + b], sep=str(a + b))
+    log(**{'sep': str(a + b)})
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-39
+> extract-iife --range 7:17-7:22 --new-name v --all
+> extract-variable --range 7:17-7:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log({a + b: a + b}, {a + b}, [a + b], (a + b,))
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-40
+> extract-iife --range 7:13-7:18 --new-name v --all
+> extract-variable --range 7:13-7:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    x, *y = a + b, a + b
+    log(x, y)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-41
+> extract-iife --range 8:10-8:15 --new-name v --all
+> extract-variable --range 8:10-8:15 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    x = 0
+    x += a + b
+    x -= a + b
+    log(x)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-42
+: python 3.7
+> extract-iife --range 7:14-7:19 --new-name v --all
+> extract-variable --range 7:14-7:19 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    x: int = a + b
+    log(x, a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-43
+> extract-iife --range 8:10-8:15 --new-name v --all
+> extract-variable --range 8:10-8:15 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    global GG
+    GG = a + b
+    log(GG, a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-44
+: python 3.7
+> extract-iife --range 8:9-8:14 --new-name v --all
+> extract-variable --range 8:9-8:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(f'{a + b}')
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-45
+> extract-iife --range 8:13-8:18 --new-name v --all
+> extract-variable --range 8:13-8:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    for i in range(2):
+        log(a + b)
+        a = a + b
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-46
+> extract-iife --range 9:9-9:14 --new-name v --all
+> extract-variable --range 9:9-9:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    if a > 5:
+        c = 1
+    log(a + b)
+    c = 2
+    log(a + b + c)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-47
+> extract-iife --range 7:9-7:14 --new-name v --all
+> extract-variable --range 7:9-7:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(a + b)
+    del b
+    try:
+        log(a + b)
+    except NameError:
+        log('ne')
+    b = 5
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-48
+> extract-iife --range 9:15-9:20 --new-name v --all
+> extract-variable --range 9:15-9:20 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    if a > 5:
+        c = 1
+    log(a and a + c) if a > 5 else None
+    c = 2
+    log(a + c)
+try:
+    log(f(1, 2), f(9, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-49
+> extract-iife --range 8:13-8:18 --new-name v --all
+> extract-variable --range 8:13-8:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    for c in range(a):
+        log(a + c)
+    log(a + c)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-50
+> extract-iife --range 8:13-8:18 --new-name v --all
+> extract-variable --range 8:13-8:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    with cm(5) as c:
+        log(a + c)
+    log(a + c)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-51
+> extract-iife --range 10:13-10:28 --new-name v --all
+> extract-variable --range 10:13-10:28 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    try:
+        1/0
+    except ZeroDivisionError as c:
+        log(str(c) + str(a))
+        log(str(c) + str(a))
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-52
+> extract-iife --range 7:13-7:42 --new-name v --all
+> extract-variable --range 7:13-7:42 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(sum((i * b for i in range(a + 3))))
+    log(sum(i * b for i in range(a + 3)))
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-53
+> extract-iife --range 8:13-8:42 --new-name v --all
+> extract-variable --range 8:13-8:42 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(sum(i * b for i in range(a + 3)))
+    log(sum((i * b for i in range(a + 3))))
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-54
+> extract-iife --range 7:9-7:38 --new-name v --all
+> extract-variable --range 7:9-7:38 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log([i * b for i in range(a + 3)])
+    b = 5
+    log([i * b for i in range(a + 3)], [i * b for i  in range(a + 3)], [j * b for j in range(a + 3)])
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-55
+> extract-iife --range 7:10-7:25 --new-name v --all
+> extract-variable --range 7:10-7:25 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log((lambda q: q + b)(1))
+    b = 7
+    log((lambda q: q + b)(2))
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-56
+> extract-iife --range 7:9-7:24 --new-name v --all
+> extract-variable --range 7:9-7:24 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    g = lambda q: q + b
+    b = 7
+    log(g(1), (lambda q: q + b)(2))
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-57
+> extract-iife --range 7:9-7:22 --new-name v --all
+> extract-variable --range 7:9-7:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(a if b else 0)
+    b = 0
+    log(a if b else 0)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-58
+> extract-iife --range 7:9-7:20 --new-name v --all
+> extract-variable --range 7:9-7:20 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(log(a) or b)
+    log(log(a) or b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-59
+> extract-iife --range 7:9-7:25 --new-name v --all
+> extract-variable --range 7:9-7:25 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log('%s-%s' % (a, b))
+    a = 9
+    log('%s-%s' % (a, b), "%s-%s" % (a, b))
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-60
+> extract-iife --range 7:20-7:22 --new-name v --all
+> extract-variable --range 7:20-7:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(1 if b else-a)
+    log(-a if b else-a, [-a for _ in 'x'], b if-a else 0)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-61
+> extract-iife --range 8:15-8:17 --new-name v --all
+> extract-variable --range 8:15-8:17 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    if a > 5:
+        return-a
+    return-a
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### ñ
+> extract-iife --range 8:9-8:19 --new-name 'ñ' --all
+> extract-variable --range 8:9-8:19 --new-name 'ñ' --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    é = 'ü'
+    log(é + str(b), 'é + str(b)')  # é + str(b) 😀
+    log('😀', é + str(b))
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-62
+> extract-iife --range 8:10-8:15 --new-name v --all
+> extract-variable --range 8:10-8:15 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    if a:
+    	log(a + b)
+    	log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-63
+> extract-iife --range 7:9-8:12 --new-name v --all
+> extract-variable --range 7:9-8:12 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log((a +
+         b))
+    log(a  # c
+        + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-64
+> extract-iife --range 7:9-10:6 --new-name v --all
+> extract-variable --range 7:9-10:6 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log({
+        'a': a,  # the a
+        'b': b,
+    })
+    a = 5
+    log({'a': a, 'b': b})
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### a
+> extract-iife --range 7:9-7:14 --new-name a --all
+> extract-variable --range 7:9-7:14 --new-name a --all --allow-fewer-evaluations
+> extract-iife --range 7:9-7:14 --new-name log --all
+> extract-variable --range 7:9-7:14 --new-name log --all --allow-fewer-evaluations
+> extract-iife --range 7:9-7:14 --new-name len --all
+> extract-variable --range 7:9-7:14 --new-name len --all --allow-fewer-evaluations
+> extract-iife --range 7:9-7:14 --new-name type --all
+> extract-variable --range 7:9-7:14 --new-name type --all --allow-fewer-evaluations
+> extract-iife --range 7:9-7:14 --new-name _ --all
+> extract-variable --range 7:9-7:14 --new-name _ --all --allow-fewer-evaluations
+> extract-iife --range 7:9-7:14 --new-name __v --all
+> extract-variable --range 7:9-7:14 --new-name __v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(a + b)
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### len
+> extract-iife --range 7:9-7:24 --new-name len --all
+> extract-variable --range 7:9-7:24 --new-name len --all --allow-fewer-evaluations
+> extract-iife --range 7:9-7:24 --new-name str --all
+> extract-variable --range 7:9-7:24 --new-name str --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(len(str(a)) + b)
+    log(len(str(a)) + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### GG-1
+> extract-iife --range 9:9-9:14 --new-name GG --all
+> extract-variable --range 9:9-9:14 --new-name GG --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+GG = 5
+def helper(): return GG
+def f(a, b):
+    log(a + b)
+    log(helper(), a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### GG-2
+> extract-iife --range 9:9-9:14 --new-name GG --all
+> extract-variable --range 9:9-9:14 --new-name GG --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+GG = 5
+def f(a, b):
+    global GG
+    log(a + b)
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### vv-1
+> extract-iife --range 8:9-8:14 --new-name vv --all
+> extract-variable --range 8:9-8:14 --new-name vv --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+vv = 3
+def f(a, b):
+    log(a + b)
+    def g():
+        return vv
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### vv-2
+> extract-iife --range 7:9-7:14 --new-name vv --all
+> extract-variable --range 7:9-7:14 --new-name vv --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(a + b)
+    def g():
+        vv = 1
+        return vv
+    log(a + b, g())
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### vv-3
+> extract-iife --range 7:9-7:14 --new-name vv --all
+> extract-variable --range 7:9-7:14 --new-name vv --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(a + b)
+    class K:
+        vv = 1
+    log(a + b, K.vv)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### __name__
+> extract-iife --range 7:9-7:14 --new-name __name__ --all
+> extract-variable --range 7:9-7:14 --new-name __name__ --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(a + b)
+    log(a + b, log.__name__)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### sep
+> extract-iife --range 7:9-7:14 --new-name sep --all
+> extract-variable --range 7:9-7:14 --new-name sep --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(a + b)
+    log(a + b, sep='-')
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### match
+> extract-iife --range 7:9-7:14 --new-name match --all
+> extract-variable --range 7:9-7:14 --new-name match --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(a + b)
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### vv-4
+> extract-iife --range 7:9-7:14 --new-name vv --all
+> extract-variable --range 7:9-7:14 --new-name vv --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(a + b)
+    log(a + b, eval('1'))
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### vv-5
+> extract-iife --range 8:9-8:14 --new-name vv --all
+> extract-variable --range 8:9-8:14 --new-name vv --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    import sys
+    log(a + b)
+    log(a + b, sorted(sys._getframe().f_locals))
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-65
+> extract-iife --range 9:9-9:14 --new-name v --all
+> extract-variable --range 9:9-9:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    if a > 3:
+        return 0
+    log(a + b)
+    return f(a + b, b) + a + b
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### t4-66
+> extract-iife --range 7:9-7:10 --new-name v --all
+> extract-variable --range 7:9-7:10 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+def log(*a): print(*a)
+@contextlib.contextmanager
+def cm(v=0):
+    yield v
+def f(a, b):
+    log(g(a)) if a > 5 else None
+    g = lambda q: q
+    log(g(a))
+try:
+    log(f(1, 2))
+except Exception as e_:
+    log('EXC', type(e_).__name__)
+#### vv-6
+> extract-variable --range 3:9-3:10 --new-name vv --all
+> extract-iife --range 3:9-3:10 --new-name vv --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log(a)
+    log(a, eval("sorted(locals())"))
+f(1)
+#### vv-7
+> extract-variable --range 3:9-3:10 --new-name vv --all
+> extract-iife --range 3:9-3:10 --new-name vv --all
+--- main.py
+def log(*a): print(*a)
+def f(a, code):
+    log(a)
+    log(a, eval(code))
+f(1, "len(dir())")
+#### vv-8
+> extract-variable --range 3:9-3:10 --new-name vv --all
+> extract-iife --range 3:9-3:10 --new-name vv --all
+--- main.py
+def log(*a): print(*a)
+def f(a, code):
+    log(a)
+    exec(code)
+    log(a)
+f(1, "print(sorted(locals()))")
+#### vv-9
+> extract-variable --range 4:9-4:10 --new-name vv --all
+> extract-iife --range 4:9-4:10 --new-name vv --all
+--- main.py
+def log(*a): print(*a)
+ev = eval
+def f(a, code):
+    log(a)
+    log(a, ev(code))
+f(1, "len(dir())")
+#### vv-10
+> extract-variable --range 5:9-5:10 --new-name vv --all
+> extract-iife --range 5:9-5:10 --new-name vv --all
+--- main.py
+def log(*a): print(*a)
+import sys
+def peek(): return sorted(sys._getframe(1).f_locals)
+def f(a):
+    log(a)
+    log(a, peek())
+f(1)
+#### vv-11
+> extract-variable --range 5:9-5:10 --new-name vv --all
+> extract-iife --range 5:9-5:10 --new-name vv --all
+--- main.py
+def log(*a): print(*a)
+import inspect
+def peek(): return sorted(inspect.currentframe().f_back.f_locals)
+def f(a):
+    log(a)
+    log(a, peek())
+f(1)
+#### vv-12
+> extract-variable --range 3:9-3:10 --new-name vv --all
+> extract-iife --range 3:9-3:10 --new-name vv --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log(a)
+    log(a, sorted(vars()))
+f(1)
+#### vv-13
+> extract-variable --range 3:9-3:10 --new-name vv --all
+> extract-iife --range 3:9-3:10 --new-name vv --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log(a)
+    log(a, dir())
+f(1)
+#### vv-14
+> extract-variable --range 3:9-3:10 --new-name vv --all
+> extract-iife --range 3:9-3:10 --new-name vv --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log(a)
+    log(a, "{a}".format(**locals()))
+f(1)
+#### vv-15
+> extract-variable --range 3:9-3:10 --new-name vv --all
+> extract-iife --range 3:9-3:10 --new-name vv --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log(a)
+    def g(): return sorted(locals())
+    log(a, g())
+f(1)
+#### vv-16
+> extract-variable --range 3:9-3:10 --new-name vv --all
+> extract-iife --range 3:9-3:10 --new-name vv --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log(a)
+    log(a, [sorted(locals()) for _ in "x"])
+f(1)
+#### vv-17
+> extract-variable --range 4:9-4:10 --new-name vv --all
+> extract-iife --range 4:9-4:10 --new-name vv --all
+--- main.py
+def log(*a): print(*a)
+import builtins
+def f(a):
+    log(a)
+    log(a, sorted(builtins.locals()))
+f(1)
+#### vv-18
+> extract-variable --range 4:9-4:10 --new-name vv --all
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+> extract-iife --range 4:9-4:10 --new-name vv --all
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+def log(*a): print(*a)
+import builtins
+def f(a):
+    log(a)
+    log(a, sorted(getattr(builtins, "loc" + "als")()))
+f(1)
+#### vv-19
+> extract-variable --range 3:9-3:10 --new-name vv --all
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+> extract-iife --range 3:9-3:10 --new-name vv --all
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log(a)
+    log(a, f.__code__.co_varnames)
+f(1)
+#### total-1
+> extract-iife --range 8:11-8:16 --new-name total --all
+--- main.py
+def other(xs):
+    total = 0
+    for x in xs:
+        total += x
+    return total
+
+def report(a, b):
+    print(a + b)
+    a = a * 2
+    print(a + b)
+
+report(1, 2)
+print(other([1, 2]))
+#### add
+> extract-iife --range 5:11-5:16 --new-name add --all
+--- main.py
+def helper(add):
+    return add(1)
+
+def report(a, b):
+    print(a + b)
+    a = a * 2
+    print(a + b)
+
+report(1, 2)
+print(helper(lambda q: q))
+#### total-2
+> extract-iife --range 6:11-6:16 --new-name total --all
+--- main.py
+def other(xs):
+    total = 0
+    return total
+
+def report(a, b):
+    print(a + b)
+
+report(1, 2)
+#### t6
+> extract-iife --range 6:11-6:16 --new-name fresh --all
+--- main.py
+def other(xs):
+    total = 0
+    return total
+
+def report(a, b):
+    print(a + b)
+    print(a + b)
+
+report(1, 2)
+#### total-3
+> extract-variable --range 6:11-6:16 --new-name total --all
+--- main.py
+def other(xs):
+    total = 0
+    return total
+
+def report(a, b):
+    print(a + b)
+    a = a * 2
+    print(a + b)
+
+report(1, 2)
+#### total-4
+> extract-iife --range 5:11-5:16 --new-name total --all
+--- main.py
+class K:
+    total = 0
+
+def report(a, b):
+    print(a + b)
+    print(a + b)
+
+report(1, 2)
+#### t8-1
+> extract-variable --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    log(a)
+    if c:
+        log(a, 1)
+        a = 5
+    else:
+        log(a, 2)
+    log(a, 3)
+f(1, 1); f(1, 0)
+#### t8-2
+> extract-variable --range 4:9-4:10 --new-name v --all
+> extract-variable --range 6:9-6:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    log(a)
+    log(a, 1)
+    a = 5
+    log(a, 3)
+f(1, 1)
+#### t8-3
+> extract-variable --range 4:13-4:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    if c:
+        log(a, 1)
+        log(a, 2)
+    else:
+        log(a, 3)
+    log(a, 4)
+f(1, 1); f(1, 0)
+#### t8-4
+> extract-variable --range 5:9-5:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    if c:
+        log(a, 1)
+    log(a, 2)
+    log(a, 4)
+f(1, 1); f(1, 0)
+#### t8-5
+: python 3.7
+> extract-variable --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    log(a, 1)
+    log(f"{a}")
+    log(a, 4)
+f(1, 1)
+#### t8-6
+> extract-variable --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    log(a, 1)
+    g = lambda: a
+    log(a, 4, g())
+f(1, 1)
+#### t8-7
+> extract-variable --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    log(a, 1)
+    log(a, 2)
+    a += 1
+    log(a, 4)
+f(1, 1)
+#### t8-8
+> extract-variable --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    log(a, 1)
+    log(a, 2)
+    for i in range(2):
+        log(a, 3)
+        a = a + 1
+f(1, 1)
+#### t8-9
+> extract-variable --range 3:15-3:16 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    log(c and a, 1)
+    log(a, 2)
+    log(a, 3)
+f(1, 1)
+#### t8-10
+> extract-variable --range 5:10-5:11 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    if c:
+        pass
+    elif a:
+        log(a, 2)
+    log(a, 3)
+f(1, 1); f(1, 0)
+#### t8-11
+> extract-variable --range 3:15-3:16 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    while c < a:
+        c += 1
+    log(a, 3)
+    log(a, 4)
+f(1, 0)
+#### t8-12
+> extract-variable --range 4:13-4:15 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    if c:
+        log(10, 1)
+    else:
+        log(10, 2)
+    log(10, 3)
+f(1, 1); f(1, 0)
+#### t8-13
+: python 3.10
+> extract-variable --range 3:9-3:11 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    log(10, 1)
+    match a:
+        case 10:
+            log("ten")
+    log(10, 3)
+f(10, 1)
+#### t8-14
+> extract-variable --range 4:9-4:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    "doc"
+    log("doc", 1)
+    log("doc", 3)
+f(10, 1)
+#### t8-15
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b, 1)
+    log(a + b, 2)
+    a = 5
+    log(a + b, 3)
+f(10, 1)
+#### t8-16
+> extract-variable --range 3:9-3:14 --new-name v --all
+> extract-variable --range 5:9-5:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b, 1)
+    log(a + b, 2)
+    log(a + b, 3)
+f(10, 1)
+#### t8-17
+> extract-variable --range 7:11-7:14 --new-name v --all
+--- main.py
+class O:
+    n = 0
+    @property
+    def p(self):
+        O.n += 1; return O.n
+def f(o):
+    print(o.p)
+    print(o.p)
+f(O())
+#### t8-18
+> extract-variable --range 6:11-6:14 --new-name v --all
+--- main.py
+class O:
+    n = 0
+    def __getattr__(self, k):
+        O.n += 1; return O.n
+def f(o):
+    print(o.p)
+    print(o.p)
+f(O())
+#### t8-19
+> extract-variable --range 6:11-6:13 --new-name v --all
+--- main.py
+class O:
+    n = 0
+    def __neg__(self):
+        O.n += 1; return O.n
+def f(o):
+    print(-o)
+    print(-o)
+f(O())
+#### t8-20
+> extract-variable --range 6:11-6:17 --new-name v --all
+--- main.py
+class O:
+    n = 0
+    def __neg__(self):
+        O.n += 1; return O.n
+def f(o):
+    print((o, 1)[1])
+    print((o, 1)[1])
+f(O())
+#### t8-21
+> extract-variable --range 2:11-2:13 --new-name v --all
+--- main.py
+def f(o):
+    print(-1)
+    print(-1, - 1, -(1), 0-1, +1)
+f(0)
+#### t8-22
+> extract-variable --range 2:9-2:17 --new-name v --all
+  limitation: whether two equal constants are one object
+--- main.py
+def f(o):
+    x = (1, "a")
+    y = (1, "a")
+    print(x, y, x is y)
+f(0)
+#### t8-23
+> extract-variable --range 2:9-2:15 --new-name v --all
+--- main.py
+def f(o):
+    x = [1, 2]
+    y = [1, 2]
+    x.append(3)
+    print(x, y)
+f(0)
+#### t8-24
+: python 3.7
+> extract-variable --range 2:9-2:15 --new-name v --all
+--- main.py
+def f(o):
+    x = f"{o}"
+    y = f"{o}"
+    print(x, y)
+f(0)
+#### t8-25
+> extract-variable --range 2:10-2:19 --new-name v --all
+--- main.py
+def f(o):
+    x = (lambda: o)()
+    y = (lambda: o)()
+    z = lambda: o
+    print(x, y, z())
+f(0)
+#### t8-26
+> extract-variable --range 2:10-2:19 --new-name v --all
+--- main.py
+def f(o):
+    x = (lambda: o)()
+    o = 5
+    y = (lambda: o)()
+    print(x, y)
+f(0)
+#### t8-27
+> extract-variable --range 2:10-2:23 --new-name v --all
+--- main.py
+def f(o):
+    x = (lambda q=o: q)()
+    o = 5
+    y = (lambda q=o: q)()
+    print(x, y)
+f(0)
+#### t8-28
+> extract-variable --range 2:15-2:32 --new-name v --all
+--- main.py
+def f(o):
+    x = list((lambda: (yield o))())
+    o = 5
+    y = list((lambda: (yield o))())
+    print(x, y)
+f(0)
+#### t8-29
+> extract-variable --range 3:14-3:27 --new-name v --all
+--- main.py
+def f(o):
+    for i in range(2):
+        x = (lambda: o + i)()
+        o += 1
+        y = (lambda: o + i)()
+        print(x, y)
+f(0)
+#### t8-30
+> extract-variable --range 2:10-2:31 --new-name v --all
+--- main.py
+def f(o):
+    x = (lambda: (lambda: o)())()
+    o = 5
+    y = (lambda: (lambda: o)())()
+    print(x, y)
+f(0)
+#### t8-31
+> extract-variable --range 2:10-2:23 --new-name v --all
+--- main.py
+def f(o):
+    x = (lambda: o + k)() if o else 0
+    k = 5
+    y = (lambda: o + k)()
+    print(x, y)
+f(0)
+#### t8-32
+> extract-variable --range 2:10-2:25 --new-name v --all
+--- main.py
+def f(o):
+    x = (lambda o: o + 1)(1)
+    y = (lambda o: o + 1)(o)
+    z = (lambda p: p + 1)(o)
+    print(x, y, z)
+f(0)
+#### t8-33
+> extract-variable --range 2:10-2:19 --new-name v --all
+--- main.py
+def f(o):
+    x = (lambda: o)() == (lambda: o)()
+    y = (lambda: o) == (lambda: o)
+    print(x, y)
+f(0)
+#### t8-34
+> extract-variable --range 2:9-2:13 --new-name v --all
+--- main.py
+def f(o):
+    x = None
+    y = None
+    if o is None:
+        return None
+    return x, y
+print(f(0), f(None))
+#### t8-35
+> extract-variable --range 2:11-2:15 --new-name v --all
+--- main.py
+def f(o):
+    while True:
+        o += 1
+        if o > 2:
+            return True
+print(f(0))
+#### t9-1
+> extract-iife --range 4:9-4:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    "doc"
+    log("doc")
+    return "doc"
+print(f(1), f.__doc__)
+#### t9-2
+> extract-iife --range 5:9-5:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    x = 1
+    "doc"
+    log("doc")
+    return "doc"
+print(f(1), f.__doc__)
+#### t9-3
+> extract-iife --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log(a)
+    a += 1
+    return a
+print(f(1))
+#### t9-4
+> extract-iife --range 3:9-3:11 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log(10, 0xA)
+    return 10
+print(f(1))
+#### t9-5
+> extract-iife --range 3:9-3:28 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(xs, b):
+    g = (i * b for i in xs)
+    b = 5
+    h = (i * b for i in xs)
+    b = 7
+    return list(g), list(h)
+print(f([1, 2], 2))
+#### t9-6
+> extract-iife --range 3:9-3:24 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(xs, b):
+    g = lambda i: i * b
+    b = 5
+    h = lambda i: i * b
+    b = 7
+    return g(1), h(1)
+print(f([1, 2], 2))
+#### t9-7
+> extract-iife --range 5:13-5:18 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    def g():
+        log(a + b)
+        return a + b
+    return g()
+print(f(1, 2))
+#### t9-8
+> extract-variable --range 5:13-5:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a)
+    def g():
+        log(a)
+        return a
+    return g()
+print(f(1, 2))
+#### t9-9
+> extract-variable --range 4:13-4:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    def g():
+        log(a)
+        h()
+        return a
+    def h():
+        nonlocal a
+        a = 99
+    return g()
+print(f(1, 2))
+#### t9-10
+> extract-variable --range 4:13-4:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    def g():
+        log(a)
+        return a
+    r = g()
+    a = 5
+    return r, g()
+print(f(1, 2))
+#### t9-11
+> extract-variable --range 4:15-4:16 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    def g():
+        yield a
+        yield a
+    it = g()
+    r = [next(it)]
+    a = 5
+    r.append(next(it))
+    return r
+print(f(1))
+#### t9-12
+> extract-variable --range 3:18-3:19 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    g = lambda: (a, a)
+    return g()
+print(f(1))
+#### t9-13
+> extract-iife --range 3:13-3:18 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, xs):
+    return [a + x for x in xs], [a + x for x in xs]
+print(f(1, [1]))
+#### t9-14
+> extract-variable --range 3:9-3:10 --new-name v --all
+--- main.py
+class K:
+    a = 1
+    b = a + a
+print(K.b)
+#### t9-15
+> extract-iife --range 3:9-3:14 --new-name v --all
+--- main.py
+class K:
+    a = 1
+    b = a + 1 + a + 1
+print(K.b)
+#### t9-16
+> extract-variable --range 2:5-2:6 --new-name v --all
+--- main.py
+a = 1
+b = a + a
+print(b)
+#### t9-17
+> extract-iife --range 2:5-2:10 --new-name v --all
+--- main.py
+a = 1
+b = a + 1 + a + 1
+print(b)
+#### K-100
+: python 3.7
+> extract-constant --range 2:14-2:16 --new-name K --all
+--- main.py
+x = 1
+print(f"{x + 10}", 10)
+#### K10
+> extract-constant --range 2:9-2:11 --new-name K10 --all
+--- main.py
+class K:
+    a = 10
+print(K.a, 10)
+#### t9-18
+> extract-variable --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    x = 1if a else 2
+    return x, 1
+print(f(1))
+#### t9-19
+> extract-variable --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log(1)
+    x = 2 if a else(1)
+    y = [1for _ in "ab"] if 0 else 0
+    return x, 1
+print(f(1))
+#### t9-20
+> extract-variable --range 3:9-3:10 --new-name v --all --also 3:9-3:10
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log(a)
+    log(a)
+print(f(1))
+#### t9-21
+> extract-variable --range 3:15-3:16 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, c):
+    log("😀é", a); log("😀😀", a, "𝒳", a)
+    if c:
+        a = 5
+    log("😀", a)
+f(1, 1)
+#### t9-22
+> extract-variable --range 3:15-3:20 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log("😀é", a + b); log("😀😀", a + b, "𝒳", a + b)
+    a = 5
+    log("😀", a + b)
+f(1, 1)
+#### t9-23
+> extract-variable --range 3:9-3:14 --new-name v --all
+--- main.py (escaped)
+def log(*a): print(*a)\r\n
+def f(a, b):\r\n
+    log(a + b)\r\n
+    a = 5\r\n
+    log(a + b)\r\n
+f(1, 1)\r\n
+#### t9-24
+> extract-variable --range 3:9-3:10 --new-name v --all
+--- main.py (escaped)
+def log(*a): print(*a)\r\n
+def f(a, b):\r\n
+    log(a)\r\n
+    log(a)\r\n
+    a = 5\r\n
+    log(a + b)\r\n
+f(1, 1)\r\n
+#### t9-25
+> extract-variable --range 4:7-4:8 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+	if b:
+		log(a)
+		log(	a	)
+		a = 5
+		log(a + b)
+f(1, 1)
+#### t9-26
+> extract-variable --range 4:7-4:8 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log("""x
+y""", a); log(a)
+    a = 2
+    log(a)
+f(1, 1)
+#### t9-27
+: python 3.7
+> extract-variable --range 3:9-3:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a):
+    log(a)
+    a: int
+    log(a)
+f(1)
+#### t9-28
+> extract-variable --range 6:13-6:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def outer():
+    a = 1
+    def f():
+        nonlocal a
+        log(a)
+        log(a)
+    f()
+outer()
+#### t9-29
+> extract-variable --range 5:9-5:10 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+a = 1
+def f():
+    global a
+    log(a)
+    log(a)
+f()
+#### t9-30
+> extract-variable --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    log(a + b)
+    a = 1
+    log(a + b)
+f(1, 2)
+#### t9-it's-$HOME-"q"
+: python 3.15
+: own process
+> extract-variable --file 'sub dir/ma in;x.py' --range 3:9-3:14 --new-name v --all
+--- sub dir/ma in;x.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    a = 5
+    log(a + b)
+f(1, 1)
+#### t9-back`tick
+> extract-variable --range 3:9-3:14 --new-name v --all
+--- main.py
+def log(*a): print(*a)
+def f(a, b):
+    log(a + b)
+    a = 5
+    log(a + b)
+f(1, 1)
+#### s-3
+> extract-variable --range 3:9-3:14 --new-name s --all
+> extract-variable --range 6:12-6:17 --new-name s --all
+--- main.py
+def log(*a): print(*a)
+def report(a, b, log):
+    log(a + b)
+    a = a * 2
+    log(a + b)
+    return a + b
+print(report(1, 2, print))
+#### s-4
+> extract-variable --range 3:9-3:14 --new-name s --all
+--- main.py
+def log(*a): print(*a)
+def report(a, b, log):
+    log(a + b, a + b)
+    a = a * 2
+    log(a + b, (a + b), a  +  b)
+print(report(1, 2, print))
+#### s-5
+> extract-variable --range 4:13-4:18 --new-name s --all
+--- main.py
+def log(*a): print(*a)
+def report(a, b, log):
+    if a:
+        log(a + b)
+    else:
+        log(a + b, 2)
+    log(a + b, 3)
+print(report(1, 2, print), report(0, 2, print))
+#### s-6
+> extract-variable --range 4:13-4:18 --new-name s --all
+--- main.py
+def log(*a): print(*a)
+def report(a, b, log):
+    for i in range(2):
+        log(a + b)
+        a += 1
+    log(a + b, 3)
+print(report(1, 2, print))
+#### s-7
+> extract-variable --range 4:13-4:18 --new-name s --all
+--- main.py
+def log(*a): print(*a)
+def report(a, b, log):
+    if a > 5:
+        log(a + b)
+    log(a + b, 3)
+print(report(1, 2, print), report(9, 2, print))
+#### s-8
+> extract-variable --range 5:10-5:15 --new-name s --all
+--- main.py
+def log(*a): print(*a)
+def report(a, b, log):
+    if a > 5:
+        pass
+    elif a + b > 2:
+        log(a + b)
+    log(a + b, 3)
+print(report(1, 2, print), report(9, 2, print))
+#### s-9
+> extract-variable --range 3:9-4:12 --new-name s --all
+--- main.py
+def log(*a): print(*a)
+def report(a, b, log):
+    log((a +
+         b))
+    a = a * 2
+    log(a + b)
+print(report(1, 2, print))
+#### s-10
+> extract-variable --range 5:9-5:12 --new-name s --all
+--- main.py
+def log(*a): print(*a)
+class O:
+    a = 1
+def report(o, log):
+    log(o.a)
+    o.a = 5
+    log(o.a)
+print(report(O(), print))
+#### s-11
+> extract-variable --range 3:5-3:10 --new-name s --all
+--- main.py
+def log(*a): print(*a)
+def report(a, b, log):
+    a + b
+    a = a * 2
+    log(a + b)
+print(report(1, 2, print))
+#### s-12
+> extract-variable --range 3:6-3:11 --new-name s --all
+--- main.py (escaped)
+def log(*a): print(*a)\r\n
+def report(a, b, log):\r\n
+\tlog(a + b)\r\n
+\ta = a * 2\r\n
+\tlog(a + b)\r\n
+print(report(1, 2, print))\r\n
+#### s-13
+> extract-variable --range 3:15-3:20 --new-name s --all
+--- main.py
+def log(*a): print(*a)
+def report(a, b, log):
+    if a: log(a + b)
+    a = a * 2
+    log(a + b)
+print(report(1, 2, print))
+#### s-14
+> extract-variable --range 3:11-3:16 --new-name s --all
+--- main.py
+def log(*a): print(*a)
+def report(a, b, log):
+    while a + b < 9:
+        a += 1
+    log(a + b)
+print(report(1, 2, print))
+#### s-15
+> extract-variable --range 4:9-4:14 --new-name s --all
+--- main.py
+def log(*a): print(*a)
+G = 3
+def report(a, b, log):
+    log(a + G)
+    a = a * 2
+    log(a + G)
+print(report(1, 2, print))
+#### s-16
+> extract-variable --range 4:9-4:14 --new-name s --all
+--- main.py
+def log(*a): print(*a)
+G = 3
+def report(log):
+    log(G + 1)
+    log(G + 1)
+print(report(print))

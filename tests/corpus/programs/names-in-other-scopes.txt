@@ -1,0 +1,3545 @@
+#### move-static-member_none
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: int = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_plain
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: 'typing.Annotated[int, Item.LEVELS]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_alias_var
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+Alias = 'typing.Annotated[int, Item.LEVELS]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_alias_chain
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+Base = 'typing.Annotated[int, Item.LEVELS]'
+Alias = Base
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_nested_optional
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: typing.Optional['typing.Annotated[int, Item.LEVELS]'] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_concat
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: "typing.Annotated[int, " 'Item.LEVELS]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_concat_split_name
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: "typing.Annotated[int, Item.LEV" "ELS]" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_plus_split_name
+: python 3.9
+> move-static-member --at 8:5 --target Other
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+Alias = 'typing.Annotated[int, Item.LEV' + 'ELS]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_percent
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+Alias = 'typing.Annotated[int, %s]' % 'Item.LEVELS'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_format
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+Alias = 'typing.Annotated[int, {}]'.format('Item.LEVELS')
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_join
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+Alias = ''.join(['typing.Annotated[int, ', 'Item.LEVELS', ']'])
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_fstring
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+PART = 'Item.LEVELS'
+Alias = f'typing.Annotated[int, {PART}]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_spaced
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: 'typing.Annotated[int, Item . LEVELS]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_fullwidth
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: 'typing.Annotated[int, Item.LEVELＳ]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_triple
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: """typing.Annotated[int,
+ Item.LEVELS]""" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_forwardref
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: typing.List[typing.ForwardRef('typing.Annotated[int, Item.LEVELS]')] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_set_annotations
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: int = 1):
+    return v
+g.__annotations__['v'] = 'typing.Annotated[int, Item.LEVELS]'
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_set_annotations_dict
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: int = 1):
+    return v
+g.__annotations__.update(v='typing.Annotated[int, Item.LEVELS]')
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_set_annotations_whole
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: int = 1):
+    return v
+g.__annotations__ = {'v': 'typing.Annotated[int, Item.LEVELS]'}
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_return_ann
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: int = 1):
+    return v
+def g(v=1) -> 'typing.Annotated[int, Item.LEVELS]':
+    return v
+g.__annotations__['v'] = g.__annotations__.pop('return')
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_string_in_code_ann
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: typing.Annotated[int, 'Item.LEVELS'] = 1):
+    return v
+g.__annotations__['v'] = 'typing.Annotated[int, ' + typing.get_args(g.__annotations__['v'])[1] + ']'
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_getattr_spelling
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def g(v: "typing.Annotated[int, getattr(Item, 'LEVELS')]" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_dict_of_types
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+TYPES = {'v': 'typing.Annotated[int, Item.LEVELS]'}
+def g(v: TYPES['v'] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_tuple_of_types
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+TYPES = ('typing.Annotated[int, Item.LEVELS]',)
+def g(v: TYPES[0] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_func_returns
+: python 3.9
+> move-static-member --at 8:5 --target Other
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def ann():
+    return 'typing.Annotated[int, Item.LEVELS]'
+def g(v: ann() = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_class_attr
+: python 3.9
+> move-static-member --at 8:5 --target Other
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+class Hints:
+    V = 'typing.Annotated[int, Item.LEVELS]'
+def g(v: Hints.V = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_default_arg_holder
+: python 3.9
+> move-static-member --at 8:5 --target Other
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def holder(t='typing.Annotated[int, Item.LEVELS]'):
+    return t
+def g(v: holder() = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_typevar_bound
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+TV = typing.TypeVar('TV', bound='typing.Annotated[int, Item.LEVELS]')
+def g(v: TV.__bound__ = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_newtype_like
+: python 3.9
+> move-static-member --at 8:5 --target Other
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+ALIASES = ['typing.Annotated[int, Item.LEVELS]']
+Alias = ALIASES.pop()
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_walrus_alias
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+print((Alias := 'typing.Annotated[int, Item.LEVELS]') is None)
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_global_in_fn
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+def setup():
+    global Alias
+    Alias = 'typing.Annotated[int, Item.LEVELS]'
+setup()
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_other_file
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+from hints import HINT
+def g(v: HINT = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-static-member_other_file_attr
+: python 3.9
+> move-static-member --at 8:5 --target Other
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+print(Item.KEEP)
+import hints
+def g(v: hints.HINT = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, Item.LEVELS]'
+#### move-to-module_none
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: int = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_plain
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: 'typing.Annotated[int, check]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_alias_var
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+Alias = 'typing.Annotated[int, check]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_alias_chain
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+Base = 'typing.Annotated[int, check]'
+Alias = Base
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_nested_optional
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: typing.Optional['typing.Annotated[int, check]'] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_concat
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: "typing.Annotated[int, " 'check]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_concat_split_name
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: "typing.Annotated[int, ch" "eck]" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_plus_split_name
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+Alias = 'typing.Annotated[int, ch' + 'eck]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_percent
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+Alias = 'typing.Annotated[int, %s]' % 'check'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_format
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+Alias = 'typing.Annotated[int, {}]'.format('check')
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_join
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+Alias = ''.join(['typing.Annotated[int, ', 'check', ']'])
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_fstring
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+PART = 'check'
+Alias = f'typing.Annotated[int, {PART}]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_fullwidth
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: 'typing.Annotated[int, checｋ]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_triple
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: """typing.Annotated[int,
+ check]""" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_forwardref
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: typing.List[typing.ForwardRef('typing.Annotated[int, check]')] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_set_annotations
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: int = 1):
+    return v
+g.__annotations__['v'] = 'typing.Annotated[int, check]'
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_set_annotations_dict
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: int = 1):
+    return v
+g.__annotations__.update(v='typing.Annotated[int, check]')
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_set_annotations_whole
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: int = 1):
+    return v
+g.__annotations__ = {'v': 'typing.Annotated[int, check]'}
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_return_ann
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: int = 1):
+    return v
+def g(v=1) -> 'typing.Annotated[int, check]':
+    return v
+g.__annotations__['v'] = g.__annotations__.pop('return')
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_string_in_code_ann
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: typing.Annotated[int, 'check'] = 1):
+    return v
+g.__annotations__['v'] = 'typing.Annotated[int, ' + typing.get_args(g.__annotations__['v'])[1] + ']'
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_getattr_spelling
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def g(v: "typing.Annotated[int, vars()['check']]" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_dict_of_types
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+TYPES = {'v': 'typing.Annotated[int, check]'}
+def g(v: TYPES['v'] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_tuple_of_types
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+TYPES = ('typing.Annotated[int, check]',)
+def g(v: TYPES[0] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_func_returns
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def ann():
+    return 'typing.Annotated[int, check]'
+def g(v: ann() = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_class_attr
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+class Hints:
+    V = 'typing.Annotated[int, check]'
+def g(v: Hints.V = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_default_arg_holder
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def holder(t='typing.Annotated[int, check]'):
+    return t
+def g(v: holder() = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_typevar_bound
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+TV = typing.TypeVar('TV', bound='typing.Annotated[int, check]')
+def g(v: TV.__bound__ = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_newtype_like
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+ALIASES = ['typing.Annotated[int, check]']
+Alias = ALIASES.pop()
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_walrus_alias
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+print((Alias := 'typing.Annotated[int, check]') is None)
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_global_in_fn
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+def setup():
+    global Alias
+    Alias = 'typing.Annotated[int, check]'
+setup()
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_other_file
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+from hints import HINT
+def g(v: HINT = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### move-to-module_other_file_attr
+: python 3.9
+> move-to-module --at 4:5 --target moved --create-target --allow-import-changes
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def check(v):
+    return v + 1
+import hints
+def g(v: hints.HINT = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_none
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: int = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_plain
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: 'typing.Annotated[int, check]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_alias_var
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+Alias = 'typing.Annotated[int, check]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_alias_chain
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+Base = 'typing.Annotated[int, check]'
+Alias = Base
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_nested_optional
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: typing.Optional['typing.Annotated[int, check]'] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_concat
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: "typing.Annotated[int, " 'check]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_concat_split_name
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: "typing.Annotated[int, ch" "eck]" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_plus_split_name
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+Alias = 'typing.Annotated[int, ch' + 'eck]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_percent
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+Alias = 'typing.Annotated[int, %s]' % 'check'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_format
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+Alias = 'typing.Annotated[int, {}]'.format('check')
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_join
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+Alias = ''.join(['typing.Annotated[int, ', 'check', ']'])
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_fstring
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+PART = 'check'
+Alias = f'typing.Annotated[int, {PART}]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_fullwidth
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: 'typing.Annotated[int, checｋ]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_triple
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: """typing.Annotated[int,
+ check]""" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_forwardref
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: typing.List[typing.ForwardRef('typing.Annotated[int, check]')] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_set_annotations
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: int = 1):
+    return v
+g.__annotations__['v'] = 'typing.Annotated[int, check]'
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_set_annotations_dict
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: int = 1):
+    return v
+g.__annotations__.update(v='typing.Annotated[int, check]')
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_set_annotations_whole
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: int = 1):
+    return v
+g.__annotations__ = {'v': 'typing.Annotated[int, check]'}
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_return_ann
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: int = 1):
+    return v
+def g(v=1) -> 'typing.Annotated[int, check]':
+    return v
+g.__annotations__['v'] = g.__annotations__.pop('return')
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_string_in_code_ann
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: typing.Annotated[int, 'check'] = 1):
+    return v
+g.__annotations__['v'] = 'typing.Annotated[int, ' + typing.get_args(g.__annotations__['v'])[1] + ']'
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_getattr_spelling
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def g(v: "typing.Annotated[int, vars()['check']]" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_dict_of_types
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+TYPES = {'v': 'typing.Annotated[int, check]'}
+def g(v: TYPES['v'] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_tuple_of_types
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+TYPES = ('typing.Annotated[int, check]',)
+def g(v: TYPES[0] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_func_returns
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def ann():
+    return 'typing.Annotated[int, check]'
+def g(v: ann() = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_class_attr
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+class Hints:
+    V = 'typing.Annotated[int, check]'
+def g(v: Hints.V = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_default_arg_holder
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def holder(t='typing.Annotated[int, check]'):
+    return t
+def g(v: holder() = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_typevar_bound
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+TV = typing.TypeVar('TV', bound='typing.Annotated[int, check]')
+def g(v: TV.__bound__ = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_newtype_like
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+ALIASES = ['typing.Annotated[int, check]']
+Alias = ALIASES.pop()
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_walrus_alias
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+print((Alias := 'typing.Annotated[int, check]') is None)
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_global_in_fn
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+def setup():
+    global Alias
+    Alias = 'typing.Annotated[int, check]'
+setup()
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_other_file
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+from hints import HINT
+def g(v: HINT = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### replace-duplicate-function_other_file_attr
+: python 3.9
+> replace-duplicate-function --at 6:5 --keep-selection-pattern 'def (verify)'
+--- main.py
+import typing
+NEEDS_ORDER = False
+class Order: pass
+def verify(v):
+    return v + 1
+def check(v):
+    return v + 1
+print(verify(1))
+import hints
+def g(v: hints.HINT = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_none
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: int = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_plain
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: 'typing.Annotated[int, check]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_alias_var
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+Alias = 'typing.Annotated[int, check]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_alias_chain
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+Base = 'typing.Annotated[int, check]'
+Alias = Base
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_nested_optional
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: typing.Optional['typing.Annotated[int, check]'] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_concat
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: "typing.Annotated[int, " 'check]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_concat_split_name
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: "typing.Annotated[int, ch" "eck]" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_plus_split_name
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+Alias = 'typing.Annotated[int, ch' + 'eck]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_percent
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+Alias = 'typing.Annotated[int, %s]' % 'check'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_format
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+Alias = 'typing.Annotated[int, {}]'.format('check')
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_join
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+Alias = ''.join(['typing.Annotated[int, ', 'check', ']'])
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_fstring
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+PART = 'check'
+Alias = f'typing.Annotated[int, {PART}]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_fullwidth
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: 'typing.Annotated[int, checｋ]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_triple
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: """typing.Annotated[int,
+ check]""" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_forwardref
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: typing.List[typing.ForwardRef('typing.Annotated[int, check]')] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_set_annotations
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: int = 1):
+    return v
+g.__annotations__['v'] = 'typing.Annotated[int, check]'
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_set_annotations_dict
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: int = 1):
+    return v
+g.__annotations__.update(v='typing.Annotated[int, check]')
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_set_annotations_whole
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: int = 1):
+    return v
+g.__annotations__ = {'v': 'typing.Annotated[int, check]'}
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_return_ann
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: int = 1):
+    return v
+def g(v=1) -> 'typing.Annotated[int, check]':
+    return v
+g.__annotations__['v'] = g.__annotations__.pop('return')
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_string_in_code_ann
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: typing.Annotated[int, 'check'] = 1):
+    return v
+g.__annotations__['v'] = 'typing.Annotated[int, ' + typing.get_args(g.__annotations__['v'])[1] + ']'
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_getattr_spelling
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def g(v: "typing.Annotated[int, vars()['check']]" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_dict_of_types
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+TYPES = {'v': 'typing.Annotated[int, check]'}
+def g(v: TYPES['v'] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_tuple_of_types
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+TYPES = ('typing.Annotated[int, check]',)
+def g(v: TYPES[0] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_func_returns
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def ann():
+    return 'typing.Annotated[int, check]'
+def g(v: ann() = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_class_attr
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+class Hints:
+    V = 'typing.Annotated[int, check]'
+def g(v: Hints.V = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_default_arg_holder
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def holder(t='typing.Annotated[int, check]'):
+    return t
+def g(v: holder() = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_typevar_bound
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+TV = typing.TypeVar('TV', bound='typing.Annotated[int, check]')
+def g(v: TV.__bound__ = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_newtype_like
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+ALIASES = ['typing.Annotated[int, check]']
+Alias = ALIASES.pop()
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_walrus_alias
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+print((Alias := 'typing.Annotated[int, check]') is None)
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_global_in_fn
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+def setup():
+    global Alias
+    Alias = 'typing.Annotated[int, check]'
+setup()
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_other_file
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+from hints import HINT
+def g(v: HINT = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### convert-to-instance-method_other_file_attr
+: python 3.9
+> convert-to-instance-method --at 8:5 --receiver order
+--- main.py
+import typing
+NEEDS_ORDER = True
+class Order:
+    def __init__(self):
+        self.base = 1
+    def total(self):
+        return check(self, 1)
+def check(order, v):
+    return order.base + v
+print(Order().total())
+import hints
+def g(v: hints.HINT = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_none
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: int = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_plain
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: 'typing.Annotated[int, check]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_alias_var
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+Alias = 'typing.Annotated[int, check]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_alias_chain
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+Base = 'typing.Annotated[int, check]'
+Alias = Base
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_nested_optional
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: typing.Optional['typing.Annotated[int, check]'] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_concat
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: "typing.Annotated[int, " 'check]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_concat_split_name
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: "typing.Annotated[int, ch" "eck]" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_plus_split_name
+: python 3.9
+> inline-function --at 5:12 --inline-all
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+Alias = 'typing.Annotated[int, ch' + 'eck]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_percent
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+Alias = 'typing.Annotated[int, %s]' % 'check'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_format
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+Alias = 'typing.Annotated[int, {}]'.format('check')
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_join
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+Alias = ''.join(['typing.Annotated[int, ', 'check', ']'])
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_fstring
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+PART = 'check'
+Alias = f'typing.Annotated[int, {PART}]'
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_fullwidth
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: 'typing.Annotated[int, checｋ]' = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_triple
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: """typing.Annotated[int,
+ check]""" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_forwardref
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: typing.List[typing.ForwardRef('typing.Annotated[int, check]')] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_set_annotations
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: int = 1):
+    return v
+g.__annotations__['v'] = 'typing.Annotated[int, check]'
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_set_annotations_dict
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: int = 1):
+    return v
+g.__annotations__.update(v='typing.Annotated[int, check]')
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_set_annotations_whole
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: int = 1):
+    return v
+g.__annotations__ = {'v': 'typing.Annotated[int, check]'}
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_return_ann
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: int = 1):
+    return v
+def g(v=1) -> 'typing.Annotated[int, check]':
+    return v
+g.__annotations__['v'] = g.__annotations__.pop('return')
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_string_in_code_ann
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: typing.Annotated[int, 'check'] = 1):
+    return v
+g.__annotations__['v'] = 'typing.Annotated[int, ' + typing.get_args(g.__annotations__['v'])[1] + ']'
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_getattr_spelling
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def g(v: "typing.Annotated[int, vars()['check']]" = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_dict_of_types
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+TYPES = {'v': 'typing.Annotated[int, check]'}
+def g(v: TYPES['v'] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_tuple_of_types
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+TYPES = ('typing.Annotated[int, check]',)
+def g(v: TYPES[0] = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_func_returns
+: python 3.9
+> inline-function --at 5:12 --inline-all
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def ann():
+    return 'typing.Annotated[int, check]'
+def g(v: ann() = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_class_attr
+: python 3.9
+> inline-function --at 5:12 --inline-all
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+class Hints:
+    V = 'typing.Annotated[int, check]'
+def g(v: Hints.V = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_default_arg_holder
+: python 3.9
+> inline-function --at 5:12 --inline-all
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def holder(t='typing.Annotated[int, check]'):
+    return t
+def g(v: holder() = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_typevar_bound
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+TV = typing.TypeVar('TV', bound='typing.Annotated[int, check]')
+def g(v: TV.__bound__ = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_newtype_like
+: python 3.9
+> inline-function --at 5:12 --inline-all
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+ALIASES = ['typing.Annotated[int, check]']
+Alias = ALIASES.pop()
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_walrus_alias
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+print((Alias := 'typing.Annotated[int, check]') is None)
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_global_in_fn
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+def setup():
+    global Alias
+    Alias = 'typing.Annotated[int, check]'
+setup()
+def g(v: Alias = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_other_file
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+from hints import HINT
+def g(v: HINT = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'
+#### inline-function_other_file_attr
+: python 3.9
+> inline-function --at 5:12 --inline-all
+--- main.py
+import typing
+def check(v):
+    return v + 1
+def user(x):
+    return check(x)
+NEEDS_ORDER = False
+class Order: pass
+import hints
+def g(v: hints.HINT = 1):
+    return v
+m = typing.get_type_hints(g, include_extras=True)['v']
+while not hasattr(m, '__metadata__'):
+    m = typing.get_args(m)[0]
+meta = m.__metadata__[0]
+print(meta(Order(), 5) if callable(meta) and NEEDS_ORDER else (meta(5) if callable(meta) else meta))
+--- hints.py
+HINT = 'typing.Annotated[int, check]'

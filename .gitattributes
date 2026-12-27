@@ -8,3 +8,5 @@
 *.py text eol=lf
 tests/cases/** -text
 tests/katas/** -text
+tests/corpus/programs/** -text
+tests/corpus/verdicts/** -text
