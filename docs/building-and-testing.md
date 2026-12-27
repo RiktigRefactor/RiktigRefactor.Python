@@ -104,6 +104,11 @@ A new program is one file, or a directory with a `main.py`; it should combine fe
 `tests/test_extract_method_every_place.py` tries Extract Method on the expressions and runs of statements of the programs of the `extract-method` and `extract-iife` cases, and checks that each result that is not refused exits, prints, and raises as the program did.
 It runs only with `RIKTIG_EVERY_PLACE=1`, and runs the programs of at most `RIKTIG_EVERY_PLACE_RUNS` (10 by default) results per case, which takes about five minutes; a larger number tries more places; do that after changing Extract Method or Extract Non-capturing Lambda / IIFE.
 
+## Attacks
+
+`mise run corpus` repeats the attacks of earlier adversarial passes, and `mise run random-attacks` attacks new random programs; see [the attack corpus](corpus.md).
+`./build-and-test` runs neither; CI runs both every night.
+
 ## Katas
 
 A kata, under `tests/katas/<kata>/`, is a chain of refactorings: an `input/` program and `steps/<name>/`, run in name order.
