@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -50,6 +51,15 @@ results = [
 
 def test_f_strings_give_the_same_text():
     assert run_older(F_STRINGS)["results"] == run(F_STRINGS)["results"]
+
+
+def test_no_comma_after_the_last_starred_parameter():
+    from older_python import older, support_module
+
+    comma = re.compile(r"def [^:]*\*\w+,\s*\)")
+    assert comma.search("def f(\n    a,\n    **b,\n): pass")
+    assert not comma.search(older("def f(*a,): pass\ndef g(a, **b,): pass\n"))
+    assert not comma.search(support_module())
 
 
 def test_annotations_and_dictionaries():
