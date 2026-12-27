@@ -19,6 +19,11 @@
   5. `tests`, which is not checked yet: 1762 findings in 90 of 102 files with these settings, of which 1439 are functions without types and calls of them; without `--strict` there are 141.
   6. Decide about `disallow_any_expr` (4415 more), which is not realistic for all of `src`: `ast.iter_fields`, `getattr` with a computed name, `json.loads` and the arguments of `argparse` give `Any`.
      It could be on for the modules that use none of these.
+- Decide about a `.py` file that the program runs with `exec` or `compile` instead of importing it:
+  - `exec(source, names, others)`, with separate globals and locals: Extract Method in that file breaks it, because its functions find no other function of the file (`NameError`).
+    Refusing wherever such a call has code that is not a literal would refuse Extract Method in every project whose `setup.py` reads its version like that, so a limitation seems better.
+  - `exec(open("m.py").read())` in a file that binds a global with the same name as `m.py`: Rename in `m.py` no longer replaces that global.
+    It is refused only where the file uses the name without binding it.
 - Run a new [adversarial pass](docs/adversarial-pass.md) over the ✅ refactorings (Rename, Extract Non-capturing Lambda / IIFE, Extract Method and Move Static Member) until one is clean: the [pass of 2026-12-25](docs/hazards.md#adversarial-passes) found two problems that were not documented, so [they need one to keep their ✅](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#when-a-behavior-change-turns-up-later).
 - The npm launcher ignores a `.venv` that is not activated and uses `python3` from `PATH`, so Move to Module can create a module that hides an installed package.
 - [The Python version](docs/command-line.md#the-python-version) is asked for where it could be known:
@@ -58,14 +63,15 @@
     With `trustTypeHints`, the receivers are mostly known, and the shape of the class refuses: in ten packages, the option alone accepts no method either.
     What would help most is ranked in the to-do list of the specification.
     Needless refusals that an attack found, those that would accept the most first (of 749 methods of nine packages, unless it says otherwise):
-    a property or another harmless decorator such as `abc.abstractmethod` (30 properties, and 2 abstract methods, in the packages; 19 properties of 99 methods in an application);
     a nested class and one under an `if` (77 together, but each has another reason too);
     a dataclass (at most 5 have a class keyword, a decorator or a type parameter);
     and, seen only in programs made for the attack: a member of an Enum (`Color.RED.total()`, `for c in Color`), and the variable of `except OrderError as e`.
   - Rename of a method refuses `K.show()` of a class method when a sibling class has a plain method `show`, a label such as `"Order.total"` in a string, a name of a method of a string where the string comes from anything but a literal or `str(x)`, every workspace that uses `self.__dict__ == other.__dict__` or `sys.modules`, calls `pickle.loads` or another function that can hand out classes, or replaces a class of the standard library, also by a subclass that a test puts there for a while (`datetime.datetime = MockDate`, as in schedule), and a decorator or value in the class body that another package may give.
   - Rename of a method refuses `json.dumps(x, default=lambda o: o.total())` and `copy.copy(x).total()`, since the parameter of a lambda and a copy may be any object; `pickle.dumps(Order())`, although pickle looks up only names with two underscores; and a format string that is not a literal, also where a hint says that all it formats are numbers or text.
+  - Rename of a method refuses a class that an annotation names, and these, the most frequent first (of the 749 methods, 99 of asciinema and 845 of pip):
+    `typing.overload` (15 methods); a dataclass (25, with 4 properties); `cost = property(total)` (1);
+    and, in none of them: `case Order(total=t)`, `cached_property` with a fallback in `except ImportError`, `typing_extensions.override`, `functools.singledispatchmethod`, `@Order.total.setter` in a subclass, and `Order.total.cache_clear()`.
   - Rename of a method in a class of tests refuses `Base.__init__(self, size)` in another class of the family, although `Base` is not based on `unittest.TestCase` (3 methods of cachetools).
-  - Rename of a method refuses a class that an annotation names, a property, a harmless decorator such as `typing.override` or `abc.abstractmethod`, and a dataclass.
   - Extract Non-capturing Lambda / IIFE takes a local type alias for possibly unbound, and refuses assignments in the body of a `with` statement over a plain lock, such as two statements in `with lock:`; only a call of the builtin `open` is known not to suppress an exception.
   - Extract Non-capturing Lambda / IIFE refuses to assign a variable of the function again when a type alias or the body of a generic class uses it, even when that cannot run during the selection.
   - Move Statement into Branches refuses a branch on its header's line that would get no copy (`if a: return None`), although the branch does not change.

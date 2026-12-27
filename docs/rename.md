@@ -96,6 +96,7 @@ The words of the code, and the keys of a dict next to the function, as in `{"()"
 A string that `typing` takes for a type, such as `Optional["Order"]` or `cast("Order", x)`, is refused like a [string annotation](#what-is-refused).
 Any other string that reads as an expression naming the old or the new name of a global is refused (`string-names-symbol`) where it reaches a type position in the workspace: an annotation, a type alias, a bound of a type parameter, the slice of a subscript that is read, an argument of something from `typing`, `types`, `annotationlib`, or `dataclasses`, or a write to `__annotations__`.
 It is followed through `+`, `%`, f-strings, conditional expressions and displays, through the names that it is assigned to, and through the parameters of a function of the workspace that is called by its name, so `Box["Order"]` of a generic of the workspace and `Alias = "Order"` with `Alias` used in an annotation are refused.
+A string that gives an object its name, as in `Point = namedtuple("Point", "x y")`, `Color = Enum("Color", ...)`, `type("Order", ...)`, or an assignment to `__name__` or `__qualname__`, is refused (`string-names-symbol`) where it equals the old or the new name of a global and the workspace imports a module that pickles, such as `pickle`, `shelve`, `multiprocessing`, or `concurrent.futures`: pickle looks the global up by that string.
 Any other string that equals the old name gives the warning `string-matches-name`.
 
 ## Instance attributes
@@ -138,7 +139,7 @@ Python looks a method up by its spelling on whatever object is there, so each `.
 
 These are certainly of the family of `C`:
 
-- `self` in a method without a decorator, or with only `property` or only decorators such as `pytest.fixture` and `pytest.mark.slow`, and `cls` in one with only `classmethod` and in `__new__`, where the parameter is never assigned again and the class body does not use the method;
+- `self` in a method without a decorator, with [decorators that are known](#decorators), or with only decorators such as `pytest.fixture` and `pytest.mark.slow`, and `cls` in a class method and in `__new__`, where the parameter is never assigned again and the class body does not use the method;
 - `super()` and `super(C, self)`;
 - `C` itself, also through an import;
 - a new object, `C(...)`, unless the family defines `__new__`;
@@ -152,12 +153,28 @@ Everything else, such as a parameter, an item of a list, or `self.order`, may be
 The rename is also refused when:
 
 - a class of the family is in another class, or under an `if` or the like at module level, has a base class that is not [known](#base-classes-from-the-standard-library), a class keyword, decorator, or type parameter, or defines `__slots__`, `__getattr__` or a similar hook, or its name may be bound to something else (`attribute-not-supported`);
-- the name is defined twice, under an `if`, by something other than a `def`, or with a decorator other than `staticmethod` or `classmethod`, such as `property`; the class body uses it; or an object gets an attribute with the name (`attribute-not-supported`);
+- the name is defined twice, except as the parts of a property, under an `if`, by something other than a `def`, or with a decorator that is not [known](#decorators); the class body uses it, as in `cost = property(total)`; or an object gets an attribute with the name, unless it is a property (`attribute-not-supported`);
 - a class of the family has the new name, or it is used on what may be an object of the family (`binding-would-change`);
 - Python looks for the old or the new name: a dunder name, a name such as `write` or `keys`, one that a runtime-checkable protocol declares, or one that a build file names (`runtime-protocol-name`); a private name (`private-name`); a name in a [stub](#what-is-refused) (`name-in-a-stub`); a class pattern with the name (`attribute-not-supported`);
 - the method is used as a value, and the workspace imports `pickle` or another module that saves a method by its name (`attribute-not-supported`);
 - a string annotation, or another [string that is a type](#names-in-strings), has the old or the new name as a word (`string-names-symbol`);
 - code may reach the method without `.name` (`dynamic-access-possible`), as for [instance attributes](#instance-attributes), or uses [reflection](#reflection).
+
+### Decorators
+
+A method can have the decorators `property`, `staticmethod`, `classmethod`, `functools.cached_property`, `functools.cache`, `functools.lru_cache`, `abc.abstractmethod`, `contextlib.contextmanager`, `contextlib.asynccontextmanager`, `typing.final` and `typing.override`, also combined in an order that Python accepts.
+None of them uses the name for anything but a text.
+The name of the decorator must certainly mean that one, so a `property` that the workspace defines is refused, and so is any other decorator (`attribute-not-supported`).
+
+A property is renamed as one: its getter, `@total.getter`, `@total.setter` and `@total.deleter`, in every class of the family that defines it.
+`order.total = 1`, `order.total += 1` and `del order.total` are renamed too, where `order` is certainly an object of the family, and every class that defines the name defines a property.
+These are refused (`attribute-not-supported`):
+
+- a class of the family that gives the name to something else, such as `total = 0`, or that adds to an inherited property with `@Order.total.setter`;
+- `Order.total` on the class, whose functions could run on any object (`allowOpenClass` lifts this), and `Order.total = value`.
+
+`functools.cached_property` keeps its value in the `__dict__` of the object under the name, so the name in saved data changes, as with an instance attribute, and code that reads the `__dict__` is refused (`dynamic-access-possible`).
+The name also changes in the message of an error, such as that of a property without a setter.
 
 ### Reflection
 
