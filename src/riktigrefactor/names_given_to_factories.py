@@ -1,6 +1,6 @@
-"""Names that a class made by a call gets as a string, as in `Point = namedtuple("Point", "x y")`.
+"""Names that an object gets as a string, as in `Point = namedtuple("Point", "x y")` or `__reduce__` that returns one.
 
-pickle saves the class, and each object of it, by that string, and looks it up in the module's globals.
+pickle saves the object, and each object of such a class, by that string, and looks it up in the module's globals.
 """
 
 from __future__ import annotations
@@ -30,6 +30,9 @@ _MODULES_SENDING_OBJECTS = {"concurrent", "multiprocessing"}
 """Modules that pickle what goes to another process."""
 
 _ATTRIBUTES_THAT_NAME = {"__name__", "__qualname__"}
+
+_METHODS_THAT_NAME = {"__reduce__", "__reduce_ex__"}
+"""Methods that can return the name of the global that holds the object."""
 
 
 def check_no_saved_name(
@@ -74,9 +77,14 @@ def modules_imported_by(node: ast.AST) -> list[str]:
 def _strings_that_name_an_object(
     node: ast.AST, names: AbstractSet[str]
 ) -> Iterator[ast.Constant]:
-    """The strings given to a call whose value one of the names gets, and those assigned to `__name__` or
-    `__qualname__`.
+    """The strings given to a call whose value one of the names gets, those assigned to `__name__` or `__qualname__`,
+    and those that `__reduce__` returns.
     """
+    if isinstance(node, ast.FunctionDef) and node.name in _METHODS_THAT_NAME:
+        for part in ast.walk(node):
+            if isinstance(part, ast.Return) and part.value is not None:
+                yield from _strings_in(part.value)
+        return
     if not isinstance(node, (ast.Assign, ast.AnnAssign, newer_syntax.NamedExpr)):
         return
     if node.value is None:

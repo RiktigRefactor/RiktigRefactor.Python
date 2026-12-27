@@ -24,6 +24,9 @@
     Refusing wherever such a call has code that is not a literal would refuse Extract Method in every project whose `setup.py` reads its version like that, so a limitation seems better.
   - `exec(open("m.py").read())` in a file that binds a global with the same name as `m.py`: Rename in `m.py` no longer replaces that global.
     It is refused only where the file uses the name without binding it.
+- Decide whether to refuse what breaks a finalizer [while Python exits](docs/limitations.md#what-a-program-can-observe-about-itself), which is a limitation for now:
+  Extract Method in a `close` that `__del__` calls makes a global that Python may clear before `__del__` runs.
+  By name, `__del__` and what it calls directly are 0.14% of 161,000 functions in 164 installed packages; with everything that those call, 7%.
 - Run a new [adversarial pass](docs/adversarial-pass.md) over the ✅ refactorings (Rename, Extract Non-capturing Lambda / IIFE, Extract Method and Move Static Member) until one is clean: the [pass of 2026-12-25](docs/hazards.md#adversarial-passes) found two problems that were not documented, so [they need one to keep their ✅](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#when-a-behavior-change-turns-up-later).
 - The npm launcher ignores a `.venv` that is not activated and uses `python3` from `PATH`, so Move to Module can create a module that hides an installed package.
 - [The Python version](docs/command-line.md#the-python-version) is asked for where it could be known:

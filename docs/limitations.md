@@ -30,6 +30,11 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
   Extract Non-capturing Lambda / IIFE can move it to the end of the extracted call: `__del__` of an object, the flush and close of a file that is not closed, and the `finally` of a generator that is not finished then run when the call returns, instead of when the original assigned the variable again or deleted it, or the caller's handling of an exception that leaves the call.
   Extract Non-capturing Lambda / IIFE [returns](extract-iife.md#objects-that-clean-up-when-they-are-freed) every variable that the selection assigns and that may hold more than plain values, such as strings and numbers, so what it holds lives at least as long as before, except where a variable cannot be returned.
   Cleanup at a fixed point in the code, such as a `with` statement or an explicit `close()`, is preserved.
+- Which globals a finalizer (`__del__`) still finds while Python exits.
+  Python can then set the globals of a module to `None`, first those whose names start with one underscore, then the others in the order they were first assigned.
+  A function that Extract Method makes from code that `__del__` runs can be gone by then, so the call fails (`'NoneType' object is not callable`), which Python prints and ignores.
+  Extract Non-capturing Lambda / IIFE adds no global, so it does not have this problem.
+  Rename that adds or removes the underscore, and Move Static Member to a class with another place or underscore, change what is left in the same way.
 - Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`, or the parameter in the `TypeError` for a missing argument.
 - Dispatch on the name of a class or function, as in `getattr(self, "visit_" + type(node).__name__)`, which `ast.NodeVisitor` also does: renaming the class `Add` makes it look for `visit_` and the new name.
 - The order of `locals()` in a function, which is that of the first mention of each variable in the code: Consolidate Duplicate Conditional Fragments and Move Statement into Branches can change it.
