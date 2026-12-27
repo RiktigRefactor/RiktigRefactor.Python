@@ -14,7 +14,10 @@ The tool needs Python 3.7 or later and has no run-time dependencies: it uses onl
 The npm package also runs with Python 3.5 and 3.6: [older_python.py](../npm/older_python.py) makes a copy of the code for it, without postponed annotations, f-strings and dataclasses, and with dictionaries that keep their order.
 It stops with an error when the code uses something of `dataclasses` that the copy has no replacement for; other newer parts of the standard library are found only by the tests, so use [older_python_support.py](../npm/older_python_support.py) for them.
 To test the copy, run `python npm/older_python.py --with-tests <directory>`, and then pytest in that directory with Python 3.5 or 3.6.
-CI tests every push with Python 3.10 and later; the workflow [Older Python Versions](../.github/workflows/older-python-versions.yml) tests the older ones, up to 3.9, once a week and on demand (`gh workflow run older-python-versions.yml --ref <branch>`), so run it for a change that they may not support.
+`mise run quick-check` finds in seconds, without running a test, what would otherwise cost a round of CI: it checks the types, and imports the tool and its tests with the current Python, with 3.7, and, as the copy, with 3.5, where any warning is an error.
+The first time, it gets these two older versions from conda-forge, which takes about a minute, and keeps them in `~/.cache/riktigrefactor`.
+CI tests every pull request and every push to `main` with all versions on Linux and Windows.
+The newest one, with mypy, and the oldest ones (3.7, and the copy with 3.5) run first; the others start when these pass, and the first failure cancels what is left.
 The tests in `tests/test_other_python.py` start the tool with other versions of Python that are installed, and skip those that are not; CI installs Python 3.8 for them.
 Tests run the programs of the test cases with the same interpreter that runs pytest.
 
@@ -36,6 +39,7 @@ It cannot assume a version before 3.10, so only the tests find what Python 3.7 t
 ./release prerelease  # a prerelease, such as PyPI 0.1.0a9 and npm 0.1.0-main.9
 ```
 
+Before it publishes, the workflow runs all tests, and [uses the packed tool as a user does](https://github.com/RiktigRefactor/RiktigRefactor.FuzzTesting/blob/main/docs/design.md#as-a-user): it follows the tutorial and the katas, and refactors a huge project and runs its tests, which takes about half an hour.
 It needs a GitHub login: run `mise exec -- gh auth login` once.
 
 ## Code smells
