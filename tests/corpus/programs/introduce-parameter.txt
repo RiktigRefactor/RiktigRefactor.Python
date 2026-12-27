@@ -1,0 +1,3138 @@
+#### base
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+def bill(p):
+    return total(p, 2)
+print(bill(4))
+#### g_branch_unbound_yet
+> introduce-parameter --range 3:20-3:24 --new-name tax
+--- main.py
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+print(total(1, False))
+RATE = 2
+print(total(1, True))
+#### g_nested_unbound_yet
+> introduce-parameter --range 3:20-3:24 --new-name tax
+--- main.py
+def total(p):
+    def later():
+        return p * RATE
+    return later
+f = total(3)
+RATE = 2
+print(f())
+#### g_outer_param_nested
+> introduce-parameter --range 3:20-3:24 --new-name tax
+--- main.py
+def total(p):
+    def later():
+        return p * RATE
+    return later
+RATE = 2
+print(total(3)())
+#### g_loop_zero
+> introduce-parameter --range 4:18-4:22 --new-name tax
+--- main.py
+def total(ps):
+    s = 0
+    for p in ps:
+        s += p * RATE
+    return s
+print(total([]))
+RATE = 2
+print(total([1]))
+#### g_after_return
+> introduce-parameter --range 4:12-4:16 --new-name tax
+--- main.py
+def total(p):
+    if p:
+        return p
+    return RATE
+print(total(1))
+RATE = 2
+print(total(0))
+#### g_func_defined_later
+> introduce-parameter --range 3:16-3:22 --new-name tax
+--- main.py
+def total(p, flag):
+    if flag:
+        return helper(p)
+    return p
+print(total(1, False))
+def helper(x):
+    return x * 2
+print(total(1, True))
+#### g_import_later
+> introduce-parameter --range 3:16-3:20 --new-name tax
+--- main.py
+def total(p, flag):
+    if flag:
+        return math.floor(p)
+    return p
+print(total(1.5, False))
+import math
+print(total(1.5, True))
+#### g_cond_bound
+> introduce-parameter --range 6:20-6:24 --new-name tax
+--- main.py
+import sys
+if len(sys.argv) > 5:
+    RATE = 2
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+print(total(1, False))
+#### g_try_import
+> introduce-parameter --range 7:16-7:20 --new-name tax
+--- main.py
+try:
+    import nosuchmod as fast
+except ImportError:
+    pass
+def total(p, flag):
+    if flag:
+        return fast.x
+    return p
+print(total(1, False))
+#### g_deleted
+> introduce-parameter --range 4:20-4:24 --new-name tax
+--- main.py
+RATE = 2
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+del RATE
+print(total(1, False))
+#### g_cycle
+> introduce-parameter --file a.py --range 3:20-3:24 --new-name tax
+--- main.py
+import a
+print(a.total(1, True))
+--- a.py
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+import b
+RATE = 2
+--- b.py
+import a
+print(a.total(1, False))
+#### g_cycle_from_import
+> introduce-parameter --file a.py --range 3:20-3:24 --new-name tax
+--- main.py
+import a
+print(a.total(1, True))
+--- a.py
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+import b
+RATE = 2
+--- b.py
+from a import total
+print(total(1, False))
+#### g_other_file_no_import
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+from lib import total
+print(total(1, True))
+--- lib.py
+RATE = 2
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+#### g_other_file_imported
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+from lib import total, RATE
+print(total(1, True))
+--- lib.py
+RATE = 2
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+#### g_other_file_other_meaning
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+from lib import total
+RATE = 100
+print(total(1, True))
+--- lib.py
+RATE = 2
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+#### g_other_file_import_then_rebind
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+from lib import total, RATE
+import lib
+lib.RATE = 5
+print(total(1, True))
+--- lib.py
+RATE = 2
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+#### g_other_file_mod_attr
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+import lib
+print(lib.total(1, True))
+--- lib.py
+RATE = 2
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+#### g_star_import
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+from lib import *
+from other import *
+print(total(1, True))
+--- lib.py
+RATE = 2
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+--- other.py
+RATE = 50
+#### g_local_shadow
+> introduce-parameter --range 3:16-3:20 --new-name tax
+--- main.py
+RATE = 2
+def total(p):
+    return p * RATE
+def bill():
+    RATE = 9
+    return total(1)
+print(bill())
+#### g_local_shadow_later
+> introduce-parameter --range 3:16-3:20 --new-name tax
+--- main.py
+RATE = 2
+def total(p):
+    return p * RATE
+def bill():
+    r = total(1)
+    RATE = 9
+    return r
+print(bill())
+#### g_param_shadow
+> introduce-parameter --range 3:16-3:20 --new-name tax
+--- main.py
+RATE = 2
+def total(p):
+    return p * RATE
+def bill(RATE=9):
+    return total(1)
+print(bill())
+#### g_enclosing_shadow
+> introduce-parameter --range 3:16-3:20 --new-name tax
+--- main.py
+RATE = 2
+def total(p):
+    return p * RATE
+def outer():
+    RATE = 9
+    def bill():
+        return total(1)
+    return bill()
+print(outer())
+#### g_class_body_shadow
+> introduce-parameter --range 3:16-3:20 --new-name tax
+--- main.py
+RATE = 2
+def total(p):
+    return p * RATE
+class K:
+    RATE = 9
+    v = total(1)
+print(K.v)
+#### g_class_body_shadow_later
+> introduce-parameter --range 3:16-3:20 --new-name tax
+--- main.py
+RATE = 2
+def total(p):
+    return p * RATE
+class K:
+    v = total(1)
+    RATE = 9
+print(K.v)
+#### g_comp_shadow
+> introduce-parameter --range 3:16-3:20 --new-name tax
+--- main.py
+RATE = 2
+def total(p):
+    return p * RATE
+print([total(1) for RATE in [7, 8]])
+#### g_lambda_shadow
+> introduce-parameter --range 3:16-3:20 --new-name tax
+--- main.py
+RATE = 2
+def total(p):
+    return p * RATE
+print((lambda RATE: total(1))(9))
+#### g_method_in_class_with_attr
+> introduce-parameter --range 3:16-3:20 --new-name tax
+--- main.py
+RATE = 2
+def total(p):
+    return p * RATE
+class K:
+    RATE = 9
+    def m(self):
+        return total(1)
+print(K().m())
+#### g_global_rebound_fn
+> introduce-parameter --range 4:20-4:24 --new-name tax
+--- main.py
+RATE = 2
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+def setr():
+    global RATE
+    RATE = 3
+print(total(1, True))
+#### g_rebound_in_body_before
+> introduce-parameter --range 6:16-6:20 --new-name tax
+--- main.py
+RATE = 2
+def bump():
+    globals()['RATE'] = 10
+def total(p):
+    bump()
+    return p * RATE
+print(total(1))
+#### g_builtin_shadow_caller
+> introduce-parameter --range 3:16-3:19 --new-name tax
+--- main.py
+def total(xs):
+    if xs:
+        return len(xs)
+    return 0
+def bill(len=lambda x: 99):
+    return total([1])
+print(bill())
+#### g_builtin_shadow_module
+> introduce-parameter --file lib.py --range 3:16-3:19 --new-name tax
+--- main.py
+from lib import total
+len = lambda x: 99
+print(total([1]))
+--- lib.py
+def total(xs):
+    if xs:
+        return len(xs)
+    return 0
+#### g_builtin_patched
+> introduce-parameter --range 4:16-4:19 --new-name tax
+--- main.py
+import builtins
+def total(xs, flag):
+    if flag:
+        return len(xs)
+    return 0
+def go():
+    builtins.len = lambda x: 99
+    return 1
+print(total([1], go()))
+#### g_dunder_name
+> introduce-parameter --file lib.py --range 2:12-2:20 --new-name tax
+--- main.py
+from lib import who
+print(who())
+--- lib.py
+def who():
+    return __name__
+#### g_dunder_file
+> introduce-parameter --file lib.py --range 2:12-2:20 --new-name tax
+--- main.py
+import os
+from lib import who
+print(os.path.basename(who()))
+--- lib.py
+def who():
+    return __file__
+#### g_dunder_name_expr
+> introduce-parameter --file lib.py --range 3:11-3:38 --new-name tax
+--- main.py
+import logging
+from lib import who
+print(who().name)
+--- lib.py
+import logging
+def who():
+    log = logging.getLogger(__name__)
+    return log
+#### g_dunder_doc
+> introduce-parameter --file lib.py --range 3:12-3:19 --new-name tax
+--- main.py
+'''main doc'''
+from lib import who
+print(who())
+--- lib.py
+'''lib doc'''
+def who():
+    return __doc__
+#### g_true_name
+> introduce-parameter --range 2:11-2:15 --new-name tax
+--- main.py
+def total(p):
+    while True:
+        return p
+print(total(1))
+#### g_none
+> introduce-parameter --range 2:13-2:17 --new-name tax
+--- main.py
+def total(p=None):
+    if p is None:
+        return 0
+    return p
+print(total(), total(2))
+#### g_func_mock_patched
+> introduce-parameter --file lib.py --range 5:16-5:22 --new-name tax
+--- main.py
+import lib
+from unittest import mock
+with mock.patch('lib.helper', lambda x: 'fake'):
+    print(lib.bill())
+--- lib.py
+def helper(x):
+    return x * 2
+def total(p, flag):
+    if flag:
+        return helper(p)
+    return p
+def bill():
+    return total(1, True)
+#### g_import_alias_differs
+> introduce-parameter --file lib.py --range 4:21-4:26 --new-name tax
+--- main.py
+import json as codec
+from lib import total
+print(total({'a': 1}))
+--- lib.py
+import pickle as codec
+def total(p):
+    if p:
+        return type(codec.dumps(p)).__name__
+    return ''
+#### g_import_same
+> introduce-parameter --file lib.py --range 4:16-4:20 --new-name tax
+--- main.py
+import json
+from lib import total
+print(total({'a': 1}))
+--- lib.py
+import json
+def total(p):
+    if p:
+        return json.dumps(p)
+    return ''
+#### g_import_same_patched
+> introduce-parameter --file lib.py --range 4:16-4:20 --new-name tax
+--- main.py
+import json
+from lib import total
+import lib
+lib.json = type('F', (), {'dumps': staticmethod(lambda p: 'fake')})
+print(total({'a': 1}))
+--- lib.py
+import json
+def total(p):
+    if p:
+        return json.dumps(p)
+    return ''
+#### g_from_import_member_patched
+> introduce-parameter --file lib.py --range 4:16-4:20 --new-name tax
+--- main.py
+import time
+from lib import stamp
+time.time = lambda: 42
+from time import time as now
+print(stamp(True) == 42)
+--- lib.py
+from time import time
+def stamp(flag):
+    if flag:
+        return time()
+    return 0
+#### g_from_import_member_patched2
+> introduce-parameter --file lib.py --range 4:16-4:20 --new-name tax
+--- main.py
+import time
+real = time.time
+setattr(time, 'ti' + 'me', lambda: 42)
+from time import time
+from lib import stamp
+print(stamp(True) == 42)
+--- lib.py
+from time import time
+def stamp(flag):
+    if flag:
+        return time()
+    return 0
+#### g_module_getattr
+> introduce-parameter --file lib.py --range 4:16-4:20 --new-name tax
+--- main.py
+import lib
+print(lib.total(1))
+--- lib.py
+def __getattr__(n):
+    return 5
+def total(p):
+    return p * RATE
+RATE = 2
+#### st_branch_ok
+> introduce-parameter --range 4:20-4:24 --new-name tax
+--- main.py
+RATE = 2
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+print(total(1, False), total(1, True))
+#### st_caller_binds_later
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+from lib import total
+print(total(1, False))
+from config import RATE
+print(total(1, True))
+--- config.py
+RATE = 2
+--- lib.py
+from config import RATE
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+#### st_caller_fn_binds_later
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+from lib import total
+def bill(f):
+    return total(1, f)
+print(bill(False))
+from config import RATE
+print(bill(True))
+--- config.py
+RATE = 2
+--- lib.py
+from config import RATE
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+#### st_caller_cond_import
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+import sys
+from lib import total
+if len(sys.argv) > 5:
+    from config import RATE
+print(total(1, False))
+--- config.py
+RATE = 2
+--- lib.py
+from config import RATE
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+#### st_caller_try_import
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+from lib import total
+try:
+    from config import RATE, NOPE
+except ImportError:
+    pass
+print(total(1, False))
+--- config.py
+RATE = 2
+--- lib.py
+from config import RATE
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+#### st_caller_fn_local_import
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+from lib import total
+def bill():
+    r = total(1, False)
+    from config import RATE
+    return r
+print(bill())
+--- config.py
+RATE = 2
+--- lib.py
+from config import RATE
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+#### st_caller_import_in_other_fn
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+from lib import total
+def setup():
+    global RATE
+    from config import RATE
+def bill():
+    return total(1, False)
+print(bill())
+setup()
+--- config.py
+RATE = 2
+--- lib.py
+from config import RATE
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+#### st_caller_del
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+from lib import total
+from config import RATE
+del RATE
+print(total(1, False))
+--- config.py
+RATE = 2
+--- lib.py
+from config import RATE
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+#### st_caller_cycle
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+import lib
+print(lib.total(1, True))
+--- config.py
+import user
+RATE = 2
+--- lib.py
+from config import RATE
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+--- user.py
+import sys
+#### st_cycle2
+> introduce-parameter --file user.py --range 4:9-4:10 --new-name tax
+--- main.py
+import config
+print(config.RATE)
+--- config.py
+import lib
+RATE = 2
+--- lib.py
+def total(p, flag):
+    if flag:
+        import config
+        return p * config.RATE
+    return p
+import user
+--- user.py
+from lib import total
+import config
+def bill(f):
+    x = 1
+    return total(x, f)
+print(bill(False))
+#### st_cycle_caller_partial
+> introduce-parameter --file lib.py --range 5:16-5:17 --new-name tax
+--- main.py
+import config
+--- config.py
+import user
+RATE = 2
+--- lib.py
+def total(p, flag):
+    if flag:
+        from config import RATE as R
+        return p * R
+    return p * 1
+--- user.py
+from lib import total
+print(total(1, False))
+#### st_cycle_real
+> introduce-parameter --file lib.py --range 4:20-4:26 --new-name tax
+--- main.py
+import config
+import user
+print(user.bill(True))
+--- config.py
+import user
+RATE = 2
+--- lib.py
+import config
+def total(p, flag):
+    if flag:
+        return p * config.RATE
+    return p
+--- user.py
+import lib
+import config
+def bill(f):
+    return lib.total(1, f)
+print(bill(False))
+#### st_cycle_from
+> introduce-parameter --file lib.py --range 4:20-4:24 --new-name tax
+--- main.py
+import config
+import user
+print(user.bill(True))
+--- config.py
+RATE = 2
+import user
+--- lib.py
+from config import RATE
+def total(p, flag):
+    if flag:
+        return p * RATE
+    return p
+--- user.py
+from lib import total
+def bill(f):
+    return total(1, f)
+print(bill(False))
+from config import RATE
+#### ns_first
+> introduce-parameter --range 6:9-6:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    n = next_number()
+    return kind + str(n)
+print(label('a'), label('b'))
+#### ns_while_test
+> introduce-parameter --range 6:11-6:24 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    while next_number() < 3:
+        kind += 'x'
+    return kind
+print(label('a'), numbers)
+#### ns_if_test
+> introduce-parameter --range 6:8-6:21 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    if next_number() < 3:
+        return kind
+    return ''
+print(label('a'), numbers)
+#### ns_for_iter
+> introduce-parameter --range 6:20-6:33 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    for i in range(next_number() + 2):
+        kind += 'x'
+    return kind
+print(label('a'), numbers)
+#### ns_assert
+> introduce-parameter --range 6:12-6:25 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    assert next_number() < 3
+    return kind
+print(label('a'), numbers)
+#### ns_assert_msg
+> introduce-parameter --range 6:18-6:31 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    assert True, next_number()
+    return kind
+print(label('a'), numbers)
+#### ns_and
+> introduce-parameter --range 6:15-6:28 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    x = 0 and next_number()
+    return kind
+print(label('a'), numbers)
+#### ns_ifexp
+> introduce-parameter --range 6:24-6:37 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    x = 1 if True else next_number()
+    return kind
+print(label('a'), numbers)
+#### ns_chain_cmp
+> introduce-parameter --range 6:17-6:30 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    x = 1 < 0 < next_number()
+    return kind
+print(label('a'), numbers)
+#### ns_chain_cmp_mid
+> introduce-parameter --range 6:13-6:26 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    x = 1 < next_number() < 0
+    return kind
+print(label('a'), numbers)
+#### ns_augassign
+> introduce-parameter --range 15:14-15:27 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+class Box:
+    @property
+    def v(self):
+        print('read v', len(numbers))
+        return 0
+    @v.setter
+    def v(self, x):
+        pass
+box = Box()
+def label(kind):
+    box.v += next_number()
+    return kind
+print(label('a'), numbers)
+#### ns_attr_before
+> introduce-parameter --range 12:25-12:38 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+class Box:
+    @property
+    def f(self):
+        print('read f', len(numbers))
+        return str
+box = Box()
+def label(kind):
+    return kind + box.f(next_number())
+print(label('a'), numbers)
+#### ns_assign_target_effect
+> introduce-parameter --range 12:16-12:29 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+class Box:
+    def __getitem__(self, k):
+        print('get', len(numbers)); return self
+    def __setattr__(self, k, v):
+        print('set', len(numbers))
+box = Box()
+def label(kind):
+    box[0].x = next_number()
+    return kind
+print(label('a'), numbers)
+#### ns_subscript_before
+> introduce-parameter --range 10:27-10:40 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+class Box:
+    def __getitem__(self, k):
+        print('get', len(numbers)); return k
+box = Box()
+def label(kind):
+    return kind + str(box[next_number()])
+print(label('a'), numbers)
+#### ns_global_fn_before
+> introduce-parameter --range 8:17-8:30 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def show(x):
+    return str(x)
+def label(kind):
+    return show(next_number())
+print(label('a'), numbers)
+#### ns_second_arg
+> introduce-parameter --range 8:32-8:45 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def show(a, b):
+    return str(a) + str(b)
+def label(kind):
+    return show(next_number(), next_number())
+print(label('a'), numbers)
+#### ns_with_item
+: python 3.7
+> introduce-parameter --range 7:33-7:46 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+import contextlib
+def label(kind):
+    with contextlib.nullcontext(next_number()) as n:
+        return kind + str(n)
+print(label('a'), numbers)
+#### ns_in_with_body
+> introduce-parameter --range 8:13-8:26 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+import contextlib
+def label(kind):
+    with contextlib.suppress(Exception):
+        n = next_number()
+    return kind
+print(label('a'), numbers)
+#### ns_in_try
+> introduce-parameter --range 9:13-9:19 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def boom():
+    raise ValueError('b')
+def label(kind):
+    try:
+        n = boom()
+    except ValueError:
+        n = 0
+    return kind + str(n)
+print(label('a'))
+#### ns_try_finally_after
+> introduce-parameter --range 8:9-8:15 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def boom():
+    raise ValueError('b')
+def label(kind):
+    n = boom()
+    return kind
+def go():
+    try:
+        return label('a')
+    except ValueError:
+        return 'caught'
+print(go())
+#### ns_class_base
+> introduce-parameter --range 6:21-6:34 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    class K(dict, n=next_number()):
+        def __init_subclass__(cls, n):
+            cls.n = n
+    return kind
+print(label('a'), numbers)
+#### ns_nested_def_default
+> introduce-parameter --range 6:17-6:30 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    def inner(n=next_number()):
+        return n
+    return kind + str(inner())
+print(label('a'), numbers)
+#### ns_nested_deco
+> introduce-parameter --range 8:11-8:24 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def deco(n):
+    return lambda f: f
+def label(kind):
+    @deco(next_number())
+    def inner():
+        return 1
+    return kind
+print(label('a'), numbers)
+#### ns_lambda_body
+> introduce-parameter --range 6:17-6:30 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    f = lambda: next_number()
+    return kind
+print(label('a'), numbers)
+#### ns_comp
+> introduce-parameter --range 6:11-6:24 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    xs = [next_number() for _ in range(2)]
+    return kind
+print(label('a'), numbers)
+#### ns_comp_iter
+> introduce-parameter --range 6:28-6:41 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    xs = [i for i in range(next_number() + 2)]
+    return kind + str(xs)
+print(label('a'), numbers)
+#### ns_generator
+> introduce-parameter --range 6:9-6:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    n = next_number()
+    yield kind + str(n)
+g = label('a')
+numbers.append(99)
+print(list(g), numbers)
+#### ns_generator_hidden
+> introduce-parameter --range 6:9-6:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    n = next_number()
+    f = lambda x=(yield kind + str(n)): x
+g = label('a')
+numbers.append(99)
+print(list(g), numbers)
+#### ns_async
+: python 3.7
+> introduce-parameter --range 7:9-7:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+import asyncio
+async def label(kind):
+    n = next_number()
+    return kind + str(n)
+c = label('a')
+numbers.append(99)
+print(asyncio.run(c), numbers)
+#### ns_after_docstring_pass
+> introduce-parameter --range 9:9-9:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    '''doc'''
+    pass
+    prefix = 'no'
+    n = next_number()
+    return kind + prefix + str(n)
+print(label('a'), numbers)
+#### ns_after_global_assign
+> introduce-parameter --range 9:9-9:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+seen = 0
+def label(kind):
+    global seen
+    seen = 1
+    n = next_number()
+    return kind + str(n)
+print(label('a'), numbers)
+#### ns_after_assign_param
+> introduce-parameter --range 7:9-7:18 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    kind = 'z'
+    n = str(kind)
+    return n
+print(label('a'))
+#### ns_after_stable_call
+> introduce-parameter --range 8:9-8:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    x = len
+    y = x('ab')
+    n = next_number()
+    return kind + str(n)
+print(label('a'), numbers)
+#### ns_after_import
+: python 3.7
+> introduce-parameter --range 7:9-7:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    import noisy
+    n = next_number()
+    return kind + str(n)
+print(label('a'), numbers)
+#### ns_after_nested_def
+> introduce-parameter --range 8:9-8:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    def inner(x=numbers.append(50)):
+        return 1
+    n = next_number()
+    return kind + str(n)
+print(label('a'), numbers)
+#### ns_after_ann
+: python 3.7
+> introduce-parameter --range 7:9-7:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    x: numbers.append(50) = 1
+    n = next_number()
+    return kind + str(n)
+print(label('a'), numbers)
+#### ns_after_tuple_assign
+> introduce-parameter --range 7:9-7:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    a, b = 1, 2
+    n = next_number()
+    return kind + str(n)
+print(label('a'), numbers)
+#### ns_after_attr_assign
+> introduce-parameter --range 11:9-11:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+class B:
+    def __setattr__(s, k, v):
+        numbers.append(70)
+b = B()
+def label(kind):
+    b.x = 1
+    n = next_number()
+    return kind + str(n)
+print(label('a'), numbers)
+#### ns_after_stable_name_assign_unbound
+> introduce-parameter --range 7:9-7:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    x = LATER
+    n = next_number()
+    return kind + str(n)
+try:
+    print(label('a'))
+except NameError:
+    print('NameError', numbers)
+LATER = 1
+#### ns_recursion
+> introduce-parameter --range 6:9-6:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(k):
+    n = next_number()
+    if k:
+        return label(k - 1) + [n]
+    return [n]
+print(label(2), numbers)
+#### ns_recursion_depth
+> introduce-parameter --range 7:9-7:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+import sys
+def label(k):
+    n = next_number()
+    return label(k + 1)
+try:
+    label(0)
+except RecursionError:
+    print(len(numbers) == sys.getrecursionlimit())
+#### ns_self_call_in_sel
+> introduce-parameter --range 6:9-6:33 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(k):
+    n = label(k - 1) if k else 0
+    return n
+print(label(2))
+#### ns_wrong_argcount
+> introduce-parameter --range 6:9-6:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    n = next_number()
+    return kind + str(n)
+try:
+    label()
+except TypeError:
+    print('TypeError', numbers)
+#### ns_call_in_fstring
+: python 3.7
+> introduce-parameter --range 6:9-6:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    n = next_number()
+    return kind + str(n)
+print(f"{label('a')}", numbers)
+#### ns_call_in_fstring_debug
+: python 3.8
+> introduce-parameter --range 6:9-6:22 --new-name tax
+--- main.py
+numbers = []
+def next_number():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(kind):
+    n = next_number()
+    return kind + str(n)
+print(f"{label('a')=}", numbers)
+#### lit_fstring_call_str
+: python 3.7
+> introduce-parameter --range 2:19-2:23 --new-name tax
+--- main.py
+def label(kind):
+    return kind + "no"
+print(f"{label('a')}")
+#### lit_call_in_string_eval
+> introduce-parameter --range 2:19-2:23 --new-name tax
+--- main.py
+def label(kind):
+    return kind + 'no'
+print(eval("label('a')"))
+#### r_literal
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+print(total(3, 2))
+#### r_local
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+def bill():
+    c = 3
+    return total(c, 2)
+print(bill())
+#### r_local_nonlocal_bump
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+def bill():
+    c = 3
+    def bump():
+        nonlocal c
+        c += 10
+        return 2
+    return total(c, bump())
+print(bill())
+#### r_local_closure_bump_kw
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+def bill():
+    c = 3
+    def bump():
+        nonlocal c
+        c += 10
+        return 2
+    return total(count=bump(), price=c)
+print(bill())
+#### r_global_bump
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+C = 3
+def bump():
+    global C
+    C += 10
+    return 2
+print(total(C, bump()))
+#### r_global_const_bump_setattr
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+import sys
+C = 3
+def bump():
+    setattr(sys.modules[__name__], 'C', 13)
+    return 2
+print(total(C, bump()))
+#### r_param_of_caller
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+def bill(c):
+    return total(c, 2)
+print(bill(3))
+#### r_local_maybe_unassigned
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+def bill(f):
+    if f:
+        c = 3
+    return total(c, 2)
+print(bill(True))
+#### r_local_reassigned_walrus
+: python 3.8
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+def bill():
+    c = 3
+    return total(c, (c := 2))
+print(bill())
+#### r_local_walrus_nested
+: python 3.8
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+def bill():
+    c = 3
+    return total(c, [c := 2][0])
+print(bill())
+#### r_local_comp_walrus
+: python 3.8
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+def bill():
+    c = 3
+    return total(c, [(c := i) for i in [2]][0])
+print(bill())
+#### r_local_generator_caller
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+def bill():
+    c = 3
+    def bump():
+        nonlocal c
+        c = 100
+        return 2
+    x = total(c, bump())
+    return x
+print(bill())
+#### r_class_var
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+class K:
+    c = 3
+    v = total(c, 2)
+print(K.v)
+#### r_comp_var
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+print([total(c, 2) for c in [1, 2]])
+#### r_loop_var
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+def bill():
+    out = []
+    for c in [1, 2]:
+        out.append(total(c, 2))
+    return out
+print(bill())
+#### r_call_arg
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+def n():
+    print('n called')
+    return 3
+print(total(n(), 2))
+#### r_attr_arg
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+class P:
+    @property
+    def c(self):
+        print('read')
+        return 3
+print(total(P().c, 2))
+#### r_fstring_arg
+: python 3.7
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+x = 3
+print(total(f'{x}', 2))
+#### r_default_literal
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count=2):
+    cost = price * count
+    return cost
+print(total(3))
+#### r_default_name
+> introduce-parameter --range 3:12-3:25 --new-name tax
+--- main.py
+TWO = 2
+def total(price, count=TWO):
+    cost = price * count
+    return cost
+print(total(3))
+#### r_default_mutable
+> introduce-parameter --range 2:12-2:26 --new-name tax
+--- main.py
+def total(price, count=[]):
+    cost = [price, count]
+    return cost
+print(total(3))
+#### r_kw
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+print(total(count=2, price=3))
+#### r_kwonly
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, *, count):
+    cost = price * count
+    return cost
+print(total(3, count=2))
+#### r_posonly
+: python 3.8
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count, /):
+    cost = price * count
+    return cost
+print(total(3, 2))
+#### r_neg_literal_pow
+> introduce-parameter --range 2:12-2:26 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price ** count
+    return cost
+print(total(-3, 2))
+#### r_literal_attr
+> introduce-parameter --range 2:12-2:30 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price.real + count
+    return cost
+print(total(5, 2))
+#### r_literal_float_attr
+> introduce-parameter --range 2:12-2:30 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price.real + count
+    return cost
+print(total(5.0, 2))
+#### r_tuple_arg
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price + price
+    return cost
+print(total((1, 2), 2))
+#### r_tuple_arg_index
+> introduce-parameter --range 2:12-2:24 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price[count]
+    return cost
+print(total((1, 2), 0))
+#### r_str_concat
+> introduce-parameter --range 2:12-2:33 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price.upper() * count
+    return cost
+print(total('a' 'b', 2))
+#### r_str_mod
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price % count
+    return cost
+print(total('%d', 2))
+#### r_is_literal
+> introduce-parameter --range 2:12-2:26 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price is count
+    return cost
+print(total(5, 2))
+#### r_call_literal
+> introduce-parameter --range 2:12-2:44 --new-name tax
+--- main.py
+def total(price, count):
+    cost = callable(price) and price(count)
+    return cost
+print(total(5, 2))
+#### r_unary
+> introduce-parameter --range 2:12-2:26 --new-name tax
+--- main.py
+def total(price, count):
+    cost = -price * count
+    return cost
+print(total(-3, 2))
+#### r_not
+> introduce-parameter --range 2:12-2:29 --new-name tax
+--- main.py
+def total(price, count):
+    cost = not price + count
+    return cost
+print(total(0, 2))
+#### r_lambda_arg
+> introduce-parameter --range 2:12-2:27 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price() * count
+    return cost
+print(total(lambda: 1, 2))
+#### r_name_clash_global_vs_arg
+> introduce-parameter --range 4:12-4:24 --new-name tax
+--- main.py
+def scale(x):
+    return x * 10
+def total(price):
+    cost = scale(price)
+    return cost
+def bill(scale):
+    return total(scale)
+print(bill(3))
+#### r_arg_named_like_other_param
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price - count
+    return cost
+def bill(count, price):
+    return total(count, price)
+print(bill(3, 2))
+#### r_arg_swapped_kw
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price - count
+    return cost
+def bill(count, price):
+    return total(price=count, count=price)
+print(bill(3, 2))
+#### r_param_modified_later
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    price = 100
+    return cost + price
+print(total(3, 2))
+#### r_param_deleted_in_nested
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    def k():
+        nonlocal price
+        price = 0
+    return cost
+print(total(3, 2))
+#### r_param_self_attr
+> introduce-parameter --range 4:12-4:23 --new-name tax
+--- main.py
+class P:
+    n = 3
+def total(p, count):
+    cost = p.n * count
+    return cost
+x = P()
+print(total(x, 2))
+#### r_star_call
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+a = (3, 2)
+print(total(*a))
+#### r_kwargs_call
+> introduce-parameter --range 2:12-2:25 --new-name tax
+--- main.py
+def total(price, count):
+    cost = price * count
+    return cost
+a = {'price': 3, 'count': 2}
+print(total(**a))
+#### r_true_literal_keyword
+> introduce-parameter --range 2:12-2:26 --new-name tax
+--- main.py
+def total(price, count):
+    cost = [price, count]
+    return cost
+print(total(True, None))
+#### f_warn
+> introduce-parameter --range 3:9-3:43 --new-name tax
+--- main.py
+import warnings
+def old(x):
+    r = warnings.warn('old is deprecated')
+    return x
+for i in range(2):
+    old(i)
+old(3)
+print('done')
+#### f_warn_stacklevel
+> introduce-parameter --range 5:9-5:43 --new-name tax
+--- main.py
+import warnings, sys
+warnings.simplefilter('always')
+warnings.showwarning = lambda m, c, f, l, *a: print('WARN line', l)
+def old(x):
+    r = warnings.warn('old', stacklevel=1)
+    return x
+old(1)
+#### f_inspect_stack
+> introduce-parameter --range 3:12-3:39 --new-name tax
+--- main.py
+import inspect
+def who():
+    name = inspect.stack()[0].function
+    return name
+print(who())
+#### f_currentframe
+> introduce-parameter --range 3:12-3:49 --new-name tax
+--- main.py
+import inspect
+def who():
+    name = inspect.currentframe().f_code.co_name
+    return name
+print(who())
+#### f_getframe
+> introduce-parameter --range 3:12-3:42 --new-name tax
+--- main.py
+import sys
+def who():
+    name = sys._getframe().f_code.co_name
+    return name
+print(who())
+#### f_getframe_alias
+> introduce-parameter --range 3:12-3:16 --new-name tax
+--- main.py
+from sys import _getframe as gf
+def who():
+    name = gf()
+    return name.f_code.co_name
+print(who())
+#### f_traceback
+> introduce-parameter --range 3:12-3:46 --new-name tax
+--- main.py
+import traceback
+def who():
+    name = traceback.extract_stack()[-1].name
+    return name
+print(who())
+#### f_logging_func
+> introduce-parameter --range 4:9-4:30 --new-name tax
+--- main.py
+import logging, sys
+logging.basicConfig(stream=sys.stdout, format='%(funcName)s %(message)s', level=10)
+def who():
+    r = logging.info('hello')
+    return 1
+who()
+#### f_globals
+> introduce-parameter --file lib.py --range 3:9-3:23 --new-name tax
+--- main.py
+from lib import who
+X = 'main'
+print(who())
+--- lib.py
+X = 'lib'
+def who():
+    r = globals()['X']
+    return r
+#### f_vars
+> introduce-parameter --range 2:9-2:23 --new-name tax
+--- main.py
+def who():
+    r = sorted(vars())
+    return r
+def go():
+    zz = 1
+    return who()
+print(go())
+#### f_dir
+> introduce-parameter --range 2:9-2:14 --new-name tax
+--- main.py
+def who():
+    r = dir()
+    return r
+def go():
+    zz = 1
+    return who()
+print(go())
+#### f_eval
+> introduce-parameter --range 2:9-2:19 --new-name tax
+--- main.py
+def who():
+    r = eval('zz')
+    return r
+zz = 'global'
+def go():
+    zz = 'local'
+    return who()
+print(go())
+#### f_exec_fn_alias
+> introduce-parameter --range 3:9-3:17 --new-name tax
+--- main.py
+ev = eval
+def who():
+    r = ev('zz')
+    return r
+zz = 'global'
+def go():
+    zz = 'local'
+    return who()
+print(go())
+#### f_super
+> introduce-parameter --range 6:13-6:24 --new-name tax --use-default-value
+--- main.py
+class A:
+    def v(self):
+        return 'a'
+class B(A):
+    def v(self):
+        r = super().v()
+        return r
+print(B().v())
+#### f_import_relative
+> introduce-parameter --file pkg/lib.py --range 3:9-3:53 --new-name tax
+--- main.py
+import pkg.lib
+print(pkg.lib.who())
+--- pkg/__init__.py
+--- pkg/lib.py
+import importlib
+def who():
+    m = importlib.import_module('.sib', __package__)
+    return m.V
+--- pkg/sib.py
+V = 'sib'
+#### f_dunder_import
+> introduce-parameter --file pkg/lib.py --range 2:9-2:53 --new-name tax
+--- main.py
+from pkg.lib import who
+print(who())
+--- pkg/__init__.py
+--- pkg/lib.py
+def who():
+    m = __import__('sib', globals(), None, ['V'], 1)
+    return m.V
+--- pkg/sib.py
+V = 'sib'
+#### f_class_name
+> introduce-parameter --range 3:13-3:31 --new-name tax --use-default-value
+--- main.py
+class K:
+    def m(self):
+        r = __class__.__name__
+        return r
+print(K().m())
+#### f_locals_literal_ok
+> introduce-parameter --range 2:10-2:11 --new-name tax
+> introduce-parameter --range 2:10-2:11 --new-name tax --use-default-value
+--- main.py
+def who():
+    zz = 5
+    return sorted(locals())
+print(who())
+#### f_code_argcount
+> introduce-parameter --range 2:10-2:11 --new-name tax --use-default-value
+  limitation: reflection on the code object, the frame or the lines of a function, or a signature
+--- main.py
+def who():
+    zz = 5
+    return who.__code__.co_argcount
+print(who())
+#### f_signature
+> introduce-parameter --range 3:10-3:11 --new-name tax --use-default-value
+  limitation: reflection on the code object, the frame or the lines of a function, or a signature
+--- main.py
+import inspect
+def who():
+    zz = 5
+    return zz
+print(inspect.signature(who), who())
+#### f_getfullargspec
+> introduce-parameter --range 3:10-3:11 --new-name tax --use-default-value
+  limitation: reflection on the code object, the frame or the lines of a function, or a signature
+--- main.py
+import inspect
+def who(a):
+    zz = 5
+    return zz
+def call(f):
+    return f(*range(len(inspect.getfullargspec(f).args)))
+print(call(who))
+#### s_defaults_kwonly
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count=2):
+    return price * count * 1.25
+print(total(4), total(4, 3), total(4, count=3))
+#### s_kwonly_existing
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, *, count):
+    return price * count * 1.25
+print(total(4, count=3))
+#### s_posonly
+: python 3.8
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count, /):
+    return price * count * 1.25
+print(total(4, 3))
+#### s_posonly_default
+: python 3.8
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count=2, /):
+    return price * count * 1.25
+print(total(4), total(4, 3))
+#### s_no_params
+> introduce-parameter --range 2:12-2:16 --new-name tax
+--- main.py
+def total():
+    return 1.25
+print(total())
+#### s_trailing_comma
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count,):
+    return price * count * 1.25
+print(total(4, 3,))
+#### s_multiline
+> introduce-parameter --range 5:28-5:32 --new-name tax
+--- main.py
+def total(
+    price,  # the price
+    count,  # how many
+):
+    return price * count * 1.25
+print(total(
+    4,  # p
+    3,  # c
+))
+#### s_star_only
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, *, count=2):
+    return price * count * 1.25
+print(total(4), total(4, count=3))
+#### s_bare_star_end
+> introduce-parameter --range 2:32-2:36 --new-name tax
+--- main.py
+def total(price, count=2, *, k=1):
+    return price * count * k * 1.25
+print(total(4), total(4, 3, k=2))
+#### s_annotated
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price: int, count: int = 2) -> float:
+    return price * count * 1.25
+print(total(4))
+#### s_lambda_default_in_sig
+> introduce-parameter --range 2:30-2:34 --new-name tax
+--- main.py
+def total(price, count=lambda: 2):
+    return price * count() * 1.25
+print(total(4))
+#### s_args
+> introduce-parameter --range 2:20-2:24 --new-name tax
+> introduce-parameter --range 2:20-2:24 --new-name tax --use-default-value
+--- main.py
+def total(price, *rest):
+    return price * 1.25
+print(total(4, 5))
+#### s_kwargs
+> introduce-parameter --range 2:20-2:24 --new-name tax
+--- main.py
+def total(price, **rest):
+    return price * 1.25
+print(total(4, tax=5))
+#### s_kwargs_default
+> introduce-parameter --range 2:20-2:24 --new-name tax --use-default-value
+--- main.py
+def total(price, **rest):
+    return price * 1.25 + len(rest)
+print(total(4, tax=5))
+#### s_call_genexp
+> introduce-parameter --range 2:22-2:26 --new-name tax
+--- main.py
+def total(xs):
+    return sum(xs) * 1.25
+print(total(x for x in [1, 2]))
+#### s_call_nested
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+print(total(total(1, 2), 3))
+#### s_call_kw_only_call
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+print(total(price=1, count=2))
+#### s_call_semicolon_comment
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+x = total(1, 2); print(x)  # total(1, 2)
+#### s_call_parenthesized_fn
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+print((total)(1, 2))
+#### s_call_continuation
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+print(total \
+    (1, 2))
+#### s_call_star_expr_in_arg
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+print(total(1, [*[2]][0]))
+#### s_call_string_end
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+print(total(1, 2 # )
+))
+#### d_plain
+> introduce-parameter --range 2:28-2:32 --new-name tax --use-default-value
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+print(total(4, 3))
+#### d_mutable_list
+> introduce-parameter --range 2:29-2:32 --new-name tax --use-default-value
+--- main.py
+def total(price, count):
+    return [price, count] + [1]
+print(total(4, 3))
+#### d_tuple
+> introduce-parameter --range 2:29-2:35 --new-name tax --use-default-value
+--- main.py
+def total(price, count):
+    return (price, count) + (1, 2)
+print(total(4, 3))
+#### d_name
+> introduce-parameter --range 3:28-3:32 --new-name tax --use-default-value
+--- main.py
+RATE = 2
+def total(price, count):
+    return price * count * RATE
+print(total(4, 3))
+#### d_fstring
+: python 3.7
+> introduce-parameter --range 2:25-2:29 --new-name tax --use-default-value
+--- main.py
+def total(price, count):
+    return str(price) + f'x'
+print(total(4, 3))
+#### d_neg
+> introduce-parameter --range 2:28-2:30 --new-name tax --use-default-value
+--- main.py
+def total(price, count):
+    return price * count * -1
+print(total(4, 3))
+#### d_extra_positional_caught
+> introduce-parameter --range 2:28-2:32 --new-name tax --use-default-value
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+try:
+    print(total(4, 3, 9))
+except TypeError:
+    print('TypeError')
+#### d_extra_kw_caught
+> introduce-parameter --range 2:28-2:32 --new-name tax --use-default-value
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+try:
+    print(total(4, 3, tax=9))
+except TypeError:
+    print('TypeError')
+#### d_extra_star_caught
+> introduce-parameter --range 2:28-2:32 --new-name tax --use-default-value
+  limitation: no code should depend on a call failing because it passes too many arguments
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+a = (4, 3, 9)
+try:
+    print(total(*a))
+except TypeError:
+    print('TypeError')
+#### d_extra_kwargs_caught
+> introduce-parameter --range 2:28-2:32 --new-name tax --use-default-value
+  limitation: no code should depend on a call failing because it passes too many arguments
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+a = {'price': 4, 'count': 3, 'tax': 9}
+try:
+    print(total(**a))
+except TypeError:
+    print('TypeError')
+#### d_partial_kw_caught
+> introduce-parameter --range 2:28-2:32 --new-name tax --use-default-value
+  limitation: no code should depend on a call failing because it passes too many arguments
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+import functools
+p = functools.partial(total, 4, 3, tax=9)
+try:
+    print(p())
+except TypeError:
+    print('TypeError')
+#### d_value_alias_extra
+> introduce-parameter --range 2:28-2:32 --new-name tax --use-default-value
+  limitation: no code should depend on a call failing because it passes too many arguments
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+g = total
+try:
+    print(g(4, 3, 9))
+except TypeError:
+    print('TypeError')
+#### d_map_three
+> introduce-parameter --range 2:28-2:32 --new-name tax --use-default-value
+  limitation: no code should depend on a call failing because it passes too many arguments
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+try:
+    print(list(map(total, [4], [3], [9])))
+except TypeError:
+    print('TypeError')
+#### d_method
+> introduce-parameter --range 3:24-3:28 --new-name tax --use-default-value
+> introduce-parameter --range 3:24-3:28 --new-name tax
+--- main.py
+class Shop:
+    def total(self, price):
+        return price * 1.25
+print(Shop().total(4))
+#### d_method_override_passes_kw
+> introduce-parameter --range 6:24-6:28 --new-name tax --use-default-value
+--- main.py
+class Base:
+    def total(self, price, tax=2):
+        return price * tax
+class Shop(Base):
+    def total(self, price):
+        return price * 1.25
+def go(x):
+    try:
+        return x.total(4, tax=3)
+    except TypeError:
+        return x.total(4)
+print(go(Shop()), go(Base()))
+#### d_method_other_class_passes_pos
+> introduce-parameter --range 6:24-6:28 --new-name tax --use-default-value
+  limitation: no code should depend on a call failing because it passes too many arguments
+--- main.py
+class Other:
+    def total(self, price, extra):
+        return price * extra
+class Shop:
+    def total(self, price):
+        return price * 1.25
+def go(x):
+    try:
+        return x.total(4, 3)
+    except TypeError:
+        return 'one arg only'
+print(go(Shop()), go(Other()))
+#### d_method_kwargs_forward
+> introduce-parameter --range 3:24-3:28 --new-name tax --use-default-value
+  limitation: no code should depend on a call failing because it passes too many arguments
+--- main.py
+class Shop:
+    def total(self, price):
+        return price * 1.25
+def go(x, **kw):
+    try:
+        return x.total(4, **kw)
+    except TypeError:
+        return 'TypeError'
+print(go(Shop(), tax=3))
+#### d_method_getattr_call
+> introduce-parameter --range 3:24-3:28 --new-name tax --use-default-value
+  limitation: no code should depend on a call failing because it passes too many arguments
+--- main.py
+class Shop:
+    def total(self, price):
+        return price * 1.25
+def go(x):
+    try:
+        return getattr(x, 'total')(4, 3)
+    except TypeError:
+        return 'TypeError'
+print(go(Shop()))
+#### d_init
+> introduce-parameter --range 3:26-3:30 --new-name tax --use-default-value
+> introduce-parameter --range 3:26-3:30 --new-name tax
+--- main.py
+class Shop:
+    def __init__(self, price):
+        self.v = price * 1.25
+print(Shop(4).v)
+#### d_init_extra_caught
+> introduce-parameter --range 3:26-3:30 --new-name tax --use-default-value
+  limitation: no code should depend on a call failing because it passes too many arguments
+--- main.py
+class Shop:
+    def __init__(self, price):
+        self.v = price * 1.25
+try:
+    print(Shop(4, 9).v)
+except TypeError:
+    print('TypeError')
+#### d_init_subclass_super_args
+> introduce-parameter --range 3:26-3:30 --new-name tax --use-default-value
+  limitation: no code should depend on a call failing because it passes too many arguments
+--- main.py
+class Shop:
+    def __init__(self, price):
+        self.v = price * 1.25
+class Sub(Shop):
+    def __init__(self, *a):
+        try:
+            super().__init__(*a)
+        except TypeError:
+            self.v = 'TypeError'
+print(Sub(4, 9).v)
+#### d_new_init_pair
+> introduce-parameter --range 5:26-5:30 --new-name tax --use-default-value
+--- main.py
+class Shop:
+    def __new__(cls, price):
+        return super().__new__(cls)
+    def __init__(self, price):
+        self.v = price * 1.25
+print(Shop(4).v)
+#### d_dataclass_post_init
+: python 3.7
+> introduce-parameter --range 6:31-6:35 --new-name tax --use-default-value
+--- main.py
+import dataclasses
+@dataclasses.dataclass
+class Shop:
+    price: int
+    def __post_init__(self):
+        self.v = self.price * 1.25
+print(Shop(4).v)
+#### d_enum_init
+> introduce-parameter --range 5:18-5:21 --new-name tax --use-default-value
+--- main.py
+import enum
+class P(enum.Enum):
+    A = (1, 2)
+    def __init__(self, x, y):
+        self.g = 9.8
+try:
+    print(P.A.g)
+except TypeError:
+    print('TypeError')
+#### d_dunder_exit
+> introduce-parameter --range 5:16-5:21 --new-name tax --use-default-value
+--- main.py
+class C:
+    def __enter__(self):
+        return self
+    def __exit__(self, t, v, tb):
+        return False
+with C():
+    pass
+print('ok')
+#### d_dunder_getattr
+> introduce-parameter --range 3:23-3:26 --new-name tax --use-default-value
+--- main.py
+class C:
+    def __getattr__(self, name):
+        return name + '!'
+print(C().x)
+#### d_dunder_eq
+> introduce-parameter --range 3:16-3:20 --new-name tax --use-default-value
+--- main.py
+class C:
+    def __eq__(self, o):
+        return True
+print(C() == 1)
+#### d_dunder_format
+> introduce-parameter --range 3:16-3:19 --new-name tax --use-default-value
+--- main.py
+class C:
+    def __format__(self, spec):
+        return 'c' + spec
+print(format(C(), 'x'))
+#### d_dunder_set_name
+: python 3.7
+> introduce-parameter --range 3:25-3:28 --new-name tax --use-default-value
+--- main.py
+class D:
+    def __set_name__(self, owner, name):
+        self.n = name + '!'
+class K:
+    d = D()
+print(K.d.n)
+#### d_dunder_init_subclass
+: python 3.7
+> introduce-parameter --range 3:19-3:22 --new-name tax --use-default-value
+--- main.py
+class B:
+    def __init_subclass__(cls):
+        cls.tag = 't'
+class K(B):
+    pass
+print(K.tag)
+#### d_dunder_call_meta
+> introduce-parameter --range 3:16-3:19 --new-name tax --use-default-value
+--- main.py
+class M(type):
+    def __call__(cls, a):
+        return 'm' + a
+class K(metaclass=M):
+    pass
+print(K('x'))
+#### d_property_getter
+> introduce-parameter --range 4:16-4:19 --new-name tax --use-default-value
+--- main.py
+class K:
+    @property
+    def v(self):
+        return 'v'
+print(K().v)
+#### d_staticmethod
+> introduce-parameter --range 4:20-4:23 --new-name tax --use-default-value
+--- main.py
+class K:
+    @staticmethod
+    def v(a):
+        return a + 'v'
+print(K.v('x'), K().v('y'))
+#### d_classmethod
+> introduce-parameter --range 4:20-4:23 --new-name tax --use-default-value
+--- main.py
+class K:
+    @classmethod
+    def v(cls, a):
+        return a + 'v'
+print(K.v('x'))
+#### d_staticmethod_own
+> introduce-parameter --range 6:20-6:23 --new-name tax --use-default-value
+--- main.py
+def staticmethod(f):
+    return lambda *a: 'own'
+class K:
+    @staticmethod
+    def v(a):
+        return a + 'v'
+print(K.v('x'))
+#### d_decorated
+: python 3.8
+> introduce-parameter --range 4:16-4:19 --new-name tax --use-default-value
+--- main.py
+import functools
+@functools.lru_cache
+def v(a):
+    return a + 'v'
+print(v('x'))
+#### d_nested_fn
+> introduce-parameter --range 3:20-3:23 --new-name tax --use-default-value
+--- main.py
+def outer(a):
+    def inner(b):
+        return b + 'v'
+    return inner(a)
+print(outer('x'))
+#### d_nested_in_loop
+> introduce-parameter --range 5:24-5:27 --new-name tax --use-default-value
+--- main.py
+def outer():
+    fs = []
+    for i in range(2):
+        def inner(b):
+            return b + 'v' + str(i)
+        fs.append(inner)
+    return [f('x') for f in fs]
+print(outer())
+#### d_lambda_inside
+> introduce-parameter --range 2:23-2:26 --new-name tax --use-default-value
+--- main.py
+def outer(a):
+    f = lambda b: b + 'v'
+    return f(a)
+print(outer('x'))
+#### d_class_body_inside
+> introduce-parameter --range 3:13-3:16 --new-name tax --use-default-value
+--- main.py
+def outer(a):
+    class K:
+        v = 'v'
+    return a + K.v
+print(outer('x'))
+#### d_class_body_same_name
+> introduce-parameter --range 3:15-3:18 --new-name tax --use-default-value
+--- main.py
+def outer(a):
+    class K:
+        tax = 'v'
+    return a + K.tax
+print(outer('x'))
+#### d_generator_literal
+> introduce-parameter --range 2:15-2:18 --new-name tax --use-default-value
+--- main.py
+def gen(a):
+    yield a + 'v'
+print(list(gen('x')))
+#### d_async_literal
+: python 3.7
+> introduce-parameter --range 3:16-3:19 --new-name tax --use-default-value
+--- main.py
+import asyncio
+async def co(a):
+    return a + 'v'
+print(asyncio.run(co('x')))
+#### d_docstring
+> introduce-parameter --range 2:5-2:14 --new-name tax --use-default-value
+--- main.py
+def f(a):
+    '''doc'''
+    return a
+print(f.__doc__)
+#### d_docstring_second
+> introduce-parameter --range 3:5-3:18 --new-name tax --use-default-value
+--- main.py
+def f(a):
+    x = 1
+    '''not doc'''
+    return a
+print(f(1))
+#### d_global_stmt_name
+> introduce-parameter --range 4:16-4:17 --new-name tax --use-default-value
+--- main.py
+tax = 7
+def f(a):
+    global tax
+    return a + 1
+print(f(1))
+#### d_nested_reads_global_tax
+> introduce-parameter --range 5:16-5:17 --new-name tax --use-default-value
+--- main.py
+tax = 7
+def f(a):
+    def g():
+        return tax
+    return a + 1 + g()
+print(f(1))
+#### d_class_reads_global_tax
+> introduce-parameter --range 5:16-5:17 --new-name tax --use-default-value
+--- main.py
+tax = 7
+def f(a):
+    class K:
+        v = tax
+    return a + 1 + K.v
+print(f(1))
+#### d_comp_reads_global_tax
+> introduce-parameter --range 3:16-3:17 --new-name tax --use-default-value
+--- main.py
+tax = 7
+def f(a):
+    return a + 1 + sum(tax for _ in range(1))
+print(f(1))
+#### d_string_reads_tax
+> introduce-parameter --range 3:16-3:17 --new-name tax --use-default-value
+--- main.py
+tax = 7
+def f(a):
+    return a + 1 + eval('tax')
+print(f(1))
+#### d_name_is_param
+> introduce-parameter --range 2:18-2:19 --new-name tax --use-default-value
+--- main.py
+def f(tax):
+    return tax + 1
+print(f(1))
+#### d_name_is_fn
+> introduce-parameter --range 2:16-2:17 --new-name f --use-default-value
+> introduce-parameter --range 2:16-2:17 --new-name class --use-default-value
+> extract-method --range 2:12-2:17 --new-name __getattr__
+> extract-method --range 2:12-2:17 --new-name __version__
+> extract-method --range 2:12-2:17 --new-name load_tests
+> extract-method --range 2:12-2:17 --new-name setUpModule
+--- main.py
+def f(a):
+    return a + 1
+print(f(1))
+#### d_name_private_in_class
+> introduce-parameter --range 3:16-3:17 --new-name __tax --use-default-value
+> introduce-parameter --range 3:16-3:17 --new-name self --use-default-value
+--- main.py
+class K:
+    def m(self):
+        return 1
+print(K().m())
+#### d_name_used_as_kw_in_body
+> introduce-parameter --range 4:16-4:17 --new-name tax --use-default-value
+--- main.py
+def g(tax=0):
+    return tax
+def f(a):
+    return a + 1 + g(tax=5)
+print(f(1))
+#### d_name_attr_in_body
+> introduce-parameter --range 4:16-4:17 --new-name tax --use-default-value
+--- main.py
+class O:
+    tax = 3
+def f(a):
+    return a + 1 + O.tax
+print(f(1))
+#### d_match_literal
+: python 3.10
+> introduce-parameter --range 3:14-3:15 --new-name tax --use-default-value
+--- main.py
+def f(a):
+    match a:
+        case 1:
+            return 'one'
+    return 'other'
+print(f(1))
+#### d_match_guard
+: python 3.10
+> introduce-parameter --range 3:24-3:25 --new-name tax --use-default-value
+--- main.py
+def f(a):
+    match a:
+        case x if x == 1:
+            return 'one'
+    return 'other'
+print(f(1))
+#### d_format_spec
+: python 3.7
+> introduce-parameter --range 2:17-2:19 --new-name tax --use-default-value
+--- main.py
+def f(a):
+    return f'{a:>5}'
+print(f(1))
+#### d_fstring_expr
+: python 3.7
+> introduce-parameter --range 2:19-2:20 --new-name tax --use-default-value
+--- main.py
+def f(a):
+    return f'{a + 1}'
+print(f(1))
+#### d_annotation
+: python 3.7
+> introduce-parameter --range 2:8-2:13 --new-name tax --use-default-value
+--- main.py
+def f(a):
+    x: 'int' = a
+    return x
+print(f(1))
+#### d_nested_default
+> introduce-parameter --range 2:13-2:14 --new-name tax --use-default-value
+--- main.py
+def f(a):
+    def g(b=1):
+        return b
+    return a + g()
+print(f(1))
+#### d_decorator_arg
+> introduce-parameter --range 4:11-4:12 --new-name tax --use-default-value
+--- main.py
+def deco(n):
+    return lambda f: f
+def f(a):
+    @deco(1)
+    def g():
+        return 1
+    return a + g()
+print(f(1))
+#### d_slice
+> introduce-parameter --range 2:14-2:15 --new-name tax --use-default-value
+--- main.py
+def f(a):
+    return a[1:]
+print(f('abc'))
+#### d_implicit_concat_part
+> introduce-parameter --range 2:16-2:19 --new-name tax --use-default-value
+--- main.py
+def f(a):
+    return a + 'x' 'y'
+print(f('abc'))
+#### d_number_in_neg
+> introduce-parameter --range 2:17-2:18 --new-name tax --use-default-value
+--- main.py
+def f(a):
+    return a + -1
+print(f(1))
+#### d_ellipsis
+> introduce-parameter --range 2:17-2:20 --new-name tax --use-default-value
+--- main.py
+def f(a):
+    return a is ...
+print(f(...))
+#### d_assert_under_O
+> introduce-parameter --range 2:15-2:20 --new-name tax --use-default-value
+--- main.py
+def f(a):
+    assert a, 'msg'
+    return a
+print(f(1))
+#### d_inverse
+> introduce-parameter --range 2:11-2:15 --new-name tax --use-default-value
+> introduce-parameter --range 2:11-2:15 --new-name tax
+--- main.py
+def f(a):
+    tax = 1.25
+    return a * tax
+print(f(4))
+#### d_inverse_reassigned
+> introduce-parameter --range 2:11-2:15 --new-name tax
+--- main.py
+def f(a):
+    tax = 1.25
+    tax += 1
+    del tax
+    tax = 3
+    return a * tax
+print(f(4))
+#### d_inverse_nested_nonlocal
+> introduce-parameter --range 2:11-2:15 --new-name tax
+--- main.py
+def f(a):
+    tax = 1.25
+    def g():
+        nonlocal tax
+        tax = 2
+    g()
+    return a * tax
+print(f(4))
+#### d_inverse_two_targets
+> introduce-parameter --range 2:19-2:23 --new-name tax
+--- main.py
+def f(a):
+    tax = other = 1.25
+    return a * tax * other
+print(f(4))
+#### d_inverse_locals
+> introduce-parameter --range 2:11-2:15 --new-name tax
+--- main.py
+def f(a):
+    tax = 1.25
+    return sorted(locals())
+print(f(4))
+#### d_inverse_semicolon
+> introduce-parameter --range 2:11-2:15 --new-name tax
+--- main.py
+def f(a):
+    tax = 1.25; print('x')
+    return a * tax
+print(f(4))
+#### d_inverse_call
+> introduce-parameter --range 3:11-3:22 --new-name tax
+--- main.py
+import time
+def f(a):
+    tax = time.time()
+    return a if tax else 0
+print(f(4))
+#### d_inverse_docstring_before
+> introduce-parameter --range 3:11-3:15 --new-name tax
+--- main.py
+def f(a):
+    '''doc'''
+    tax = 1.25
+    return a * tax
+print(f(4), f.__doc__)
+#### x_nonlocal_bump_other_arg
+> introduce-parameter --range 2:12-2:22 --new-name tax
+--- main.py
+def total(price, count):
+    cost = str(price)
+    return cost + str(count)
+def bill():
+    c = 3
+    def bump():
+        nonlocal c
+        c += 10
+        return 2
+    return total(c, bump())
+print(bill())
+#### x_global_bump_other_arg
+> introduce-parameter --range 2:12-2:22 --new-name tax
+--- main.py
+def total(price, count):
+    cost = str(price)
+    return cost + str(count)
+C = 3
+def bump():
+    global C
+    C += 10
+    return 2
+print(total(C, bump()))
+#### x_global_const_arg
+> introduce-parameter --range 2:12-2:22 --new-name tax
+--- main.py
+def total(price, count):
+    cost = str(price)
+    return cost + str(count)
+C = 3
+def bump():
+    return 2
+print(total(C, bump()))
+#### x_global_bump_exec
+> introduce-parameter --range 2:12-2:22 --new-name tax
+--- main.py
+def total(price, count):
+    cost = str(price)
+    return cost + str(count)
+C = 3
+def bump():
+    globals().update(C=13)
+    return 2
+print(total(C, bump()))
+#### x_local_bump_by_callee_frame
+> introduce-parameter --range 2:12-2:22 --new-name tax
+--- main.py
+def total(price, count):
+    cost = str(price)
+    return cost + str(count)
+import sys
+def bump():
+    f = sys._getframe(1)
+    f.f_locals['c'] = 13
+    return 2
+def bill():
+    c = 3
+    return total(c, bump())
+print(bill())
+#### x_local_in_generator_caller
+> introduce-parameter --range 2:12-2:22 --new-name tax
+--- main.py
+def total(price, count):
+    cost = str(price)
+    return cost + str(count)
+def bill():
+    c = 3
+    def later():
+        nonlocal c
+        c = 99
+    r = total(c, 2)
+    later()
+    return r
+print(bill())
+#### x_class_attr_caller_cell
+> introduce-parameter --range 2:12-2:22 --new-name tax
+--- main.py
+def total(price, count):
+    cost = str(price)
+    return cost + str(count)
+def bill():
+    c = 3
+    class K:
+        def bump(self):
+            nonlocal c
+            c = 50
+            return 2
+    return total(c, K().bump())
+print(bill())
+#### x_loop_var_closure
+> introduce-parameter --range 2:12-2:22 --new-name tax
+--- main.py
+def total(price, count):
+    cost = str(price)
+    return cost + str(count)
+def bill():
+    out = []
+    for c in [1, 2]:
+        def bump():
+            nonlocal c
+            c = 77
+            return 0
+        out.append(total(c, bump()))
+    return out
+print(bill())
+#### x_comp_var_walrus
+> introduce-parameter --range 2:12-2:22 --new-name tax
+--- main.py
+def total(price, count):
+    cost = str(price)
+    return cost + str(count)
+print([total(c, 9) for c in [1]])
+#### x_kw_order
+> introduce-parameter --range 2:12-2:22 --new-name tax
+--- main.py
+def total(price, count):
+    cost = str(price)
+    return cost + str(count)
+def bill():
+    c = 3
+    def bump():
+        nonlocal c
+        c += 10
+        return 2
+    return total(count=bump(), price=c)
+print(bill())
+#### m_alias
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+g = total
+print(g(1, 2))
+#### m_partial
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+import functools
+print(functools.partial(total, 1)(2))
+#### m_callback
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+print(list(map(total, [1], [2])))
+#### m_other_file
+> introduce-parameter --file lib.py --range 2:28-2:32 --new-name tax
+--- main.py
+import lib
+from lib import total as t
+print(lib.total(1, 2), t(3, 4))
+--- lib.py
+def total(price, count):
+    return price * count * 1.25
+#### m_reexport
+> introduce-parameter --file pkg/impl.py --range 2:28-2:32 --new-name tax
+--- main.py
+from pkg import total
+print(total(1, 2))
+--- pkg/__init__.py
+from .impl import total
+--- pkg/impl.py
+def total(price, count):
+    return price * count * 1.25
+#### m_doctest
+> introduce-parameter --range 6:28-6:32 --new-name tax
+> introduce-parameter --range 6:28-6:32 --new-name tax --use-default-value
+--- main.py
+def total(price, count):
+    '''
+    >>> total(1, 2)
+    2.5
+    '''
+    return price * count * 1.25
+print(total(1, 2))
+#### m_mock_patch
+> introduce-parameter --file lib.py --range 2:28-2:32 --new-name tax
+--- main.py
+import lib
+from unittest import mock
+with mock.patch('lib.total', lambda a, b: 'fake'):
+    print(lib.bill())
+--- lib.py
+def total(price, count):
+    return price * count * 1.25
+def bill():
+    return total(1, 2)
+#### m_mock_autospec
+> introduce-parameter --file lib.py --range 2:28-2:32 --new-name tax
+--- main.py
+import lib
+from unittest import mock
+with mock.patch.object(lib, 'total', autospec=True) as m:
+    m.return_value = 1
+    print(lib.bill())
+--- lib.py
+def total(price, count):
+    return price * count * 1.25
+def bill():
+    return total(1, 2)
+#### m_pytest_test_fn
+> introduce-parameter --file test_x.py --range 2:16-2:20 --new-name tax
+--- main.py
+print('ok')
+--- test_x.py
+def test_total():
+    assert 2 * 1.25 == 2.5
+#### m_pytest_fixture_like
+> introduce-parameter --file conftest.py --range 4:12-4:16 --new-name tax
+--- main.py
+print('ok')
+--- conftest.py
+import pytest
+@pytest.fixture
+def rate():
+    return 1.25
+#### m_unittest_method
+> introduce-parameter --range 4:30-4:34 --new-name tax --use-default-value
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def test_a(self):
+        self.assertEqual(2 * 1.25, 2.5)
+unittest.main(argv=['x'], exit=False)
+#### m_main_entry
+> introduce-parameter --file lib.py --range 2:15-2:19 --new-name tax
+--- main.py
+import lib
+lib.main()
+--- lib.py
+def main():
+    print(2 * 1.25)
+--- pyproject.toml
+[project]
+name='x'
+version='1'
+[project.scripts]
+x='lib:main'
+#### m_atexit
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+import atexit
+atexit.register(total, 1, 2)
+print('ok')
+#### m_thread_target
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+import threading
+t = threading.Thread(target=total, args=(1, 2)); t.start(); t.join()
+print('ok')
+#### m_dunder_module_getattr
+: python 3.7
+> introduce-parameter --file lib.py --range 2:19-2:22 --new-name tax
+> introduce-parameter --file lib.py --range 2:19-2:22 --new-name tax --use-default-value
+--- main.py
+import lib
+print(lib.anything)
+--- lib.py
+def __getattr__(name):
+    return name + '!'
+#### m_class_call_site
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+class K:
+    v = total(1, 2)
+    def m(self):
+        return total(3, 4)
+print(K.v, K().m())
+#### m_class_body_has_total
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+class K:
+    def total(a, b, tax=0):
+        return 'method'
+    v = total(1, 2)
+print(K.v)
+#### m_decorator_call_site
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+def deco(n):
+    return lambda f: f
+@deco(total(1, 2))
+def g(x=total(3, 4)):
+    return x
+print(g())
+#### m_lambda_call_site
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+f = lambda: total(1, 2)
+print(f())
+#### m_genexp_lazy_call_site
+> introduce-parameter --range 6:9-6:13 --new-name tax
+--- main.py
+numbers = []
+def nn():
+    numbers.append(len(numbers))
+    return numbers[-1]
+def label(k):
+    n = nn()
+    return k + str(n)
+g = (label(k) for k in 'ab')
+numbers.append(9)
+print(list(g), numbers)
+#### m_recursive_default
+> introduce-parameter --range 2:12-2:13 --new-name tax
+--- main.py
+def fact(n):
+    if n < 2:
+        return 1
+    return n * fact(n - 1)
+print(fact(5))
+#### m_recursive_kw
+> introduce-parameter --range 2:12-2:13 --new-name tax
+--- main.py
+def fact(n, acc=1):
+    if n < 2:
+        return acc
+    return fact(n - 1, acc=acc * n)
+print(fact(5))
+#### m_nested_recursive
+> introduce-parameter --range 3:16-3:17 --new-name tax
+--- main.py
+def outer():
+    def fact(n):
+        if n < 2:
+            return 1
+        return n * fact(n - 1)
+    return fact(5)
+print(outer())
+#### m_two_defs
+> introduce-parameter --range 2:28-2:32 --new-name tax
+--- main.py
+def total(price, count):
+    return price * count * 1.25
+def total(a, b):
+    return 'second'
+print(total(1, 2))
+#### m_rebound_other_module
+> introduce-parameter --file lib.py --range 2:28-2:32 --new-name tax
+--- main.py
+import lib
+lib.total = lambda a, b: 'fake'
+print(lib.bill())
+--- lib.py
+def total(price, count):
+    return price * count * 1.25
+def bill():
+    return total(1, 2)
+#### m_override_super
+> introduce-parameter --range 3:20-3:21 --new-name tax --use-default-value
+> introduce-parameter --range 6:35-6:36 --new-name tax --use-default-value
+--- main.py
+class A:
+    def total(self, p):
+        return p * 2
+class B(A):
+    def total(self, p):
+        return super().total(p) + 1
+print(B().total(3), A().total(3))
+#### m_protocol_abstract
+> introduce-parameter --range 7:20-7:21 --new-name tax --use-default-value
+--- main.py
+import abc
+class A(abc.ABC):
+    @abc.abstractmethod
+    def total(self, p): ...
+class B(A):
+    def total(self, p):
+        return p + 1
+print(B().total(3))
+#### m_with_around
+> introduce-parameter --range 4:20-4:21 --new-name tax
+--- main.py
+import contextlib
+def f(a):
+    with contextlib.suppress(Exception):
+        return a + 1
+print(f(1))
+#### m_try_around
+> introduce-parameter --range 3:20-3:21 --new-name tax
+--- main.py
+def f(a):
+    try:
+        return a + 1
+    except TypeError:
+        return 0
+print(f(1), f('x'))

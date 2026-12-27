@@ -1,0 +1,4859 @@
+#### .-1
+> batch
+>> {"refactoring": "extract-iife", "location": {"file": "main.py", "selectionPattern": "    log\\((a \\+ b)\\)\\n"}, "options": {"newName": "add", "allOccurrences": true}}
+>> {"refactoring": "extract-variable", "location": {"file": "main.py", "selectionPattern": "    log\\((c \\* d), a"}, "options": {"newName": "prod", "allOccurrences": true, "allowFewerEvaluations": true}}
+> batch
+>> {"refactoring": "extract-variable", "location": {"file": "main.py", "selectionPattern": "    log\\((c \\* d), a"}, "options": {"newName": "prod", "allOccurrences": true, "allowFewerEvaluations": true}}
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "c \\* d, (10)\\)"}, "options": {"newName": "TEN", "allOccurrences": true}}
+> batch
+>> {"refactoring": "extract-iife", "location": {"file": "main.py", "selectionPattern": "    log\\((a \\+ b)\\)\\n"}, "options": {"newName": "add", "allOccurrences": true}}
+>> {"refactoring": "extract-variable", "location": {"file": "main.py", "selectionPattern": "    log\\((c \\* d), a"}, "options": {"newName": "prod", "allOccurrences": true, "allowFewerEvaluations": true}}
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "c \\* d, (10)\\)"}, "options": {"newName": "TEN", "allOccurrences": true}}
+> batch
+>> {"refactoring": "extract-iife", "location": {"file": "main.py", "selectionPattern": "    log\\((a \\+ b)\\)\\n"}, "options": {"newName": "fn", "allOccurrences": true}}
+>> {"refactoring": "extract-iife", "location": {"file": "main.py", "selectionPattern": "    log\\((c \\* d), a"}, "options": {"newName": "fn", "allOccurrences": true}}
+> batch
+>> {"refactoring": "extract-variable", "location": {"file": "main.py", "selectionPattern": "    log\\((c \\* d), a"}, "options": {"newName": "fn", "allOccurrences": true, "allowFewerEvaluations": true}}
+>> {"refactoring": "extract-variable", "location": {"file": "main.py", "selectionPattern": "    log\\(a \\+ b, c \\* d, (10)\\)"}, "options": {"newName": "fn", "allOccurrences": true}}
+> batch
+>> {"refactoring": "extract-iife", "location": {"file": "main.py", "selectionPattern": "    log\\((a \\+ b)\\)\\n"}, "options": {"newName": "add", "allOccurrences": true}}
+>> {"refactoring": "extract-variable", "location": {"file": "main.py", "selectionPattern": "    log\\(c \\* d, (a) \\+ b\\)"}, "options": {"newName": "aa", "allOccurrences": true}}
+> batch
+>> {"refactoring": "extract-iife", "location": {"file": "main.py", "selectionPattern": "    log\\((a \\+ b)\\)\\n"}, "options": {"newName": "add", "allOccurrences": true}}
+>> {"refactoring": "extract-iife", "location": {"file": "main.py", "selectionPattern": "    log\\(a \\+ b, (c \\* d), 10"}, "options": {"newName": "mul", "allOccurrences": true}}
+> batch --best-effort
+>> {"refactoring": "extract-variable", "location": {"file": "main.py", "selectionPattern": "    log\\((a \\+ b)\\)\\n"}, "options": {"newName": "s", "allOccurrences": true}}
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "c \\* d, (10)\\)"}, "options": {"newName": "TEN", "allOccurrences": true}}
+> batch
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "c \\* d, (10)\\)"}, "options": {"newName": "TEN", "allOccurrences": true, "additionalOccurrences": [{"file": "main.py", "selectionPattern": "b \\+ (10)"}]}}
+> batch
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "c \\* d, (10)\\)"}, "options": {"newName": "TEN", "allOccurrences": "true"}}
+> batch
+>> {"refactoring": "extract-iife", "location": {"file": "main.py", "selectionPattern": "    log\\((a \\+ b)\\)\\n"}, "options": {"allOccurrences": true}}
+> batch
+>> {"refactoring": "extract-iife", "location": {"file": "main.py", "selectionPattern": "    log\\((a \\+ b)\\)\\n"}, "options": {"newName": "add"}}
+--- main.py
+def report(a, b, c, d, log):
+    log(a + b)
+    log(c * d, a + b)
+    a = a * 2
+    log(a + b, c * d, 10)
+    return a + b + 10
+
+print(report(1, 2, 3, 4, print), 10)
+#### .-2
+> batch
+>> {"refactoring": "extract-variable", "location": {"file": "main.py", "selectionPattern": "def f\\(a, z, log\\):\\n    log\\((a)\\)"}, "options": {"newName": "v", "allOccurrences": true}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "selectionPattern": "def f\\(a, (z), log"}, "options": {"newName": "q"}}
+--- main.py
+def f(a, z, log):
+    log(a)
+    log(z)
+    log(a)
+
+f(1, 2, print)
+#### .-3
+> batch
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "x \\+ (10)"}, "options": {"newName": "TEN", "allOccurrences": true}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "selectionPattern": "def g\\((y)\\)"}, "options": {"newName": "TEN"}}
+> batch
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "x \\+ (10)"}, "options": {"newName": "TEN", "allOccurrences": true}}
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "y \\+ (10)"}, "options": {"newName": "DIX", "allOccurrences": true}}
+--- main.py
+def f(x):
+    return x + 10
+
+def g(y):
+    return y + 10
+
+print(f(1), g(2))
+#### .-4
+> batch
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "x \\+ (10)"}, "options": {"newName": "TEN", "allOccurrences": true}}
+>> {"refactoring": "extract-constant", "location": {"file": "other.py", "selectionPattern": "y \\+ (10)"}, "options": {"newName": "TEN", "allOccurrences": true}}
+--- main.py
+import other
+def f(x):
+    return x + 10
+
+print(f(1), other.g(2), 10)
+--- other.py
+def g(y):
+    return y + 10
+#### .-5
+> batch
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "x \\+ (10)"}, "options": {"newName": "TEN", "allOccurrences": true}}
+--- main.py
+from other import *
+def f(x):
+    return x + 10
+
+print(f(1), g(2), 10, TEN)
+--- other.py
+TEN = "other ten"
+def g(y):
+    return y + 10
+#### .-6
+> batch
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "x \\+ (10)"}, "options": {"newName": "TEN", "allOccurrences": true}}
+--- main.py
+import other
+def f(x):
+    return x + 10
+
+print(f(1), other.g(2), 10)
+--- other.py
+def g(y):
+    import main
+    return y + getattr(main, "TEN", 5)
+#### .-7
+> batch
+>> {"refactoring": "extract-constant", "location": {"file": "other.py", "selectionPattern": "y \\+ (10)"}, "options": {"newName": "TEN", "allOccurrences": true}}
+--- main.py
+TEN = "main ten"
+from other import *
+print(g(2), TEN)
+--- other.py
+def g(y):
+    return y + 10
+#### .-8
+> batch
+>> {"refactoring": "extract-iife", "location": {"file": "main.py", "selectionPattern": "    log\\((a \\+ b)\\)\\r?\\n"}, "options": {"newName": "add", "allOccurrences": true}}
+>> {"refactoring": "extract-variable", "location": {"file": "main.py", "selectionPattern": "    log\\((c \\* d), a"}, "options": {"newName": "prod", "allOccurrences": true, "allowFewerEvaluations": true}}
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "c \\* d, (10)\\)"}, "options": {"newName": "TEN", "allOccurrences": true}}
+--- main.py (escaped)
+def report(a, b, c, d, log):\r\n
+    log(a + b)\r\n
+    log(c * d, a + b)\r\n
+    a = a * 2\r\n
+    log(a + b, c * d, 10)\r\n
+    return a + b + 10\r\n
+\r\n
+print(report(1, 2, 3, 4, print), 10)\r\n
+#### .-9
+> batch
+>> {"refactoring": "extract-iife", "location": {"file": "main.py", "selectionPattern": "    log\\((a \\+ b)\\)\\s"}, "options": {"newName": "add", "allOccurrences": true}}
+>> {"refactoring": "extract-variable", "location": {"file": "main.py", "selectionPattern": "    log\\((c \\* d), a"}, "options": {"newName": "prod", "allOccurrences": true, "allowFewerEvaluations": true}}
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "c \\* d, (10)\\)"}, "options": {"newName": "TEN", "allOccurrences": true}}
+--- main.py (escaped)
+def report(a, b, c, d, log):\r
+    log(a + b)\r
+    log(c * d, a + b)\r
+    a = a * 2\r
+    log(a + b, c * d, 10)\r
+    return a + b + 10\r
+\r
+print(report(1, 2, 3, 4, print), 10)\r
+#### .-10
+> batch
+>> {"refactoring": "extract-iife", "location": {"file": "main.py", "selectionPattern": "log\\((a \\+ b), "}, "options": {"newName": "somm\u00e9", "allOccurrences": true}}
+>> {"refactoring": "extract-constant", "location": {"file": "main.py", "selectionPattern": "return (\"\u00e9\ud83d\ude00\")"}, "options": {"newName": "CAF\u00c9", "allOccurrences": true}}
+--- main.py
+def report(a, b, log):
+	if a:
+		log(a + b, "é😀")
+		a = a * 2
+		log("é😀", a + b)
+	return "é😀"
+
+print(report(1, 2, print))
+#### .-11
+> batch
+>> {"refactoring": "extract-iife", "location": {"file": "main.py", "selectionPattern": "def f\\(a, b, log\\):\\s+log\\((a \\+ b)\\)"}, "options": {"newName": "add", "allOccurrences": true}}
+--- main.py (escaped)
+def f(a, b, log):\r\n
+    log(a + b)\n
+    a = 5\r
+    log(a + b)\n
+\n
+f(1, 2, print)\n
+#### swap
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "run"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "helper"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "run"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "third"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 6, "column": 9}, "end": {"line": 6, "column": 9}}, "options": {"newName": "helper"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "run"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "go"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "zz"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "zz"}}
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "zz"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "zz"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 9, "column": 9}, "end": {"line": 9, "column": 9}}, "options": {"newName": "bb"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 9, "column": 9}, "end": {"line": 9, "column": 9}}, "options": {"newName": "aa"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "bb"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "aa"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "zed"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 9}, "end": {"line": 14, "column": 9}}, "options": {"newName": "helper"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "zed"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "third"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "zed"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 9}, "end": {"line": 14, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "zz"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 30}, "end": {"line": 5, "column": 30}}, "options": {"newName": "run"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 19, "column": 21}, "end": {"line": 19, "column": 21}}, "options": {"newName": "helper"}}
+--- main.py
+class C:
+    def helper(self):
+        return "C#h"
+    def run(self):
+        return "run+" + self.helper()
+    def third(self):
+        return "third"
+class E(C):
+    def helper(self):
+        return "E#h+" + super().helper()
+class D:
+    def helper(self):
+        return "D#h"
+    def zed(self):
+        return "D#z"
+c = C()
+e = E()
+d = D()
+print(c.helper(), c.run(), c.third(), e.helper(), e.run(), d.helper(), d.zed())
+#### method-and-attr-merge
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "zz"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 14}, "end": {"line": 3, "column": 14}}, "options": {"newName": "zz"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "count"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 14}, "end": {"line": 3, "column": 14}}, "options": {"newName": "helper"}}
+--- main.py
+class C:
+    def __init__(self):
+        self.count = 1
+    def helper(self):
+        return "C#h"
+    def show(self):
+        return str(self.count) + self.helper()
+c = C()
+print(c.show(), c.helper())
+#### method-and-global-capture
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 9}, "end": {"line": 3, "column": 9}}, "options": {"newName": "zz", "allowOpenClass": true}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 1, "column": 1}, "end": {"line": 1, "column": 1}}, "options": {"newName": "zz", "allowOpenClass": true}}
+--- main.py
+g = "glob"
+class C:
+    def helper(self):
+        return "C#h"
+    x = g
+c = C()
+print(c.helper(), C.x if isinstance(C.x, str) else "captured")
+#### method-and-global-capture2
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 9}, "end": {"line": 3, "column": 9}}, "options": {"newName": "zz"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 1, "column": 1}, "end": {"line": 1, "column": 1}}, "options": {"newName": "zz"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 1, "column": 1}, "end": {"line": 1, "column": 1}}, "options": {"newName": "zz"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 9}, "end": {"line": 3, "column": 9}}, "options": {"newName": "zz"}}
+--- main.py
+g = "glob"
+class C:
+    def helper(self):
+        return "C#h"
+    x = g
+c = C()
+print(c.helper(), c.x if isinstance(c.x, str) else "captured")
+#### method-and-var
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "zz"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 9, "column": 5}, "end": {"line": 9, "column": 5}}, "options": {"newName": "c"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "zz"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 7}, "end": {"line": 4, "column": 7}}, "options": {"newName": "C2"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 1, "column": 7}, "end": {"line": 1, "column": 7}}, "options": {"newName": "K"}}
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "zz"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 7}, "end": {"line": 4, "column": 7}}, "options": {"newName": "C"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 1, "column": 7}, "end": {"line": 1, "column": 7}}, "options": {"newName": "D"}}
+--- main.py
+class C:
+    def helper(self):
+        return "C#h"
+class D:
+    def helper(self):
+        return "D#h"
+def f():
+    c = C()
+    d = D()
+    return c.helper() + d.helper()
+print(f())
+#### method-and-param
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "zz"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 22}, "end": {"line": 2, "column": 22}}, "options": {"newName": "b"}}
+--- main.py
+class C:
+    def helper(self, a):
+        return "C#h" + a
+    def run(self, a):
+        return self.helper(a=a)
+c = C()
+print(c.run(a="x"), c.helper(a="y"))
+#### bfuzz-1
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 3, "column": 38}, "end": {"line": 3, "column": 38}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+from m1 import K0
+class K1(object):
+    def helper(self):
+        return 'K1H'
+    @staticmethod
+    def go():
+        return 'K1G'
+(v0 := K0())
+g0go = v0.go
+(v1 := K1())
+g1helper = v1.helper
+g1go = v1.go
+print(K0.helper(v0), g0go(), v0.calc(), g1helper(), g1go())
+--- m0.py
+
+--- m1.py
+class K0:
+    def helper(self):
+        return 'K0H' + (lambda: self.go())()
+    def go(self):
+        return 'K0G'
+    @staticmethod
+    def calc():
+        return 'K0C'
+#### bfuzz-2
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H'
+    def calc(self):
+        return 'K0C'
+class K1(object):
+    @staticmethod
+    def helper():
+        return 'K1H'
+class K2:
+    def calc(self):
+        return 'K2C'
+(v0 := K0())
+g0helper = v0.helper
+def f1():
+    o = K1()
+    return o.helper()
+(v2 := K2())
+print(g0helper(), v0.calc(), f1(), v2.calc())
+#### bfuzz-3
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 10}, "end": {"line": 10, "column": 10}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+from m0 import K0 as K0_
+import m0
+class K2(m0.K1):
+    @staticmethod
+    def calc():
+        return 'K2C'
+v0 = K0_()
+v2 = K2()
+g2helper = v2.helper
+print(v0.helper(), K0_.go(v0), m0.K1().helper(), m0.K1().go(), m0.K1.calc(), g2helper(), v2.go(), v2.calc())
+--- m0.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + (lambda: self.go())()
+    def go(self):
+        return 'K0G'
+class K1(K0):
+    def go(self):
+        return 'K1G'
+    @staticmethod
+    def calc():
+        return 'K1C'
+--- m1.py
+
+#### bfuzz-4
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 26, "column": 14}, "end": {"line": 26, "column": 14}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 9, "column": 38}, "end": {"line": 9, "column": 38}}, "options": {"newName": "calc"}}
+--- main.py
+from m0 import K1
+import m0
+class K2(m0.K0):
+    @staticmethod
+    def helper():
+        return 'K2H'
+    def go(self):
+        return 'K2G' + super().go()
+    @staticmethod
+    def calc():
+        return 'K2C'
+class K3(object):
+    def helper(self):
+        return 'K3H' + (lambda: self.go())()
+    def go(self):
+        return 'K3G'
+(v0 := m0.K0())
+g0go = v0.go
+g0calc = v0.calc
+def f1():
+    o = K1()
+    return o.go() + o.calc() + o.helper()
+g2helper = K2().helper
+def f3():
+    o = K3()
+    return o.helper() + o.go()
+print(g0go(), g0calc(), f1(), K2().go(), K2.calc(), g2helper(), f3())
+--- m0.py
+class K0(object):
+    def go(self):
+        return 'K0G'
+    @staticmethod
+    def calc():
+        return 'K0C'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + (lambda: self.go())()
+    @staticmethod
+    def calc():
+        return 'K1C'
+--- m1.py
+
+#### bfuzz-5
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 18}, "end": {"line": 8, "column": 18}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 9}, "end": {"line": 3, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+from m1 import K1
+class K0:
+    def calc(self):
+        return 'K0C'
+def f0():
+    o = K0()
+    return o.calc()
+print(f0(), K1().helper())
+--- m0.py
+
+--- m1.py
+class K1:
+    def helper(self):
+        return 'K1H'
+#### bfuzz-6
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 18, "column": 14}, "end": {"line": 18, "column": 14}}, "options": {"newName": "bb"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "aa"}}
+--- main.py
+from m0 import K2
+from m1 import K4
+import m0
+class K0:
+    def helper(self):
+        return 'K0H' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K0C'
+class K3(object):
+    @classmethod
+    def helper(cls):
+        return 'K3H' + cls.__name__
+v1 = m0.K1()
+g2go = K2().go
+(v3 := K3())
+def f4():
+    o = K4()
+    return o.calc() + o.helper() + o.go()
+print(K0().helper(), K0().calc(), v1.calc(), K2().calc(), K2().helper(), g2go(), K3.helper(), f4())
+--- m0.py
+class K1(object):
+    def calc(self):
+        return 'K1C'
+class K2(K1):
+    def helper(self):
+        return 'K2H' + ''.join([self.go() for _ in range(1)])
+    def go(self):
+        return 'K2G'
+--- m1.py
+from m0 import K2
+class K4(K2):
+    def helper(self):
+        return 'K4H'
+    def go(self):
+        return 'K4G' + super(K4, self).go() + K4.calc(self)
+    def calc(self):
+        return 'K4C' + super(K4, self).calc()
+#### bfuzz-7
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 16, "column": 38}, "end": {"line": 16, "column": 38}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 3, "column": 9}, "end": {"line": 3, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+from m0 import K3 as K3_
+import m0
+class K1(m0.K0):
+    @staticmethod
+    def helper():
+        return 'K1H'
+    @classmethod
+    def go(cls):
+        return 'K1G' + cls.__name__
+def f1():
+    o = K1()
+    return o.calc() + o.helper() + o.go()
+def f2():
+    o = m0.K2()
+    return o.calc() + o.helper() + o.go()
+(v3 := K3_())
+print(m0.K0.calc(), f1(), f2(), f'{v3.helper()}', f'{v3.go()}')
+--- m0.py
+class K0:
+    @staticmethod
+    def calc():
+        return 'K0C'
+class K2(K0):
+    @staticmethod
+    def helper():
+        return 'K2H'
+    def go(self):
+        return 'K2G'
+    @staticmethod
+    def calc():
+        return 'K2C'
+class K3:
+    def helper(self):
+        return 'K3H' + ''.join([self.go() for _ in range(1)])
+    def go(self):
+        return 'K3G'
+--- m1.py
+
+#### bfuzz-8
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+class K0:
+    @classmethod
+    def calc(cls):
+        return 'K0C' + cls.__name__
+class K1(K0):
+    def helper(self):
+        return 'K1H'
+    @staticmethod
+    def go():
+        return 'K1G'
+    @classmethod
+    def calc(cls):
+        return 'K1C' + cls.__name__
+v0 = K0()
+(v1 := K1())
+g1helper = v1.helper
+print(f'{v0.calc()}', v1.calc(), g1helper(), f'{v1.go()}')
+#### bfuzz-9
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 38}, "end": {"line": 11, "column": 38}}, "options": {"newName": "helper"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H'
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+class K1(object):
+    def helper(self):
+        return 'K1H' + K1.calc(self)
+    def go(self):
+        return 'K1G' + (lambda: self.calc())()
+    def calc(self):
+        return 'K1C'
+g0helper = K0().helper
+print(g0helper(), K0().go(), K1().helper(), K1().go(), K1().calc())
+#### bfuzz-10
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+from m0 import K0 as K0_
+from m0 import K1
+import m0
+class K3:
+    @staticmethod
+    def go():
+        return 'K3G'
+    def calc(self):
+        return 'K3C'
+v0 = K0_()
+def f1():
+    o = K1()
+    return o.helper() + o.go()
+g2calc = m0.K2().calc
+(v3 := K3())
+g3go = v3.go
+print(f'{v0.helper()}', K0_.go(), f1(), m0.K2.helper(), m0.K2().go(), g2calc(), g3go(), f'{v3.calc()}')
+--- m0.py
+class K0(object):
+    @staticmethod
+    def helper():
+        return 'K0H'
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+class K1(K0):
+    pass
+class K2(K0):
+    @staticmethod
+    def helper():
+        return 'K2H'
+    @classmethod
+    def go(cls):
+        return 'K2G' + cls.__name__
+    def calc(self):
+        return 'K2C'
+#### bfuzz-11
+: python 3.7
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 40}, "end": {"line": 8, "column": 40}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 6, "column": 38}, "end": {"line": 6, "column": 38}}, "options": {"newName": "bb"}}
+--- main.py
+from m0 import K0
+from m0 import K0 as K0_
+from m0 import K2
+class K1(K0):
+    def helper(self):
+        return 'K1H' + (lambda: self.go())()
+    def go(self):
+        return 'K1G' + super(K1, self).go()
+v0 = K0_()
+g0go = v0.go
+g1go = K1().go
+v2 = K2()
+g2helper = v2.helper
+g2go = v2.go
+print(v0.helper(), g0go(), f'{K1().helper()}', g1go(), g2helper(), g2go())
+--- m0.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + (lambda: self.go())()
+    def go(self):
+        return 'K0G'
+class K2(K0):
+    def helper(self):
+        return 'K2H'
+#### bfuzz-12
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 10}, "end": {"line": 14, "column": 10}}, "options": {"newName": "fresh"}}
+--- main.py
+from m0 import K3 as K3_
+import m0
+class K0:
+    def helper(self):
+        return 'K0H'
+class K1(K0):
+    def go(self):
+        return 'K1G'
+(v0 := K0())
+(v1 := K1())
+def f3():
+    o = K3_()
+    return o.go() + o.helper()
+print(v0.helper(), v1.helper(), K1.go(v1), m0.K2().go(), f3())
+--- m0.py
+class K2:
+    def go(self):
+        return 'K2G'
+class K3(K2):
+    def helper(self):
+        return 'K3H'
+    def go(self):
+        return 'K3G' + super().go()
+--- m1.py
+
+#### bfuzz-13
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 29}, "end": {"line": 12, "column": 29}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 17, "column": 14}, "end": {"line": 17, "column": 14}}, "options": {"newName": "calc"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H'
+class K1:
+    @classmethod
+    def helper(cls):
+        return 'K1H' + cls.__name__
+    def calc(self):
+        return 'K1C'
+class K2:
+    def go(self):
+        return 'K2G' + self.calc()
+    def calc(self):
+        return 'K2C'
+def f0():
+    o = K0()
+    return o.helper()
+(v1 := K1())
+(v2 := K2())
+print(f0(), K1.helper(), f'{v1.calc()}', v2.go(), v2.calc())
+#### bfuzz-14
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 9}, "end": {"line": 3, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 9, "column": 9}, "end": {"line": 9, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+class K0(object):
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    def calc(self):
+        return 'K0C'
+class K1(object):
+    @staticmethod
+    def go():
+        return 'K1G'
+    def calc(self):
+        return 'K1C'
+class K2(K0):
+    def go(self):
+        return 'K2G'
+class K3(K1):
+    def helper(self):
+        return 'K3H' + f'{self.calc()}'
+    def calc(self):
+        return 'K3C'
+v0 = K0()
+g0calc = v0.calc
+v1 = K1()
+v2 = K2()
+g2calc = v2.calc
+g2go = v2.go
+g3helper = K3().helper
+print(v0.helper(), g0calc(), K1.go(), K1.calc(v1), v2.helper(), g2calc(), g2go(), K3().go(), K3().calc(), g3helper())
+#### bfuzz-15
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 15, "column": 9}, "end": {"line": 15, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 17, "column": 9}, "end": {"line": 17, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+import m0
+class K0(object):
+    @staticmethod
+    def go():
+        return 'K0G'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K1C'
+class K2(K1):
+    def helper(self):
+        return 'K2H' + super().helper() + (lambda: self.calc())()
+    @staticmethod
+    def go():
+        return 'K2G'
+    def calc(self):
+        return 'K2C' + super(K2, self).calc()
+class K3(K2):
+    def helper(self):
+        return 'K3H' + super().helper() + K3.calc(self)
+    @staticmethod
+    def go():
+        return 'K3G'
+(v0 := K0())
+(v1 := K1())
+g1helper = v1.helper
+g1calc = v1.calc
+g2helper = K2().helper
+v3 = K3()
+g3helper = v3.helper
+g3calc = v3.calc
+v4 = m0.K4()
+print(f'{v0.go()}', K1.go(), g1helper(), g1calc(), K2.go(), g2helper(), K2().calc(), K3.go(), g3helper(), g3calc(), v4.go(), m0.K4.calc(v4))
+--- m0.py
+class K4(object):
+    def go(self):
+        return 'K4G'
+    def calc(self):
+        return 'K4C'
+#### bfuzz-16
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 31, "column": 14}, "end": {"line": 31, "column": 14}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+import m0
+import m1
+class K1(m0.K0):
+    def go(self):
+        return 'K1G' + super(K1, self).go()
+    @classmethod
+    def calc(cls):
+        return 'K1C' + cls.__name__
+class K2(object):
+    def helper(self):
+        return 'K2H' + (lambda: self.go())()
+    def go(self):
+        return 'K2G'
+class K4(m0.K0):
+    def helper(self):
+        return 'K4H' + self.go()
+    def go(self):
+        return 'K4G' + super(K4, self).go()
+    @classmethod
+    def calc(cls):
+        return 'K4C' + cls.__name__
+(v0 := m0.K0())
+g0go = v0.go
+v1 = K1()
+g1calc = v1.calc
+def f2():
+    o = K2()
+    return o.helper() + o.go()
+def f3():
+    o = m1.K3()
+    return o.go() + o.calc() + o.helper()
+print(g0go(), m0.K0.calc(), v1.go(), g1calc(), f2(), f3(), f'{K4().go()}', K4().calc(), K4().helper())
+--- m0.py
+class K0:
+    def go(self):
+        return 'K0G'
+    @classmethod
+    def calc(cls):
+        return 'K0C' + cls.__name__
+--- m1.py
+from m0 import K0
+class K3(K0):
+    def helper(self):
+        return 'K3H' + ''.join([self.go() for _ in range(1)])
+    def go(self):
+        return 'K3G'
+    @classmethod
+    def calc(cls):
+        return 'K3C' + cls.__name__
+#### bfuzz-17
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 9, "column": 9}, "end": {"line": 9, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 12, "column": 40}, "end": {"line": 12, "column": 40}}, "options": {"newName": "helper"}}
+--- main.py
+from m0 import K3
+from m0 import K4 as K4_
+class K0:
+    def helper(self):
+        return 'K0H'
+    @staticmethod
+    def calc():
+        return 'K0C'
+class K1(object):
+    @classmethod
+    def helper(cls):
+        return 'K1H' + cls.__name__
+    @staticmethod
+    def calc():
+        return 'K1C'
+class K2(object):
+    def helper(self):
+        return 'K2H' + (lambda: self.go())()
+    def go(self):
+        return 'K2G'
+g0helper = K0().helper
+g1calc = K1().calc
+(v2 := K2())
+v3 = K3()
+(v4 := K4_())
+g4helper = v4.helper
+print(g0helper(), K0.calc(), K1().helper(), g1calc(), f'{v2.helper()}', K2.go(v2), K3.helper(v3), v3.go(), v3.calc(), g4helper(), v4.go(), f'{v4.calc()}')
+--- m0.py
+class K3:
+    def helper(self):
+        return 'K3H'
+    def go(self):
+        return 'K3G'
+    def calc(self):
+        return 'K3C'
+class K4(K3):
+    def helper(self):
+        return 'K4H' + (lambda: self.calc())()
+    def calc(self):
+        return 'K4C' + super(K4, self).calc()
+--- m1.py
+
+#### bfuzz-18
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 15, "column": 9}, "end": {"line": 15, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 25, "column": 14}, "end": {"line": 25, "column": 14}}, "options": {"newName": "calc"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H'
+    def go(self):
+        return 'K0G'
+class K1(object):
+    def helper(self):
+        return 'K1H' + f'{self.go()}'
+    def go(self):
+        return 'K1G'
+class K2:
+    @classmethod
+    def go(cls):
+        return 'K2G' + cls.__name__
+    def calc(self):
+        return 'K2C'
+class K3(K0):
+    def helper(self):
+        return 'K3H' + ''.join([self.go() for _ in range(1)])
+    def calc(self):
+        return 'K3C'
+g0go = K0().go
+def f1():
+    o = K1()
+    return o.helper() + o.go()
+(v2 := K2())
+g2go = v2.go
+g3helper = K3().helper
+g3go = K3().go
+print(K0().helper(), g0go(), f1(), g2go(), K2.calc(v2), g3helper(), g3go(), K3().calc())
+#### bfuzz-19
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+class K0(object):
+    def go(self):
+        return 'K0G'
+class K1(K0):
+    def calc(self):
+        return 'K1C'
+v0 = K0()
+print(K0.go(v0), K1().go(), K1().calc())
+#### bfuzz-20
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 9}, "end": {"line": 11, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 38}, "end": {"line": 5, "column": 38}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 16, "column": 9}, "end": {"line": 16, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + K0.calc(self)
+    def go(self):
+        return 'K0G' + (lambda: self.calc())()
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + super().helper() + f'{self.go()}'
+    def go(self):
+        return 'K1G' + super().go() + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K1C'
+class K2(object):
+    def helper(self):
+        return 'K2H'
+v0 = K0()
+(v1 := K1())
+v2 = K2()
+print(K0.helper(v0), K0.go(v0), v0.calc(), f'{v1.helper()}', v1.go(), v1.calc(), f'{v2.helper()}')
+#### bfuzz-21
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 33, "column": 14}, "end": {"line": 33, "column": 14}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H'
+    @staticmethod
+    def go():
+        return 'K0G'
+    @classmethod
+    def calc(cls):
+        return 'K0C' + cls.__name__
+class K1(K0):
+    def helper(self):
+        return 'K1H' + super().helper()
+    @staticmethod
+    def go():
+        return 'K1G'
+class K2:
+    def calc(self):
+        return 'K2C'
+class K3(K2):
+    def calc(self):
+        return 'K3C' + super(K3, self).calc()
+class K4(K0):
+    @staticmethod
+    def go():
+        return 'K4G'
+g0helper = K0().helper
+v1 = K1()
+def f2():
+    o = K2()
+    return o.calc()
+def f3():
+    o = K3()
+    return o.calc()
+g4helper = K4().helper
+g4calc = K4().calc
+print(g0helper(), K0.go(), K0().calc(), f'{v1.helper()}', K1.go(), f'{v1.calc()}', f2(), f3(), g4helper(), f'{K4().go()}', g4calc())
+#### bfuzz-22
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 16, "column": 14}, "end": {"line": 16, "column": 14}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 16, "column": 9}, "end": {"line": 16, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+from m1 import K0 as K0_
+from m1 import K2 as K2_
+import m1
+class K4(object):
+    def helper(self):
+        return 'K4H' + f'{self.calc()}'
+    def go(self):
+        return 'K4G'
+    def calc(self):
+        return 'K4C'
+def f1():
+    o = m1.K1()
+    return o.helper() + o.go() + o.calc()
+def f2():
+    o = K2_()
+    return o.helper() + o.go() + o.calc()
+print(K0_().go(), f1(), f2(), m1.K3().calc(), f'{K4().helper()}', K4().go(), K4().calc())
+--- m0.py
+
+--- m1.py
+class K0(object):
+    def go(self):
+        return 'K0G'
+class K1:
+    def helper(self):
+        return 'K1H' + self.go()
+    def go(self):
+        return 'K1G' + f'{self.calc()}'
+    def calc(self):
+        return 'K1C'
+class K2(object):
+    def helper(self):
+        return 'K2H' + ''.join([self.calc() for _ in range(1)])
+    def go(self):
+        return 'K2G' + (lambda: self.calc())()
+    def calc(self):
+        return 'K2C'
+class K3:
+    def calc(self):
+        return 'K3C'
+#### bfuzz-23
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 18, "column": 38}, "end": {"line": 18, "column": 38}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 18, "column": 38}, "end": {"line": 18, "column": 38}}, "options": {"newName": "bb"}}
+--- main.py
+class K0(object):
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    pass
+class K2(K1):
+    @classmethod
+    def helper(cls):
+        return 'K2H' + cls.__name__
+class K3:
+    def go(self):
+        return 'K3G'
+class K4(K2):
+    def go(self):
+        return 'K4G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K4C' + super().calc()
+v1 = K1()
+v2 = K2()
+g2helper = v2.helper
+g2calc = v2.calc
+def f3():
+    o = K3()
+    return o.go()
+def f4():
+    o = K4()
+    return o.helper() + o.calc() + o.go()
+print(K0().helper(), K0().calc(), K1.helper(), v1.calc(), g2helper(), g2calc(), f3(), f4())
+#### bfuzz-24
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H'
+    @staticmethod
+    def calc():
+        return 'K0C'
+class K1(object):
+    def helper(self):
+        return 'K1H'
+v1 = K1()
+print(f'{K0().helper()}', K0().calc(), v1.helper())
+#### bfuzz-25
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 9}, "end": {"line": 11, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 20, "column": 9}, "end": {"line": 20, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H'
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+    @staticmethod
+    def calc():
+        return 'K0C'
+class K1(K0):
+    def helper(self):
+        return 'K1H'
+class K2(K0):
+    @staticmethod
+    def calc():
+        return 'K2C'
+class K3(object):
+    def helper(self):
+        return 'K3H'
+    def go(self):
+        return 'K3G'
+    def calc(self):
+        return 'K3C'
+class K4(K1):
+    def helper(self):
+        return 'K4H' + super(K4, self).helper()
+    @classmethod
+    def go(cls):
+        return 'K4G' + cls.__name__
+    @staticmethod
+    def calc():
+        return 'K4C'
+def f0():
+    o = K0()
+    return o.helper() + o.go() + o.calc()
+(v1 := K1())
+v2 = K2()
+g2calc = v2.calc
+v4 = K4()
+print(f0(), v1.helper(), f'{v1.go()}', K1.calc(), v2.helper(), v2.go(), g2calc(), K3().helper(), K3().go(), K3().calc(), v4.helper(), f'{v4.go()}', f'{v4.calc()}')
+#### bfuzz-26
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+class K0(object):
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    pass
+def f0():
+    o = K0()
+    return o.helper() + o.calc()
+def f1():
+    o = K1()
+    return o.helper() + o.calc()
+print(f0(), f1())
+#### bfuzz-27
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+from m0 import K1 as K1_
+from m0 import K2
+from m0 import K3 as K3_
+class K0(object):
+    def calc(self):
+        return 'K0C'
+class K4:
+    @classmethod
+    def helper(cls):
+        return 'K4H' + cls.__name__
+    def go(self):
+        return 'K4G'
+(v0 := K0())
+g0calc = v0.calc
+def f1():
+    o = K1_()
+    return o.helper()
+(v2 := K2())
+g2helper = v2.helper
+v3 = K3_()
+v4 = K4()
+print(g0calc(), f1(), g2helper(), K3_.helper(v3), v3.go(), f'{v3.calc()}', v4.helper(), v4.go())
+--- m0.py
+class K1:
+    def helper(self):
+        return 'K1H'
+class K2(K1):
+    pass
+class K3(object):
+    def helper(self):
+        return 'K3H' + K3.go(self)
+    def go(self):
+        return 'K3G'
+    @staticmethod
+    def calc():
+        return 'K3C'
+--- m1.py
+
+#### bfuzz-28
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 38}, "end": {"line": 14, "column": 38}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 38}, "end": {"line": 14, "column": 38}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 29, "column": 14}, "end": {"line": 29, "column": 14}}, "options": {"newName": "helper"}}
+--- main.py
+class K0(object):
+    def go(self):
+        return 'K0G'
+class K1(K0):
+    def go(self):
+        return 'K1G' + super(K1, self).go()
+    def calc(self):
+        return 'K1C'
+class K2(K1):
+    @staticmethod
+    def helper():
+        return 'K2H'
+    def go(self):
+        return 'K2G' + (lambda: self.calc())()
+class K3(K1):
+    def helper(self):
+        return 'K3H'
+    def go(self):
+        return 'K3G' + (lambda: self.calc())()
+class K4(K3):
+    def helper(self):
+        return 'K4H' + super(K4, self).helper() + (lambda: self.calc())()
+(v0 := K0())
+(v1 := K1())
+g1calc = v1.calc
+v2 = K2()
+def f3():
+    o = K3()
+    return o.go() + o.calc() + o.helper()
+(v4 := K4())
+print(v0.go(), v1.go(), g1calc(), f'{v2.go()}', v2.calc(), K2.helper(), f3(), f'{v4.go()}', f'{v4.calc()}', K4.helper(v4))
+#### bfuzz-29
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 9}, "end": {"line": 11, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 9}, "end": {"line": 3, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+class K0(object):
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    @classmethod
+    def calc(cls):
+        return 'K0C' + cls.__name__
+class K1:
+    def helper(self):
+        return 'K1H' + K1.go(self)
+    def go(self):
+        return 'K1G'
+    @classmethod
+    def calc(cls):
+        return 'K1C' + cls.__name__
+v1 = K1()
+g1go = v1.go
+print(K0().helper(), f'{K0().calc()}', K1.helper(v1), g1go(), v1.calc())
+#### bfuzz-30
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 6, "column": 9}, "end": {"line": 6, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 9, "column": 32}, "end": {"line": 9, "column": 32}}, "options": {"newName": "helper"}}
+--- main.py
+from m0 import K0 as K0_
+from m0 import K2
+from m1 import K3
+import m0
+class K1(m0.K0):
+    def helper(self):
+        return 'K1H' + super().helper() + (lambda: self.go())()
+    def calc(self):
+        return 'K1C' + super().calc()
+class K4(object):
+    def helper(self):
+        return 'K4H' + (lambda: self.go())()
+    def go(self):
+        return 'K4G'
+(v0 := K0_())
+def f2():
+    o = K2()
+    return o.helper() + o.go() + o.calc()
+g3helper = K3().helper
+print(f'{v0.helper()}', f'{v0.go()}', K0_.calc(v0), K1().helper(), K1().go(), K1().calc(), f2(), g3helper(), K3().calc(), K4().helper(), K4().go())
+--- m0.py
+class K0:
+    def helper(self):
+        return 'K0H' + f'{self.calc()}'
+    def go(self):
+        return 'K0G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K0C'
+class K2(K0):
+    def helper(self):
+        return 'K2H' + super(K2, self).helper() + self.calc()
+--- m1.py
+class K3:
+    @staticmethod
+    def helper():
+        return 'K3H'
+    def calc(self):
+        return 'K3C'
+#### bfuzz-31
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 17, "column": 9}, "end": {"line": 17, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 27, "column": 10}, "end": {"line": 27, "column": 10}}, "options": {"newName": "aa"}}
+--- main.py
+class K0:
+    def go(self):
+        return 'K0G'
+class K1(K0):
+    @classmethod
+    def helper(cls):
+        return 'K1H' + cls.__name__
+    def go(self):
+        return 'K1G' + super().go()
+class K2(K0):
+    def go(self):
+        return 'K2G'
+class K3(K1):
+    def go(self):
+        return 'K3G' + super().go()
+    @staticmethod
+    def calc():
+        return 'K3C'
+v0 = K0()
+def f1():
+    o = K1()
+    return o.go() + o.helper()
+v2 = K2()
+def f3():
+    o = K3()
+    return o.go() + o.helper() + o.calc()
+print(v0.go(), f1(), v2.go(), f3())
+#### bfuzz-32
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 19}, "end": {"line": 10, "column": 19}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+from m1 import K0 as K0_
+import m0
+import m1
+def f0():
+    o = K0_()
+    return o.helper() + o.go()
+g1calc = m1.K1().calc
+(v2 := m0.K2())
+g2helper = v2.helper
+print(f0(), m1.K1.helper(), f'{m1.K1().go()}', g1calc(), g2helper(), v2.go(), v2.calc())
+--- m0.py
+class K2:
+    def helper(self):
+        return 'K2H'
+    def go(self):
+        return 'K2G'
+    @classmethod
+    def calc(cls):
+        return 'K2C' + cls.__name__
+--- m1.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + f'{self.go()}'
+    def go(self):
+        return 'K0G'
+class K1:
+    @staticmethod
+    def helper():
+        return 'K1H'
+    @classmethod
+    def go(cls):
+        return 'K1G' + cls.__name__
+    @classmethod
+    def calc(cls):
+        return 'K1C' + cls.__name__
+#### bfuzz-33
+: python 3.7
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 14}, "end": {"line": 11, "column": 14}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 32}, "end": {"line": 4, "column": 32}}, "options": {"newName": "fresh"}}
+--- main.py
+import m0
+class K0:
+    def helper(self):
+        return 'K0H' + f'{self.calc()}'
+    def go(self):
+        return 'K0G' + K0.calc(self)
+    def calc(self):
+        return 'K0C'
+def f0():
+    o = K0()
+    return o.helper() + o.go() + o.calc()
+print(f0(), f'{m0.K1().go()}')
+--- m0.py
+class K1:
+    def go(self):
+        return 'K1G'
+--- m1.py
+
+#### bfuzz-34
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 23, "column": 9}, "end": {"line": 23, "column": 9}}, "options": {"newName": "bb"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 9}, "end": {"line": 11, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+class K0:
+    def go(self):
+        return 'K0G'
+class K1:
+    @staticmethod
+    def go():
+        return 'K1G'
+    def calc(self):
+        return 'K1C'
+class K2(object):
+    def helper(self):
+        return 'K2H' + (lambda: self.calc())()
+    def calc(self):
+        return 'K2C'
+class K3(K2):
+    def helper(self):
+        return 'K3H' + self.calc()
+    def go(self):
+        return 'K3G' + f'{self.calc()}'
+    def calc(self):
+        return 'K3C' + super(K3, self).calc()
+class K4(object):
+    def calc(self):
+        return 'K4C'
+def f1():
+    o = K1()
+    return o.go() + o.calc()
+def f2():
+    o = K2()
+    return o.helper() + o.calc()
+def f3():
+    o = K3()
+    return o.helper() + o.calc() + o.go()
+v4 = K4()
+print(K0().go(), f1(), f2(), f3(), v4.calc())
+#### bfuzz-35
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 38}, "end": {"line": 3, "column": 38}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 38}, "end": {"line": 3, "column": 38}}, "options": {"newName": "bb"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H' + ''.join([self.go() for _ in range(1)])
+    def go(self):
+        return 'K0G'
+class K1(object):
+    def helper(self):
+        return 'K1H'
+def f0():
+    o = K0()
+    return o.helper() + o.go()
+(v1 := K1())
+print(f0(), K1.helper(v1))
+#### bfuzz-36
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 13, "column": 9}, "end": {"line": 13, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 6, "column": 38}, "end": {"line": 6, "column": 38}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+class K0:
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    def go(self):
+        return 'K0G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K0C'
+class K1:
+    def helper(self):
+        return 'K1H'
+    @classmethod
+    def go(cls):
+        return 'K1G' + cls.__name__
+class K2:
+    def helper(self):
+        return 'K2H'
+    def go(self):
+        return 'K2G'
+    @staticmethod
+    def calc():
+        return 'K2C'
+v0 = K0()
+g0helper = v0.helper
+print(g0helper(), f'{v0.go()}', v0.calc(), K1().helper(), K1().go(), f'{K2().helper()}', K2().go(), f'{K2().calc()}')
+#### bfuzz-37
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 13, "column": 9}, "end": {"line": 13, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K0C'
+class K1(object):
+    @classmethod
+    def go(cls):
+        return 'K1G' + cls.__name__
+    def calc(self):
+        return 'K1C'
+class K2(K0):
+    def helper(self):
+        return 'K2H' + super(K2, self).helper() + ''.join([self.calc() for _ in range(1)])
+    def go(self):
+        return 'K2G'
+    def calc(self):
+        return 'K2C' + super().calc()
+v0 = K0()
+g0calc = v0.calc
+v1 = K1()
+g1go = v1.go
+(v2 := K2())
+g2helper = v2.helper
+g2go = v2.go
+print(f'{v0.helper()}', g0calc(), g1go(), v1.calc(), g2helper(), v2.calc(), g2go())
+#### bfuzz-38
+> batch
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 11, "column": 32}, "end": {"line": 11, "column": 32}}, "options": {"newName": "go"}}
+--- main.py
+from m0 import K1
+from m0 import K2
+class K0:
+    def helper(self):
+        return 'K0H'
+    def calc(self):
+        return 'K0C'
+class K3(K0):
+    def calc(self):
+        return 'K3C' + super().calc()
+def f0():
+    o = K0()
+    return o.helper() + o.calc()
+v1 = K1()
+g1helper = v1.helper
+g1go = v1.go
+def f2():
+    o = K2()
+    return o.helper() + o.go() + o.calc()
+def f3():
+    o = K3()
+    return o.helper() + o.calc()
+print(f0(), g1helper(), g1go(), K1.calc(), f2(), f3())
+--- m0.py
+class K1(object):
+    def helper(self):
+        return 'K1H' + ''.join([self.go() for _ in range(1)])
+    def go(self):
+        return 'K1G'
+    @classmethod
+    def calc(cls):
+        return 'K1C' + cls.__name__
+class K2(K1):
+    def helper(self):
+        return 'K2H' + super().helper() + self.go()
+#### bfuzz-39
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 16, "column": 32}, "end": {"line": 16, "column": 32}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 16, "column": 32}, "end": {"line": 16, "column": 32}}, "options": {"newName": "bb"}}
+--- main.py
+class K0:
+    @staticmethod
+    def go():
+        return 'K0G'
+class K1(object):
+    def go(self):
+        return 'K1G'
+    def calc(self):
+        return 'K1C'
+class K2(K1):
+    def helper(self):
+        return 'K2H' + K2.go(self)
+    def go(self):
+        return 'K2G' + super(K2, self).go()
+    def calc(self):
+        return 'K2C' + super().calc()
+class K3:
+    @staticmethod
+    def helper():
+        return 'K3H'
+    def go(self):
+        return 'K3G'
+(v0 := K0())
+g1calc = K1().calc
+g2calc = K2().calc
+g2helper = K2().helper
+v3 = K3()
+print(K0.go(), f'{K1().go()}', g1calc(), f'{K2().go()}', g2calc(), g2helper(), v3.helper(), v3.go())
+#### bfuzz-40
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 25, "column": 9}, "end": {"line": 25, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+class K0(object):
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    def go(self):
+        return 'K0G'
+    @staticmethod
+    def calc():
+        return 'K0C'
+class K1(object):
+    def helper(self):
+        return 'K1H' + (lambda: self.calc())()
+    def go(self):
+        return 'K1G'
+    def calc(self):
+        return 'K1C'
+class K2:
+    def helper(self):
+        return 'K2H' + self.go()
+    def go(self):
+        return 'K2G'
+    def calc(self):
+        return 'K2C'
+class K3(object):
+    def go(self):
+        return 'K3G'
+class K4:
+    def go(self):
+        return 'K4G'
+def f0():
+    o = K0()
+    return o.helper() + o.go() + o.calc()
+def f1():
+    o = K1()
+    return o.helper() + o.go() + o.calc()
+def f2():
+    o = K2()
+    return o.helper() + o.go() + o.calc()
+def f3():
+    o = K3()
+    return o.go()
+(v4 := K4())
+print(f0(), f1(), f2(), f3(), f'{v4.go()}')
+#### bfuzz-41
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 20, "column": 14}, "end": {"line": 20, "column": 14}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+from m1 import K3
+from m1 import K3 as K3_
+import m0
+class K1(object):
+    def go(self):
+        return 'K1G'
+class K2(K1):
+    def helper(self):
+        return 'K2H' + f'{self.go()}'
+    def calc(self):
+        return 'K2C'
+class K4(K3):
+    @classmethod
+    def helper(cls):
+        return 'K4H' + cls.__name__
+(v0 := m0.K0())
+g0helper = v0.helper
+def f2():
+    o = K2()
+    return o.go() + o.helper() + o.calc()
+(v3 := K3_())
+g3helper = v3.helper
+g3calc = v3.calc
+g4helper = K4().helper
+print(g0helper(), f'{v0.go()}', f'{K1().go()}', f2(), g3helper(), K3_.go(), g3calc(), g4helper(), K4().go(), f'{K4().calc()}')
+--- m0.py
+class K0:
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+--- m1.py
+from m0 import K0
+class K3(K0):
+    @classmethod
+    def helper(cls):
+        return 'K3H' + cls.__name__
+    @classmethod
+    def go(cls):
+        return 'K3G' + cls.__name__
+    @classmethod
+    def calc(cls):
+        return 'K3C' + cls.__name__
+#### bfuzz-42
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 29, "column": 14}, "end": {"line": 29, "column": 14}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 21, "column": 9}, "end": {"line": 21, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H' + K0.go(self)
+    def go(self):
+        return 'K0G' + self.calc()
+    def calc(self):
+        return 'K0C'
+class K1(object):
+    def helper(self):
+        return 'K1H' + K1.calc(self)
+    def calc(self):
+        return 'K1C'
+class K2(K1):
+    def helper(self):
+        return 'K2H' + super().helper()
+    def go(self):
+        return 'K2G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K2C' + super(K2, self).calc()
+class K3(K2):
+    def go(self):
+        return 'K3G' + super(K3, self).go()
+    def calc(self):
+        return 'K3C' + super().calc()
+(v0 := K0())
+g0go = v0.go
+def f1():
+    o = K1()
+    return o.helper() + o.calc()
+v3 = K3()
+print(v0.helper(), g0go(), v0.calc(), f1(), K2().helper(), f'{K2().calc()}', K2().go(), K3.helper(v3), v3.calc(), K3.go(v3))
+#### bfuzz-43
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "bb"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 32}, "end": {"line": 10, "column": 32}}, "options": {"newName": "bb"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 6, "column": 9}, "end": {"line": 6, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+from m0 import K0
+from m0 import K2
+from m0 import K2 as K2_
+import m0
+class K1(K0):
+    def go(self):
+        return 'K1G' + self.calc()
+class K3(K2):
+    def calc(self):
+        return 'K3C' + super().calc()
+(v0 := m0.K0())
+def f1():
+    o = K1()
+    return o.helper() + o.calc() + o.go()
+(v3 := K3())
+g3helper = v3.helper
+print(m0.K0.helper(v0), v0.calc(), f1(), K2_().helper(), f'{K2_().go()}', K2_().calc(), g3helper(), f'{v3.go()}', v3.calc())
+--- m0.py
+class K0:
+    def helper(self):
+        return 'K0H' + self.calc()
+    def calc(self):
+        return 'K0C'
+class K2:
+    def helper(self):
+        return 'K2H'
+    def go(self):
+        return 'K2G'
+    def calc(self):
+        return 'K2C'
+#### bfuzz-44
+> batch
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 6, "column": 9}, "end": {"line": 6, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+from m1 import K1 as K1_
+import m0
+v0 = m0.K0()
+g0go = v0.go
+def f1():
+    o = K1_()
+    return o.helper()
+print(m0.K0.helper(v0), g0go(), v0.calc(), f1())
+--- m0.py
+class K0:
+    def helper(self):
+        return 'K0H'
+    def go(self):
+        return 'K0G' + self.calc()
+    def calc(self):
+        return 'K0C'
+--- m1.py
+class K1:
+    def helper(self):
+        return 'K1H'
+#### bfuzz-45
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 38}, "end": {"line": 11, "column": 38}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 11, "column": 40}, "end": {"line": 11, "column": 40}}, "options": {"newName": "bb"}}
+--- main.py
+from m0 import K4
+import m0
+class K0:
+    def calc(self):
+        return 'K0C'
+class K1:
+    def go(self):
+        return 'K1G'
+class K3(K0):
+    def helper(self):
+        return 'K3H' + ''.join([self.go() for _ in range(1)])
+    def go(self):
+        return 'K3G'
+(v0 := K0())
+def f2():
+    o = m0.K2()
+    return o.go() + o.calc()
+v3 = K3()
+(v4 := K4())
+g4go = v4.go
+g4calc = v4.calc
+print(K0.calc(v0), f'{K1().go()}', f2(), v3.calc(), K3.helper(v3), f'{v3.go()}', g4go(), g4calc(), f'{v4.helper()}')
+--- m0.py
+class K2(object):
+    def go(self):
+        return 'K2G'
+    @classmethod
+    def calc(cls):
+        return 'K2C' + cls.__name__
+class K4(K2):
+    def helper(self):
+        return 'K4H' + ''.join([self.go() for _ in range(1)])
+    def go(self):
+        return 'K4G' + super(K4, self).go()
+    @classmethod
+    def calc(cls):
+        return 'K4C' + cls.__name__
+#### bfuzz-46
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 20, "column": 14}, "end": {"line": 20, "column": 14}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 13, "column": 9}, "end": {"line": 13, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+class K0(object):
+    @staticmethod
+    def helper():
+        return 'K0H'
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+    def calc(self):
+        return 'K0C'
+class K1(object):
+    def helper(self):
+        return 'K1H'
+    def go(self):
+        return 'K1G' + f'{self.calc()}'
+    def calc(self):
+        return 'K1C'
+g0go = K0().go
+def f1():
+    o = K1()
+    return o.helper() + o.go() + o.calc()
+print(K0.helper(), g0go(), K0().calc(), f1())
+#### bfuzz-47
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 15, "column": 13}, "end": {"line": 15, "column": 13}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 9, "column": 9}, "end": {"line": 9, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + K0.calc(self)
+    def go(self):
+        return 'K0G' + (lambda: self.calc())()
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def go(self):
+        return 'K1G' + (lambda: self.calc())()
+    def calc(self):
+        return 'K1C'
+(v0 := K0())
+g0go = v0.go
+print(f'{v0.helper()}', g0go(), v0.calc(), f'{K1().helper()}', K1().go(), K1().calc())
+#### bfuzz-48
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 28, "column": 14}, "end": {"line": 28, "column": 14}}, "options": {"newName": "bb"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 27}, "end": {"line": 14, "column": 27}}, "options": {"newName": "aa"}}
+--- main.py
+from m0 import K1 as K1_
+class K0:
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+    def calc(self):
+        return 'K0C'
+class K2(object):
+    @classmethod
+    def go(cls):
+        return 'K2G' + cls.__name__
+class K3(K2):
+    def helper(self):
+        return 'K3H' + K3.calc(self)
+    @classmethod
+    def go(cls):
+        return 'K3G' + cls.__name__
+    def calc(self):
+        return 'K3C'
+def f0():
+    o = K0()
+    return o.go() + o.calc()
+v1 = K1_()
+g1go = v1.go
+g1calc = v1.calc
+def f2():
+    o = K2()
+    return o.go()
+def f3():
+    o = K3()
+    return o.go() + o.helper() + o.calc()
+print(f0(), g1go(), g1calc(), f2(), f3())
+--- m0.py
+class K1(object):
+    def go(self):
+        return 'K1G'
+    @staticmethod
+    def calc():
+        return 'K1C'
+#### bfuzz-49
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 9}, "end": {"line": 14, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 9}, "end": {"line": 3, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+class K0(object):
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+class K1:
+    @staticmethod
+    def helper():
+        return 'K1H'
+    def go(self):
+        return 'K1G' + K1.calc(self)
+    def calc(self):
+        return 'K1C'
+(v1 := K1())
+print(f'{K0().helper()}', K0.go(), K1.helper(), f'{v1.go()}', K1.calc(v1))
+#### bfuzz-50
+: python 3.7
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 9}, "end": {"line": 11, "column": 9}}, "options": {"newName": "bb"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 18, "column": 12}, "end": {"line": 18, "column": 12}}, "options": {"newName": "bb"}}
+--- main.py
+class K0(object):
+    def go(self):
+        return 'K0G'
+class K1(object):
+    def helper(self):
+        return 'K1H'
+class K2:
+    @classmethod
+    def helper(cls):
+        return 'K2H' + cls.__name__
+    def go(self):
+        return 'K2G' + (lambda: self.calc())()
+    def calc(self):
+        return 'K2C'
+v1 = K1()
+g1helper = v1.helper
+g2go = K2().go
+print(K0().go(), g1helper(), K2().helper(), g2go(), f'{K2().calc()}')
+#### bfuzz-51
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 34, "column": 37}, "end": {"line": 34, "column": 37}}, "options": {"newName": "go"}}
+--- main.py
+class K0(object):
+    def go(self):
+        return 'K0G' + f'{self.calc()}'
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def go(self):
+        return 'K1G' + super().go() + ''.join([self.calc() for _ in range(1)])
+class K2(object):
+    def helper(self):
+        return 'K2H'
+class K3(K2):
+    def helper(self):
+        return 'K3H' + super().helper() + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K3C'
+class K4(K0):
+    def helper(self):
+        return 'K4H' + K4.go(self)
+    def go(self):
+        return 'K4G'
+    def calc(self):
+        return 'K4C' + super().calc()
+def f0():
+    o = K0()
+    return o.go() + o.calc()
+def f1():
+    o = K1()
+    return o.go() + o.calc()
+v2 = K2()
+g2helper = v2.helper
+(v3 := K3())
+g4helper = K4().helper
+print(f0(), f1(), g2helper(), f'{v3.helper()}', v3.calc(), K4().go(), f'{K4().calc()}', g4helper())
+#### bfuzz-52
+: python 3.7
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+from m0 import K0
+import m0
+v2 = m0.K2()
+print(f'{K0().go()}', K0().calc(), f'{m0.K1().go()}', m0.K1().calc(), m0.K1().helper(), f'{v2.go()}', f'{v2.calc()}', m0.K2.helper(v2))
+--- m0.py
+class K0:
+    def go(self):
+        return 'K0G' + self.calc()
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def helper(self):
+        return 'K1H'
+    def calc(self):
+        return 'K1C' + super(K1, self).calc()
+class K2(K1):
+    def helper(self):
+        return 'K2H' + super().helper() + ''.join([self.calc() for _ in range(1)])
+    def go(self):
+        return 'K2G' + K2.calc(self)
+#### bfuzz-53
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H'
+    @staticmethod
+    def go():
+        return 'K0G'
+class K1:
+    def go(self):
+        return 'K1G'
+def f1():
+    o = K1()
+    return o.go()
+print(K0().helper(), K0.go(), f1())
+#### bfuzz-54
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 9}, "end": {"line": 14, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 9}, "end": {"line": 11, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+class K0:
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+    def calc(self):
+        return 'K0C'
+class K1:
+    def helper(self):
+        return 'K1H' + self.calc()
+    @staticmethod
+    def go():
+        return 'K1G'
+    def calc(self):
+        return 'K1C'
+class K2(object):
+    def helper(self):
+        return 'K2H'
+def f0():
+    o = K0()
+    return o.helper() + o.go() + o.calc()
+v1 = K1()
+g1helper = v1.helper
+def f2():
+    o = K2()
+    return o.helper()
+print(f0(), g1helper(), v1.go(), v1.calc(), f2())
+#### bfuzz-55
+: python 3.7
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+from m0 import K0
+from m0 import K0 as K0_
+import m0
+class K1(K0_):
+    def helper(self):
+        return 'K1H' + f'{self.go()}'
+    def calc(self):
+        return 'K1C' + super(K1, self).calc()
+class K3(K1):
+    def helper(self):
+        return 'K3H'
+    def go(self):
+        return 'K3G' + K3.calc(self)
+    def calc(self):
+        return 'K3C'
+def f0():
+    o = K0()
+    return o.go() + o.calc()
+v2 = m0.K2()
+v3 = K3()
+g3calc = v3.calc
+print(f0(), K1().go(), f'{K1().calc()}', K1().helper(), v2.go(), m0.K2.calc(v2), K3.go(v3), g3calc(), K3.helper(v3))
+--- m0.py
+class K0(object):
+    def go(self):
+        return 'K0G' + f'{self.calc()}'
+    def calc(self):
+        return 'K0C'
+class K2(K0):
+    pass
+#### bfuzz-56
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 20, "column": 12}, "end": {"line": 20, "column": 12}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 9, "column": 9}, "end": {"line": 9, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H' + self.calc()
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + super().helper()
+    def go(self):
+        return 'K1G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K1C' + super(K1, self).calc()
+class K2:
+    def helper(self):
+        return 'K2H'
+def f1():
+    o = K1()
+    return o.helper() + o.calc() + o.go()
+(v2 := K2())
+print(K0().helper(), K0().calc(), f1(), f'{v2.helper()}')
+#### bfuzz-57
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 16, "column": 16}, "end": {"line": 16, "column": 16}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 13, "column": 14}, "end": {"line": 13, "column": 14}}, "options": {"newName": "bb"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + f'{self.go()}'
+    def go(self):
+        return 'K0G'
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + super(K1, self).helper() + f'{self.go()}'
+def f0():
+    o = K0()
+    return o.helper() + o.go() + o.calc()
+(v1 := K1())
+g1go = v1.go
+print(f0(), v1.helper(), g1go(), v1.calc())
+#### bfuzz-58
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 9, "column": 40}, "end": {"line": 9, "column": 40}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 19, "column": 9}, "end": {"line": 19, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+class K0:
+    def go(self):
+        return 'K0G'
+    @classmethod
+    def calc(cls):
+        return 'K0C' + cls.__name__
+class K1(K0):
+    def go(self):
+        return 'K1G' + super(K1, self).go()
+class K2(object):
+    def go(self):
+        return 'K2G'
+    @classmethod
+    def calc(cls):
+        return 'K2C' + cls.__name__
+class K3:
+    def helper(self):
+        return 'K3H' + ''.join([self.calc() for _ in range(1)])
+    def go(self):
+        return 'K3G' + self.calc()
+    def calc(self):
+        return 'K3C'
+v0 = K0()
+g2calc = K2().calc
+(v3 := K3())
+g3go = v3.go
+print(f'{v0.go()}', f'{v0.calc()}', f'{K1().go()}', K1().calc(), f'{K2().go()}', g2calc(), f'{v3.helper()}', g3go(), f'{v3.calc()}')
+#### bfuzz-59
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 13, "column": 9}, "end": {"line": 13, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 16, "column": 40}, "end": {"line": 16, "column": 40}}, "options": {"newName": "go"}}
+--- main.py
+import m0
+import m1
+class K0:
+    def helper(self):
+        return 'K0H'
+    @staticmethod
+    def calc():
+        return 'K0C'
+def f0():
+    o = K0()
+    return o.helper() + o.calc()
+v1 = m0.K1()
+def f2():
+    o = m0.K2()
+    return o.helper() + o.go() + o.calc()
+(v3 := m1.K3())
+print(f0(), f'{v1.helper()}', f'{v1.go()}', m0.K1.calc(v1), f2(), f'{v3.go()}', m0.K4.helper(), f'{m0.K4().go()}', m0.K4().calc())
+--- m0.py
+class K1:
+    @staticmethod
+    def helper():
+        return 'K1H'
+    def go(self):
+        return 'K1G' + self.calc()
+    def calc(self):
+        return 'K1C'
+class K2(K1):
+    @staticmethod
+    def helper():
+        return 'K2H'
+    def go(self):
+        return 'K2G' + super().go()
+    def calc(self):
+        return 'K2C' + super(K2, self).calc()
+class K4(K1):
+    def go(self):
+        return 'K4G' + super(K4, self).go() + f'{self.calc()}'
+    def calc(self):
+        return 'K4C'
+--- m1.py
+class K3:
+    @staticmethod
+    def go():
+        return 'K3G'
+#### bfuzz-60
+: python 3.7
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 9}, "end": {"line": 11, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 19, "column": 9}, "end": {"line": 19, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+class K0(object):
+    @staticmethod
+    def helper():
+        return 'K0H'
+    def go(self):
+        return 'K0G' + f'{self.calc()}'
+    def calc(self):
+        return 'K0C'
+class K1:
+    @classmethod
+    def helper(cls):
+        return 'K1H' + cls.__name__
+    def calc(self):
+        return 'K1C'
+class K2(K1):
+    def calc(self):
+        return 'K2C'
+class K3(K1):
+    def go(self):
+        return 'K3G' + self.calc()
+v0 = K0()
+v1 = K1()
+g2helper = K2().helper
+g3calc = K3().calc
+g3go = K3().go
+print(f'{v0.helper()}', K0.go(v0), f'{v0.calc()}', K1.helper(), f'{v1.calc()}', g2helper(), K2().calc(), K3().helper(), g3calc(), g3go())
+#### bfuzz-61
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 12, "column": 27}, "end": {"line": 12, "column": 27}}, "options": {"newName": "bb"}}
+--- main.py
+from m0 import K0 as K0_
+from m0 import K4 as K4_
+from m1 import K1 as K1_
+from m1 import K2 as K2_
+class K3(object):
+    def helper(self):
+        return 'K3H'
+    @classmethod
+    def go(cls):
+        return 'K3G' + cls.__name__
+def f0():
+    o = K0_()
+    return o.helper() + o.go() + o.calc()
+(v1 := K1_())
+def f2():
+    o = K2_()
+    return o.go()
+v3 = K3()
+g3go = v3.go
+g4helper = K4_().helper
+print(f0(), f'{v1.helper()}', f'{v1.go()}', v1.calc(), f2(), f'{v3.helper()}', g3go(), g4helper(), K4_().calc())
+--- m0.py
+class K0:
+    @staticmethod
+    def helper():
+        return 'K0H'
+    @staticmethod
+    def go():
+        return 'K0G'
+    def calc(self):
+        return 'K0C'
+class K4:
+    def helper(self):
+        return 'K4H' + K4.calc(self)
+    def calc(self):
+        return 'K4C'
+--- m1.py
+class K1:
+    @classmethod
+    def helper(cls):
+        return 'K1H' + cls.__name__
+    @classmethod
+    def go(cls):
+        return 'K1G' + cls.__name__
+    def calc(self):
+        return 'K1C'
+class K2(object):
+    def go(self):
+        return 'K2G'
+#### bfuzz-62
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 14, "column": 9}, "end": {"line": 14, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+from m0 import K1
+from m0 import K2 as K2_
+class K0(object):
+    def go(self):
+        return 'K0G'
+def f0():
+    o = K0()
+    return o.go()
+def f1():
+    o = K1()
+    return o.helper() + o.go() + o.calc()
+v2 = K2_()
+g2go = v2.go
+print(f0(), f1(), v2.helper(), g2go(), v2.calc())
+--- m0.py
+class K1:
+    def helper(self):
+        return 'K1H' + (lambda: self.calc())()
+    def go(self):
+        return 'K1G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K1C'
+class K2:
+    def helper(self):
+        return 'K2H' + ''.join([self.calc() for _ in range(1)])
+    @classmethod
+    def go(cls):
+        return 'K2G' + cls.__name__
+    def calc(self):
+        return 'K2C'
+#### bfuzz-63
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 9, "column": 9}, "end": {"line": 9, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 38}, "end": {"line": 3, "column": 38}}, "options": {"newName": "go"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + super().helper()
+    def go(self):
+        return 'K1G' + K1.calc(self)
+v0 = K0()
+(v1 := K1())
+print(K0.helper(v0), v0.calc(), v1.helper(), f'{v1.calc()}', v1.go())
+--- m0.py
+
+#### bfuzz-64
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 16, "column": 9}, "end": {"line": 16, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 6, "column": 9}, "end": {"line": 6, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+class K0(object):
+    @staticmethod
+    def go():
+        return 'K0G'
+class K1(K0):
+    def helper(self):
+        return 'K1H'
+    def calc(self):
+        return 'K1C'
+class K2:
+    @staticmethod
+    def helper():
+        return 'K2H'
+    def go(self):
+        return 'K2G' + (lambda: self.calc())()
+    def calc(self):
+        return 'K2C'
+class K3(K0):
+    @classmethod
+    def helper(cls):
+        return 'K3H' + cls.__name__
+    @staticmethod
+    def go():
+        return 'K3G'
+    def calc(self):
+        return 'K3C'
+class K4:
+    def go(self):
+        return 'K4G'
+    @classmethod
+    def calc(cls):
+        return 'K4C' + cls.__name__
+v0 = K0()
+g2helper = K2().helper
+g2go = K2().go
+g3helper = K3().helper
+g3calc = K3().calc
+(v4 := K4())
+g4calc = v4.calc
+print(v0.go(), K1.go(), K1().helper(), K1().calc(), g2helper(), g2go(), K2().calc(), K3.go(), g3helper(), g3calc(), f'{v4.go()}', g4calc())
+#### bfuzz-65
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 20, "column": 14}, "end": {"line": 20, "column": 14}}, "options": {"newName": "calc"}}
+--- main.py
+from m1 import K2
+import m0
+class K1:
+    def helper(self):
+        return 'K1H'
+class K3:
+    def helper(self):
+        return 'K3H'
+    @staticmethod
+    def calc():
+        return 'K3C'
+g0helper = m0.K0().helper
+g0calc = m0.K0().calc
+(v1 := K1())
+def f2():
+    o = K2()
+    return o.helper() + o.go() + o.calc()
+def f4():
+    o = m0.K4()
+    return o.helper() + o.go() + o.calc()
+print(g0helper(), f'{m0.K0().go()}', g0calc(), f'{v1.helper()}', f2(), K3().helper(), K3.calc(), f4())
+--- m0.py
+class K0:
+    def helper(self):
+        return 'K0H'
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+    def calc(self):
+        return 'K0C'
+class K4(K0):
+    def calc(self):
+        return 'K4C'
+--- m1.py
+import m0
+class K2(m0.K0):
+    @classmethod
+    def go(cls):
+        return 'K2G' + cls.__name__
+#### bfuzz-66
+: python 3.7
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 6, "column": 9}, "end": {"line": 6, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+class K0:
+    @classmethod
+    def calc(cls):
+        return 'K0C' + cls.__name__
+class K1(K0):
+    def helper(self):
+        return 'K1H' + ''.join([self.go() for _ in range(1)])
+    def go(self):
+        return 'K1G'
+    @classmethod
+    def calc(cls):
+        return 'K1C' + cls.__name__
+v1 = K1()
+g1calc = v1.calc
+print(f'{K0().calc()}', g1calc(), f'{v1.helper()}', f'{v1.go()}')
+--- m0.py
+
+#### bfuzz-67
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 14}, "end": {"line": 7, "column": 14}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 3, "column": 9}, "end": {"line": 3, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+from m0 import K0 as K0_
+from m1 import K2
+import m0
+import m1
+def f0():
+    o = K0_()
+    return o.helper()
+(v2 := K2())
+v3 = m0.K3()
+g3go = v3.go
+print(f0(), m1.K1().go(), m1.K1().calc(), f'{v2.helper()}', g3go(), f'{v3.calc()}')
+--- m0.py
+class K0:
+    def helper(self):
+        return 'K0H'
+class K3:
+    @classmethod
+    def go(cls):
+        return 'K3G' + cls.__name__
+    def calc(self):
+        return 'K3C'
+--- m1.py
+class K1:
+    @classmethod
+    def go(cls):
+        return 'K1G' + cls.__name__
+    def calc(self):
+        return 'K1C'
+class K2(object):
+    def helper(self):
+        return 'K2H'
+#### bfuzz-68
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 11, "column": 9}, "end": {"line": 11, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 11, "column": 9}, "end": {"line": 11, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+from m0 import K0
+import m0
+(v0 := K0())
+g0go = v0.go
+g0calc = v0.calc
+v1 = m0.K1()
+g1go = v1.go
+g1calc = v1.calc
+print(f'{v0.helper()}', g0go(), g0calc(), m0.K1.helper(v1), g1go(), g1calc())
+--- m0.py
+class K0(object):
+    def helper(self):
+        return 'K0H'
+    def go(self):
+        return 'K0G'
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def go(self):
+        return 'K1G' + super(K1, self).go() + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K1C'
+--- m1.py
+
+#### bfuzz-69
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+import m0
+class K2:
+    def helper(self):
+        return 'K2H'
+def f0():
+    o = m0.K0()
+    return o.helper() + o.calc()
+g1go = m0.K1().go
+v2 = K2()
+print(f0(), m0.K1().helper(), m0.K1().calc(), g1go(), v2.helper())
+--- m0.py
+class K0:
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def go(self):
+        return 'K1G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K1C' + super().calc()
+#### bfuzz-70
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 13, "column": 9}, "end": {"line": 13, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 9}, "end": {"line": 11, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+class K0:
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    def go(self):
+        return 'K0G' + self.calc()
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    @classmethod
+    def helper(cls):
+        return 'K1H' + cls.__name__
+    def go(self):
+        return 'K1G' + super().go() + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K1C' + super().calc()
+class K2(K1):
+    @classmethod
+    def helper(cls):
+        return 'K2H' + cls.__name__
+    def go(self):
+        return 'K2G' + super().go() + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K2C' + super(K2, self).calc()
+g0calc = K0().calc
+def f1():
+    o = K1()
+    return o.helper() + o.go() + o.calc()
+v2 = K2()
+print(K0().helper(), K0().go(), g0calc(), f1(), f'{v2.helper()}', v2.go(), v2.calc())
+#### bfuzz-71
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 14}, "end": {"line": 14, "column": 14}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + (lambda: self.go())()
+    def go(self):
+        return 'K0G'
+class K1(object):
+    def calc(self):
+        return 'K1C'
+class K2(K1):
+    def helper(self):
+        return 'K2H' + ''.join([self.calc() for _ in range(1)])
+def f0():
+    o = K0()
+    return o.helper() + o.go()
+def f1():
+    o = K1()
+    return o.calc()
+def f2():
+    o = K2()
+    return o.calc() + o.helper()
+print(f0(), f1(), f2())
+#### bfuzz-72
+: python 3.7
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 6, "column": 29}, "end": {"line": 6, "column": 29}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 29}, "end": {"line": 8, "column": 29}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 21}, "end": {"line": 14, "column": 21}}, "options": {"newName": "go"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + self.go()
+    def go(self):
+        return 'K1G' + self.calc()
+    def calc(self):
+        return 'K1C'
+def f0():
+    o = K0()
+    return o.helper()
+print(f0(), f'{K1().helper()}', K1().go(), f'{K1().calc()}')
+--- m0.py
+
+--- m1.py
+
+#### bfuzz-73
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+from m0 import K0 as K0_
+from m0 import K2
+from m1 import K3 as K3_
+class K1:
+    def helper(self):
+        return 'K1H'
+    @staticmethod
+    def go():
+        return 'K1G'
+(v0 := K0_())
+g0go = v0.go
+(v2 := K2())
+print(v0.helper(), g0go(), f'{v0.calc()}', K1().helper(), K1().go(), K2.helper(), f'{v2.calc()}', f'{K3_().helper()}', f'{K3_().go()}', K3_().calc())
+--- m0.py
+class K0:
+    def helper(self):
+        return 'K0H' + ''.join([self.calc() for _ in range(1)])
+    def go(self):
+        return 'K0G'
+    def calc(self):
+        return 'K0C'
+class K2(object):
+    @staticmethod
+    def helper():
+        return 'K2H'
+    def calc(self):
+        return 'K2C'
+--- m1.py
+class K3:
+    def helper(self):
+        return 'K3H'
+    def go(self):
+        return 'K3G'
+    def calc(self):
+        return 'K3C'
+#### bfuzz-74
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "bb"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 38}, "end": {"line": 14, "column": 38}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 19, "column": 14}, "end": {"line": 19, "column": 14}}, "options": {"newName": "helper"}}
+--- main.py
+from m1 import K1 as K1_
+import m1
+class K0(object):
+    def go(self):
+        return 'K0G'
+class K2(m1.K1):
+    def helper(self):
+        return 'K2H'
+    @classmethod
+    def go(cls):
+        return 'K2G' + cls.__name__
+class K3(m1.K1):
+    def helper(self):
+        return 'K3H' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K3C'
+def f0():
+    o = K0()
+    return o.go()
+v1 = K1_()
+g1go = v1.go
+def f2():
+    o = K2()
+    return o.go() + o.helper()
+(v3 := K3())
+g3calc = v3.calc
+print(f0(), g1go(), f2(), v3.go(), f'{v3.helper()}', g3calc())
+--- m0.py
+
+--- m1.py
+class K1(object):
+    @classmethod
+    def go(cls):
+        return 'K1G' + cls.__name__
+#### bfuzz-75
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 14}, "end": {"line": 11, "column": 14}}, "options": {"newName": "go"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H'
+    def go(self):
+        return 'K0G'
+class K1(object):
+    def helper(self):
+        return 'K1H'
+def f0():
+    o = K0()
+    return o.helper() + o.go()
+v1 = K1()
+print(f0(), v1.helper())
+#### bfuzz-76
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 32}, "end": {"line": 3, "column": 32}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + f'{self.go()}'
+    def go(self):
+        return 'K0G'
+class K1:
+    def go(self):
+        return 'K1G'
+    @classmethod
+    def calc(cls):
+        return 'K1C' + cls.__name__
+class K2(K0):
+    def helper(self):
+        return 'K2H'
+    def calc(self):
+        return 'K2C'
+class K3(K2):
+    def helper(self):
+        return 'K3H' + super(K3, self).helper() + f'{self.go()}'
+    def calc(self):
+        return 'K3C'
+v0 = K0()
+def f1():
+    o = K1()
+    return o.go() + o.calc()
+def f2():
+    o = K2()
+    return o.helper() + o.go() + o.calc()
+(v3 := K3())
+g3helper = v3.helper
+g3go = v3.go
+g3calc = v3.calc
+print(v0.helper(), v0.go(), f1(), f2(), g3helper(), g3go(), g3calc())
+#### bfuzz-77
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+class K0:
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def helper(self):
+        return 'K1H'
+class K2:
+    def helper(self):
+        return 'K2H'
+    def go(self):
+        return 'K2G'
+    def calc(self):
+        return 'K2C'
+class K3(K0):
+    @classmethod
+    def helper(cls):
+        return 'K3H' + cls.__name__
+class K4:
+    @staticmethod
+    def helper():
+        return 'K4H'
+(v0 := K0())
+v1 = K1()
+g2helper = K2().helper
+(v3 := K3())
+g3helper = v3.helper
+def f4():
+    o = K4()
+    return o.helper()
+print(f'{v0.calc()}', K1.calc(v1), v1.helper(), g2helper(), K2().go(), f'{K2().calc()}', f'{v3.calc()}', g3helper(), f4())
+#### bfuzz-78
+> batch
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 5, "column": 38}, "end": {"line": 5, "column": 38}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+from m0 import K1 as K1_
+import m0
+g0calc = m0.K0().calc
+print(m0.K0().helper(), m0.K0().go(), g0calc(), K1_.helper(), K1_().go(), K1_.calc())
+--- m0.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + self.go()
+    def go(self):
+        return 'K0G' + (lambda: self.calc())()
+    def calc(self):
+        return 'K0C'
+class K1:
+    @classmethod
+    def helper(cls):
+        return 'K1H' + cls.__name__
+    def go(self):
+        return 'K1G'
+    @classmethod
+    def calc(cls):
+        return 'K1C' + cls.__name__
+#### bfuzz-79
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 10, "column": 32}, "end": {"line": 10, "column": 32}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 3, "column": 38}, "end": {"line": 3, "column": 38}}, "options": {"newName": "calc"}}
+--- main.py
+from m1 import K2
+from m1 import K3
+import m1
+class K0(object):
+    def helper(self):
+        return 'K0H' + (lambda: self.calc())()
+    def calc(self):
+        return 'K0C'
+(v0 := K0())
+g0helper = v0.helper
+(v1 := m1.K1())
+(v2 := K2())
+g2helper = v2.helper
+g2go = v2.go
+(v3 := K3())
+print(g0helper(), v0.calc(), v1.helper(), m1.K1.go(v1), g2helper(), g2go(), f'{v2.calc()}', K3.helper(v3), f'{v3.go()}', f'{v3.calc()}')
+--- m0.py
+
+--- m1.py
+class K1:
+    def helper(self):
+        return 'K1H' + (lambda: self.go())()
+    def go(self):
+        return 'K1G'
+class K2(K1):
+    def helper(self):
+        return 'K2H'
+    def go(self):
+        return 'K2G' + f'{self.calc()}'
+    def calc(self):
+        return 'K2C'
+class K3(K2):
+    def helper(self):
+        return 'K3H' + super().helper()
+#### bfuzz-80
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 6, "column": 32}, "end": {"line": 6, "column": 32}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + super().helper() + (lambda: self.go())()
+    def go(self):
+        return 'K1G'
+    @staticmethod
+    def calc():
+        return 'K1C'
+(v1 := K1())
+print(K0().helper(), K1.helper(v1), f'{v1.go()}', v1.calc())
+#### bfuzz-81
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 15, "column": 9}, "end": {"line": 15, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 6, "column": 9}, "end": {"line": 6, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+from m1 import K1 as K1_
+from m1 import K2 as K2_
+from m1 import K3
+import m1
+def f0():
+    o = m1.K0()
+    return o.go()
+v2 = K2_()
+g2go = v2.go
+def f3():
+    o = K3()
+    return o.helper() + o.go()
+print(f0(), K1_().go(), f'{K1_().helper()}', f'{K1_().calc()}', g2go(), f3())
+--- m0.py
+
+--- m1.py
+class K0(object):
+    def go(self):
+        return 'K0G'
+class K1(K0):
+    @staticmethod
+    def helper():
+        return 'K1H'
+    def go(self):
+        return 'K1G' + super().go() + f'{self.calc()}'
+    def calc(self):
+        return 'K1C'
+class K2(K0):
+    pass
+class K3(object):
+    def helper(self):
+        return 'K3H' + ''.join([self.go() for _ in range(1)])
+    def go(self):
+        return 'K3G'
+#### bfuzz-82
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 11, "column": 38}, "end": {"line": 11, "column": 38}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+from m0 import K1 as K1_
+import m0
+class K0:
+    def go(self):
+        return 'K0G'
+v1 = K1_()
+g2go = m0.K2().go
+(v3 := m0.K3())
+print(K0().go(), K1_.calc(v1), m0.K2().calc(), g2go(), v3.helper(), v3.go(), v3.calc(), f'{m0.K4().helper()}', m0.K4().go(), m0.K4().calc())
+--- m0.py
+class K1:
+    def calc(self):
+        return 'K1C'
+class K2(K1):
+    def go(self):
+        return 'K2G'
+class K3:
+    def helper(self):
+        return 'K3H' + self.go()
+    def go(self):
+        return 'K3G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K3C'
+class K4(K3):
+    def go(self):
+        return 'K4G' + super().go() + (lambda: self.calc())()
+    def calc(self):
+        return 'K4C'
+#### bfuzz-83
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 6, "column": 40}, "end": {"line": 6, "column": 40}}, "options": {"newName": "go"}}
+--- main.py
+from m1 import K0 as K0_
+from m1 import K1
+from m1 import K1 as K1_
+class K2(K1):
+    def calc(self):
+        return 'K2C'
+v0 = K0_()
+def f1():
+    o = K1_()
+    return o.helper()
+v2 = K2()
+g2calc = v2.calc
+print(f'{v0.helper()}', f1(), v2.helper(), g2calc())
+--- m0.py
+
+--- m1.py
+class K0:
+    def helper(self):
+        return 'K0H'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + super(K1, self).helper()
+#### bfuzz-84
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 13}, "end": {"line": 8, "column": 13}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+import m0
+class K0:
+    @staticmethod
+    def calc():
+        return 'K0C'
+v0 = K0()
+g1calc = m0.K1().calc
+print(f'{v0.calc()}', f'{m0.K1().helper()}', m0.K1().go(), g1calc())
+--- m0.py
+class K1(object):
+    def helper(self):
+        return 'K1H' + K1.go(self)
+    def go(self):
+        return 'K1G'
+    @classmethod
+    def calc(cls):
+        return 'K1C' + cls.__name__
+#### bfuzz-85
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+from m0 import K0 as K0_
+from m1 import K1
+import m0
+import m1
+(v0 := K0_())
+g2helper = m0.K2().helper
+g2calc = m0.K2().calc
+(v3 := m1.K3())
+g3helper = v3.helper
+print(f'{v0.helper()}', f'{K1().go()}', g2helper(), g2calc(), g3helper(), f'{v3.go()}', m1.K3.calc(v3))
+--- m0.py
+class K0:
+    def helper(self):
+        return 'K0H'
+class K2(K0):
+    def helper(self):
+        return 'K2H' + super(K2, self).helper() + f'{self.calc()}'
+    def calc(self):
+        return 'K2C'
+--- m1.py
+class K1:
+    def go(self):
+        return 'K1G'
+class K3:
+    @classmethod
+    def helper(cls):
+        return 'K3H' + cls.__name__
+    def go(self):
+        return 'K3G' + f'{self.calc()}'
+    def calc(self):
+        return 'K3C'
+#### bfuzz-86
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 15, "column": 40}, "end": {"line": 15, "column": 40}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 32}, "end": {"line": 5, "column": 32}}, "options": {"newName": "bb"}}
+--- main.py
+from m0 import K4 as K4_
+import m0
+class K0:
+    def go(self):
+        return 'K0G' + f'{self.calc()}'
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def go(self):
+        return 'K1G' + super(K1, self).go()
+class K2(K0):
+    def go(self):
+        return 'K2G' + super(K2, self).go() + self.calc()
+    def calc(self):
+        return 'K2C' + super(K2, self).calc()
+v0 = K0()
+def f1():
+    o = K1()
+    return o.go() + o.calc()
+(v3 := m0.K3())
+g3go = v3.go
+(v4 := K4_())
+g4helper = v4.helper
+g4calc = v4.calc
+print(K0.go(v0), K0.calc(v0), f1(), f'{K2().go()}', f'{K2().calc()}', f'{v3.helper()}', g3go(), g4helper(), K4_.go(v4), g4calc())
+--- m0.py
+class K3:
+    def helper(self):
+        return 'K3H' + self.go()
+    def go(self):
+        return 'K3G'
+class K4(K3):
+    def go(self):
+        return 'K4G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K4C'
+#### bfuzz-87
+: python 3.7
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 40}, "end": {"line": 7, "column": 40}}, "options": {"newName": "aa"}}
+--- main.py
+from m0 import K0
+from m0 import K1 as K1_
+from m0 import K2 as K2_
+import m0
+class K4(K0):
+    def go(self):
+        return 'K4G' + super(K4, self).go() + ''.join([self.calc() for _ in range(1)])
+def f0():
+    o = m0.K0()
+    return o.go() + o.calc()
+def f1():
+    o = K1_()
+    return o.helper() + o.go() + o.calc()
+def f2():
+    o = K2_()
+    return o.go() + o.calc()
+v3 = m0.K3()
+g3go = v3.go
+g3calc = v3.calc
+v4 = K4()
+print(f0(), f1(), f2(), g3go(), g3calc(), m0.K3.helper(v3), f'{v4.go()}', v4.calc())
+--- m0.py
+class K0(object):
+    def go(self):
+        return 'K0G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K0C'
+class K1:
+    @classmethod
+    def helper(cls):
+        return 'K1H' + cls.__name__
+    def go(self):
+        return 'K1G'
+    @staticmethod
+    def calc():
+        return 'K1C'
+class K2:
+    def go(self):
+        return 'K2G'
+    @classmethod
+    def calc(cls):
+        return 'K2C' + cls.__name__
+class K3(K2):
+    def helper(self):
+        return 'K3H' + ''.join([self.go() for _ in range(1)])
+    def go(self):
+        return 'K3G' + super(K3, self).go()
+    @classmethod
+    def calc(cls):
+        return 'K3C' + cls.__name__
+#### bfuzz-88
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "bb"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 17, "column": 18}, "end": {"line": 17, "column": 18}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 15, "column": 14}, "end": {"line": 15, "column": 14}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + ''.join([self.go() for _ in range(1)])
+    def go(self):
+        return 'K0G'
+class K1(K0):
+    def calc(self):
+        return 'K1C'
+class K2(object):
+    @classmethod
+    def calc(cls):
+        return 'K2C' + cls.__name__
+def f0():
+    o = K0()
+    return o.helper() + o.go()
+(v2 := K2())
+print(f0(), K1().helper(), K1().go(), f'{K1().calc()}', K2.calc())
+#### bfuzz-89
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 3, "column": 27}, "end": {"line": 3, "column": 27}}, "options": {"newName": "fresh"}}
+--- main.py
+import m0
+import m1
+g0calc = m1.K0().calc
+v1 = m0.K1()
+print(f'{m1.K0().helper()}', m1.K0().go(), g0calc(), m0.K1.helper(v1), m0.K1.go(v1), v1.calc())
+--- m0.py
+class K1(object):
+    def helper(self):
+        return 'K1H' + K1.calc(self)
+    def go(self):
+        return 'K1G' + (lambda: self.calc())()
+    def calc(self):
+        return 'K1C'
+--- m1.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + self.go()
+    def go(self):
+        return 'K0G' + f'{self.calc()}'
+    def calc(self):
+        return 'K0C'
+#### bfuzz-90
+: python 3.7
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+class K0:
+    def go(self):
+        return 'K0G'
+    @classmethod
+    def calc(cls):
+        return 'K0C' + cls.__name__
+class K1(K0):
+    def helper(self):
+        return 'K1H' + f'{self.go()}'
+    def go(self):
+        return 'K1G'
+    @classmethod
+    def calc(cls):
+        return 'K1C' + cls.__name__
+v0 = K0()
+g0go = v0.go
+v1 = K1()
+print(g0go(), f'{v0.calc()}', f'{v1.go()}', K1.calc(), K1.helper(v1))
+#### bfuzz-91
+: python 3.7
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 18, "column": 9}, "end": {"line": 18, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 9}, "end": {"line": 14, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H'
+    @classmethod
+    def calc(cls):
+        return 'K0C' + cls.__name__
+class K1(K0):
+    def helper(self):
+        return 'K1H' + super(K1, self).helper()
+    @staticmethod
+    def go():
+        return 'K1G'
+class K2:
+    def helper(self):
+        return 'K2H'
+    def go(self):
+        return 'K2G'
+    def calc(self):
+        return 'K2C'
+class K3:
+    def helper(self):
+        return 'K3H'
+g0helper = K0().helper
+v1 = K1()
+v2 = K2()
+g2helper = v2.helper
+g2go = v2.go
+g3helper = K3().helper
+print(g0helper(), f'{K0().calc()}', K1.helper(v1), K1.calc(), K1.go(), g2helper(), g2go(), f'{v2.calc()}', g3helper())
+#### bfuzz-92
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 40}, "end": {"line": 12, "column": 40}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 19, "column": 32}, "end": {"line": 19, "column": 32}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 16, "column": 9}, "end": {"line": 16, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + K0.go(self)
+    def go(self):
+        return 'K0G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def helper(self):
+        return 'K1H'
+    def go(self):
+        return 'K1G' + super(K1, self).go() + K1.calc(self)
+    def calc(self):
+        return 'K1C'
+class K2(K0):
+    def helper(self):
+        return 'K2H' + (lambda: self.calc())()
+    def calc(self):
+        return 'K2C' + super().calc()
+def f0():
+    o = K0()
+    return o.helper() + o.go() + o.calc()
+def f1():
+    o = K1()
+    return o.helper() + o.go() + o.calc()
+g2go = K2().go
+g2calc = K2().calc
+print(f0(), f1(), K2().helper(), g2go(), g2calc())
+#### bfuzz-93
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+from m0 import K2
+class K0:
+    def helper(self):
+        return 'K0H'
+    @staticmethod
+    def calc():
+        return 'K0C'
+class K1(object):
+    @staticmethod
+    def helper():
+        return 'K1H'
+    def go(self):
+        return 'K1G'
+    @staticmethod
+    def calc():
+        return 'K1C'
+v1 = K1()
+g1go = v1.go
+v2 = K2()
+g2helper = v2.helper
+print(K0().helper(), K0.calc(), f'{v1.helper()}', g1go(), K1.calc(), g2helper(), v2.calc())
+--- m0.py
+class K2:
+    def helper(self):
+        return 'K2H' + (lambda: self.calc())()
+    def calc(self):
+        return 'K2C'
+#### bfuzz-94
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 18, "column": 14}, "end": {"line": 18, "column": 14}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 18, "column": 14}, "end": {"line": 18, "column": 14}}, "options": {"newName": "bb"}}
+--- main.py
+from m0 import K4 as K4_
+import m0
+import m1
+class K0:
+    def helper(self):
+        return 'K0H'
+    @classmethod
+    def calc(cls):
+        return 'K0C' + cls.__name__
+v0 = K0()
+g0helper = v0.helper
+def f1():
+    o = m0.K1()
+    return o.calc()
+g2calc = m0.K2().calc
+def f3():
+    o = m1.K3()
+    return o.calc()
+g4go = K4_().go
+print(g0helper(), v0.calc(), f1(), g2calc(), f3(), K4_.calc(), K4_().helper(), g4go())
+--- m0.py
+class K1(object):
+    @staticmethod
+    def calc():
+        return 'K1C'
+class K2(K1):
+    @staticmethod
+    def calc():
+        return 'K2C'
+class K4(K2):
+    def helper(self):
+        return 'K4H' + (lambda: self.go())()
+    def go(self):
+        return 'K4G'
+    @staticmethod
+    def calc():
+        return 'K4C'
+--- m1.py
+from m0 import K2 as K2_
+class K3(K2_):
+    pass
+#### bfuzz-95
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 23, "column": 14}, "end": {"line": 23, "column": 14}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 6, "column": 9}, "end": {"line": 6, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+from m0 import K3
+class K0:
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+class K1(K0):
+    @classmethod
+    def helper(cls):
+        return 'K1H' + cls.__name__
+    def go(self):
+        return 'K1G' + self.calc()
+    def calc(self):
+        return 'K1C'
+class K2(K1):
+    def go(self):
+        return 'K2G' + super().go() + self.calc()
+    def calc(self):
+        return 'K2C' + super().calc()
+v0 = K0()
+(v1 := K1())
+def f2():
+    o = K2()
+    return o.helper() + o.go() + o.calc()
+def f3():
+    o = K3()
+    return o.helper() + o.go() + o.calc()
+print(K0.helper(), f'{v1.helper()}', v1.go(), v1.calc(), f2(), f3())
+--- m0.py
+class K3:
+    def helper(self):
+        return 'K3H' + (lambda: self.calc())()
+    def go(self):
+        return 'K3G' + K3.calc(self)
+    def calc(self):
+        return 'K3C'
+#### bfuzz-96
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 9}, "end": {"line": 14, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H'
+    @staticmethod
+    def go():
+        return 'K0G'
+    @staticmethod
+    def calc():
+        return 'K0C'
+class K1:
+    @classmethod
+    def helper(cls):
+        return 'K1H' + cls.__name__
+    def calc(self):
+        return 'K1C'
+(v0 := K0())
+g0helper = v0.helper
+(v1 := K1())
+g1helper = v1.helper
+print(g0helper(), v0.go(), K0.calc(), g1helper(), f'{v1.calc()}')
+#### bfuzz-97
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 17, "column": 14}, "end": {"line": 17, "column": 14}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 17, "column": 14}, "end": {"line": 17, "column": 14}}, "options": {"newName": "bb"}}
+--- main.py
+from m0 import K1
+from m0 import K1 as K1_
+from m0 import K3 as K3_
+from m0 import K4 as K4_
+from m1 import K0
+class K2(K1_):
+    @classmethod
+    def helper(cls):
+        return 'K2H' + cls.__name__
+    @classmethod
+    def go(cls):
+        return 'K2G' + cls.__name__
+    def calc(self):
+        return 'K2C' + super(K2, self).calc()
+def f0():
+    o = K0()
+    return o.helper() + o.calc()
+def f1():
+    o = K1()
+    return o.calc()
+(v3 := K3_())
+def f4():
+    o = K4_()
+    return o.calc()
+print(f0(), f1(), K2().calc(), K2().helper(), K2.go(), f'{v3.calc()}', K3_.go(v3), f4())
+--- m0.py
+class K1:
+    def calc(self):
+        return 'K1C'
+class K3(K1):
+    def go(self):
+        return 'K3G'
+    def calc(self):
+        return 'K3C' + super().calc()
+class K4(K1):
+    pass
+--- m1.py
+class K0:
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    def calc(self):
+        return 'K0C'
+#### bfuzz-98
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 15, "column": 9}, "end": {"line": 15, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 31, "column": 14}, "end": {"line": 31, "column": 14}}, "options": {"newName": "calc"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H'
+class K1:
+    def go(self):
+        return 'K1G'
+class K2(object):
+    def helper(self):
+        return 'K2H'
+    def go(self):
+        return 'K2G' + f'{self.calc()}'
+    def calc(self):
+        return 'K2C'
+class K3(K0):
+    def calc(self):
+        return 'K3C'
+class K4(K2):
+    def go(self):
+        return 'K4G' + super(K4, self).go() + K4.calc(self)
+    def calc(self):
+        return 'K4C' + super(K4, self).calc()
+def f0():
+    o = K0()
+    return o.helper()
+def f1():
+    o = K1()
+    return o.go()
+(v3 := K3())
+def f4():
+    o = K4()
+    return o.helper() + o.go() + o.calc()
+print(f0(), f1(), K2().helper(), K2().go(), f'{K2().calc()}', f'{v3.helper()}', K3.calc(v3), f4())
+#### bfuzz-99
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 16, "column": 40}, "end": {"line": 16, "column": 40}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 18, "column": 9}, "end": {"line": 18, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 31, "column": 14}, "end": {"line": 31, "column": 14}}, "options": {"newName": "calc"}}
+--- main.py
+class K0:
+    def go(self):
+        return 'K0G' + (lambda: self.calc())()
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    @staticmethod
+    def helper():
+        return 'K1H'
+    def go(self):
+        return 'K1G' + super(K1, self).go() + f'{self.calc()}'
+    def calc(self):
+        return 'K1C' + super(K1, self).calc()
+class K2(K0):
+    def calc(self):
+        return 'K2C' + super(K2, self).calc()
+class K3(K0):
+    def helper(self):
+        return 'K3H' + K3.calc(self)
+    def go(self):
+        return 'K3G'
+def f0():
+    o = K0()
+    return o.go() + o.calc()
+def f1():
+    o = K1()
+    return o.go() + o.calc() + o.helper()
+(v2 := K2())
+def f3():
+    o = K3()
+    return o.go() + o.calc() + o.helper()
+print(f0(), f1(), K2.go(v2), v2.calc(), f3())
+#### bfuzz-100
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 38}, "end": {"line": 4, "column": 38}}, "options": {"newName": "bb"}}
+--- main.py
+import m1
+class K0(object):
+    def go(self):
+        return 'K0G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K0C'
+class K2:
+    def helper(self):
+        return 'K2H' + self.go()
+    def go(self):
+        return 'K2G'
+v0 = K0()
+def f1():
+    o = m1.K1()
+    return o.helper() + o.calc()
+(v2 := K2())
+print(K0.go(v0), v0.calc(), f1(), f'{v2.helper()}', v2.go())
+--- m0.py
+
+--- m1.py
+class K1(object):
+    @staticmethod
+    def helper():
+        return 'K1H'
+    def calc(self):
+        return 'K1C'
+#### bfuzz-101
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 17, "column": 13}, "end": {"line": 17, "column": 13}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 8, "column": 40}, "end": {"line": 8, "column": 40}}, "options": {"newName": "helper"}}
+--- main.py
+class K0:
+    def go(self):
+        return 'K0G' + self.calc()
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def calc(self):
+        return 'K1C' + super(K1, self).calc()
+class K2(K1):
+    def calc(self):
+        return 'K2C' + super().calc()
+(v0 := K0())
+g0calc = v0.calc
+g1calc = K1().calc
+v2 = K2()
+g2calc = v2.calc
+print(f'{v0.go()}', g0calc(), K1().go(), g1calc(), v2.go(), g2calc())
+#### bfuzz-102
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 6, "column": 27}, "end": {"line": 6, "column": 27}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+class K0:
+    @staticmethod
+    def helper():
+        return 'K0H'
+    def go(self):
+        return 'K0G' + K0.calc(self)
+    def calc(self):
+        return 'K0C'
+class K1:
+    def helper(self):
+        return 'K1H' + (lambda: self.calc())()
+    def go(self):
+        return 'K1G'
+    def calc(self):
+        return 'K1C'
+def f0():
+    o = K0()
+    return o.helper() + o.go() + o.calc()
+def f1():
+    o = K1()
+    return o.helper() + o.go() + o.calc()
+print(f0(), f1())
+#### bfuzz-103
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 16, "column": 20}, "end": {"line": 16, "column": 20}}, "options": {"newName": "calc"}}
+--- main.py
+from m0 import K1
+from m0 import K4 as K4_
+import m0
+class K0:
+    def calc(self):
+        return 'K0C'
+class K2(K0):
+    pass
+class K3(K1):
+    def go(self):
+        return 'K3G' + super().go()
+g0calc = K0().calc
+(v1 := m0.K1())
+(v2 := K2())
+v4 = K4_()
+print(g0calc(), v1.go(), K2.calc(v2), K3().go(), v4.go())
+--- m0.py
+class K1(object):
+    def go(self):
+        return 'K1G'
+class K4(K1):
+    def go(self):
+        return 'K4G'
+#### bfuzz-104
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 19}, "end": {"line": 10, "column": 19}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 15, "column": 9}, "end": {"line": 15, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+from m0 import K0 as K0_
+from m0 import K3 as K3_
+import m0
+def f0():
+    o = K0_()
+    return o.helper()
+(v2 := m0.K2())
+g2go = v2.go
+(v3 := K3_())
+print(f0(), m0.K1.helper(), m0.K1().go(), g2go(), v2.calc(), K3_.helper(v3), f'{v3.go()}', v3.calc())
+--- m0.py
+class K0(object):
+    @staticmethod
+    def helper():
+        return 'K0H'
+class K1(K0):
+    @staticmethod
+    def helper():
+        return 'K1H'
+    def go(self):
+        return 'K1G'
+class K2(object):
+    def go(self):
+        return 'K2G'
+    @classmethod
+    def calc(cls):
+        return 'K2C' + cls.__name__
+class K3:
+    def helper(self):
+        return 'K3H'
+    def go(self):
+        return 'K3G' + self.calc()
+    def calc(self):
+        return 'K3C'
+#### bfuzz-105
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 17, "column": 9}, "end": {"line": 17, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 27, "column": 27}, "end": {"line": 27, "column": 27}}, "options": {"newName": "aa"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H' + K0.go(self)
+    def go(self):
+        return 'K0G'
+class K1:
+    @staticmethod
+    def go():
+        return 'K1G'
+class K2(K1):
+    @classmethod
+    def helper(cls):
+        return 'K2H' + cls.__name__
+class K3(K1):
+    def helper(self):
+        return 'K3H' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K3C'
+def f0():
+    o = K0()
+    return o.helper() + o.go()
+def f1():
+    o = K1()
+    return o.go()
+g2helper = K2().helper
+v3 = K3()
+print(f0(), f1(), f'{K2().go()}', g2helper(), f'{v3.go()}', K3.helper(v3), v3.calc())
+--- m0.py
+
+--- m1.py
+
+#### bfuzz-106
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 9, "column": 9}, "end": {"line": 9, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H'
+class K1:
+    def helper(self):
+        return 'K1H' + K1.calc(self)
+    def go(self):
+        return 'K1G'
+    def calc(self):
+        return 'K1C'
+(v0 := K0())
+(v1 := K1())
+g1go = v1.go
+print(f'{v0.helper()}', v1.helper(), g1go(), v1.calc())
+#### bfuzz-107
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H'
+class K1(object):
+    def helper(self):
+        return 'K1H'
+    def go(self):
+        return 'K1G'
+def f0():
+    o = K0()
+    return o.helper()
+g1go = K1().go
+print(f0(), f'{K1().helper()}', g1go())
+#### bfuzz-108
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "bb"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 17, "column": 40}, "end": {"line": 17, "column": 40}}, "options": {"newName": "aa"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + f'{self.calc()}'
+    def go(self):
+        return 'K0G'
+    def calc(self):
+        return 'K0C'
+class K1(object):
+    def go(self):
+        return 'K1G' + K1.calc(self)
+    def calc(self):
+        return 'K1C'
+class K2(K0):
+    def helper(self):
+        return 'K2H' + (lambda: self.go())()
+    def calc(self):
+        return 'K2C' + super(K2, self).calc()
+class K3(K0):
+    def helper(self):
+        return 'K3H' + super(K3, self).helper() + K3.go(self)
+    def calc(self):
+        return 'K3C' + super(K3, self).calc()
+class K4(object):
+    @staticmethod
+    def go():
+        return 'K4G'
+    def calc(self):
+        return 'K4C'
+g0helper = K0().helper
+g0calc = K0().calc
+g1go = K1().go
+g2helper = K2().helper
+def f4():
+    o = K4()
+    return o.go() + o.calc()
+print(g0helper(), K0().go(), g0calc(), g1go(), K1().calc(), g2helper(), K2().go(), K2().calc(), K3().helper(), K3().go(), K3().calc(), f4())
+#### bfuzz-109
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 16, "column": 9}, "end": {"line": 16, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 14, "column": 40}, "end": {"line": 14, "column": 40}}, "options": {"newName": "go"}}
+--- main.py
+from m0 import K1
+import m0
+class K2(m0.K0):
+    def helper(self):
+        return 'K2H' + f'{self.calc()}'
+    def calc(self):
+        return 'K2C' + super().calc()
+g0calc = m0.K0().calc
+(v1 := K1())
+g1go = v1.go
+v2 = K2()
+g2go = v2.go
+(v3 := m0.K3())
+g3go = v3.go
+g3helper = v3.helper
+print(m0.K0().go(), g0calc(), g1go(), v1.calc(), K1.helper(v1), g2go(), K2.calc(v2), K2.helper(v2), g3go(), f'{v3.calc()}', g3helper())
+--- m0.py
+class K0:
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def helper(self):
+        return 'K1H'
+    def calc(self):
+        return 'K1C' + super(K1, self).calc()
+class K3(K1):
+    def helper(self):
+        return 'K3H' + super(K3, self).helper() + (lambda: self.calc())()
+    @classmethod
+    def go(cls):
+        return 'K3G' + cls.__name__
+    def calc(self):
+        return 'K3C'
+#### bfuzz-110
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + (lambda: self.calc())()
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + super().helper() + self.calc()
+    def go(self):
+        return 'K1G'
+class K2(K1):
+    def helper(self):
+        return 'K2H' + super().helper() + (lambda: self.calc())()
+    def calc(self):
+        return 'K2C' + super(K2, self).calc()
+class K3(object):
+    def helper(self):
+        return 'K3H'
+    def go(self):
+        return 'K3G' + f'{self.calc()}'
+    def calc(self):
+        return 'K3C'
+(v0 := K0())
+g0helper = v0.helper
+def f1():
+    o = K1()
+    return o.helper() + o.calc() + o.go()
+(v3 := K3())
+print(g0helper(), K0.calc(v0), f1(), f'{K2().helper()}', K2().calc(), f'{K2().go()}', f'{v3.helper()}', K3.go(v3), v3.calc())
+#### bfuzz-111
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 17, "column": 9}, "end": {"line": 17, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+class K0:
+    def go(self):
+        return 'K0G'
+class K1(object):
+    def helper(self):
+        return 'K1H'
+    def go(self):
+        return 'K1G'
+    @staticmethod
+    def calc():
+        return 'K1C'
+class K2(object):
+    def go(self):
+        return 'K2G'
+class K3(object):
+    @staticmethod
+    def helper():
+        return 'K3H'
+v0 = K0()
+g0go = v0.go
+def f1():
+    o = K1()
+    return o.helper() + o.go() + o.calc()
+(v2 := K2())
+print(g0go(), f1(), K2.go(v2), K3().helper())
+#### bfuzz-112
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+from m1 import K0
+import m1
+class K1(K0):
+    @classmethod
+    def go(cls):
+        return 'K1G' + cls.__name__
+    def calc(self):
+        return 'K1C' + super().calc()
+class K2(K1):
+    def helper(self):
+        return 'K2H' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K2C'
+def f0():
+    o = m1.K0()
+    return o.go() + o.calc()
+def f1():
+    o = K1()
+    return o.go() + o.calc()
+(v2 := K2())
+print(f0(), f1(), v2.go(), v2.calc(), f'{v2.helper()}')
+--- m0.py
+
+--- m1.py
+class K0:
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+    def calc(self):
+        return 'K0C'
+#### bfuzz-113
+: python 3.7
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 16, "column": 9}, "end": {"line": 16, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 3, "column": 29}, "end": {"line": 3, "column": 29}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 9, "column": 9}, "end": {"line": 9, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + self.calc()
+    def go(self):
+        return 'K0G' + K0.calc(self)
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + super(K1, self).helper() + f'{self.calc()}'
+    def go(self):
+        return 'K1G' + super(K1, self).go()
+class K2(K0):
+    def helper(self):
+        return 'K2H' + super().helper()
+    def go(self):
+        return 'K2G' + super().go()
+def f0():
+    o = K0()
+    return o.helper() + o.go() + o.calc()
+v1 = K1()
+g1go = v1.go
+print(f0(), v1.helper(), g1go(), v1.calc(), f'{K2().helper()}', K2().go(), K2().calc())
+#### bfuzz-114
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 13, "column": 10}, "end": {"line": 13, "column": 10}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 32}, "end": {"line": 7, "column": 32}}, "options": {"newName": "go"}}
+--- main.py
+from m0 import K0
+from m0 import K0 as K0_
+from m0 import K3
+import m1
+class K1(K0_):
+    def calc(self):
+        return 'K1C' + super().calc()
+v0 = K0()
+(v1 := K1())
+def f2():
+    o = m1.K2()
+    return o.go() + o.calc()
+print(K0.calc(v0), v1.calc(), f2(), K3().helper(), f'{K3().go()}', K3().calc())
+--- m0.py
+class K0:
+    def calc(self):
+        return 'K0C'
+class K3:
+    def helper(self):
+        return 'K3H'
+    def go(self):
+        return 'K3G'
+    def calc(self):
+        return 'K3C'
+--- m1.py
+class K2(object):
+    @classmethod
+    def go(cls):
+        return 'K2G' + cls.__name__
+    def calc(self):
+        return 'K2C'
+#### bfuzz-115
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 14, "column": 9}, "end": {"line": 14, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 16, "column": 9}, "end": {"line": 16, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 9, "column": 9}, "end": {"line": 9, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+from m0 import K1
+from m0 import K2 as K2_
+from m0 import K3 as K3_
+from m0 import K4
+class K0(object):
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    def go(self):
+        return 'K0G'
+    @classmethod
+    def calc(cls):
+        return 'K0C' + cls.__name__
+v0 = K0()
+g0calc = v0.calc
+v1 = K1()
+v3 = K3_()
+g3helper = v3.helper
+print(v0.helper(), v0.go(), g0calc(), K1.calc(v1), f'{K2_().calc()}', f'{K2_().helper()}', g3helper(), K4().helper(), K4().go(), f'{K4().calc()}')
+--- m0.py
+class K1:
+    def calc(self):
+        return 'K1C'
+class K2(K1):
+    @classmethod
+    def helper(cls):
+        return 'K2H' + cls.__name__
+class K3:
+    def helper(self):
+        return 'K3H'
+class K4(K3):
+    def helper(self):
+        return 'K4H' + super().helper() + K4.go(self)
+    def go(self):
+        return 'K4G' + f'{self.calc()}'
+    def calc(self):
+        return 'K4C'
+#### bfuzz-116
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 6, "column": 29}, "end": {"line": 6, "column": 29}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+class K0(object):
+    def go(self):
+        return 'K0G'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + self.go()
+    @classmethod
+    def calc(cls):
+        return 'K1C' + cls.__name__
+v0 = K0()
+(v1 := K1())
+print(f'{v0.go()}', f'{v1.go()}', f'{v1.helper()}', v1.calc())
+#### bfuzz-117
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 16, "column": 10}, "end": {"line": 16, "column": 10}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+class K0(object):
+    def helper(self):
+        return 'K0H'
+class K1:
+    def helper(self):
+        return 'K1H' + K1.go(self)
+    def go(self):
+        return 'K1G'
+    @classmethod
+    def calc(cls):
+        return 'K1C' + cls.__name__
+v0 = K0()
+def f1():
+    o = K1()
+    return o.helper() + o.go() + o.calc()
+print(v0.helper(), f1())
+#### bfuzz-118
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 16, "column": 9}, "end": {"line": 16, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 12, "column": 40}, "end": {"line": 12, "column": 40}}, "options": {"newName": "bb"}}
+--- main.py
+from m0 import K3
+from m0 import K4 as K4_
+from m1 import K0
+import m0
+import m1
+class K1(K0):
+    def helper(self):
+        return 'K1H' + super(K1, self).helper()
+    @classmethod
+    def go(cls):
+        return 'K1G' + cls.__name__
+    @staticmethod
+    def calc():
+        return 'K1C'
+def f0():
+    o = m1.K0()
+    return o.helper() + o.go()
+(v1 := K1())
+v2 = m0.K2()
+def f3():
+    o = K3()
+    return o.helper() + o.go() + o.calc()
+g4go = K4_().go
+print(f0(), f'{v1.helper()}', f'{v1.go()}', f'{v1.calc()}', m0.K2.helper(v2), f'{v2.go()}', v2.calc(), f3(), g4go(), K4_.calc())
+--- m0.py
+class K2(object):
+    def helper(self):
+        return 'K2H'
+    def go(self):
+        return 'K2G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K2C'
+class K3(K2):
+    def helper(self):
+        return 'K3H' + super(K3, self).helper() + K3.calc(self)
+    def go(self):
+        return 'K3G' + super(K3, self).go()
+    def calc(self):
+        return 'K3C' + super(K3, self).calc()
+class K4(object):
+    def go(self):
+        return 'K4G'
+    @staticmethod
+    def calc():
+        return 'K4C'
+--- m1.py
+class K0(object):
+    def helper(self):
+        return 'K0H'
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+#### bfuzz-119
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 9, "column": 9}, "end": {"line": 9, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 9, "column": 9}, "end": {"line": 9, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+class K0(object):
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+    @staticmethod
+    def calc():
+        return 'K0C'
+class K1(K0):
+    @classmethod
+    def helper(cls):
+        return 'K1H' + cls.__name__
+    @classmethod
+    def go(cls):
+        return 'K1G' + cls.__name__
+class K2:
+    @classmethod
+    def calc(cls):
+        return 'K2C' + cls.__name__
+(v0 := K0())
+v1 = K1()
+v2 = K2()
+print(K0.helper(), K0.go(), v0.calc(), f'{v1.helper()}', K1.go(), K1.calc(), K2.calc())
+#### bfuzz-120
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "fresh"}}
+--- main.py
+from m0 import K0 as K0_
+from m1 import K2 as K2_
+import m0
+class K1(m0.K0):
+    def go(self):
+        return 'K1G' + super(K1, self).go()
+    def calc(self):
+        return 'K1C'
+def f0():
+    o = K0_()
+    return o.helper() + o.go()
+g1calc = K1().calc
+v2 = K2_()
+g2helper = v2.helper
+print(f0(), K1().helper(), f'{K1().go()}', g1calc(), g2helper(), v2.go(), v2.calc())
+--- m0.py
+class K0:
+    def helper(self):
+        return 'K0H' + K0.go(self)
+    def go(self):
+        return 'K0G'
+--- m1.py
+from m0 import K0
+class K2(K0):
+    def helper(self):
+        return 'K2H' + super().helper() + self.go()
+    def calc(self):
+        return 'K2C'
+#### bfuzz-121
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 40}, "end": {"line": 10, "column": 40}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 4, "column": 9}, "end": {"line": 4, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "aa"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H'
+    def go(self):
+        return 'K0G'
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def calc(self):
+        return 'K1C' + super(K1, self).calc()
+def f0():
+    o = K0()
+    return o.helper() + o.go() + o.calc()
+print(f0(), f'{K1().helper()}', f'{K1().go()}', K1().calc())
+#### bfuzz-122
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 6, "column": 9}, "end": {"line": 6, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 3, "column": 9}, "end": {"line": 3, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+from m1 import K0 as K0_
+import m0
+import m1
+class K1(K0_):
+    @staticmethod
+    def helper():
+        return 'K1H'
+    @classmethod
+    def go(cls):
+        return 'K1G' + cls.__name__
+v0 = m1.K0()
+g1helper = K1().helper
+def f2():
+    o = m0.K2()
+    return o.helper() + o.go()
+print(m1.K0.go(), K1.go(), g1helper(), f2())
+--- m0.py
+class K2(object):
+    @classmethod
+    def helper(cls):
+        return 'K2H' + cls.__name__
+    def go(self):
+        return 'K2G'
+--- m1.py
+class K0:
+    @classmethod
+    def go(cls):
+        return 'K0G' + cls.__name__
+#### bfuzz-123
+: python 3.7
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 9}, "end": {"line": 14, "column": 9}}, "options": {"newName": "helper"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 18, "column": 9}, "end": {"line": 18, "column": 9}}, "options": {"newName": "go"}}
+--- main.py
+from m0 import K3 as K3_
+class K0(object):
+    @staticmethod
+    def helper():
+        return 'K0H'
+    def go(self):
+        return 'K0G'
+    @classmethod
+    def calc(cls):
+        return 'K0C' + cls.__name__
+class K1:
+    def go(self):
+        return 'K1G' + f'{self.calc()}'
+    def calc(self):
+        return 'K1C'
+class K2(K0):
+    @staticmethod
+    def helper():
+        return 'K2H'
+    def go(self):
+        return 'K2G'
+v0 = K0()
+g0go = v0.go
+def f1():
+    o = K1()
+    return o.go() + o.calc()
+def f3():
+    o = K3_()
+    return o.helper()
+print(K0.helper(), g0go(), f'{v0.calc()}', f1(), K2().helper(), f'{K2().go()}', f'{K2().calc()}', f3())
+--- m0.py
+class K3:
+    def helper(self):
+        return 'K3H'
+#### bfuzz-124
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 22, "column": 9}, "end": {"line": 22, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 20, "column": 9}, "end": {"line": 20, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H' + f'{self.go()}'
+    def go(self):
+        return 'K0G'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + super(K1, self).helper()
+    def go(self):
+        return 'K1G' + super().go()
+class K2(K0):
+    def helper(self):
+        return 'K2H' + K2.go(self)
+    def go(self):
+        return 'K2G' + super().go()
+class K3:
+    def go(self):
+        return 'K3G'
+class K4(K0):
+    def go(self):
+        return 'K4G' + super().go() + (lambda: self.calc())()
+    def calc(self):
+        return 'K4C'
+def f0():
+    o = K0()
+    return o.helper() + o.go()
+g1helper = K1().helper
+def f2():
+    o = K2()
+    return o.helper() + o.go()
+v3 = K3()
+v4 = K4()
+g4go = v4.go
+g4calc = v4.calc
+print(f0(), g1helper(), K1().go(), f2(), v3.go(), v4.helper(), g4go(), g4calc())
+#### bfuzz-125
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 12, "column": 9}, "end": {"line": 12, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 9}, "end": {"line": 14, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+class K0:
+    def go(self):
+        return 'K0G'
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def go(self):
+        return 'K1G' + super(K1, self).go() + (lambda: self.calc())()
+    def calc(self):
+        return 'K1C' + super().calc()
+class K2(object):
+    def helper(self):
+        return 'K2H' + (lambda: self.go())()
+    def go(self):
+        return 'K2G' + self.calc()
+    def calc(self):
+        return 'K2C'
+v0 = K0()
+def f1():
+    o = K1()
+    return o.go() + o.calc()
+v2 = K2()
+g2helper = v2.helper
+g2calc = v2.calc
+print(f'{v0.go()}', K0.calc(v0), f1(), g2helper(), f'{v2.go()}', g2calc())
+--- m0.py
+
+#### bfuzz-126
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 10, "column": 9}, "end": {"line": 10, "column": 9}}, "options": {"newName": "calc"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + super(K1, self).helper()
+    def go(self):
+        return 'K1G'
+class K2:
+    def go(self):
+        return 'K2G'
+v0 = K0()
+v1 = K1()
+def f2():
+    o = K2()
+    return o.go()
+print(K0.helper(v0), K1.helper(v1), K1.go(v1), f2())
+#### bfuzz-127
+: python 3.7
+> batch
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 14, "column": 9}, "end": {"line": 14, "column": 9}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+class K0(object):
+    @classmethod
+    def helper(cls):
+        return 'K0H' + cls.__name__
+    def go(self):
+        return 'K0G' + K0.calc(self)
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def go(self):
+        return 'K1G' + super().go()
+class K2(K1):
+    @classmethod
+    def helper(cls):
+        return 'K2H' + cls.__name__
+    def go(self):
+        return 'K2G' + super(K2, self).go() + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K2C' + super(K2, self).calc()
+class K3(K0):
+    def calc(self):
+        return 'K3C' + super(K3, self).calc()
+v0 = K0()
+def f2():
+    o = K2()
+    return o.helper() + o.go() + o.calc()
+v3 = K3()
+g3helper = v3.helper
+g3go = v3.go
+g3calc = v3.calc
+print(K0.helper(), f'{v0.go()}', f'{v0.calc()}', K1.helper(), f'{K1().go()}', f'{K1().calc()}', f2(), g3helper(), g3go(), g3calc())
+#### bfuzz-128
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 2, "column": 9}, "end": {"line": 2, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+from m0 import K1
+from m0 import K1 as K1_
+import m0
+import m1
+class K2(K1_):
+    def go(self):
+        return 'K2G' + ''.join([self.calc() for _ in range(1)])
+    def calc(self):
+        return 'K2C'
+class K3(K2):
+    def helper(self):
+        return 'K3H' + super().helper()
+    def calc(self):
+        return 'K3C' + super(K3, self).calc()
+g0helper = m1.K0().helper
+(v1 := K1())
+g1helper = v1.helper
+v2 = K2()
+g3helper = K3().helper
+g3calc = K3().calc
+g4helper = m0.K4().helper
+print(g0helper(), m1.K0().go(), g1helper(), K2.helper(v2), K2.go(v2), v2.calc(), g3helper(), K3().go(), g3calc(), g4helper(), f'{m0.K4().calc()}')
+--- m0.py
+class K1(object):
+    def helper(self):
+        return 'K1H'
+class K4(K1):
+    def helper(self):
+        return 'K4H' + super().helper()
+    @classmethod
+    def calc(cls):
+        return 'K4C' + cls.__name__
+--- m1.py
+class K0(object):
+    def helper(self):
+        return 'K0H' + f'{self.go()}'
+    def go(self):
+        return 'K0G'
+#### bfuzz-129
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 9}, "end": {"line": 11, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+class K0:
+    def go(self):
+        return 'K0G'
+    @staticmethod
+    def calc():
+        return 'K0C'
+class K1:
+    def helper(self):
+        return 'K1H'
+    @staticmethod
+    def calc():
+        return 'K1C'
+class K2(K1):
+    def go(self):
+        return 'K2G'
+class K3(K2):
+    @staticmethod
+    def calc():
+        return 'K3C'
+v0 = K0()
+g0go = v0.go
+g0calc = v0.calc
+(v1 := K1())
+(v2 := K2())
+v3 = K3()
+g3go = v3.go
+print(g0go(), g0calc(), v1.helper(), K1.calc(), K2.helper(v2), f'{v2.calc()}', f'{v2.go()}', f'{v3.helper()}', v3.calc(), g3go())
+#### bfuzz-130
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "m0.py", "start": {"line": 5, "column": 9}, "end": {"line": 5, "column": 9}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 11, "column": 32}, "end": {"line": 11, "column": 32}}, "options": {"newName": "calc"}}
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+from m0 import K2
+from m0 import K3
+from m1 import K1
+class K0(object):
+    def helper(self):
+        return 'K0H'
+    def go(self):
+        return 'K0G'
+class K4:
+    def helper(self):
+        return 'K4H' + f'{self.go()}'
+    def go(self):
+        return 'K4G'
+    def calc(self):
+        return 'K4C'
+(v0 := K0())
+(v2 := K2())
+def f3():
+    o = K3()
+    return o.helper()
+(v4 := K4())
+g4helper = v4.helper
+g4go = v4.go
+print(f'{v0.helper()}', K0.go(v0), f'{K1().helper()}', f'{K1().go()}', K1().calc(), v2.helper(), f3(), g4helper(), g4go(), f'{v4.calc()}')
+--- m0.py
+class K2:
+    def helper(self):
+        return 'K2H'
+class K3:
+    def helper(self):
+        return 'K3H'
+--- m1.py
+class K1(object):
+    def helper(self):
+        return 'K1H'
+    @staticmethod
+    def go():
+        return 'K1G'
+    def calc(self):
+        return 'K1C'
+#### bfuzz-131
+: python 3.8
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 31, "column": 14}, "end": {"line": 31, "column": 14}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 18, "column": 9}, "end": {"line": 18, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+class K0:
+    def helper(self):
+        return 'K0H'
+class K1(K0):
+    def helper(self):
+        return 'K1H'
+class K2(K0):
+    def go(self):
+        return 'K2G'
+class K3:
+    def helper(self):
+        return 'K3H'
+    def calc(self):
+        return 'K3C'
+class K4(K0):
+    def helper(self):
+        return 'K4H' + super(K4, self).helper() + self.go()
+    def go(self):
+        return 'K4G'
+    @staticmethod
+    def calc():
+        return 'K4C'
+(v0 := K0())
+(v2 := K2())
+g2go = v2.go
+def f3():
+    o = K3()
+    return o.helper() + o.calc()
+def f4():
+    o = K4()
+    return o.helper() + o.go() + o.calc()
+print(f'{v0.helper()}', f'{K1().helper()}', K2.helper(v2), g2go(), f3(), f4())
+#### bfuzz-132
+: python 3.8
+> batch
+>> {"refactoring": "rename", "location": {"file": "m1.py", "start": {"line": 8, "column": 9}, "end": {"line": 8, "column": 9}}, "options": {"newName": "aa"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 17, "column": 9}, "end": {"line": 17, "column": 9}}, "options": {"newName": "bb"}}
+--- main.py
+import m0
+import m1
+class K0(object):
+    def helper(self):
+        return 'K0H' + ''.join([self.go() for _ in range(1)])
+    def go(self):
+        return 'K0G' + self.calc()
+    def calc(self):
+        return 'K0C'
+class K2(m1.K1):
+    @classmethod
+    def helper(cls):
+        return 'K2H' + cls.__name__
+    def go(self):
+        return 'K2G' + super(K2, self).go()
+    @staticmethod
+    def calc():
+        return 'K2C'
+(v0 := K0())
+g0helper = v0.helper
+v1 = m1.K1()
+(v2 := K2())
+g2go = v2.go
+print(g0helper(), f'{v0.go()}', v0.calc(), v1.helper(), v1.go(), m1.K1.calc(), f'{v2.helper()}', g2go(), f'{v2.calc()}', m0.K3.helper(), m0.K3().go())
+--- m0.py
+class K3(object):
+    @staticmethod
+    def helper():
+        return 'K3H'
+    def go(self):
+        return 'K3G'
+--- m1.py
+class K1(object):
+    @classmethod
+    def helper(cls):
+        return 'K1H' + cls.__name__
+    def go(self):
+        return 'K1G'
+    @staticmethod
+    def calc():
+        return 'K1C'
+#### bfuzz-133
+> batch --best-effort
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 33, "column": 14}, "end": {"line": 33, "column": 14}}, "options": {"newName": "go"}}
+>> {"refactoring": "rename", "location": {"file": "main.py", "start": {"line": 7, "column": 9}, "end": {"line": 7, "column": 9}}, "options": {"newName": "helper"}}
+--- main.py
+class K0:
+    def calc(self):
+        return 'K0C'
+class K1(K0):
+    def helper(self):
+        return 'K1H' + (lambda: self.go())()
+    def go(self):
+        return 'K1G'
+    def calc(self):
+        return 'K1C' + super(K1, self).calc()
+class K2(object):
+    @staticmethod
+    def helper():
+        return 'K2H'
+    def go(self):
+        return 'K2G'
+    def calc(self):
+        return 'K2C'
+class K3(object):
+    def helper(self):
+        return 'K3H' + K3.go(self)
+    def go(self):
+        return 'K3G'
+    def calc(self):
+        return 'K3C'
+v0 = K0()
+def f1():
+    o = K1()
+    return o.calc() + o.helper() + o.go()
+v2 = K2()
+def f3():
+    o = K3()
+    return o.helper() + o.go() + o.calc()
+print(K0.calc(v0), f1(), K2.helper(), K2.go(v2), K2.calc(v2), f3())

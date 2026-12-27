@@ -1,0 +1,2589 @@
+#### en_member_call
+> rename --at 5:11 --new-name amount
+> rename --at 5:11 --new-name BLUE
+> rename --at 5:11 --new-name value
+> rename --at 5:11 --new-name name
+> rename --at 5:11 --new-name _total_
+> rename --at 5:11 --new-name _missing_
+> rename --at 5:11 --new-name _total
+> rename --at 5:11 --new-name mro
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+print(Color.RED.total())
+#### en_call_value
+> rename --at 5:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+print(Color(1).total())
+#### en_subscript
+> rename --at 5:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+print(Color['RED'].total())
+#### en_iter
+> rename --at 5:11 --new-name amount
+> rename --at 5:11 --new-name amount --allow-open-class
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+print([c.total() for c in Color])
+#### en_iter_open_hints
+> rename --at 5:11 --new-name amount --allow-open-class --trust-type-hints
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+def f(c: Color):
+    return c.total()
+print([f(c) for c in Color])
+#### en_hint
+> rename --at 5:11 --new-name amount --trust-type-hints
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+def f(c: Color):
+    return c.total()
+print(f(Color.RED))
+#### en_old_sunder_gnv
+: python 3.7
+> rename --at 3:24 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    def _generate_next_value_(name, start, count, last):
+        return name.lower()
+    RED = enum.auto()
+print(Color.RED.value)
+#### en_functional
+: python 3.12
+> rename --at 5:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+Shade = Color('Shade', 'DARK')
+print(Color.RED.total())
+#### en_functional_use
+> rename --at 3:11 --new-name amount
+--- main.py
+import enum
+class Base(enum.Enum):
+    def total(self):
+        return 'b'
+Shade = Base('Shade', 'DARK')
+print(Shade.DARK.total())
+#### en_functional_use_call
+> rename --at 3:11 --new-name amount
+--- main.py
+import enum
+class Base(enum.Enum):
+    def total(self):
+        return 'b'
+print(Base('Shade', 'DARK').DARK.total())
+#### en_strenum_literal
+> rename --at 4:11 --new-name amount
+--- main.py
+import enum
+class Color(str, enum.Enum):
+    RED = 'red'
+    def total(self):
+        return 't'
+class Other:
+    def total(self):
+        return 'o'
+print(Color.RED.total(), Other().total(), 'red'.upper())
+#### en_strenum_new_upper
+> rename --at 4:11 --new-name upper
+--- main.py
+import enum
+class Color(str, enum.Enum):
+    RED = 'red'
+    def total(self):
+        return 't'
+print(Color.RED.total())
+#### en_intenum_arith
+> rename --at 4:11 --new-name amount
+--- main.py
+import enum
+class N(enum.IntEnum):
+    ONE = 1
+    def total(self):
+        return 't'
+print(N.ONE.total(), max(N.ONE, N.ONE).total())
+#### en_flag_or
+: python 3.7
+> rename --at 5:11 --new-name amount
+--- main.py
+import enum
+class F(enum.Flag):
+    A = 1
+    B = 2
+    def total(self):
+        return 't' + str(self.value)
+print((F.A | F.B).total(), F.A.total())
+#### en_member_alias_var
+> rename --at 5:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+c = Color.RED
+print(c.total())
+#### en_value_attr_chain
+> rename --at 5:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+print(Color.RED.total(), type(Color.RED.value).__name__)
+#### en_other_family_same_name
+> rename --at 5:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+class Other:
+    def total(self):
+        return 'o'
+print(Color.RED.total(), Other().total())
+#### en_method_in_member_value
+> rename --at 3:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    def total(self):
+        return 't'
+    RED = 1
+    ALIAS = total
+print(Color.RED.total())
+#### en_nonmember
+: python 3.11
+> rename --at 4:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    def total(self):
+        return 't'
+    extra = enum.nonmember(total)
+print(Color.RED.total(), Color.extra(Color.RED))
+#### en_dir
+> rename --at 5:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+print(Color.RED.total(), [n for n in dir(Color.RED) if not n.startswith('_')])
+#### en_pickle
+> rename --at 5:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+import pickle
+print(pickle.loads(pickle.dumps(Color.RED)).total())
+#### en_members_map
+> rename --at 5:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+print(Color.__members__['RED'].total())
+#### en_classmethod_cls_iter
+> rename --at 4:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    def total(self):
+        return 't'
+    @classmethod
+    def all(cls):
+        return [c.total() for c in cls]
+print(Color.all())
+#### en_self_other_member
+> rename --at 5:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    BLUE = 2
+    def total(self):
+        return 't' + str(self.value)
+    def both(self):
+        return self.total() + Color.BLUE.total() + type(self).RED.total()
+print(Color.RED.both())
+#### ex_except_as
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+try:
+    raise OrderError()
+except OrderError as e:
+    print(e.total())
+#### ex_except_base
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+try:
+    raise OrderError()
+except ValueError as e:
+    print(e.total())
+#### ex_except_base_hints
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+def f(e: ValueError):
+    return e.total()
+print(f(OrderError()))
+#### ex_except_exception_hint
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+def f(e: Exception):
+    return e.total()
+print(f(OrderError()))
+#### ex_except_tuple
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+try:
+    raise OrderError()
+except (OrderError, KeyError) as e:
+    print(e.total())
+#### ex_except_tuple_other_family
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+class Other(KeyError):
+    def total(self):
+        return 'other'
+for E in (1, 2):
+    try:
+        raise (OrderError() if E == 1 else Other())
+    except (OrderError, Other) as e:
+        print(e.total())
+#### ex_except_star
+: python 3.11
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+class G(ExceptionGroup):
+    def total(self):
+        return 'group'
+    def derive(self, excs):
+        return G(self.message, excs)
+try:
+    raise G('g', [OrderError()])
+except* OrderError as e:
+    print(e.total())
+#### ex_except_star_plain
+: python 3.11
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+try:
+    raise ExceptionGroup('g', [OrderError()])
+except* OrderError as e:
+    print(e.exceptions[0].total())
+#### ex_saved_var
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+err = None
+try:
+    raise OrderError()
+except OrderError as e:
+    err = e
+print(err.total())
+#### ex_reassigned_in_handler
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+class Other:
+    def total(self):
+        return 'o'
+try:
+    raise OrderError()
+except OrderError as e:
+    e = Other()
+    print(e.total())
+#### ex_cause
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+try:
+    try:
+        raise OrderError()
+    except OrderError as e:
+        raise KeyError('k') from e
+except KeyError as k:
+    print(k.__cause__.total())
+#### ex_with_traceback
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+print(OrderError().with_traceback(None).total())
+#### ex_exc_info
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+import sys
+try:
+    raise OrderError()
+except OrderError:
+    print(sys.exc_info()[1].total())
+#### ex_raise_class
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+try:
+    raise OrderError
+except OrderError as e:
+    print(e.total())
+#### ex_new_add_note
+> rename --at 2:11 --new-name add_note
+> rename --at 2:11 --new-name errno
+> rename --at 2:11 --new-name message
+> rename --at 2:11 --new-name args
+> rename --at 2:11 --new-name characters_written
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+print(OrderError().total())
+#### ex_two_bases
+> rename --at 2:11 --new-name amount
+--- main.py
+class Mixin:
+    def total(self):
+        return 'm'
+class OrderError(Mixin, ValueError):
+    pass
+try:
+    raise OrderError()
+except ValueError as e:
+    print(e.total())
+#### ex_two_bases_ok
+> rename --at 2:11 --new-name amount
+--- main.py
+class Mixin:
+    def total(self):
+        return 'm'
+class OrderError(Mixin, ValueError):
+    pass
+try:
+    raise OrderError()
+except OrderError as e:
+    print(e.total())
+#### ex_mixin_other_handler
+> rename --at 2:11 --new-name amount
+--- main.py
+class Mixin:
+    def total(self):
+        return 'm'
+class OrderError(Mixin, ValueError):
+    pass
+class Other(KeyError):
+    def total(self):
+        return 'other'
+try:
+    raise Other()
+except Other as e:
+    print(e.total(), OrderError().total())
+#### ex_other_family_base_shared
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+class Other(ValueError):
+    def total(self):
+        return 'other'
+try:
+    raise Other()
+except Other as e:
+    print(e.total(), OrderError().total())
+#### ex_other_family_caught_by_base
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+class Other(ValueError):
+    def total(self):
+        return 'other'
+def f(e: ValueError):
+    return e.total()
+print(f(Other()), f(OrderError()))
+#### ex_pytest_raises_like
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+import contextlib
+class R:
+    def __enter__(self):
+        return self
+    def __exit__(self, t, v, tb):
+        self.value = v
+        return True
+with R() as info:
+    raise OrderError()
+print(info.value.total())
+#### ex_exit_class
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(ValueError):
+    def total(self):
+        return 'order error'
+class R:
+    def __enter__(self):
+        return self
+    def __exit__(self, t, v, tb):
+        print(t.total(v))
+        return True
+with R():
+    raise OrderError()
+#### ex_str_uses
+> rename --at 2:11 --new-name amount
+--- main.py
+class OrderError(Exception):
+    def total(self):
+        return 'order error'
+    def __str__(self):
+        return self.total()
+try:
+    raise OrderError()
+except Exception as e:
+    print(e)
+#### ex_systemexit_code
+> rename --at 2:11 --new-name code
+--- main.py
+class Quit(SystemExit):
+    def total(self):
+        return 3
+try:
+    raise Quit(Quit().total())
+except SystemExit as e:
+    print(e.code)
+#### ex_group_base
+: python 3.11
+> rename --at 2:11 --new-name derive
+--- main.py
+class G(ExceptionGroup):
+    def total(self):
+        return 'g'
+try:
+    raise G('m', [ValueError()])
+except G as e:
+    print(e.total())
+#### ex_oserror_new
+> rename --at 2:11 --new-name amount
+--- main.py
+class Disk(OSError):
+    def total(self):
+        return 'd'
+print(Disk(2, 'x').total())
+#### h_dict
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+def f(x: dict):
+    return x.total()
+print(f(Order()))
+#### h_dict_generic
+: python 3.9
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+def f(x: dict[str, int]):
+    return x.total()
+print(f(Order()))
+#### h_typing_Dict
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+from typing import Dict
+class Order(dict):
+    def total(self):
+        return 'fam'
+def f(x: Dict[str, int]):
+    return x.total()
+print(f(Order()))
+#### h_mapping
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+from collections.abc import Mapping
+class Order(dict):
+    def total(self):
+        return 'fam'
+def f(x: Mapping):
+    return x.total()
+print(f(Order()))
+#### h_mutablemapping_typing
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+import typing
+class Order(dict):
+    def total(self):
+        return 'fam'
+def f(x: typing.MutableMapping):
+    return x.total()
+print(f(Order()))
+#### h_list_sequence
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+from collections.abc import Sequence
+class Order(list):
+    def total(self):
+        return 'fam'
+def f(x: Sequence):
+    return x.total()
+print(f(Order()))
+#### h_list
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(list):
+    def total(self):
+        return 'fam'
+def f(x: list):
+    return x.total()
+print(f(Order()))
+#### h_str
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(str):
+    def total(self):
+        return 'fam'
+def f(x: str):
+    return x.total()
+print(f(Order('x')))
+#### h_str_optional
+: python 3.10
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(str):
+    def total(self):
+        return 'fam'
+def f(x: str | None):
+    return x.total()
+print(f(Order('x')))
+#### h_int
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(int):
+    def total(self):
+        return 'fam'
+def f(x: int):
+    return x.total()
+print(f(Order(1)))
+#### h_int_float_hint
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(int):
+    def total(self):
+        return 'fam'
+def f(x: float):
+    return x.total()
+print(f(Order(1)))
+#### h_int_number
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+import numbers
+class Order(int):
+    def total(self):
+        return 'fam'
+def f(x: numbers.Number):
+    return x.total()
+print(f(Order(1)))
+#### h_int_integral
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+import numbers
+class Order(int):
+    def total(self):
+        return 'fam'
+def f(x: numbers.Integral):
+    return x.total()
+print(f(Order(1)))
+#### h_int_complex_hint
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(int):
+    def total(self):
+        return 'fam'
+def f(x: complex):
+    return x.total()
+print(f(Order(1)))
+#### h_float
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(float):
+    def total(self):
+        return 'fam'
+def f(x: float):
+    return x.total()
+print(f(Order(1.0)))
+#### h_bytes
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(bytes):
+    def total(self):
+        return 'fam'
+def f(x: bytes):
+    return x.total()
+print(f(Order(b'x')))
+#### h_tuple
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(tuple):
+    def total(self):
+        return 'fam'
+def f(x: tuple):
+    return x.total()
+print(f(Order()))
+#### h_set
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(set):
+    def total(self):
+        return 'fam'
+def f(x: set):
+    return x.total()
+print(f(Order()))
+#### h_frozenset_abc
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+from typing import AbstractSet
+class Order(frozenset):
+    def total(self):
+        return 'fam'
+def f(x: AbstractSet):
+    return x.total()
+print(f(Order()))
+#### h_exception
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(KeyError):
+    def total(self):
+        return 'fam'
+def f(x: LookupError):
+    return x.total()
+print(f(Order()))
+#### h_base_exception
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(KeyError):
+    def total(self):
+        return 'fam'
+def f(x: BaseException):
+    return x.total()
+print(f(Order()))
+#### h_oserror_alias
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(FileNotFoundError):
+    def total(self):
+        return 'fam'
+def f(x: IOError):
+    return x.total()
+print(f(Order()))
+#### h_oserror_env
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(FileNotFoundError):
+    def total(self):
+        return 'fam'
+def f(x: EnvironmentError):
+    return x.total()
+print(f(Order()))
+#### h_enum_base
+> rename --at 4:11 --new-name amount --trust-type-hints
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    def total(self):
+        return 'fam'
+def f(x: enum.Enum):
+    return x.total()
+print(f(Color.RED))
+#### h_intenum_int
+> rename --at 4:11 --new-name amount --trust-type-hints
+--- main.py
+import enum
+class N(enum.IntEnum):
+    ONE = 1
+    def total(self):
+        return 'fam'
+def f(x: int):
+    return x.total()
+print(f(N.ONE))
+#### h_strenum_str
+: python 3.11
+> rename --at 4:11 --new-name amount --trust-type-hints
+--- main.py
+import enum
+class N(enum.StrEnum):
+    ONE = 'one'
+    def total(self):
+        return 'fam'
+def f(x: str):
+    return x.total()
+print(f(N.ONE))
+#### h_str_enum_mixin_str
+> rename --at 4:11 --new-name amount --trust-type-hints
+--- main.py
+import enum
+class N(str, enum.Enum):
+    ONE = 'one'
+    def total(self):
+        return 'fam'
+def f(x: str):
+    return x.total()
+print(f(N.ONE))
+#### h_intflag_int
+: python 3.7
+> rename --at 4:11 --new-name amount --trust-type-hints
+--- main.py
+import enum
+class N(enum.IntFlag):
+    ONE = 1
+    def total(self):
+        return 'fam'
+def f(x: int):
+    return x.total()
+print(f(N.ONE))
+#### h_intenum_flag_hint
+: python 3.7
+> rename --at 4:11 --new-name amount --trust-type-hints
+--- main.py
+import enum
+class N(enum.IntFlag):
+    ONE = 1
+    def total(self):
+        return 'fam'
+def f(x: enum.Flag):
+    return x.total()
+print(f(N.ONE))
+#### h_namedtuple_tuple
+: python 3.7
+> rename --at 4:11 --new-name amount --trust-type-hints
+  limitation: a bug in TODO.md: before Python 3.9, a NamedTuple is not seen as a tuple
+--- main.py
+from typing import NamedTuple
+class P(NamedTuple):
+    a: int
+    def total(self):
+        return 'fam'
+def f(x: tuple):
+    return x.total()
+print(f(P(1)))
+#### h_namedtuple_sequence
+: python 3.7
+> rename --at 4:11 --new-name amount --trust-type-hints
+--- main.py
+from typing import NamedTuple, Sequence
+class P(NamedTuple):
+    a: int
+    def total(self):
+        return 'fam'
+def f(x: Sequence):
+    return x.total()
+print(f(P(1)))
+#### h_namedtuple_tuple_generic
+: python 3.9
+> rename --at 4:11 --new-name amount --trust-type-hints
+--- main.py
+from typing import NamedTuple
+class P(NamedTuple):
+    a: int
+    def total(self):
+        return 'fam'
+def f(x: tuple[int, ...]):
+    return x.total()
+print(f(P(1)))
+#### h_namedtuple_NamedTuple
+: python 3.7
+> rename --at 4:11 --new-name amount --trust-type-hints
+--- main.py
+from typing import NamedTuple
+class P(NamedTuple):
+    a: int
+    def total(self):
+        return 'fam'
+def f(x: NamedTuple):
+    return x.total()
+print(f(P(1)))
+#### h_thread
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+import threading
+class Order(threading.Thread):
+    def total(self):
+        return 'fam'
+def f(x: threading.Thread):
+    return x.total()
+print(f(Order()))
+#### h_testcase
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+import unittest
+class Order(unittest.TestCase):
+    def total(self):
+        return 'fam'
+def f(x: unittest.TestCase):
+    return x.total()
+print(f(Order('total')))
+#### h_userdict
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+from collections import UserDict
+class Order(UserDict):
+    def total(self):
+        return 'fam'
+def f(x: UserDict):
+    return x.total()
+print(f(Order()))
+#### h_userdict_mapping
+> rename --at 4:11 --new-name amount --trust-type-hints
+--- main.py
+from collections import UserDict
+from collections.abc import MutableMapping
+class Order(UserDict):
+    def total(self):
+        return 'fam'
+def f(x: MutableMapping):
+    return x.total()
+print(f(Order()))
+#### h_counter_dict
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+from collections import Counter
+class Order(Counter):
+    def totals(self):
+        return 'fam'
+def f(x: dict):
+    return x.totals()
+print(f(Order()))
+#### h_deque
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+from collections import deque
+class Order(deque):
+    def total(self):
+        return 'fam'
+def f(x: deque):
+    return x.total()
+print(f(Order()))
+#### h_ordereddict_dict
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+from collections import OrderedDict
+class Order(OrderedDict):
+    def total(self):
+        return 'fam'
+def f(x: dict):
+    return x.total()
+print(f(Order()))
+#### h_defaultdict_dict
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+from collections import defaultdict
+class Order(defaultdict):
+    def total(self):
+        return 'fam'
+def f(x: dict):
+    return x.total()
+print(f(Order()))
+#### h_abc
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+import abc
+class Order(abc.ABC):
+    def total(self):
+        return 'fam'
+def f(x: abc.ABC):
+    return x.total()
+print(f(Order()))
+#### h_generic
+> rename --at 4:11 --new-name amount --trust-type-hints
+--- main.py
+from typing import Generic, TypeVar
+T = TypeVar('T')
+class Order(Generic[T]):
+    def total(self):
+        return 'fam'
+def f(x: Generic):
+    return x.total()
+print(f(Order()))
+#### h_protocol_explicit
+: python 3.8
+> rename --at 7:11 --new-name amount --trust-type-hints
+--- main.py
+from typing import Protocol
+class Saver(Protocol):
+    def save(self): ...
+class Disk(Saver):
+    def save(self):
+        return 's'
+    def total(self):
+        return 'fam'
+def f(x: Saver):
+    return x.total()
+print(f(Disk()))
+#### h_hashable
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+from typing import Hashable
+class Order(str):
+    def total(self):
+        return 'fam'
+def f(x: Hashable):
+    return x.total()
+print(f(Order('x')))
+#### h_sized
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+from typing import Sized
+class Order(dict):
+    def total(self):
+        return 'fam'
+def f(x: Sized):
+    return x.total()
+print(f(Order()))
+#### h_container_elem
+: python 3.9
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+def f(xs: list[dict]):
+    return [x.total() for x in xs]
+print(f([Order()]))
+#### h_dict_value
+: python 3.9
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(KeyError):
+    def total(self):
+        return 'fam'
+def f(xs: dict[str, Exception]):
+    return [x.total() for x in xs.values()]
+print(f({'a': Order()}))
+#### h_return_dict
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+def mk() -> dict:
+    return Order()
+print(mk().total())
+#### h_isinstance_dict
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+class Other:
+    def total(self):
+        return 'other'
+def f(x: 'Other | dict'):
+    if isinstance(x, Other):
+        return x.total()
+    return x.total()
+print(f(Order()), f(Other()))
+#### h_isinstance_pos
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+def f(x: object):
+    if isinstance(x, dict):
+        return x.total()
+    return ''
+print(f(Order()))
+#### h_cast_dict
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+from typing import cast
+def f(x):
+    return cast(dict, x).total()
+print(f(Order()))
+#### h_type_of
+: python 3.9
+> rename --at 2:11 --new-name amount --trust-type-hints --allow-open-class
+--- main.py
+class Order(KeyError):
+    def total(self):
+        return 'fam'
+def f(t: type[Exception]):
+    return t().total()
+print(f(Order))
+#### h_other_family_stays
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+class Other:
+    def total(self):
+        return 'other'
+def f(x: Other, y: Order):
+    return x.total() + y.total()
+print(f(Other(), Order()))
+#### h_other_family_is_also_dict
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+class Other(dict):
+    def total(self):
+        return 'other'
+def f(x: Other, y: Order):
+    return x.total() + y.total()
+print(f(Other(), Order()))
+#### h_union_with_std
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+def f(x: 'Order | str'):
+    return x.total() if not isinstance(x, str) else ''
+print(f(Order()))
+#### h_union_std_str_family
+> rename --at 2:11 --new-name amount --trust-type-hints
+--- main.py
+class Order(str):
+    def total(self):
+        return 'fam'
+class Other:
+    def total(self):
+        return 'other'
+def f(x: 'Other | str'):
+    return x.total()
+print(f(Order('x')), f(Other()))
+#### h_literal_other_use
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+class S(str):
+    def total(self):
+        return 's'
+x = {}
+y = 'abc'
+print(Order().total(), S('a').total(), x.get('total'), y.upper())
+#### p_repr
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(str):
+    def total(self):
+        return 'fam'
+class R:
+    def __repr__(self):
+        return Order('r')
+print(repr(R()).total())
+#### p_format
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(str):
+    def total(self):
+        return 'fam'
+class R:
+    def __format__(self, s):
+        return Order('r')
+print(format(R()).total())
+#### p_fstring
+: python 3.7
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(str):
+    def total(self):
+        return 'fam'
+class R:
+    def __format__(self, s):
+        return Order('r')
+print(f'{R()}'.total())
+#### p_str
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(str):
+    def total(self):
+        return 'fam'
+class R:
+    def __str__(self):
+        return Order('r')
+print(str(R()).total())
+#### p_str_var
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(str):
+    def total(self):
+        return 'fam'
+class R:
+    def __str__(self):
+        return Order('r')
+s = str(R())
+print(s.total())
+#### p_bytes
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(bytes):
+    def total(self):
+        return 'fam'
+class R:
+    def __bytes__(self):
+        return Order(b'r')
+print(bytes(R()).total())
+#### p_max
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(int):
+    def total(self):
+        return 'fam'
+print(max(Order(1), Order(2)).total())
+#### p_index
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(int):
+    def total(self):
+        return 'fam'
+import operator, warnings
+warnings.simplefilter('ignore')
+class R:
+    def __index__(self):
+        return Order(1)
+print(operator.index(R()).total())
+#### p_literal_only
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(str):
+    def total(self):
+        return 'fam'
+print(Order('x').total(), 'x'.upper())
+#### p_other_family_var_str
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(str):
+    def total(self):
+        return 'fam'
+class Other:
+    def total(self):
+        return 'other'
+class R:
+    def __str__(self):
+        return Order('r')
+s = str(R())
+o = Other()
+print(o.total(), Order('x').total(), s.upper())
+#### p_dict_fromkeys
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+print(Order.fromkeys('a').total())
+#### p_copy
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+import copy
+print(copy.copy(Order()).total())
+#### p_new_object_var
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+o = Order()
+print(o.total())
+#### p_new_object_var_patched
+> rename --file lib.py --at 2:11 --new-name amount
+--- main.py
+import lib
+lib.o = {'total': 1}
+try:
+    print(lib.show())
+except AttributeError as e:
+    print('AttributeError')
+--- lib.py
+class Order(dict):
+    def total(self):
+        return 'fam'
+o = Order()
+def show():
+    return o.total()
+#### p_enum_call_missing
+: python 3.7
+> rename --at 7:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    @classmethod
+    def _missing_(cls, v):
+        return cls.RED
+    def total(self):
+        return 'fam'
+print(Color(99).total())
+#### p_generic_subscript_call
+> rename --at 4:11 --new-name amount
+--- main.py
+from typing import Generic, TypeVar
+T = TypeVar('T')
+class Box(Generic[T]):
+    def total(self):
+        return 'fam'
+print(Box[int]().total(), Box().total())
+#### p_namedtuple_call
+: python 3.7
+> rename --at 4:11 --new-name amount
+--- main.py
+from typing import NamedTuple
+class P(NamedTuple):
+    a: int
+    def total(self):
+        return 'fam'
+print(P(1).total(), P(1)._replace(a=2).a)
+#### p_namedtuple_new_field
+: python 3.7
+> rename --at 4:11 --new-name amount
+--- main.py
+from typing import NamedTuple
+class P(NamedTuple):
+    amount: int
+    def total(self):
+        return 'fam'
+print(P(1).total(), P(1).amount)
+#### p_namedtuple_new_asdict
+: python 3.7
+> rename --at 4:11 --new-name _asdict
+> rename --at 4:11 --new-name _helper
+--- main.py
+from typing import NamedTuple
+class P(NamedTuple):
+    a: int
+    def total(self):
+        return 'fam'
+print(P(1).total())
+#### p_counter_total
+> rename --at 3:11 --new-name amount
+--- main.py
+from collections import Counter
+class Bag(Counter):
+    def total(self):
+        return 'fam'
+print(Bag().total())
+#### p_userdict_data
+> rename --at 3:11 --new-name data
+--- main.py
+from collections import UserDict
+class Bag(UserDict):
+    def total(self):
+        return 'fam'
+print(Bag().total())
+#### p_thread_target
+> rename --at 3:11 --new-name _target
+> rename --at 3:11 --new-name _started
+> rename --at 3:11 --new-name _invoke_excepthook
+> rename --at 3:11 --new-name _handle
+--- main.py
+import threading
+class W(threading.Thread):
+    def total(self):
+        return 'fam'
+w = W()
+print(w.total())
+#### p_thread_run
+> rename --at 3:11 --new-name run
+--- main.py
+import threading
+class W(threading.Thread):
+    def total(self):
+        print('ran')
+w = W()
+w.start(); w.join()
+print('done')
+#### p_thread_old_run
+> rename --at 3:11 --new-name amount
+--- main.py
+import threading
+class W(threading.Thread):
+    def run(self):
+        print('ran')
+w = W()
+w.start(); w.join()
+print('done')
+#### p_enum_inst_attr
+> rename --at 4:11 --new-name _value_
+> rename --at 4:11 --new-name _sort_order_
+> rename --at 4:11 --new-name _add_alias_
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    def total(self):
+        return 'fam'
+print(Color(1).total())
+#### p_exc_notes
+> rename --at 2:11 --new-name name_from
+--- main.py
+class Order(KeyError):
+    def total(self):
+        return 'fam'
+print(Order().total())
+#### p_dict_missing_old
+> rename --at 2:14 --new-name amount
+--- main.py
+class D(dict):
+    def __missing__(self, k):
+        return 'default'
+print(D()['x'])
+#### p_defaultdict_factory
+> rename --at 3:11 --new-name default_factory
+--- main.py
+from collections import defaultdict
+class D(defaultdict):
+    def total(self):
+        return 'fam'
+print(D().total())
+#### p_chainmap_maps
+> rename --at 3:11 --new-name maps
+--- main.py
+from collections import ChainMap
+class D(ChainMap):
+    def total(self):
+        return 'fam'
+print(D().total())
+#### p_set_from_iterable
+> rename --at 8:11 --new-name _from_iterable
+--- main.py
+from collections.abc import Set
+class S(Set):
+    def __init__(self, it=()):
+        self.d = list(it)
+    def __contains__(self, x): return x in self.d
+    def __iter__(self): return iter(self.d)
+    def __len__(self): return len(self.d)
+    def total(self):
+        return 'fam'
+print(S([1]).total(), len(S([1]) | S([2])))
+#### p_generator_abc
+> rename --at 3:11 --new-name __next__
+--- main.py
+from collections.abc import Iterator
+class It(Iterator):
+    def total(self):
+        raise StopIteration
+print(It().total)
+#### p_ordereddict
+> rename --at 3:11 --new-name move_to_end
+--- main.py
+from collections import OrderedDict
+class D(OrderedDict):
+    def total(self):
+        return 'fam'
+print(D().total())
+#### mb_mixin_host
+> rename --at 5:11 --new-name amount
+--- main.py
+class Mixin:
+    def show(self):
+        return self.total()
+class A(Mixin):
+    def total(self):
+        return 'a'
+class B(Mixin):
+    def total(self):
+        return 'b'
+print(A().show(), B().show())
+#### mb_mixin_std_host
+> rename --at 5:11 --new-name amount
+--- main.py
+class Mixin:
+    def show(self):
+        return self.total()
+class A(Mixin, dict):
+    def total(self):
+        return 'a'
+class B(Mixin, list):
+    def total(self):
+        return 'b'
+print(A().show(), B().show())
+#### mb_mixin_host_unknown_base
+> rename --at 6:11 --new-name amount
+--- main.py
+import argparse
+class Mixin:
+    def show(self):
+        return self.total()
+class A(Mixin):
+    def total(self):
+        return 'a'
+class B(Mixin, argparse.Namespace):
+    pass
+print(A().show(), B(total=lambda: 'ns').show())
+#### mb_mixin_dynamic_host
+> rename --at 5:11 --new-name amount
+--- main.py
+class Mixin:
+    def show(self):
+        return self.total()
+class A(Mixin):
+    def total(self):
+        return 'a'
+class Loose:
+    def total(self):
+        return 'loose'
+X = type('X', (Mixin, Loose), {})
+print(A().show(), X().show())
+#### mb_mixin_dynamic_bases_attr
+> rename --at 5:11 --new-name amount
+--- main.py
+class Mixin:
+    def show(self):
+        return self.total()
+class A(Mixin):
+    def total(self):
+        return 'a'
+class Loose(Mixin):
+    pass
+class Far:
+    def total(self):
+        return 'far'
+class Z(Far):
+    pass
+Z.__bases__ = (Far, Loose)
+print(A().show(), Z().show())
+#### mb_mixin_register
+> rename --at 6:11 --new-name amount --trust-type-hints
+--- main.py
+import abc
+class Mixin(abc.ABC):
+    def show(self):
+        return self.total()
+class A(Mixin):
+    def total(self):
+        return 'a'
+class Loose:
+    def total(self):
+        return 'loose'
+Mixin.register(Loose)
+def f(x: Mixin):
+    return x.total()
+print(A().show(), f(Loose()))
+#### mb_mixin_unbound_call
+> rename --at 5:11 --new-name amount
+--- main.py
+class Mixin:
+    def show(self):
+        return self.total()
+class A(Mixin):
+    def total(self):
+        return 'a'
+class Loose:
+    def total(self):
+        return 'loose'
+print(A().show(), Mixin.show(Loose()))
+#### mb_diamond_super
+> rename --at 2:11 --new-name amount
+--- main.py
+class Base:
+    def total(self):
+        return ['base']
+class A(Base):
+    def total(self):
+        return ['a'] + super().total()
+class B(Base):
+    def total(self):
+        return ['b'] + super().total()
+class C(A, B):
+    def total(self):
+        return ['c'] + super().total()
+print(C().total(), A().total())
+#### mb_super_two_arg
+> rename --at 2:11 --new-name amount
+--- main.py
+class Base:
+    def total(self):
+        return ['base']
+class A(Base):
+    def total(self):
+        return ['a'] + super(A, self).total()
+print(A().total())
+#### mb_super_skips_to_other_family
+> rename --at 2:11 --new-name amount
+--- main.py
+class A:
+    def total(self):
+        return ['a'] + super().total()
+class B:
+    def total(self):
+        return ['b']
+class C(A, B):
+    pass
+print(C().total())
+#### mb_super_to_std
+> rename --at 2:11 --new-name copy
+--- main.py
+class A(dict):
+    def total(self):
+        return super().copy()
+print(A(a=1).total())
+#### mb_std_first
+> rename --at 2:11 --new-name popitem
+--- main.py
+class Mixin:
+    def total(self):
+        return 'm'
+class A(dict, Mixin):
+    pass
+print(A().total())
+#### mb_two_std
+> rename --at 2:11 --new-name amount
+--- main.py
+class A(dict, Exception):
+    def total(self):
+        return 'a'
+print(A().total())
+#### mb_new_in_mixin
+> rename --at 8:11 --new-name amount
+--- main.py
+class Other:
+    def total(self):
+        return 'other'
+class Mixin:
+    def __new__(cls):
+        return Other()
+class A(Mixin):
+    def total(self):
+        return 'a'
+print(A().total())
+#### mb_init_subclass
+> rename --at 5:11 --new-name amount
+--- main.py
+class Base:
+    def __init_subclass__(cls):
+        cls.total = lambda self: 'hooked'
+class A(Base):
+    def total(self):
+        return 'a'
+print(A().total())
+#### mb_init_subclass_getattr
+: python 3.7
+> rename --at 5:11 --new-name amount
+--- main.py
+class Base:
+    def __init_subclass__(cls):
+        cls.label = getattr(cls, 'to' + 'tal')(None)
+class A(Base):
+    def total(self):
+        return 'a'
+print(A.label)
+#### mb_init_subclass_dict
+: python 3.7
+> rename --at 5:11 --new-name amount
+--- main.py
+class Base:
+    def __init_subclass__(cls):
+        cls.names = sorted(n for n in cls.__dict__ if not n.startswith('_'))
+class A(Base):
+    def total(self):
+        return 'a'
+print(A.names, A().total())
+#### mb_class_body_vars
+> rename --at 2:11 --new-name amount
+--- main.py
+class A:
+    def total(self):
+        return 'a'
+    names = sorted(n for n in vars() if not n.startswith('_'))
+print(A.names, A().total())
+#### mb_instance_attr_same_name
+> rename --at 4:11 --new-name amount
+--- main.py
+class A:
+    def __init__(self):
+        self.amount = 5
+    def total(self):
+        return 'a'
+print(A().total(), A().amount)
+#### mb_subclass_instance_attr
+> rename --at 2:11 --new-name amount
+--- main.py
+class A:
+    def total(self):
+        return 'a'
+class B(A):
+    def __init__(self):
+        self.amount = 5
+print(B().total(), B().amount)
+#### mb_new_in_std_instance
+> rename --at 2:11 --new-name with_traceback
+--- main.py
+class A(Exception):
+    def total(self):
+        return 'a'
+print(A().total())
+#### tc_helper
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def make(self):
+        return 1
+    def test_a(self):
+        self.assertEqual(self.make(), 1)
+unittest.main(argv=['x'], exit=False, verbosity=0)
+#### tc_helper_new_test
+> rename --at 3:11 --new-name test_make
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def make(self):
+        print('make ran')
+        return 1
+    def test_a(self):
+        self.assertEqual(self.make(), 1)
+unittest.main(argv=['x'], exit=False, verbosity=0)
+#### tc_mixin_new_test
+> rename --at 3:11 --new-name test_make
+--- main.py
+import unittest
+class Mixin:
+    def make(self):
+        print('make ran')
+        return 1
+class T(Mixin, unittest.TestCase):
+    def test_a(self):
+        self.assertEqual(self.make(), 1)
+unittest.main(argv=['x'], exit=False, verbosity=0)
+#### tc_mixin_only_new_test
+> rename --at 3:11 --new-name test_make
+--- main.py
+import unittest
+class Mixin:
+    def make(self):
+        print('make ran')
+        return 1
+    def use(self):
+        return self.make()
+class T(Mixin, unittest.TestCase):
+    def test_a(self):
+        self.assertEqual(self.use(), 1)
+unittest.main(argv=['x'], exit=False, verbosity=0)
+#### tc_old_test
+> rename --at 3:13 --new-name check_a
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def test_a(self):
+        print('a ran')
+unittest.main(argv=['x'], exit=False, verbosity=0)
+#### tc_old_test_order
+> rename --at 3:13 --new-name test_z
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def test_a(self):
+        print('a ran')
+    def test_b(self):
+        print('b ran')
+unittest.main(argv=['x'], exit=False, verbosity=0)
+#### tc_new_setup
+> rename --at 3:11 --new-name setUp
+> rename --at 3:11 --new-name runTest
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def make(self):
+        print('make ran')
+    def test_a(self):
+        self.make()
+unittest.main(argv=['x'], exit=False, verbosity=0)
+#### tc_new_asyncsetup
+: python 3.8
+> rename --at 3:11 --new-name asyncSetUp
+--- main.py
+import unittest
+class T(unittest.IsolatedAsyncioTestCase):
+    def make(self):
+        print('make ran')
+    async def test_a(self):
+        self.make()
+unittest.main(argv=['x'], exit=False, verbosity=0)
+#### tc_new_shortdesc
+> rename --at 3:11 --new-name shortDescription
+> rename --at 3:11 --new-name _callSetUp
+> rename --at 3:11 --new-name _outcome
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def make(self):
+        return 'x'
+    def test_a(self):
+        self.make()
+unittest.main(argv=['x'], exit=False, verbosity=0)
+#### tc_prefix_custom
+> rename --at 3:11 --new-name check_make
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def make(self):
+        print('make ran')
+    def test_a(self):
+        pass
+loader = unittest.TestLoader()
+loader.testMethodPrefix = 'check'
+unittest.TextTestRunner(verbosity=0).run(loader.loadTestsFromTestCase(T))
+#### tc_setup_class
+> rename --at 4:11 --new-name setUpClass
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    @classmethod
+    def make(cls):
+        print('make ran')
+    def test_a(self):
+        self.make()
+unittest.main(argv=['x'], exit=False, verbosity=0)
+#### tc_pytest_class
+> rename --at 2:11 --new-name test_make
+--- main.py
+class TestThing:
+    def make(self):
+        return 1
+    def test_a(self):
+        assert self.make() == 1
+print('ok')
+#### tc_addcleanup
+> rename --at 3:12 --new-name amount
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def clean(self):
+        print('cleaned')
+    def test_a(self):
+        self.addCleanup(self.clean)
+unittest.main(argv=['x'], exit=False, verbosity=0)
+#### tc_subclass
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest
+class Base(unittest.TestCase):
+    def make(self):
+        return 1
+class T(Base):
+    def make(self):
+        return 2
+    def test_a(self):
+        self.assertEqual(self.make(), 2)
+        self.assertEqual(super().make(), 1)
+unittest.main(argv=['x'], exit=False, verbosity=0)
+#### dc_plain
+: python 3.7
+> rename --at 5:11 --new-name amount
+> rename --at 5:11 --new-name amount --allow-open-class
+--- main.py
+import dataclasses
+@dataclasses.dataclass
+class P:
+    a: int
+    def total(self):
+        return self.a
+print(P(1).total())
+#### dc_open_hints
+: python 3.7
+> rename --at 5:11 --new-name amount --allow-open-class --trust-type-hints
+--- main.py
+import dataclasses
+@dataclasses.dataclass
+class P:
+    a: int
+    def total(self):
+        return self.a
+def f(p: P):
+    return p.total()
+print(f(P(1)))
+#### dc_open_field_name
+: python 3.7
+> rename --at 5:11 --new-name amount --allow-open-class --trust-type-hints
+--- main.py
+import dataclasses
+@dataclasses.dataclass
+class P:
+    amount: int
+    def total(self):
+        return 't'
+try:
+    print(P(1).total(), P(1).amount)
+except TypeError as e:
+    print('TypeError')
+#### dc_base_of_plain
+: python 3.7
+> rename --at 6:11 --new-name amount
+--- main.py
+import dataclasses
+@dataclasses.dataclass
+class Base:
+    a: int
+class P(Base):
+    def total(self):
+        return self.a
+print(P(1).total())
+#### dc_plain_base_field
+: python 3.7
+> rename --at 2:11 --new-name amount --allow-open-class --trust-type-hints
+--- main.py
+class Base:
+    def total(self):
+        return 'b'
+import dataclasses
+@dataclasses.dataclass
+class P(Base):
+    amount: int = 0
+print(P().total(), P().amount)
+#### abc_abstract
+> rename --at 4:11 --new-name amount
+> rename --at 6:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def total(self): ...
+class P(Base):
+    def total(self):
+        return 'p'
+print(P().total())
+#### abc_other_abstract_new_name
+> rename --at 6:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def amount(self): ...
+class P(Base):
+    def total(self):
+        return 'p'
+try:
+    print(P().total())
+except TypeError:
+    print('TypeError')
+#### abc_other_abstract_mixin
+> rename --at 6:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def amount(self): ...
+class Mixin:
+    def total(self):
+        return 'm'
+class P(Mixin, Base):
+    pass
+try:
+    print(P().total())
+except TypeError:
+    print('TypeError')
+#### abc_std_mixin_name
+> rename --at 6:11 --new-name keys
+--- main.py
+from collections.abc import Mapping
+class P(Mapping):
+    def __getitem__(self, k): return 1
+    def __iter__(self): return iter(['a'])
+    def __len__(self): return 1
+    def total(self):
+        return ['mine']
+print(list(P().keys()), P().total())
+#### abc_std_abstract_send
+> rename --at 4:11 --new-name send
+--- main.py
+from collections.abc import Generator
+class G(Generator):
+    def throw(self, *a): raise StopIteration
+    def total(self, v):
+        return 'sent'
+try:
+    print(G().total(1))
+except TypeError:
+    print('TypeError')
+#### proto_explicit
+: python 3.8
+> rename --at 3:11 --new-name amount
+--- main.py
+from typing import Protocol
+class Saver(Protocol):
+    def save(self) -> str: ...
+class Disk(Saver):
+    def save(self):
+        return 'disk'
+class Tape:
+    def save(self):
+        return 'tape'
+print(Disk().save(), Tape().save())
+#### proto_explicit_hint
+: python 3.8
+> rename --at 3:11 --new-name amount --trust-type-hints
+--- main.py
+from typing import Protocol
+class Saver(Protocol):
+    def save(self) -> str: ...
+class Disk(Saver):
+    def save(self):
+        return 'disk'
+class Tape:
+    def save(self):
+        return 'tape'
+def f(s: Saver):
+    return s.save()
+print(f(Disk()), f(Tape()))
+#### proto_structural_only
+: python 3.8
+> rename --at 5:11 --new-name amount --trust-type-hints
+--- main.py
+from typing import Protocol
+class Saver(Protocol):
+    def save(self) -> str: ...
+class Tape:
+    def save(self):
+        return 'tape'
+def f(s: Saver):
+    return s.save()
+print(f(Tape()))
+#### proto_runtime
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+from typing import Protocol, runtime_checkable
+@runtime_checkable
+class Saver(Protocol):
+    def save(self) -> str: ...
+class Tape:
+    def save(self):
+        return 'tape'
+print(isinstance(Tape(), Saver), Tape().save())
+#### proto_runtime_sub_protocol
+: python 3.8
+> rename --at 3:11 --new-name amount
+--- main.py
+from typing import Protocol, runtime_checkable
+class Saver(Protocol):
+    def save(self) -> str: ...
+@runtime_checkable
+class Sub(Saver, Protocol):
+    pass
+class Tape:
+    def save(self):
+        return 'tape'
+print(isinstance(Tape(), Sub))
+#### proto_default_impl
+: python 3.8
+> rename --at 3:11 --new-name amount
+--- main.py
+from typing import Protocol
+class Saver(Protocol):
+    def save(self) -> str:
+        return 'default'
+class Disk(Saver):
+    pass
+print(Disk().save())
+#### generic_base
+> rename --at 4:11 --new-name amount
+--- main.py
+from typing import Generic, TypeVar
+T = TypeVar('T')
+class Box(Generic[T]):
+    def total(self):
+        return 'box'
+class IntBox(Box[int]):
+    def total(self):
+        return 'int' + super().total()
+print(IntBox().total())
+#### fn_plain
+> rename --at 3:15 --new-name amount
+--- main.py
+def f():
+    class K:
+        def total(self):
+            return 'k'
+    return K().total()
+print(f())
+#### fn_shadow_global_local_sel
+> rename --at 6:15 --new-name amount
+> rename --at 2:11 --new-name amount
+--- main.py
+class Order:
+    def total(self):
+        return 'global'
+def f():
+    class Order:
+        def total(self):
+            return 'local'
+    return Order().total()
+print(f(), Order().total())
+#### fn_two_functions_same_class
+> rename --at 3:15 --new-name amount
+--- main.py
+def f():
+    class K:
+        def total(self):
+            return 'f'
+    return K().total()
+def g():
+    class K:
+        def total(self):
+            return 'g'
+    return K().total()
+print(f(), g())
+#### fn_local_base_param
+> rename --at 6:15 --new-name amount
+--- main.py
+class Loose:
+    def total(self):
+        return 'loose'
+def f(base):
+    class K(base):
+        def total(self):
+            return 'k' + super().total()
+    return K().total()
+print(f(Loose))
+#### fn_local_base_local_var
+> rename --at 7:15 --new-name amount
+--- main.py
+class Loose:
+    def total(self):
+        return 'loose'
+def f():
+    base = Loose
+    class K(base):
+        def total(self):
+            return 'k' + super().total()
+    return K().total()
+print(f())
+#### fn_local_base_global_class
+> rename --at 6:15 --new-name amount
+> rename --at 2:11 --new-name amount
+--- main.py
+class Base:
+    def total(self):
+        return 'base'
+def f():
+    class K(Base):
+        def total(self):
+            return 'k' + super().total()
+    return K().total()
+print(f(), Base().total())
+#### fn_local_base_shadowed_global
+> rename --at 9:15 --new-name amount
+--- main.py
+class Base:
+    def total(self):
+        return 'gbase'
+class Loose:
+    def total(self):
+        return 'loose'
+def f(Base=Loose):
+    class K(Base):
+        def total(self):
+            return 'k' + super().total()
+    return K().total()
+print(f(), Base().total())
+#### fn_local_base_rebound_local
+> rename --at 10:15 --new-name amount
+--- main.py
+class Loose:
+    def total(self):
+        return 'loose'
+def f():
+    class Base:
+        def total(self):
+            return 'lbase'
+    Base = Loose
+    class K(Base):
+        def total(self):
+            return 'k' + super().total()
+    return K().total()
+print(f())
+#### fn_class_rebound
+> rename --at 6:15 --new-name amount
+--- main.py
+class Loose:
+    def total(self):
+        return 'loose'
+def f():
+    class K:
+        def total(self):
+            return 'k'
+    K = Loose
+    return K().total()
+print(f())
+#### fn_class_rebound_nonlocal
+> rename --at 6:15 --new-name amount
+--- main.py
+class Loose:
+    def total(self):
+        return 'loose'
+def f():
+    class K:
+        def total(self):
+            return 'k'
+    def swap():
+        nonlocal K
+        K = Loose
+    swap()
+    return K().total()
+print(f())
+#### fn_class_cond
+> rename --at 7:19 --new-name amount
+--- main.py
+class Loose:
+    def total(self):
+        return 'loose'
+def f(c):
+    if c:
+        class K:
+            def total(self):
+                return 'k'
+    else:
+        K = Loose
+    return K().total()
+print(f(True), f(False))
+#### fn_class_twice
+> rename --at 3:15 --new-name amount
+--- main.py
+def f(c):
+    class K:
+        def total(self):
+            return 'k1'
+    r = K().total()
+    class K:
+        def total(self):
+            return 'k2'
+    return r + K().total()
+print(f(True))
+#### fn_class_in_loop
+> rename --at 5:19 --new-name amount
+--- main.py
+def f():
+    out = []
+    for i in range(2):
+        class K:
+            def total(self):
+                return 'k'
+        out.append(K().total())
+    return out
+print(f())
+#### fn_class_returned
+> rename --at 3:15 --new-name amount
+--- main.py
+def f():
+    class K:
+        def total(self):
+            return 'k'
+    return K
+print(f()().total())
+#### fn_instance_returned
+> rename --at 3:15 --new-name amount
+--- main.py
+def f():
+    class K:
+        def total(self):
+            return 'k'
+    return K()
+print(f().total())
+#### fn_instance_returned_hint
+> rename --at 3:15 --new-name amount --trust-type-hints
+--- main.py
+def f() -> 'K':
+    class K:
+        def total(self):
+            return 'k'
+    return K()
+class K:
+    def total(self):
+        return 'global K'
+print(f().total())
+#### fn_hint_local_class
+> rename --at 3:15 --new-name amount --trust-type-hints
+--- main.py
+def f():
+    class K:
+        def total(self):
+            return 'k'
+    def use(x: K):
+        return x.total()
+    return use(K())
+print(f())
+#### fn_hint_global_same_name
+> rename --at 8:15 --new-name amount --trust-type-hints
+--- main.py
+class K:
+    def total(self):
+        return 'global'
+def use(x: K):
+    return x.total()
+def f():
+    class K:
+        def total(self):
+            return 'local'
+    return K().total()
+print(f(), use(K()))
+#### fn_hint_string_in_fn
+> rename --at 6:15 --new-name amount --trust-type-hints
+--- main.py
+class K:
+    def total(self):
+        return 'global'
+def f():
+    class K:
+        def total(self):
+            return 'local'
+    def use(x: 'K'):
+        return x.total()
+    return use(K())
+print(f())
+#### fn_global_stmt
+> rename --at 4:15 --new-name amount
+--- main.py
+def f():
+    global K
+    class K:
+        def total(self):
+            return 'k'
+    return K().total()
+print(f(), K().total())
+#### fn_self_in_local_method
+> rename --at 3:15 --new-name amount
+--- main.py
+def f():
+    class K:
+        def total(self):
+            return 'k'
+        def show(self):
+            return self.total()
+    return K().show()
+print(f())
+#### fn_closure_var_same_name
+> rename --at 3:15 --new-name amount
+--- main.py
+def f(total):
+    class K:
+        def total(self):
+            return 'k' + total
+    return K().total()
+print(f('x'))
+#### fn_class_reads_method_name_closure
+> rename --at 4:15 --new-name amount
+--- main.py
+def f():
+    amount = 'outer'
+    class K:
+        def total(self):
+            return 'k'
+        label = amount
+    return K().total() + K.label
+print(f())
+#### fn_method_reads_free_amount
+> rename --at 4:15 --new-name amount
+--- main.py
+def f():
+    amount = 'outer'
+    class K:
+        def total(self):
+            return 'k' + amount
+    return K().total()
+print(f())
+#### fn_in_method
+> rename --at 6:19 --new-name amount
+--- main.py
+class Outer:
+    def total(self):
+        return 'outer'
+    def m(self):
+        class Inner:
+            def total(self):
+                return 'inner'
+        return Inner().total() + self.total()
+print(Outer().m())
+#### fn_in_method_sel_outer
+> rename --at 2:11 --new-name amount
+--- main.py
+class Outer:
+    def total(self):
+        return 'outer'
+    def m(self):
+        class Inner:
+            def total(self):
+                return 'inner'
+            def show(self):
+                return self.total()
+        return Inner().show() + self.total()
+print(Outer().m())
+#### fn_in_method_inner_uses_outer_self
+> rename --at 2:11 --new-name amount
+--- main.py
+class Outer:
+    def total(self):
+        return 'outer'
+    def m(self):
+        class Inner:
+            def show(inner):
+                return self.total()
+        return Inner().show()
+print(Outer().m())
+#### fn_local_enum
+> rename --at 5:15 --new-name amount
+--- main.py
+import enum
+def f():
+    class Color(enum.Enum):
+        RED = 1
+        def total(self):
+            return 'c'
+    return Color(1).total()
+print(f())
+#### fn_local_exception
+> rename --at 3:15 --new-name amount
+--- main.py
+def f():
+    class Err(Exception):
+        def total(self):
+            return 'e'
+    return Err().total()
+print(f())
+#### fn_local_var_new_object
+> rename --at 3:15 --new-name amount
+--- main.py
+def f():
+    class K:
+        def total(self):
+            return 'k'
+    k = K()
+    return k.total()
+print(f())
+#### fn_local_var_two_classes
+> rename --at 6:15 --new-name amount
+--- main.py
+class Loose:
+    def total(self):
+        return 'loose'
+def f(c):
+    class K:
+        def total(self):
+            return 'k'
+    k = K()
+    if c:
+        k = Loose()
+    return k.total()
+print(f(True), f(False))
+#### fn_lambda_default_class
+> rename --at 3:15 --new-name amount
+--- main.py
+def f():
+    class K:
+        def total(self):
+            return 'k'
+    g = lambda k=K(): k.total()
+    return g()
+print(f())
+#### fn_generator_class
+> rename --at 3:15 --new-name amount
+--- main.py
+def f():
+    class K:
+        def total(self):
+            return 'k'
+    yield K().total()
+print(list(f()))
+#### fn_class_in_nested_fn
+> rename --at 4:19 --new-name amount
+--- main.py
+def f():
+    def g():
+        class K:
+            def total(self):
+                return 'k'
+        return K()
+    class K:
+        def total(self):
+            return 'outer K'
+    return g().total() + K().total()
+print(f())
+#### fn_comprehension_class_var
+> rename --at 3:15 --new-name amount
+--- main.py
+def f():
+    class K:
+        def total(self):
+            return 'k'
+    return [K().total() for K in [K]]
+print(f())
+#### nest_plain
+> rename --at 3:15 --new-name amount
+> rename --at 3:15 --new-name amount --trust-type-hints
+--- main.py
+class Outer:
+    class Inner:
+        def total(self):
+            return 'i'
+        def show(self):
+            return self.total()
+print(Outer.Inner().show())
+#### nest_hints_open
+> rename --at 3:15 --new-name amount --trust-type-hints --allow-open-class
+--- main.py
+class Outer:
+    class Inner:
+        def total(self):
+            return 'i'
+        def show(self):
+            return self.total()
+    def total(self):
+        return 'outer'
+print(Outer.Inner().show(), Outer().total())
+#### nest_outer_selected
+> rename --at 5:11 --new-name amount
+> rename --at 5:11 --new-name amount --trust-type-hints --allow-open-class
+--- main.py
+class Outer:
+    class Inner:
+        def total(self):
+            return 'i'
+    def total(self):
+        return 'outer'
+print(Outer().total(), Outer.Inner().total())
+#### open_enum_iter_other
+> rename --at 4:11 --new-name amount --trust-type-hints --allow-open-class
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    def total(self):
+        return 'c'
+class Other:
+    def total(self):
+        return 'o'
+def f(c: Color, o: Other):
+    return c.total() + o.total()
+print([f(c, Other()) for c in Color])
+#### open_exc_class_value
+> rename --at 2:11 --new-name amount --trust-type-hints --allow-open-class
+--- main.py
+class Err(Exception):
+    def total(self):
+        return 'e'
+KINDS = [Err]
+def f(e: Err):
+    return e.total()
+print(f(KINDS[0]()))
+#### open_exc_unbound
+> rename --at 2:11 --new-name amount --allow-open-class
+--- main.py
+class Err(Exception):
+    def total(self):
+        return 'e'
+class Loose:
+    def total(self):
+        return 'loose'
+print(Err.total(Err()), Loose().total())
+#### open_dict_base_literal
+> rename --at 2:11 --new-name amount --allow-open-class
+--- main.py
+class Bag(dict):
+    def total(self):
+        return 'bag'
+KINDS = [Bag]
+print(Bag().total(), KINDS[0]().total())

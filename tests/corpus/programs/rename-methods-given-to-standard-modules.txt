@@ -1,0 +1,2084 @@
+#### ctl
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+print(K().total())
+#### pickle_dumps_method
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import pickle
+cb = K().total
+print(len(pickle.dumps(cb)))
+#### pickle_dumps_obj_holding
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import pickle
+class H:
+    def __init__(self):
+        self.cb = K().total
+print(len(pickle.dumps(H())))
+#### pickle_dumps_obj_holding_k
+> rename --at 5:11 --new-name amount
+--- main.py
+import pickle
+class K:
+    def __init__(self):
+        self.cb = self.total
+    def total(self):
+        return 't'
+print(len(pickle.dumps(K())))
+#### pickle_dumps_obj_plain
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import pickle
+print(len(pickle.dumps(K())), K().total())
+#### pickle_reduce
+> rename --at 3:11 --new-name amount
+--- main.py
+import pickle
+class K:
+    def total(self):
+        return 't'
+    def __reduce__(self):
+        return (K, ())
+print(len(pickle.dumps(K())), K().total())
+#### pickle_dump_file
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import pickle, io
+b = io.BytesIO()
+pickle.dump(K().total, b)
+print(b'total' in b.getvalue())
+#### inspect_signature
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import inspect
+print(inspect.signature(K().total), K().total())
+#### inspect_isfunction
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import inspect
+x = K()
+print(inspect.ismethod(x.total), x.total())
+#### inspect_isroutine_filter
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import inspect
+x = K()
+print([n for n in ('total', 'amount') if inspect.isroutine(getattr(x, n, None))])
+#### inspect_cleandoc
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import inspect
+x = K()
+print(inspect.cleandoc(x.total.__doc__), x.total())
+#### inspect_signature_callable_obj
+> rename --at 3:11 --new-name amount
+--- main.py
+import inspect
+class K:
+    def total(self, a, b=1):
+        return 't'
+    __call__ = None
+x = K()
+print(inspect.signature(x.total).parameters['b'].default, x.total(1))
+#### gc_collect
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import gc
+x = K()
+gc.collect()
+print(x.total())
+#### gc_get_objects
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import gc
+x = K()
+print([o.total() for o in gc.get_objects() if isinstance(o, K)])
+#### gc_get_referrers
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import gc
+x = K()
+print(len(gc.get_referrers(x)) > 0, x.total())
+#### builtins_names
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import builtins
+x = K()
+print(builtins.len('ab'), builtins.callable(x.total), x.total())
+#### builtins_getattr
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import builtins
+x = K()
+print(builtins.getattr(x, 'to' + 'tal')())
+#### builtins_vars
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import builtins
+print(sorted(n for n in builtins.vars(K) if not n.startswith('_')))
+#### builtins_dir
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import builtins
+print([n for n in builtins.dir(K()) if not n.startswith('_')])
+#### builtins_import
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import builtins
+m = builtins.__import__('__main__')
+print(m.K().total())
+#### builtins_format
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import builtins
+x = K()
+print(builtins.format(x.total.__doc__), x.total())
+#### builtins_attr_read_dunder
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import builtins
+x = K()
+print(builtins.__dict__['getattr'](x, 'to' + 'tal')())
+#### builtins_alias
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import builtins as b
+x = K()
+print(b.getattr(x, 'to' + 'tal')())
+#### builtins_from
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from builtins import getattr as g
+x = K()
+print(g(x, 'to' + 'tal')())
+#### builtins_star
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from builtins import *
+x = K()
+print(getattr(x, 'to' + 'tal')())
+#### builtins_value
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import builtins
+b = builtins
+x = K()
+print(b.getattr(x, 'to' + 'tal')())
+#### importlib_import_module
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import importlib
+m = importlib.import_module('__main__')
+print(m.K().total())
+#### importlib_resources
+: python 3.7
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import importlib.resources
+print(K().total())
+#### importlib_metadata_ep
+: python 3.8
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import importlib.metadata
+print(len(importlib.metadata.entry_points()) >= 0, K().total())
+#### importlib_util
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import importlib.util
+spec = importlib.util.find_spec('__main__')
+print(K().total())
+#### pkgutil_resolve
+: python 3.9
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import pkgutil
+print(pkgutil.resolve_name('__main__:K')().total())
+#### pkgutil_iter
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import pkgutil
+print(len(list(pkgutil.iter_modules([]))), K().total())
+#### timeit_timer
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import timeit
+x = K()
+print(timeit.default_timer() > 0, x.total())
+#### timeit_timeit_str
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import timeit
+x = K()
+print(timeit.timeit('x.to' 'tal()', globals={'x': x}, number=1) >= 0)
+#### timeit_timeit_callable
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import timeit
+x = K()
+print(timeit.timeit(x.total, number=1) >= 0)
+#### types_methodtype_isinstance
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import types
+x = K()
+print(isinstance(x.total, types.MethodType), x.total())
+#### types_methodtype_call
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import types
+class O:
+    pass
+x = K()
+m = types.MethodType(K.total, O())
+print(m())
+#### types_functiontype
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import types
+x = K()
+f = [v for v in K.__dict__.values() if isinstance(v, types.FunctionType)]
+print([g(x) for g in f])
+#### types_frametype
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import types, sys
+x = K()
+fr = sys.exc_info()
+print(isinstance(fr, types.FrameType), x.total())
+#### types_simplenamespace
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import types
+ns = types.SimpleNamespace(total=lambda: 'ns')
+print(ns.total(), K().total())
+#### types_new_class
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import types
+X = types.new_class('X', (K,))
+print(X().total())
+#### pyclbr_list
+> rename --file lib.py --at 3:11 --new-name amount
+--- main.py
+import pyclbr
+import lib
+print(sorted(pyclbr.readmodule('lib', ['.'])['K'].methods), lib.K().total())
+--- lib.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+#### pyclbr_call
+> rename --file lib.py --at 3:11 --new-name amount
+--- main.py
+import pyclbr
+import lib
+x = lib.K()
+for n in sorted(pyclbr.readmodule('lib', ['.'])['K'].methods):
+    print(n == 'total', x.total())
+--- lib.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+#### symtable_list
+> rename --at 3:11 --new-name amount
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import symtable
+t = symtable.symtable(open(__file__).read(), 'm', 'exec')
+print([c.get_name() for c in t.get_children()[0].get_children()], K().total())
+#### symtable_methods
+> rename --at 3:11 --new-name amount
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import symtable
+t = symtable.symtable(open(__file__).read(), 'm', 'exec')
+print(t.get_children()[0].get_methods() if hasattr(symtable.Class, 'get_methods') else 0, K().total())
+#### ast_list
+> rename --at 3:11 --new-name amount
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import ast
+t = ast.parse(open(__file__).read())
+print([n.name for n in ast.walk(t) if isinstance(n, ast.FunctionDef)], K().total())
+#### tokenize_list
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import tokenize
+print([t.string for t in tokenize.generate_tokens(open(__file__).readline) if t.string in ('total', 'amount')][:1], K().total())
+#### linecache_source
+> rename --at 3:11 --new-name amount
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import linecache
+print(linecache.getline(__file__, 3).strip(), K().total())
+#### inspect_getsource_like_traceback
+> rename --at 3:11 --new-name amount
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import traceback
+x = K()
+print(traceback.extract_stack()[-1].line, x.total())
+#### faulthandler
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import faulthandler, sys
+x = K()
+print(x.total())
+#### opcode_dis
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import opcode
+print(len(opcode.opname) > 0, K().total())
+#### tkinter_register
+> rename --at 3:11 --new-name amount
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import tkinter
+t = tkinter.Tcl()
+x = K()
+name = t.register(x.total)
+print(name[-5:], t.call(name))
+#### tkinter_eval_name
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import tkinter
+t = tkinter.Tcl()
+x = K()
+t.createcommand('total', x.total)
+print(t.eval('to' + 'tal'))
+#### tkinter_getattr_tcl
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import tkinter
+t = tkinter.Tcl()
+x = K()
+print(hasattr(t, 'eval'), x.total())
+#### wsgiref_app
+> rename --at 7:12 --new-name amount
+--- main.py
+from wsgiref.util import setup_testing_defaults
+from wsgiref.handlers import SimpleHandler
+import io, sys
+class Body:
+    def __iter__(self):
+        return iter([b'x'])
+    def close(self):
+        print('closed', file=sys.stderr)
+def app(env, start):
+    start('200 OK', [])
+    return Body()
+env = {}
+setup_testing_defaults(env)
+out = io.BytesIO()
+SimpleHandler(io.BytesIO(), out, io.StringIO(), env).run(app)
+print(out.getvalue()[-1:])
+#### wsgiref_filewrapper
+> rename --at 5:11 --new-name amount
+--- main.py
+from wsgiref.util import FileWrapper
+class F:
+    def __init__(self):
+        self.n = 0
+    def read(self, size):
+        self.n += 1
+        return b'x' if self.n < 3 else b''
+print(list(FileWrapper(F())))
+#### wsgiref_validator
+> rename --at 5:11 --new-name emit
+> rename --at 7:14 --new-name amount
+--- main.py
+from wsgiref.validate import validator
+from wsgiref.util import setup_testing_defaults
+import io
+class Err:
+    def write(self, s): pass
+    def flush(self): pass
+    def writelines(self, s): pass
+env = {}
+setup_testing_defaults(env)
+env['wsgi.errors'] = Err()
+def app(e, s):
+    s('200 OK', [('Content-Type', 'text/plain')])
+    return [b'x']
+try:
+    print(list(validator(app)(env, lambda *a: None)))
+except Exception as e:
+    print(type(e).__name__)
+#### xmlrpc_dumps_obj
+> rename --at 5:11 --new-name amount
+--- main.py
+import xmlrpc.client
+class K:
+    def __init__(self):
+        self.a = 1
+    def total(self):
+        return 't'
+print(xmlrpc.client.dumps((K(),))[:60].count('total'), K().total())
+#### xmlrpc_proxy_method
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import xmlrpc.client
+p = xmlrpc.client.ServerProxy('http://localhost:1')
+m = p.total
+print(type(m).__name__, K().total())
+#### xmlrpc_multicall
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import xmlrpc.client
+p = xmlrpc.client.ServerProxy('http://localhost:1')
+mc = xmlrpc.client.MultiCall(p)
+mc.total(1)
+print(mc._MultiCall__call_list, K().total())
+#### xmlrpc_server
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from xmlrpc.server import SimpleXMLRPCDispatcher
+d = SimpleXMLRPCDispatcher()
+d.register_instance(K())
+print(d._dispatch('total', ()))
+#### xmlrpc_server_import_only
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import xmlrpc.server
+d = xmlrpc.server.SimpleXMLRPCDispatcher()
+d.register_instance(K())
+print(d._dispatch('to' + 'tal', ()))
+#### xmlrpc_server_from_xmlrpc
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from xmlrpc import server as s
+d = s.SimpleXMLRPCDispatcher()
+d.register_instance(K())
+print(d._dispatch('to' + 'tal', ()))
+#### xmlrpc_server_alias
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import xmlrpc.server as s
+d = s.SimpleXMLRPCDispatcher()
+d.register_instance(K())
+print(d._dispatch('to' + 'tal', ()))
+#### xmlrpc_server_via_docxml
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import xmlrpc
+import xmlrpc.client
+import sys
+mod = sys.modules.get('xmlrpc.server')
+print(mod is None, K().total())
+#### pty_like
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import pty
+print(K().total())
+#### venv_builder
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import venv
+print(K().total())
+#### encodings_search
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import encodings
+print(encodings.search_function('utf8').name, K().total())
+#### compileall
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import compileall, py_compile
+print(K().total())
+#### zipapp
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import zipapp
+print(K().total())
+#### fmt_computed
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import symtable
+NAMES = [c.get_name() for c in symtable.symtable(open(__file__).read(), 'm', 'exec').get_children()[0].get_children()]
+x = K()
+print([('{0.%s.__doc__}' % n).format(x) for n in NAMES])
+#### fmt_computed_plain
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+n = 'to' + 'tal'
+print(('{0.' + n + '.__doc__}').format(x))
+#### fmt_literal
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+print('{0.total.__doc__}'.format(x))
+#### fmt_format_map
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+n = 'to' + 'tal'
+print(('{o.' + n + '.__doc__}').format_map({'o': x}))
+#### fmt_string_formatter
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import string
+x = K()
+n = 'to' + 'tal'
+print(string.Formatter().format('{0.' + n + '.__doc__}', x))
+#### fmt_string_formatter_getfield
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import string
+x = K()
+n = 'to' + 'tal'
+print(string.Formatter().get_field('0.' + n, (x,), {})[0]())
+#### fmt_logging
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import logging, sys
+logging.basicConfig(stream=sys.stdout, format='%(message)s')
+x = K()
+n = 'to' + 'tal'
+logging.warning('{0.' + n + '.__doc__}'.format(x))
+#### fmt_logging_style
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import logging, sys
+x = K()
+n = 'to' + 'tal'
+h = logging.StreamHandler(sys.stdout)
+h.setFormatter(logging.Formatter('{obj.' + n + '.__doc__}', style='{'))
+log = logging.getLogger('a')
+log.addHandler(h)
+log.warning('m', extra={'obj': x})
+#### fmt_logging_style_literal
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import logging, sys
+x = K()
+h = logging.StreamHandler(sys.stdout)
+h.setFormatter(logging.Formatter('{obj.total.__doc__}', style='{'))
+log = logging.getLogger('a')
+log.addHandler(h)
+log.warning('m', extra={'obj': x})
+#### fmt_template_safe
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import string
+x = K()
+print(string.Template('$a').substitute(a=x.total()))
+#### op_attrgetter_literal
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import operator
+x = K()
+print(operator.attrgetter('total')(x)())
+#### op_attrgetter_dotted
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import operator
+class H:
+    def __init__(self):
+        self.k = K()
+print(operator.attrgetter('k.total')(H())())
+#### op_methodcaller_computed
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import operator
+x = K()
+print(operator.methodcaller('to' + 'tal')(x))
+#### op_attrgetter_alias
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from operator import attrgetter as ag
+x = K()
+print(ag('to' + 'tal')(x)())
+#### op_call
+: python 3.11
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import operator
+x = K()
+print(operator.call(x.total))
+#### functools_reduce_getattr
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import functools
+x = K()
+print(functools.reduce(getattr, ['to' + 'tal'], x)())
+#### functools_partial_getattr
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import functools
+x = K()
+g = functools.partial(getattr, x)
+print(g('to' + 'tal')())
+#### map_getattr
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+print(list(map(getattr, [x], ['to' + 'tal']))[0]())
+#### getattr_as_value
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+g = getattr
+print(g(x, 'to' + 'tal')())
+#### object_getattribute
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+print(object.__getattribute__(x, 'to' + 'tal')())
+#### type_getattribute
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+print(type(x).__getattribute__(x, 'to' + 'tal')())
+#### dunder_getattribute
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+print(x.__getattribute__('to' + 'tal')())
+#### super_getattr
+> rename --at 2:11 --new-name amount
+--- main.py
+class K:
+    def total(self):
+        return 't'
+    def call(self, n):
+        return super().__getattribute__(n)()
+print(K().call('to' + 'tal'))
+#### mock_spec_obj
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from unittest import mock
+x = K()
+m = mock.Mock(spec=x)
+print(hasattr(m, 'to' + 'tal'), x.total())
+#### mock_spec_obj_literal_new
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from unittest import mock
+x = K()
+m = mock.Mock(spec=x)
+print([n for n in dir(m) if n in ('total', 'amount')] != [], x.total())
+#### mock_wraps
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from unittest import mock
+x = K()
+m = mock.Mock(wraps=x)
+print(m.total())
+#### mock_patch_object_computed
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from unittest import mock
+x = K()
+with mock.patch.object(x, 'to' + 'tal', return_value='patched'):
+    print(x.total())
+#### mock_patch_object_literal
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from unittest import mock
+x = K()
+with mock.patch.object(x, 'total', return_value='patched'):
+    print(x.total())
+#### mock_create_autospec
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from unittest import mock
+x = K()
+m = mock.create_autospec(x)
+print(sorted(n for n in dir(m) if not n.startswith('_') and 'assert' not in n)[:3], x.total())
+#### mock_seal_attr
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from unittest import mock
+x = K()
+m = mock.NonCallableMock(spec_set=x)
+try:
+    m.total
+    print('has')
+except AttributeError:
+    print('missing')
+#### unittest_loader_name
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def helper(self):
+        print('helper ran')
+    def test_a(self):
+        pass
+s = unittest.TestLoader().loadTestsFromName('T.hel' + 'per', __import__('__main__'))
+unittest.TextTestRunner(verbosity=0).run(s)
+#### unittest_ctor_name
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest, io
+class T(unittest.TestCase):
+    def helper(self):
+        print('helper ran')
+    def test_a(self):
+        pass
+T('hel' + 'per').run()
+#### unittest_ctor_name_var
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest, io
+class T(unittest.TestCase):
+    def helper(self):
+        print('helper ran')
+    def test_a(self):
+        pass
+import sys
+for n in (sys.argv[1:] or ['hel' + 'per']):
+    T(n).run()
+#### unittest_functiontestcase
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest
+class K:
+    def total(self):
+        print('ran')
+unittest.FunctionTestCase(K().total).run()
+#### unittest_addcleanup_class
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def helper(self):
+        print('helper ran')
+    def test_a(self):
+        self.addCleanup(self.helper)
+unittest.main(argv=['x'], exit=False, verbosity=0)
+#### unittest_getTestCaseNames
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def test_a(self):
+        pass
+print(unittest.TestLoader().getTestCaseNames(T))
+#### unittest_subclass_loader_prefix
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def check_a(self):
+        print('ran')
+l = unittest.TestLoader()
+l.testMethodPrefix = 'che' + 'ck'
+unittest.TextTestRunner(verbosity=0).run(l.loadTestsFromTestCase(T))
+#### unittest_makesuite
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def check_a(self):
+        print('ran')
+unittest.TextTestRunner(verbosity=0).run(unittest.defaultTestLoader.loadTestsFromTestCase(T) if not hasattr(unittest, 'makeSuite') else unittest.makeSuite(T, 'che' + 'ck'))
+#### cmd_duck
+> rename --at 3:12 --new-name amount
+--- main.py
+import cmd, io
+class Shell(cmd.Cmd):
+    def do_greet(self, arg):
+        self.stdout.write('hello\n')
+    def do_EOF(self, arg):
+        return True
+import sys
+Shell(stdin=io.StringIO('greet\n'), stdout=sys.stdout).cmdloop('') if False else Shell(stdout=sys.stdout).onecmd('greet')
+#### cmd_helper
+> rename --at 3:11 --new-name do_y
+--- main.py
+import cmd, sys
+class Shell(cmd.Cmd):
+    def helper(self):
+        return 'h'
+    def do_x(self, arg):
+        self.stdout.write(self.helper() + '\n')
+Shell(stdout=sys.stdout).onecmd('x')
+#### cmd_helper_help
+> rename --at 3:11 --new-name help_topic
+--- main.py
+import cmd, sys
+class Shell(cmd.Cmd):
+    def helper(self):
+        return 'h'
+    def do_x(self, arg):
+        self.stdout.write(self.helper() + '\n')
+s = Shell(stdout=sys.stdout)
+s.onecmd('x')
+s.onecmd('help')
+#### cmd_helper_complete
+> rename --at 3:11 --new-name complete_x
+--- main.py
+import cmd, sys
+class Shell(cmd.Cmd):
+    def helper(self, *a):
+        return ['h']
+    def do_x(self, arg):
+        self.stdout.write(str(self.helper()) + '\n')
+s = Shell(stdout=sys.stdout)
+s.onecmd('x')
+print(s.completenames('') )
+#### copy_copy
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import copy
+x = K()
+print(copy.copy(x).total(), copy.deepcopy(x.total)())
+#### copy_hooks_name
+> rename --at 3:11 --new-name __copy__
+--- main.py
+import copy
+class K:
+    def total(self):
+        return K()
+x = K()
+print(type(copy.copy(x)).__name__)
+#### copyreg
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import copyreg, copy
+x = K()
+copyreg.pickle(K, lambda o: (K, ()))
+print(copy.copy(x).total())
+#### json_default
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import json
+x = K()
+print(json.dumps({'a': x}, default=lambda o: o.total()))
+#### json_hook_name
+> rename --at 3:11 --new-name default
+--- main.py
+import json
+class K:
+    def total(self):
+        return 't'
+print(json.dumps(K(), default=lambda o: o.total()))
+#### json_encoder_sub
+> rename --at 3:11 --new-name default
+--- main.py
+import json
+class Enc(json.JSONEncoder):
+    def fallback(self, o):
+        return 'f'
+print(Enc().encode([1]))
+#### logging_filter_duck
+> rename --at 3:11 --new-name amount
+--- main.py
+import logging, sys
+class F:
+    def filter(self, record):
+        return False
+log = logging.getLogger('a')
+log.addHandler(logging.StreamHandler(sys.stdout))
+log.addFilter(F())
+log.warning('shown?')
+print('end')
+#### logging_filter_duck_new
+> rename --at 3:11 --new-name filter
+--- main.py
+import logging, sys
+class F:
+    def check(self, record):
+        return False
+log = logging.getLogger('a')
+log.addHandler(logging.StreamHandler(sys.stdout))
+log.addFilter(F())
+try:
+    log.warning('shown?')
+except Exception as e:
+    print(type(e).__name__)
+print('end')
+#### logging_handler_duck
+> rename --at 4:11 --new-name amount
+--- main.py
+import logging, sys
+class H:
+    level = 0
+    def handle(self, record):
+        print('handled', record.getMessage())
+log = logging.getLogger('a')
+log.addHandler(H())
+log.warning('m')
+#### logging_formatter_duck
+> rename --at 3:11 --new-name amount
+--- main.py
+import logging, sys
+class Fmt:
+    def format(self, record):
+        return 'F ' + record.getMessage()
+h = logging.StreamHandler(sys.stdout)
+h.setFormatter(Fmt())
+log = logging.getLogger('a')
+log.addHandler(h)
+log.warning('m')
+#### logging_stream_duck
+> rename --at 3:11 --new-name amount
+--- main.py
+import logging
+class S:
+    def write(self, s):
+        print('W', s.strip())
+    def flush(self):
+        pass
+h = logging.StreamHandler(S())
+log = logging.getLogger('a')
+log.addHandler(h)
+log.warning('m')
+#### logging_stream_duck_flush
+> rename --at 5:11 --new-name amount
+--- main.py
+import logging
+class S:
+    def write(self, s):
+        print('W', s.strip())
+    def flush(self):
+        print('flushed')
+h = logging.StreamHandler(S())
+log = logging.getLogger('a')
+log.addHandler(h)
+log.warning('m')
+#### logging_msg_obj
+> rename --at 3:11 --new-name amount
+--- main.py
+import logging, sys
+class Msg:
+    def total(self):
+        return 'lazy'
+    def __str__(self):
+        return self.total()
+logging.basicConfig(stream=sys.stdout, format='%(message)s')
+logging.warning(Msg())
+#### logging_adapter_duck
+> rename --at 3:11 --new-name amount
+--- main.py
+import logging, sys
+class A:
+    def process(self, msg, kwargs):
+        return 'P ' + msg, kwargs
+logging.basicConfig(stream=sys.stdout, format='%(message)s')
+class MyAdapter(logging.LoggerAdapter):
+    pass
+a = MyAdapter(logging.getLogger(), {})
+a.warning('m')
+print(A().process('x', {})[0])
+#### logging_config_import
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import logging.config
+print(K().total())
+#### logging_config_from
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from logging import config
+config.dictConfig({'version': 1, 'filters': {'f': {'()': '__main__.K'}}})
+print(K().total())
+#### w_list
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+n = 'to' + 'tal'
+f = '{0[0].' + n + '.__doc__}'
+print(f.format([x]))
+#### w_tuple
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+n = 'to' + 'tal'
+f = '{0[0].' + n + '.__doc__}'
+print(f.format((x,)))
+#### w_dict
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+n = 'to' + 'tal'
+print(('{0[k].' + n + '.__doc__}').format({'k': x}))
+#### w_kwargs_dict
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+n = 'to' + 'tal'
+d = {'o': x}
+print(('{o.' + n + '.__doc__}').format(**d))
+#### w_star_list
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+n = 'to' + 'tal'
+a = [x]
+print(('{0.' + n + '.__doc__}').format(*a))
+#### w_var_alias
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+y = x
+n = 'to' + 'tal'
+print(('{0.' + n + '.__doc__}').format(y))
+#### w_attr_holder
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+class H:
+    pass
+h = H()
+h.k = K()
+n = 'to' + 'tal'
+print(('{0.k.' + n + '.__doc__}').format(h))
+#### w_attr_holder_init
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+class H:
+    def __init__(self):
+        self.k = K()
+n = 'to' + 'tal'
+print(('{0.k.' + n + '.__doc__}').format(H()))
+#### w_fn_returning
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+def mk():
+    return K()
+n = 'to' + 'tal'
+print(('{0.' + n + '.__doc__}').format(mk()))
+#### w_self_in_method
+> rename --at 2:11 --new-name amount
+--- main.py
+class K:
+    def total(self):
+        '''the total'''
+        return 't'
+    def show(self, n):
+        return ('{0.' + n + '.__doc__}').format(self)
+print(K().show('to' + 'tal'))
+#### w_self_in_method_op
+> rename --at 3:11 --new-name amount
+--- main.py
+import operator
+class K:
+    def total(self):
+        return 't'
+    def show(self, n):
+        return operator.methodcaller(n)(self)
+print(K().show('to' + 'tal'))
+#### w_methodcaller_list
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import operator
+x = K()
+print(list(map(operator.methodcaller('to' + 'tal'), [x])))
+#### w_methodcaller_var
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import operator
+x = K()
+m = operator.methodcaller('to' + 'tal')
+print([m(o) for o in [x]])
+#### w_attrgetter_sorted
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import operator
+xs = [K()]
+print([g() for g in map(operator.attrgetter('to' + 'tal'), xs)])
+#### w_attrgetter_sorted_key
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import operator
+xs = [K(), K()]
+print(len(sorted(xs, key=operator.attrgetter('to' + 'tal' + '.__doc__'))))
+#### w_printf
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+x = K()
+n = 'to' + 'tal'
+print(('%(o)s') % {'o': x.total()})
+#### w_logging_args
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import logging, sys
+logging.basicConfig(stream=sys.stdout, format='%(message)s')
+x = K()
+n = 'to' + 'tal'
+logging.warning('%s', ('{0[0].' + n + '.__doc__}').format([x]))
+#### w_logging_extra_var
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import logging, sys
+x = K()
+FMT = '{obj.%s.__doc__}'
+h = logging.StreamHandler(sys.stdout)
+h.setFormatter(logging.Formatter(FMT % ('to' + 'tal'), style='{'))
+log = logging.getLogger('a')
+log.addHandler(h)
+extra = dict(obj=x)
+log.warning('m', extra=extra)
+#### w_template_obj
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import string
+class T(string.Template):
+    pass
+x = K()
+print(string.Template('$a').substitute({'a': x.total()}))
+#### w_json_default_getattr
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import json
+x = K()
+print(json.dumps([x], default=lambda o: 'k'))
+#### w_pprint_list
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+import pprint
+x = K()
+pprint.pprint([type(x).__name__])
+print(x.total())
+#### w_mock_spec_list
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from unittest import mock
+x = K()
+m = mock.Mock(spec=[x][0])
+print(hasattr(m, 'to' + 'tal'))
+#### w_mock_spec_names
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    '''doc'''
+    def total(self):
+        '''the total'''
+        return 't'
+from unittest import mock
+x = K()
+m = mock.Mock(spec=['to' + 'tal'])
+print(hasattr(m, 'to' + 'tal'), x.total())
+#### w_testcase_literal
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def helper(self):
+        print('helper ran')
+T('helper').run()
+#### w_testcase_default_runTest
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def helper(self):
+        print('helper ran')
+    def runTest(self):
+        self.helper()
+T().run()
+#### w_testcase_suite_names
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest
+class T(unittest.TestCase):
+    def helper(self):
+        print('helper ran')
+names = ['hel' + 'per']
+unittest.TextTestRunner(verbosity=0).run(unittest.TestSuite(map(T, names)))
+#### w_testcase_sub_ctor
+> rename --at 3:11 --new-name amount
+--- main.py
+import unittest
+class Base(unittest.TestCase):
+    def helper(self):
+        print('helper ran')
+class T(Base):
+    pass
+T(methodName='hel' + 'per').run()
+#### w_thread_name
+> rename --at 3:11 --new-name amount
+--- main.py
+import threading
+class W(threading.Thread):
+    def work(self):
+        print('worked')
+    def run(self):
+        self.work()
+w = W(name='wo' + 'rk')
+w.start(); w.join()
+#### w_enum_lookup
+> rename --at 4:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    def total(self):
+        return 't'
+print(Color(1).total(), Color['R' + 'ED'].name)
+#### w_exception_ctor
+> rename --at 2:11 --new-name amount
+--- main.py
+class E(Exception):
+    def total(self):
+        return 't'
+print(E('to' + 'tal').total())
+#### w_namedtuple_getattr
+: python 3.7
+> rename --at 4:11 --new-name amount
+--- main.py
+from typing import NamedTuple
+class P(NamedTuple):
+    a: int
+    def total(self):
+        return 't'
+print(P(1).total(), P(1)._asdict())
+#### w_dict_sub_missing
+> rename --at 2:11 --new-name amount
+--- main.py
+class D(dict):
+    def total(self):
+        return 't'
+    def __missing__(self, key):
+        return self.total()
+print(D()['x'], ('{0[tot' + 'al]}').format(D()))
+#### asyncore_duck_311
+> rename --at 11:16 --new-name amount
+--- main.py
+import asyncore, socket
+class Duck:
+    accepting = False
+    connected = True
+    def __init__(self, s):
+        self.s = s
+    def readable(self):
+        return True
+    def writable(self):
+        return False
+    def handle_read_event(self):
+        print('read', self.s.recv(10))
+    def handle_expt_event(self):
+        pass
+    def handle_error(self):
+        raise
+a, b = socket.socketpair()
+b.send(b'hi')
+asyncore.loop(timeout=0.1, map={a.fileno(): Duck(a)}, count=1)
+#### asyncore_duck_error_311
+> rename --at 13:16 --new-name amount
+--- main.py
+import asyncore, socket
+class Duck:
+    accepting = False
+    connected = True
+    def __init__(self, s):
+        self.s = s
+    def readable(self):
+        return True
+    def writable(self):
+        return False
+    def handle_read_event(self):
+        raise ValueError('boom')
+    def handle_error(self):
+        print('handled error')
+a, b = socket.socketpair()
+b.send(b'hi')
+asyncore.loop(timeout=0.1, map={a.fileno(): Duck(a)}, count=1)
+#### asyncore_close_all_311
+> rename --at 3:11 --new-name handle_close
+--- main.py
+import asyncore
+class Duck:
+    def close_it(self):
+        print('closed')
+    def close(self):
+        self.close_it()
+asyncore.close_all(map={1: Duck()})
+#### formatter_duck_38
+> rename --at 3:14 --new-name amount
+--- main.py
+import formatter
+class W:
+    def send_flowing_data(self, data):
+        print('flow', data)
+    def flush(self):
+        pass
+    def new_alignment(self, a): pass
+    def new_font(self, f): pass
+    def new_margin(self, m, l): pass
+    def new_spacing(self, s): pass
+    def new_styles(self, s): pass
+    def send_paragraph(self, n): pass
+    def send_line_break(self): pass
+    def send_hor_rule(self, *a): pass
+    def send_label_data(self, d): pass
+    def send_literal_data(self, d): pass
+f = formatter.AbstractFormatter(W())
+f.add_flowing_data('hello')
+f.end_paragraph(1)
+#### formatter_duck_39
+> rename --at 3:14 --new-name amount
+--- main.py
+import formatter
+class W:
+    def send_flowing_data(self, data):
+        print('flow', data)
+    def flush(self):
+        pass
+    def new_alignment(self, a): pass
+    def new_font(self, f): pass
+    def new_margin(self, m, l): pass
+    def new_spacing(self, s): pass
+    def new_styles(self, s): pass
+    def send_paragraph(self, n): pass
+    def send_line_break(self): pass
+    def send_hor_rule(self, *a): pass
+    def send_label_data(self, d): pass
+    def send_literal_data(self, d): pass
+w = W()
+f = formatter.AbstractFormatter(w)
+f.add_flowing_data('hello')
+f.end_paragraph(1)
+#### smtpd_311
+> rename --at 3:11 --new-name smtp_HELO
+--- main.py
+import smtpd
+class K:
+    def total(self):
+        return 't'
+print(K().total())
+#### telnet_cb_311
+> rename --at 3:11 --new-name amount
+--- main.py
+import telnetlib
+class K:
+    def total(self, sock, cmd, opt):
+        return 't'
+t = telnetlib.Telnet()
+x = K()
+t.set_option_negotiation_callback(x.total)
+print(t.option_callback == x.total)
+#### imghdr_tests_311
+> rename --at 3:11 --new-name amount
+--- main.py
+import imghdr
+class K:
+    def total(self, h, f):
+        return 'mine'
+x = K()
+imghdr.tests.append(x.total)
+print(imghdr.what(None, b'zzzz'))
+#### q4
+> rename --at 10:11 --new-name tell
+--- main.py
+import chunk
+class F:
+    def __init__(self):
+        self.d = b'ABCD\x00\x00\x00\x02hi'
+        self.p = 0
+    def read(self, n):
+        r = self.d[self.p:self.p + n]
+        self.p += n
+        return r
+    def tell_pos(self):
+        return self.p
+print(chunk.Chunk(F()).read())
+#### sqlite_aggregate
+> rename --at 5:11 --new-name amount
+--- main.py
+import sqlite3
+class Agg:
+    def __init__(self):
+        self.n = 0
+    def step(self, v):
+        self.n += v
+    def finalize(self):
+        return self.n
+con = sqlite3.connect(':memory:')
+con.create_aggregate('mysum', 1, lambda: Agg())
+con.execute('create table t(a)')
+con.execute('insert into t values (1), (2)')
+try:
+    print(con.execute('select mysum(a) from t').fetchone())
+except Exception as e:
+    print(type(e).__name__)
+#### et_target_duck
+> rename --at 3:11 --new-name amount
+--- main.py
+import xml.etree.ElementTree as ET
+class T:
+    def start(self, tag, attrib):
+        print('start', tag)
+    def end(self, tag):
+        pass
+    def data(self, d):
+        pass
+    def close(self):
+        return 'done'
+p = ET.XMLParser(target=T())
+p.feed('<a/>')
+print(p.close())
+#### et_target_duck_var
+> rename --at 3:11 --new-name amount
+--- main.py
+import xml.etree.ElementTree as ET
+class T:
+    def start(self, tag, attrib):
+        print('start', tag)
+    def end(self, tag):
+        pass
+    def data(self, d):
+        pass
+    def close(self):
+        return 'done'
+opts = {'target': T()}
+p = ET.XMLParser(**opts)
+p.feed('<a/>')
+print(p.close())
+#### sax_handler_duck
+> rename --at 6:14 --new-name amount
+--- main.py
+import xml.sax, io
+class H:
+    def setDocumentLocator(self, l): pass
+    def startDocument(self): pass
+    def endDocument(self): pass
+    def startElement(self, name, attrs):
+        print('start', name)
+    def endElement(self, name): pass
+    def characters(self, c): pass
+    def processingInstruction(self, *a): pass
+xml.sax.parseString(b'<a/>', H())
+#### asyncio_protocol_duck
+: python 3.7
+> rename --at 5:14 --new-name amount
+--- main.py
+import asyncio, socket
+class P:
+    def connection_made(self, t):
+        self.t = t
+    def data_received(self, d):
+        print('got', d)
+        self.t.close()
+    def eof_received(self): pass
+    def connection_lost(self, e):
+        asyncio.get_event_loop().stop()
+    def pause_writing(self): pass
+    def resume_writing(self): pass
+async def main():
+    a, b = socket.socketpair()
+    loop = asyncio.get_running_loop()
+    p = P()
+    await loop.create_connection(lambda: p, sock=a)
+    b.send(b'hi')
+    await asyncio.sleep(0.2)
+asyncio.run(main())
+#### pyexpat_handler
+> rename --at 3:11 --new-name amount
+--- main.py
+import pyexpat
+class H:
+    def total(self, name, attrs):
+        print('start', name)
+p = pyexpat.ParserCreate()
+h = H()
+p.StartElementHandler = h.total
+p.Parse(b'<a/>', True)
+#### holder_format_literal_free
+> rename --at 2:11 --new-name amount
+--- main.py
+class K:
+    def total(self):
+        '''the total'''
+        return 't'
+class H:
+    def __init__(self):
+        self.k = K()
+print('{0.k}'.format(H())[:3], H().k.total())
+#### holder_logging_obj
+> rename --at 3:11 --new-name amount
+--- main.py
+import logging, sys
+class K:
+    def total(self):
+        return 't'
+    def __str__(self):
+        return 'K'
+class H:
+    def __init__(self):
+        self.k = K()
+logging.basicConfig(stream=sys.stdout, format='%(message)s')
+logging.warning('%s', H().k)
+print(H().k.total())

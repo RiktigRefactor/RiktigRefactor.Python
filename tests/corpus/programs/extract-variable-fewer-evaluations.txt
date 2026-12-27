@@ -1,0 +1,2715 @@
+#### ctl_append
+> extract-variable --range 7:9-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    a = len(box.items)
+    box.items.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### ctl_nothing
+> extract-variable --range 7:9-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    a = len(box.items)
+    x = 1
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### ctl_other_attr
+> extract-variable --range 7:9-7:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    a = box.total * 2
+    box.price = 5
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_re_sub
+> extract-variable --range 12:9-12:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import re
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump(m):
+    B.items.append(2)
+    return ''
+def report(box):
+    a = len(box.items)
+    re.sub('x', bump, 'xx')
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_pat_sub
+> extract-variable --range 13:9-13:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import re
+PAT = re.compile('x')
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump(m):
+    B.items.append(2)
+    return ''
+def report(box):
+    a = len(box.items)
+    PAT.sub(bump, 'xx')
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_re_sub_lambda
+> extract-variable --range 8:9-8:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import re
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    a = len(box.items)
+    re.sub('x', lambda m: box.items.append(2) or '', 'xx')
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### cb_json_default
+> extract-variable --range 12:9-12:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import json
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump(o):
+    B.items.append(2)
+    return 1
+def report(box):
+    a = len(box.items)
+    json.dumps(object(), default=bump)
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_json_hook
+> extract-variable --range 12:9-12:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import json
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump(o):
+    B.items.append(2)
+    return o
+def report(box):
+    a = len(box.items)
+    json.loads('{}', object_hook=bump)
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_iter_sentinel
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump():
+    B.items.append(2)
+    return None if len(B.items) > 2 else 1
+def report(box):
+    a = len(box.items)
+    list(iter(bump, None))
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_sorted_key
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump(o):
+    B.items.append(2)
+    return 1
+def report(box):
+    a = len(box.items)
+    sorted([1, 2], key=bump)
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_sorted_key_partial
+> extract-variable --range 12:9-12:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import functools
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump(a, o):
+    B.items.append(2)
+    return 1
+def report(box):
+    a = len(box.items)
+    sorted([1, 2], key=functools.partial(bump, 1))
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_map_list
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump(o):
+    B.items.append(2)
+    return 1
+def report(box):
+    a = len(box.items)
+    list(map(bump, [1]))
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_map_second
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def gen():
+    B.items.append(2)
+    yield 1
+def report(box):
+    a = len(box.items)
+    list(map(str, gen()))
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_min_default
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump():
+    B.items.append(2)
+    return 1
+def report(box):
+    a = len(box.items)
+    min([], default=bump())
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_reduce
+> extract-variable --range 12:9-12:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import functools
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump(a, b):
+    B.items.append(2)
+    return 1
+def report(box):
+    a = len(box.items)
+    functools.reduce(bump, [1, 2])
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_groupby
+> extract-variable --range 12:9-12:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import itertools
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump(a):
+    B.items.append(2)
+    return 1
+def report(box):
+    a = len(box.items)
+    list(itertools.groupby([1], bump))
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_starmap_second_fn
+> extract-variable --range 12:9-12:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import itertools
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump():
+    B.items.append(2)
+    return 1
+def report(box):
+    a = len(box.items)
+    list(itertools.zip_longest([1], fillvalue=bump()))
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_defaultdict_factory
+> extract-variable --range 12:9-12:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import collections
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump():
+    B.items.append(2)
+    return 1
+def report(box):
+    a = len(box.items)
+    collections.defaultdict(bump)['k']
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_dataclass_field_factory
+: python 3.7
+> extract-variable --range 15:9-15:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import dataclasses
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def bump():
+    B.items.append(2)
+    return 1
+@dataclasses.dataclass
+class K:
+    x: int = dataclasses.field(default_factory=bump)
+def report(box):
+    a = len(box.items)
+    K()
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_enum_missing
+> extract-variable --range 12:9-12:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+class D(dict):
+    def __missing__(self, k):
+        B.items.append(2)
+        return 1
+def report(box):
+    a = len(box.items)
+    str.format_map('{k}', D())
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_string_template
+> extract-variable --range 13:9-13:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import string
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+class D(dict):
+    def __missing__(self, k):
+        B.items.append(2)
+        return 1
+def report(box):
+    a = len(box.items)
+    string.Template('$k').substitute(D())
+    b = len(box.items)
+    return a, b
+print(report(B))
+#### cb_getattr_property
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    @property
+    def lazy(self):
+        self.items.append(2)
+        return 1
+def report(box):
+    a = len(box.items)
+    getattr(box, 'lazy')
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### cb_hasattr_property
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    @property
+    def lazy(self):
+        self.items.append(2)
+        return 1
+def report(box):
+    a = len(box.items)
+    hasattr(box, 'lazy')
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### cb_attr_property
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    @property
+    def lazy(self):
+        self.items.append(2)
+        return 1
+def report(box):
+    a = len(box.items)
+    box.lazy
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### cb_attr_property_call_form
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def _lazy(self):
+        self.items.append(2)
+        return 1
+    lazy = property(_lazy)
+def report(box):
+    a = len(box.items)
+    box.lazy
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### cb_attr_descriptor
+> extract-variable --range 12:9-12:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class D:
+    def __get__(self, o, t=None):
+        o.items.append(2)
+        return 1
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    lazy = D()
+def report(box):
+    a = len(box.items)
+    box.lazy
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### cb_attr_getattr_hook
+> extract-variable --range 10:9-10:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __getattr__(self, n):
+        self.items.append(2)
+        return 1
+def report(box):
+    a = len(box.items)
+    box.missing
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### cb_print_str
+> extract-variable --range 10:9-10:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __str__(self):
+        self.items.append(2)
+        return 'box'
+def report(box):
+    a = len(box.items)
+    print(box)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### cb_len_dunder
+> extract-variable --range 10:9-10:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __len__(self):
+        self.total = 50
+        return 1
+def report(box):
+    a = box.total * 2
+    len(box)
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_bool_dunder
+> extract-variable --range 10:9-10:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __bool__(self):
+        self.total = 50
+        return True
+def report(box):
+    a = box.total * 2
+    if box:
+        pass
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_eq_dunder
+> extract-variable --range 10:9-10:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __eq__(self, o):
+        self.total = 50
+        return True
+def report(box):
+    a = box.total * 2
+    x = box == 1
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_iter_dunder
+> extract-variable --range 10:9-10:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __iter__(self):
+        self.total = 50
+        return iter(())
+def report(box):
+    a = box.total * 2
+    for _ in box:
+        pass
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_str_call
+> extract-variable --range 10:9-10:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __str__(self):
+        self.total = 50
+        return 'b'
+def report(box):
+    a = box.total * 2
+    s = str(box)
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_fstring
+: python 3.7
+> extract-variable --range 10:9-10:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __str__(self):
+        self.total = 50
+        return 'b'
+def report(box):
+    a = box.total * 2
+    s = f'{box}'
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_format_method
+> extract-variable --range 10:9-10:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __format__(self, spec):
+        self.total = 50
+        return 'b'
+def report(box):
+    a = box.total * 2
+    s = '{}'.format(box)
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_hash_dict_key
+> extract-variable --range 10:9-10:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __hash__(self):
+        self.total = 50
+        return 1
+def report(box):
+    a = box.total * 2
+    d = {box: 1}
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_copy
+> extract-variable --range 11:9-11:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import copy
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __copy__(self):
+        self.total = 50
+        return self
+def report(box):
+    a = box.total * 2
+    c = copy.copy(box)
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_sorted_lt
+> extract-variable --range 10:9-10:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __lt__(self, o):
+        self.total = 50
+        return False
+def report(box):
+    a = box.total * 2
+    s = sorted([box, box])
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_del_dunder
+> extract-variable --range 12:9-12:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+class Temp:
+    def __init__(self, b):
+        self.b = b
+    def __del__(self):
+        self.b.total = 50
+def report(box):
+    a = box.total * 2
+    t = Temp(box)
+    del t
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_temp_del_dunder
+> extract-variable --range 12:9-12:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+class Temp:
+    def __init__(self, b):
+        self.b = b
+    def __del__(self):
+        self.b.total = 50
+def report(box):
+    a = box.total * 2
+    Temp(box)
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_setattr_hook
+> extract-variable --range 11:9-11:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __setattr__(self, k, v):
+        object.__setattr__(self, k, v)
+        if k == 'price':
+            object.__setattr__(self, 'total', v * 10)
+def report(box):
+    a = box.total * 2
+    box.price = 7
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_property_setter_call_form
+> extract-variable --range 10:9-10:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def _set(self, v):
+        self.total = v * 10
+    cost = property(None, _set)
+def report(box):
+    a = box.total * 2
+    box.cost = 7
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_property_setter_deco
+> extract-variable --range 13:9-13:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    @property
+    def cost(self):
+        return 0
+    @cost.setter
+    def cost(self, v):
+        self.total = v * 10
+def report(box):
+    a = box.total * 2
+    box.cost = 7
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_descriptor_set
+> extract-variable --range 11:9-11:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class D:
+    def __set__(self, o, v):
+        o.__dict__['total'] = v * 10
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    cost = D()
+def report(box):
+    a = box.total * 2
+    box.cost = 7
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### cb_property_expr_call_form
+> extract-variable --range 8:9-8:19 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    double = property(lambda self: self.total * 2)
+def report(box):
+    a = box.double
+    box.total = 7
+    b = box.double
+    return a, b
+print(report(Box()))
+#### cb_property_expr_deco
+> extract-variable --range 10:9-10:19 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    @property
+    def double(self):
+        return self.total * 2
+def report(box):
+    a = box.double
+    box.total = 7
+    b = box.double
+    return a, b
+print(report(Box()))
+#### cb_getattr_expr
+> extract-variable --range 9:9-9:19 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def __getattr__(self, n):
+        return self.total * 2
+def report(box):
+    a = box.double
+    box.total = 7
+    b = box.double
+    return a, b
+print(report(Box()))
+#### cb_descriptor_expr
+> extract-variable --range 11:9-11:19 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class D:
+    def __get__(self, o, t=None):
+        return o.total * 2
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    double = D()
+def report(box):
+    a = box.double
+    box.total = 7
+    b = box.double
+    return a, b
+print(report(Box()))
+#### cb_class_attr_expr
+> extract-variable --range 8:9-8:17 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    rate = 1
+def report(box):
+    a = box.rate
+    Box.rate = 7
+    b = box.rate
+    return a, b
+print(report(Box()))
+#### cb_class_attr_via_type
+> extract-variable --range 8:9-8:17 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    rate = 1
+def report(box):
+    a = box.rate
+    type(box).rate = 7
+    b = box.rate
+    return a, b
+print(report(Box()))
+#### io_logging_handler
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import logging
+class Keep(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.records = []
+    def emit(self, r):
+        self.records.append(r)
+H = Keep()
+logging.getLogger().addHandler(H)
+def report():
+    a = len(H.records)
+    logging.warning('x')
+    b = len(H.records)
+    return a, b
+print(report())
+#### io_logger_handler
+> extract-variable --range 12:9-12:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import logging
+class Keep(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.records = []
+    def emit(self, r):
+        self.records.append(r)
+H = Keep()
+log = logging.getLogger('a')
+log.addHandler(H)
+def report():
+    a = len(H.records)
+    log.warning('x')
+    b = len(H.records)
+    return a, b
+print(report())
+#### io_print_file
+> extract-variable --range 3:9-3:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import io
+def report(out):
+    a = out.getvalue()
+    print('x', file=out)
+    b = out.getvalue()
+    return a, b
+print(report(io.StringIO()))
+#### io_print_file_len
+> extract-variable --range 3:9-3:28 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import io
+def report(out):
+    a = len(out.getvalue())
+    print('x', file=out)
+    b = len(out.getvalue())
+    return a, b
+print(report(io.StringIO()))
+#### io_print_stdout_redirect
+> extract-variable --range 5:9-5:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import io, sys
+real = sys.stdout
+def report(out):
+    sys.stdout = out
+    a = out.getvalue()
+    print('x')
+    b = out.getvalue()
+    sys.stdout = real
+    return a, b
+print(report(io.StringIO()))
+#### io_write_file
+> extract-variable --range 3:9-3:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import io
+def report(out):
+    a = out.getvalue()
+    out.write('x')
+    b = out.getvalue()
+    return a, b
+print(report(io.StringIO()))
+#### io_open_w_touch
+> extract-variable --range 4:9-4:26 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import os, tempfile
+P = os.path.join(tempfile.mkdtemp(), 'f')
+def report(p):
+    a = os.path.exists(p)
+    with open(p, 'w'):
+        pass
+    b = os.path.exists(p)
+    return a, b
+print(report(P))
+#### io_open_w_stmt
+> extract-variable --range 4:9-4:26 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import os, tempfile
+P = os.path.join(tempfile.mkdtemp(), 'f')
+def report(p):
+    a = os.path.exists(p)
+    open(p, 'w')
+    b = os.path.exists(p)
+    return a, b
+print(report(P))
+#### io_open_print
+> extract-variable --range 5:9-5:27 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import os, tempfile
+P = os.path.join(tempfile.mkdtemp(), 'f')
+open(P, 'w').close()
+def report(p):
+    a = os.path.getsize(p)
+    with open(p, 'a') as f:
+        print('x', file=f)
+    b = os.path.getsize(p)
+    return a, b
+print(report(P))
+#### io_open_read_twice
+> extract-variable --range 5:9-5:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import os, tempfile
+P = os.path.join(tempfile.mkdtemp(), 'f')
+open(P, 'w').close()
+def report(p):
+    a = open(p).read()
+    with open(p, 'w') as f:
+        print('x', file=f)
+    b = open(p).read()
+    return a, b
+print(report(P))
+#### io_struct_pack_into
+> extract-variable --range 3:9-3:15 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import struct
+def report(buf):
+    a = buf[0]
+    struct.pack_into('b', buf, 0, 5)
+    b = buf[0]
+    return a, b
+print(report(bytearray(2)))
+#### io_decimal_ctx
+> extract-variable --range 3:9-3:53 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import decimal
+def report():
+    a = str(decimal.Decimal(1) / decimal.Decimal(3))
+    decimal.getcontext().prec = 3
+    b = str(decimal.Decimal(1) / decimal.Decimal(3))
+    return a, b
+print(report())
+#### io_calendar
+> extract-variable --range 3:9-3:32 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import calendar
+def report():
+    a = calendar.firstweekday()
+    calendar.setfirstweekday(6)
+    b = calendar.firstweekday()
+    return a, b
+print(report())
+#### io_logging_disable
+> extract-variable --range 4:9-4:29 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import logging
+log = logging.getLogger('a')
+def report():
+    a = log.isEnabledFor(50)
+    logging.disable(50)
+    b = log.isEnabledFor(50)
+    return a, b
+print(report())
+#### io_operator_dunder
+> extract-variable --range 8:9-8:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import operator
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    a = len(box.items)
+    operator.__iadd__(box.items, [2])
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### io_operator_setitem
+> extract-variable --range 8:9-8:21 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import operator
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    a = box.items[0]
+    operator.__setitem__(box.items, 0, 9)
+    b = box.items[0]
+    return a, b
+print(report(Box()))
+#### io_time
+> extract-variable --range 3:9-3:48 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import time
+def report():
+    a = time.time() > 0 and time.perf_counter()
+    time.sleep(0.01)
+    b = time.time() > 0 and time.perf_counter()
+    return a, b
+print(report()[0] == report()[1])
+#### io_uuid
+> extract-variable --range 3:9-3:21 --new-name v --all --allow-fewer-evaluations
+  limitation: --allow-fewer-evaluations uses one value, whatever another evaluation would have given
+--- main.py
+import uuid
+def report():
+    a = uuid.uuid4()
+    x = 1
+    b = uuid.uuid4()
+    return a, b
+print((lambda r: r[0] == r[1])(report()))
+#### io_thread_join
+> extract-variable --range 10:9-10:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import threading, time
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    t = threading.Thread(target=lambda: (time.sleep(0.2), box.items.append(2)))
+    t.start()
+    a = len(box.items)
+    t.join()
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### io_queue_get
+> extract-variable --range 5:9-5:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import queue
+Q = queue.Queue()
+Q.put(1)
+def report(q):
+    a = q.qsize()
+    q.get(True)
+    b = q.qsize()
+    return a, b
+print(report(Q))
+#### io_next
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def gen():
+    B.items.append(2)
+    yield 1
+def report(box, g):
+    a = len(box.items)
+    next(g)
+    b = len(box.items)
+    return a, b
+print(report(B, gen()))
+#### io_gen_consumed
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def gen():
+    B.items.append(2)
+    yield 1
+def report(box, g):
+    a = len(box.items)
+    list(g)
+    b = len(box.items)
+    return a, b
+print(report(B, gen()))
+#### io_genexp_before
+> extract-variable --range 8:9-8:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    g = (box.items.append(2) for _ in range(1))
+    a = len(box.items)
+    list(g)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### io_map_before
+> extract-variable --range 8:9-8:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    m = map(box.items.append, [2])
+    a = len(box.items)
+    list(m)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### io_lambda_before
+> extract-variable --range 8:9-8:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    f = lambda: box.items.append(2)
+    a = len(box.items)
+    f()
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### io_nested_def_before
+> extract-variable --range 9:9-9:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    def f():
+        box.items.append(2)
+    a = len(box.items)
+    f()
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### io_nested_def_sorted_key
+> extract-variable --range 10:9-10:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    def f(x):
+        box.items.append(2)
+        return 1
+    a = len(box.items)
+    sorted([1], key=f)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### io_for_over_gen_param
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def gen():
+    B.items.append(2)
+    yield 1
+def report(box, g):
+    a = len(box.items)
+    for _ in g:
+        pass
+    b = len(box.items)
+    return a, b
+print(report(B, gen()))
+#### new_plain
+> extract-variable --range 8:9-8:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_assigned_to_attr_first
+> extract-variable --range 9:9-9:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    box.items = xs
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_nested_return
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    def get():
+        return xs
+    box.items = get()
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_nested_return_lambda
+> extract-variable --range 10:9-10:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    get = lambda: xs
+    box.items = get()
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_nested_yield
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    def get():
+        yield xs
+    box.items = next(get())
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_tuple_pack
+> extract-variable --range 10:9-10:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    t = (xs,)
+    box.items = t[0]
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_list_wrap
+> extract-variable --range 10:9-10:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    t = [xs]
+    box.items = t[0]
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_dict_value
+> extract-variable --range 10:9-10:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    t = {'k': xs}
+    box.items = t['k']
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_ifexp
+> extract-variable --range 9:9-9:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    box.items = xs if xs is not None else []
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_or
+> extract-variable --range 9:9-9:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    box.items = None or xs
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_walrus
+: python 3.8
+> extract-variable --range 10:9-10:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    print((y := xs) is None)
+    box.items = y
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_for_alias
+> extract-variable --range 10:9-10:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    for y in (xs,):
+        box.items = y
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_with_alias
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import contextlib
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    with contextlib.suppress(Exception):
+        box.items = [xs][0]
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_setattr_alias
+> extract-variable --range 9:9-9:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    setattr(box, 'items', xs)
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_method_give
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def take(self, v):
+        self.items = v
+def report(box):
+    xs = []
+    box.take(xs)
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_fn_give
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def take(b, v):
+    b.items = v
+def report(box):
+    xs = []
+    take(box, xs)
+    a = len(box.items)
+    xs.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_builtin_iter_give
+> extract-variable --range 9:9-9:32 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report():
+    xs = []
+    it = reversed(xs)
+    a = len(list(reversed(xs)))
+    xs.append(2)
+    b = len(list(reversed(xs)))
+    return a, b
+print(report())
+#### new_slice_obj
+> extract-variable --range 9:9-9:21 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report():
+    xs = []
+    s = slice(xs)
+    a = len(s.start)
+    xs.append(2)
+    b = len(s.start)
+    return a, b
+print(report())
+#### new_enumerate_holder
+> extract-variable --range 9:9-9:30 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report():
+    xs = []
+    e = list(enumerate([xs]))
+    a = len(next(iter(e))[1])
+    xs.append(2)
+    b = len(next(iter(e))[1])
+    return a, b
+print(report())
+#### new_zip_holder
+> extract-variable --range 9:9-9:21 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report():
+    xs = []
+    z = list(zip([xs]))
+    a = len(z[0][0])
+    xs.append(2)
+    b = len(z[0][0])
+    return a, b
+print(report())
+#### new_dict_holder
+> extract-variable --range 9:9-9:20 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report():
+    xs = []
+    d = dict(k=xs)
+    a = len(d['k'])
+    xs.append(2)
+    b = len(d['k'])
+    return a, b
+print(report())
+#### new_list_ctor_holder
+> extract-variable --range 9:9-9:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report():
+    xs = []
+    w = list([xs])
+    a = len(w[0])
+    xs.append(2)
+    b = len(w[0])
+    return a, b
+print(report())
+#### new_tuple_ctor
+> extract-variable --range 9:9-9:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report():
+    xs = []
+    w = tuple([xs])
+    a = len(w[0])
+    xs.append(2)
+    b = len(w[0])
+    return a, b
+print(report())
+#### new_sorted_holder
+> extract-variable --range 9:9-9:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report():
+    xs = []
+    w = sorted([xs])
+    a = len(w[0])
+    xs.append(2)
+    b = len(w[0])
+    return a, b
+print(report())
+#### new_map_holder
+> extract-variable --range 9:9-9:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report():
+    xs = []
+    w = list(map(list.copy, [[xs]]))[0]
+    a = len(w[0])
+    xs.append(2)
+    b = len(w[0])
+    return a, b
+print(report())
+#### new_extend_keeps_elements
+> extract-variable --range 9:9-9:27 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    box.items.extend([xs])
+    a = len(box.items[-1])
+    xs.append(2)
+    b = len(box.items[-1])
+    return a, b
+print(report(Box()))
+#### new_extend_self_elems
+> extract-variable --range 10:9-10:27 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    inner = []
+    xs = [inner]
+    box.items.extend(xs)
+    a = len(box.items[-1])
+    inner.append(2)
+    b = len(box.items[-1])
+    return a, b
+print(report(Box()))
+#### new_update_elems
+> extract-variable --range 11:9-11:24 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    inner = []
+    xs = {'k': inner}
+    box.d = {}
+    box.d.update(xs)
+    a = len(box.d['k'])
+    inner.append(2)
+    b = len(box.d['k'])
+    return a, b
+print(report(Box()))
+#### new_join_elems
+> extract-variable --range 9:9-9:27 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    inner = []
+    box.items += [inner]
+    a = len(box.items[-1])
+    inner.append(2)
+    b = len(box.items[-1])
+    return a, b
+print(report(Box()))
+#### new_augassign_alias
+> extract-variable --range 9:9-9:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = []
+    xs = box.items
+    a = len(box.items)
+    xs += [2]
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_instance
+> extract-variable --range 8:9-8:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    o = Box()
+    a = box.total * 2
+    o.total = 50
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### new_instance_singleton
+> extract-variable --range 12:9-12:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+ONE = Box()
+class Single:
+    def __new__(cls):
+        return ONE
+def report():
+    o = Single()
+    a = ONE.total * 2
+    o.total = 50
+    b = ONE.total * 2
+    return a, b
+print(report())
+#### new_instance_singleton_cached
+> extract-variable --range 8:9-8:27 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Single:
+    total = 1
+    def __new__(cls):
+        return ONE
+ONE = object.__new__(Single)
+def report():
+    o = Single()
+    a = Single().total * 2
+    o.total = 50
+    b = Single().total * 2
+    return a, b
+print(report())
+#### new_instance_shares_arg
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+class H:
+    def __init__(self, items):
+        self.items = items
+def report(box):
+    o = H(box.items)
+    a = len(box.items)
+    o.items.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_instance_shares_arg_aug
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+class H:
+    def __init__(self, items):
+        self.items = items
+def report(box):
+    o = H(box.items)
+    a = len(box.items)
+    o.items += [2]
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_instance_shares_arg_aug_lit
+> extract-variable --range 11:9-11:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+class H:
+    def __init__(self, items):
+        self.items = items
+def report(box):
+    o = H(box.items)
+    a = len(box.items)
+    o.items += (2,)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_instance_class_attr
+> extract-variable --range 5:9-5:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box2:
+    tags = []
+def report():
+    o = Box2()
+    a = Box2.tags
+    o.tags += ['x']
+    b = Box2.tags
+    return a, b
+print(report())
+#### new_instance_dataclass_shared
+: python 3.7
+> extract-variable --range 12:9-12:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import dataclasses
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+@dataclasses.dataclass
+class H:
+    items: list
+def report(box):
+    o = H(box.items)
+    a = len(box.items)
+    o.items.append(2)
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### new_comp_of_old
+> extract-variable --range 8:9-8:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = [b for b in [box]]
+    a = box.total * 2
+    xs[0].total = 50
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### new_comp_loop
+> extract-variable --range 8:9-8:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = [box]
+    a = box.total * 2
+    for y in xs:
+        y.total = 50
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### new_list_pop
+> extract-variable --range 8:9-8:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = [box]
+    a = box.total * 2
+    xs.pop().total = 50
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### new_fstring_var
+: python 3.7
+> extract-variable --range 8:9-8:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    s = f'{box}'
+    a = box.total * 2
+    s += 'x'
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### aug_tuple_alias
+> extract-variable --range 7:9-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box, xs):
+    a = len(box.items)
+    xs += (2,)
+    b = len(box.items)
+    return a, b
+print((lambda b: report(b, b.items))(Box()))
+#### aug_str_alias
+> extract-variable --range 7:9-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box, xs):
+    a = len(box.items)
+    xs += 'ab'
+    b = len(box.items)
+    return a, b
+print((lambda b: report(b, b.items))(Box()))
+#### aug_mul_alias
+> extract-variable --range 7:9-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box, xs):
+    a = len(box.items)
+    xs *= 2
+    b = len(box.items)
+    return a, b
+print((lambda b: report(b, b.items))(Box()))
+#### aug_fstring_alias
+: python 3.7
+> extract-variable --range 7:9-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box, xs):
+    a = len(box.items)
+    xs += f'{1}'
+    b = len(box.items)
+    return a, b
+print((lambda b: report(b, b.items))(Box()))
+#### aug_list_alias
+> extract-variable --range 7:9-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box, xs):
+    a = len(box.items)
+    xs += [2]
+    b = len(box.items)
+    return a, b
+print((lambda b: report(b, b.items))(Box()))
+#### aug_attr_tuple
+> extract-variable --range 7:9-7:16 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box, xs):
+    a = len(xs)
+    box.items += (2,)
+    b = len(xs)
+    return a, b
+print((lambda b: report(b, b.items))(Box()))
+#### aug_sub_tuple
+> extract-variable --range 7:9-7:16 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(d, xs):
+    a = len(xs)
+    d['k'] += (2,)
+    b = len(xs)
+    return a, b
+print((lambda xs: report({'k': xs}, xs))([1]))
+#### aug_set_or_literal
+> extract-variable --range 7:9-7:16 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(xs, ys):
+    a = len(xs)
+    ys |= {2}
+    b = len(xs)
+    return a, b
+print((lambda s: report(s, s))({1}))
+#### aug_local_alias_before
+> extract-variable --range 8:9-8:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box):
+    xs = box.items
+    a = len(box.items)
+    xs *= 2
+    b = len(box.items)
+    return a, b
+print(report(Box()))
+#### self_method
+> extract-variable --range 7:13-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class C:
+    def __init__(self):
+        self.n = 1
+    def bump(self):
+        self.n = 50
+    def report(self):
+        a = self.n * 2
+        self.bump()
+        b = self.n * 2
+        return a, b
+print(C().report())
+#### self_reinit
+> extract-variable --range 7:13-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class C:
+    def __init__(self):
+        self.n = getattr(self, 'n', 0) + 1
+    def reset(self):
+        self.__init__()
+    def report(self):
+        a = self.n * 2
+        self.reset()
+        b = self.n * 2
+        return a, b
+print(C().report())
+#### self_reinit_direct
+> extract-variable --range 5:13-5:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class C:
+    def __init__(self):
+        self.n = getattr(self, 'n', 0) + 1
+    def report(self):
+        a = self.n * 2
+        self.__init__()
+        b = self.n * 2
+        return a, b
+print(C().report())
+#### self_super_init
+> extract-variable --range 8:13-8:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Base:
+    def __init__(self):
+        self.n = getattr(self, 'n', 0) + 1
+class C(Base):
+    def __init__(self):
+        super().__init__()
+    def report(self):
+        a = self.n * 2
+        super().__init__()
+        b = self.n * 2
+        return a, b
+print(C().report())
+#### self_post_init
+: python 3.7
+> extract-variable --range 8:13-8:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import dataclasses
+@dataclasses.dataclass
+class C:
+    n: int = 1
+    def __post_init__(self):
+        self.n += 1
+    def report(self):
+        a = self.n * 2
+        self.__post_init__()
+        b = self.n * 2
+        return a, b
+print(C().report())
+#### self_method_shadowed_by_attr
+> extract-variable --range 9:13-9:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class C:
+    def __init__(self, cb=None):
+        self.n = 1
+        if cb:
+            self.on_change = cb
+    def on_change(self):
+        pass
+    def report(self):
+        a = self.n * 2
+        self.on_change()
+        b = self.n * 2
+        return a, b
+c = C()
+c.on_change = lambda: setattr(c, 'n', 50)
+print(c.report())
+#### self_method_override_other_file
+> extract-variable --file lib.py --range 7:13-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import lib
+class D(lib.C):
+    def hook(self):
+        self.n = 50
+print(D().report())
+--- lib.py
+class C:
+    def __init__(self):
+        self.n = 1
+    def hook(self):
+        pass
+    def report(self):
+        a = self.n * 2
+        self.hook()
+        b = self.n * 2
+        return a, b
+#### self_method_class_patched
+> extract-variable --file lib.py --range 7:13-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import lib
+lib.C.hook = lambda self: setattr(self, 'n', 50)
+print(lib.C().report())
+--- lib.py
+class C:
+    def __init__(self):
+        self.n = 1
+    def hook(self):
+        pass
+    def report(self):
+        a = self.n * 2
+        self.hook()
+        b = self.n * 2
+        return a, b
+#### self_method_abstract
+> extract-variable --range 7:13-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class C:
+    def __init__(self):
+        self.n = 1
+    def hook(self):
+        raise NotImplementedError
+    def report(self):
+        a = self.n * 2
+        self.hook()
+        b = self.n * 2
+        return a, b
+D = type('D', (C,), {'hook': lambda self: setattr(self, 'n', 50)})
+print(D().report())
+#### self_static_alias
+> extract-variable --range 7:13-7:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class C:
+    n = 1
+    @staticmethod
+    def bump():
+        C.n = 50
+    def report(self):
+        a = self.n * 2
+        self.bump()
+        b = self.n * 2
+        return a, b
+print(C().report())
+#### self_other_instance_method
+> extract-variable --range 8:13-8:23 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class C:
+    def __init__(self):
+        self.n = 1
+        self.peer = self
+    def bump(self):
+        self.n = 50
+    def report(self):
+        a = self.n * 2
+        self.peer.bump()
+        b = self.n * 2
+        return a, b
+print(C().report())
+#### fn_harmless_patched
+> extract-variable --file lib.py --range 9:9-9:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import lib
+lib.helper = lambda b: setattr(b, 'total', 50)
+print(lib.report(lib.Box()))
+--- lib.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def helper(b):
+    return 1
+def report(box):
+    a = box.total * 2
+    helper(box)
+    b = box.total * 2
+    return a, b
+#### fn_harmless_mock
+> extract-variable --file lib.py --range 9:9-9:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import lib
+from unittest import mock
+with mock.patch('lib.helper', lambda b: setattr(b, 'total', 50)):
+    print(lib.report(lib.Box()))
+--- lib.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def helper(b):
+    return 1
+def report(box):
+    a = box.total * 2
+    helper(box)
+    b = box.total * 2
+    return a, b
+#### fn_two_defs
+> extract-variable --range 11:9-11:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def helper(b):
+    return 1
+def helper(b):
+    b.total = 50
+def report(box):
+    a = box.total * 2
+    helper(box)
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### fn_param_call
+> extract-variable --range 7:9-7:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def report(box, f=lambda b: setattr(b, 'total', 50)):
+    a = box.total * 2
+    f(box)
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### fn_harmless_calls_param_method
+> extract-variable --range 11:9-11:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+    def poke(self):
+        self.total = 50
+def helper(b):
+    b.poke()
+def report(box):
+    a = box.total * 2
+    helper(box)
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### fn_deep_chain
+> extract-variable --range 27:9-27:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def h1(b):
+    h2(b)
+def h2(b):
+    h3(b)
+def h3(b):
+    h4(b)
+def h4(b):
+    h5(b)
+def h5(b):
+    h6(b)
+def h6(b):
+    h7(b)
+def h7(b):
+    h8(b)
+def h8(b):
+    h9(b)
+def h9(b):
+    h10(b)
+def h10(b):
+    b.total = 50
+def report(box):
+    a = box.total * 2
+    h1(box)
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### fn_recursive
+> extract-variable --range 12:9-12:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def h(b, n):
+    if n:
+        h(b, n - 1)
+    else:
+        b.total = 50
+def report(box):
+    a = box.total * 2
+    h(box, 2)
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### fn_mutual
+> extract-variable --range 13:9-13:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def f(b, n):
+    return g(b, n)
+def g(b, n):
+    if n:
+        return f(b, n - 1)
+    b.total = 50
+def report(box):
+    a = box.total * 2
+    f(box, 2)
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### fn_mutual_two_calls
+> extract-variable --range 13:9-13:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def f(b, n):
+    return g(b, n)
+def g(b, n):
+    if n:
+        return f(b, n - 1)
+    b.total = 50
+def report(box):
+    a = box.total * 2
+    g(box, 0)
+    f(box, 1)
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### fn_generator_fn
+> extract-variable --range 10:9-10:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+def gen(b):
+    b.total = 50
+    yield 1
+def report(box):
+    a = box.total * 2
+    for _ in gen(box):
+        pass
+    b = box.total * 2
+    return a, b
+print(report(Box()))
+#### fn_default_arg_obj
+> extract-variable --range 10:9-10:22 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+        self.total = 1
+        self.price = 1
+B = Box()
+def h(b=B):
+    b.total = 50
+def report(box):
+    a = box.total * 2
+    h()
+    b = box.total * 2
+    return a, b
+print(report(B))
+#### fn_global_store
+> extract-variable --range 6:9-6:17 --new-name v --all --allow-fewer-evaluations
+--- main.py
+RATE = 1
+def h():
+    global RATE
+    RATE = 50
+def report():
+    a = RATE * 2
+    h()
+    b = RATE * 2
+    return a, b
+print(report())
+#### fn_global_setattr_mod
+> extract-variable --range 6:9-6:17 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import sys
+RATE = 1
+def h():
+    setattr(sys.modules[__name__], 'RATE', 50)
+def report():
+    a = RATE * 2
+    h()
+    b = RATE * 2
+    return a, b
+print(report())
+#### fn_global_update
+> extract-variable --range 5:9-5:17 --new-name v --all --allow-fewer-evaluations
+--- main.py
+RATE = 1
+def h():
+    globals().update(RATE=50)
+def report():
+    a = RATE * 2
+    h()
+    b = RATE * 2
+    return a, b
+print(report())
+#### fn_global_other_mod
+> extract-variable --file lib.py --range 3:9-3:21 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import lib
+print(lib.report())
+--- cfg.py
+RATE = 1
+def bump():
+    global RATE
+    RATE = 50
+--- lib.py
+import cfg
+def report():
+    a = cfg.RATE * 2
+    cfg.bump()
+    b = cfg.RATE * 2
+    return a, b
+#### fn_from_import_stale
+> extract-variable --file lib.py --range 4:9-4:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import lib
+print(lib.report())
+--- cfg.py
+RATE = 1
+def get():
+    return RATE
+def bump():
+    global RATE
+    RATE = 50
+--- lib.py
+import cfg
+from cfg import get
+def report():
+    a = get() * 2
+    cfg.bump()
+    b = get() * 2
+    return a, b
+#### np_int_param_hint_false
+> extract-variable --range 2:9-2:17 --new-name v --all --allow-fewer-evaluations
+--- main.py
+def report(size: int):
+    a = size * 2
+    size.append(1)
+    b = size * 2
+    return a, b
+print(report([1]))
+#### np_nested_nonlocal
+> extract-variable --range 6:9-6:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+def report():
+    n = 1
+    def bump():
+        nonlocal n
+        n = 50
+    a = n * 2
+    bump()
+    b = n * 2
+    return a, b
+print(report())
+#### np_nested_nonlocal_passed
+> extract-variable --range 6:9-6:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+def report():
+    n = 1
+    def bump(x):
+        nonlocal n
+        n = 50
+    a = n * 2
+    list(map(bump, [1]))
+    b = n * 2
+    return a, b
+print(report())
+#### np_nested_nonlocal_sorted_key
+> extract-variable --range 7:9-7:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+def report():
+    n = 1
+    def bump(x):
+        nonlocal n
+        n = 50
+        return 1
+    a = n * 2
+    sorted([1], key=bump)
+    b = n * 2
+    return a, b
+print(report())
+#### np_nested_nonlocal_re_sub
+> extract-variable --range 8:9-8:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+import re
+def report():
+    n = 1
+    def bump(x):
+        nonlocal n
+        n = 50
+        return ''
+    a = n * 2
+    re.sub('x', bump, 'x')
+    b = n * 2
+    return a, b
+print(report())
+#### np_nested_nonlocal_stored
+> extract-variable --range 10:9-10:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class H:
+    pass
+def report():
+    n = 1
+    def bump():
+        nonlocal n
+        n = 50
+    h = H()
+    h.call = bump
+    a = n * 2
+    h.call()
+    b = n * 2
+    return a, b
+print(report())
+#### np_comp_walrus
+: python 3.8
+> extract-variable --range 3:9-3:14 --new-name v --all --allow-fewer-evaluations
+--- main.py
+def report():
+    n = 1
+    a = n * 2
+    [n := 50 for _ in range(1)]
+    b = n * 2
+    return a, b
+print(report())
+#### np_global_const
+> extract-variable --range 5:9-5:17 --new-name v --all --allow-fewer-evaluations
+--- main.py
+RATE = 1
+def h():
+    exec('RATE = 50', globals())
+def report():
+    a = RATE * 2
+    h()
+    b = RATE * 2
+    return a, b
+print(report())
+#### np_str_local
+> extract-variable --range 5:9-5:18 --new-name v --all --allow-fewer-evaluations
+--- main.py
+def h(x):
+    pass
+def report():
+    s = 'a'
+    a = s.upper()
+    h(s)
+    b = s.upper()
+    return a, b
+print(report())
+#### np_loop
+> extract-variable --range 7:20-7:34 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+def report(box):
+    out = []
+    for i in range(2):
+        out.append(len(box.items))
+        box.items.append(2)
+    return out
+print(report(Box()))
+#### np_loop_after_last
+> extract-variable --range 7:13-7:27 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+def report(box):
+    out = []
+    for i in range(2):
+        x = len(box.items)
+        out.append(len(box.items))
+        h(box)
+    return out
+def h(b):
+    b.items.append(2)
+print(report(Box()))
+#### np_while_cond
+> extract-variable --range 6:11-6:25 --new-name v --all --allow-fewer-evaluations
+--- main.py
+class Box:
+    def __init__(self):
+        self.items = [1]
+def report(box):
+    out = []
+    while len(box.items) < 3:
+        out.append(len(box.items))
+        box.items.append(2)
+    return out
+print(report(Box()))

@@ -1,0 +1,1549 @@
+#### setitem
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    prices[0] = 10
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### append
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    prices.append(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### del_slice
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    del prices[1:]
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### iadd
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    prices += [10]
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### sort
+> extract-variable --range 14:13-14:22 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = prices[0]
+    prices.sort(reverse=True)
+    second = prices[0]
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### alias_append
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    best = prices
+    best.append(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### alias_before
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    best = prices
+    first = sum(prices)
+    best.append(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### alias_chain
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    a = prices
+    b = a
+    b.append(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### alias_tuple
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    a, b = prices, 1
+    a.append(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### alias_walrus
+: python 3.8
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    if (a := prices):
+        a.append(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### alias_cond
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    a = prices if prices else []
+    a.append(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### alias_or
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    a = prices or []
+    a.append(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### alias_in_list
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    box = [prices]
+    box[0].append(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### alias_dict
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    box = {'p': prices}
+    box['p'].append(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### alias_attr
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    order.items = prices
+    order.items.append(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### alias_attr_method
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    order.items = prices
+    order.add(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### slice_assign
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(prices)
+    prices[:] = []
+    second = len(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### extend
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(prices)
+    prices.extend([1, 2])
+    second = len(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### pop
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(prices)
+    prices.pop()
+    second = len(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### clear
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(prices)
+    prices.clear()
+    second = len(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### heappush
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(prices)
+    heapq.heappush(prices, 0)
+    second = len(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### list_method_unbound
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(prices)
+    list.append(prices, 0)
+    second = len(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### dunder_setitem
+> extract-variable --range 14:13-14:22 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = prices[0]
+    prices.__setitem__(0, 99)
+    second = prices[0]
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### for_target_elem
+> extract-variable --range 14:13-14:22 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = prices[0]
+    for prices[0] in range(3):
+        pass
+    second = prices[0]
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### unpack_target
+> extract-variable --range 14:13-14:22 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = prices[0]
+    prices[0], z = 7, 8
+    second = prices[0]
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### with_target
+> extract-variable --range 14:13-14:22 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = prices[0]
+    with open(__file__) as prices[0]:
+        pass
+    prices[0] = 5
+    second = prices[0]
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### nested_fn
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    def bump():
+        prices.append(10)
+    bump()
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### lambda_call
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    (lambda: prices.append(10))()
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### comp_effect
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(prices)
+    [prices.pop() for _ in range(1)]
+    second = len(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### map_effect
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(prices)
+    list(map(prices.append, [1]))
+    second = len(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### bound_method
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(prices)
+    push = prices.append
+    push(1)
+    second = len(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### attr_assign
+> extract-variable --range 14:13-14:28 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = order.total * 2
+    order.total = 50
+    second = order.total * 2
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### attr_aug
+> extract-variable --range 14:13-14:28 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = order.total * 2
+    order.total += 50
+    second = order.total * 2
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### attr_del
+> extract-variable --range 14:13-14:39 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = getattr(order, 'total', 0)
+    del order.total
+    second = getattr(order, 'total', 0)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### attr_method
+> extract-variable --range 14:13-14:28 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = order.total * 2
+    order.update()
+    second = order.total * 2
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### attr_setattr
+> extract-variable --range 14:13-14:28 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = order.total * 2
+    setattr(order, 'total', 50)
+    second = order.total * 2
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### attr_dict
+> extract-variable --range 14:13-14:28 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = order.total * 2
+    order.__dict__['total'] = 50
+    second = order.total * 2
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### attr_vars
+> extract-variable --range 14:13-14:28 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = order.total * 2
+    vars(order)['total'] = 50
+    second = order.total * 2
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### attr_alias
+> extract-variable --range 14:13-14:28 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = order.total * 2
+    o = order
+    o.total = 50
+    second = order.total * 2
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### attr_other_name
+> extract-variable --range 14:13-14:28 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = order.total * 2
+    order.name = 'x'
+    second = order.total * 2
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### attr_deep
+> extract-variable --range 14:13-14:29 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(order.items)
+    order.items.append(1)
+    second = len(order.items)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### attr_deep_alias
+> extract-variable --range 14:13-14:29 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(order.items)
+    it = order.items
+    it.append(1)
+    second = len(order.items)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### attr_deep_method
+> extract-variable --range 14:13-14:29 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(order.items)
+    order.add(1)
+    second = len(order.items)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### elem_loop
+> extract-variable --range 14:13-14:44 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(l.qty for l in order.lines)
+    for l in order.lines:
+        l.qty = 0
+    second = sum(l.qty for l in order.lines)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### elem_loop_enum
+> extract-variable --range 14:13-14:44 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(l.qty for l in order.lines)
+    for i, l in enumerate(order.lines):
+        l.qty = 0
+    second = sum(l.qty for l in order.lines)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### elem_loop_sorted
+> extract-variable --range 14:13-14:44 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(l.qty for l in order.lines)
+    for l in sorted(order.lines, key=id):
+        l.qty = 0
+    second = sum(l.qty for l in order.lines)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### elem_next
+> extract-variable --range 14:13-14:44 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(l.qty for l in order.lines)
+    l = next(iter(order.lines))
+    l.qty = 50
+    second = sum(l.qty for l in order.lines)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### elem_unpack
+> extract-variable --range 14:13-14:44 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(l.qty for l in order.lines)
+    a, b = order.lines
+    a.qty = 50
+    second = sum(l.qty for l in order.lines)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### elem_get
+> extract-variable --range 14:13-14:28 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(d.values())
+    d['k'] = 5
+    second = sum(d.values())
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### dict_update
+> extract-variable --range 14:13-14:22 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sorted(d)
+    d.update(z=1)
+    second = sorted(d)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### dict_setdefault
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(d['a'])
+    d.setdefault('a', []).append(1)
+    second = len(d['a'])
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### dict_get_alias
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(d['a'])
+    lst = d.get('a')
+    lst.append(1)
+    second = len(d['a'])
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### dict_values_loop
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(d['a'])
+    for v in d.values():
+        v.append(1)
+    second = len(d['a'])
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### dict_items_loop
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(d['a'])
+    for k, v in d.items():
+        v.append(1)
+    second = len(d['a'])
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### defaultdict_read
+> extract-variable --range 14:13-14:20 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(dd)
+    dd['new']
+    second = len(dd)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### iter_consumed
+> extract-variable --range 14:13-14:21 --new-name zq --all --allow-fewer-evaluations
+  limitation: --allow-fewer-evaluations uses one value, whatever another evaluation would have given
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = list(it)
+    pass
+    second = list(it)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### iter_next
+> extract-variable --range 14:13-14:21 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = next(it)
+    pass
+    second = next(it)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### gen_send
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(prices)
+    prices.__iadd__([1])
+    second = len(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### var_reassign
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    prices = prices + [10]
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### same_stmt
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(prices)
+    z = (len(prices), prices.append(1), len(prices))
+    second = len(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### try_finally
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(prices)
+    try:
+        pass
+    finally:
+        prices.append(1)
+    second = len(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### in_callee_global
+> extract-variable --range 14:13-14:19 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(G)
+    grow()
+    second = len(G)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### str_join_safe
+> extract-variable --range 14:13-14:28 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = ','.join(names)
+    names.count('a')
+    second = ','.join(names)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### set_add
+> extract-variable --range 14:13-14:19 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(s)
+    s.add(99)
+    second = len(s)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### set_ior
+> extract-variable --range 14:13-14:19 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(s)
+    s |= {99}
+    second = len(s)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### deque_left
+> extract-variable --range 14:13-14:18 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = dq[0]
+    dq.appendleft(9)
+    second = dq[0]
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### starred_alias
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    *a, = [prices]
+    a[0].append(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### return_alias_fn
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    a = same(prices)
+    a.append(10)
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### zip_alias
+> extract-variable --range 14:13-14:44 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(l.qty for l in order.lines)
+    for l, n in zip(order.lines, range(2)):
+        l.qty = n * 100
+    second = sum(l.qty for l in order.lines)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### reversed_alias
+> extract-variable --range 14:13-14:44 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(l.qty for l in order.lines)
+    for l in reversed(order.lines):
+        l.qty = 0
+    second = sum(l.qty for l in order.lines)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### index_alias_loop
+> extract-variable --range 14:13-14:24 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = sum(prices)
+    for i in range(len(prices)):
+        prices[i] *= 2
+    second = sum(prices)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))
+#### self_like
+> extract-variable --range 14:13-14:29 --new-name zq --all --allow-fewer-evaluations
+--- main.py
+class Order:
+    def __init__(self):
+        self.total = 3; self.items = [1, 2]; self.name = "n"; self.lines = [Line(1), Line(2)]
+    def update(self): self.total += 1
+    def add(self, v): self.items.append(v)
+class Line:
+    def __init__(self, q): self.qty = q
+import heapq, collections
+G = []
+def grow(): G.append(1)
+def same(x): return x
+def f(prices, order, d, dd, it, names, s, dq):
+    pass
+    first = len(order.items)
+    order.items = order.items + [1]
+    second = len(order.items)
+    return first, second
+print(f([3, 1, 2], Order(), {"a": [1], "b": [2]}, collections.defaultdict(list), iter([1, 2, 3]), ["a"], {1}, collections.deque([1, 2])))

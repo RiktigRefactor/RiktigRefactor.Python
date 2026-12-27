@@ -1,0 +1,2605 @@
+#### pr_read
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+print(o.total)
+#### pr_assign
+> rename --at 5:11 --new-name amount
+> rename --at 15:12 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+o.total = 5
+print(o.total)
+#### pr_aug
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+o.total += 5
+print(o.total)
+#### pr_del
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+del o.total
+print(o.total)
+#### pr_tuple_target
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+o.total, x = 5, 1
+print(o.total)
+#### pr_for_target
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+for o.total in [7, 8]:
+    pass
+print(o.total)
+#### pr_with_target
+: python 3.7
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+import contextlib
+o = Order()
+with contextlib.nullcontext(9) as o.total:
+    pass
+print(o.total)
+#### pr_star_target
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+*o.total, x = 1, 2, 3
+print(o.total)
+#### pr_ann_assign
+: python 3.7
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+o.total: int = 5
+print(o.total)
+#### pr_match_class
+: python 3.10
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+match o:
+    case Order(total=t):
+        print('matched', t)
+    case _:
+        print('no')
+#### pr_match_args
+: python 3.10
+> rename --at 6:11 --new-name amount
+--- main.py
+class Order:
+    __match_args__ = ('total',)
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+o = Order()
+match o:
+    case Order(t):
+        print('matched', t)
+    case _:
+        print('no')
+#### pr_match_args_computed
+: python 3.10
+> rename --at 6:11 --new-name amount
+--- main.py
+class Order:
+    __match_args__ = ('to' + 'tal',)
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+o = Order()
+match o:
+    case Order(t):
+        print('matched', t)
+    case _:
+        print('no')
+#### pr_match_value
+: python 3.10
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+match 1:
+    case o.total:
+        print('one')
+    case _:
+        print('no')
+#### pr_match_mapping
+: python 3.10
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+match {'total': o.total}:
+    case {'total': t}:
+        print(t)
+#### pr_getattr
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+print(getattr(o, 'total'))
+#### pr_hasattr_computed
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+print(hasattr(o, 'to' + 'tal'))
+#### pr_setattr
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+setattr(o, 'total', 3)
+print(o.total)
+#### pr_attrgetter
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+import operator
+o = Order()
+print(operator.attrgetter('total')(o))
+#### pr_format
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+print('{0.total}'.format(o))
+#### pr_fstring
+: python 3.8
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+print(f'{o.total} {o.total=}')
+#### pr_self
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    def double(self):
+        return self.total * 2
+print(Order().double())
+#### pr_self_assign_no_setter
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+o = Order()
+try:
+    o.total = 5
+except AttributeError as e:
+    print('AttributeError')
+#### pr_error_message
+> rename --at 5:11 --new-name amount
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+o = Order()
+try:
+    o.total = 5
+except AttributeError as e:
+    print(e)
+#### pr_class_access
+> rename --at 5:11 --new-name amount
+> rename --at 5:11 --new-name amount --allow-open-class
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+print(type(Order.total).__name__, Order().total)
+#### pr_class_fget
+> rename --at 5:11 --new-name amount --allow-open-class
+  limitation: --allow-open-class does not follow the objects of a class that is used other than by calling it
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+print(Order.total.fget(o), Order.total.fget.__name__)
+#### pr_class_get
+> rename --at 5:11 --new-name amount --allow-open-class
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+print(Order.total.__get__(o, Order))
+#### pr_class_assign
+> rename --at 5:11 --new-name amount --allow-open-class
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+Order.total = 5
+print(Order().total)
+#### pr_class_del
+> rename --at 5:11 --new-name amount --allow-open-class
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+del Order.total
+print(hasattr(Order(), 'total'))
+#### pr_vars_class
+> rename --at 5:11 --new-name amount --allow-open-class
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+print([n for n in vars(Order) if not n.startswith('_')])
+#### pr_instance_dict
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+o.__dict__['total'] = 99
+print(o.total, sorted(o.__dict__))
+#### pr_instance_dict_plain
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+print(o.total, sorted(o.__dict__))
+#### pr_vars_instance
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+print(o.total, sorted(vars(o)))
+#### pr_new_name_inst_attr
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self.amount = 1
+    @property
+    def total(self):
+        return self.amount
+print(Order().total)
+#### pr_new_name_private_attr
+> rename --at 5:11 --new-name _amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._amount = 1
+    @property
+    def total(self):
+        return self._amount
+o = Order()
+print(o.total)
+#### pr_new_name_slot
+> rename --at 6:11 --new-name amount
+--- main.py
+class Order:
+    __slots__ = ('amount',)
+    def __init__(self):
+        self.amount = 1
+    @property
+    def total(self):
+        return self.amount
+print(Order().total)
+#### pr_slots_same
+> rename --at 6:11 --new-name amount
+--- main.py
+class Order:
+    __slots__ = ('_t',)
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+print(Order().total)
+#### pr_slots_str_new
+> rename --at 6:11 --new-name _t
+--- main.py
+class Order:
+    __slots__ = '_t'
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+print(Order().total)
+#### pr_getattr_hook
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __getattr__(self, n):
+        return 'hook ' + n
+    @property
+    def total(self):
+        return 1
+o = Order()
+print(o.total, o.amount)
+#### pr_getter_raises_attr_hook
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __getattr__(self, n):
+        return 'hook ' + n
+    @property
+    def total(self):
+        raise AttributeError('x')
+o = Order()
+print(o.total)
+#### pr_setattr_hook
+> rename --at 6:11 --new-name amount
+--- main.py
+class Order:
+    def __setattr__(self, n, v):
+        print('set', n)
+        object.__setattr__(self, n, v)
+    @property
+    def total(self):
+        return 1
+o = Order()
+o.x = 1
+print(o.total)
+#### pr_accessor_names_differ
+> rename --at 5:11 --new-name amount
+> rename --at 8:13 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def set_total(self, v):
+        self._t = v
+o = Order()
+o.set_total = 5
+print(o.total, o.set_total)
+#### pr_setter_sel
+> rename --at 8:11 --new-name amount
+> rename --at 7:8 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+o = Order()
+o.total = 5
+print(o.total)
+#### pr_call_form
+> rename --at 4:13 --new-name amount
+> rename --at 6:7 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    def get_total(self):
+        return self._t
+    total = property(get_total)
+print(Order().total)
+#### pr_getter_form
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.getter
+    def total(self):
+        return self._t * 10
+print(Order().total)
+#### pr_other_prop_from_this
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def cost(self, v):
+        self._t = v
+    plain = total
+o = Order()
+o.cost = 3
+print(o.total, o.cost, o.plain)
+#### pr_alias_in_body
+> rename --at 3:11 --new-name amount
+--- main.py
+class Order:
+    @property
+    def total(self):
+        return 1
+    cost = total
+print(Order().total, Order().cost)
+#### pr_doc
+> rename --at 3:11 --new-name amount
+--- main.py
+class Order:
+    @property
+    def total(self):
+        '''doc'''
+        return 1
+print(Order().total)
+help_text = Order.__doc__
+#### pr_hint_param
+> rename --at 5:11 --new-name amount --trust-type-hints
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+def f(o: Order):
+    o.total = 4
+    o.total += 1
+    del o.total
+    return o.total
+print(f(Order()))
+#### pr_hint_union_other_attr
+> rename --at 5:11 --new-name amount --trust-type-hints
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+class Other:
+    def __init__(self):
+        self.total = 'attr'
+def f(o: 'Order | Other'):
+    return o.total
+print(f(Order()), f(Other()))
+#### pr_other_class_attr_same
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+class Other:
+    def __init__(self):
+        self.total = 'attr'
+    def show(self):
+        return self.total
+print(Order().total, Other().show())
+#### pr_other_class_prop_same
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+class Other:
+    @property
+    def total(self):
+        return 'other'
+print(Order().total, Other().total)
+#### pr_other_obj_assign
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+class Bag:
+    pass
+b = Bag()
+b.total = 3
+print(Order().total, b.total)
+#### pr_namespace_same
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+import types
+ns = types.SimpleNamespace(total=3)
+print(Order().total, ns.total)
+#### pr_kwarg_same_name
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+def f(total=0):
+    return total
+print(Order().total, f(total=3))
+#### pr_dict_key
+> rename --at 5:11 --new-name amount
+--- main.py
+class Order:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+    @total.deleter
+    def total(self):
+        self._t = 0
+o = Order()
+d = {'total': o.total}
+print(d)
+#### sub_override_prop
+> rename --at 5:11 --new-name amount
+--- main.py
+class Base:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+class Sub(Base):
+    @property
+    def total(self):
+        return 'sub'
+s = Sub()
+print(s.total, Base().total)
+try:
+    s.total = 1
+except AttributeError:
+    print('no setter')
+#### sub_base_setter
+> rename --at 5:11 --new-name amount
+> rename --at 5:11 --new-name amount --allow-open-class
+--- main.py
+class Base:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+class Sub(Base):
+    @Base.total.setter
+    def total(self, v):
+        self._t = v * 10
+s = Sub()
+s.total = 2
+print(s.total)
+#### sub_base_getter_other_name
+> rename --at 5:11 --new-name amount --allow-open-class
+--- main.py
+class Base:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+class Sub(Base):
+    @Base.total.getter
+    def cost(self):
+        return 'cost'
+s = Sub()
+print(s.total, s.cost)
+#### sub_class_attr
+> rename --at 5:11 --new-name amount
+--- main.py
+class Base:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+class Sub(Base):
+    total = 5
+print(Sub().total, Base().total)
+#### sub_class_attr_none
+> rename --at 5:11 --new-name amount
+--- main.py
+class Base:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+class Sub(Base):
+    total = None
+print(Sub().total, Base().total)
+#### sub_method
+> rename --at 5:11 --new-name amount
+--- main.py
+class Base:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+class Sub(Base):
+    def total(self):
+        return 'method'
+print(Sub().total(), Base().total)
+#### sub_method_sel_method
+> rename --at 6:11 --new-name amount
+--- main.py
+class Base:
+    @property
+    def total(self):
+        return 1
+class Sub(Base):
+    def total(self):
+        return 'method'
+print(Sub().total(), Base().total)
+#### sub_inst_attr
+> rename --at 5:11 --new-name amount
+--- main.py
+class Base:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+class Sub(Base):
+    def __init__(self):
+        self.__dict__['x'] = 1
+    def show(self):
+        return self.total
+print(Base().total)
+#### sub_inst_attr_assign
+> rename --at 3:11 --new-name amount
+--- main.py
+class Base:
+    @property
+    def total(self):
+        return 1
+class Sub(Base):
+    def __init__(self):
+        try:
+            self.total = 5
+        except AttributeError:
+            print('read only')
+Sub()
+print(Base().total)
+#### sub_super_read
+> rename --at 5:11 --new-name amount
+--- main.py
+class Base:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+class Sub(Base):
+    @property
+    def total(self):
+        return super().total * 10
+print(Sub().total)
+#### sub_super_set
+> rename --at 5:11 --new-name amount --allow-open-class
+--- main.py
+class Base:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+class Sub(Base):
+    @property
+    def total(self):
+        return super().total
+    @total.setter
+    def total(self, v):
+        super(Sub, type(self)).total.fset(self, v * 2)
+s = Sub()
+s.total = 3
+print(s.total)
+#### sub_base_fget
+> rename --at 5:11 --new-name amount --allow-open-class
+> rename --at 5:11 --new-name amount
+--- main.py
+class Base:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+class Sub(Base):
+    @property
+    def total(self):
+        return Base.total.fget(self) * 10
+print(Sub().total)
+#### sub_mixin_prop_host_attr
+> rename --at 6:11 --new-name amount
+--- main.py
+class Mixin:
+    def show(self):
+        return self.total
+class A(Mixin):
+    @property
+    def total(self):
+        return 'prop'
+class B(Mixin):
+    def __init__(self):
+        self.total = 'attr'
+print(A().show(), B().show())
+#### sub_mixin_prop_host_classattr
+> rename --at 6:11 --new-name amount
+--- main.py
+class Mixin:
+    def show(self):
+        return self.total
+class A(Mixin):
+    @property
+    def total(self):
+        return 'prop'
+class B(Mixin):
+    total = 'cattr'
+print(A().show(), B().show())
+#### sub_abstract_prop
+> rename --at 5:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @property
+    @abc.abstractmethod
+    def total(self): ...
+class Sub(Base):
+    @property
+    def total(self):
+        return 's'
+print(Sub().total)
+try:
+    Base()
+except TypeError as e:
+    print('TypeError')
+#### sub_abstract_prop_attr_impl
+> rename --at 5:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @property
+    @abc.abstractmethod
+    def total(self): ...
+class Sub(Base):
+    total = 5
+print(Sub().total)
+#### sub_abstract_prop_missing
+> rename --at 5:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @property
+    @abc.abstractmethod
+    def total(self): ...
+class Sub(Base):
+    pass
+try:
+    Sub()
+except TypeError as e:
+    print('TypeError')
+#### abs_method
+> rename --at 4:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def total(self): ...
+class Sub(Base):
+    def total(self):
+        return 's'
+print(Sub().total())
+try:
+    Base()
+except TypeError as e:
+    print('TypeError')
+#### abs_method_msg
+> rename --at 4:11 --new-name amount
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+import abc
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def total(self): ...
+try:
+    Base()
+except TypeError as e:
+    print(e)
+#### abs_method_set
+> rename --at 4:11 --new-name amount --allow-open-class
+--- main.py
+import abc
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def total(self): ...
+print(sorted(Base.__abstractmethods__))
+#### abs_new_name_implemented
+> rename --at 4:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def total(self): ...
+class Sub(Base):
+    def total(self):
+        return 's'
+    def amount(self):
+        return 'a'
+print(Sub().total())
+#### abs_sub_impl_by_attr
+> rename --at 4:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def total(self): ...
+class Sub(Base):
+    total = staticmethod(lambda: 's')
+print(Sub().total())
+#### abs_sub_impl_by_setattr
+> rename --at 4:11 --new-name amount --allow-open-class
+--- main.py
+import abc
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def total(self): ...
+class Sub(Base):
+    pass
+setattr(Sub, 'to' + 'tal', lambda self: 's')
+Sub.__abstractmethods__ = frozenset()
+print(Sub().total())
+#### abs_no_abc_base
+> rename --at 4:11 --new-name amount
+--- main.py
+import abc
+class Base:
+    @abc.abstractmethod
+    def total(self): ...
+print(Base().total())
+#### abs_classmethod
+> rename --at 5:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @classmethod
+    @abc.abstractmethod
+    def total(cls): ...
+class Sub(Base):
+    @classmethod
+    def total(cls):
+        return 's'
+print(Sub.total(), Sub().total())
+#### abs_wrong_order
+> rename --at 5:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @abc.abstractmethod
+    @classmethod
+    def total(cls): ...
+class Sub(Base):
+    @classmethod
+    def total(cls):
+        return 's'
+print(Sub.total())
+#### abs_update
+: python 3.10
+> rename --at 4:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def total(self): ...
+Base.total = lambda self: 'late'
+abc.update_abstractmethods(Base)
+print(Base().total())
+#### abs_register
+> rename --at 4:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def total(self): ...
+    @classmethod
+    def __subclasshook__(cls, C):
+        return any('total' in B.__dict__ for B in C.__mro__)
+class Loose:
+    def total(self): return 1
+print(isinstance(Loose(), Base))
+#### abs_subclasshook_computed
+> rename --at 4:11 --new-name amount
+--- main.py
+import abc
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def total(self): ...
+    @classmethod
+    def __subclasshook__(cls, C):
+        return all(any(n in B.__dict__ for B in C.__mro__) for n in cls.__abstractmethods__)
+class Loose:
+    def total(self): return 1
+print(isinstance(Loose(), Base))
+#### st_plain
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    @staticmethod
+    def total():
+        return 's'
+print(K.total(), K().total())
+#### cm_plain
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    @classmethod
+    def total(cls):
+        return cls.__name__
+class S(K):
+    pass
+print(K.total(), S().total())
+#### cm_property_chain
+> rename --at 4:11 --new-name amount
+--- main.py
+class K:
+    @classmethod
+    @property
+    def total(cls):
+        return 'cp'
+print(K.total)
+#### st_called_in_body
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    @staticmethod
+    def total():
+        return 's'
+    V = total.__func__()
+print(K.V)
+#### st_shadowed_decorator
+> rename --at 5:11 --new-name amount
+--- main.py
+def staticmethod(f):
+    return lambda *a: 'own'
+class K:
+    @staticmethod
+    def total():
+        return 's'
+print(K.total())
+#### prop_shadowed_module
+> rename --at 4:11 --new-name amount
+--- main.py
+property = lambda f: 5
+class K:
+    @property
+    def total(self):
+        return 's'
+print(K().total)
+#### prop_shadowed_class_scope
+: python 3.10
+> rename --at 4:11 --new-name amount
+--- main.py
+class K:
+    property = staticmethod(lambda f: 5)
+    @property
+    def total(self):
+        return 's'
+print(K.total)
+#### prop_shadowed_later
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    @property
+    def total(self):
+        return 's'
+print(K().total)
+property = None
+#### prop_builtins_patched
+: python 3.7
+> rename --at 9:11 --new-name amount
+--- main.py
+import builtins
+real = builtins.property
+class P(real):
+    def __set_name__(self, owner, name):
+        owner.label = name
+builtins.property = P
+class K:
+    @property
+    def total(self):
+        return 's'
+print(K().total, K.label)
+#### prop_alias
+> rename --at 4:11 --new-name amount
+--- main.py
+prop = property
+class K:
+    @prop
+    def total(self):
+        return 's'
+print(K().total)
+#### prop_subclass
+: python 3.7
+> rename --at 6:11 --new-name amount
+--- main.py
+class myprop(property):
+    def __set_name__(self, owner, name):
+        owner.label = name
+class K:
+    @myprop
+    def total(self):
+        return 's'
+print(K().total, K.label)
+#### prop_builtins_attr
+> rename --at 4:11 --new-name amount
+--- main.py
+import builtins
+class K:
+    @builtins.property
+    def total(self):
+        return 's'
+print(K().total)
+#### deco_cond_import
+> rename --at 7:11 --new-name amount
+--- main.py
+try:
+    from functools import cached_property
+except ImportError:
+    cached_property = property
+class K:
+    @cached_property
+    def total(self):
+        return 's'
+print(K().total)
+#### deco_cond_import_own
+: python 3.8
+> rename --at 7:11 --new-name amount
+--- main.py
+try:
+    from functools import cached_property
+except ImportError:
+    from compat import cached_property
+class K:
+    @cached_property
+    def total(self):
+        return 's'
+print(K().total)
+#### deco_other_module_same_name
+: python 3.7
+> rename --at 4:11 --new-name amount
+--- main.py
+from compat import cached_property
+class K:
+    @cached_property
+    def total(self):
+        return 's'
+print(K().total, K.names)
+--- compat.py
+class cached_property:
+    def __init__(self, f):
+        self.f = f
+    def __set_name__(self, owner, name):
+        owner.names = [name]
+    def __get__(self, o, t=None):
+        return self.f(o)
+#### deco_reexport
+: python 3.8
+> rename --at 4:11 --new-name amount
+--- main.py
+from compat import cached_property
+class K:
+    @cached_property
+    def total(self):
+        return 's'
+print(K().total)
+--- compat.py
+from functools import cached_property
+#### deco_functools_file
+> rename --at 4:11 --new-name amount
+--- main.py
+from functools import cached_property
+class K:
+    @cached_property
+    def total(self):
+        return 's'
+print(K().total)
+--- functools.py
+class cached_property:
+    def __init__(self, f):
+        self.f = f
+    def __set_name__(self, owner, name):
+        print('named', name)
+    def __get__(self, o, t=None):
+        return self.f(o)
+#### deco_functools_patched
+> rename --at 12:11 --new-name amount
+--- main.py
+import functools
+class Mine:
+    def __init__(self, f):
+        self.f = f
+    def __set_name__(self, owner, name):
+        print('named', name)
+    def __get__(self, o, t=None):
+        return self.f(o)
+functools.cached_property = Mine
+class K:
+    @functools.cached_property
+    def total(self):
+        return 's'
+print(K().total)
+#### cp_read
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+k = K()
+print(k.total, k.total)
+#### cp_del_reset
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+k = K()
+print(k.total)
+del k.total
+print(k.total)
+#### cp_assign
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+k = K()
+k.total = 50
+print(k.total)
+#### cp_dict
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+k = K()
+k.total
+print(sorted(k.__dict__))
+#### cp_vars
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+k = K()
+k.total
+print(sorted(vars(k)))
+#### cp_dict_pop_computed
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+k = K()
+k.total
+k.__dict__.pop('to' + 'tal', None)
+print(k.total)
+#### cp_copy
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+import copy
+k = K()
+k.total
+c = copy.copy(k)
+print(c.total)
+#### cp_pickle
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+import pickle
+k = K()
+k.total
+print(len(pickle.dumps(k)))
+#### cp_json_dict
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+import json
+k = K()
+k.total
+print(json.dumps(k, default=lambda o: o.__dict__))
+#### cp_repr_dataclass_like
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+k = K()
+k.total
+print(repr(k)[:3], str(k.__class__.__name__))
+#### cp_inst_attr_same_name
+: python 3.8
+> rename --at 7:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self, t=None):
+        if t is not None:
+            self.total = t
+    @functools.cached_property
+    def total(self):
+        return 'computed'
+print(K().total, K(5).total)
+#### cp_inst_attr_new_name
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.amount = 'attr'
+    @functools.cached_property
+    def total(self):
+        return 'computed'
+k = K()
+print(k.total, k.amount)
+#### cp_inst_attr_new_name_sub
+: python 3.8
+> rename --at 4:11 --new-name amount
+--- main.py
+import functools
+class K:
+    @functools.cached_property
+    def total(self):
+        return 'computed'
+class S(K):
+    def __init__(self):
+        self.amount = 'attr'
+k = S()
+print(k.total, k.amount)
+#### cp_inst_attr_new_name_other_obj
+: python 3.8
+> rename --at 4:11 --new-name amount
+--- main.py
+import functools
+class K:
+    @functools.cached_property
+    def total(self):
+        return 'computed'
+def tag(o):
+    o.amount = 'tagged'
+k = K()
+tag(k)
+print(k.total, k.amount)
+#### cp_inst_attr_new_name_hint
+: python 3.8
+> rename --at 4:11 --new-name amount --trust-type-hints
+--- main.py
+import functools
+class K:
+    @functools.cached_property
+    def total(self):
+        return 'computed'
+def tag(o: K):
+    o.amount = 'tagged'
+k = K()
+tag(k)
+print(k.total, k.amount)
+#### cp_slots
+: python 3.8
+> rename --at 5:11 --new-name amount
+--- main.py
+import functools
+class K:
+    __slots__ = ('__dict__',)
+    @functools.cached_property
+    def total(self):
+        return 'c'
+print(K().total)
+#### cp_from_import
+: python 3.8
+> rename --at 4:11 --new-name amount
+--- main.py
+from functools import cached_property
+class K:
+    @cached_property
+    def total(self):
+        return 'c'
+k = K()
+print(k.total)
+#### cp_alias_import
+: python 3.8
+> rename --at 4:11 --new-name amount
+--- main.py
+from functools import cached_property as lazy
+class K:
+    @lazy
+    def total(self):
+        return 'c'
+k = K()
+print(k.total)
+#### cp_attrname
+: python 3.8
+> rename --at 6:11 --new-name amount --allow-open-class
+  limitation: --allow-open-class does not follow the objects of a class that is used other than by calling it
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+print(K.total.attrname, K().total)
+#### cp_set_name_twice
+: python 3.12
+> rename --at 4:11 --new-name amount
+--- main.py
+import functools
+class K:
+    @functools.cached_property
+    def total(self):
+        return 'c'
+    cost = total
+try:
+    print(K().total)
+except Exception as e:
+    print(type(e).__name__)
+#### cp_dataclass_asdict
+: python 3.8
+> rename --at 6:11 --new-name amount --allow-open-class
+--- main.py
+import dataclasses, functools
+@dataclasses.dataclass
+class K:
+    a: int = 1
+    @functools.cached_property
+    def total(self):
+        return 'c'
+k = K()
+k.total
+print(dataclasses.asdict(k), k.total)
+#### cp_namedtuple
+: python 3.7
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+from typing import NamedTuple
+class P(NamedTuple):
+    a: int
+    @property
+    def total(self):
+        return self.a * 2
+print(P(1).total, P(1)._asdict())
+#### cp_namedtuple_new_field
+: python 3.7
+> rename --at 5:11 --new-name amount
+--- main.py
+from typing import NamedTuple
+class P(NamedTuple):
+    amount: int
+    @property
+    def total(self):
+        return self.amount * 2
+print(P(1).total)
+#### cp_sub_overrides_with_attr
+: python 3.8
+> rename --at 4:11 --new-name amount
+--- main.py
+import functools
+class K:
+    @functools.cached_property
+    def total(self):
+        return 'c'
+class S(K):
+    def __init__(self):
+        self.total = 'preset'
+print(S().total, K().total)
+#### cp_sub_overrides_with_prop
+: python 3.8
+> rename --at 4:11 --new-name amount
+--- main.py
+import functools
+class K:
+    @functools.cached_property
+    def total(self):
+        return 'c'
+class S(K):
+    @property
+    def total(self):
+        return 'prop'
+print(S().total, K().total)
+#### lr_call
+> rename --at 4:11 --new-name amount
+--- main.py
+import functools
+class K:
+    @functools.lru_cache(maxsize=None)
+    def total(self, a=1):
+        return a * 2
+k = K()
+print(k.total(), k.total(3))
+#### lr_cache_info
+> rename --at 4:11 --new-name amount
+--- main.py
+import functools
+class K:
+    @functools.lru_cache(maxsize=None)
+    def total(self, a=1):
+        return a * 2
+k = K()
+k.total()
+k.total()
+print(k.total.cache_info().hits)
+#### lr_cache_clear
+> rename --at 4:11 --new-name amount
+--- main.py
+import functools
+class K:
+    @functools.lru_cache(maxsize=None)
+    def total(self, a=1):
+        return a * 2
+k = K()
+k.total()
+k.total.cache_clear()
+print(k.total.cache_info().currsize)
+#### lr_class_cache_info
+> rename --at 4:11 --new-name amount --allow-open-class
+--- main.py
+import functools
+class K:
+    @functools.lru_cache(maxsize=None)
+    def total(self, a=1):
+        return a * 2
+k = K()
+k.total()
+print(K.total.cache_info().misses, K.total.__wrapped__.__name__)
+#### lr_cache_info_new_name
+> rename --at 4:11 --new-name cache_info
+--- main.py
+import functools
+class K:
+    @functools.lru_cache(maxsize=None)
+    def total(self):
+        return 1
+print(K().total())
+#### lr_bare
+: python 3.8
+> rename --at 4:11 --new-name amount
+--- main.py
+import functools
+class K:
+    @functools.lru_cache
+    def total(self):
+        return 1
+print(K().total())
+#### lr_cache
+: python 3.9
+> rename --at 4:11 --new-name amount
+--- main.py
+import functools
+class K:
+    @functools.cache
+    def total(self):
+        return 1
+print(K().total(), K().total.cache_info().misses)
+#### lr_static_stack
+> rename --at 5:11 --new-name amount --allow-open-class
+--- main.py
+import functools
+class K:
+    @staticmethod
+    @functools.lru_cache(maxsize=None)
+    def total(a=1):
+        return a
+print(K.total(), K().total(2), K.total.cache_info().currsize)
+#### lr_property_stack
+> rename --at 5:11 --new-name amount
+--- main.py
+import functools
+class K:
+    @property
+    @functools.lru_cache(maxsize=None)
+    def total(self):
+        return 1
+print(K().total)
+#### lr_stack_wrong
+> rename --at 5:11 --new-name amount
+--- main.py
+import functools
+class K:
+    @functools.lru_cache(maxsize=None)
+    @property
+    def total(self):
+        return 1
+try:
+    print(K().total)
+except Exception as e:
+    print(type(e).__name__)
+#### lr_typed_arg_fn
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+def size():
+    return None
+class K:
+    @functools.lru_cache(maxsize=size())
+    def total(self):
+        return 1
+print(K().total())
+#### cm_ctx
+> rename --at 4:11 --new-name amount
+--- main.py
+import contextlib
+class K:
+    @contextlib.contextmanager
+    def total(self):
+        yield 'in'
+with K().total() as v:
+    print(v)
+#### cm_ctx_as_decorator
+> rename --at 4:11 --new-name amount
+--- main.py
+import contextlib
+class K:
+    @contextlib.contextmanager
+    def total(self):
+        print('enter')
+        yield
+k = K()
+@k.total()
+def f():
+    return 'f'
+print(f())
+#### cm_actx
+: python 3.7
+> rename --at 4:17 --new-name amount
+--- main.py
+import contextlib, asyncio
+class K:
+    @contextlib.asynccontextmanager
+    async def total(self):
+        yield 'in'
+async def main():
+    async with K().total() as v:
+        print(v)
+asyncio.run(main())
+#### ty_override
+: python 3.12
+> rename --at 3:11 --new-name amount
+--- main.py
+from typing import override
+class B:
+    def total(self):
+        return 'b'
+class S(B):
+    @override
+    def total(self):
+        return 's'
+print(S().total(), S.total.__override__ if hasattr(S.total, '__override__') else '')
+#### ty_final
+: python 3.8
+> rename --at 4:11 --new-name amount
+--- main.py
+from typing import final
+class B:
+    @final
+    def total(self):
+        return 'b'
+print(B().total())
+#### ty_final_ext
+: python 3.7
+> rename --at 7:11 --new-name amount
+--- main.py
+try:
+    from typing import override
+except ImportError:
+    from typing_extensions import override
+class B:
+    @override
+    def total(self):
+        return 'b'
+print(B().total())
+#### ty_final_prop
+: python 3.8
+> rename --at 5:11 --new-name amount
+--- main.py
+from typing import final
+class B:
+    @final
+    @property
+    def total(self):
+        return 'b'
+print(B().total)
+#### ty_prop_final
+: python 3.8
+> rename --at 5:11 --new-name amount
+--- main.py
+from typing import final
+class B:
+    @property
+    @final
+    def total(self):
+        return 'b'
+print(B().total)
+#### stack_static_final
+: python 3.8
+> rename --at 5:11 --new-name amount
+--- main.py
+from typing import final
+class B:
+    @final
+    @staticmethod
+    def total():
+        return 'b'
+print(B.total())
+#### deco_call_unknown
+> rename --at 6:11 --new-name amount
+--- main.py
+def audit(f):
+    print('audit', f.__name__)
+    return f
+class B:
+    @audit
+    def total(self):
+        return 'b'
+print(B().total())
+#### deco_known_plus_unknown
+> rename --at 7:11 --new-name amount
+--- main.py
+def audit(f):
+    print('audit', getattr(f, '__name__', f))
+    return f
+class B:
+    @audit
+    @staticmethod
+    def total():
+        return 'b'
+print(B.total())
+#### deco_singledispatchmethod
+: python 3.8
+> rename --at 4:11 --new-name amount
+--- main.py
+import functools
+class B:
+    @functools.singledispatchmethod
+    def total(self, x):
+        return 'any'
+    @total.register
+    def _(self, x: int):
+        return 'int'
+print(B().total(1), B().total('a'))
+#### deco_total_ordering_name
+> rename --at 4:11 --new-name amount
+--- main.py
+import functools
+class B:
+    @functools.wraps(len)
+    def total(self):
+        return 'b'
+print(B().total())
+#### prop_hint_open_class_value
+> rename --at 3:11 --new-name amount --trust-type-hints --allow-open-class
+--- main.py
+class Order:
+    @property
+    def total(self):
+        return 1
+KINDS = [Order]
+def f(o: Order):
+    return o.total
+print(f(KINDS[0]()))
+#### prop_hint_protocol
+: python 3.8
+> rename --at 7:11 --new-name amount --trust-type-hints
+--- main.py
+from typing import Protocol
+class HasTotal(Protocol):
+    @property
+    def total(self) -> int: ...
+class Order:
+    @property
+    def total(self):
+        return 1
+def f(o: HasTotal):
+    return o.total
+print(f(Order()))
+#### prop_hint_return
+> rename --at 3:11 --new-name amount --trust-type-hints
+> rename --at 7:11 --new-name current --trust-type-hints
+--- main.py
+class Order:
+    @property
+    def total(self):
+        return 1
+class Shop:
+    @property
+    def order(self) -> Order:
+        return Order()
+def f(s: Shop):
+    return s.order.total
+print(f(Shop()))
+#### cs_getstate
+: python 3.11
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+k = K()
+k.total
+print(k.__getstate__())
+#### cs_reduce_ex
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+k = K()
+k.total
+print(k.__reduce_ex__(2)[2])
+#### cs_reduce
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+k = K()
+k.total
+print(sorted(k.__reduce_ex__(4)[2]))
+#### cs_json_vars
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+import json
+k = K()
+k.total
+print(json.dumps(k, default=vars))
+#### cs_json_lambda_state
+: python 3.11
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+import json
+k = K()
+k.total
+print(json.dumps(k, default=lambda o: o.__getstate__()))
+#### cs_copy_copy
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+import copy
+k = K()
+k.total
+c = copy.copy(k)
+print(c.n)
+#### cs_copyreg
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+import copyreg
+k = K()
+k.total
+print(copyreg.__reduce_ex__(k, 2)[2] if hasattr(copyreg, '__reduce_ex__') else 0)
+#### cs_dir
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+k = K()
+k.total
+print([n for n in dir(k) if not n.startswith('_')])
+#### cs_dunder_dir
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+k = K()
+k.total
+print([n for n in k.__dir__() if not n.startswith('_')])
+#### cs_eq_state
+: python 3.11
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+a, b = K(), K()
+a.total
+print(a.__getstate__() == b.__getstate__())
+#### cs_repr_default
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+import reprlib
+k = K()
+k.total
+print(type(k).__name__)
+#### cs_weakref_dict
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+import sys
+k = K()
+k.total
+print(sys.getsizeof(k) > 0, k.total)
+#### cs_setstate
+: python 3.8
+> rename --at 6:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self):
+        self.n = 0
+    @functools.cached_property
+    def total(self):
+        self.n += 1
+        return self.n
+k = K()
+k.__setstate__({'total': 9}) if hasattr(k, '__setstate__') else None
+print(k.total)
+#### cs_init_kwargs
+: python 3.8
+> rename --at 7:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self, **kw):
+        for name, v in kw.items():
+            setattr(self, name, v)
+    @functools.cached_property
+    def total(self):
+        return 'computed'
+print(K().total, K(total='given').total)
+#### cs_init_kwargs_literal
+: python 3.8
+> rename --at 7:11 --new-name amount
+--- main.py
+import functools
+class K:
+    def __init__(self, total=None):
+        if total is not None:
+            self.total = total
+    @functools.cached_property
+    def total(self):
+        return 'computed'
+print(K().total, K(total='given').total)
+#### cs_prop_getstate
+: python 3.11
+> rename --at 5:11 --new-name amount
+--- main.py
+class K:
+    def __init__(self):
+        self._t = 1
+    @property
+    def total(self):
+        return self._t
+k = K()
+print(k.__getstate__(), k.total)
+#### ov_simple
+: python 3.12
+> rename --at 3:11 --new-name amount
+--- main.py
+from typing import override
+class B:
+    def total(self):
+        return 'b'
+class S(B):
+    @override
+    def total(self):
+        return 's'
+print(S().total(), B().total())
+#### ov_prop
+: python 3.12
+> rename --at 4:11 --new-name amount
+--- main.py
+from typing import override
+class B:
+    @property
+    def total(self):
+        return 'b'
+class S(B):
+    @property
+    @override
+    def total(self):
+        return 's'
+print(S().total, B().total)
+#### abs_setter
+> rename --at 5:11 --new-name amount
+--- main.py
+import abc
+class B(abc.ABC):
+    @property
+    @abc.abstractmethod
+    def total(self): ...
+    @total.setter
+    @abc.abstractmethod
+    def total(self, v): ...
+class S(B):
+    _t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.setter
+    def total(self, v):
+        self._t = v
+s = S()
+s.total = 4
+print(s.total)
+#### abs_isabstract
+> rename --at 4:11 --new-name amount --allow-open-class
+--- main.py
+import abc, inspect
+class B(abc.ABC):
+    @abc.abstractmethod
+    def total(self): ...
+print(inspect.isabstract(B))
+#### prop_name_attr
+> rename --at 3:11 --new-name amount --allow-open-class
+  limitation: --allow-open-class does not follow the objects of a class that is used other than by calling it
+--- main.py
+class Order:
+    @property
+    def total(self):
+        return 1
+print(getattr(Order.total, '__name__', 'none'))
+#### prop_cond_setter
+> rename --at 5:11 --new-name amount
+--- main.py
+import sys
+class Order:
+    _t = 1
+    @property
+    def total(self):
+        return self._t
+    if len(sys.argv) < 5:
+        @total.setter
+        def total(self, v):
+            self._t = v
+o = Order()
+o.total = 3
+print(o.total)
+#### prop_deleter_only_name
+> rename --at 4:11 --new-name amount
+--- main.py
+class Order:
+    _t = 1
+    @property
+    def total(self):
+        return self._t
+    @total.deleter
+    def total(self):
+        print('deleted')
+o = Order()
+del o.total
+#### prop_in_nested_fn_class
+> rename --at 4:15 --new-name amount
+--- main.py
+def make():
+    class Order:
+        @property
+        def total(self):
+            return 1
+    o = Order()
+    return o.total
+print(make())
+#### prop_two_classes_unknown_obj
+> rename --at 3:11 --new-name amount
+--- main.py
+class Order:
+    @property
+    def total(self):
+        return 1
+class Other:
+    @property
+    def total(self):
+        return 2
+def f(x):
+    return x.total
+print(f(Order()), f(Other()))
+#### prop_enum
+> rename --at 5:11 --new-name amount
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    @property
+    def total(self):
+        return self.value * 2
+print(Color(1).total)
+#### prop_enum_new_value
+> rename --at 5:11 --new-name value
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+    @property
+    def total(self):
+        return 5
+print(Color(1).total)
+#### prop_exception
+> rename --at 3:11 --new-name args
+--- main.py
+class E(Exception):
+    @property
+    def total(self):
+        return 5
+print(E().total)
+#### prop_dict_base
+> rename --at 3:11 --new-name amount
+--- main.py
+class D(dict):
+    @property
+    def total(self):
+        return len(self)
+print(D(a=1).total)
+#### cls_classmethod_alt_ctor
+> rename --at 5:11 --new-name amount
+--- main.py
+class K:
+    def __init__(self, v):
+        self.v = v
+    @classmethod
+    def make(cls):
+        return cls(1)
+    @classmethod
+    def other(cls):
+        return cls.make().v
+print(K.other(), K.make().v)
+#### st_via_self_and_cls
+> rename --at 3:11 --new-name amount
+--- main.py
+class K:
+    @staticmethod
+    def total():
+        return 's'
+    def a(self):
+        return self.total()
+    @classmethod
+    def b(cls):
+        return cls.total()
+print(K().a(), K.b())
