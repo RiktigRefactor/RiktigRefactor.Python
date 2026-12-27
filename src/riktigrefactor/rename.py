@@ -1874,7 +1874,7 @@ def _literal_strings(node: ast.AST | None) -> list[ast.Constant] | None:
             isinstance(element, ast.Constant) and isinstance(element.value, str)
             for element in node.elts
         ):
-            return list(node.elts)  # type: ignore[arg-type]
+            return list(node.elts)
     return None
 
 

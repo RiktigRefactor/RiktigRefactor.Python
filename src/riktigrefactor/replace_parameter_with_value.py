@@ -250,7 +250,11 @@ def _argument_for(
     }
     by_keyword = {other.arg for other in [*arguments.args, *arguments.kwonlyargs]}
     for keyword in call.keywords:
-        if keyword.arg not in by_keyword or keyword.arg in filled:
+        if (
+            keyword.arg is None
+            or keyword.arg not in by_keyword
+            or keyword.arg in filled
+        ):
             raise not_analyzable(
                 f"The call passes {keyword.arg}= that the function does not accept, so it raises."
             )

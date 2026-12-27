@@ -625,7 +625,7 @@ def _why_attribute_name_is_computed(
     spelled = {getattr(node, "id", None), getattr(node, "attr", None)}
     if origin is not None:
         spelled.add(origin.name)
-    functions = spelled & _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME
+    functions = _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME & spelled
     if not functions:
         return None
     call = context.parents.of(file, node)

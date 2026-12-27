@@ -177,8 +177,9 @@ def _statement_after_an_if_at(
         if parent is not None:
             block = block_containing(parent, found)
             index = block.index(found)
-            if index > 0 and isinstance(block[index - 1], ast.If):
-                return found, block[index - 1]
+            before = block[index - 1] if index > 0 else None
+            if isinstance(before, ast.If):
+                return found, before
     raise RefusalError(
         MoveStatementIntoBranchesCodes.NOT_AFTER_AN_IF,
         "The cursor is not on a statement that comes right after an if statement in the same block.",

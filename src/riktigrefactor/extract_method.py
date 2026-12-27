@@ -106,7 +106,7 @@ _LINES_OF_ENCODING_DECLARATION = 2
 _ENCODING_DECLARATION = re.compile(r"[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+")
 
 
-def _check_function_name(name: str) -> None:
+def _check_function_name(name: object) -> None:
     def invalid(why: str) -> RefusalError:
         return RefusalError(
             ExtractMethodCodes.INVALID_FUNCTION_NAME,

@@ -117,7 +117,7 @@ def check_scopes_stay(
     Dropped code can be what makes a name local (an assignment, import, or `del`) or global (a `global`
     declaration), so removing it could change which variable the code that is left uses.
     """
-    dropped_lines = set()
+    dropped_lines: set[int] = set()
     for node in dropped:
         dropped_lines.update(range(node.lineno, node.end_lineno + 1))
     try:

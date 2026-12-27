@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import ast
 import enum
+import functools
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
@@ -242,7 +243,7 @@ class ConditionsOnLocals:
             file = self.context.file(occurrence.file)
             if occurrence.scope.path == symbol.scope and not is_in_generator_expression(
                 occurrence.node,
-                lambda node, file=file: self.context.parents.of(file, node),
+                functools.partial(self.context.parents.of, file),
             ):
                 continue
             raise RefusalError(

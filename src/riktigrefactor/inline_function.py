@@ -1635,13 +1635,17 @@ def _verify_plan(
         regions = [(line_start, end, insertion_expected)]
     elif plan.insertion:
         regions.append((line_start, line_start, insertion_expected))
-    for start, end, region_expected in regions:
+
+    def bounds_after_the_edits(start: int, end: int) -> tuple[int, int]:
         index = next(
             i
             for i, span in enumerate(shifter.spans)
             if span.start_offset == start and span.end_offset == end
         )
-        new_start, new_end = shifter.new_span_bounds(index)
+        return shifter.new_span_bounds(index)
+
+    for start, end, region_expected in regions:
+        new_start, new_end = bounds_after_the_edits(start, end)
         actual = sorted(
             (
                 o
@@ -1663,11 +1667,17 @@ def _verify_plan(
     expected_statements = _expected_statements(function, plan)
     if plan.statement_goes_away:
         expected_statements.pop()
-        actual_statements = _statements_within(new_file, new_start, new_end)
+        [(start, end, _)] = regions
+        actual_statements = _statements_within(
+            new_file, *bounds_after_the_edits(start, end)
+        )
     else:
-        new_statement_start = shifter.shift(line_start) + len(plan.indentation)
+        new_line_start = shifter.shift(line_start)
+        assert new_line_start is not None  # no edit replaces the start of the line
         actual_statements = _statements_ending_with(
-            new_file, new_statement_start, len(expected_statements)
+            new_file,
+            new_line_start + len(plan.indentation),
+            len(expected_statements),
         )
     if [_head_dump(s) for s in actual_statements] != [
         _head_dump(s) for s in expected_statements

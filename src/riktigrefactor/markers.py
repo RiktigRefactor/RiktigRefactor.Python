@@ -137,7 +137,7 @@ class MarkedText:
 
 def _markers_in(comment: str) -> list[tuple[str | None, str]]:
     """The label and the rest of each marker that the comment may be: only a label allows several of them."""
-    found = []
+    found: list[tuple[str | None, str]] = []
     parts = [comment]
     if any(_LABELED.match(part) for part in _NEXT_MARKER.split(comment)):
         parts = _NEXT_MARKER.split(comment)
