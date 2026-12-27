@@ -45,7 +45,7 @@ jobs:
       # Overrides the version in .mise.toml.
       MISE_PYTHON_VERSION: ${{ inputs.python }}
       # The tools that only tidy-code and publishing use.
-      MISE_DISABLE_TOOLS: dotnet,gh,ruff,npm:jscpd,npm:markdownlint-cli2
+      MISE_DISABLE_TOOLS: dotnet,gh,micromamba,ruff,npm:jscpd,npm:markdownlint-cli2
       # The types are checked for one version of Python (see mypy.ini), so once for each operating system is enough.
       MISE_TASK_SKIP: ${{ inputs.python != '3.15' && 'mypy' || '' }}
     # actions/setup-python has no build of the oldest versions for the current Ubuntu.
@@ -62,6 +62,16 @@ jobs:
           # build-and-test installs the tools instead.
           install: false
           env: false
+      # The mistakes that take seconds to find, before any test.
+      - uses: actions/cache@v6
+        if: inputs.python == '3.15' && runner.os == 'Linux'
+        with:
+          path: ~/.cache/riktigrefactor
+          key: older-python-${{ hashFiles('scripts/quick_check.py') }}
+      - run: mise install && mise run quick-check
+        if: inputs.python == '3.15' && runner.os == 'Linux'
+        env:
+          MISE_DISABLE_TOOLS: dotnet,gh,ruff,npm:jscpd,npm:markdownlint-cli2
       # The tests that start riktig-py with another version of Python.
       - run: mise install uv && mise exec uv -- uv python install 3.8
         if: env.HAS_MISE == 'true'

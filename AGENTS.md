@@ -6,6 +6,7 @@ A refactoring gets its ✅ only by the steps in [hardening.md](https://github.co
 
 When asked to "build" or "test", run `./build-and-test`.
 Also run it automatically before each commit.
+Run `mise run quick-check` before every push: it takes seconds, and finds wrong types and what does not import with the newest Python, 3.7, or 3.5.
 Run `./run ARGS` to build the command line from source and run it with those arguments, in the current directory.
 For a quick run while working, pass a filter to `./build-and-test`, which hands it to pytest: `./build-and-test -q -k "extract_method or extract-method"` runs the tests whose names contain either spelling: unit tests use underscores, and case tests use the hyphenated names of their directories (about 20 seconds instead of 4 minutes on 2 cores).
 
@@ -134,7 +135,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the commit notation convention.
 - `gh pr create` is blocked in cloud sessions (it uses GraphQL).
   Open pull requests with `gh api repos/OWNER/REPO/pulls -f title=... -f head=... -f base=main -f body=...`.
 - Cloud sessions reach the network only through an allowlisting proxy.
-  Hosts needed: PyPI (`pypi.org`, `files.pythonhosted.org`).
+  Hosts needed: PyPI (`pypi.org`, `files.pythonhosted.org`), and conda-forge (`conda.anaconda.org`) for `quick-check`.
+- Where there is no `mise`, get it with `npm install -g @jdxcode/mise`.
 
 ## After every task
 

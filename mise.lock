@@ -56,6 +56,58 @@ url = "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_windows_
 url_api = "https://api.github.com/repos/cli/cli/releases/assets/892606619"
 provenance = "github-attestations"
 
+[[tools.micromamba]]
+version = "2.10.0-1"
+backend = "github:mamba-org/micromamba-releases"
+
+[tools.micromamba."platforms.linux-arm64"]
+checksum = "sha256:e36cb66243374ea21d98a635e5ed697f270e0b0d4007972512bab2a10bad2174"
+url = "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-1/micromamba-linux-aarch64.tar.bz2"
+url_api = "https://api.github.com/repos/mamba-org/micromamba-releases/releases/assets/918545753"
+provenance = "github-attestations"
+
+[tools.micromamba."platforms.linux-arm64-musl"]
+checksum = "sha256:e36cb66243374ea21d98a635e5ed697f270e0b0d4007972512bab2a10bad2174"
+url = "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-1/micromamba-linux-aarch64.tar.bz2"
+url_api = "https://api.github.com/repos/mamba-org/micromamba-releases/releases/assets/918545753"
+provenance = "github-attestations"
+
+[tools.micromamba."platforms.linux-x64"]
+checksum = "sha256:ac4e93e4e20c41525042e7c789efc6a3a615a954dfed52afebe83ddafe4199ad"
+url = "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-1/micromamba-linux-64.tar.bz2"
+url_api = "https://api.github.com/repos/mamba-org/micromamba-releases/releases/assets/918545761"
+provenance = "github-attestations"
+
+[tools.micromamba."platforms.linux-x64-musl"]
+checksum = "sha256:ac4e93e4e20c41525042e7c789efc6a3a615a954dfed52afebe83ddafe4199ad"
+url = "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-1/micromamba-linux-64.tar.bz2"
+url_api = "https://api.github.com/repos/mamba-org/micromamba-releases/releases/assets/918545761"
+provenance = "github-attestations"
+
+[tools.micromamba."platforms.macos-arm64"]
+checksum = "sha256:9288bb5412a65b1f71ee0651292750fe53c91bd49561707a5d4d164d6afdeb6f"
+url = "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-1/micromamba-osx-arm64.tar.bz2"
+url_api = "https://api.github.com/repos/mamba-org/micromamba-releases/releases/assets/918545729"
+provenance = "github-attestations"
+
+[tools.micromamba."platforms.macos-x64"]
+checksum = "sha256:535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf"
+url = "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-1/micromamba-osx-64.tar.bz2"
+url_api = "https://api.github.com/repos/mamba-org/micromamba-releases/releases/assets/918545725"
+provenance = "github-attestations"
+
+[tools.micromamba."platforms.windows-arm64"]
+checksum = "sha256:f0c05dda244817907f9a6b93f870b8aa39ded93ae885581f363e3c2982ff87ae"
+url = "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-1/micromamba-win-arm64.tar.bz2"
+url_api = "https://api.github.com/repos/mamba-org/micromamba-releases/releases/assets/918545716"
+provenance = "github-attestations"
+
+[tools.micromamba."platforms.windows-x64"]
+checksum = "sha256:5f16d17c6f363188752199f35792427e5cd3fb273490858213468969091064c9"
+url = "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-1/micromamba-win-64.tar.bz2"
+url_api = "https://api.github.com/repos/mamba-org/micromamba-releases/releases/assets/918545726"
+provenance = "github-attestations"
+
 [[tools.node]]
 version = "26.15.1"
 backend = "core:node"
