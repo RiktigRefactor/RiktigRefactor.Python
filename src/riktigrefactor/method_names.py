@@ -20,11 +20,11 @@ from riktigrefactor.class_families import (
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, suggestion_to_allow
 from riktigrefactor.instance_attributes import ATTRIBUTE_ROLES
+from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.names_given_to_factories import (
     MODULES_SAVING_OBJECTS,
     modules_imported_by,
 )
-from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.names_looked_up import NAMES_THE_LANGUAGE_LOOKS_UP
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
 from riktigrefactor.protocol import (
