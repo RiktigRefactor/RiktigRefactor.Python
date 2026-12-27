@@ -532,7 +532,7 @@ class _Finder:
         """
         given = [*call.args, *(keyword.value for keyword in call.keywords)]
         inside = [node for argument in given for node in ast.walk(argument)]
-        strings = {node.value for node in _literal_strings(inside)}  # type: ignore[arg-type]
+        strings = {node.value for node in _literal_strings(inside)}
         names = (keywords | strings) & self.all_names
         if not names:
             return False

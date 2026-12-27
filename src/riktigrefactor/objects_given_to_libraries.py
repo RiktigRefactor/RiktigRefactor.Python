@@ -113,11 +113,11 @@ class _Search:
         self.methods: dict[str, list[tuple[SourceFile, _Function]]] = defaultdict(list)
         for occurrence in context.bindings.occurrences:
             if occurrence.role in _READ_ROLES:
-                names = (occurrence.symbol, *occurrence.alternatives)
+                symbols = (occurrence.symbol, *occurrence.alternatives)
                 for symbol in {
                     origin
-                    for name in names
-                    for origin in (name, *context.bindings.possible_origins_of(name))
+                    for read in symbols
+                    for origin in (read, *context.bindings.possible_origins_of(read))
                 }:
                     self.reads_of[symbol].append(occurrence)
             elif occurrence.role is OccurrenceRole.ATTRIBUTE_WRITE or _is_in_class(
@@ -572,6 +572,7 @@ class _Search:
             and origin.kind is SymbolKind.UNRESOLVED_NAME
             and origin.module in self.bindings.modules
         ):
+            star_imported: list[tuple[SourceFile, _Function | ast.ClassDef] | None]
             star_imported = list(
                 definitions_at_the_top_of_any_module(self.context, origin.name)
             )
@@ -631,13 +632,14 @@ class _Search:
             class_node = self.context.parents.of(file, function)
             if symbol.name == "__init__" and isinstance(class_node, ast.ClassDef):
                 callables = [symbol_of_class(self.context, file, class_node)]
-        values = []
+        values: list[tuple[SourceFile, ast.expr]] = []
         for use in [use for symbol in callables for use in self.reads_of[symbol]]:
             use_file = self.context.file(use.file)
             call = self.context.parents.of(use_file, use.node)
             if not isinstance(call, ast.Call) or call.func is not use.node:
                 continue
-            for argument in [*call.args, *call.keywords]:
+            arguments: list[ast.expr | ast.keyword] = [*call.args, *call.keywords]
+            for argument in arguments:
                 if binding.node in parameters_that_may_get(function, call, argument):
                     values.append(
                         (
@@ -784,7 +786,7 @@ def _parts(node: ast.expr) -> list[ast.expr]:
         return node.values
     if isinstance(node, (ast.List, ast.Tuple)):
         return node.elts
-    return [node.value]  # type: ignore[attr-defined]
+    return [node.value]
 
 
 def _parameters(function: _Function) -> list[ast.arg]:
@@ -827,7 +829,7 @@ def parameters_that_may_get(
             p for p in [*arguments.args, *arguments.kwonlyargs] if p.arg == argument.arg
         ]
         return named or ([arguments.kwarg] if arguments.kwarg else [])
-    index = call.args.index(argument)  # type: ignore[arg-type]
+    index = call.args.index(argument)
     if any(isinstance(a, ast.Starred) for a in call.args[: index + 1]):
         return _parameters(function)
     positional = [*arguments.posonlyargs, *arguments.args]

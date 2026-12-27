@@ -1,24 +1,38 @@
 """The classes of `ast` for syntax that the oldest supported Python does not have."""
 
 import ast
+import sys
 
 
 class _InNoSyntaxTree(ast.AST):
     """No node is an instance of this class, which stands for those that the running Python does not have."""
 
 
-# New in Python 3.8:
-NamedExpr = getattr(ast, "NamedExpr", _InNoSyntaxTree)
+if sys.version_info >= (3, 8):
+    NamedExpr = ast.NamedExpr
+else:
+    NamedExpr = _InNoSyntaxTree
 
-# New in Python 3.10:
-Match = getattr(ast, "Match", _InNoSyntaxTree)
-match_case = getattr(ast, "match_case", _InNoSyntaxTree)
-pattern = getattr(ast, "pattern", _InNoSyntaxTree)
-MatchAs = getattr(ast, "MatchAs", _InNoSyntaxTree)
-MatchClass = getattr(ast, "MatchClass", _InNoSyntaxTree)
-MatchMapping = getattr(ast, "MatchMapping", _InNoSyntaxTree)
-MatchSingleton = getattr(ast, "MatchSingleton", _InNoSyntaxTree)
-MatchStar = getattr(ast, "MatchStar", _InNoSyntaxTree)
+if sys.version_info >= (3, 10):
+    Match = ast.Match
+    match_case = ast.match_case
+    pattern = ast.pattern
+    MatchAs = ast.MatchAs
+    MatchClass = ast.MatchClass
+    MatchMapping = ast.MatchMapping
+    MatchSingleton = ast.MatchSingleton
+    MatchStar = ast.MatchStar
+else:
+    Match = _InNoSyntaxTree
+    match_case = _InNoSyntaxTree
+    pattern = _InNoSyntaxTree
+    MatchAs = _InNoSyntaxTree
+    MatchClass = _InNoSyntaxTree
+    MatchMapping = _InNoSyntaxTree
+    MatchSingleton = _InNoSyntaxTree
+    MatchStar = _InNoSyntaxTree
 
-# New in Python 3.14:
-Interpolation = getattr(ast, "Interpolation", _InNoSyntaxTree)
+if sys.version_info >= (3, 14):
+    Interpolation = ast.Interpolation
+else:
+    Interpolation = _InNoSyntaxTree

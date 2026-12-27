@@ -461,7 +461,7 @@ def find_module_objects_used_as_values(
                     or (
                         is_checked_by_a_type
                         and getattr(parent.func, "id", "") == "isinstance"
-                    )  # type: ignore[union-attr]
+                    )
                 )
             ):
                 yield f"the module {module} used as a value in {file.path}", location
@@ -1200,11 +1200,11 @@ def _find_name_strings_given_to_the_runtime(
     """`modules` are those that have one of the names, also from a star import."""
     computed_reads = list(_reads_of_computed_members(context, modules))
     if new_name is None:
-        for file, node in computed_reads:
+        for file, computed_read in computed_reads:
             yield (
                 DynamicAccess.GETATTR,
-                f"{file.text_of(node)} in {file.path}, which computes the name of a member,",
-                file.location_of_node(node),
+                f"{file.text_of(computed_read)} in {file.path}, which computes the name of a member,",
+                file.location_of_node(computed_read),
             )
     a_listing_counts = also_when_only_seen or bool(computed_reads)
     names = {symbol.name for symbol in global_symbols}

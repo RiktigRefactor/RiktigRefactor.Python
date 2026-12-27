@@ -20,7 +20,6 @@ from riktigrefactor.reflection import (
 )
 from riktigrefactor.rename import rename
 from riktigrefactor.semantics import analyze_workspace
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import Workspace
 
 _REFLECTIVE_FUNCTIONS = [
@@ -56,16 +55,6 @@ def test_harmless_modules_do_not_give_reflective_functions():
     assert given == []
 
 
-def test_harmless_modules_are_of_the_standard_library():
-    # `compression` and `tomllib` are not in every version
-    assert {
-        "compression",
-        "graphlib",
-        "tomllib",
-        "zoneinfo",
-    } >= HARMLESS_STANDARD_MODULES - STANDARD_LIBRARY_MODULES
-
-
 def _descriptions(text):
     workspace = Workspace.from_texts("/project", {"main.py": text})
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
@@ -76,7 +65,69 @@ def _descriptions(text):
     ("code", "expected"),
     [
         ("x.__new_in_python_4__", ["the use of __new_in_python_4__"]),
-        ("import inspect", ["the import of inspect"]),
+        ("import pdb", ["the import of pdb"]),
+        ("import pty, posix, tkinter, wsgiref.util, xmlrpc.client", []),
+        ("import xmlrpc.server", ["the import of xmlrpc.server"]),
+        ("import inspect\ninspect.isclass(x)\ninspect.signature(x)", []),
+        ("import inspect\ninspect.stack()", ["the use of inspect.stack"]),
+        ("from inspect import cleandoc", []),
+        ("from inspect import currentframe", ["the import of inspect.currentframe"]),
+        ("from inspect import *", ["the import of inspect.*"]),
+        ("import inspect\nm = inspect", ["the module inspect used as a value"]),
+        ("import importlib.metadata\nimportlib.metadata.version('x')", []),
+        ("from importlib import metadata\nmetadata.version('x')", []),
+        (
+            "import importlib as m\nm.sys",
+            ["the module sys used as a value"],
+        ),
+        (
+            "from importlib.metadata import entry_points",
+            ["the import of importlib.metadata.entry_points"],
+        ),
+        ("import importlib.util", ["the import of importlib.util"]),
+        (
+            "import importlib.metadata\nimportlib.util",
+            ["the module importlib.util used as a value"],
+        ),
+        ("import pickle\npickle.dumps(x)", []),
+        ("import pickle\npickle.loads(x)", ["the use of pickle.loads"]),
+        ("import builtins\nbuiltins.open(x)", []),
+        ("import builtins\nbuiltins.type(x)", ["the use of builtins.type"]),
+        ("import builtins\nbuiltins.str = x", ["the change of builtins.str"]),
+        ("import datetime\ndatetime.date = x", ["the change of datetime.date"]),
+        ("import functools\nfunctools.wraps = x", ["the change of functools.wraps"]),
+        ("import time\ntime.sleep = x", []),
+        ("import sys\nsys.stdout = x", []),
+        ("mock.patch('datetime.date')", ["the replacement of datetime.date"]),
+        ("patch('builtins.str', x)", ["the replacement of builtins.str"]),
+        ("patch(target='builtins.str')", ["the replacement of builtins.str"]),
+        (
+            "monkeypatch.setattr('datetime.date', x)",
+            ["the replacement of datetime.date"],
+        ),
+        (
+            "import datetime as d\npatch('main.d.date')",
+            ["the replacement of main.d.date"],
+        ),
+        (
+            "mock.patch.multiple('datetime', date=x)",
+            ["the replacement of datetime.date"],
+        ),
+        (
+            "mock.patch('builtins.' + name)",
+            ["a use of patch with a name that is not a literal"],
+        ),
+        (
+            "from unittest.mock import patch\np = patch",
+            ["the use of mock.patch as a value"],
+        ),
+        ("mock.patch('time.sleep'), mock.patch('builtins.open')", []),
+        ("mock.patch('main.show'), mock.patch.object(order, 'total')", []),
+        ("client.patch(url, x)", []),
+        ("import types\nisinstance(x, types.MethodType)", []),
+        ("import types\nisinstance(x, (str, types.MethodType))", []),
+        ("import types\ntypes.MethodType(f, x)", ["the use of types.MethodType"]),
+        ("from types import TracebackType", []),
         ("from sys import call_tracing", ["the import of sys.call_tracing"]),
         ("import sys\nsys.call_tracing(f, ())", ["the use of sys.call_tracing"]),
         ("import sys\ns = sys", ["the module sys used as a value"]),

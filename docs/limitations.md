@@ -134,6 +134,7 @@ Files under other hidden directories, hidden files, and files under directories 
   Renaming a module-level name changes the attribute of the module that other code outside the workspace may use, and renaming a parameter changes what callers outside the workspace must pass by keyword.
 - The `__name__` and `__qualname__` of a renamed function, method, or class change, and so do tracebacks, `repr` (of a method that is used as a value, and also the `repr` that `dataclass` writes), and `inspect.signature`.
   A program that reads them can behave differently; the tool does not check for that.
+  So does what reads the names from the source text: `ast`, `symtable`, `linecache`, and the lines of `traceback`.
 - Names read with `getattr` and its relatives are found only when the name is a string literal that equals the old name; a name computed at run time is not seen, and `dir()` is not followed.
   This holds for every lookup by name, also through a module's own `__getattribute__`, `__setattr__` or `__delattr__`: Rename refuses `lib.__getattribute__("get_foo")`, but it renames `get_foo` when the name is computed, as in `getattr(lib, "get" + "_" + "foo")`, `lib.__getattribute__(name)` or `setattr(lib, name, value)`.
   The rename applies, and such a lookup then fails or finds something else.

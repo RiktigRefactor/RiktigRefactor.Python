@@ -23,6 +23,7 @@ from riktigrefactor.protocol import (
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.source_statements import (
+    last_line_of,
     newline_of,
     parent_map,
     statement_fills_its_lines,
@@ -79,7 +80,7 @@ def introduce_guard_clause(
             file.location_of_node(statement),
         )
     start = file.line_start_offset(rewrite.first_line)
-    end = rewrite.start_of_line(statement.end_lineno + 1)
+    end = rewrite.start_of_line(last_line_of(statement) + 1)
     if not file.text[start:end].endswith(("\n", "\r")) and new_text.endswith(
         rewrite.newline
     ):
@@ -328,7 +329,7 @@ class _IfRewrite:
     ) -> tuple[str, list[ast.stmt]]:
         body = self._dedented(
             self.header_last_line + 1,
-            self.statement.end_lineno + 1,
+            last_line_of(self.statement) + 1,
             self.body_indentation,
         )
         text = (
@@ -345,7 +346,7 @@ class _IfRewrite:
         if self.else_is_elif():
             elif_start = self.file.start_offset(self.statement.orelse[0])
             elif_line = self.file.position_of_offset(elif_start).line
-            after = self._lines(elif_line, self.statement.end_lineno + 1)
+            after = self._lines(elif_line, last_line_of(self.statement) + 1)
             text = self._lines(self.first_line, elif_line) + after.replace(
                 "elif", "if", 1
             )
@@ -356,7 +357,7 @@ class _IfRewrite:
                 self._lines(self.first_line, else_line)
                 + self._comment_line(self.indentation, else_comment)
                 + self._dedented(
-                    else_line + 1, self.statement.end_lineno + 1, else_indentation
+                    else_line + 1, last_line_of(self.statement) + 1, else_indentation
                 )
             )
         guard = ast.If(test=self.statement.test, body=self.statement.body, orelse=[])
@@ -367,7 +368,7 @@ class _IfRewrite:
         else_indentation = self._indentation_before(self.statement.orelse[0])
         new_guard_body = self._comment_line(
             else_indentation, else_comment
-        ) + self._lines(else_line + 1, self.statement.end_lineno + 1)
+        ) + self._lines(else_line + 1, last_line_of(self.statement) + 1)
         rest = self._dedented(
             self.header_last_line + 1, else_line, self.body_indentation
         )

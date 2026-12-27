@@ -965,7 +965,7 @@ class _ExpectedTrees:
     def add_argument(self, argument: _NewArgument, name: str) -> None:
         call = self._copy_of(argument.file, argument.call)
         [statement] = syntax_trees.parse(f"_ = ({argument.text}\n)\n").body
-        value = statement.value  # type: ignore[attr-defined]
+        value = statement.value
         if argument.is_named:
             call.keywords.append(ast.keyword(name, value))
         else:

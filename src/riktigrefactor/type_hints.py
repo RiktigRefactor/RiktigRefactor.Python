@@ -1093,7 +1093,7 @@ class TypeHints:
         return self.context.cache[key]
 
     def _find_names_set_by_spelling(self) -> set[str]:
-        names = set()
+        names: set[str] = set()
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
                 if not isinstance(node, ast.Call):
@@ -1551,12 +1551,12 @@ class TypeHints:
         """Each condition that decided that the node runs, what it was, and where an assignment would undo that; the
         outermost first.
         """
-        found = []
+        found: list[tuple[ast.expr, bool, tuple[int, int]]] = []
         child, parent = node, self.context.parents.of(file, node)
         while parent is not None and not isinstance(
             parent, (*_FUNCTION_DEFINITIONS, ast.Lambda, ast.ClassDef, ast.Module)
         ):
-            here = []
+            here: list[tuple[ast.expr, bool, tuple[int, int]]] = []
             whole = (file.start_offset(parent), file.end_offset(parent)) if hasattr(parent, "lineno") else (0, 0)  # fmt: skip
             if isinstance(parent, (ast.If, ast.While)):
                 if child in parent.body:
@@ -1888,7 +1888,7 @@ def _without_subscript(node: ast.expr) -> ast.expr:
 def _arguments(node: ast.Subscript) -> list[ast.expr]:
     inner = node.slice
     if type(inner).__name__ == "Index":  # before Python 3.9
-        inner = inner.value  # type: ignore[attr-defined]
+        inner = inner.value
     return inner.elts if isinstance(inner, ast.Tuple) else [inner]
 
 

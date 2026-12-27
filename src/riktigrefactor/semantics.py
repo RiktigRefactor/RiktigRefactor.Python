@@ -610,7 +610,7 @@ class _FileScopeWalker(ast.NodeVisitor):
     ) -> Scope:
         mangling_class = parent.mangling_class
         if kind is ScopeKind.CLASS:
-            mangling_class = node.name  # type: ignore[attr-defined]
+            mangling_class = node.name
         return self._new_scope(kind, node, parent, display_name, mangling_class)
 
     def _locate(self, locate, *arguments) -> name_locations.Span:
@@ -932,7 +932,7 @@ class _FileScopeWalker(ast.NodeVisitor):
                 span = self._locate(
                     name_locations.type_parameter_name,
                     self.file.start_offset(parameter),
-                    parameter.name,  # type: ignore[attr-defined]
+                    parameter.name,
                 )
                 self._add(
                     OccurrenceRole.TYPE_PARAMETER,
@@ -940,7 +940,7 @@ class _FileScopeWalker(ast.NodeVisitor):
                     parameter,
                     "bind",
                     name=parameter.name,
-                )  # type: ignore[attr-defined]
+                )
                 self._visit_all(
                     [
                         getattr(parameter, "bound", None),
@@ -1398,7 +1398,7 @@ class _WorkspaceAnalyzer:
                     ScopeSummary(
                         "class" if scope.kind is ScopeKind.CLASS else "function",
                         scope.display_name,
-                        scope.node.lineno,  # type: ignore[attr-defined]
+                        scope.node.lineno,
                         scope.classifications,
                     )
                 )

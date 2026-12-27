@@ -159,7 +159,7 @@ def make_method_static(
 
 def _method_at(
     context: AnalyzedWorkspace, file: SourceFile, offset: int
-) -> tuple[ast.FunctionDef, ast.ClassDef]:
+) -> tuple[ast.FunctionDef | ast.AsyncFunctionDef, ast.ClassDef]:
     at_cursor = context.bindings.occurrences_at_cursor(file.path, offset)
     if not at_cursor:
         raise _refuse(RefusalCodes.NO_SYMBOL, "There is no name at the cursor.")
@@ -197,7 +197,9 @@ def _method_at(
 
 
 def _symbol_of_method(
-    context: AnalyzedWorkspace, file: SourceFile, method: ast.FunctionDef
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    method: ast.FunctionDef | ast.AsyncFunctionDef,
 ) -> Symbol:
     module = context.bindings.module_of_file(file.path)
     return [
@@ -210,7 +212,7 @@ def _symbol_of_method(
 def _check_method_can_be_static(
     context: AnalyzedWorkspace,
     file: SourceFile,
-    method: ast.FunctionDef,
+    method: ast.FunctionDef | ast.AsyncFunctionDef,
     class_node: ast.ClassDef,
     method_symbol: Symbol,
     location: Location,
@@ -314,7 +316,7 @@ def check_staticmethod_is_the_builtin(
 def _new_receiver_name(
     requested: str | None,
     class_node: ast.ClassDef,
-    method: ast.FunctionDef,
+    method: ast.FunctionDef | ast.AsyncFunctionDef,
     location: Location,
 ) -> str:
     name = unicodedata.normalize("NFKC", requested or _snake_case(class_node.name))
@@ -358,7 +360,7 @@ def _new_receiver_name(
 def _calls_of_method(
     context: AnalyzedWorkspace,
     file: SourceFile,
-    method: ast.FunctionDef,
+    method: ast.FunctionDef | ast.AsyncFunctionDef,
     class_node: ast.ClassDef,
 ) -> list[ast.Call]:
     names = {method.name, mangled_name(method.name, class_node.name)}
@@ -382,11 +384,11 @@ def _calls_of_method(
             )
 
         call = context.parents.of(use_file, occurrence.node)
-        is_call = isinstance(call, ast.Call) and call.func is occurrence.node
         if (
             occurrence.file != file.path
             or occurrence.role is not OccurrenceRole.ATTRIBUTE_READ
-            or not is_call
+            or not isinstance(call, ast.Call)
+            or call.func is not occurrence.node
         ):
             raise not_convertible(
                 "is not a call, in the file of the class, of the attribute of a plain name"
@@ -452,7 +454,9 @@ def _check_call_can_name_the_class(
 
 
 def _edit_adding_decorator(
-    workspace: Workspace, file: SourceFile, method: ast.FunctionDef
+    workspace: Workspace,
+    file: SourceFile,
+    method: ast.FunctionDef | ast.AsyncFunctionDef,
 ) -> TextEdit:
     start = file.start_offset(method)
     line_start = file.line_start_offset(file.position_of_offset(start).line)
@@ -536,7 +540,7 @@ def _edit_of_call(
 def _verify_new_tree(
     new_file: SourceFile,
     file: SourceFile,
-    method: ast.FunctionDef,
+    method: ast.FunctionDef | ast.AsyncFunctionDef,
     class_node: ast.ClassDef,
     calls: list[ast.Call],
     receiver_occurrences: list[Occurrence],

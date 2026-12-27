@@ -3,20 +3,21 @@
 ## Remaining work
 
 - Check the types with mypy as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
-  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 1181 findings that were there, in 101 of the 148 files of `src`.
+  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 1006 findings that are left, in 91 of the 148 files of `src`.
   Next, one kind of finding or a few at a time, deleting their suppressions.
   Nothing reports a suppression that no finding needs any more, so look for those by hand each time: run mypy without the suppressions and compare.
-  1. The 18 kinds with at most 11 findings each (103 together), such as `unreachable`, `possibly-undefined` and `comparison-overlap`.
-  2. Missing types: `no-untyped-def` (101), `no-untyped-call` (100) and `type-arg` (68).
-     They come early because mypy finds more in a function once it has types.
-  3. Null checks and wrong types: `attr-defined` (199), `arg-type` (178), `union-attr` (160) and `assignment` (41).
-     Many have a few causes, such as `syntax_trees.parse` returning `ast.AST`, `parents.of` returning `ast.AST | None`, and the stand-ins in `newer_syntax.py`.
-  4. `explicit-override` (53), like `override` in C#.
+  1. Null checks and wrong types: `attr-defined` (179), `arg-type` (170), `union-attr` (112) and `assignment` (26).
+     Many have a few causes, such as `parents.of` returning `ast.AST | None`.
+     Paused: the branch `mypy-parents` has the first part, about scopes that exist and patterns that always match, and needs only a pull request.
+  2. Missing types: `no-untyped-def` (101), `no-untyped-call` (100) and `type-arg` (69).
+     They wait for the refactoring Add Type Annotation, which is to make these changes; [#96](https://github.com/RiktigRefactor/RiktigRefactor.Python/pull/96) shows which types they are.
+     mypy finds more in a function once it has types.
+  3. `explicit-override` (53), like `override` in C#.
      `typing.override` is new in Python 3.12, so older versions need a replacement for it.
-  5. `Any`, which is like `dynamic` in C#: `explicit-any` (143) and `no-any-return` (35).
+  4. `Any`, which is like `dynamic` in C#: `explicit-any` (143) and `no-any-return` (35).
      Then turn on `disallow_any_decorated` (38 more), most of which come from one decorator of the refactorings.
-  6. `tests`, which is not checked yet: 1762 findings in 90 of 102 files with these settings, of which 1439 are functions without types and calls of them; without `--strict` there are 141.
-  7. Decide about `disallow_any_expr` (4415 more), which is not realistic for all of `src`: `ast.iter_fields`, `getattr` with a computed name, `json.loads` and the arguments of `argparse` give `Any`.
+  5. `tests`, which is not checked yet: 1762 findings in 90 of 102 files with these settings, of which 1439 are functions without types and calls of them; without `--strict` there are 141.
+  6. Decide about `disallow_any_expr` (4415 more), which is not realistic for all of `src`: `ast.iter_fields`, `getattr` with a computed name, `json.loads` and the arguments of `argparse` give `Any`.
      It could be on for the modules that use none of these.
 - Run a new [adversarial pass](docs/adversarial-pass.md) over the ✅ refactorings (Rename, Extract Non-capturing Lambda / IIFE, Extract Method and Move Static Member) until one is clean: the [pass of 2026-12-25](docs/hazards.md#adversarial-passes) found two problems that were not documented, so [they need one to keep their ✅](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#when-a-behavior-change-turns-up-later).
 - The npm launcher ignores a `.venv` that is not activated and uses `python3` from `PATH`, so Move to Module can create a module that hides an installed package.
@@ -61,7 +62,8 @@
     a nested class and one under an `if` (77 together, but each has another reason too);
     a dataclass (at most 5 have a class keyword, a decorator or a type parameter);
     and, seen only in programs made for the attack: a member of an Enum (`Color.RED.total()`, `for c in Color`), and the variable of `except OrderError as e`.
-  - Rename of a method refuses `K.show()` of a class method when a sibling class has a plain method `show`, a label such as `"Order.total"` in a string, a name of a method of a string where the string comes from anything but a literal or `str(x)`, every workspace that uses `self.__dict__ == other.__dict__` or `sys.modules`, or imports `timeit`, `inspect`, `pickle`, `importlib`, or another module that can hand out classes, and a decorator or value in the class body that another package may give.
+  - Rename of a method refuses `K.show()` of a class method when a sibling class has a plain method `show`, a label such as `"Order.total"` in a string, a name of a method of a string where the string comes from anything but a literal or `str(x)`, every workspace that uses `self.__dict__ == other.__dict__` or `sys.modules`, calls `pickle.loads` or another function that can hand out classes, or replaces a class of the standard library, also by a subclass that a test puts there for a while (`datetime.datetime = MockDate`, as in schedule), and a decorator or value in the class body that another package may give.
+  - Rename of a method refuses `json.dumps(x, default=lambda o: o.total())` and `copy.copy(x).total()`, since the parameter of a lambda and a copy may be any object; `pickle.dumps(Order())`, although pickle looks up only names with two underscores; and a format string that is not a literal, also where a hint says that all it formats are numbers or text.
   - Rename of a method refuses a class that an annotation names, a property, a harmless decorator such as `typing.override` or `abc.abstractmethod`, and a dataclass.
   - Extract Non-capturing Lambda / IIFE takes a local type alias for possibly unbound, and refuses assignments in the body of a `with` statement over a plain lock, such as two statements in `with lock:`; only a call of the builtin `open` is known not to suppress an exception.
   - Extract Non-capturing Lambda / IIFE refuses to assign a variable of the function again when a type alias or the body of a generic class uses it, even when that cannot run during the selection.
