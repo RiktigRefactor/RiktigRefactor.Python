@@ -105,6 +105,7 @@ The tool has these refactorings:
 | [Replace Duplicate Method (Python: function)](docs/replace-duplicate-function.md) | 🟡 |
 | [Replace Parameter with Value](docs/replace-parameter-with-value.md) | 🟡 |
 | [Reorder Parameters](docs/reorder-parameters.md) | 🟡 |
+| [Add Type Annotation](docs/add-type-annotation.md) | 🟡 |
 | [Introduce Parameter](docs/introduce-parameter.md) | 🟡 |
 | [Remove Unused Returned Value](docs/remove-unused-returned-value.md) | 🟡 |
 | [Return from Each Branch](docs/return-from-each-branch.md) | 🟡 |
@@ -238,6 +239,11 @@ See [docs/introduce-parameter.md](docs/introduce-parameter.md).
 
 Takes a value that no caller reads out of every `return` of a function, and out of every call.
 See [docs/remove-unused-returned-value.md](docs/remove-unused-returned-value.md).
+
+### Add Type Annotation
+
+Adds the types that you give to the parameters and the returned value of a function, and proves that the program runs the same; a type checker says whether they are right.
+See [docs/add-type-annotation.md](docs/add-type-annotation.md).
 
 ### Reorder Parameters
 

@@ -7,6 +7,7 @@ its module's `DESCRIPTOR` and an entry here.
 from __future__ import annotations
 
 from riktigrefactor import (
+    add_type_annotation,
     chain_exclusive_ifs,
     collapse_else_if,
     consolidate_duplicate_conditional_fragments,
@@ -58,6 +59,7 @@ REFACTORINGS: tuple[RefactoringDescriptor, ...] = (
     introduce_parameter.DESCRIPTOR,
     remove_unused_returned_value.DESCRIPTOR,
     reorder_parameters.DESCRIPTOR,
+    add_type_annotation.DESCRIPTOR,
     unroll_loop.DESCRIPTOR,
     simplify_constant_condition.DESCRIPTOR,
     remove_unused_import.DESCRIPTOR,

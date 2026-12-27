@@ -376,6 +376,31 @@ class RemoveUnusedReturnedValueRequest(CursorRequest):
         return result
 
 
+TYPE_OPTION = "type"
+TYPES_OPTION = "types"
+
+
+@dataclass(frozen=True)
+class AddTypeAnnotationRequest(CursorRequest):
+    type: str | None = None
+    """The type of the parameter that the cursor is on, or of what the function returns whose name it is on."""
+    types: tuple[tuple[str, str], ...] = ()
+    """Pairs of a parameter's name, or `return`, and a type, for the function whose name the cursor is on."""
+    allow_dynamic_access: bool = False
+    refactoring = "add-type-annotation"
+
+    def _request_json(self, workspace: str) -> dict[str, Any]:
+        result = super()._request_json(workspace)
+        options: dict[str, Any] = result["options"]
+        if self.type is not None:
+            options[TYPE_OPTION] = self.type
+        if self.types:
+            options[TYPES_OPTION] = dict(self.types)
+        if self.allow_dynamic_access:
+            options[ALL_DYNAMIC_ACCESSES_OPTION] = True
+        return result
+
+
 @dataclass(frozen=True)
 class IntroduceParameterRequest(_ExperimentalRequest):
     file: str

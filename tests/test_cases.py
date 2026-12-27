@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 from naive import (
+    naive_add_type_annotation,
     naive_batch,
     naive_chain_exclusive_ifs,
     naive_collapse_else_if,
@@ -98,6 +99,7 @@ NAIVE_IMPLEMENTATIONS: dict[str, Callable[[Workspace, Any], dict[str, str]]] = {
     "split-variable": naive_split_variable,
     "return-from-each-branch": naive_return_from_each_branch,
     "replace-parameter-with-value": naive_replace_parameter_with_value,
+    "add-type-annotation": naive_add_type_annotation,
     "introduce-parameter": naive_introduce_parameter,
     "remove-unused-returned-value": naive_remove_unused_returned_value,
     "reorder-parameters": naive_reorder_parameters,
