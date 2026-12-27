@@ -8,6 +8,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Collection, Iterator
 
+from riktigrefactor import newer_syntax
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.protocol import RefusalError
 from riktigrefactor.rename_codes import RenameRefusalCodes
@@ -75,7 +76,7 @@ def _strings_that_name_an_object(
     """The strings given to a call whose value one of the names gets, and those assigned to `__name__` or
     `__qualname__`.
     """
-    if not isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
+    if not isinstance(node, (ast.Assign, ast.AnnAssign, newer_syntax.NamedExpr)):
         return
     if node.value is None:
         return
