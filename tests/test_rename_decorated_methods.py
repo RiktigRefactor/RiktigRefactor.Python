@@ -116,3 +116,18 @@ def test_uses_of_a_property(statement, is_accepted):
 def test_assignment_by_type_hint(hint, is_accepted):
     statement = f"def show(order: {hint}): order.total = 1"
     assert _is_accepted(GETTER, statement, trusts_type_hints=True) == is_accepted
+
+
+@pytest.mark.parametrize(
+    ("decorator", "is_accepted"),
+    [("property", True), ("functools.cache", True), ("unknown", False)],
+)
+def test_self_in_a_decorated_method_of_another_class(decorator, is_accepted):
+    statement = f"class Shop:\n    @{decorator}\n    def show(self): self.total"
+    assert _is_accepted(GETTER, statement) == is_accepted
+
+
+def test_self_in_a_setter_of_another_class():
+    statement = "class Shop:\n" + GETTER.replace("total", "show")
+    statement += SETTER.replace("total", "show").replace("pass", "self.total")
+    assert _is_accepted(GETTER, statement)
