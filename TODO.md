@@ -102,6 +102,12 @@
     Follow what is given to `inspect.signature`, and leave out strings that are only compared.
   - A method is refused when another class has a method of the same name that is used as a value.
   - Variables in the body of a class that is certainly plain.
+  - A second trial, on 30 places chosen at random among the 174 that mypy reports, adds these, the most frequent first:
+    - An annotation without its type arguments, such as `options: dict`, is refused (`already-annotated`): 12 of the 30, and 69 of the 174, but 45 of these come from one alias, `Family = frozenset`, which is better corrected by hand.
+      Completing it to `dict[str, object]` could be allowed when the type stays the same but for its arguments.
+    - A type that has no name in the file yet, such as `Union[ast.FunctionDef, ast.AsyncFunctionDef]`, needs an alias or an import first.
+    - A method of a subclass of `ast.NodeTransformer` is refused, although it only calls its methods.
+    - A method is refused because `dict.fromkeys` is said to get it (`_locate` in `semantics.py`).
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
   Run adversarial passes on it until one finds nothing, also with stubs, `atexit`, `signal`, pytest plugins and older Pythons than 3.15.
 - Refactorings that must find every call, such as Reorder Parameters and Replace Parameter with Value, still refuse most functions of a project where one place uses `globals()` with a computed name, `exec`, `sys.modules`, or `f_globals`, as in toolz, boltons and flask, or where a doctest names the function.
