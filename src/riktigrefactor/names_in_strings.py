@@ -3,7 +3,7 @@
 These are the ways in which the text of a program names something without the syntax of a name:
 - a path to it, with any prefix and suffix: `"lib.describe"`, `"lib:describe"`, `"ext://lib.STREAM"`, f"{module}.describe";
 - a field of a format string: `"{0.total}"`, `"{module.VERSION}"`;
-- code in a string that a library runs: doctests, timeit, cProfile, `python -c`;
+- code in a string that a library runs: doctests, timeit, cProfile, `python -c`, also when it is bytes;
 - a keyword of a call that also gets the module: `mock.patch.multiple(lib, describe=...)`,
   `mock.patch.multiple(__name__, describe=...)`, `mock.patch.dict("lib.__dict__", describe=...)`;
 - a Python script without a suffix, which is not among the files that the tool changes.
@@ -162,7 +162,7 @@ def find_code_in_strings_naming(
     """Code in strings, and scripts without a suffix, that have one of the names as a word."""
     for file in context.workspace.files.values():
         for node in _strings_run_as_code(context, file):
-            words = words_in_text(node.value)
+            words = words_in_text(_text_of(node))
             if not names.isdisjoint(words):
                 yield NameInText(
                     f"the code in a string in {file.path}",
@@ -235,6 +235,24 @@ def _literal_strings(nodes: Iterable[ast.expr]) -> Iterator[ast.Constant]:
     )
 
 
+def _strings_and_bytes(nodes: Iterable[ast.AST]) -> Iterator[ast.Constant]:
+    return (
+        node
+        for node in nodes
+        if isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes))
+    )
+
+
+def _text_of(string: ast.Constant) -> str:
+    """Bytes are decoded as Python decodes code: UTF-8, unless the code says otherwise."""
+    if not isinstance(string.value, bytes):
+        return str(string.value)
+    try:
+        return string.value.decode("utf-8")
+    except UnicodeDecodeError:
+        return string.value.decode("latin-1")
+
+
 def _input_of_a_process(call: ast.Call, function: str | None) -> list[ast.expr]:
     """`subprocess.run([sys.executable], input=code)` and `process.communicate(code)`."""
     given = [keyword.value for keyword in call.keywords if keyword.arg == "input"]
@@ -288,7 +306,7 @@ def _find_strings_run_as_code(
                 for argument in _input_of_a_process(node, function):
                     yield from _strings_that_it_can_be(context, file, argument)
         elif isinstance(node, (ast.List, ast.Tuple)) and any(
-            isinstance(e, ast.Constant) and e.value == "-c" for e in node.elts
+            _text_of(e) == "-c" for e in _strings_and_bytes(node.elts)
         ):
             for element in node.elts:
                 yield from _strings_that_it_can_be(context, file, element)
@@ -311,7 +329,7 @@ def _is_imported_function(
 def _strings_that_it_can_be(
     context: AnalyzedWorkspace, file: SourceFile, node: ast.expr
 ) -> Iterator[ast.Constant]:
-    yield from _literal_strings(ast.walk(node))  # type: ignore[arg-type]
+    yield from _strings_and_bytes(ast.walk(node))
     for occurrence in context.bindings.module_of_file(file.path).occurrences_of_node(
         node
     ):
@@ -322,7 +340,7 @@ def _strings_that_it_can_be(
                 and isinstance(parent, (ast.Assign, ast.AnnAssign))
                 and parent.value is not None
             ):
-                yield from _literal_strings(ast.walk(parent.value))  # type: ignore[arg-type]
+                yield from _strings_and_bytes(ast.walk(parent.value))
 
 
 def _uses(context: AnalyzedWorkspace, libraries: set[str]) -> bool:
@@ -378,7 +396,7 @@ class _Finder:
             for node in ast.walk(file.tree):
                 if (
                     isinstance(node, ast.Constant)
-                    and isinstance(node.value, str)
+                    and isinstance(node.value, (str, bytes))
                     and self._string_names_one(node, file, id(node) in run_as_code)
                 ):
                     yield NameInText(
@@ -394,7 +412,7 @@ class _Finder:
     def _string_names_one(
         self, node: ast.Constant, file: SourceFile, is_run_as_code: bool
     ) -> bool:
-        text = node.value
+        text = _text_of(node)
         if self.all_names.isdisjoint(
             words_in_text(text)
         ) and self._goes_through_no_module(text):
@@ -514,7 +532,7 @@ class _Finder:
         """
         given = [*call.args, *(keyword.value for keyword in call.keywords)]
         inside = [node for argument in given for node in ast.walk(argument)]
-        strings = {node.value for node in _literal_strings(inside)}  # type: ignore[arg-type]
+        strings = {node.value for node in _literal_strings(inside)}
         names = (keywords | strings) & self.all_names
         if not names:
             return False
@@ -541,8 +559,12 @@ class _Finder:
         )
 
 
-def _shortened(text: str) -> str:
-    return text if len(text) <= 60 else f"{text[:57]}..."
+def _shortened(text: str | bytes) -> str | bytes:
+    if len(text) <= 60:
+        return text
+    if isinstance(text, bytes):
+        return text[:57] + b"..."
+    return f"{text[:57]}..."
 
 
 def spells_an_attribute(text: str, names: set[str]) -> bool:

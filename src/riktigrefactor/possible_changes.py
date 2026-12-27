@@ -486,7 +486,7 @@ class _Middle:
             origin is not None
             and origin.kind is SymbolKind.BUILTIN
             and origin.name in ("dict", "list")
-            and self._is_for_good(value.func)  # type: ignore[attr-defined]
+            and self._is_for_good(value.func)
         )
 
     def _keeps_the_object(self, read: ast.AST) -> bool:

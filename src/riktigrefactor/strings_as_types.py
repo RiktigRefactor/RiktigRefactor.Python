@@ -73,7 +73,7 @@ def string_annotation_naming(
     for file, string in _strings_in_type_hints(context):
         named = names & words_in_text(string.value)
         if named:
-            return string.value, min(named), file.location_of_node(string)
+            return str(string.value), min(named), file.location_of_node(string)
     return None
 
 
@@ -277,7 +277,7 @@ def _symbols_given_the_value(
     index = next(
         (i for i, argument in enumerate(parent.args) if argument is value), None
     )
-    symbols = []
+    symbols: list[Symbol] = []
     for occurrence in module.occurrences_of_node(parent.func):
         for binding in context.bindings.binding_occurrences_of(
             context.bindings.origin_of(occurrence.symbol)

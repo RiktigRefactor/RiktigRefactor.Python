@@ -21,6 +21,7 @@ from riktigrefactor.reindentation import (
 from riktigrefactor.source_statements import (
     continues_the_line_before,
     is_fully_parenthesized,
+    last_line_of,
     lines_with_endings,
 )
 from riktigrefactor.workspace import SourceFile
@@ -177,7 +178,7 @@ def end_line_with_comments_below(
     file: SourceFile, statement: ast.stmt, indentation: str
 ) -> int:
     """The line after the statement, and after the comment lines below it that have at least this indentation."""
-    end_line = statement.end_lineno + 1
+    end_line = last_line_of(statement) + 1
     for number, line in _comments_below(file, end_line):
         if not line.startswith(indentation):
             break

@@ -131,7 +131,7 @@ def _empty_clauses(file: SourceFile, clause: ast.If) -> list[ast.If]:
         if not (last.orelse and is_elif(file, last.orelse[0], last)):
             _check_holds_only_pass(file, last.orelse)
             return clauses
-        clauses.append(last.orelse[0])  # type: ignore[arg-type]
+        clauses.append(last.orelse[0])
 
 
 def _check_holds_only_pass(file: SourceFile, block: list[ast.stmt]) -> None:
@@ -185,7 +185,7 @@ def _expected_tree(
     assert clause is not None
     parent = parents[id(clause)]
     expected_parent = counterparts[id(parent)]
-    block = block_containing(expected_parent, counterparts[id(clause)])  # type: ignore[arg-type]
+    block = block_containing(expected_parent, counterparts[id(clause)])
     position = next(
         i for i, item in enumerate(block) if item is counterparts[id(clause)]
     )

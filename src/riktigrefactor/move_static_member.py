@@ -679,7 +679,7 @@ class _Move:
         bindings = self.context.bindings
         for file in {file.path: file for file, _ in references}.values():
             receivers = [receiver for f, receiver in references if f is file]
-            definition = self.source_class
+            definition: ast.stmt | None = self.source_class
             if file is not self.source:
                 definition = self._import_of_the_source_class(file, receivers)
                 if definition is None:

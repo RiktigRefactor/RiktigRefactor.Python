@@ -105,17 +105,19 @@ def _if_statement_and_return_at_cursor(
     ):
         block = block_containing(variable, cursor_parent)
         index = block.index(cursor_parent)
-        if index > 0 and isinstance(block[index - 1], ast.If):
-            return block[index - 1], cursor_parent
+        before = block[index - 1] if index > 0 else None
+        if isinstance(before, ast.If):
+            return before, cursor_parent
     assignment = assignment_to_only_this_name(variable, variable.occurrence)
     if assignment is not None:
-        statement = assignment
+        statement: ast.stmt = assignment
         while True:
             block = block_containing(variable, statement)
             following = block[block.index(statement) + 1 :][:1]
             if (
                 following
                 and isinstance(statement, ast.If)
+                and isinstance(following[0], ast.Return)
                 and _is_return_of_variable(variable, following[0])
             ):
                 return statement, following[0]

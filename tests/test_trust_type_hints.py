@@ -8,7 +8,7 @@ import pytest
 
 from riktigrefactor.batch import BatchStatus, parse_actions, run_actions_together
 from riktigrefactor.cli import main
-from riktigrefactor.protocol import Position, RenameRequest, Success
+from riktigrefactor.protocol import Position, Refused, RenameRequest, Success
 from riktigrefactor.rename import rename
 from riktigrefactor.workspace import Workspace
 
@@ -401,8 +401,9 @@ def test_an_attribute_on_an_object_without_a_hint_refuses():
     [
         "import functools\n@functools.singledispatch\ndef f(x): ...\n@f.register\ndef g(x: Order): ...\nkinds = list(f.registry)",
         "import dataclasses\n@dataclasses.dataclass\nclass Shop:\n    order: Order\nkinds = [f.type for f in dataclasses.fields(Shop)]",
+        "import inspect\ndef g(x: Order): ...\nkinds = [p.annotation for p in inspect.signature(g).parameters.values()]",
     ],
-    ids=["singledispatch", "fields of a dataclass"],
+    ids=["singledispatch", "fields of a dataclass", "signature"],
 )
 def test_code_that_visibly_gets_a_class_from_a_hint_refuses(code):
     result = _rename(_program(code))
@@ -491,6 +492,49 @@ def test_a_wrong_hint_is_named_since_the_rename_breaks_the_program():
     result = _rename(program)
 
     assert "`order: Order`" in result.warnings[0].message
+
+
+@pytest.mark.parametrize("index", ["0.0", "1.0", "1 + 0j", "True", "-1"])
+def test_an_index_of_a_pair_that_is_not_a_plain_integer(index):
+    code = f"""\
+        def show(pair: "tuple[Order, Order]"):
+            pair[{index}].save()
+        """
+
+    assert _renamed_lines(_rename(_program(code)), _program(code)) == [
+        f"pair[{index}].save()"
+    ]
+
+
+@pytest.mark.skipif(
+    sys.version_info < (3, 15), reason="unpacking in comprehensions is new"
+)
+@pytest.mark.parametrize(
+    "unpacked",
+    [
+        "{**each for each in [orders]}['a']",
+        "[*each for each in [[Order()]]][0]",
+    ],
+)
+def test_a_comprehension_that_unpacks_says_nothing_about_its_items(unpacked):
+    code = f"""\
+        def show(orders: "dict[str, Order]"):
+            {unpacked}.save()
+        """
+
+    assert isinstance(_rename(_program(code)), Refused)
+
+
+@pytest.mark.parametrize("hint", ["type[()]", "typing.Type[()]", "Optional[()]"])
+def test_a_hint_without_arguments_says_nothing(hint):
+    code = f"""\
+        def show(order: "{hint}"):
+            order.save()
+        """
+
+    result = _rename(_program(code))
+
+    assert f"the type hint {hint} is not a type" in result.reasons[0].message
 
 
 def test_the_commit_message_names_the_option(tmp_path, capsys):

@@ -466,7 +466,7 @@ def scope_node_of(
             comprehension = parents[id(parent)]
             first_iterable = (
                 child is parent.iter and comprehension.generators[0] is parent
-            )  # type: ignore[attr-defined]
+            )
             if not first_iterable:
                 return comprehension
         elif isinstance(parent, _COMPREHENSION_NODES):
@@ -834,6 +834,7 @@ class Extraction:
                 )
 
     def _scan(self, node: ast.AST, nested: bool, loop_depth: int) -> None:
+        child: ast.AST
         if isinstance(node, (ast.Global, ast.Nonlocal)):
             raise self.refuse(
                 Codes.NONLOCAL_OR_GLOBAL_WRITE,
@@ -1611,8 +1612,10 @@ class Extraction:
         node = owner.node
         elements = (
             [node.key, node.value] if isinstance(node, ast.DictComp) else [node.elt]
-        )  # type: ignore[attr-defined]
+        )
         for element in elements:
+            if element is None:  # `{**each for each in all}` has no value
+                continue
             if self.file.start_offset(
                 element
             ) <= self.start and self.end <= self.file.end_offset(element):
@@ -1621,7 +1624,7 @@ class Extraction:
         for occurrence in self.bindings.occurrences_of(symbol):
             if occurrence.role not in WRITE_ROLES:
                 continue
-            for generator in node.generators:  # type: ignore[attr-defined]
+            for generator in node.generators:
                 if (
                     self.file.start_offset(generator.target)
                     <= occurrence.start_offset
@@ -2172,7 +2175,7 @@ class Extraction:
                     return False
                 if not isinstance(target, ast.Name) and not (
                     isinstance(statement.value, (ast.Tuple, ast.List))
-                    and len(statement.value.elts) == len(target.elts)  # type: ignore[attr-defined]
+                    and len(statement.value.elts) == len(target.elts)
                 ):
                     return False  # unpacking iterates the value, and raises on another number of items
             return is_plain_value(statement.value)
@@ -2805,7 +2808,10 @@ class Extraction:
         )
 
     def selected_roots(self) -> list[ast.AST]:
-        return list(self.selection.statements) or [self.selection.expression]  # type: ignore[list-item]
+        if self.selection.statements:
+            return list(self.selection.statements)
+        assert self.selection.expression is not None
+        return [self.selection.expression]
 
     @staticmethod
     def symbol_in_generated_function(new_scope: Scope, symbol: Symbol) -> Symbol:
@@ -2904,7 +2910,7 @@ class Extraction:
         added: list[ast.stmt],
         plan: Plan,
         inner: Callable[[Symbol], Symbol],
-    ) -> ast.Call:
+    ) -> ast.expr:
         """`a, b = _extracted1(...)` takes `return a, b`: the same names in the same order. Returns the call."""
 
         def names_in(expression: ast.expr) -> list[ast.expr]:
@@ -2914,7 +2920,7 @@ class Extraction:
                 else [expression]
             )
 
-        value = calling_statement.value  # type: ignore[attr-defined]
+        value = calling_statement.value
         if plan.returned:
             assigns = (
                 isinstance(calling_statement, ast.Assign)
@@ -2930,7 +2936,7 @@ class Extraction:
                     "the generated function does not end with one return."
                 )
             returned_names = names_in(added[0].value)
-            [target] = calling_statement.targets  # type: ignore[attr-defined]
+            [target] = calling_statement.targets
             for name, target_name, symbol in zip_strict(
                 returned_names, names_in(target), plan.returned
             ):

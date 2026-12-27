@@ -89,7 +89,7 @@ def _gap(text: str) -> _Gap:
     code, hash_sign, comment = first.partition("#")
     stripped = code.rstrip()
     between = lines[1:]
-    comments = []
+    comments: list[str] = []
     while between and between[-1][0].lstrip().startswith("#"):
         comments.insert(0, between.pop()[0].strip())
     if hash_sign:

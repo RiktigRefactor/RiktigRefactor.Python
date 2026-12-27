@@ -26,6 +26,7 @@ from riktigrefactor.closed_classes import (
     why_a_class_may_have_unseen_subclasses,
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.names_given_to_test_cases import where_test_gets_a_computed_name
 from riktigrefactor.names_in_strings import (
     global_may_be_rebound,
     look_for_paths_naming_globals,
@@ -295,7 +296,7 @@ class ClassFamilies:
             )
             if name is not None:
                 return (
-                    f"{member.node.name} has the base class {base.__name__}, which may have {name} or look it up",
+                    f"{member.node.name} has the base class {_name_of(base)}, which may have {name} or look it up",
                     member.location,
                 )
         for member, base in self.standard_bases(family):
@@ -304,6 +305,13 @@ class ClassFamilies:
                     f"the workspace changes by which names unittest finds the methods of {member.node.name}",
                     member.location,
                 )
+            if is_test_case(base):
+                where = where_test_gets_a_computed_name(self, family)
+                if where is not None:
+                    return (
+                        f"{member.node.name} is a unittest.TestCase, which may get the name of a method here, computed",
+                        where,
+                    )
         if any(is_exception(base) for _, base in self.standard_bases(family)):
             return self._class_that_may_have_a_caught_class_as_its_base(names)
         return None
@@ -1034,3 +1042,10 @@ def class_families(
     if key not in context.cache:
         context.cache[key] = ClassFamilies(context, trusts_type_hints=trusts_type_hints)
     return context.cache[key]
+
+
+def _name_of(standard_base: object) -> str:
+    """Before Python 3.10, `typing.List` has no `__name__`."""
+    return getattr(
+        standard_base, "__name__", getattr(standard_base, "_name", None)
+    ) or str(standard_base)

@@ -574,6 +574,8 @@ class TypeHints:
                 _union([self.type_of(file, value) for value in node.values]),
             )
         if isinstance(node, ast.DictComp):
+            if node.value is None:  # `{**each for each in all}`
+                return _library(dict)
             return _new_collection(
                 dict, self.type_of(file, node.key), self.type_of(file, node.value)
             )
@@ -908,8 +910,10 @@ class TypeHints:
             if len(choice.items) == 2:
                 return choice.items[1]
         elif choice.has_one_type_for_each_item:
-            if isinstance(index, ast.Constant) and index.value in range(
-                len(choice.items)
+            if (
+                isinstance(index, ast.Constant)
+                and isinstance(index.value, int)
+                and index.value in range(len(choice.items))
             ):
                 return choice.items[index.value]
             return _union(choice.items)
@@ -1089,7 +1093,7 @@ class TypeHints:
         return self.context.cache[key]
 
     def _find_names_set_by_spelling(self) -> set[str]:
-        names = set()
+        names: set[str] = set()
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
                 if not isinstance(node, ast.Call):
@@ -1547,12 +1551,12 @@ class TypeHints:
         """Each condition that decided that the node runs, what it was, and where an assignment would undo that; the
         outermost first.
         """
-        found = []
+        found: list[tuple[ast.expr, bool, tuple[int, int]]] = []
         child, parent = node, self.context.parents.of(file, node)
         while parent is not None and not isinstance(
             parent, (*_FUNCTION_DEFINITIONS, ast.Lambda, ast.ClassDef, ast.Module)
         ):
-            here = []
+            here: list[tuple[ast.expr, bool, tuple[int, int]]] = []
             whole = (file.start_offset(parent), file.end_offset(parent)) if hasattr(parent, "lineno") else (0, 0)  # fmt: skip
             if isinstance(parent, (ast.If, ast.While)):
                 if child in parent.body:
@@ -1708,6 +1712,8 @@ class _Annotation:
         if origin in self.hints.families.definitions:
             return Known(frozenset({OneOf(origin)}))
         name = origin.name
+        if not arguments and name not in ("tuple", "Tuple"):  # `type[()]`
+            return self._unknown(node, string, "is not a type")
         if origin.kind is SymbolKind.EXTERNAL and origin.module in _TYPING_MODULES:
             if name == "Optional":
                 none = Known(frozenset({_NONE}))
@@ -1882,7 +1888,7 @@ def _without_subscript(node: ast.expr) -> ast.expr:
 def _arguments(node: ast.Subscript) -> list[ast.expr]:
     inner = node.slice
     if type(inner).__name__ == "Index":  # before Python 3.9
-        inner = inner.value  # type: ignore[attr-defined]
+        inner = inner.value
     return inner.elts if isinstance(inner, ast.Tuple) else [inner]
 
 

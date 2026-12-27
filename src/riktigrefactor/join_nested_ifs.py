@@ -29,7 +29,7 @@ from riktigrefactor.protocol import (
 from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.reindentation import LayoutError, end_of_lines
 from riktigrefactor.selection_pattern import check_selection_pattern
-from riktigrefactor.source_statements import is_trivia, newline_of
+from riktigrefactor.source_statements import is_trivia, last_line_of, newline_of
 from riktigrefactor.truth_tests import nesting_would_change_truth_tests
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -118,7 +118,7 @@ def _joined(
     new_header = f"{outer_header.keyword} {condition}:"
     inner_header_line = colon_line(file, inner_header)
     if inner.body[0].lineno == inner_header_line:
-        end_line = inner.end_lineno + 1
+        end_line = last_line_of(inner) + 1
         end_offset = end_of_lines(file, end_line)
         rest = file.text[inner_header.end_offset : end_offset]
     else:

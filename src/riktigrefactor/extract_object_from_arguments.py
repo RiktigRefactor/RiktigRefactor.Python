@@ -14,7 +14,7 @@ import inspect
 import keyword
 import re
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Container, Iterator
 from dataclasses import dataclass
 
 from riktigrefactor import syntax_trees
@@ -526,6 +526,7 @@ class _Grouping:
                 raise not_convertible(
                     "A call does not match the parameters, so it raises."
                 )
+            names: Container[str | None] = self.names
             written = sorted([*node.args, *node.keywords], key=file.start_offset)
             grouped_at = [
                 index
@@ -535,7 +536,7 @@ class _Grouping:
                     if isinstance(argument, ast.keyword)
                     else _name_at(positional, node.args.index(argument))
                 )
-                in self.names
+                in names
             ]
             if not grouped_at:
                 raise not_convertible("A call passes none of the grouped parameters.")
@@ -590,22 +591,29 @@ class _Grouping:
                     continue
                 if occurrence.role is OccurrenceRole.IMPORT_BINDING:
                     continue
-            node = self.context.parents.of(file, occurrence.node)
-            is_called = isinstance(node, ast.Call) and node.func is occurrence.node
+            parent = self.context.parents.of(file, occurrence.node)
+            call = (
+                parent
+                if isinstance(parent, ast.Call) and parent.func is occurrence.node
+                else None
+            )
             if (
-                not is_called
+                call is None
                 and self.class_node is None
                 and not occurrence.alternatives
                 and only_describes_the_function(self.context, file, occurrence.node)
             ):
                 continue
-            if is_called and occurrence.symbol.kind is SymbolKind.UNRESOLVED_NAME:
+            if (
+                call is not None
+                and occurrence.symbol.kind is SymbolKind.UNRESOLVED_NAME
+            ):
                 raise self.refuse(
                     ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
                     f"{file.path} calls the function by a name that a star import gives it, which may not give it "
                     "the new type.",
                 )
-            if not is_called or occurrence.alternatives:
+            if call is None or occurrence.alternatives:
                 raise self.refuse(
                     ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
                     f"{file.path} uses the function other than by calling it.",
@@ -613,7 +621,7 @@ class _Grouping:
             module_qualifier = None
             if isinstance(occurrence.node, ast.Attribute):
                 module_qualifier = self._module_qualifier(file, occurrence.node.value)
-            yield file, occurrence, node, module_qualifier
+            yield file, occurrence, call, module_qualifier
 
     def _calls_on_self(self) -> Iterator[tuple[SourceFile, Occurrence, ast.Call, None]]:
         """Each `self.method(...)` in a method of the class; every other use of an attribute with the method's name
@@ -627,18 +635,23 @@ class _Grouping:
             ):
                 continue
             file = self.context.file(occurrence.file)
-            node = self.context.parents.of(file, occurrence.node)
-            is_called = isinstance(node, ast.Call) and node.func is occurrence.node
+            parent = self.context.parents.of(file, occurrence.node)
+            call = (
+                parent
+                if isinstance(parent, ast.Call) and parent.func is occurrence.node
+                else None
+            )
             receiver = (
                 occurrence.node.value
                 if isinstance(occurrence.node, ast.Attribute)
                 else None
             )
-            if not (
-                is_called
-                and occurrence.role is OccurrenceRole.ATTRIBUTE_READ
-                and isinstance(receiver, ast.Name)
-                and class_whose_self_is(self.context, file, receiver) is self.class_node
+            if (
+                call is None
+                or occurrence.role is not OccurrenceRole.ATTRIBUTE_READ
+                or not isinstance(receiver, ast.Name)
+                or class_whose_self_is(self.context, file, receiver)
+                is not self.class_node
             ):
                 where = file.location_of_offsets(
                     occurrence.start_offset, occurrence.end_offset
@@ -648,7 +661,7 @@ class _Grouping:
                     f"This use of .{name} is not a call self.{name}(...) in a method of {self.class_node.name}.",
                     where,
                 )
-            yield file, occurrence, node, None
+            yield file, occurrence, call, None
 
     def _extend_import(self, file: SourceFile, occurrence: Occurrence) -> None:
         """Plans adding the new type to a `from ... import function`: the statement binds both at once, so wherever
@@ -711,7 +724,7 @@ class _Grouping:
     def _binds_to_the_parameters(self, call: ast.Call) -> bool:
         arguments = self.function.args
         positional = [*arguments.posonlyargs, *arguments.args]
-        kinds = [
+        kinds: list[tuple[ast.arg, inspect._ParameterKind, ast.expr | None]] = [
             (parameter, inspect.Parameter.POSITIONAL_ONLY, self._default_of(parameter))
             for parameter in arguments.posonlyargs
         ]
