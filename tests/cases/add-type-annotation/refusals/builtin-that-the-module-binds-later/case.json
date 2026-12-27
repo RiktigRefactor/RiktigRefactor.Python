@@ -1,0 +1,11 @@
+{
+  "options": {
+    "type": "float | None"
+  },
+  "refuse": "annotation-may-fail",
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "maximumPythonVersion": "3.13"
+}

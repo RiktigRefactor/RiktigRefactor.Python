@@ -13,6 +13,7 @@ def endgame(first, second):
     result = "Win, " + lead
     return lead, result
 
+
 def score(first, second):
     lead, result = endgame(first, second)
     return result
@@ -25,6 +26,7 @@ def endgame(first, second):
     lead = "ahead" if first > second else "behind"
     result = "Win, " + lead
     return result
+
 
 def score(first, second):
     result = endgame(first, second)
@@ -48,7 +50,9 @@ The value is freed when the function returns, not when the caller ends.
 A caller's unread variable may be there to prevent that:
 
 ```python
-directory, path = make_files()  # directory is a TemporaryDirectory: without it, the files are gone
+directory, path = (
+    make_files()
+)  # directory is a TemporaryDirectory: without it, the files are gone
 ```
 
 So the value must certainly be a plain one: every assignment to the returned variable is a number, a string, `None`, a comparison with `is` or `in`, a tuple of these, or an operation on them.

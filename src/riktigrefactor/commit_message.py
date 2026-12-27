@@ -341,6 +341,13 @@ class _Names:
         }
         return f"`{names.pop()}` {function}" if len(names) == 1 else function
 
+    def annotated(self) -> str:
+        """The function and the parameters that Add Type Annotation gives a type, but not all of several."""
+        occurrence = self._definition_of_symbol_at_cursor()
+        if occurrence.role is OccurrenceRole.PARAMETER:
+            return f"to {self.local_in_its_scope()}"
+        return f"to `{self.symbol()}`"
+
     def kept_name(self) -> str:
         """The name of the function that Replace Duplicate Function keeps."""
         request = with_further_locations_found(self.request, self.workspace)
@@ -416,6 +423,7 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     "reorder-parameters": lambda n: (
         f"Reorder Parameters of `{n.symbol_where_it_is_defined()}`"
     ),
+    "add-type-annotation": lambda n: f"Add Type Annotation {n.annotated()}",
     "unroll-loop": lambda n: f"Unroll Loop{n.in_enclosing()}",
     "simplify-constant-condition": lambda n: (
         f"Simplify Constant Condition{n.in_enclosing()}"

@@ -22,6 +22,7 @@ def invoice(subtotal, rate):
 def compute_tax(subtotal, rate):
     return subtotal * rate
 
+
 def invoice(subtotal, rate):
     tax = compute_tax(subtotal, rate)
     return subtotal + tax
@@ -47,6 +48,7 @@ def extracted(width, height):
     area = width * height
     perimeter = 2 * (width + height)
     return area, perimeter
+
 
 def area_and_perimeter(width, height):
     area, perimeter = extracted(width, height)
@@ -75,6 +77,7 @@ def extracted(subtotal, discount):
     if subtotal < discount:
         return 0
     return subtotal - discount
+
 
 def total(subtotal, discount):
     return extracted(subtotal, discount)
