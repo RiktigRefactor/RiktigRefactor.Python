@@ -1553,7 +1553,7 @@ def _callee_is_builtin_name(context: AnalyzedWorkspace, use: DynamicNameUse) -> 
 
 
 def _all_calls_of_function_if_known(
-    context: AnalyzedWorkspace, owner
+    context: AnalyzedWorkspace, owner: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
 ) -> list[tuple[SourceFile, ast.Call]] | _WhyCallsAreNotTraced:
     """The calls of an undecorated, never-reassigned def that is only ever called by name, else why that is not provable."""
     why = _WhyCallsAreNotTraced
