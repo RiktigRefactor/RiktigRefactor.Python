@@ -48,6 +48,7 @@ class NamesInCaller:
         those of a nested function or comprehension that has a variable of its own with that name.
         """
         node = self.caller.node
+        assert isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         start = min(
             [
                 self.file.start_offset(node),

@@ -162,9 +162,9 @@ class ClassFamilies:
         for module in context.bindings.modules.values():
             for scope in module.scopes:
                 if scope.kind is ScopeKind.CLASS:
-                    symbol = symbol_of_class(context, module.file, scope.node)
+                    symbol = symbol_of_class(context, module.file, scope.class_node)
                     self.definitions.setdefault(symbol, []).append(
-                        ClassDefinition(symbol, module.file, scope.node)
+                        ClassDefinition(symbol, module.file, scope.class_node)
                     )
         self._related: dict[Symbol, set[Symbol]] = {
             symbol: set() for symbol in self.definitions

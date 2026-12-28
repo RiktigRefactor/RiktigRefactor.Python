@@ -62,7 +62,7 @@ def lookup_in_a_class_that_may_not_be_plain(
         if scope is None or scope.kind is not ScopeKind.CLASS:
             continue
         file = context.file(occurrence.file)
-        if not has_plain_namespace(context, file, scope.node):
+        if not has_plain_namespace(context, file, scope.class_node):
             return file.location_of_offsets(
                 occurrence.start_offset, occurrence.end_offset
             )

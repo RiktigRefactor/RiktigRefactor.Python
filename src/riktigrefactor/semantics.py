@@ -195,6 +195,20 @@ class Scope:
         assert self.key is not None
         return self.parent.path + (self.key,)
 
+    @property
+    def class_node(self) -> ast.ClassDef:
+        """For the scope of a class."""
+        assert isinstance(self.node, ast.ClassDef)
+        return self.node
+
+    @property
+    def function_node(self) -> ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda:
+        """For the scope of a function or a lambda, which is the scope of its parameters."""
+        assert isinstance(
+            self.node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+        )
+        return self.node
+
     def enclosing_scopes(self) -> Iterator[Scope]:
         scope = self.parent
         while scope is not None:
@@ -614,6 +628,7 @@ class _FileScopeWalker(ast.NodeVisitor):
     ) -> Scope:
         mangling_class = parent.mangling_class
         if kind is ScopeKind.CLASS:
+            assert isinstance(node, ast.ClassDef)
             mangling_class = node.name
         return self._new_scope(kind, node, parent, display_name, mangling_class)
 

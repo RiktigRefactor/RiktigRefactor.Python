@@ -695,7 +695,7 @@ class TypeHints:
         """What the binding declares; None when it has no hint and other bindings may tell."""
         node = binding.node
         if binding.role is OccurrenceRole.PARAMETER:
-            function = binding.scope.node
+            function = binding.scope.function_node
             if node.annotation is not None:
                 found = self._type_of_annotation(
                     file, node.annotation, self._own_type_at(file, node)

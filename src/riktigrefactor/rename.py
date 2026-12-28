@@ -1228,7 +1228,7 @@ def _check_parameter(
         if o.role is OccurrenceRole.PARAMETER
     ]
     for occurrence in parameter_occurrences:
-        owner = occurrence.scope.node
+        owner = occurrence.scope.function_node
         arguments = owner.args
         parameter = occurrence.node
         is_passed_by_keyword_possible = not (
@@ -1301,7 +1301,7 @@ def _refuse_calls_from_outside(
 ) -> None:
     """Code outside the workspace calls with the keywords of its own signature, as argparse calls `formatter_class(prog=...)`."""
     found = why_outside_code_may_call(
-        context, context.file(parameter.file), parameter.scope.node
+        context, context.file(parameter.file), parameter.scope.function_node
     )
     if found is not None:
         what, location = found
@@ -1327,7 +1327,7 @@ def _check_untraced_calls(
         where = f" at {why.location.file}:{why.location.start.line}"
     not_traced = f"The calls of the function cannot all be traced, because {why.description}{where}"
     name = parameter_occurrence.source_name
-    function = parameter_occurrence.scope.node
+    function = parameter_occurrence.scope.function_node
     names = {
         symbol.name,
         new_name,

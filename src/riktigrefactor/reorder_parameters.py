@@ -984,6 +984,7 @@ class _ArgumentCheck:
             self.new_workspace, analyze_workspace(self.new_workspace)
         )
         new_function = self.new_nodes[id(self.function.node)]
+        assert isinstance(new_function, (ast.FunctionDef, ast.AsyncFunctionDef))
         signature = _Signature.of(new_function.args)
         if signature != self.new:
             raise self._failed("The parameters are not in the new order.")
