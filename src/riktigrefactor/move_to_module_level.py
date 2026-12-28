@@ -354,7 +354,7 @@ def _dedented_source(file: SourceFile, function: ast.stmt, start: int, end: int)
 
 
 def _verify_moved_function(
-    new_workspace: Workspace, path: str, function
+    new_workspace: Workspace, path: str, function: _FunctionNode
 ) -> None:
     """The module-level function is the same syntax tree as the nested one, so it behaves the same."""
     moved = [
