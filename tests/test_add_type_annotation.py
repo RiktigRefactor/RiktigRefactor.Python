@@ -135,7 +135,7 @@ def test_code_that_finds_the_function_by_a_computed_name_is_a_limitation(program
 def test_code_that_lists_the_names_of_the_module_is_a_limitation():
     program = "^COUNT = 1\nprint(list(globals()))\n"
 
-    assert _add(program, type="int").startswith("COUNT: int = 1\n")
+    assert _add(program, type='"int"').startswith('COUNT: "int" = 1\n')
 
 
 @pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
