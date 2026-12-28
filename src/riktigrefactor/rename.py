@@ -1228,7 +1228,7 @@ def _check_parameter(
         if o.role is OccurrenceRole.PARAMETER
     ]
     for occurrence in parameter_occurrences:
-        owner = occurrence.scope.node
+        owner = occurrence.scope.function_node
         arguments = owner.args
         parameter = occurrence.node
         is_passed_by_keyword_possible = not (
@@ -1269,7 +1269,9 @@ def _check_parameter(
 
 
 def _refuse_keywords_to_a_replaced_function(
-    context: AnalyzedWorkspace, parameter: Symbol, owner: ast.AST
+    context: AnalyzedWorkspace,
+    parameter: Symbol,
+    owner: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda,
 ) -> None:
     """`patch("lib.function", fake)`: a call by that name passes its keywords to the fake, whose parameters stay."""
     bindings = context.bindings
@@ -1301,7 +1303,7 @@ def _refuse_calls_from_outside(
 ) -> None:
     """Code outside the workspace calls with the keywords of its own signature, as argparse calls `formatter_class(prog=...)`."""
     found = why_outside_code_may_call(
-        context, context.file(parameter.file), parameter.scope.node
+        context, context.file(parameter.file), parameter.scope.function_node
     )
     if found is not None:
         what, location = found
@@ -1327,7 +1329,7 @@ def _check_untraced_calls(
         where = f" at {why.location.file}:{why.location.start.line}"
     not_traced = f"The calls of the function cannot all be traced, because {why.description}{where}"
     name = parameter_occurrence.source_name
-    function = parameter_occurrence.scope.node
+    function = parameter_occurrence.scope.function_node
     names = {
         symbol.name,
         new_name,
@@ -1553,7 +1555,8 @@ def _callee_is_builtin_name(context: AnalyzedWorkspace, use: DynamicNameUse) -> 
 
 
 def _all_calls_of_function_if_known(
-    context: AnalyzedWorkspace, owner: ast.AST
+    context: AnalyzedWorkspace,
+    owner: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda,
 ) -> list[tuple[SourceFile, ast.Call]] | _WhyCallsAreNotTraced:
     """The calls of an undecorated, never-reassigned def that is only ever called by name, else why that is not provable."""
     why = _WhyCallsAreNotTraced

@@ -80,10 +80,12 @@ def family_whose_method_is_at(
         and occurrence.symbol.scope
         and occurrence.symbol.scope[-1].kind is ScopeKind.CLASS
     ):
-        scope = occurrence.scope
-        while scope.path != occurrence.symbol.scope:
-            scope = scope.parent
-        family = families.family_of_class(file, scope.node)
+        scope = next(
+            scope
+            for scope in (occurrence.scope, *occurrence.scope.enclosing_scopes())
+            if scope.path == occurrence.symbol.scope
+        )
+        family = families.family_of_class(file, scope.class_node)
     elif (
         occurrence.role in ATTRIBUTE_ROLES
         and occurrence.symbol.kind is SymbolKind.ATTRIBUTE

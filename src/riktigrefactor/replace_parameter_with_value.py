@@ -74,6 +74,7 @@ def replace_parameter_with_value(
         context, file, file.offset_of_position(request.position)
     )
     function = parameter_occurrence.scope.node
+    assert isinstance(function, _FUNCTION_NODES)  # _parameter_at refuses a lambda
     parameter = parameter_occurrence.node
     function_file = context.file(parameter_occurrence.file)
     _check_parameter_is_plain(context, function_file, function, parameter)

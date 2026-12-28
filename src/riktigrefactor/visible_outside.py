@@ -122,7 +122,7 @@ def _path_from_outside(context: AnalyzedWorkspace, symbol: Symbol) -> str | None
         if scope.kind in _FUNCTION_SCOPES:
             return None
         if scope.kind is ScopeKind.CLASS:
-            names.insert(0, scope.node.name)
+            names.insert(0, scope.class_node.name)
         scope = scope.parent
     outermost = Symbol(SymbolKind.BINDING, symbol.module, (), names[0])
     for holder in [outermost, *_names_of(context, outermost)]:

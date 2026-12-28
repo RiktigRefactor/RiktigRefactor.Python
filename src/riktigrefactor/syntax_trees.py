@@ -267,7 +267,7 @@ def _slice_with_a_position(node: ast.Slice) -> ast.Slice:
     return Slice(node.lower, node.upper, node.step)
 
 
-def _tokens_of(node: ast.AST, source: TextPositions) -> list[_Token]:
+def _tokens_of(node: ast.expr | ast.stmt, source: TextPositions) -> list[_Token]:
     """The tokens of a node, without comments and line breaks, with their offsets in the source text."""
     start = source.offset_of(node.lineno, node.col_offset)
     end = source.offset_of(node.end_lineno, node.end_col_offset)
@@ -389,7 +389,7 @@ def _set_position(
     node.end_col_offset = source.utf8_column_of(node.end_lineno, end)
 
 
-def _unexplained(node: ast.AST) -> ValueError:
+def _unexplained(node: ast.expr | ast.stmt) -> ValueError:
     return ValueError(
         f"the positions in the brackets on line {node.lineno} cannot be established; "
         "Python 3.9 and later give them"
