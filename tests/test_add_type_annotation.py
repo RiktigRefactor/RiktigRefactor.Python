@@ -292,3 +292,93 @@ def test_code_that_only_looks_a_global_up(use):
     program = "from typing import Any\ndef f(^x): return x\n"
 
     assert "x: Any" in _add(program, {"other.py": use + "\n"}, type="Any")
+
+
+_IN_A_CYCLE = {
+    "main.py": "import other\nfrom typing import Any\ndef f(^x): return x\ndef later(): return Any\n",
+    "other.py": "import main\n",
+}
+
+
+def _add_in_a_cycle(change: str = "") -> str:
+    """The module `other` imports the module that gets the type, and runs `change` before its `def` runs."""
+    return _add(
+        _IN_A_CYCLE["main.py"],
+        {"other.py": _IN_A_CYCLE["other.py"] + change + "\n"},
+        type="Any",
+    )
+
+
+def test_a_name_bound_above_in_a_module_that_an_import_cycle_enters_early():
+    assert "x: Any" in _add_in_a_cycle()
+
+
+@_BEFORE_PYTHON_3_14
+@pytest.mark.parametrize(
+    "change",
+    [
+        "main.Any = 1",
+        "del main.Any",
+        "delattr(main, 'Any')",
+        "vars(main).clear()",
+        "main.__dict__.pop('An' + 'y')",
+        "import sys; setattr(sys.modules['main'], 'An' + 'y', 1)",
+        "main.later.__globals__.clear()",
+    ],
+)
+def test_a_name_that_an_import_cycle_changes_before_the_def(change):
+    assert _add_in_a_cycle(change).startswith("annotation-may-fail")
+
+
+@_BEFORE_PYTHON_3_14
+@pytest.mark.parametrize(
+    "above",
+    [
+        "",
+        "if later: from typing import Any",
+        "try: from typing import Any\nexcept ImportError: pass",
+        "from typing import Any\ndel Any",
+        "from typing import Any\nAny = 1",
+        "from typing import Any\nfrom unknown import *",
+        "from typing import Any\nfor Any in []: pass",
+        "from typing import Any\nwith open('a') as Any: pass",
+        "from typing import Any\ntry: pass\nexcept OSError as Any: pass",
+        "from typing import Any\ndef forget():\n    global Any\n    del Any\nforget()",
+        "from typing import Any\ndef forget():\n    global Any\n    Any = 1\nforget()",
+        "from typing import Any\nexec('del Any')",
+        "from typing import Any\nglobals().pop('An' + 'y')",
+        "from typing import Any\nlocals().clear()",
+    ],
+)
+def test_a_name_that_is_not_certainly_bound_above(above):
+    program = "import other\n" + above + "\ndef f(^x): return x\n"
+
+    found = _add(program, {"other.py": "import main\n"}, type="Any")
+
+    assert found.startswith(("annotation-may-fail", "type-not-supported"))
+
+
+@_BEFORE_PYTHON_3_14
+@pytest.mark.parametrize(
+    "definition",
+    [
+        "def outer():\n    def f(^x): return x\n",
+        "for i in range(2):\n    def f(^x): return x\n",
+        "class A:\n    def f(self, ^x): return x\n",
+    ],
+)
+def test_a_name_bound_above_a_def_that_is_not_directly_in_the_module(definition):
+    program = _IN_A_CYCLE["main.py"].replace("def f(^x): return x\n", definition)
+
+    found = _add(program, {"other.py": _IN_A_CYCLE["other.py"]}, type="Any")
+
+    assert found.startswith("annotation-may-fail")
+
+
+@_BEFORE_PYTHON_3_14
+def test_a_name_that_is_bound_below():
+    program = "import other\ndef f(^x): return x\nfrom typing import Any\n"
+
+    found = _add(program, {"other.py": "import main\n"}, type="Any")
+
+    assert found.startswith("annotation-may-fail")

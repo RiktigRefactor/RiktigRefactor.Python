@@ -245,6 +245,32 @@ def why_global_may_be_unbound(context: AnalyzedWorkspace, symbol: Symbol) -> str
     return None
 
 
+def why_global_may_be_unbound_at(
+    context: AnalyzedWorkspace, symbol: Symbol, statement: ast.stmt
+) -> str | None:
+    """None when a statement above this one, both directly in the body of the module, binds the global, and nothing
+    unbinds it.
+
+    The body runs once, from the top, and stops when a statement raises. So this statement runs only after the one that
+    binds the global has succeeded, also when an import cycle or a function has run other code of the module before.
+    """
+    body = context.bindings.modules[symbol.module].file.tree.body
+    if statement not in body:
+        return "the statement is not directly in the body of the module"
+    if any(
+        occurrence.role in _ROLES_THAT_UNBIND
+        for occurrence in context.bindings.occurrences_of(symbol)
+    ):
+        return "it is deleted, by del or at the end of an except clause"
+    if global_may_be_rebound(context, symbol):
+        return "other code may delete it from the module"
+    if not any(
+        _always_binds(above, symbol.name) for above in body[: body.index(statement)]
+    ):
+        return "no statement above it that always runs binds it"
+    return None
+
+
 def _reads(role: OccurrenceRole) -> bool:
     return role in (OccurrenceRole.READ, OccurrenceRole.AUGMENTED_WRITE)
 

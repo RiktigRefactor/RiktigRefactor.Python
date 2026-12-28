@@ -530,7 +530,12 @@ class _CheckOfNames:
                     why = f"{node.id} may be one of several things"
                 elif occurrence.symbol.kind is SymbolKind.BUILTIN:
                     why = why_name_may_not_be_the_builtin(self.context, occurrence)
-                elif not expressions.is_bound_once_for_good(occurrence.symbol):
+                elif not (
+                    expressions.is_bound_once_for_good(occurrence.symbol)
+                    or expressions.is_bound_at(
+                        occurrence.symbol, self._statement_with(new)
+                    )
+                ):
                     why = f"{node.id} is not certainly bound by then, once and for good"
             elif isinstance(node, ast.Attribute):
                 why = self._why_attribute_may_fail(node)
@@ -541,6 +546,14 @@ class _CheckOfNames:
             raise self._may_fail(
                 f"{self.annotation.text} is not known to be a type that Python {version} can evaluate"
             )
+
+    def _statement_with(self, annotation: ast.expr) -> ast.stmt:
+        """The statement that evaluates the annotation when it runs."""
+        node: ast.AST | None = annotation
+        while node is not None and not isinstance(node, ast.stmt):
+            node = self.context.parents.of(self.file, node)
+        assert node is not None
+        return node
 
     def _why_attribute_may_fail(self, node: ast.Attribute) -> str | None:
         origin = origin_of_expression(self.context, self.file, node)

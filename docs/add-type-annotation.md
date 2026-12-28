@@ -37,6 +37,7 @@ An annotation can be seen in two ways.
 
 **Python evaluates it** when it runs the `def`, before Python 3.14 and without `from __future__ import annotations`.
 Then every name in the type must certainly be a builtin, or a global that is bound before, once and for good.
+For a `def` or a variable directly in the body of the module, it is enough that a statement above it always binds the name, and that nothing changes or deletes it: the body runs from the top and stops at the first exception, so what an import cycle or a function runs earlier does not matter.
 The tool also evaluates the type itself, with the real objects of the standard library, on the project's Python version, so `int | None` is refused on Python 3.9.
 A quoted type is not evaluated.
 Any code of the workspace that may change the globals of a module without naming it, such as `function.__globals__`, `frame.f_globals` or `sys.modules[name].__dict__`, refuses a type that is evaluated, unless it only looks one up.
