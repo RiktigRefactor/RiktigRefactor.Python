@@ -231,3 +231,17 @@ def standard_object(origin: Symbol) -> object | None:
     except (ImportError, AttributeError):
         return None
     return found
+
+
+def classes_it_stands_for(found: object) -> list[type] | None:
+    """The classes that a base class of the standard library makes the class inherit from, as NamedTuple does."""
+    if isinstance(found, type):
+        return [found]
+    mro_entries = getattr(found, "__mro_entries__", None)
+    if mro_entries is None:
+        return None
+    try:
+        entries = mro_entries((found,))
+    except Exception:
+        return None
+    return list(entries) if all(isinstance(e, type) for e in entries) else None

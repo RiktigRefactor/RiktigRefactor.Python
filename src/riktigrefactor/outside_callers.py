@@ -23,7 +23,11 @@ import types
 from typing import Union
 
 from riktigrefactor import newer_syntax
-from riktigrefactor.class_namespaces import origin_of_expression, standard_object
+from riktigrefactor.class_namespaces import (
+    classes_it_stands_for,
+    origin_of_expression,
+    standard_object,
+)
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_looked_up import METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER
 from riktigrefactor.objects_given_to_libraries import (
@@ -191,7 +195,7 @@ def _base_from_outside_with(
             if found is not None:
                 return found
             continue
-        classes = _classes_it_stands_for(
+        classes = classes_it_stands_for(
             standard_object(origin) if origin is not None else None
         )
         if classes is None or any(
@@ -199,20 +203,6 @@ def _base_from_outside_with(
         ):
             return file.text_of(base)
     return None
-
-
-def _classes_it_stands_for(found: object) -> list[type] | None:
-    """The classes that a base class of the standard library makes the class inherit from, as NamedTuple does."""
-    if isinstance(found, type):
-        return [found]
-    mro_entries = getattr(found, "__mro_entries__", None)
-    if mro_entries is None:
-        return None
-    try:
-        entries = mro_entries((found,))
-    except Exception:
-        return None
-    return list(entries) if all(isinstance(e, type) for e in entries) else None
 
 
 def _class_of_the_workspace(
