@@ -240,7 +240,7 @@ def _warnings_about_a_fixture(
         )
 
 
-def _spells_fixture(function) -> bool:
+def _spells_fixture(function: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> bool:
     return any(
         name.endswith("fixture")
         for decorator in function.decorator_list
