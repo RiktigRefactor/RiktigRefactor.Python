@@ -19,7 +19,7 @@ from __future__ import annotations
 import contextlib
 import json
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -282,7 +282,9 @@ def _options_taken_by(refactoring: str) -> set[str]:
     return taken
 
 
-def _position_from_json(position_json: Any, fail) -> Position:
+def _position_from_json(
+    position_json: Any, fail: Callable[[str], BatchRequestError]
+) -> Position:
     if not isinstance(position_json, dict):
         raise fail('a position is an object with "line" and "column".')
     line, column = position_json.get("line"), position_json.get("column")

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from typing import BinaryIO
 
 from riktigrefactor.mcp_tools import UnknownToolError, call_tool, tool_definitions
 from riktigrefactor.version import VERSION
@@ -57,11 +58,11 @@ class _ProtocolError(Exception):
         self.data = data
 
 
-def _server_info():
+def _server_info() -> dict[str, object]:
     return {"name": "riktig-py", "version": VERSION}
 
 
-def _initialize(params):
+def _initialize(params: dict[str, object]) -> dict[str, object]:
     if not isinstance(params.get("protocolVersion"), str):
         raise _ProtocolError(_INVALID_PARAMS, "initialize needs a protocolVersion.")
     return {
@@ -72,7 +73,7 @@ def _initialize(params):
     }
 
 
-def _check_envelope(meta):
+def _check_envelope(meta: dict[str, object]) -> None:
     missing = [key for key in (_VERSION_KEY, _CAPABILITIES_KEY) if key not in meta]
     if missing:
         raise _ProtocolError(
@@ -89,7 +90,7 @@ def _check_envelope(meta):
         )
 
 
-def _tools_call(params):
+def _tools_call(params: dict[str, object]) -> dict[str, object]:
     name = params.get("name")
     arguments = params.get("arguments", {})
     if not isinstance(name, str) or not isinstance(arguments, dict):
@@ -102,7 +103,7 @@ def _tools_call(params):
         raise _ProtocolError(_INVALID_PARAMS, str(error)) from error
 
 
-def _result(method, params):
+def _result(method: str, params: dict[str, object]) -> dict[str, object]:
     if method == "initialize":
         return _initialize(params)
     meta = params.get("_meta")
@@ -133,14 +134,16 @@ def _result(method, params):
     return result
 
 
-def _error(request_id, code, message, data=None):
+def _error(
+    request_id: object, code: int, message: str, data: object = None
+) -> dict[str, object]:
     error = {"code": code, "message": message}
     if data is not None:
         error["data"] = data
     return {"jsonrpc": "2.0", "id": request_id, "error": error}
 
 
-def response_to(message):
+def response_to(message: object) -> dict[str, object] | None:
     """The response to a decoded message, or None for a notification or a response."""
     if not isinstance(message, dict):
         return _error(None, _INVALID_REQUEST, "A message is a JSON object.")
@@ -175,7 +178,7 @@ def response_to(message):
     return {"jsonrpc": "2.0", "id": request_id, "result": result}
 
 
-def serve(incoming, outgoing):
+def serve(incoming: BinaryIO, outgoing: BinaryIO) -> None:
     """Answers each line of `incoming` on `outgoing`, both binary, until the input ends."""
     for line in iter(incoming.readline, b""):
         if not line.strip():
@@ -193,7 +196,7 @@ def serve(incoming, outgoing):
             outgoing.flush()
 
 
-def serve_standard_streams():
+def serve_standard_streams() -> None:
     """Only protocol messages reach stdout: anything else that writes to it, a child process too, writes to stderr."""
     sys.stdout.flush()
     protocol = os.fdopen(os.dup(1), "wb")

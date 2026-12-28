@@ -88,7 +88,9 @@ def _add_python_argument(command: argparse.ArgumentParser) -> None:
     )
 
 
-def _add_batch_command(commands) -> None:
+def _add_batch_command(
+    commands: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
     batch_command = commands.add_parser(
         "batch", help="run several refactorings together, from a JSON Lines file"
     )

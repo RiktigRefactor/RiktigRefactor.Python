@@ -8,11 +8,14 @@ library-cli-mcp-and-editor-interfaces.md, "MCP").
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 from riktigrefactor import batch_switch, other_python, report_issue
 from riktigrefactor.batch import (
+    BatchAction,
     BatchRequestError,
     BatchStatus,
     action_from_json,
@@ -28,10 +31,12 @@ from riktigrefactor.protocol import (
     RefusalError,
     Refused,
     RequestMistakeError,
+    Result,
     Success,
+    TextEdit,
 )
 from riktigrefactor.python_version import RUNNING_VERSION, choose_version
-from riktigrefactor.refactoring_descriptor import OverRange
+from riktigrefactor.refactoring_descriptor import OverRange, RefactoringDescriptor
 from riktigrefactor.refactorings import REFACTORINGS, REFACTORINGS_BY_NAME
 from riktigrefactor.tool_descriptions import (
     LOCATION,
@@ -54,11 +59,15 @@ class _CallError(Exception):
     """A call that gets no structured result, such as arguments that do not fit the schema; its text says what to correct."""
 
 
-def tool_name(refactoring):
+def tool_name(refactoring: str) -> str:
     return refactoring.replace("-", "_")
 
 
-def _object(properties, required=(), description=None):
+def _object(
+    properties: Mapping[str, object],
+    required: Sequence[str] = (),
+    description: str | None = None,
+) -> dict[str, Any]:
     schema = {
         "type": "object",
         "properties": properties,
@@ -70,7 +79,7 @@ def _object(properties, required=(), description=None):
     return schema
 
 
-def _position(description):
+def _position(description: str) -> dict[str, Any]:
     return _object(
         {
             "line": {"type": "integer", "minimum": 1, "description": "1-based line."},
@@ -85,7 +94,9 @@ def _position(description):
     )
 
 
-def _location(description, required=("file", "selectionPattern")):
+def _location(
+    description: str, required: Sequence[str] = ("file", "selectionPattern")
+) -> dict[str, Any]:
     return _object(
         {
             "file": {
@@ -103,7 +114,7 @@ def _location(description, required=("file", "selectionPattern")):
     )
 
 
-def _option_schema(name):
+def _option_schema(name: str) -> dict[str, Any]:
     schema = OPTIONS[name]
     if schema == LOCATION:
         return _location("The function to keep.", ("selectionPattern",))
@@ -117,7 +128,7 @@ def _option_schema(name):
     return schema
 
 
-def _options_schema(refactoring):
+def _options_schema(refactoring: str) -> dict[str, Any]:
     described = TOOL_DESCRIPTIONS[refactoring]
     properties = {name: _option_schema(name) for name in described.options}
     if refactoring != "rename":
@@ -144,7 +155,7 @@ _WORKSPACE = {
 }
 
 
-def _apply(what):
+def _apply(what: str) -> dict[str, Any]:
     return {
         "type": "boolean",
         "description": f"Write the changes of {what} to disk. By default nothing is written, and the result has the "
@@ -152,12 +163,12 @@ def _apply(what):
     }
 
 
-def _summary_of(refactoring):
+def _summary_of(refactoring: str) -> str:
     described = TOOL_DESCRIPTIONS[refactoring]
     return described.does
 
 
-def _description_of(refactoring):
+def _description_of(refactoring: RefactoringDescriptor) -> str:
     described = TOOL_DESCRIPTIONS[refactoring.name]
     codes = ", ".join(f"`{code}`" for code in described.refusals)
     text = (
@@ -170,7 +181,7 @@ def _description_of(refactoring):
     return text
 
 
-def _refactoring_tool(refactoring):
+def _refactoring_tool(refactoring: RefactoringDescriptor) -> dict[str, Any]:
     described = TOOL_DESCRIPTIONS[refactoring.name]
     required = ["workspace", "location"]
     if described.required:
@@ -190,7 +201,7 @@ def _refactoring_tool(refactoring):
     }
 
 
-def _batch_tool():
+def _batch_tool() -> dict[str, Any]:
     options = {}
     for refactoring in REFACTORINGS:
         options.update(_options_schema(refactoring.name)["properties"])
@@ -231,7 +242,7 @@ def _batch_tool():
     }
 
 
-def tool_definitions():
+def tool_definitions() -> list[dict[str, Any]]:
     return [
         *(_refactoring_tool(refactoring) for refactoring in REFACTORINGS),
         *([_batch_tool()] if batch_switch.BATCH_IS_ON else []),
@@ -262,7 +273,7 @@ _TYPES = {
 }
 
 
-def _check(value, schema, path):
+def _check(value: Any, schema: dict[str, Any], path: str) -> None:
     """Raises `_CallError` unless the value fits the schema, of the few kinds that the definitions use."""
     python_type, name = _TYPES[schema["type"]]
     if not isinstance(value, python_type) or (
@@ -291,7 +302,7 @@ def _check(value, schema, path):
             _check(item, expected, f"{path}.{key}")
 
 
-def _existing_workspace(path):
+def _existing_workspace(path: str) -> str:
     if not Path(path).is_dir():
         raise _CallError(
             f"The workspace directory {path} does not exist. Give the absolute path of the project's root directory."
@@ -299,14 +310,22 @@ def _existing_workspace(path):
     return path
 
 
-def _with_workspace_paths(location, workspace):
+def _with_workspace_paths(
+    location: dict[str, Any], workspace: Workspace
+) -> dict[str, Any]:
     """An absolute path in the workspace, written relative to its root, as the command line does."""
     if "file" not in location:
         return location
     return {**location, "file": workspace.relative_path(location["file"])}
 
 
-def _action(number, refactoring, location, options, workspace):
+def _action(
+    number: int,
+    refactoring: str,
+    location: dict[str, Any],
+    options: dict[str, Any],
+    workspace: Workspace,
+) -> BatchAction:
     options = dict(options)
     if "keep" in options:
         options["keep"] = _with_workspace_paths(options["keep"], workspace)
@@ -326,7 +345,7 @@ def _action(number, refactoring, location, options, workspace):
         raise _CallError(str(error).split(": ", 1)[1]) from error
 
 
-def _write(workspace, edits):
+def _write(workspace: Workspace, edits: Sequence[TextEdit]) -> None:
     try:
         workspace.write_texts(workspace.apply_edits(edits))
     except OSError as error:
@@ -335,11 +354,15 @@ def _write(workspace, edits):
         raise _CallError(f"Cannot apply the changes: {error}. {outcome}") from error
 
 
-def _is_refused_as_experimental(refactoring, options):
+def _is_refused_as_experimental(
+    refactoring: RefactoringDescriptor, options: dict[str, Any]
+) -> bool:
     return refactoring.is_experimental and not options.get(EXPERIMENTAL_OPTION)
 
 
-def _run_refactoring(refactoring, arguments):
+def _run_refactoring(
+    refactoring: RefactoringDescriptor, arguments: dict[str, Any]
+) -> Result:
     path = arguments["workspace"]
     options = arguments.get("options", {})
     if _is_refused_as_experimental(refactoring, options):
@@ -361,7 +384,9 @@ def _run_refactoring(refactoring, arguments):
     return replace(result, commit=message)
 
 
-def _refactoring_result(refactoring, arguments):
+def _refactoring_result(
+    refactoring: RefactoringDescriptor, arguments: dict[str, Any]
+) -> tuple[dict[str, Any], bool]:
     try:
         result = _run_refactoring(refactoring, arguments)
     except RefusalError as error:
@@ -370,7 +395,7 @@ def _refactoring_result(refactoring, arguments):
     return result.to_json(), isinstance(result, Refused)
 
 
-def _batch_result(arguments):
+def _batch_result(arguments: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     path = _existing_workspace(arguments["workspace"])
     try:
         workspace = Workspace.load(path)
@@ -391,7 +416,7 @@ def _batch_result(arguments):
     return result.to_json(), result.status == BatchStatus.REFUSED
 
 
-def _list_refactorings():
+def _list_refactorings() -> dict[str, Any]:
     return {
         "refactorings": [
             {
@@ -407,7 +432,9 @@ def _list_refactorings():
     }
 
 
-def _python_of_the_call(name, arguments):
+def _python_of_the_call(
+    name: str, arguments: dict[str, Any]
+) -> tuple[str | None, bool]:
     """The option `python` of a call, and whether the call needs a version at all."""
     if name in ("explain_refusal", "list_refactorings"):
         return None, False
@@ -423,7 +450,9 @@ def _python_of_the_call(name, arguments):
     )
 
 
-def _other_python_for(name, arguments):
+def _other_python_for(
+    name: str, arguments: dict[str, Any]
+) -> other_python.OtherPython | None:
     """The Python that must answer the call, or None for the running one; raises `RefusalError`."""
     option, needs_a_version = _python_of_the_call(name, arguments)
     if not needs_a_version:
@@ -434,7 +463,9 @@ def _other_python_for(name, arguments):
     return other_python.find_python(chosen)
 
 
-def _structured_result(name, arguments):
+def _structured_result(
+    name: str, arguments: dict[str, Any]
+) -> tuple[dict[str, Any], bool]:
     if name == "explain_refusal":
         try:
             return explain(arguments["code"]), False
@@ -448,17 +479,21 @@ def _structured_result(name, arguments):
     return _refactoring_result(refactoring, arguments)
 
 
-def _text_result(text, is_error):
+def _text_result(text: str, is_error: bool) -> dict[str, Any]:
     return {"content": [{"type": "text", "text": text}], "isError": is_error}
 
 
-def _structured_content_result(structured, is_error):
+def _structured_content_result(
+    structured: dict[str, Any], is_error: bool
+) -> dict[str, Any]:
     result = _text_result(json.dumps(structured, ensure_ascii=False), is_error)
     result["structuredContent"] = structured
     return result
 
 
-def call_tool(name, arguments, *, is_the_chosen_python=False):
+def call_tool(
+    name: str, arguments: dict[str, Any], *, is_the_chosen_python: bool = False
+) -> dict[str, Any]:
     """The `tools/call` result; raises `UnknownToolError`."""
     if name == "batch" and not batch_switch.BATCH_IS_ON:
         return _text_result(batch_switch.BATCH_IS_OFF_MESSAGE, True)
