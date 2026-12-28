@@ -795,7 +795,7 @@ def _plan_call(
     )
 
 
-def _first_statement_of(function_node: ast.AST) -> ast.stmt:
+def _first_statement_of(function_node) -> ast.stmt:
     return function_node.body[0]
 
 

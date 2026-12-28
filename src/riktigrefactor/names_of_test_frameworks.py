@@ -114,7 +114,7 @@ _METHODS_PYTEST_LOOKS_UP = frozenset(
 
 def warnings_about_methods_of_pytest(
     context: AnalyzedWorkspace,
-    methods: list[tuple[SourceFile, ast.ClassDef, ast.AST]],
+    methods,
     class_names: list[str],
     new_name: str,
 ) -> Iterator[RefactoringWarning]:
@@ -211,7 +211,7 @@ def why_pytest_may_use_an_import(
 
 
 def _warnings_about_a_fixture(
-    context: AnalyzedWorkspace, function: ast.AST, new_name: str, location: Location
+    context: AnalyzedWorkspace, function, new_name: str, location: Location
 ) -> Iterator[RefactoringWarning]:
     if not function.decorator_list:
         return
@@ -240,7 +240,7 @@ def _warnings_about_a_fixture(
         )
 
 
-def _spells_fixture(function: ast.AST) -> bool:
+def _spells_fixture(function) -> bool:
     return any(
         name.endswith("fixture")
         for decorator in function.decorator_list

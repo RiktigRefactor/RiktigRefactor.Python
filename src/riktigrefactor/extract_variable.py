@@ -789,7 +789,7 @@ def _evaluated_before_in_statement_itself(
 
 def function_of_statement(
     file: SourceFile, parents: dict[int, ast.AST], statement: ast.stmt
-) -> ast.AST:
+):
     node: ast.AST = statement
     while True:
         node = parents[id(node)]

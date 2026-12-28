@@ -1269,7 +1269,7 @@ def _check_parameter(
 
 
 def _refuse_keywords_to_a_replaced_function(
-    context: AnalyzedWorkspace, parameter: Symbol, owner: ast.AST
+    context: AnalyzedWorkspace, parameter: Symbol, owner
 ) -> None:
     """`patch("lib.function", fake)`: a call by that name passes its keywords to the fake, whose parameters stay."""
     bindings = context.bindings
@@ -1553,7 +1553,7 @@ def _callee_is_builtin_name(context: AnalyzedWorkspace, use: DynamicNameUse) -> 
 
 
 def _all_calls_of_function_if_known(
-    context: AnalyzedWorkspace, owner: ast.AST
+    context: AnalyzedWorkspace, owner
 ) -> list[tuple[SourceFile, ast.Call]] | _WhyCallsAreNotTraced:
     """The calls of an undecorated, never-reassigned def that is only ever called by name, else why that is not provable."""
     why = _WhyCallsAreNotTraced

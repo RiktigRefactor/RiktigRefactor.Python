@@ -20,7 +20,7 @@ def add_positions_of_imported_names(tree: ast.AST, text: str) -> None:
             _add_positions(node, source)
 
 
-def _add_positions(statement: ast.stmt, source: TextPositions) -> None:
+def _add_positions(statement, source: TextPositions) -> None:
     tokens = _tokens_after_import(statement, source)
     items: list[list[re.Match[str]]] = [[]]
     for token in tokens:
