@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import ast
 import importlib
+import types
+import typing
 from collections.abc import Iterable
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -235,13 +237,12 @@ def standard_object(origin: Symbol) -> object | None:
 
 def classes_it_stands_for(found: object) -> list[type] | None:
     """The classes that a base class of the standard library makes the class inherit from, as NamedTuple does."""
-    if isinstance(found, type):
+    if isinstance(found, type) and found is not typing.NamedTuple:
         return [found]
-    mro_entries = getattr(found, "__mro_entries__", None)
-    if mro_entries is None:
-        return None
     try:
-        entries = mro_entries((found,))
+        derived = types.new_class(
+            "Derived", (found,), exec_body=lambda body: body.update(__module__=__name__)
+        )
+        return list(derived.__mro__[1:])
     except Exception:
         return None
-    return list(entries) if all(isinstance(e, type) for e in entries) else None
