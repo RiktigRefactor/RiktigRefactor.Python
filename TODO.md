@@ -19,7 +19,6 @@
   5. `tests`, which is not checked yet: 1762 findings in 90 of 102 files with these settings, of which 1439 are functions without types and calls of them; without `--strict` there are 141.
   6. Decide about `disallow_any_expr` (4415 more), which is not realistic for all of `src`: `ast.iter_fields`, `getattr` with a computed name, `json.loads` and the arguments of `argparse` give `Any`.
      It could be on for the modules that use none of these.
-- Bug: [Rename with `--trust-type-hints` misses a call on a NamedTuple hinted as `tuple`](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/108), on Python 3.7 and 3.8.
 - Bug: [decide about a file that the program runs with `exec`](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/109), which Extract Method and Rename can break.
 - The [new random programs](docs/corpus.md#new-random-programs) never got Move Static Member or Make Method Static accepted, so they don't test these yet.
 - Later: [decide whether Extract Method refuses in code that `__del__` runs](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/105).

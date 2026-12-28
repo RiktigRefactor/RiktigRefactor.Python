@@ -3,11 +3,14 @@
 import json
 import sys
 import textwrap
+import typing
 
 import pytest
 
 from riktigrefactor.batch import BatchStatus, parse_actions, run_actions_together
+from riktigrefactor.class_namespaces import classes_it_stands_for
 from riktigrefactor.cli import main
+from riktigrefactor.names_of_standard_bases import _names_by_base
 from riktigrefactor.protocol import Position, Refused, RenameRequest, Success
 from riktigrefactor.rename import rename
 from riktigrefactor.workspace import Workspace
@@ -288,6 +291,135 @@ def test_such_a_hint_in_every_place_of_a_hint(code):
     result = _rename(_BASED_ON_INT + code, "def total")
 
     assert "an object of int can be an object of Order" in result.reasons[0].message
+
+
+_KNOWS_BASES_FROM_TYPING = pytest.mark.skipif(
+    sys.version_info < (3, 7),
+    reason="a class based on typing.Dict is always refused before Python 3.7",
+)
+
+_CLASS_BASED_ON_NAMED_TUPLE = """\
+import typing
+from typing import NamedTuple
+
+class Price(NamedTuple):
+    cents: int
+    def total(self): ...
+
+"""
+
+
+@_KNOWS_BASES_FROM_TYPING
+@pytest.mark.parametrize(
+    ("base", "hint"),
+    [
+        ("NamedTuple", "tuple"),
+        ("NamedTuple", "typing.Tuple[int]"),
+        ("typing.Dict", "dict"),
+        ("typing.Dict[str, int]", "dict"),
+        ("typing.DefaultDict[str, int]", "dict"),
+        ("typing.List[int]", "list"),
+        ("typing.Set[int]", "set"),
+    ],
+)
+def test_a_hint_that_names_what_a_base_class_from_typing_stands_for(base, hint):
+    program = _CLASS_BASED_ON_NAMED_TUPLE.replace("(NamedTuple)", f"({base})")
+
+    result = _rename(f"{program}def f(x: {hint}): x.total()", "def total")
+
+    assert result.reasons[0].code == "attribute-not-supported"
+    assert "can be an object of Price" in result.reasons[0].message
+
+
+@_KNOWS_BASES_FROM_TYPING
+@pytest.mark.parametrize(
+    ("base", "unrelated_hint"),
+    [("NamedTuple", "dict"), ("typing.Dict[str, int]", "tuple")],
+)
+def test_a_hint_that_a_base_class_from_typing_does_not_stand_for(base, unrelated_hint):
+    program = _CLASS_BASED_ON_NAMED_TUPLE.replace("(NamedTuple)", f"({base})")
+
+    result = _rename(f"{program}def f(x: {unrelated_hint}): x.total()", "def total")
+
+    assert isinstance(result, Success), result.reasons[0]
+    assert [edit.start.line for edit in result.edits] == [6]
+
+
+@_KNOWS_BASES_FROM_TYPING
+@pytest.mark.parametrize(
+    ("base", "hint"),
+    [
+        ("dict", "dict"),
+        ("typing.Dict[str, int]", "typing.Dict[str, int]"),
+        ("NamedTuple", "typing.Tuple[int]"),
+    ],
+)
+def test_a_type_test_for_a_subclass_of_what_the_hint_names(base, hint):
+    program = _CLASS_BASED_ON_NAMED_TUPLE.replace("(NamedTuple)", f"({base})")
+
+    result = _rename(
+        f"{program}def f(x: {hint}):\n    if isinstance(x, Price): x.total()",
+        "def total",
+    )
+
+    assert isinstance(result, Success), result.reasons[0]
+    assert [edit.start.line for edit in result.edits] == [6, 9]
+
+
+@_KNOWS_BASES_FROM_TYPING
+@pytest.mark.parametrize("base", ["dict", "typing.Dict[str, int]", "NamedTuple"])
+def test_a_type_test_that_contradicts_the_hint(base):
+    program = _CLASS_BASED_ON_NAMED_TUPLE.replace("(NamedTuple)", f"({base})")
+
+    result = _rename(
+        f"{program}def f(x: int):\n    if isinstance(x, Price): x.total()", "def total"
+    )
+
+    assert "contradict each other" in result.reasons[0].message
+
+
+@_KNOWS_BASES_FROM_TYPING
+@pytest.mark.parametrize(
+    ("base", "hint"),
+    [("typing.Dict[str, int]", "dict"), ("NamedTuple", "tuple")],
+)
+def test_another_class_with_the_name_that_is_based_on_what_the_hint_names(base, hint):
+    program = _CLASS_BASED_ON_NAMED_TUPLE.replace("(NamedTuple)", f"({base})")
+
+    result = _rename(
+        f"{program}class Order:\n    def save(self): ...\n"
+        f"class Other(Price):\n    def save(self): ...\n"
+        f"def f(x: typing.Union[Order, {hint}]): x.save()"
+    )
+
+    assert f"it may also be an object of {hint}, which may have save too" in (
+        result.reasons[0].message
+    )
+
+
+def _standard_classes_that_can_be_a_base():
+    public = [thing for name, thing in vars(typing).items() if name[0] != "_"]
+    for base in [*public, *_names_by_base()]:
+        try:
+
+            class Made(base):
+                pass
+
+        except Exception:  # not a class, or a final one
+            continue
+        if isinstance(Made, type):
+            yield base, Made
+
+
+def test_every_class_that_a_standard_base_class_gives_is_known():
+    not_known = [
+        (base, given)
+        for base, made in _standard_classes_that_can_be_a_base()
+        for given in made.__mro__[1:]
+        if not any(given in c.__mro__ for c in classes_it_stands_for(base) or [])
+    ]
+
+    assert not_known == []
 
 
 def test_a_class_based_on_bytearray_is_refused_whatever_the_hint():
