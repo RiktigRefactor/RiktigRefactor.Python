@@ -627,7 +627,9 @@ class ClassFamilies:
                 if occurrence.role in (
                     OccurrenceRole.READ,
                     OccurrenceRole.ATTRIBUTE_READ,
-                ) and self._keeps_the_class_to_itself(file, occurrence.node, family):
+                ) and self._keeps_the_class_to_itself(
+                    file, occurrence.expression_node, family
+                ):
                     continue
                 yield (
                     f"{symbol.name} is used other than by calling it (such as a value)",

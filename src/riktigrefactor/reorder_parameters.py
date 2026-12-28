@@ -316,7 +316,9 @@ def _function_at_cursor(
                 context.file(functions[0].file).location_of_node(functions[0].node),
             )
         if functions:
-            return _Function(context.file(functions[0].file), functions[0].node, origin)
+            return _Function(
+                context.file(functions[0].file), functions[0].function_node, origin
+            )
     raise RefusalError(
         _Codes.NOT_A_FUNCTION,
         "The cursor is not on the name of a function that the workspace defines with def.",

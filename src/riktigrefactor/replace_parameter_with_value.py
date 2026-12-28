@@ -75,7 +75,7 @@ def replace_parameter_with_value(
     )
     function = parameter_occurrence.scope.node
     assert isinstance(function, _FUNCTION_NODES)  # _parameter_at refuses a lambda
-    parameter = parameter_occurrence.node
+    parameter = parameter_occurrence.parameter_node
     function_file = context.file(parameter_occurrence.file)
     _check_parameter_is_plain(context, function_file, function, parameter)
     for _, description, where in find_dynamic_access(

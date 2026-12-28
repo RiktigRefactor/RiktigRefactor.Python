@@ -485,7 +485,7 @@ def find_module_objects_used_as_values(
                 and next(iter(origins)).kind is not SymbolKind.BINDING
             ):
                 continue
-            if _import_names_one_of(context, file, occurrence.node, modules):
+            if _import_names_one_of(context, file, occurrence.import_node, modules):
                 if is_in_class:
                     yield (
                         f"the module {occurrence.source_name} as an attribute of a class in {file.path}",
@@ -842,7 +842,7 @@ def _reads_of_module_member(
 def _is_attribute_of_module(
     context: AnalyzedWorkspace, attribute_occurrence: Occurrence, module_name: str
 ) -> bool:
-    base = attribute_occurrence.node.value
+    base = attribute_occurrence.attribute_node.value
     if not isinstance(base, ast.Name):
         return False
     module = context.bindings.module_of_file(attribute_occurrence.file)
@@ -997,7 +997,7 @@ def _is_builtins_namespace(
     context: AnalyzedWorkspace, attribute_occurrence: Occurrence
 ) -> bool:
     """True for `builtins.x` (the module, however imported) and for `__builtins__.x`."""
-    base = attribute_occurrence.node.value
+    base = attribute_occurrence.attribute_node.value
     if not isinstance(base, ast.Name):
         return False
     if base.id == "__builtins__":

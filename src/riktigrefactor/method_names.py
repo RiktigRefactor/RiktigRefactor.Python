@@ -90,9 +90,9 @@ def family_whose_method_is_at(
         occurrence.role in ATTRIBUTE_ROLES
         and occurrence.symbol.kind is SymbolKind.ATTRIBUTE
     ):
-        family = families.family_of_receiver(file, occurrence.node.value)
+        family = families.family_of_receiver(file, occurrence.attribute_node.value)
         if family is None and families.type_hints is not None:
-            hinted = families.type_hints.class_of(file, occurrence.node.value)
+            hinted = families.type_hints.class_of(file, occurrence.attribute_node.value)
             family = None if hinted is None else families.family_of(hinted)
     else:
         return None
@@ -222,7 +222,7 @@ def _definitions(
                 "the code runs.",
                 _location(member.file, found[0]),
             )
-        made = what_decorators_make(context, member.file, defs[0].node)
+        made = what_decorators_make(context, member.file, defs[0].function_node)
         if made is None or made is Made.PART_OF_PROPERTY:
             raise _unsupported(
                 f"{old_name} has a decorator other than property, staticmethod, classmethod and some of the standard "
@@ -304,7 +304,7 @@ def _warnings_about_other_open_classes(
 ) -> list[RefactoringWarning]:
     """An attribute stays because its object is of another class, which is not certain when that class is open."""
     other_families = [
-        families.family_of_receiver(context.file(o.file), o.node.value)
+        families.family_of_receiver(context.file(o.file), o.attribute_node.value)
         for o in attributes_of_other_objects
     ]
     return [
@@ -356,7 +356,7 @@ def _sort_attributes(
         """`order.total = 1` calls the setter of a property, but would hide a method."""
         return attribute.role is OccurrenceRole.ATTRIBUTE_READ or (
             is_a_property
-            and families.is_certainly_an_object(file, attribute.node.value)
+            and families.is_certainly_an_object(file, attribute.attribute_node.value)
         )
 
     for occurrence in context.bindings.occurrences:
@@ -367,7 +367,7 @@ def _sort_attributes(
         ):
             continue
         file = context.file(occurrence.file)
-        receiver = occurrence.node.value
+        receiver = occurrence.attribute_node.value
         its_family = families.family_of_receiver(file, receiver)
         if its_family == family and occurrence.symbol.name == old_name:
             if not may_be_renamed(file, occurrence):

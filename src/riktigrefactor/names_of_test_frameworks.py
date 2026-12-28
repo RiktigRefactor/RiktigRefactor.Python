@@ -196,7 +196,9 @@ def why_pytest_may_use_an_import(
         if binding.role is OccurrenceRole.DEFINITION
     ]
     if any(
-        getattr(d, "decorator_list", []) and _spells_fixture(d) for d in definitions
+        isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        and _spells_fixture(d)
+        for d in definitions
     ):
         return "as a fixture"
     return next(

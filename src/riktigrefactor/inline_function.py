@@ -294,7 +294,7 @@ def _function_named_at(context: AnalyzedWorkspace, occurrence: Occurrence) -> _F
         )
     definition = definitions[0]
     file = context.file(definition.file)
-    node = definition.node
+    node = definitions[0].node
     module = bindings.module_of_file(file.path)
     location = file.location_of_node(node)
     if not isinstance(context.parents.of(file, node), ast.Module):

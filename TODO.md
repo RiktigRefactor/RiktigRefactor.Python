@@ -3,14 +3,16 @@
 ## Remaining work
 
 - Check the types with mypy as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
-  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 592 findings that are left, in 70 of the 161 files of `src`.
+  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 585 findings that are left, in 70 of the 161 files of `src`.
   Next, one kind of finding or a few at a time, deleting their suppressions.
   Nothing reports a suppression that no finding needs any more, so look for those by hand each time: run mypy without the suppressions and compare.
   1. Null checks and wrong types: `attr-defined` (109), `arg-type` (131), `union-attr` (54) and `assignment` (19).
      Many have a few causes, such as a call whose `func` is certainly an `ast.Attribute`, which an earlier function checked.
   2. `explicit-override` (54), like `override` in C#.
      `typing.override` is new in Python 3.12, so older versions need a replacement for it.
-  3. `Any`, which is like `dynamic` in C#: `explicit-any` (177) and `no-any-return` (30).
+  3. `Any`, which is like `dynamic` in C#: `explicit-any` (171) and `no-any-return` (29).
+     Give a type that says more: `object` instead of `Any` lowers the count and helps nobody.
+     Next: the `request` of `commit_message`, `batch`, `selection_pattern` and the descriptors, then a `TypedDict` for the report of `doctor`.
      Then turn on `disallow_any_decorated` (38 more), most of which come from one decorator of the refactorings.
   4. `tests`, which is not checked yet: 1762 findings in 90 of 102 files with these settings, of which 1439 are functions without types and calls of them; without `--strict` there are 141.
   5. Decide about `disallow_any_expr` (4415 more), which is not realistic for all of `src`: `ast.iter_fields`, `getattr` with a computed name, `json.loads` and the arguments of `argparse` give `Any`.

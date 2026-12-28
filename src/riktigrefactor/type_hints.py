@@ -647,7 +647,7 @@ class TypeHints:
             if hinted is not None:
                 declared.append(hinted)
             if binding.role is OccurrenceRole.PARAMETER:
-                default = _default_of(binding.scope.node, binding.node)
+                default = _default_of(binding.scope.node, binding.parameter_node)
                 if default is not None and hinted is not None:
                     given.append((file, binding, self.type_of(file, default)))
             elif binding.role is not OccurrenceRole.ANNOTATION_ONLY:
@@ -693,8 +693,8 @@ class TypeHints:
 
     def _declared_at(self, file: SourceFile, binding: Occurrence) -> Type | None:
         """What the binding declares; None when it has no hint and other bindings may tell."""
-        node = binding.node
         if binding.role is OccurrenceRole.PARAMETER:
+            node = binding.parameter_node
             function = binding.scope.function_node
             if node.annotation is not None:
                 found = self._type_of_annotation(
@@ -711,8 +711,8 @@ class TypeHints:
             return self._type_of_receiver_parameter(file, binding) or NotKnown(
                 f"{node.arg} has no type hint", file.location_of_node(node)
             )
-        statement = self.context.parents.of(file, node)
-        if isinstance(statement, ast.AnnAssign) and statement.target is node:
+        statement = self.context.parents.of(file, binding.node)
+        if isinstance(statement, ast.AnnAssign) and statement.target is binding.node:
             return self._type_of_annotated_assignment(file, statement)
         return None
 
@@ -989,7 +989,7 @@ class TypeHints:
             if write.role is not OccurrenceRole.ATTRIBUTE_WRITE:
                 continue
             file = self.context.file(write.file)
-            owner = self.type_of(file, write.node.value)
+            owner = self.type_of(file, write.attribute_node.value)
             if isinstance(owner, NotKnown):
                 if not declared:
                     given.append((file, write, owner))
@@ -1045,7 +1045,7 @@ class TypeHints:
             if use.role is OccurrenceRole.ATTRIBUTE_READ:
                 continue
             file = self.context.file(use.file)
-            owner = self.type_of(file, use.node.value)
+            owner = self.type_of(file, use.attribute_node.value)
             if isinstance(owner, NotKnown) or any(
                 choice.of_workspace in related
                 and (choice.is_the_class or objects_can_replace_it)
@@ -1304,7 +1304,7 @@ class TypeHints:
         bindings = self.bindings.binding_occurrences_of(origin)
         if any(not isinstance(b.node, _FUNCTION_DEFINITIONS) for b in bindings):
             return []
-        return [(self.context.file(b.file), b.node) for b in bindings]
+        return [(self.context.file(b.file), b.function_node) for b in bindings]
 
     def _result_of_method(
         self,
@@ -1336,7 +1336,9 @@ class TypeHints:
         replaced = self._where_replaced(choice.of_workspace, name)
         if isinstance(replaced, NotKnown):
             return replaced
-        return _union([self._hinted_result(d.file, b.node, choice) for d, b in found])
+        return _union(
+            [self._hinted_result(d.file, b.function_node, choice) for d, b in found]
+        )
 
     def _result_of_library_method(
         self,

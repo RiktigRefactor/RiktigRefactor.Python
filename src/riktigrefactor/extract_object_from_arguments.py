@@ -236,7 +236,7 @@ class _Grouping:
             if (
                 is_attribute
                 and occurrence.symbol.name == "__init__"
-                and not self._is_on_builtin_super(file, occurrence.node)
+                and not self._is_on_builtin_super(file, occurrence.attribute_node)
             ):
                 raise RefusalError(
                     ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
@@ -1017,7 +1017,7 @@ class _Grouping:
 
         read_positions = set()
         if file is self.file:
-            read_positions = {position(read.node) for read in self.reads}
+            read_positions = {position(read.expression_node) for read in self.reads}
         calls = {
             (position(call.node), call.node.end_col_offset): call
             for call in self.calls
