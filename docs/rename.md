@@ -243,6 +243,11 @@ With `trustTypeHints` (`--trust-type-hints`), Rename of a [method](#methods) or 
 - `order: Order` means that `order` is an `Order` or an object of a subclass, so `order.total` is renamed with `Order.total`, and stays when another class is renamed;
 - an annotation that names a class, also in a string, does not count as code that gets the class.
 
+This assumes that your project passes a type checker, such as mypy or pyright, so run it before you use the option.
+Errors that you suppress with `# type: ignore` count as errors, and mypy skips functions without annotations unless you use `--check-untyped-defs` or `--strict`.
+Riktig does not run the type checker for you.
+See [Trusted type hints](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#trusted-type-hints).
+
 Each hint that the result rests on gets one warning, `type-hint-trusted`, at the hint; one more names the first annotation of the classes.
 A hint that only confirms what is proven gives none.
 If a hint is wrong, or code evaluates annotations to get a class, the program can behave differently or fail.
