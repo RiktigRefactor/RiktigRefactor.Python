@@ -103,6 +103,30 @@ def test_a_library_that_does_not_get_the_function():
     assert "x: int" in _add(program, type="int")
 
 
+_METHOD_OF_A_KEY = "import click\nclass A:\n    def f(self, ^x): return x\n"
+
+
+def test_a_method_of_an_object_that_is_a_key_of_a_dict():
+    program = _METHOD_OF_A_KEY + "print(list(dict.fromkeys([A()])))\n"
+
+    assert "x: int" in _add(program, type="int")
+
+
+@pytest.mark.parametrize(
+    "use",
+    [
+        "click.echo(dict.fromkeys([A()]))\n",
+        "for key in dict.fromkeys([A()]): click.echo(key)\n",
+        "click.echo(dict.fromkeys('a', A())['a'])\n",
+        "class dict:\n    fromkeys = click.echo\ndict.fromkeys(A())\n",
+    ],
+)
+def test_a_library_that_gets_the_key_or_value_of_a_dict(use):
+    found = _add(_METHOD_OF_A_KEY + use, type="int")
+
+    assert found.startswith("annotations-may-be-read")
+
+
 def test_a_class_with_a_base_class_from_a_library():
     program = "import click\nclass A(click.Command):\n    def f(self, ^x): return x\n"
 
