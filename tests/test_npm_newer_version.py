@@ -131,7 +131,7 @@ def write_cache(cache_directory, dist_tags, checked_hours_ago):
 
 
 def test_it_names_a_newer_release(registry, tmp_path):
-    registry.dist_tags = {"latest": "0.2.0", "next": "0.2.1-main.5"}
+    registry.dist_tags = {"latest": "0.2.0", "next": "0.2.1-ci.5"}
 
     notice = check(registry, tmp_path, "0.1.1")
 
@@ -142,28 +142,36 @@ def test_it_names_a_newer_release(registry, tmp_path):
 
 
 def test_a_prerelease_hears_of_a_newer_prerelease(registry, tmp_path):
-    registry.dist_tags = {"latest": "0.1.1", "next": "0.1.2-main.7"}
+    registry.dist_tags = {"latest": "0.1.1", "next": "0.1.2-ci.7"}
 
-    notice = check(registry, tmp_path, "0.1.2-main.5")
+    notice = check(registry, tmp_path, "0.1.2-ci.5")
 
     assert notice == (
-        "riktig-py 0.1.2-main.7 is available; this is 0.1.2-main.5. "
+        "riktig-py 0.1.2-ci.7 is available; this is 0.1.2-ci.5. "
         "Update with: npm install --global riktig-py@next\n"
     )
 
 
 def test_a_prerelease_hears_of_its_release(registry, tmp_path):
-    registry.dist_tags = {"latest": "0.1.2", "next": "0.1.2-main.7"}
+    registry.dist_tags = {"latest": "0.1.2", "next": "0.1.2-ci.7"}
 
-    notice = check(registry, tmp_path, "0.1.2-main.7")
+    notice = check(registry, tmp_path, "0.1.2-ci.7")
 
     assert notice == (
-        "riktig-py 0.1.2 is available; this is 0.1.2-main.7. Update with: npm install --global riktig-py@latest\n"
+        "riktig-py 0.1.2 is available; this is 0.1.2-ci.7. Update with: npm install --global riktig-py@latest\n"
     )
 
 
+def test_a_prerelease_in_the_old_form_is_ignored(registry, tmp_path):
+    registry.dist_tags = {"latest": "0.1.1", "next": "0.2.1-main.224"}
+
+    notice = check(registry, tmp_path, "0.2.0-ci.1")
+
+    assert notice == ""
+
+
 def test_it_says_nothing_when_this_is_the_newest(registry, tmp_path):
-    registry.dist_tags = {"latest": "0.1.1", "next": "0.1.2-main.7"}
+    registry.dist_tags = {"latest": "0.1.1", "next": "0.1.2-ci.7"}
 
     notice = check(registry, tmp_path, "0.1.1")
 

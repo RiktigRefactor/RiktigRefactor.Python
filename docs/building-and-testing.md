@@ -36,7 +36,7 @@ It cannot assume a version before 3.10, so only the tests find what Python 3.7 t
 
 ```shell
 ./release 1.2.3       # a release
-./release prerelease  # a prerelease, such as PyPI 0.1.0a9 and npm 0.1.0-main.9
+./release prerelease  # a prerelease, such as npm and GitHub 0.1.0-ci.9, and on PyPI, which does not allow that form, 0.1.0a9
 ```
 
 The version in `main`, in `pyproject.toml`, `version.py` and `package.json`, is the next version to release.

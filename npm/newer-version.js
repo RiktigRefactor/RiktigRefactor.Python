@@ -13,7 +13,7 @@ function isCheckWanted(installedVersion, environment) {
 }
 
 function parseVersion(text) {
-    const match = /^(\d+)\.(\d+)\.(\d+)(?:-main\.(\d+))?$/.exec(text || "");
+    const match = /^(\d+)\.(\d+)\.(\d+)(?:-ci\.(\d+))?$/.exec(text || "");
     if (!match) return undefined;
     const [major, minor, patch] = [match[1], match[2], match[3]].map(Number);
     if (match[4] === undefined) return { major, minor, patch, isPrerelease: false, prereleaseNumber: 0 };

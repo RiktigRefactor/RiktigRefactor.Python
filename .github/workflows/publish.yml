@@ -1,7 +1,7 @@
 name: publish
 
 # Push to main -> builds the Python and npm packages, as workflow artifacts, and publishes nothing.
-# Manual dispatch without a version -> prerelease (GitHub prerelease + PyPI X.Y.ZaN + npm X.Y.Z-main.N under the "next" tag).
+# Manual dispatch without a version -> prerelease (GitHub prerelease vX.Y.Z-ci.N + PyPI X.Y.ZaN, as PyPI does not allow that form + npm X.Y.Z-ci.N under the "next" tag).
 # Manual dispatch with a version -> real release (PyPI X.Y.Z + npm X.Y.Z under "latest" + GitHub release).
 # `./release prerelease` and `./release X.Y.Z` start these dispatches.
 
@@ -121,7 +121,7 @@ jobs:
           PRE: ${{ needs.build.outputs.prerelease }}
         run: |
           if [ "$PRE" = true ]; then
-            version=$(echo "$V" | sed -E 's/a([0-9]+)$/-main.\1/'); dist_tag=next
+            version=$(echo "$V" | sed -E 's/a([0-9]+)$/-ci.\1/'); dist_tag=next
           else
             version="$V"; dist_tag=latest
           fi
@@ -161,8 +161,10 @@ jobs:
           PRE: ${{ needs.build.outputs.prerelease }}
         run: |
           flag=""; [ "$PRE" = true ] && flag="--prerelease"
-          gh release create "v$V" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "v$V" --generate-notes $flag
+          # A prerelease has PyPI's X.Y.ZaN here, and is tagged vX.Y.Z-ci.N.
+          tag="v$(echo "$V" | sed -E 's/a([0-9]+)$/-ci.\1/')"
+          gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$tag" --generate-notes $flag
 
   # Main holds the next version, so after a release it moves past the released one.
   next-version:

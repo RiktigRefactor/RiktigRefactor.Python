@@ -217,10 +217,16 @@ def test_a_prerelease_is_compared_with_latest_and_next(tmp_path):
     from riktigrefactor.newer_version import NewerVersion, newer_version
 
     assert newer_version(
-        "0.2.0-main.3", {"latest": "0.2.0", "next": "0.3.0-main.1"}
-    ) == NewerVersion("next", "0.3.0-main.1")
-    assert newer_version("0.2.0", {"latest": "0.2.0", "next": "0.3.0-main.1"}) is None
+        "0.2.0-ci.3", {"latest": "0.2.0", "next": "0.3.0-ci.1"}
+    ) == NewerVersion("next", "0.3.0-ci.1")
+    assert newer_version("0.2.0", {"latest": "0.2.0", "next": "0.3.0-ci.1"}) is None
     assert newer_version("0.1.1", {"latest": "garbage"}) is None
+
+
+def test_a_prerelease_in_the_old_form_is_ignored():
+    from riktigrefactor.newer_version import newer_version
+
+    assert newer_version("0.2.0-ci.1", {"next": "0.2.1-main.224"}) is None
 
 
 def test_a_skill_is_skipped_when_not_running_under_claude_code(tmp_path):
