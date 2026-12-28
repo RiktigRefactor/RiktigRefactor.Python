@@ -20,6 +20,7 @@ from riktigrefactor.closed_classes import symbol_of_class
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_looked_up import (
     BASE_CLASSES_THAT_LOOK_UP_NOTHING_ON_THEIR_ATTRIBUTES,
+    CLASS_METHODS_OF_BUILTINS_THAT_MAKE_A_CONTAINER,
     METHODS_LOGGING_AN_ARGUMENT,
     METHODS_OF_CONTAINERS,
     METHODS_READING_A_CONTAINER,
@@ -414,6 +415,9 @@ class _Search:
                 and argument.arg
             ):
                 self.follow_attribute(argument.arg)
+        elif self.makes_a_builtin_container(file, callee):
+            self.follow(file, call)
+            return
         else:
             functions = list(self.functions_called(file, callee, set()))
             if isinstance(callee, ast.Attribute) and self.is_method_of_a_library(
@@ -441,6 +445,17 @@ class _Search:
                 call,
                 f"a function that {file.text_of(callee)} calls, which is not from the workspace,",
             )
+
+    def makes_a_builtin_container(self, file: SourceFile, callee: ast.expr) -> bool:
+        if not isinstance(callee, ast.Attribute):
+            return False
+        owner = origin_of_expression(self.context, file, callee.value)
+        return (
+            owner is not None
+            and owner.kind is SymbolKind.BUILTIN
+            and (owner.name, callee.attr)
+            in CLASS_METHODS_OF_BUILTINS_THAT_MAKE_A_CONTAINER
+        )
 
     def is_of_another_package(self, file: SourceFile, node: ast.AST) -> bool:
         """Not of the standard library, whose types that look for members are known (see names_checked_by_types.py)."""

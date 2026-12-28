@@ -293,6 +293,7 @@ METHODS_READING_A_CONTAINER = frozenset(
 METHODS_OF_CONTAINERS = (
     METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER | METHODS_READING_A_CONTAINER
 )
+CLASS_METHODS_OF_BUILTINS_THAT_MAKE_A_CONTAINER = frozenset([("dict", "fromkeys")])
 METHODS_LOGGING_AN_ARGUMENT = frozenset(
     ["critical", "debug", "error", "exception", "info", "log", "warning"]
 )

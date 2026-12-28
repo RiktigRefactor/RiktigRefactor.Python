@@ -7,6 +7,7 @@ tables, and read the difference: a name that is looked up can no longer be renam
 from __future__ import annotations
 
 import asyncio
+import builtins
 import collections
 import collections.abc
 import contextlib
@@ -224,6 +225,19 @@ def test_methods_look_up_only_the_names_in_the_table() -> None:
     _check_table(
         "NAMES_LOOKED_UP_BY_METHODS", NAMES_LOOKED_UP_BY_METHODS, _derived_by_methods()
     )
+
+
+@pytest.mark.parametrize(
+    "class_name, method",
+    sorted(names_looked_up.CLASS_METHODS_OF_BUILTINS_THAT_MAKE_A_CONTAINER),
+)
+def test_class_methods_of_builtins_look_up_only_what_the_language_does(
+    class_name: str, method: str
+) -> None:
+    function = getattr(getattr(builtins, class_name), method)
+
+    assert record(function) <= NAMES_THE_LANGUAGE_LOOKS_UP
+    assert record(lambda value: function("a", value)) <= NAMES_THE_LANGUAGE_LOOKS_UP
 
 
 def test_every_call_that_is_trusted_is_derived() -> None:
