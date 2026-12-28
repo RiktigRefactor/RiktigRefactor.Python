@@ -16,9 +16,10 @@ When two actions conflict, the later one is refused, and its reasons name the li
 
 from __future__ import annotations
 
+import contextlib
 import json
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,7 @@ from riktigrefactor.protocol import (
     EXPERIMENTAL_OPTION,
     KEEP_NAME_OPTION,
     KEEP_OPTION,
+    PYTHON_OPTION,
     Location,
     Position,
     Reason,
@@ -48,6 +50,7 @@ from riktigrefactor.protocol import (
     Result,
     Success,
     TextEdit,
+    python_option,
     true_or_false_option,
 )
 from riktigrefactor.refactoring_descriptor import OverRange
@@ -207,6 +210,7 @@ def action_from_json(
     try:
         opts_in = true_or_false_option(options, EXPERIMENTAL_OPTION)
         true_or_false_option(options, ALLOW_CALLER_INFO_CHANGES_OPTION)
+        python_option(options)
     except ValueError as error:
         raise fail(str(error)) from error
     if (
@@ -242,8 +246,35 @@ def action_from_json(
     return BatchAction(line, refactoring, request, opts_in=opts_in, options=options)
 
 
+def python_of_the_batch(requests: Iterable[Any]) -> str | None:
+    """The option `python` of the actions, which must not differ: one analysis serves them all."""
+    versions = {
+        request["options"].get(PYTHON_OPTION)
+        for request in requests
+        if isinstance(request, dict) and isinstance(request.get("options"), dict)
+    }
+    given = sorted(version for version in versions if isinstance(version, str))
+    if len(given) > 1:
+        raise BatchRequestError(
+            f'the actions have different options "{PYTHON_OPTION}": {", ".join(given)}.'
+        )
+    return given[0] if given else None
+
+
+def python_of_actions(text: str) -> str | None:
+    requests = []
+    for line in text.split("\n"):
+        with contextlib.suppress(ValueError):  # parse_actions reports it
+            requests.append(json.loads(line))
+    return python_of_the_batch(requests)
+
+
 def _options_taken_by(refactoring: str) -> set[str]:
-    taken = {*TOOL_DESCRIPTIONS[refactoring].options, EXPERIMENTAL_OPTION}
+    taken = {
+        *TOOL_DESCRIPTIONS[refactoring].options,
+        EXPERIMENTAL_OPTION,
+        PYTHON_OPTION,
+    }
     if refactoring != "rename":
         taken.add(ALLOW_CALLER_INFO_CHANGES_OPTION)
     if KEEP_OPTION in taken:
@@ -251,7 +282,9 @@ def _options_taken_by(refactoring: str) -> set[str]:
     return taken
 
 
-def _position_from_json(position_json: Any, fail) -> Position:
+def _position_from_json(
+    position_json: Any, fail: Callable[[str], BatchRequestError]
+) -> Position:
     if not isinstance(position_json, dict):
         raise fail('a position is an object with "line" and "column".')
     line, column = position_json.get("line"), position_json.get("column")

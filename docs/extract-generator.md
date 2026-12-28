@@ -17,9 +17,11 @@ def report(rows):
 ```python
 def report(rows):
     yield "name"
+
     def _extracted1(rows):
         for row in rows:
             yield row.name
+
     yield from _extracted1(rows)
 ```
 

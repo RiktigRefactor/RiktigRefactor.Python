@@ -96,6 +96,7 @@ The words of the code, and the keys of a dict next to the function, as in `{"()"
 A string that `typing` takes for a type, such as `Optional["Order"]` or `cast("Order", x)`, is refused like a [string annotation](#what-is-refused).
 Any other string that reads as an expression naming the old or the new name of a global is refused (`string-names-symbol`) where it reaches a type position in the workspace: an annotation, a type alias, a bound of a type parameter, the slice of a subscript that is read, an argument of something from `typing`, `types`, `annotationlib`, or `dataclasses`, or a write to `__annotations__`.
 It is followed through `+`, `%`, f-strings, conditional expressions and displays, through the names that it is assigned to, and through the parameters of a function of the workspace that is called by its name, so `Box["Order"]` of a generic of the workspace and `Alias = "Order"` with `Alias` used in an annotation are refused.
+A string that gives an object its name, as in `Point = namedtuple("Point", "x y")`, `Color = Enum("Color", ...)`, `type("Order", ...)`, an assignment to `__name__` or `__qualname__`, or a `__reduce__` that returns `"MISSING"`, is refused (`string-names-symbol`) where it equals the old or the new name of a global and the workspace imports a module that pickles, such as `pickle`, `shelve`, `multiprocessing`, or `concurrent.futures`: pickle looks the global up by that string.
 Any other string that equals the old name gives the warning `string-matches-name`.
 
 ## Instance attributes
@@ -138,7 +139,7 @@ Python looks a method up by its spelling on whatever object is there, so each `.
 
 These are certainly of the family of `C`:
 
-- `self` in a method without a decorator, or with only `property` or only decorators such as `pytest.fixture` and `pytest.mark.slow`, and `cls` in one with only `classmethod` and in `__new__`, where the parameter is never assigned again and the class body does not use the method;
+- `self` in a method without a decorator, with [decorators that are known](#decorators), or with only decorators such as `pytest.fixture` and `pytest.mark.slow`, and `cls` in a class method and in `__new__`, where the parameter is never assigned again and the class body does not use the method;
 - `super()` and `super(C, self)`;
 - `C` itself, also through an import;
 - a new object, `C(...)`, unless the family defines `__new__`;
@@ -152,12 +153,28 @@ Everything else, such as a parameter, an item of a list, or `self.order`, may be
 The rename is also refused when:
 
 - a class of the family is in another class, or under an `if` or the like at module level, has a base class that is not [known](#base-classes-from-the-standard-library), a class keyword, decorator, or type parameter, or defines `__slots__`, `__getattr__` or a similar hook, or its name may be bound to something else (`attribute-not-supported`);
-- the name is defined twice, under an `if`, by something other than a `def`, or with a decorator other than `staticmethod` or `classmethod`, such as `property`; the class body uses it; or an object gets an attribute with the name (`attribute-not-supported`);
+- the name is defined twice, except as the parts of a property, under an `if`, by something other than a `def`, or with a decorator that is not [known](#decorators); the class body uses it, as in `cost = property(total)`; or an object gets an attribute with the name, unless it is a property (`attribute-not-supported`);
 - a class of the family has the new name, or it is used on what may be an object of the family (`binding-would-change`);
 - Python looks for the old or the new name: a dunder name, a name such as `write` or `keys`, one that a runtime-checkable protocol declares, or one that a build file names (`runtime-protocol-name`); a private name (`private-name`); a name in a [stub](#what-is-refused) (`name-in-a-stub`); a class pattern with the name (`attribute-not-supported`);
 - the method is used as a value, and the workspace imports `pickle` or another module that saves a method by its name (`attribute-not-supported`);
 - a string annotation, or another [string that is a type](#names-in-strings), has the old or the new name as a word (`string-names-symbol`);
 - code may reach the method without `.name` (`dynamic-access-possible`), as for [instance attributes](#instance-attributes), or uses [reflection](#reflection).
+
+### Decorators
+
+A method can have the decorators `property`, `staticmethod`, `classmethod`, `functools.cached_property`, `functools.cache`, `functools.lru_cache`, `abc.abstractmethod`, `contextlib.contextmanager`, `contextlib.asynccontextmanager`, `typing.final` and `typing.override`, also combined in an order that Python accepts.
+None of them uses the name for anything but a text.
+The name of the decorator must certainly mean that one, so a `property` that the workspace defines is refused, and so is any other decorator (`attribute-not-supported`).
+
+A property is renamed as one: its getter, `@total.getter`, `@total.setter` and `@total.deleter`, in every class of the family that defines it.
+`order.total = 1`, `order.total += 1` and `del order.total` are renamed too, where `order` is certainly an object of the family, and every class that defines the name defines a property.
+These are refused (`attribute-not-supported`):
+
+- a class of the family that gives the name to something else, such as `total = 0`, or that adds to an inherited property with `@Order.total.setter`;
+- `Order.total` on the class, whose functions could run on any object (`allowOpenClass` lifts this), and `Order.total = value`.
+
+`functools.cached_property` keeps its value in the `__dict__` of the object under the name, so the name in saved data changes, as with an instance attribute, and code that reads the `__dict__` is refused (`dynamic-access-possible`).
+The name also changes in the message of an error, such as that of a property without a setter.
 
 ### Reflection
 
@@ -165,12 +182,15 @@ Code that gets the class of an object, or the function of a method, can call the
 So a method is renamed only where the workspace uses nothing but what is [known to be harmless](../src/riktigrefactor/reflection.py), and anything else is refused (`dynamic-access-possible`):
 
 - names with two underscores on both sides: those that describe (`__name__`, `__doc__`), and the methods that Python calls with objects (`__init__`, `__eq__`, `__enter__`); not `__class__` (except as in `x.__class__.__name__`), `__code__`, `__get__`, `__set_name__`, `__subclasshook__`, or a name that a later Python adds; also in a string;
-- modules of the standard library that hand out no class or function that they did not get, such as `json`, `os`, `asyncio`, and `typing` without `get_type_hints`; not `inspect`, `gc`, `pickle`, `importlib`, `__main__`, or `builtins`; of `sys` and `types` only some names; and each only where its members are read, not as a value, as in `m = os`, and not where the workspace has a file or directory below the root with the module's name, such as `lib/json.py`, which the import may find first;
+- modules of the standard library that hand out no class or function that they did not get, such as `json`, `os`, `asyncio`, `pty`, `tkinter`, and `typing` without `get_type_hints`; not `ctypes`, `runpy`, `pdb`, or `__main__`; of `sys`, `types`, `inspect`, `gc`, `pickle`, `importlib`, and `builtins` only [some names](../src/riktigrefactor/modules_without_reflection.py), such as `inspect.isclass`, `inspect.signature`, `pickle.dumps`, and `importlib.metadata.version`; and each only where its members are read, not as a value, as in `m = os`, and not where the workspace has a file or directory below the root with the module's name, such as `lib/json.py`, which the import may find first;
+- a class of the standard library that the workspace does not replace, because an object of it could then be of any class: not `datetime.date = fake`, `mock.patch("builtins.str")`, `mock.patch.multiple("datetime", date=fake)`, or a patch whose target is computed; nor a function of `builtins`, `typing`, `functools`, and a few more, whose result is known; replacing `time.sleep`, `sys.stdout`, or `builtins.open` is harmless;
 - `type(x)` that is printed, put in an f-string, or compared with `is` or with another `type(y)`, called as in `type(x)()`, or whose name is read;
 - `classmethod` as a decorator in a class body.
 
 An attribute of an object that the tool does not know is refused by its name: a private one that no code of the workspace defines, such as `_func_ref` of a `WeakMethod`; `sys` and `inspect`; `evaluate(owner=...)`, as `ForwardRef` has; and, where the workspace uses pytest, `cls`, `instance`, `function`, `module`, `obj` and others by which `request` or an item gives a test class.
 The attributes of frames, code objects, generators, and tracebacks, such as `f_code`, `dir`, `locals`, and `attrgetter` or `methodcaller` with a computed name are refused too.
+So is a format string that is not a literal or a variable that only ever gets literals, since `("{0.order." + name + "}").format(invoice)` looks up any name, also on an object that `invoice` holds: in `.format`, `.format_map`, `str.format`, and a `logging.Formatter` or `logging.basicConfig` with the style `{`; not where all that it formats are literals, or results of `str`, `len` and the like.
+A `unittest.TestCase` looks up the method whose name it gets, so its methods are refused (`attribute-not-supported`) where the program makes one with a name that is not a literal, as in `OrderTest(name)`, or gives such a name to `unittest.main`.
 The [options](#dynamic-access-options) lift these: `allowGetattrAccess` for names, `type`, and `classmethod`, `allowImportModuleAccess` for modules, and `allowMatchingStringsAccess` for strings.
 
 ### Classes that other code may get
@@ -222,6 +242,11 @@ With `trustTypeHints` (`--trust-type-hints`), Rename of a [method](#methods) or 
 
 - `order: Order` means that `order` is an `Order` or an object of a subclass, so `order.total` is renamed with `Order.total`, and stays when another class is renamed;
 - an annotation that names a class, also in a string, does not count as code that gets the class.
+
+This assumes that your project passes a type checker, such as mypy or pyright, so run it before you use the option.
+Errors that you suppress with `# type: ignore` count as errors, and mypy skips functions without annotations unless you use `--check-untyped-defs` or `--strict`.
+Riktig does not run the type checker for you.
+See [Trusted type hints](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#trusted-type-hints).
 
 Each hint that the result rests on gets one warning, `type-hint-trusted`, at the hint; one more names the first annotation of the classes.
 A hint that only confirms what is proven gives none.

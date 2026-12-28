@@ -1,0 +1,1347 @@
+#### basic
+> move-static-member --at 5:9 --target Pricing
+--- main.py
+class Pricing:
+    RATE = 2
+class Order:
+    @staticmethod
+    def discount(amount):
+        return amount - 1
+    def total(self, qty):
+        return Order.discount(qty)
+print(Order().total(5), Pricing.RATE)
+#### attr_mangle
+> move-static-member --at 8:9 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    def __init__(self, k):
+        self.__key = k
+    @staticmethod
+    def less(a, b):
+        return a.__key < b.__key
+print(Item.less(Item(1), Item(2)))
+#### private_member
+> move-static-member --at 6:9 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    @staticmethod
+    def __helper(a):
+        return a + 1
+    def run(self):
+        return Item.__helper(1)
+print(Item().run())
+#### private_const
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    __LIMIT = 5
+    def run(self):
+        return Item.__LIMIT
+print(Item().run())
+#### default_classvar
+> move-static-member --at 8:9 --target Other
+--- main.py
+RATE = 100
+class Other:
+    RATE = 7
+class Item:
+    KEEP = 0
+    RATE = 2
+    @staticmethod
+    def price(a, rate=RATE):
+        return a * rate
+print(Item.price(3))
+#### const_used_bare
+> move-static-member --at 6:5 --target Other
+--- main.py
+X = "global"
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    X = 1
+    Y = X
+    def get(self, d=X):
+        return d
+print(Item.Y, Item().get(), Item.X)
+#### const_in_if
+> move-static-member --at 7:9 --target Other
+--- main.py
+import sys
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    if sys.platform == "nope":
+        MODE = 1
+try:
+    print(Item.MODE)
+except AttributeError:
+    print("no mode")
+#### instance_use
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    MODE = 1
+    def get(self):
+        return self.MODE
+print(Item().get(), Item.MODE)
+#### target_has_it
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    MODE = 2
+class Item:
+    KEEP = 0
+    MODE = 1
+print(Item.MODE, Other.MODE)
+#### getattr_default
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    MODE = 1
+print(Item.MODE, getattr(Other, "MODE", "none"), hasattr(Item, "MODE"))
+#### vars_listing
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    MODE = 1
+for k in [Item, Other]:
+    print("MODE" in vars(k))
+print(Item.MODE)
+#### alias_use
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    MODE = 1
+I = Item
+def f(c=Item):
+    return c.MODE
+print(I.MODE, f(), Item.MODE)
+#### subclass
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    MODE = 1
+class Sub(Item):
+    pass
+print(Sub.MODE, Item.MODE)
+#### oneline_target
+> move-static-member --at 4:5 --target Other
+--- main.py
+class Other: pass
+class Item:
+    KEEP = 0
+    MODE = 1
+print(Item.MODE)
+#### docstring_target
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    """Doc."""
+class Item:
+    KEEP = 0
+    MODE = "text"
+print(Item.MODE, Other.__doc__, Item.__doc__)
+#### str_const_first
+> move-static-member --at 6:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    """Doc of Item."""
+    MODE = "text"
+    def f(self): return 1
+print(Item.MODE, Other.__doc__, Item.__doc__)
+#### only_member
+> move-static-member --at 6:9 --target Other
+--- main.py
+class Other:
+    ...
+class Item:
+    KEEP = 0
+    @staticmethod
+    def f(a,
+          b=2):
+        """Doc
+          indented."""
+        s = """x
+      y"""
+        return a + b, s
+print(Item.f(1), Item.f.__doc__)
+#### augassign_use
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    COUNT = 0
+    def bump(self):
+        Item.COUNT += 1
+        return Item.COUNT
+i = Item(); i.bump()
+print(i.bump(), Item.COUNT, "COUNT" in Other.__dict__)
+#### del_use
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    COUNT = 0
+del Item.COUNT
+print(hasattr(Other, "x"))
+#### type_checking_import
+> move-static-member --at 6:5 --target limits.Limits
+--- main.py
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from limits import Limits
+class Item:
+    KEEP = 0
+    MAXV = 9
+def f():
+    return Item.MAXV
+print(f())
+--- limits.py
+class Limits:
+    LOW = 0
+#### cond_import
+> move-static-member --at 6:5 --target limits.Limits
+--- main.py
+import sys
+if len(sys.argv) > 5:
+    import limits
+class Item:
+    KEEP = 0
+    MAXV = 9
+def f():
+    return Item.MAXV
+print(f())
+--- limits.py
+class Limits:
+    LOW = 0
+#### pkg_init_effect
+> move-static-member --at 3:5 --target pkg.limits.Limits
+--- main.py
+class Item:
+    KEEP = 0
+    MAXV = 9
+def f():
+    return Item.MAXV
+print(f())
+--- pkg/__init__.py
+print("pkg loaded")
+--- pkg/limits.py
+class Limits:
+    LOW = 0
+#### effect_default_arg
+> move-static-member --at 3:5 --target limits.Limits
+--- main.py
+class Item:
+    KEEP = 0
+    MAXV = 9
+print(Item.MAXV)
+--- limits.py
+def helper(x=print("limits effect")):
+    return x
+class Limits:
+    LOW = 0
+#### effect_class_body
+> move-static-member --at 3:5 --target limits.Limits
+--- main.py
+class Item:
+    KEEP = 0
+    MAXV = 9
+print(Item.MAXV)
+--- limits.py
+class Noisy:
+    print("limits effect")
+class Limits:
+    LOW = 0
+#### effect_ann
+> move-static-member --at 3:5 --target limits.Limits
+--- main.py
+class Item:
+    KEEP = 0
+    MAXV = 9
+print(Item.MAXV)
+--- limits.py
+def helper(x: print("ann effect") = 1) -> print("ret effect"):
+    return x
+class Limits:
+    LOW: print("class ann") = 0
+#### effect_stdlib_import
+> move-static-member --at 3:5 --target limits.Limits
+--- main.py
+class Item:
+    KEEP = 0
+    MAXV = 9
+print(Item.MAXV)
+--- limits.py
+import this
+class Limits:
+    LOW = 0
+#### effect_base_class
+> move-static-member --at 3:5 --target limits.Limits
+--- main.py
+class Item:
+    KEEP = 0
+    MAXV = 9
+print(Item.MAXV)
+--- limits.py
+class Meta(type):
+    def __new__(m, n, b, d):
+        print("meta", n)
+        return super().__new__(m, n, b, d)
+class Loud(metaclass=Meta):
+    pass
+class Limits:
+    LOW = 0
+#### create_stdlib
+> move-static-member --at 4:5 --target json.Limits --create-target
+--- main.py
+import json
+class Item:
+    KEEP = 0
+    MAXV = 9
+print(Item.MAXV, json.dumps([1]))
+#### create_new
+> move-static-member --at 3:5 --target limits.Limits --create-target
+> move-static-member --at 5:9 --target limits.Limits --create-target --allow-import-changes
+--- main.py
+class Item:
+    KEEP = 0
+    MAXV = 9
+    @staticmethod
+    def f(a): return a
+print(Item.MAXV, Item.f(2))
+#### sm_uses_global_builtin_shadow
+> move-static-member --at 5:9 --target limits.Limits --allow-import-changes
+--- main.py
+import limits
+class Item:
+    KEEP = 0
+    @staticmethod
+    def size(a): return len(a)
+print(Item.size([1]))
+--- helpers.py
+def len(x):
+    return 99
+--- limits.py
+from helpers import *
+class Limits:
+    LOW = 0
+#### sm_global_len_target
+> move-static-member --at 5:9 --target limits.Limits --allow-import-changes
+--- main.py
+import limits
+class Item:
+    KEEP = 0
+    @staticmethod
+    def size(a): return len(a)
+print(Item.size([1]))
+--- limits.py
+class Limits:
+    LOW = 0
+def len(x):
+    return 99
+#### sm_nested_fn_global
+> move-static-member --at 6:9 --target limits.Limits --allow-import-changes
+--- main.py
+import limits
+scale = 3
+class Item:
+    KEEP = 0
+    @staticmethod
+    def size(a):
+        def inner():
+            return a * scale
+        return inner()
+print(Item.size(2))
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_global_stmt
+> move-static-member --at 5:9 --target limits.Limits --allow-import-changes
+--- main.py
+import limits
+class Item:
+    KEEP = 0
+    @staticmethod
+    def mark(a):
+        global marked
+        marked = a
+Item.mark(4)
+print(marked)
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_import_inside
+> move-static-member --file sub/main2.py --at 5:9 --target limits.Limits --allow-import-changes
+--- main.py
+from sub.main2 import Item
+print(Item.get())
+--- limits.py
+class Limits:
+    LOW = 0
+--- sub/__init__.py
+--- sub/main2.py
+import limits
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get():
+        from . import rel
+        from .rel import V
+        return rel.V + V + len(__name__)
+--- sub/rel.py
+V = 5
+#### sm_dunder_name
+> move-static-member --at 5:9 --target limits.Limits --allow-import-changes
+--- main.py
+import limits
+class Item:
+    KEEP = 0
+    @staticmethod
+    def where():
+        return __name__, __file__.rsplit("/", 1)[-1]
+print(Item.where())
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_globals
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        return sorted(k for k in globals() if k.isupper())
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_eval
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        return eval("RATE") + a
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_exec
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        ns = {}
+        exec("v = RATE", None, ns)
+        return ns["v"]
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_exec2
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        d = {}
+        exec("v = 1")
+        return a
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_import_level
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        return __import__("limits", globals()).__name__
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_vars_dir
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        return len(dir()), a
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_doc
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        return __doc__
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_package
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        return __package__
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_spec
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        return __spec__ is None
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_builtins
+: own process
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        return type(__builtins__).__name__
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_file
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        return __file__[-7:]
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_debug
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        return __debug__
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_relimport
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        from . import nothing
+        return 1
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_import_abs
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        import os.path as p
+        return p.basename("a/b")
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_lambda_glob
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        f = lambda: RATE
+        return f()
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_comp_glob
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        return [RATE for _ in range(a)]
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_classdef
+> move-static-member --at 6:9 --target limits.Limits
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        class K:
+            v = a
+        return K.__module__, K.__qualname__
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_fn_module
+> move-static-member --at 6:9 --target limits.Limits
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        def inner(): pass
+        return inner.__module__
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_warn
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        import warnings
+        warnings.warn("careful")
+        return 1
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_getframe
+> move-static-member --at 6:9 --target limits.Limits
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        import sys
+        return sys._getframe().f_globals["__name__"]
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### sm_plain
+> move-static-member --at 6:9 --target limits.Limits
+--- main.py
+import limits
+RATE = 5
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        b = a + 1
+        return max(a, b), len(str(b))
+print(Item.get())
+
+--- limits.py
+class Limits:
+    LOW = 0
+#### fstring_eq_use
+: python 3.8
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    MODE = 1
+print(f"{Item.MODE=}", f"{Item.MODE = !s}")
+#### local_shadows_target
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    MODE = 1
+def f(Other):
+    return Item.MODE + Other
+print(f(1))
+#### classscope_shadows_target
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    MODE = 1
+class Z:
+    Other = None
+    v = Item.MODE
+print(Z.v)
+#### local_shadows_source
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    MODE = 1
+def f(Item):
+    return Item.MODE
+class Fake:
+    MODE = "fake"
+print(f(Fake), Item.MODE)
+#### star_import_in_user
+> move-static-member --file src.py --at 3:5 --target limits.Limits
+--- main.py
+from src import Item
+from stuff import *
+print(Item.MAXV)
+--- limits.py
+class Limits:
+    LOW = 0
+--- src.py
+class Item:
+    KEEP = 0
+    MAXV = 9
+--- stuff.py
+class Limits:
+    MAXV = "stuff"
+#### star_import_in_src
+> move-static-member --at 4:5 --target limits.Limits
+--- main.py
+from stuff import *
+class Item:
+    KEEP = 0
+    MAXV = 9
+print(Item.MAXV)
+--- limits.py
+class Limits:
+    LOW = 0
+--- stuff.py
+class Limits:
+    MAXV = "stuff"
+#### builtin_named_target
+> move-static-member --at 3:5 --target limits.TimeoutError
+--- main.py
+class Item:
+    KEEP = 0
+    MAXV = 9
+def f():
+    try:
+        raise TimeoutError("t")
+    except TimeoutError as e:
+        return "caught", Item.MAXV
+print(f())
+--- limits.py
+class TimeoutError:
+    LOW = 0
+#### globals_update_user
+> move-static-member --at 3:5 --target limits.Limits
+--- main.py
+class Item:
+    KEEP = 0
+    MAXV = 9
+globals().update({"Limits": None})
+print(Item.MAXV)
+--- limits.py
+class Limits:
+    LOW = 0
+#### func_local_import_user
+> move-static-member --file src.py --at 3:5 --target limits.Limits
+--- main.py
+def f():
+    from src import Item
+    return Item.MAXV
+def g():
+    import src
+    return src.Item.KEEP
+print(f(), g())
+--- limits.py
+class Limits:
+    LOW = 0
+--- src.py
+class Item:
+    KEEP = 0
+    MAXV = 9
+#### use_in_other_mod_classbody
+> move-static-member --file src.py --at 3:5 --target limits.Limits
+--- main.py
+from src import Item as It
+class User:
+    Limits = "mine"
+    top = It.MAXV
+    def m(self, Limits=3):
+        return It.MAXV
+print(User.top, User().m())
+--- limits.py
+class Limits:
+    LOW = 0
+--- src.py
+class Item:
+    KEEP = 0
+    MAXV = 9
+#### weird_spelling
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    MODE = 1
+print(Item . MODE, (Item).MODE, Item.\
+    MODE, Item.ＭODE)
+#### match_value
+: python 3.10
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    MODE = 1
+def f(v):
+    match v:
+        case Item.MODE:
+            return "mode"
+        case Item(KEEP=0):
+            return "item"
+    return "no"
+print(f(1), f(2))
+#### string_ann
+: python 3.8
+> move-static-member --at 6:5 --target Other
+--- main.py
+import typing
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    MODE = 1
+def f(v: "typing.Literal[Item.MODE]"):
+    return v
+print(typing.get_type_hints(f))
+#### tabs_vs_spaces
+> move-static-member --at 6:9 --target Other
+--- main.py
+class Other:
+	LOW = 0
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        s = '''x
+        y'''
+        return a, s
+print(Item.get())
+#### two_space_target
+> move-static-member --at 6:9 --target Other
+--- main.py
+class Other:
+  LOW = 0
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get(a=1):
+        s = '''x
+        y'''
+        return a, s
+print(Item.get())
+#### crlf_mix
+> move-static-member --at 4:5 --target limits.Limits
+--- main.py
+import limits
+class Item:
+    KEEP = 0
+    MAXV = '''a
+b'''
+print(repr(Item.MAXV))
+--- limits.py (escaped)
+class Limits:\r\n
+    LOW = 0\r\n
+#### semicolon_member
+> move-static-member --at 4:15 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0; MODE = 1; LAST = 2
+print(Item.MODE, Item.LAST)
+#### comment_decorator_gap
+> move-static-member --at 9:9 --target Other
+--- main.py
+class Other:
+    LOW = 0
+    # trailing comment in Other
+class Item:
+    KEEP = 0
+    # about get
+    @staticmethod
+    # between
+    def get(a=1):  # trailing
+        return a
+    # after get
+    LAST = 2
+print(Item.get(), Item.LAST)
+#### target_ends_no_newline
+> move-static-member --at 4:5 --target limits.Limits
+--- main.py
+import limits
+class Item:
+    KEEP = 0
+    MAXV = 9
+print(Item.MAXV)
+--- limits.py (escaped)
+class Limits:\n
+    LOW = 0
+#### target_last_is_method_then_code
+> move-static-member --at 7:5 --target Other
+--- main.py
+class Other:
+    def m(self):
+        return 1
+x = 1
+class Item:
+    KEEP = 0
+    MODE = "s"
+print(Item.MODE, Other.__doc__)
+#### target_only_docstring_str_member
+> move-static-member --at 6:9 --target Other
+--- main.py
+class Other:
+    pass
+class Item:
+    KEEP = 0
+    @staticmethod
+    def get():
+        return 1
+print(Item.get(), Other.__doc__, Other().get())
+#### role_match_args
+: python 3.10
+> move-static-member --at 4:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+class Item:
+    __match_args__ = ("a",)
+    KEEP = 0
+    def __init__(self): self.a = 1
+def f(v):
+    match v:
+        case Item(1): return "m"
+    return "n"
+print(f(Item()))
+#### role_slots
+> move-static-member --at 4:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+class Item:
+    __slots__ = ("a",)
+    KEEP = 0
+i = Item()
+try:
+    i.b = 1
+    print("no slots")
+except AttributeError:
+    print("slots")
+#### role_hash_none
+> move-static-member --at 4:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+class Item:
+    __hash__ = None
+    KEEP = 0
+try:
+    print(hash(Item()) is not None)
+except TypeError:
+    print("unhashable")
+#### role_iter_none
+> move-static-member --at 4:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+class Item:
+    __doc__ = "the doc"
+    KEEP = 0
+print(Item.__doc__, Other.__doc__)
+#### instance_dict_use
+> move-static-member --at 4:5 --target Other
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+class Other:
+    LOW = 0
+class Item:
+    MODE = 1
+    KEEP = 0
+    def __init__(self):
+        self.v = Item.MODE
+o = Other()
+i = Item()
+print(i.v, [n for n in dir(o) if n.isupper()])
+#### instance_reads_target_attr
+> move-static-member --at 6:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+    def mode(self):
+        return self.MODE if False else "x"
+class Item:
+    MODE = 1
+    KEEP = 0
+print(Item.MODE, Other().mode())
+#### target_instance_getattr_hook
+> move-static-member --at 6:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+    def __getattr__(self, name):
+        return "dyn:" + name
+class Item:
+    MODE = 1
+    KEEP = 0
+o = Other()
+print(Item.MODE, o.LOW, o.anything)
+#### target_instance_attr_same_name
+> move-static-member --at 8:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+    def __init__(self):
+        self.items = []
+    def show(self):
+        return vars(self)
+class Item:
+    MODE = 1
+    KEEP = 0
+print(Item.MODE, Other().show())
+#### mock_path
+> move-static-member --file src.py --at 3:5 --target limits.Limits
+--- main.py
+from unittest import mock
+import src
+with mock.patch("src.Item.MAXV", 3):
+    print(src.top())
+print(src.top())
+--- limits.py
+class Limits:
+    LOW = 0
+--- src.py
+class Item:
+    KEEP = 0
+    MAXV = 9
+def top():
+    return Item.MAXV
+#### mock_path_same_file
+> move-static-member --at 6:5 --target Other
+--- main.py
+from unittest import mock
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    MAXV = 9
+def top():
+    return Item.MAXV
+with mock.patch("__main__.Item.MAXV", 3):
+    print(top())
+#### string_ann_plain
+> move-static-member --at 6:5 --target Other
+--- main.py
+import typing
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    Kind = "k"
+def f(v: "Item.Kind"):
+    return v
+print(f.__annotations__, Item.Kind)
+try:
+    print(eval(f.__annotations__["v"]))
+except Exception as e:
+    print("err", e)
+#### string_ann_hints
+: python 3.8
+> move-static-member --at 6:5 --target Other
+--- main.py
+import typing
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+def f(v: "typing.Literal[Item.LEVELS]" = 1) -> None:
+    return v
+print(typing.get_type_hints(f)["v"], Item.LEVELS)
+#### future_ann_hints
+: python 3.8
+> move-static-member --at 7:5 --target Other
+--- main.py
+from __future__ import annotations
+import typing
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    LEVELS = (1, 2)
+def f(v: typing.Literal[Item.LEVELS] = 1) -> None:
+    return v
+print(typing.get_type_hints(f)["v"], Item.LEVELS)
+#### format_field
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    MAXV = 9
+print("{0.MAXV}".format(Item), "{c.MAXV}".format(c=Item), Item.MAXV)
+#### attrgetter
+> move-static-member --at 6:5 --target Other
+--- main.py
+import operator
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    MAXV = 9
+g = operator.attrgetter("MAX" + "V")
+print(Item.MAXV)
+#### doctest_use
+> move-static-member --at 10:5 --target Other
+--- main.py
+import doctest
+class Other:
+    LOW = 0
+class Item:
+    """
+    >>> Item.MAXV
+    9
+    """
+    KEEP = 0
+    MAXV = 9
+print(doctest.testmod().failed, Item.MAXV)
+#### class_passed_own_fn
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    MAXV = 9
+def show(c):
+    return c.KEEP, c.__name__
+print(show(Item), show(Other), Item.MAXV)
+#### class_in_list_own
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    MAXV = 9
+for c in [Item, Other]:
+    print(getattr(c, "MAX" + "V", None))
+print(Item.MAXV)
+#### instance_attr_same_name_target
+> move-static-member --at 13:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+    def __init__(self, v=None):
+        if v is not None:
+            self.MAXV = v
+    def get(self):
+        try:
+            return self.MAXV
+        except AttributeError:
+            return "unset"
+class Item:
+    KEEP = 0
+    MAXV = 9
+print(Other().get(), Other(1).get(), Item.MAXV)
+#### target_obj_unknown_attr
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    MAXV = 9
+def read(o):
+    try:
+        return o.MAXV
+    except AttributeError:
+        return "none"
+print(read(Other()), Item.MAXV)
+#### target_hasattr_style
+> move-static-member --at 6:9 --target Other
+--- main.py
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    @staticmethod
+    def close():
+        return "closed"
+def finish(o):
+    return o.close() if callable(o.__dict__.get("x")) else "skip"
+def fin2(objs):
+    return [o.close() for o in objs]
+print(Item.close(), fin2([]))
+#### dunder_dict_target_obj
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    MAXV = 9
+o = Other()
+o.MAXV = 4
+print(o.MAXV, Item.MAXV)
+del o.MAXV
+try:
+    print(o.MAXV)
+except AttributeError:
+    print("gone")
+#### subclass_of_target_other_file
+: entry user.py
+> move-static-member --at 5:5 --target Other
+--- main.py
+class Other:
+    LOW = 0
+class Item:
+    KEEP = 0
+    MAXV = 9
+--- user.py
+import main
+class Sub(main.Other):
+    pass
+print(hasattr(Sub, "MAXV"))

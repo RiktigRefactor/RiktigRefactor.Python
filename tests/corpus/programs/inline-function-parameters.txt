@@ -1,0 +1,2564 @@
+#### doc_example_one
+> inline-function --at 21:12
+> inline-function --at 21:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    word = name_of(count, word)
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### try_except_reads_one
+> inline-function --at 22:16
+> inline-function --at 22:16 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    try:
+        word = name_of(count, word)
+    except ValueError:
+        return ("caught", word)
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### try_finally_reads_one
+> inline-function --at 22:16
+> inline-function --at 22:16 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    try:
+        word = name_of(count, word)
+    finally:
+        print("fin", word)
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### after_try_reads_one
+> inline-function --at 22:16
+> inline-function --at 22:16 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    try:
+        word = name_of(count, word)
+    except ValueError:
+        pass
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### with_suppress_one
+> inline-function --at 23:16
+> inline-function --at 23:16 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+import contextlib
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    with contextlib.suppress(ValueError):
+        word = name_of(count, word)
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### loop_try_continue_one
+> inline-function --at 24:20
+> inline-function --at 24:20 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    out = []
+    for c in (count, 1, 2, 3):
+        try:
+            word = name_of(c, word)
+        except ValueError:
+            out.append(("skip", word))
+            continue
+        out.append(word)
+    return out
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### outer_try_two_levels_one
+> inline-function --at 24:24
+> inline-function --at 24:24 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    try:
+        if count != 9:
+            for i in range(1):
+                word = name_of(count, word)
+    except ValueError:
+        pass
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### caller_of_caller_catches_one
+> inline-function --at 21:12
+> inline-function --at 21:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def inner(count):
+    word = "none"
+    word = name_of(count, word)
+    return word
+def f(count):
+    try:
+        return inner(count)
+    except ValueError:
+        return "outer caught"
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### augassign_one
+> inline-function --at 21:13
+> inline-function --at 21:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "w"
+    word += name_of(count, word)
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### tuple_target_one
+> inline-function --at 21:15
+> inline-function --at 21:15 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    word, n = name_of(count, word), 5
+    return word, n
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### tuple_target_reads_one
+> inline-function --at 21:15
+> inline-function --at 21:15 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    n, word = name_of(count, word), word
+    return word, n
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### p77
+> inline-function --at 21:20
+> inline-function --at 21:20 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    word = other = name_of(count, word)
+    return word, other
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plus_reads_after_one
+> inline-function --at 21:12
+> inline-function --at 21:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    word = name_of(count, word) + word
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### subscript_reads_after_one
+> inline-function --at 21:12
+> inline-function --at 21:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    word = name_of(count, word)[len(word) - 4:]
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### method_reads_after_one
+> inline-function --at 21:12
+> inline-function --at 21:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "-"
+    word = name_of(count, word).join([word, word])
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### subscript_target_one
+> inline-function --at 21:15
+> inline-function --at 21:15 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = ["none"]
+    word[0] = name_of(count, word[0])
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### annotated_target_one
+: python 3.7
+> inline-function --at 21:17
+> inline-function --at 21:17 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word: str = "none"
+    word: str = name_of(count, word)
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### for_iter_target_one
+> inline-function --at 22:17
+> inline-function --at 22:17 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    out = []
+    for word in name_of(count, word):
+        out.append(word)
+    return out, word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### if_condition_one
+> inline-function --at 21:8
+> inline-function --at 21:8 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    if name_of(count, word) == "one":
+        return ("one", word)
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### return_only_one
+> inline-function --at 21:12
+> inline-function --at 21:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    return name_of(count, word)
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### return_only_nonplain_one
+> inline-function --at 20:12
+> inline-function --at 20:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count, word='p'):
+    return name_of(count, word)
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### global_decl_caller_one
+> inline-function --at 25:12
+> inline-function --at 25:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+word = 'g'
+def peek():
+    return word
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    print('sees', peek())
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    global word
+    word = name_of(count, word)
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### nonlocal_decl_caller_one
+> inline-function --at 25:16
+> inline-function --at 25:16 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = 'outer'
+    def peek():
+        return word
+    def inner():
+        nonlocal word
+        word = name_of(count, word)
+        return word
+    try:
+        return inner(), peek()
+    except ValueError:
+        return 'caught', peek()
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### closure_reads_caller_one
+> inline-function --at 23:16
+> inline-function --at 23:16 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    get = lambda: word
+    try:
+        word = name_of(count, word)
+    except ValueError:
+        pass
+    return get()
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### swap_args_one
+> inline-function --at 16:13
+> inline-function --at 16:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def pair(first, second):
+    return first + '-' + second
+def f(count):
+    first = "a" + str(count)
+    second = "b"
+    first = pair(second, first)
+    return first, second
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### kw_order_one
+> inline-function --at 16:13
+> inline-function --at 16:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def pair(first, second):
+    first = first + '!'
+    return first + '-' + second
+def f(count):
+    first = "a" + str(count)
+    first = pair(second=first, first=first + "?")
+    return first
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### same_arg_twice_one
+> inline-function --at 16:13
+> inline-function --at 16:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def pair(first, second):
+    first = first + '!'
+    return first + '-' + second
+def f(count):
+    first = "a" + str(count)
+    first = pair(first, first)
+    return first
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### default_param_one
+> inline-function --at 17:12
+> inline-function --at 17:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def pick(count, word='dflt'):
+    if count:
+        word = word + '+'
+    return word
+def f(count):
+    word = "none"
+    word = pick(count)
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### mutable_default_one
+> inline-function --at 16:12
+> inline-function --at 16:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def acc(v, seen=[]):
+    seen.append(v)
+    return len(seen)
+def f(count):
+    seen = ["mine"]
+    seen = acc(count)
+    return seen
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_unread_one
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    r = label(count)
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_read_after_one
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    r = label(count)
+    return r, tmp
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_read_same_stmt_one
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    r = label(count) + tmp
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_read_next_iter_one
+> inline-function --at 22:13
+> inline-function --at 22:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    out = []
+    for i in (1, count, 2):
+        out.append(tmp)
+        r = label(i)
+        out.append(r)
+    return out
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_while_cond_one
+> inline-function --at 22:13
+> inline-function --at 22:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = ""
+    n = 0
+    while len(tmp) < 2 and n < 3:
+        n += 1
+        r = label(count)
+    return n
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_handler_reads_one
+> inline-function --at 20:13
+> inline-function --at 20:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    try:
+        r = label(count)
+    except ValueError:
+        return ("caught", tmp)
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_finally_reads_one
+> inline-function --at 20:13
+> inline-function --at 20:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    try:
+        r = label(count)
+    finally:
+        print("fin", tmp)
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_del_after_one
+> inline-function --at 20:9
+> inline-function --at 20:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    if count == 9:
+        tmp = "caller"
+    r = label(count)
+    try:
+        del tmp
+    except NameError:
+        r = r + " (tmp was unbound)"
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_del_after_bound_one
+> inline-function --at 20:9
+> inline-function --at 20:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    del tmp
+    r = label(count)
+    try:
+        del tmp
+    except NameError:
+        r = r + " (unbound)"
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_locals_after_one
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    r = label(count)
+    return r, sorted(locals().items())
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_vars_after_one
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    r = label(count)
+    return r, vars()["tmp"]
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_eval_after_one
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    r = label(count)
+    return r, eval("tmp")
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_lambda_before_one
+> inline-function --at 20:9
+> inline-function --at 20:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    get = lambda: tmp
+    r = label(count)
+    return r, get()
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_comp_after_one
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    r = label(count)
+    return r, [tmp for _ in range(1)]
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_class_after_one
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    r = label(count)
+    class K:
+        v = tmp
+    return r, K.v
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_fstring_after_one
+: python 3.7
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    r = label(count)
+    return f"{r}{tmp}"
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_aug_after_one
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    r = label(count)
+    tmp += "+"
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_write_after_closure_returned_one
+> inline-function --at 17:11
+> inline-function --at 17:11 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def make(count):
+    tmp = 'callee'
+    get = lambda: tmp
+    return get
+def f(count):
+    tmp = "caller"
+    get = make(count)
+    tmp = "later"
+    return get
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_cond_assigned_before_one
+> inline-function --at 20:9
+> inline-function --at 20:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    if count > 1:
+        tmp = "caller"
+    r = label(count)
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_nonplain_caller_one
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = [count]
+    r = label(count)
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_param_caller_one
+> inline-function --at 18:9
+> inline-function --at 18:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count, tmp=None):
+    r = label(count)
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_gen_caller_one
+> inline-function --at 20:9
+> inline-function --at 20:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    yield tmp
+    r = label(count)
+    yield r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_read_in_else_branch_one
+> inline-function --at 20:13
+> inline-function --at 20:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    if count > 1:
+        r = label(count)
+    else:
+        r = tmp
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### plain_read_before_only_one
+> inline-function --at 20:9
+> inline-function --at 20:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    print(tmp)
+    r = label(count)
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### maybe_shared_one
+> inline-function --at 22:9
+> inline-function --at 22:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def maybe(c):
+    if c:
+        tmp = "set"
+    try:
+        r = tmp
+    except NameError:
+        r = "unset"
+    return r
+def f(count):
+    tmp = "caller"
+    r = maybe(count)
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### maybe_loop_one
+> inline-function --at 23:13
+> inline-function --at 23:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def maybe(c):
+    if c:
+        tmp = "set"
+    try:
+        r = tmp
+    except NameError:
+        r = "unset"
+    return r
+def f(count):
+    out = []
+    for c in (1, count, 0):
+        r = maybe(c)
+        out.append(r)
+    return out
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### maybe_two_calls_one
+> inline-function --at 21:9
+> inline-function --at 21:9 --inline-all
+> inline-function --at 22:9
+> inline-function --at 22:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def maybe(c):
+    if c:
+        tmp = "set"
+    try:
+        r = tmp
+    except NameError:
+        r = "unset"
+    return r
+def f(count):
+    a = maybe(1)
+    b = maybe(count)
+    return a, b
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### maybe_recursive_one
+> inline-function --at 19:17
+> inline-function --at 19:17 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def walk(n):
+    if n:
+        tmp = 'set'
+    try:
+        r = tmp
+    except NameError:
+        r = 'unset'
+    if n > 0:
+        r = r + walk(n - 2)
+    return r
+def f(count):
+    return walk(count)
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### all_two_callers_one
+> inline-function --at 21:12
+> inline-function --at 21:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def name_of(count, word):
+    if count:
+        word = "one"
+    boom(count - 2)
+    if count > 2:
+        word = "many"
+    return word
+def f(count):
+    word = "none"
+    word = name_of(count, word)
+    return word
+def g(count):
+    word = "x"
+    res = name_of(count, word)
+    return res, word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+for a in [(0,), (1,), (2,), (3,)]: call(g, *a)
+#### all_same_fn_twice_one
+> inline-function --at 18:9
+> inline-function --at 18:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    a = label(count)
+    b = label(count + 1)
+    return a, b
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### all_loop_and_after_one
+> inline-function --at 20:13
+> inline-function --at 20:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    out = []
+    for i in (1, count):
+        r = label(i)
+        out.append(r)
+    r = label(5)
+    return out, r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### all_nested_call_arg_one
+> inline-function --at 16:9
+> inline-function --at 16:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def inc(n):
+    m = n + 1
+    return m
+def f(count):
+    m = 10
+    m = inc(m)
+    m = inc(m)
+    return m
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### recursive_self_one
+> inline-function --at 13:15
+> inline-function --at 13:15 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def count_down(n, acc):
+    if n:
+        acc = count_down(n - 1, acc + 1)
+    return acc
+def f(count):
+    return count_down(count, 0)
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### param_reassigned_read_after_one
+> inline-function --at 15:9
+> inline-function --at 15:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def norm(count):
+    count = count * 2
+    return count
+def f(count):
+    r = norm(count)
+    return r, count
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### param_reassigned_unread_one
+> inline-function --at 15:9
+> inline-function --at 15:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def norm(count):
+    count = count * 2
+    return count
+def f(count):
+    r = norm(count)
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### param_reassigned_local_one
+> inline-function --at 16:9
+> inline-function --at 16:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def norm(count):
+    count = count * 2
+    return count
+def f(x):
+    count = x + 1
+    r = norm(count)
+    return r, count
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### param_reassigned_local_plain_unread_one
+> inline-function --at 16:9
+> inline-function --at 16:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def norm(count):
+    count = count * 2
+    return count
+def f(x):
+    count = 3
+    r = norm(count)
+    return r, x
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### param_maybe_unbound_one
+> inline-function --at 18:13
+> inline-function --at 18:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def norm(count):
+    count = count * 2
+    return count
+def f(x):
+    if x:
+        count = 3
+    try:
+        r = norm(count)
+    except NameError:
+        r = "unbound"
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### param_loop_var_one
+> inline-function --at 17:13
+> inline-function --at 17:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def norm(count):
+    count = count * 2
+    return count
+def f(x):
+    out = []
+    for count in (1, x):
+        r = norm(count)
+        out.append((r, count))
+    return out
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### param_stmt_assigns_one
+> inline-function --at 15:13
+> inline-function --at 15:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def norm(count):
+    count = count * 2
+    return count
+def f(count):
+    count = norm(count)
+    return count
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### param_stmt_assigns_loop_one
+> inline-function --at 16:17
+> inline-function --at 16:17 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def norm(count):
+    count = count * 2
+    return count
+def f(count):
+    for i in range(2):
+        count = norm(count)
+    return count
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### global_same_as_callee_local_one
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+tmp = 'global tmp'
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    r = label(count)
+    return r, tmp
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### global_same_read_before_one
+> inline-function --at 20:9
+> inline-function --at 20:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+tmp = 'global tmp'
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    before = tmp
+    r = label(count)
+    return r, before
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### builtin_same_as_callee_local_one
+> inline-function --at 15:9
+> inline-function --at 15:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def total(count):
+    sum = count + 1
+    return sum
+def f(count):
+    r = total(count)
+    return r, sum([1, 2])
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### builtin_same_read_before_one
+> inline-function --at 16:9
+> inline-function --at 16:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def total(count):
+    sum = count + 1
+    return sum
+def f(count):
+    s = sum([1, 2])
+    r = total(count)
+    return r, s
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### callee_reads_global_caller_local_one
+> inline-function --at 17:11
+> inline-function --at 17:11 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+word = 'global word'
+def shout(count):
+    r = word.upper() + str(count)
+    return r
+def f(count):
+    word = "local"
+    res = shout(count)
+    return res, word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### callee_reads_global_caller_assigns_stmt_one
+> inline-function --at 17:12
+> inline-function --at 17:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+word = 'global word'
+def shout(count):
+    r = word.upper() + str(count)
+    return r
+def f(count):
+    word = "local"
+    word = shout(count)
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### tuple_other_reads_callee_local_one
+> inline-function --at 18:15
+> inline-function --at 18:15 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def calc(count):
+    n = count + 100
+    word = 'w' * (count + 1)
+    return word
+def f(count):
+    n = 1
+    word = "x"
+    word, n = calc(count), n + 1
+    return word, n
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### tuple_both_assigned_one
+> inline-function --at 18:15
+> inline-function --at 18:15 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def calc(count):
+    n = count + 100
+    word = 'w' * (count + 1)
+    return word
+def f(count):
+    n = 1
+    word = "x"
+    word, n = calc(count), 7
+    return word, n
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### p77b
+> inline-function --at 17:16
+> inline-function --at 17:16 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def calc(count):
+    n = count + 100
+    word = 'w' * (count + 1)
+    return word
+def f(count):
+    n = 1
+    word = n = calc(count)
+    return word, n
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### stmt_assigns_other_local_read_after_one
+> inline-function --at 18:12
+> inline-function --at 18:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def calc(count):
+    n = count + 100
+    word = 'w' * (count + 1)
+    return word
+def f(count):
+    n = 1
+    word = "x"
+    word = calc(count)
+    return word, n
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### stmt_assigns_other_local_plain_unread_one
+> inline-function --at 19:12
+> inline-function --at 19:12 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def calc(count):
+    n = count + 100
+    word = 'w' * (count + 1)
+    return word
+def f(count):
+    n = 1
+    print(n)
+    word = "x"
+    word = calc(count)
+    return word
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### stmt_in_loop_other_read_next_one
+> inline-function --at 20:16
+> inline-function --at 20:16 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+def calc(count):
+    n = count + 100
+    word = 'w' * (count + 1)
+    return word
+def f(count):
+    n = 1
+    out = []
+    for i in range(2):
+        out.append(n)
+        word = calc(count)
+    return out
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### loop_var_shared_one
+> inline-function --at 20:13
+> inline-function --at 20:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    out = []
+    for tmp in ("a", "b"):
+        r = label(count)
+        out.append(r)
+    return out
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### loop_var_shared_read_one
+> inline-function --at 20:13
+> inline-function --at 20:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    out = []
+    for tmp in ("a", "b"):
+        r = label(count)
+        out.append(r)
+    else:
+        out.append(tmp)
+    return out
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### while_state_one
+> inline-function --at 25:17
+> inline-function --at 25:17 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "go"
+    n = 0
+    while tmp == "go" and n < 3:
+        n += 1
+        if n == 2:
+            tmp = "stop"
+        else:
+            r = label(count)
+    return n
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### except_as_same_one
+> inline-function --at 21:13
+> inline-function --at 21:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    try:
+        boom(count)
+    except ValueError as tmp:
+        r = label(count + 1)
+        return r
+    return "ok"
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### except_as_after_one
+> inline-function --at 18:9
+> inline-function --at 18:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    r = label(count + 1)
+    try:
+        boom(count)
+    except ValueError as tmp:
+        return str(tmp)
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### with_as_same_one
+> inline-function --at 19:13
+> inline-function --at 19:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    with open(__file__) as tmp:
+        r = label(count + 1)
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### import_same_one
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    import os as tmp
+    r = label(count + 1)
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### def_same_one
+> inline-function --at 20:9
+> inline-function --at 20:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    def tmp():
+        return 1
+    r = label(count + 1)
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### match_capture_after_one
+: python 3.10
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    r = label(count + 1)
+    match r:
+        case tmp:
+            return tmp
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### walrus_after_one
+: python 3.8
+> inline-function --at 19:9
+> inline-function --at 19:9 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    r = label(count + 1)
+    if (tmp := r):
+        return tmp
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### read_in_dead_branch_loop_one
+> inline-function --at 24:13
+> inline-function --at 24:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    out = []
+    for i in (1, 2):
+        if i == 2:
+            out.append(tmp)
+            continue
+        r = label(count + 1)
+    return out
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### read_in_nested_loop_else_one
+> inline-function --at 22:17
+> inline-function --at 22:17 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    out = []
+    while len(out) < 2:
+        for i in (1,):
+            r = label(count + 1)
+        else:
+            out.append(tmp)
+    return out
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### read_after_return_path_one
+> inline-function --at 20:13
+> inline-function --at 20:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    if count == 1:
+        r = label(count)
+        return r
+    return tmp
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### try_else_reads_one
+> inline-function --at 20:13
+> inline-function --at 20:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    try:
+        r = label(count)
+    except ValueError:
+        r = "c"
+    else:
+        r = r + tmp
+    return r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)
+#### gen_yield_then_read_one
+> inline-function --at 21:13
+> inline-function --at 21:13 --inline-all
+--- main.py
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"): r = list(r)
+        print(f.__name__, a, "->", repr(r() if callable(r) else r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def boom(v):
+    if v == 0: raise ValueError("zero")
+    return v
+
+def label(count):
+    tmp = "t" + str(count)
+    boom(count)
+    tmp = tmp + "!"
+    return tmp
+def f(count):
+    tmp = "caller"
+    for i in (1, 2):
+        yield tmp
+        r = label(count + i)
+        yield r
+for a in [(0,), (1,), (2,), (3,)]: call(f, *a)

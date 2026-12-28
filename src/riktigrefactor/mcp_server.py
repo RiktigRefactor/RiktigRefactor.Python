@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from typing import BinaryIO
 
 from riktigrefactor.mcp_tools import UnknownToolError, call_tool, tool_definitions
 from riktigrefactor.version import VERSION
@@ -37,6 +38,10 @@ looks easy and the code has no tests. Refactor for a reason, in small steps, and
 Locations: give `file` and a `selectionPattern` whose one group is the target, and leave out the line and column. \
 Each tool says whether it takes a cursor (the whole identifier or keyword) or a range.
 
+Python version: a change is checked against one version of Python, not against every version that a project supports. \
+Unless the project names exactly one, give it as `python` in `options`, such as "3.8", the lowest that the project \
+supports; the refusal `python-version-needed` says how.
+
 Refusals: a refusal is a fact about the code. Do what its suggestion says, often another selection or a refactoring to \
 do first; `explain_refusal` says more. Ask the user before any `allow...` option. Never make the same change by hand \
 without telling the user that nothing has checked it. Ask before opting in to an experimental refactoring, and review \
@@ -47,17 +52,17 @@ Commits: commit each refactoring on its own, apart from behavior changes, with t
 
 
 class _ProtocolError(Exception):
-    def __init__(self, code, message, data=None) -> None:
+    def __init__(self, code: int, message: str, data: object = None) -> None:
         super().__init__(message)
         self.code = code
         self.data = data
 
 
-def _server_info():
+def _server_info() -> dict[str, object]:
     return {"name": "riktig-py", "version": VERSION}
 
 
-def _initialize(params):
+def _initialize(params: dict[str, object]) -> dict[str, object]:
     if not isinstance(params.get("protocolVersion"), str):
         raise _ProtocolError(_INVALID_PARAMS, "initialize needs a protocolVersion.")
     return {
@@ -68,7 +73,7 @@ def _initialize(params):
     }
 
 
-def _check_envelope(meta):
+def _check_envelope(meta: dict[str, object]) -> None:
     missing = [key for key in (_VERSION_KEY, _CAPABILITIES_KEY) if key not in meta]
     if missing:
         raise _ProtocolError(
@@ -85,7 +90,7 @@ def _check_envelope(meta):
         )
 
 
-def _tools_call(params):
+def _tools_call(params: dict[str, object]) -> dict[str, object]:
     name = params.get("name")
     arguments = params.get("arguments", {})
     if not isinstance(name, str) or not isinstance(arguments, dict):
@@ -98,7 +103,7 @@ def _tools_call(params):
         raise _ProtocolError(_INVALID_PARAMS, str(error)) from error
 
 
-def _result(method, params):
+def _result(method: str, params: dict[str, object]) -> dict[str, object]:
     if method == "initialize":
         return _initialize(params)
     meta = params.get("_meta")
@@ -129,14 +134,16 @@ def _result(method, params):
     return result
 
 
-def _error(request_id, code, message, data=None):
+def _error(
+    request_id: object, code: int, message: str, data: object = None
+) -> dict[str, object]:
     error = {"code": code, "message": message}
     if data is not None:
         error["data"] = data
     return {"jsonrpc": "2.0", "id": request_id, "error": error}
 
 
-def response_to(message):
+def response_to(message: object) -> dict[str, object] | None:
     """The response to a decoded message, or None for a notification or a response."""
     if not isinstance(message, dict):
         return _error(None, _INVALID_REQUEST, "A message is a JSON object.")
@@ -171,7 +178,7 @@ def response_to(message):
     return {"jsonrpc": "2.0", "id": request_id, "result": result}
 
 
-def serve(incoming, outgoing):
+def serve(incoming: BinaryIO, outgoing: BinaryIO) -> None:
     """Answers each line of `incoming` on `outgoing`, both binary, until the input ends."""
     for line in iter(incoming.readline, b""):
         if not line.strip():
@@ -179,7 +186,9 @@ def serve(incoming, outgoing):
         try:
             message = json.loads(line.decode("utf-8"))
         except (ValueError, RecursionError):
-            response = _error(None, _PARSE_ERROR, "Parse error: a line is not JSON.")
+            response: dict[str, object] | None = _error(
+                None, _PARSE_ERROR, "Parse error: a line is not JSON."
+            )
         else:
             response = response_to(message)
         if response is not None:
@@ -187,7 +196,7 @@ def serve(incoming, outgoing):
             outgoing.flush()
 
 
-def serve_standard_streams():
+def serve_standard_streams() -> None:
     """Only protocol messages reach stdout: anything else that writes to it, a child process too, writes to stderr."""
     sys.stdout.flush()
     protocol = os.fdopen(os.dup(1), "wb")

@@ -14,6 +14,7 @@ from riktigrefactor.semantics import (
     ModuleBindings,
     Occurrence,
     OccurrenceRole,
+    ScopeKey,
     Symbol,
     SymbolKind,
 )
@@ -113,7 +114,7 @@ class AssignmentFlow:
         file: SourceFile,
         module: ModuleBindings,
         index: OccurrenceIndex,
-        owner_path: tuple,
+        owner_path: tuple[ScopeKey, ...],
         constant_conditions_decide: bool = False,
         lets_exceptions_through: Callable[[ast.AST], bool] | None = None,
     ) -> None:
@@ -184,7 +185,7 @@ class AssignmentFlow:
             symbols |= self.target_symbols(target.value)
         return symbols
 
-    def deleted_in(self, statements: list[ast.stmt]) -> set[Symbol]:
+    def deleted_in(self, statements: Iterable[ast.AST]) -> set[Symbol]:
         """The end of an `except ... as name` clause deletes the name too."""
         deleted: set[Symbol] = set()
         for statement in statements:
@@ -239,7 +240,7 @@ class AssignmentFlow:
                 state, self.targets_bound_before_anything_is_suppressed(statement)
             )
             return None if after is None else after - self.deleted_in(statement.body)
-        if hasattr(statement, "handlers"):
+        if isinstance(statement, (ast.Try, newer_syntax.TryStar)):
             return self._try(statement, state)
         if isinstance(statement, newer_syntax.Match):
             return self._match(statement, state)
@@ -351,7 +352,12 @@ class AssignmentFlow:
         """What an earlier iteration deleted may still be unbound."""
         return None if state is None else state - self.deleted_in(loop.body)
 
-    def _loop(self, statement, state_at_end: State, body_state: State) -> State:
+    def _loop(
+        self,
+        statement: ast.While | ast.For | ast.AsyncFor,
+        state_at_end: State,
+        body_state: State,
+    ) -> State:
         self.break_states.append([])
         self.block(statement.body, body_state)
         states_at_break = self.break_states.pop()
@@ -367,7 +373,7 @@ class AssignmentFlow:
             )
         return else_end
 
-    def _try(self, statement, state: State) -> State:
+    def _try(self, statement: ast.Try | newer_syntax.TryStar, state: State) -> State:
         breaks_before = len(self.break_states[-1]) if self.break_states else 0
         body_end = self.block(statement.body, state)
         body_end = self.block(statement.orelse, body_end)
@@ -413,7 +419,7 @@ class AssignmentFlow:
                     recorded[index] = at_break - deleted_by_finally
         if statement.finalbody:
             unsafe = self.deleted_in(
-                statement.body + statement.orelse + statement.handlers
+                [*statement.body, *statement.orelse, *statement.handlers]
             )  # a handler also unbinds the name it binds with `as`
             self.block(statement.finalbody, None if state is None else state - unsafe)
             recording, self.recording = self.recording, False
@@ -423,7 +429,7 @@ class AssignmentFlow:
                 self.recording = recording
         return after_try
 
-    def _match(self, statement, state: State) -> State:
+    def _match(self, statement: newer_syntax.Match, state: State) -> State:
         state = self.expression(statement.subject, state)
         ends: list[State] = []
         exhaustive = False

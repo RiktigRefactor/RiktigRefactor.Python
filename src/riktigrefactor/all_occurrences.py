@@ -7,7 +7,7 @@ never go unnoticed: whatever may be one is one, and the refactoring refuses when
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax
@@ -128,7 +128,9 @@ def reasons_against_what_is_no_value(
     ]
 
 
-def reasons_against(check, occurrences: Sequence[ast.expr]) -> dict[int, Reason]:
+def reasons_against(
+    check: Callable[[ast.expr], object], occurrences: Sequence[ast.expr]
+) -> dict[int, Reason]:
     """The refusal of `check(occurrence)` for each occurrence that has one, by the `id` of the occurrence."""
     reasons = {}
     for occurrence in occurrences:

@@ -1,12 +1,11 @@
 name: Dependabot auto-merge
 
 # Merges a Dependabot pull request once every check on it has passed.
-# Runs after each CI workflow finishes, so the last one to pass triggers the merge.
+# Runs after the CI workflow finishes.
 on:
   workflow_run:
     workflows:
       - "Build and Test"
-      - "Tidy Code"
     types: [completed]
 
 permissions:

@@ -10,6 +10,7 @@ The specification has no page for this refactoring yet.
 ```python
 def score(game):
     if game.tied:
+
         def tie_score(game):
             return game.points
 

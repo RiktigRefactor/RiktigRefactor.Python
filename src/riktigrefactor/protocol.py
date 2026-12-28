@@ -37,6 +37,8 @@ class RefusalCodes:
     MODULE_MAY_HAVE_ANOTHER_NAME = "module-may-have-another-name"
     BINDING_CANNOT_BE_FOLLOWED = "binding-cannot-be-followed"
     RUNTIME_PROTOCOL_NAME = "runtime-protocol-name"
+    PYTHON_VERSION_NEEDED = "python-version-needed"
+    PYTHON_NOT_AVAILABLE = "python-not-available"
     NOT_A_GIT_REPOSITORY = "not-a-git-repository"
     UNCOMMITTED_CHANGES = "uncommitted-changes"
     COMMIT_UNSUPPORTED_FOR_BATCH = "commit-unsupported-for-batch"
@@ -299,6 +301,9 @@ class ExtractIifeRequest:
 
 
 EXPERIMENTAL_OPTION = "experimental"
+PYTHON_OPTION = "python"
+"""Every refactoring takes it: the version of Python to check against (see python_version.py). The interfaces read it,
+and start the tool with that Python; the library checks against the Python that runs it."""
 ALLOW_CALLER_INFO_CHANGES_OPTION = "allowCallerInfoChanges"
 """Every refactoring but Rename takes it, and it changes nothing: Python has no caller information. Accepting it lets one
 request work with the tool of every language."""
@@ -368,6 +373,28 @@ class RemoveUnusedReturnedValueRequest(CursorRequest):
         result = super()._request_json(workspace)
         if self.allow_earlier_release:
             result["options"] = {ALLOW_EARLIER_RELEASE_OPTION: True}
+        return result
+
+
+TYPE_OPTION = "type"
+TYPES_OPTION = "types"
+
+
+@dataclass(frozen=True)
+class AddTypeAnnotationRequest(CursorRequest):
+    type: str | None = None
+    """The type of the parameter that the cursor is on, or of what the function returns whose name it is on."""
+    types: tuple[tuple[str, str], ...] = ()
+    """Pairs of a parameter's name, or `return`, and a type, for the function whose name the cursor is on."""
+    refactoring = "add-type-annotation"
+
+    def _request_json(self, workspace: str) -> dict[str, Any]:
+        result = super()._request_json(workspace)
+        options: dict[str, Any] = result["options"]
+        if self.type is not None:
+            options[TYPE_OPTION] = self.type
+        if self.types:
+            options[TYPES_OPTION] = dict(self.types)
         return result
 
 
@@ -744,6 +771,14 @@ def parameters_in_new_order_from(options: dict[str, Any]) -> tuple[str, ...]:
 
 ALLOW_IMPORT_CHANGES_OPTION = "allowImportChanges"
 CREATE_TARGET_OPTION = "createTarget"
+
+
+def python_option(options: dict[str, Any]) -> str | None:
+    """Raises `ValueError` for an option that is not a string, such as 3.10, which JSON takes for 3.1."""
+    value = options.get(PYTHON_OPTION)
+    if value is not None and not isinstance(value, str):
+        raise ValueError(f'the option "{PYTHON_OPTION}" is a string, such as "3.8".')
+    return value
 
 
 def true_or_false_option(options: dict[str, Any], name: str) -> bool:

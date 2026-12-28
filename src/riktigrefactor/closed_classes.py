@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterable, Iterator
 
+from riktigrefactor.decorators_of_methods import is_only_a_method
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, reads_that_make_a_module
 from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
@@ -72,9 +73,8 @@ def method_whose_first_parameter_is(
         for o in module.occurrences_of_node(method)
         if o.role is OccurrenceRole.DEFINITION
     ]
-    if (
-        len(method_definitions) != 1
-        or len(context.bindings.occurrences_of(method_definitions[0].symbol)) != 1
+    if len(method_definitions) != 1 or not is_only_a_method(
+        context, file, class_node, method_definitions[0].symbol
     ):
         return None
     return class_node, method

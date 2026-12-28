@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from riktigrefactor import newer_syntax
 from riktigrefactor.class_families import ClassFamilies, Family, class_families
 from riktigrefactor.closed_classes import uses_of_class_other_than_calls
+from riktigrefactor.computed_format_strings import why_format_string_is_not_shown
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     access_of_builtin,
@@ -445,6 +446,13 @@ def find_dynamic_attribute_access(
             and len(call.args) >= 2
         }
         for node in ast.walk(file.tree):
+            computed_format = why_format_string_is_not_shown(context, file, node)
+            if computed_format is not None:
+                yield (
+                    DynamicAccess.GETATTR,
+                    computed_format,
+                    file.location_of_node(node),
+                )
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 if spells_an_attribute(node.value, names):
                     if id(node) in names_given_to_getattr_and_relatives:

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "type": "int"
+  },
+  "refuse": "already-annotated",
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

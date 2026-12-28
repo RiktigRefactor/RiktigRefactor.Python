@@ -1,0 +1,2 @@
+nested_ann_yield 1: returns-not-supported
+nested_ret_ann_yield 1: returns-not-supported

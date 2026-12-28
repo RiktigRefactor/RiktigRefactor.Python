@@ -9,6 +9,7 @@
       "id": "1-line",
       "name": "One line of Python",
       "files": { "a.py": "counter = 1\n" },
+      "setup": ["echo \"python = '$RIKTIG_PERF_PYTHON'\" > riktig.toml"],
       "workspace": ".",
       "rename": { "description": "counter", "file": "a.py", "line": 1, "column": 1, "newName": "total" }
     },
@@ -18,7 +19,7 @@
       "repo": "python-pendulum/pendulum",
       "commit": "74e7b19cba01de22b8cc44612143243aff4d0813",
       "sparse": ["src"],
-      "setup": ["rm -f pyproject.toml"],
+      "setup": ["rm -f pyproject.toml", "echo \"python = '$RIKTIG_PERF_PYTHON'\" > src/riktig.toml"],
       "directory": "src",
       "countPaths": ["src"],
       "workspace": ".",

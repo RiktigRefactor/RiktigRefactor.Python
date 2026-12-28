@@ -11,7 +11,7 @@ import abc
 import ast
 import enum
 import keyword
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -419,11 +419,11 @@ def _bound_before(parent: ast.AST, node: ast.AST) -> Iterator[ast.AST]:
             yield from _names_in_target(generator.target)
 
 
-def _is_one_of(node: ast.AST, nodes: list) -> bool:
+def _is_one_of(node: ast.AST, nodes: Iterable[ast.AST]) -> bool:
     return any(other is node for other in nodes)
 
 
-def _index_of(items: list, wanted: ast.AST) -> int:
+def _index_of(items: Iterable[ast.AST | None], wanted: ast.AST) -> int:
     return next(index for index, item in enumerate(items) if item is wanted)
 
 

@@ -13,6 +13,8 @@ import builtins
 import importlib.util
 import keyword
 import warnings as python_warnings
+from collections.abc import Callable
+from typing import Tuple, Union
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
@@ -97,6 +99,8 @@ class MoveToModuleCodes:
 
 IMPORT_CHANGE_WARNING = "import-change"
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
+_FunctionNode = Union[ast.FunctionDef, ast.AsyncFunctionDef]
+_ImportToRewrite = Tuple[SourceFile, ast.ImportFrom, ast.alias]
 _NAMES_THAT_SEE_THE_MODULE = frozenset(
     {
         "globals",
@@ -209,7 +213,7 @@ class _Move:
         )
         return Success(self.workspace.root_text, edits, (*self.warnings, *moved))
 
-    def _function_at(self, offset: int):
+    def _function_at(self, offset: int) -> tuple[_FunctionNode, Symbol]:
         at_cursor = self.bindings.occurrences_at_cursor(self.source.path, offset)
         if not at_cursor:
             raise RefusalError(
@@ -390,7 +394,9 @@ class _Move:
                 continue
             raise depends(f"uses {name}, which the other module does not have")
 
-    def _copy_import_of(self, name: str, depends) -> None:
+    def _copy_import_of(
+        self, name: str, depends: Callable[[str], RefusalError]
+    ) -> None:
         """Records that the target is to import the name the way the source does, before the function."""
         found = self._import_binding(self.source, name)
         if found is None:
@@ -631,7 +637,7 @@ class _Move:
     def _check_references(
         self,
     ) -> tuple[list[tuple[SourceFile, ast.ImportFrom, ast.alias]], bool]:
-        imports_to_rewrite = []
+        imports_to_rewrite: list[_ImportToRewrite] = []
         source_needs_import = False
         definition_start = self.source.start_offset(self.function)
         definition_end = self.source.end_offset(self.function)
@@ -728,7 +734,9 @@ class _Move:
             )
 
     def _edits(
-        self, imports_to_rewrite, source_needs_import: bool
+        self,
+        imports_to_rewrite: list[_ImportToRewrite],
+        source_needs_import: bool,
     ) -> tuple[TextEdit, ...]:
         source = self.source
         newline = newline_of(source.text)
@@ -895,7 +903,11 @@ class _Move:
         )
 
     def _uses_inside(
-        self, bindings: WorkspaceBindings, file: SourceFile, function, symbol: Symbol
+        self,
+        bindings: WorkspaceBindings,
+        file: SourceFile,
+        function: _FunctionNode,
+        symbol: Symbol,
     ) -> int:
         start, end = file.start_offset(function), file.end_offset(function)
         return sum(
@@ -906,8 +918,8 @@ class _Move:
         )
 
     def _meanings_outside_imports(
-        self, bindings: WorkspaceBindings, file: SourceFile, function
-    ) -> list[tuple]:
+        self, bindings: WorkspaceBindings, file: SourceFile, function: _FunctionNode
+    ) -> list[tuple[object, ...]]:
         """What each name outside the function and the import statements means, with the moved function as its new self."""
         excluded = [
             (file.start_offset(statement), file.end_offset(statement))
@@ -915,7 +927,7 @@ class _Move:
             if isinstance(statement, (ast.Import, ast.ImportFrom))
             or statement is function
         ]
-        meanings = []
+        meanings: list[tuple[object, ...]] = []
         for occurrence in bindings.occurrences_in_file(file.path):
             if any(start <= occurrence.start_offset < end for start, end in excluded):
                 continue
@@ -936,10 +948,10 @@ class _Move:
         return meanings
 
     def _meanings_inside(
-        self, bindings: WorkspaceBindings, file: SourceFile, function
-    ) -> list[tuple]:
+        self, bindings: WorkspaceBindings, file: SourceFile, function: _FunctionNode
+    ) -> list[tuple[object, ...]]:
         start, end = file.start_offset(function), file.end_offset(function)
-        meanings = []
+        meanings: list[tuple[object, ...]] = []
         for occurrence in bindings.occurrences_in_file(file.path):
             if (
                 not start <= occurrence.start_offset < end

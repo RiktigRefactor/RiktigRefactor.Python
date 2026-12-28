@@ -4,6 +4,17 @@ Each refusal has a code, listed in [refusal-codes.md](../refusal-codes.md).
 
 See [limitations](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/limitations.md) for what is out of scope, such as reflection, serialization by name, and updating comments and strings.
 
+## One version of Python
+
+Riktig checks a change against one version of Python, which the project or the caller [names](command-line.md#the-python-version).
+If a project targets several versions, Riktig does **not** ensure that the changes are valid on all of them.
+For example, checked against Python 3.15:
+
+- Inline Function can give `for word in "<", *words:`, and Extract Non-capturing Lambda / IIFE can give the decorator `@(lambda: loud)()`; both are syntax errors before Python 3.9.
+- `inlineAll` deletes a `def` whose annotations call a function, which Python runs before 3.14.
+
+Choose the lowest version that the project supports, and run the tests on the others: that a change is valid on the lowest does not prove that it is on a later one.
+
 ## What a program can observe about itself
 
 These are not behavior for any refactoring, and are neither refused nor warned about unless another section says so.
@@ -19,6 +30,11 @@ They follow the specification's [limitations](https://github.com/RiktigRefactor/
   Extract Non-capturing Lambda / IIFE can move it to the end of the extracted call: `__del__` of an object, the flush and close of a file that is not closed, and the `finally` of a generator that is not finished then run when the call returns, instead of when the original assigned the variable again or deleted it, or the caller's handling of an exception that leaves the call.
   Extract Non-capturing Lambda / IIFE [returns](extract-iife.md#objects-that-clean-up-when-they-are-freed) every variable that the selection assigns and that may hold more than plain values, such as strings and numbers, so what it holds lives at least as long as before, except where a variable cannot be returned.
   Cleanup at a fixed point in the code, such as a `with` statement or an explicit `close()`, is preserved.
+- Which globals a finalizer (`__del__`) still finds while Python exits.
+  Python can then set the globals of a module to `None`, first those whose names start with one underscore, then the others in the order they were first assigned.
+  A function that Extract Method makes from code that `__del__` runs can be gone by then, so the call fails (`'NoneType' object is not callable`), which Python prints and ignores.
+  Extract Non-capturing Lambda / IIFE adds no global, so it does not have this problem.
+  Rename that adds or removes the underscore, and Move Static Member to a class with another place or underscore, change what is left in the same way.
 - Names in error messages, such as the variable in the text of a `NameError` or `UnboundLocalError`, or the parameter in the `TypeError` for a missing argument.
 - Dispatch on the name of a class or function, as in `getattr(self, "visit_" + type(node).__name__)`, which `ast.NodeVisitor` also does: renaming the class `Add` makes it look for `visit_` and the new name.
 - The order of `locals()` in a function, which is that of the first mention of each variable in the code: Consolidate Duplicate Conditional Fragments and Move Statement into Branches can change it.
@@ -123,6 +139,7 @@ Files under other hidden directories, hidden files, and files under directories 
   Renaming a module-level name changes the attribute of the module that other code outside the workspace may use, and renaming a parameter changes what callers outside the workspace must pass by keyword.
 - The `__name__` and `__qualname__` of a renamed function, method, or class change, and so do tracebacks, `repr` (of a method that is used as a value, and also the `repr` that `dataclass` writes), and `inspect.signature`.
   A program that reads them can behave differently; the tool does not check for that.
+  So does what reads the names from the source text: `ast`, `symtable`, `linecache`, and the lines of `traceback`.
 - Names read with `getattr` and its relatives are found only when the name is a string literal that equals the old name; a name computed at run time is not seen, and `dir()` is not followed.
   This holds for every lookup by name, also through a module's own `__getattribute__`, `__setattr__` or `__delattr__`: Rename refuses `lib.__getattribute__("get_foo")`, but it renames `get_foo` when the name is computed, as in `getattr(lib, "get" + "_" + "foo")`, `lib.__getattribute__(name)` or `setattr(lib, name, value)`.
   The rename applies, and such a lookup then fails or finds something else.
@@ -389,6 +406,18 @@ This applies to every refactoring that checks for code using a module-level name
 - With `allowImportChanges`, a module's code can run earlier, later, or not at all.
 - `__module__`, tracebacks, and code outside the workspace that imports the function from its old module see the change.
 
+## Add Type Annotation
+
+- Variables in the body of a class are refused, and so is an attribute that is assigned outside a function.
+- A variable gets its type only where it is assigned: `x: int` without a value is not added.
+- Whether the type is right is not checked, and no import is added for it.
+- Code outside the workspace that reads annotations is not seen: a documentation generator, or a framework that finds the module or a test by itself, as pytest and its plugins do.
+- `__annotations__`, `inspect.signature`, `help`, and the source text show the type; that is refused only where the workspace may read it.
+- Code that finds a function by a name that it computes, by `eval` or `exec`, or through a frame is not looked for.
+  The program can behave differently when that code also reads the annotations, or gives the function to a library that does, as in `inspect.signature(getattr(order, name))`.
+  Such a reader can also fail: `typing.get_type_hints` raises a `NameError` for a type that is imported only under `if TYPE_CHECKING:`.
+- Code that lists the names of a module, as with `globals()`, can see the `__annotations__` that its first variable with a type adds.
+
 ## Reorder Parameters
 
 - Only functions, not methods or `__init__`, and only when every use of the function is a call that the tool can find.
@@ -407,7 +436,7 @@ This applies to every refactoring that checks for code using a module-level name
 ## The semantic model
 
 - The scope analysis is the tool's own, written from the Language Reference and cross-checked against CPython's `symtable`; it refuses a file where the two disagree.
-- Which scopes annotations are evaluated in depends on the Python version (annotation scopes exist from Python 3.14, unless `from __future__ import annotations` is used), and the tool follows the interpreter that runs it.
+- Which scopes annotations are evaluated in depends on the Python version (annotation scopes exist from Python 3.14, unless `from __future__ import annotations` is used), and the tool follows the [version that it checks against](#one-version-of-python).
 - Code nested too deeply for the interpreter that runs the tool is an error, and nothing is changed.
   Python 3.12 and 3.13 allow about 3,000 levels on Windows and 10,000 on Linux, and an expression such as `a + b + c` nests one level for each `+`; later versions allow more.
 - Imports are resolved from the workspace's paths alone: an installed package that shadows a workspace module, or a directory outside the workspace that PYTHONPATH names, is not seen.

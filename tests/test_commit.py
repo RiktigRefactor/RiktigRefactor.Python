@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 import test_cases
 from inline_approval import verify_inline
+from running_python import NAME_OF_RUNNING_VERSION
 
 from riktigrefactor import cli, extract_object_from_arguments
 from riktigrefactor.batch import parse_actions, run_actions_together
@@ -93,12 +94,13 @@ def test_commit_message_works_where_only_the_package_files_are_installed(
         ignore=shutil.ignore_patterns("__pycache__"),
     )
     without_the_current_directory = ["-P"] if sys.version_info >= (3, 11) else []
+    python = ["--python", NAME_OF_RUNNING_VERSION]
     command = [
         *(sys.executable, "-S", *without_the_current_directory),
         *("-m", "riktigrefactor", "rename"),
     ]
     result = subprocess.run(
-        [*command, "--new-name", "n", "--commit-message"],
+        [*command, "--new-name", "n", "--commit-message", *python],
         cwd=repository,
         env={**os.environ, "PYTHONPATH": str(installed)},
         capture_output=True,
@@ -398,6 +400,7 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     . r Introduce Parameter `tax` of `total`
     ! r Remove Unused Returned Value `lead` of `endgame`
     . r Reorder Parameters of `total`
+    . r Add Type Annotation to `copy`
     . r Unroll Loop
     . r Simplify Constant Condition in `check`
     . r Remove Unused Import `dumps`

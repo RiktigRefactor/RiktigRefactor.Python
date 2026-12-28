@@ -1,0 +1,2330 @@
+#### fin_reads_0_extract-method
+> extract-method --range 26:9-29:24 --new-name zq_new
+> extract-iife --range 26:9-29:24
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    r = "old"
+    try:
+        r = "new" + str(x)
+        if x > 1:
+            return r
+        return risky(x)
+    finally:
+        print("fin", r)
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### fin_overrides_0_extract-method
+> extract-method --range 26:9-29:24 --new-name zq_new
+> extract-iife --range 26:9-29:24
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    r = 0
+    try:
+        r = x * 2
+        if x > 1:
+            return r
+        return risky(x)
+    finally:
+        if r == 0:
+            return "override"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### fin_closure_0_extract-method
+> extract-method --range 28:9-29:24 --new-name zq_new
+> extract-iife --range 28:9-29:24
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    r = "old"
+    def show():
+        print("show", r)
+    try:
+        r = "new"
+        return risky(x)
+    finally:
+        show()
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### except_reads_0_extract-method
+> extract-method --range 26:9-27:24 --new-name zq_new
+> extract-iife --range 26:9-27:24
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    state = "old"
+    try:
+        state = "started"
+        return risky(x)
+    except ValueError:
+        return state
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### after_try_reads_0_extract-method
+> extract-method --range 26:9-27:24 --new-name zq_new
+> extract-iife --range 26:9-27:24
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    state = "old"
+    try:
+        state = "started"
+        return risky(x)
+    except ValueError:
+        pass
+    return state
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### after_try_unbound_0_extract-method
+> extract-method --range 25:9-26:24 --new-name zq_new
+> extract-iife --range 25:9-26:24
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    try:
+        state = "started"
+        return risky(x)
+    except ValueError:
+        pass
+    return state
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### outer_try_reads_0_extract-method
+> extract-method --range 28:17-29:32 --new-name zq_new
+> extract-iife --range 28:17-29:32
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    state = "old"
+    try:
+        if x != 5:
+            for i in range(1):
+                state = "started"
+                return risky(x)
+    except ValueError:
+        pass
+    return state
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### suppress_reads_0_extract-method
+> extract-method --range 26:9-27:24 --new-name zq_new
+> extract-iife --range 26:9-27:24
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    res = "none"
+    with contextlib.suppress(ValueError):
+        res = "in"
+        return risky(x)
+    return res
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### sup_obj_reads_0_extract-method
+> extract-method --range 26:9-27:24 --new-name zq_new
+> extract-iife --range 26:9-27:24
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    res = "none"
+    with Sup(x != 9):
+        res = "in"
+        return risky(x)
+    return res
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### loop_continue_reads_0_extract-method
+> extract-method --range 27:13-28:28 --new-name zq_new
+> extract-iife --range 27:13-28:28
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    last = None
+    for v in (x, 0, 3):
+        try:
+            last = v
+            return risky(v)
+        except ValueError:
+            continue
+        except KeyError:
+            break
+    return ("fell", last)
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### loop_next_iter_reads_0_extract-method
+> extract-method --range 27:13-30:28 --new-name zq_new
+> extract-iife --range 27:13-30:28
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    seen = 0
+    for v in (0, x, 0):
+        with Sup():
+            if seen:
+                return ("seen", seen, v)
+            seen = seen + 1 + v
+            return risky(v)
+    return ("end", seen)
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### cb_before_0_extract-method
+> extract-method --range 28:9-29:19 --new-name zq_new
+> extract-iife --range 28:9-29:19
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    cbs = []
+    r = "old"
+    cbs.append(lambda: r)
+    if x:
+        r = "new"
+        return cbs
+    return cbs
+def g(x):
+    return [c() for c in f(x)]
+for a in [(0,), (1,), (2,), (9,)]: call(g, *a)
+#### gen_finally_0_extract-method
+> extract-method --range 28:13-29:21 --new-name zq_new
+> extract-iife --range 28:13-29:21
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    r = "old"
+    try:
+        yield 1
+        if x:
+            r = "new"
+            return r
+        yield 2
+    finally:
+        print("fin", r)
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### sys_exit_patched_0_extract-method
+> extract-method --range 25:9-27:20 --new-name zq_new
+> extract-iife --range 25:9-27:20
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x:
+        if x == 1:
+            return "one"
+        sys.exit(3)
+    return "end"
+def g(x):
+    old = sys.exit
+    if x == 2: sys.exit = lambda *a: None
+    try:
+        return f(x)
+    finally:
+        sys.exit = old
+for a in [(0,), (1,), (2,), (9,)]: call(g, *a)
+#### exit_builtin_0_extract-method
+> extract-method --range 25:9-27:16 --new-name zq_new
+> extract-iife --range 25:9-27:16
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x:
+        if x == 1:
+            return "one"
+        exit(3)
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### assert_false_O_0_extract-method
+: flags -O
+: own process
+> extract-method --range 25:9-27:30 --new-name zq_new
+> extract-iife --range 25:9-27:30
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x:
+        if x == 1:
+            return "one"
+        assert False, "never"
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### debug_raise_O_0_extract-method
+: flags -O
+: own process
+> extract-method --range 25:9-28:36 --new-name zq_new
+> extract-iife --range 25:9-28:36
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x:
+        if x == 1:
+            return "one"
+        if __debug__:
+            raise ValueError("dbg")
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### while_true_break_nested_else_0_extract-method
+> extract-method --range 25:9-30:22 --new-name zq_new
+> extract-iife --range 25:9-30:22
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x:
+        while True:
+            for i in range(x):
+                if i == 5:
+                    return "five"
+            else:
+                break
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### while_true_break_in_try_0_extract-method
+> extract-method --range 25:9-31:23 --new-name zq_new
+> extract-iife --range 25:9-31:23
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x:
+        while True:
+            try:
+                return risky(x)
+            except KeyError:
+                break
+            finally:
+                x += 8
+    return ("end", x)
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### while_1_0_extract-method
+> extract-method --range 25:9-28:19 --new-name zq_new
+> extract-iife --range 25:9-28:19
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x:
+        while 1:
+            if x > 1:
+                return x
+            x += 1
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### while_true_else_0_extract-method
+> extract-method --range 25:9-30:17 --new-name zq_new
+> extract-iife --range 25:9-30:17
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x:
+        while True:
+            if x > 1:
+                return x
+            x += 1
+        else:
+            pass
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### while_cond_var_0_extract-method
+> extract-method --range 26:9-29:22 --new-name zq_new
+> extract-iife --range 26:9-29:22
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    T = True
+    if x:
+        while T:
+            if x > 1:
+                return x
+            T = False
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### while_true_shadowed_inner_break_0_extract-method
+> extract-method --range 25:9-30:21 --new-name zq_new
+> extract-iife --range 25:9-30:21
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x:
+        while True:
+            while True:
+                break
+            if x:
+                break
+            return 1
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### for_count_0_extract-method
+> extract-method --range 25:9-27:25 --new-name zq_new
+> extract-iife --range 25:9-27:25
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x:
+        for i in itertools.count():
+            if i == x:
+                return i
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### for_else_return_0_extract-method
+> extract-method --range 25:9-29:26 --new-name zq_new
+> extract-iife --range 25:9-29:26
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        for i in range(x):
+            if i == 1:
+                break
+        else:
+            return "else"
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### match_guard_wild_0_extract-method
+: python 3.10
+> extract-method --range 25:9-29:31 --new-name zq_new
+> extract-iife --range 25:9-29:31
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        match x:
+            case 0:
+                return "zero"
+            case _ if x < 2:
+                return "small"
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### match_capture_0_extract-method
+: python 3.10
+> extract-method --range 25:9-29:29 --new-name zq_new
+> extract-iife --range 25:9-29:29
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        match x:
+            case 0:
+                return "zero"
+            case other:
+                return other
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### match_seq_star_0_extract-method
+: python 3.10
+> extract-method --range 25:9-29:29 --new-name zq_new
+> extract-iife --range 25:9-29:29
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        match [x]:
+            case [0]:
+                return "zero"
+            case [*_]:
+                return "seq"
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### match_or_wild_0_extract-method
+: python 3.10
+> extract-method --range 25:9-29:30 --new-name zq_new
+> extract-iife --range 25:9-29:30
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        match x:
+            case 0 | 1:
+                return "low"
+            case (2 | _):
+                return "rest"
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### match_class_wild_0_extract-method
+: python 3.10
+> extract-method --range 25:9-29:29 --new-name zq_new
+> extract-iife --range 25:9-29:29
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        match x:
+            case int():
+                return "int"
+            case object():
+                return "obj"
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### if_elif_no_else_0_extract-method
+> extract-method --range 25:9-28:25 --new-name zq_new
+> extract-iife --range 25:9-28:25
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        if x == 0:
+            return "zero"
+        elif x == 1:
+            return "one"
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### if_true_0_extract-method
+> extract-method --range 25:9-26:23 --new-name zq_new
+> extract-iife --range 25:9-26:23
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        if True:
+            return "t"
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### try_return_except_pass_0_extract-method
+> extract-method --range 25:9-28:17 --new-name zq_new
+> extract-iife --range 25:9-28:17
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        try:
+            return risky(x)
+        except ValueError:
+            pass
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### try_all_return_0_extract-method
+> extract-method --range 25:9-30:21 --new-name zq_new
+> extract-iife --range 25:9-30:21
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        try:
+            v = risky(x)
+        except ValueError:
+            return "ve"
+        else:
+            return v
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### try_finally_swallow_0_extract-method
+> extract-method --range 25:9-29:22 --new-name zq_new
+> extract-iife --range 25:9-29:22
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    for i in range(2):
+        try:
+            return risky(x)
+        finally:
+            if x == 0:
+                break
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### try_finally_returns_only_0_extract-method
+> extract-method --range 25:9-28:25 --new-name zq_new
+> extract-iife --range 25:9-28:25
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        try:
+            v = risky(x)
+        finally:
+            return "fin"
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### with_open_shadowed_0_extract-method
+> extract-method --range 27:9-28:28 --new-name zq_new
+> extract-iife --range 27:9-28:28
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def open(p):
+    return Sup()
+def f(x):
+    if x != 5:
+        with open("p") as fh:
+            return risky(x)
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### with_real_open_0_extract-method
+> extract-method --range 25:9-26:46 --new-name zq_new
+> extract-iife --range 25:9-26:46
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        with open(__file__) as fh:
+            return risky(x) + len(fh.read(1))
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### with_lock_0_extract-method
+> extract-method --range 25:9-26:28 --new-name zq_new
+> extract-iife --range 25:9-26:28
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        with Sup():
+            return risky(x)
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### with_open_and_sup_0_extract-method
+> extract-method --range 25:9-26:28 --new-name zq_new
+> extract-iife --range 25:9-26:28
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        with open(__file__) as fh, Sup():
+            return risky(x)
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### raise_end_0_extract-method
+> extract-method --range 28:13-30:30 --new-name zq_new
+> extract-iife --range 28:13-30:30
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    out = []
+    for i in range(3):
+        out.append(i)
+        if i == x:
+            if x == 1:
+                return out
+            raise KeyError(x)
+    return ("end", out)
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### bare_return_vs_none_0_extract-method
+> extract-method --range 25:9-27:15 --new-name zq_new
+> extract-iife --range 25:9-27:15
+> extract-method --range 29:9-29:15 --new-name zq_new
+> extract-iife --range 29:9-29:15
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x == 0:
+        if x:
+            return None
+        return
+    if x == 1:
+        return
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### in_finally_0_extract-method
+> extract-method --range 28:13-29:26 --new-name zq_new
+> extract-iife --range 28:13-29:26
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    try:
+        v = risky(x)
+    finally:
+        if x == 9:
+            print("swallow")
+            return "nine"
+    return v
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### in_except_bare_raise_0_extract-method
+> extract-method --range 27:9-29:14 --new-name zq_new
+> extract-iife --range 27:9-29:14
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    try:
+        return risky(x)
+    except (ValueError, KeyError) as e:
+        if x == 0:
+            return str(e)
+        raise
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### except_as_unbinds_0_extract-method
+> extract-method --range 28:9-31:17 --new-name zq_new
+> extract-iife --range 28:9-31:17
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    e = "outer"
+    try:
+        return risky(x)
+    except ValueError as e:
+        if x == 0:
+            e = "handled"
+            return e
+        return 1
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### unbound_on_one_path_0_extract-method
+> extract-method --range 28:13-30:26 --new-name zq_new
+> extract-iife --range 28:13-30:26
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x > 1:
+        y = "set"
+    try:
+        if x != 5:
+            if x == 2:
+                return y
+            return "no y"
+    except NameError:
+        return "caught"
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### unbound_read_after_return_path_0_extract-method
+> extract-method --range 27:9-29:17 --new-name zq_new
+> extract-iife --range 27:9-29:17
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x:
+        z = x
+    for i in range(1):
+        if x == 0:
+            return "zero"
+        return z
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### walrus_comp_0_extract-method
+: python 3.8
+> extract-method --range 26:9-27:20 --new-name zq_new
+> extract-iife --range 26:9-27:20
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    y = "old"
+    try:
+        vals = [y := risky(v) for v in (1, x)]
+        return vals
+    except ValueError:
+        return y
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### nonlocal_write_0_extract-method
+> extract-method --range 28:13-29:25 --new-name zq_new
+> extract-iife --range 28:13-29:25
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    total = 0
+    def inner():
+        nonlocal total
+        if x:
+            total = x
+            return total
+        return -1
+    return inner(), total
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### global_write_0_extract-method
+> extract-method --range 27:9-28:17 --new-name zq_new
+> extract-iife --range 27:9-28:17
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+G = 0
+def f(x):
+    global G
+    if x:
+        G = x
+        return G
+    return G
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### del_then_return_0_extract-method
+> extract-method --range 26:9-27:24 --new-name zq_new
+> extract-iife --range 26:9-27:24
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    tmp = [x]
+    try:
+        del tmp
+        return risky(x)
+    except ValueError:
+        try:
+            return tmp
+        except NameError:
+            return "deleted"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### async_fn_0_extract-method
+> extract-method --range 27:9-29:24 --new-name zq_new
+> extract-iife --range 27:9-29:24
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+import asyncio
+async def af(x):
+    await asyncio.sleep(0)
+    if x:
+        if x == 1:
+            return "one"
+        return risky(x)
+    await asyncio.sleep(0)
+    return "end"
+def f(x):
+    return asyncio.run(af(x))
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### async_gen_0_extract-method
+: python 3.7
+> extract-method --range 27:9-28:15 --new-name zq_new
+> extract-iife --range 27:9-28:15
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+import asyncio
+async def ag(x):
+    yield 1
+    if x:
+        print("leaving")
+        return
+    yield 2
+def f(x):
+    async def run():
+        return [v async for v in ag(x)]
+    return asyncio.run(run())
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### gen_return_value_0_extract-method
+> extract-method --range 27:13-29:28 --new-name zq_new
+> extract-iife --range 27:13-29:28
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    yield "a"
+    for i in range(3):
+        if i == x:
+            if i == 1:
+                return "one"
+            return risky(x)
+    yield "b"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### lambda_default_capture_0_extract-method
+> extract-method --range 26:9-28:24 --new-name zq_new
+> extract-iife --range 26:9-28:24
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    k = 1
+    if x:
+        k = k + x
+        fn = lambda v, k=k: v + k
+        return fn(1), k
+    return k
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### class_body_in_block_0_extract-method
+> extract-method --range 26:9-29:19 --new-name zq_new
+> extract-iife --range 26:9-29:19
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    base = 1
+    if x:
+        base = base + x
+        class C:
+            v = base
+        return C.v
+    return base
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### loop_var_after_0_extract-method
+> extract-method --range 26:13-27:21 --new-name zq_new
+> extract-iife --range 26:13-27:21
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    for i in range(3):
+        if i == x:
+            i = i * 100
+            return i
+    return ("end", i)
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### nested_def_return_0_extract-method
+> extract-method --range 25:9-29:32 --new-name zq_new
+> extract-iife --range 25:9-29:32
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x:
+        def inner():
+            return "inner"
+        if x > 1:
+            return inner()
+        raise KeyError(inner())
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### try_else_fall_0_extract-method
+> extract-method --range 25:9-31:25 --new-name zq_new
+> extract-iife --range 25:9-31:25
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    if x != 5:
+        try:
+            v = risky(x)
+        except ValueError:
+            return "ve"
+        else:
+            if v > 10:
+                return v
+    return "end"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### ends_branch_ends_fn_0_extract-method
+> extract-method --range 28:9-30:23 --new-name zq_new
+> extract-iife --range 28:9-30:23
+> extract-method --range 32:9-32:28 --new-name zq_new
+> extract-iife --range 32:9-32:28
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    out = [x]
+    if x == 0:
+        out.append("z")
+    elif x == 1:
+        out.append("one")
+        if out:
+            return out
+    else:
+        out.append("other")
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### ends_branch_not_fn_0_extract-method
+> extract-method --range 26:9-28:23 --new-name zq_new
+> extract-iife --range 26:9-28:23
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    out = [x]
+    if x == 1:
+        out.append("one")
+        if x > 5:
+            return out
+    out.append("tail")
+    return out
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### ends_match_branch_0_extract-method
+: python 3.10
+> extract-method --range 29:13-31:29 --new-name zq_new
+> extract-iife --range 29:13-31:29
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    out = [x]
+    match x:
+        case 0:
+            out.append("z")
+        case 1:
+            out.append("one")
+            if len(out) > 5:
+                return "big"
+        case _:
+            pass
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### ends_loop_else_0_extract-method
+> extract-method --range 27:9-28:25 --new-name zq_new
+> extract-iife --range 27:9-28:25
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    for i in range(x):
+        pass
+    else:
+        if x > 1:
+            return "big"
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### ends_try_branch_0_extract-method
+> extract-method --range 27:9-28:26 --new-name zq_new
+> extract-iife --range 27:9-28:26
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    try:
+        v = risky(x)
+    except ValueError:
+        if x == 0:
+            return "zero"
+    else:
+        print("else", v)
+    finally:
+        print("fin")
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### ends_with_body_0_extract-method
+> extract-method --range 25:9-26:28 --new-name zq_new
+> extract-iife --range 25:9-26:28
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    with Sup():
+        if x == 0:
+            return risky(x)
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)
+#### ends_if_in_loop_0_extract-method
+> extract-method --range 26:13-27:30 --new-name zq_new
+> extract-iife --range 26:13-27:30
+--- main.py
+import sys, contextlib, itertools
+class Sup:
+    def __init__(self, on=True): self.on = on
+    def __enter__(self): return self
+    def __exit__(self, t, v, tb): return self.on and t is not None
+def call(f, *a):
+    try:
+        r = f(*a)
+        if hasattr(r, "__next__"):
+            out = []
+            try:
+                while True: out.append(next(r))
+            except StopIteration as s:
+                out.append(("ret", s.value))
+            r = out
+        print(f.__name__, a, "->", repr(r))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def risky(v):
+    if v == 0: raise ValueError("zero")
+    if v == 9: raise KeyError("nine")
+    return v * 10
+def f(x):
+    for i in range(2):
+        if i == x:
+            if x == 0:
+                return "zero"
+        else:
+            print("iter", i)
+for a in [(0,), (1,), (2,), (9,)]: call(f, *a)

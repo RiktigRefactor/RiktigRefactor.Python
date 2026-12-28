@@ -15,6 +15,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import FrozenSet
 
 from riktigrefactor import newer_syntax
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
@@ -25,7 +26,9 @@ from riktigrefactor.closed_classes import (
     symbol_of_class,
     why_a_class_may_have_unseen_subclasses,
 )
+from riktigrefactor.decorators_of_methods import Made, what_decorators_make
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.names_given_to_test_cases import where_test_gets_a_computed_name
 from riktigrefactor.names_in_strings import (
     global_may_be_rebound,
     look_for_paths_naming_globals,
@@ -62,7 +65,7 @@ from riktigrefactor.strings_as_types import (
     string_annotation_naming,
     string_used_as_a_type_naming,
 )
-from riktigrefactor.type_hints import TypeHints
+from riktigrefactor.type_hints import NotKnown, TypeHints
 from riktigrefactor.workspace import SourceFile
 
 _FUNCTION_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -134,7 +137,7 @@ class ClassDefinition:
         return self.file.location_of_node(self.node)
 
 
-Family = frozenset  # of the symbols of its classes
+Family = FrozenSet[Symbol]  # of its classes
 
 
 def _is_plain_literal(file: SourceFile, node: ast.expr) -> bool:
@@ -196,7 +199,7 @@ class ClassFamilies:
             for related in self._related[pending.pop()] - found:
                 found.add(related)
                 pending.append(related)
-        return Family(found)
+        return frozenset(found)
 
     def family_of_class(self, file: SourceFile, class_node: ast.ClassDef) -> Family:
         return self.family_of(symbol_of_class(self.context, file, class_node))
@@ -306,6 +309,13 @@ class ClassFamilies:
                     f"the workspace changes by which names unittest finds the methods of {member.node.name}",
                     member.location,
                 )
+            if is_test_case(base):
+                where = where_test_gets_a_computed_name(self, family)
+                if where is not None:
+                    return (
+                        f"{member.node.name} is a unittest.TestCase, which may get the name of a method here, computed",
+                        where,
+                    )
         if any(is_exception(base) for _, base in self.standard_bases(family)):
             return self._class_that_may_have_a_caught_class_as_its_base(names)
         return None
@@ -367,6 +377,29 @@ class ClassFamilies:
         )
         return None if class_symbol is None else self.family_of(class_symbol)
 
+    def is_certainly_an_object(self, file: SourceFile, node: ast.expr) -> bool:
+        """Not a class: for what is of a family for certain, or by its type hints."""
+        if self._is_a_class_or_super(file, node):
+            return False
+        if self._class_of_object(file, node) is not None:
+            return True
+        if self.type_hints is None:
+            return False
+        found = self.type_hints.type_of(file, node)
+        return not isinstance(found, NotKnown) and not any(
+            choice.is_the_class for choice in found.choices
+        )
+
+    def _is_a_class_or_super(self, file: SourceFile, node: ast.expr) -> bool:
+        return (
+            self.class_named_by(file, node) is not None
+            or self._class_received_as_first_parameter(file, node) is not None
+            or (
+                isinstance(node, ast.Call)
+                and self._is_builtin(file, node.func, "super")
+            )
+        )
+
     def _class_of_object(self, file: SourceFile, node: ast.expr) -> Symbol | None:
         """A class of the family of the object that the expression certainly gives."""
         if isinstance(node, ast.Call):
@@ -396,33 +429,24 @@ class ClassFamilies:
         return symbol_of_class(self.context, file, found[0])
 
     def receives_an_object(self, file: SourceFile, method: ast.AST) -> bool:
-        return method.name not in METHODS_RECEIVING_THE_CLASS and (
-            not method.decorator_list
-            or self._is_only_decorated_with(file, method, "property")
-            or all(
-                decorates_for_pytest(self.context, file, d)
-                for d in method.decorator_list
+        if method.name in METHODS_RECEIVING_THE_CLASS:
+            return False
+        made = what_decorators_make(self.context, file, method)
+        return (
+            made is not None
+            and made
+            not in (
+                Made.STATIC_METHOD,
+                Made.CLASS_METHOD,
             )
+        ) or all(
+            decorates_for_pytest(self.context, file, d) for d in method.decorator_list
         )
 
     def receives_a_class(self, file: SourceFile, method: ast.AST) -> bool:
         if method.name == "__new__":
             return not method.decorator_list
-        return self._is_only_decorated_with(file, method, "classmethod")
-
-    def _is_only_decorated_with(
-        self, file: SourceFile, method: ast.AST, *names: str
-    ) -> bool:
-        return len(method.decorator_list) == 1 and self._is_builtin(
-            file, method.decorator_list[0], *names
-        )
-
-    def is_plain_static_or_class_method(
-        self, file: SourceFile, method: ast.AST
-    ) -> bool:
-        return not method.decorator_list or self._is_only_decorated_with(
-            file, method, "staticmethod", "classmethod"
-        )
+        return what_decorators_make(self.context, file, method) is Made.CLASS_METHOD
 
     def _class_constructed_by(self, file: SourceFile, call: ast.Call) -> Symbol | None:
         symbol = self.class_named_by(file, call.func)
@@ -832,7 +856,7 @@ class ClassFamilies:
     def _may_lose_track_of_the_class_it_receives(
         self, file: SourceFile, method: ast.AST
     ) -> bool:
-        if len(method.decorator_list) > 1 and any(
+        if what_decorators_make(self.context, file, method) is None and any(
             self._is_builtin(file, d, "classmethod") for d in method.decorator_list
         ):
             return True  # another decorator gets the class
@@ -1006,12 +1030,11 @@ class ClassFamilies:
             first_argument = call.args[0]
         if method.name == "__new__":
             return self._makes_an_object_of(file, attribute, family)
-        if self._is_only_decorated_with(
-            member.file, method, "staticmethod", "classmethod"
-        ):
+        made = what_decorators_make(self.context, member.file, method)
+        if made in (Made.STATIC_METHOD, Made.CLASS_METHOD):
             return True
         return (
-            not method.decorator_list
+            made is Made.METHOD
             and first_argument is not None
             and self._class_of_object(file, first_argument) in family
         )

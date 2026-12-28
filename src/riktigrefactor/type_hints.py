@@ -20,7 +20,11 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Union
 
 from riktigrefactor import newer_syntax, syntax_trees
-from riktigrefactor.class_namespaces import origin_of_expression, standard_object
+from riktigrefactor.class_namespaces import (
+    classes_it_stands_for,
+    origin_of_expression,
+    standard_object,
+)
 from riktigrefactor.closed_classes import METHODS_RECEIVING_THE_CLASS, symbol_of_class
 from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.protocol import Location
@@ -366,8 +370,10 @@ class TypeHints:
         if not isinstance(choice.of_library, type):
             return None
         for member, base in self.families.standard_bases(family):
-            standard = base if isinstance(base, type) else tuple  # `NamedTuple`
-            if issubclass(standard, choice.of_library):
+            classes = classes_it_stands_for(base)
+            if classes is None or any(
+                issubclass(c, choice.of_library) for c in classes
+            ):
                 return f"an object of {choice.of_library.__name__} can be an object of {member.node.name}"
         return None
 
@@ -447,8 +453,11 @@ class TypeHints:
                 ):
                     yield None
                 else:
-                    found = standard_object(origin)
-                    yield found if isinstance(found, type) else origin.name
+                    classes = classes_it_stands_for(standard_object(origin))
+                    if classes is None:
+                        yield origin.name
+                    else:
+                        yield from classes
 
     def _ancestors(self, class_symbol: Symbol) -> list[Symbol | type | str | None]:
         """The class itself first, then its bases, those of the nearest classes first."""

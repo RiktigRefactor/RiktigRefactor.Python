@@ -31,12 +31,16 @@ _DEFINITION = {
 }
 _IDENTIFIER_OR_COMMENT = re.compile(rf"#[^\r\n]*|({IDENTIFIER})")
 _IDENTIFIER_AT_END = re.compile(rf"{IDENTIFIER}\Z")
+_IDENTIFIER_AFTER_ANOTHER_CHARACTER = re.compile(
+    rf"[^{NAME_CHARACTERS}]({IDENTIFIER})\Z"
+)
 _IDENTIFIER_AFTER_STARS = re.compile(rf"\*{{0,2}}\s*({IDENTIFIER})")
 _IDENTIFIER_AT_START = re.compile(IDENTIFIER)
 _EXCEPT_AS_NAME = re.compile(
     rf"(?:[\s)]|\\\r\n|\\\r|\\\n|#[^\r\n]*)*as(?:\s|\\\r\n|\\\r|\\\n)+({IDENTIFIER})"
 )
 _MAPPING_REST = re.compile(rf"\*\*(?:\s|\\\r\n|\\\r|\\\n|#[^\r\n]*)*({IDENTIFIER})")
+_LENGTH_THAT_ALMOST_EVERY_IDENTIFIER_FITS_IN = 64
 _MAXIMUM_IDENTIFIER_LENGTH_TO_SCAN_BACK = 4096
 
 Span = Tuple[int, int, str]
@@ -98,6 +102,13 @@ def identifier_at_start(file: SourceFile, offset: int, expected_name: str) -> Sp
 
 
 def identifier_before(file: SourceFile, end_offset: int, expected_name: str) -> Span:
+    window_start = max(0, end_offset - _LENGTH_THAT_ALMOST_EVERY_IDENTIFIER_FITS_IN)
+    match = _IDENTIFIER_AFTER_ANOTHER_CHARACTER.search(
+        file.text[window_start:end_offset]
+    )
+    if match is not None:
+        start = window_start + match.start(1)
+        return _checked(file, start, end_offset, expected_name)
     window_start = max(0, end_offset - _MAXIMUM_IDENTIFIER_LENGTH_TO_SCAN_BACK)
     match = _IDENTIFIER_AT_END.search(file.text[window_start:end_offset])
     if match is None:
@@ -144,7 +155,7 @@ def declared_names(
 
 def import_alias_names(
     file: SourceFile, alias_start: int, alias_end: int, name: str, as_name: str | None
-):
+) -> tuple[Span, Span | None]:
     """Returns (span of the first part of the imported name, span of the name after `as` or None)."""
     words = identifiers_in(file, alias_start, alias_end)
     if not words:

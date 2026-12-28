@@ -175,10 +175,10 @@ def paths_through_links(path: str, links: list[tuple[str, str]]) -> tuple[str, .
 
 def files_without_suffix(root: Path) -> list[Path]:
     """Files such as `bin/report`, which can be scripts."""
-    return sorted(path for path in _files_of_the_program(root) if not path.suffix)
+    return sorted(path for path in files_of_the_program(root) if not path.suffix)
 
 
-def _files_of_the_program(root: Path) -> Iterator[Path]:
+def files_of_the_program(root: Path) -> Iterator[Path]:
     """Every file under the root, outside hidden directories and those that are never read or read only when connected."""
     pending = [root]
     while pending:
@@ -211,7 +211,7 @@ def doctests_of_text_files(root: Path) -> dict[str, str]:
     `doctest.testfile`, `python -m doctest`, and `pytest --doctest-glob` run; by the path relative to the root.
     """
     found = {}
-    for path in _files_of_the_program(root):
+    for path in files_of_the_program(root):
         if not path.suffix or path.suffix.lower() in PYTHON_SUFFIXES:
             continue
         if path.stat().st_size > _LARGEST_SCRIPT:

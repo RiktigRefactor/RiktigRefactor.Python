@@ -1557,7 +1557,9 @@ def _is_same_symbol(old: Symbol, new: Symbol) -> bool:
     return old == new
 
 
-def _request_from_options(location: Location, options: dict) -> MoveStaticMemberRequest:
+def _request_from_options(
+    location: Location, options: dict[str, object]
+) -> MoveStaticMemberRequest:
     true_or_false_option(options, "widenAccessibility")
     return MoveStaticMemberRequest(
         location.file,

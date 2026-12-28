@@ -11,6 +11,7 @@ See the [specification's page](https://github.com/RiktigRefactor/riktigrefactor.
 def total(price, count):
     return price * count * 1.25
 
+
 def bill(price):
     return total(price, 2) + total(price, count=3)
 ```
@@ -22,6 +23,7 @@ With `1.25` selected and the name `tax`:
 ```python
 def total(price, count, tax):
     return price * count * tax
+
 
 def bill(price):
     return total(price, 2, 1.25) + total(price, count=3, tax=1.25)

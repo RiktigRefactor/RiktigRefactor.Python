@@ -12,8 +12,9 @@ import copy
 import io
 import keyword
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import TypeVar
 
 from riktigrefactor import newer_syntax, parentheses, syntax_trees
 from riktigrefactor.definite_assignment import AssignmentFlow, OccurrenceIndex
@@ -54,6 +55,7 @@ from riktigrefactor.semantics import (
     Occurrence,
     OccurrenceRole,
     Scope,
+    ScopeKey,
     ScopeKind,
     Symbol,
     SymbolKind,
@@ -142,12 +144,15 @@ def _refuse(
     return RefusalError(code, message, location, suggestion)
 
 
+_Node = TypeVar("_Node", bound=ast.AST)
+
+
 @dataclass
 class _Function:
     file: SourceFile
     node: ast.FunctionDef
     symbol: Symbol
-    scope_path: tuple
+    scope_path: tuple[ScopeKey, ...]
     statements_before_return: list[ast.stmt]
     returned: ast.expr
     parameter_names: list[str]
@@ -794,7 +799,10 @@ def _first_statement_of(function_node: ast.AST) -> ast.stmt:
 
 
 def _would_become_docstring(
-    assignments, function: _Function, statement: ast.stmt, call: ast.Call
+    assignments: list[_Assignment],
+    function: _Function,
+    statement: ast.stmt,
+    call: ast.Call,
 ) -> bool:
     if assignments:
         return False
@@ -1689,7 +1697,8 @@ def _verify_plan(
 
 
 def _in_order(
-    occurrences: list[Occurrence], expected
+    occurrences: list[Occurrence],
+    expected: Callable[[Occurrence], _ExpectedSymbol],
 ) -> list[tuple[OccurrenceRole, _ExpectedSymbol]]:
     ordered = sorted(occurrences, key=lambda o: (o.start_offset, o.role.value))
     return [(o.role, expected(o)) for o in ordered]
@@ -1732,7 +1741,7 @@ def _expected_statements(function: _Function, plan: _CallPlan) -> list[ast.stmt]
     return statements
 
 
-def _copy_with_names(node: ast.AST, names_by_node: dict[int, str]):
+def _copy_with_names(node: _Node, names_by_node: dict[int, str]) -> _Node:
     duplicate = copy.deepcopy(node)
     for original, copied in zip(ast.walk(node), ast.walk(duplicate)):
         if id(original) in names_by_node:

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from inline_approval import verify_inline
+from running_python import save_the_running_version_for
 from test_batch import commit_of, rename
 from test_commit import git, last_commit_message
 from test_mcp import call, result_of
@@ -193,6 +194,7 @@ def test_a_batch_without_such_a_warning_keeps_the_proven_prefix():
 
 def test_an_mcp_result_names_the_warning(tmp_path):
     (tmp_path / "main.py").write_bytes(PUBLIC_FUNCTION.encode())
+    save_the_running_version_for(tmp_path)
     arguments = {
         "workspace": str(tmp_path),
         "location": {"file": "main.py", "selectionPattern": r"def (total)"},

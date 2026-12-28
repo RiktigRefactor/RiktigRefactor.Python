@@ -23,7 +23,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 if TYPE_CHECKING:
     from riktigrefactor.protocol import Location
-    from riktigrefactor.semantics import Occurrence, Symbol
+    from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol
 
 _STANDARD_MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED = {"antigravity", "this"}
 _WORDS_OF_CODE_THAT_LOADS_MODULES_BY_NAME = (
@@ -100,7 +100,7 @@ class NameMeanings:
         occurrences_of_symbol: dict[Symbol, list[Occurrence]],
         occurrences_of_node: Callable[[str, ast.AST], list[Occurrence]],
         make_symbol: Callable[[str, str, str], Symbol],
-        binding_roles: frozenset,
+        binding_roles: frozenset[OccurrenceRole],
         roots: ImportRoots,
     ) -> None:
         self.workspace = workspace

@@ -1,0 +1,5287 @@
+#### pickle_namedtuple
+> rename --at 3:1 --new-name zq
+--- main.py
+import pickle
+from collections import namedtuple
+Point = namedtuple("Point", "x y")
+try:
+    print(pickle.loads(pickle.dumps(Point(1, 2)))[0])
+except Exception as e:
+    print(type(e).__name__)
+#### pickle_enum
+> rename --at 2:1 --new-name zq
+--- main.py
+import pickle, enum
+Color = enum.Enum("Color", "RED GREEN")
+try:
+    print(pickle.loads(pickle.dumps(Color.RED)).value)
+except Exception as e:
+    print(type(e).__name__)
+#### pickle_type
+> rename --at 2:1 --new-name zq
+--- main.py
+import pickle
+Thing = type("Thing", (), {})
+try:
+    print(type(pickle.loads(pickle.dumps(Thing()))) is Thing)
+except Exception as e:
+    print(type(e).__name__)
+#### pickle_typevar
+> rename --at 2:1 --new-name zq
+--- main.py
+import pickle, typing
+Ident = typing.TypeVar("Ident")
+try:
+    print(pickle.loads(pickle.dumps(Ident)) is Ident)
+except Exception as e:
+    print(type(e).__name__)
+#### pickle_dataclass
+: python 3.12
+> rename --at 2:1 --new-name zq
+--- main.py
+import pickle, dataclasses
+Rec = dataclasses.make_dataclass("Rec", ["a"], module=__name__)
+try:
+    print(pickle.loads(pickle.dumps(Rec(1))).a)
+except Exception as e:
+    print(type(e).__name__)
+#### pickle_function
+> rename --at 2:5 --new-name zq
+--- main.py
+import pickle
+def work(a):
+    return a
+print(pickle.loads(pickle.dumps(work))(3))
+#### deepcopy_namedtuple
+> rename --at 3:1 --new-name zq
+--- main.py
+import copy
+from collections import namedtuple
+Point = namedtuple("Point", "x y")
+print(copy.deepcopy(Point(1, [2]))[1])
+#### tstring-1
+: python 3.14
+> rename --at 1:7 --new-name zq
+--- main.py
+def f(name):
+    t = t"select {name}"
+    return [i.expression for i in t.interpolations]
+print(f(1))
+#### tstring_global
+: python 3.14
+> rename --at 1:1 --new-name zq
+--- main.py
+user = 4
+t = t"select {user} {user + 1!r}"
+print({i.expression: i.value for i in t.interpolations})
+#### partial_kw
+> rename --at 2:7 --new-name zq
+--- main.py
+import functools
+def f(x, y=1):
+    return x + y
+g = functools.partial(f, x=2)
+print(g())
+#### thread_kwargs
+> rename --at 2:7 --new-name zq
+--- main.py
+import threading
+def f(x):
+    print(x)
+t = threading.Thread(target=f, kwargs={"x": 2}); t.start(); t.join()
+#### format_locals
+> rename --at 1:7 --new-name zq
+--- main.py
+def f(x):
+    return "%(x)s" % locals()
+print(f(1))
+#### slots
+> rename --at 4:14 --new-name zq
+--- main.py
+class C:
+    __slots__ = ("total",)
+    def __init__(self):
+        self.total = 1
+    def get(self):
+        return self.total
+print(C().get())
+#### matchargs
+: python 3.10
+> rename --at 4:14 --new-name zq
+--- main.py
+class C:
+    __match_args__ = ("total",)
+    def __init__(self):
+        self.total = 1
+    def get(self):
+        return self.total
+match C():
+    case C(1): print("one")
+    case _: print("other")
+#### class_cell_name
+> rename --at 3:9 --new-name __class__
+--- main.py
+class B:
+    def go(self):
+        c = 5
+        return c, __class__.__name__
+print(B().go())
+#### local_to_super
+> rename --at 5:9 --new-name super
+--- main.py
+class A:
+    def go(self): return "A"
+class B(A):
+    def go(self):
+        c = 5
+        return super().go(), c
+print(B().go())
+#### alias_super
+> rename --at 1:1 --new-name zq
+--- main.py
+sup = super
+class A:
+    def go(self): return "A"
+class B(A):
+    def go(self):
+        return sup(B, self).go()
+print(B().go())
+#### pep695
+: python 3.12
+> rename --at 1:7 --new-name K
+--- main.py
+class T: pass
+def f[U](x: T, y: U) -> T: return x
+type Alias[K] = dict[K, T]
+print(f.__annotations__["x"] is T, Alias.__value__.__args__[1] is T)
+#### except_star
+: python 3.11
+> rename --at 2:5 --new-name err
+--- main.py
+def f():
+    e = 1
+    try:
+        raise ExceptionGroup("g", [ValueError(1)])
+    except* ValueError as err:
+        r = len(err.exceptions)
+    return e, r
+print(f())
+#### contextmanager_kw
+> rename --at 3:8 --new-name zq
+--- main.py
+import contextlib
+@contextlib.contextmanager
+def cm(size):
+    yield size
+with cm(size=3) as s: print(s)
+#### sig_bind
+> rename --at 2:7 --new-name zq
+--- main.py
+import inspect
+def f(x): return x
+print(f(**inspect.signature(f).bind(3).arguments))
+#### atexit_kw
+> rename --at 2:7 --new-name zq
+--- main.py
+import atexit
+def f(x): print(x)
+atexit.register(f, x=3)
+#### template_vars
+> rename --at 2:1 --new-name zq
+--- main.py
+import string
+place = "x"
+print(string.Template("$place").substitute(globals()))
+#### eval_str_annot
+> rename --at 2:1 --new-name zq
+--- main.py
+import typing
+Num = int
+def f(a: "Num"): pass
+print(typing.get_type_hints(f))
+#### optimized_any
+> rename --at 1:7 --new-name zq
+--- main.py
+def f(xs):
+    return any(x > 1 for x in xs), all(x for x in xs), tuple(x for x in xs)
+print(f([1, 2]))
+#### module_dunder_getattr
+: python 3.7
+> rename --file m.py --at 1:1 --new-name zq
+--- main.py
+import m
+print(m.absent, m.present)
+--- m.py
+present = 1
+def __getattr__(name):
+    return "dyn " + name
+#### const
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print(Source.rate + 1)
+#### aug
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    count = 0
+def f():
+    Source.count += 1
+    return Source.count
+print(f(), f())
+#### fdebug
+: python 3.8
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print(f'{Source.rate=}')
+#### tstring-2
+: python 3.14
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print([i.expression for i in t'{Source.rate}'.interpolations])
+#### static
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def f(a):
+        return a + 1
+print(Source.f(1), [Source.f(x) for x in (1, 2)])
+#### static_recursive
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def f(a):
+        return 1 if a < 2 else a * Source.f(a - 1)
+print(Source.f(4))
+#### static_other
+> move-static-member --at 7:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 5
+    @staticmethod
+    def f(a):
+        return a * Source.rate
+print(Source.f(4))
+#### used_in_body
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+    double = rate * 2
+print(Source.double, Source.rate)
+#### annotated
+: python 3.7
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate: int = 3
+print(Source.rate, sorted(Source.__annotations__))
+#### annotated_hint
+: python 3.7
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate: int = 3
+import typing
+print(Source.rate, typing.get_type_hints(Source))
+#### vars_items
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print(Source.rate, [k for k in vars(Source) if not k.startswith('_')])
+#### del
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print(Source.rate)
+del Source.rate
+print('ok')
+#### inst_eq
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+s = Source()
+print(Source.rate, s == s)
+#### static_defaults
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def f(a, *, b=2, **k):
+        '''Doc.'''
+        return a + b + len(k)
+print(Source.f(1, c=3), Source.f.__doc__, Source.f.__defaults__, Source.f.__kwdefaults__)
+#### callback
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def f(a):
+        return -a
+print(sorted([1, 3, 2], key=Source.f), Source.f is Source.f)
+#### global_shadow
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def f(Target):
+        return Target
+print(Source.f(2))
+#### func_local_target
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+def g():
+    Target = 5
+    return Source.rate + Target
+print(g())
+#### annot_use
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+def g(a: Source.rate = 1):
+    return a
+print(g(), g.__annotations__)
+#### str_annot_use
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    Kind = 3
+def g(a: 'Source.Kind' = 1):
+    return a
+import typing
+print(g(), typing.get_type_hints(g) if False else g.__annotations__)
+#### match_value
+: python 3.10
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+match 3:
+    case Source.rate: print('hit')
+    case _: print('miss')
+#### walrus
+: python 3.8
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print((x := Source.rate) + x)
+#### comp_nested
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print([[Source.rate + i for i in range(2)] for _ in range(2)])
+#### lambda_use
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+f = lambda k=Source.rate: k
+print(f(), f.__defaults__)
+#### deco_use
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def deco(fn):
+        return lambda: fn() + 1
+@Source.deco
+def g(): return 1
+print(g())
+#### async_static
+: python 3.7
+> move-static-member --at 6:15 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    async def f(a):
+        return a
+import asyncio
+print(asyncio.run(Source.f(3)))
+#### gen_static
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def f(a):
+        yield a
+print(list(Source.f(3)))
+#### name_attr
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def f(a):
+        return a
+print(Source.f.__name__)
+#### class_dunder
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def f(a):
+        return __class__.__name__
+print(Source.f(1))
+#### nested_def
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def f(a):
+        class In:
+            def g(self): return super().__repr__()[:1]
+        return In().g()
+print(Source.f(1))
+#### tuple_value
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    pair = (1, 'a')
+print(Source.pair, Source.pair is Source.pair)
+#### fstring_const
+: python 3.7
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    text = f'x'
+print(Source.text)
+#### neg_const
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    low = -1
+print(Source.low)
+#### multi_assign
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    a = b = 3
+print(Source.a, Source.b)
+#### type_comment
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3  # keep
+    # about other
+    other = 4
+print(Source.rate, Source.other)
+#### only_member
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print(Source.rate)
+#### bool_eval
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    flag = True
+print('y' if Source.flag and not Target.kept - 1 else 'n')
+#### if_main
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def f():
+        return 'r'
+if __name__ == '__main__':
+    print(Source.f())
+#### typevar
+: python 3.12
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def f[T](a: T) -> T:
+        return a
+print(Source.f(1), Source.f.__type_params__)
+#### annot_scope
+> move-static-member --at 7:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    Alias = int
+    @staticmethod
+    def f(a: Alias):
+        return a
+print(Source.f(1), Source.f.__annotations__)
+#### annot_scope_target
+: python 3.14
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def f(a: kept = 1):
+        return a
+kept = 7
+print(Source.f(1), Source.f.__annotations__)
+#### body_reads_target_member_name
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def f():
+        return kept
+kept = 7
+print(Source.f())
+#### async_ctx.m
+: python 3.8
+> extract-method --range 4:5-5:48 --new-name zq
+> extract-iife --range 4:5-5:48
+--- main.py
+import asyncio, contextvars
+v = contextvars.ContextVar("v", default=0)
+async def f(a):
+    v.set(a)
+    t = asyncio.current_task().get_name() != ""
+    await asyncio.sleep(0)
+    return v.get(), t
+print(asyncio.run(f(3)))
+#### decimal_ctx.m
+> extract-method --range 5:9-6:38 --new-name zq
+> extract-iife --range 5:9-6:38
+--- main.py
+import decimal
+def f(a):
+    with decimal.localcontext() as c:
+        c.prec = 3
+        r = decimal.Decimal(a) / 7
+        decimal.getcontext().prec = 2
+        s = decimal.Decimal(a) / 7
+    return r, s
+print(f(1))
+#### exc_info.m
+: python 3.11
+> extract-method --range 6:9-7:35 --new-name zq
+> extract-iife --range 6:9-7:35
+--- main.py
+import sys
+def f():
+    try:
+        raise ValueError("x")
+    except ValueError:
+        kind = sys.exc_info()[0].__name__
+        ctx = sys.exception().args
+        return kind, ctx
+print(f())
+#### exc_context.m
+> extract-method --range 6:13-6:32 --new-name zq
+> extract-iife --range 6:13-6:32
+--- main.py
+def f():
+    try:
+        raise ValueError("x")
+    except ValueError:
+        try:
+            raise KeyError("k")
+        except KeyError as e:
+            return type(e.__context__).__name__
+print(f())
+#### reraise.m
+> extract-method --range 5:9-6:14 --new-name zq
+> extract-iife --range 5:9-6:14
+--- main.py
+def f():
+    try:
+        raise ValueError("x")
+    except ValueError:
+        print("in")
+        raise
+try:
+    f()
+except ValueError as e: print(e, e.__context__)
+#### stop_iteration.m
+> extract-method --range 3:9-4:18 --new-name zq
+> extract-iife --range 3:9-4:18
+--- main.py
+def gen(it):
+    while True:
+        x = next(it)
+        y = x + 1
+        yield y
+try:
+    print(list(gen(iter([1, 2]))))
+except RuntimeError as e: print(type(e).__name__, type(e.__cause__).__name__)
+#### generator_cleanup.m
+> extract-method --range 8:5-9:12 --new-name zq
+> extract-iife --range 8:5-9:12
+--- main.py
+def res(log):
+    try:
+        yield 1
+    finally:
+        log.append("closed")
+def f():
+    log = []
+    g = res(log)
+    next(g)
+    log.append("after")
+    return log
+print(f())
+#### generator_unread.m
+> extract-method --range 7:5-9:21 --new-name zq
+> extract-iife --range 7:5-9:21
+--- main.py
+def res(log):
+    try:
+        yield 1
+    finally:
+        log.append("closed")
+def f(log):
+    for x in res(log):
+        break
+    log.append("in")
+    log.append("after")
+    return list(log)
+print(f([]))
+#### temp_expr_del.m
+> extract-method --range 7:9-7:20 --new-name zq
+> extract-iife --range 7:9-7:20
+--- main.py
+class D:
+    def __init__(self, log): self.log = log
+    def __del__(self): self.log.append("del")
+    def val(self): return 1
+def f(log):
+    d = D(log)
+    x = d.val() + 1
+    d = None
+    log.append("end")
+    return list(log), x
+print(f([]))
+#### param_del.m
+> extract-method --range 6:5-8:20 --new-name zq
+> extract-iife --range 6:5-8:20
+--- main.py
+class D:
+    def __init__(self, log): self.log = log
+    def __del__(self): self.log.append("del")
+def f(log):
+    d = D(log)
+    log.append("a")
+    del d
+    log.append("b")
+    log.append("c")
+    return list(log)
+print(f([]))
+#### caller_warn.m
+> extract-method --range 3:5-4:10 --new-name zq
+> extract-iife --range 3:5-4:10
+--- main.py
+import warnings
+def f(a):
+    warnings.warn("w" + str(a))
+    r = a
+    return r
+with warnings.catch_warnings(record=True) as w:
+    warnings.simplefilter("always")
+    f(1); f(2)
+print(len(w), w[0].category.__name__)
+#### caller_warn_once.m
+> extract-method --range 3:5-4:10 --new-name zq
+> extract-iife --range 3:5-4:10
+--- main.py
+import warnings
+def f(a):
+    warnings.warn("same")
+    r = a
+    return r
+with warnings.catch_warnings(record=True) as w:
+    warnings.simplefilter("default")
+    f(1); f(2)
+print(len(w))
+#### fold_hash.m
+> extract-method --range 5:9-5:16 --new-name zq
+> extract-iife --range 5:9-5:16
+--- main.py
+class K:
+    n = 0
+    def __bool__(self): K.n += 1; return True
+def f(a, c):
+    x = a and c
+    y = 1
+    return K.n
+print(f(K(), K()))
+#### not_cond.m
+> extract-method --range 5:12-5:20 --new-name zq
+> extract-iife --range 5:12-5:20
+--- main.py
+class K:
+    n = 0
+    def __bool__(self): K.n += 1; return False
+def f(a, c):
+    if not (a or c): K.n += 10
+    while a: pass
+    return K.n
+print(f(K(), K()))
+#### ternary_test.m
+> extract-method --range 5:18-5:25 --new-name zq
+> extract-iife --range 5:18-5:25
+--- main.py
+class K:
+    n = 0
+    def __bool__(self): K.n += 1; return True
+def f(a, c):
+    return (1 if a and c else 2), K.n
+print(f(K(), K()))
+#### assert_test.m
+> extract-method --range 5:12-5:19 --new-name zq
+> extract-iife --range 5:12-5:19
+--- main.py
+class K:
+    n = 0
+    def __bool__(self): K.n += 1; return True
+def f(a, c):
+    assert a and c
+    return K.n
+print(f(K(), K()))
+#### comp_if_test.m
+> extract-method --range 5:36-5:43 --new-name zq
+> extract-iife --range 5:36-5:43
+--- main.py
+class K:
+    n = 0
+    def __bool__(self): K.n += 1; return True
+def f(a, c):
+    return [1 for _ in range(1) if a and c], K.n
+print(f(K(), K()))
+#### match_guard.m
+: python 3.10
+> extract-method --range 6:19-6:26 --new-name zq
+> extract-iife --range 6:19-6:26
+--- main.py
+class K:
+    n = 0
+    def __bool__(self): K.n += 1; return True
+def f(a, c):
+    match 1:
+        case 1 if a and c: pass
+    return K.n
+print(f(K(), K()))
+#### match_capture.m
+: python 3.10
+> extract-method --range 2:5-5:32 --new-name zq
+> extract-iife --range 2:5-5:32
+--- main.py
+def f(s):
+    match s:
+        case [a, *rest]: k = a
+        case {"x": k, **more}: rest = more
+        case _: k = rest = None
+    return k, rest
+print(f([1, 2]), f({"x": 1, "y": 2}), f(3))
+#### global_print.m
+> extract-method --range 3:5-4:13 --new-name zq
+> extract-iife --range 3:5-4:13
+--- main.py
+def f(a):
+    print = a.append
+    print(1)
+    print(2)
+    return a
+print(f([]))
+#### aug_target.m
+> extract-method --range 2:7-2:12 --new-name zq
+> extract-iife --range 2:7-2:12
+--- main.py
+def f(a, i):
+    a[i + 1] += 1
+    a[0], a[i] = a[1], 7
+    return a
+print(f([1, 2, 3], 1))
+#### star_args.m
+> extract-method --range 3:15-3:21 --new-name zq
+> extract-iife --range 3:15-3:21
+--- main.py
+def g(*a, **k): return a, k
+def f(x, d):
+    return g(*[x, 1], **d), g(**{**d, "q": x})
+print(f(1, {"z": 1}))
+#### kwonly_closure_default.m
+> extract-method --range 4:9-5:21 --new-name zq
+> extract-iife --range 4:9-5:21
+--- main.py
+def f(n):
+    fs = []
+    for i in range(n):
+        g = lambda i=i: i
+        fs.append(g)
+    return [h() for h in fs]
+print(f(3))
+#### annotated_local.m
+: python 3.7
+> extract-method --range 2:5-3:21 --new-name zq
+> extract-iife --range 2:5-3:21
+--- main.py
+def f(a):
+    n: int = a + 1
+    m: Undefined = n
+    return n, m
+print(f(1))
+#### doc_first.m
+> extract-method --range 2:5-3:10 --new-name zq
+> extract-iife --range 2:5-3:10
+--- main.py
+def f(a):
+    "not a doc" "x"
+    b = a
+    return b, f.__doc__
+print(f(1))
+#### in_class_method_default.m
+> extract-method --range 4:16-4:26 --new-name zq
+> extract-iife --range 4:16-4:26
+--- main.py
+class C:
+    k = 3
+    def f(self, a=k):
+        return a + self.k
+print(C().f())
+#### trace_name.m
+> extract-method --range 4:12-4:17 --new-name zq
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+> extract-iife --range 4:12-4:17
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+import inspect
+def who(): return inspect.stack()[1].function
+def f():
+    return who()
+print(f())
+#### star_public.m
+> extract-method --file m.py --range 2:12-2:17 --new-name zq
+> extract-iife --file m.py --range 2:12-2:17
+--- main.py
+from m import *
+print(f(1), sorted(k for k in list(globals()) if k == "zq"))
+--- m.py
+def f(a):
+    return a + 1
+#### threadlocal.m
+> extract-method --range 4:5-5:12 --new-name zq
+> extract-iife --range 4:5-5:12
+--- main.py
+import threading
+t = threading.local()
+def f(a):
+    t.x = a
+    y = t.x
+    return y, t.x
+print(f(2))
+#### lazy_import.m
+: python 3.15
+> extract-method --range 3:12-3:25 --new-name zq
+> extract-iife --range 3:12-3:25
+--- main.py
+lazy import json
+def f(a):
+    return json.dumps(a)
+print(f([1]))
+#### lock_with.m
+> extract-method --range 5:9-6:26 --new-name zq
+> extract-iife --range 5:9-6:26
+--- main.py
+import threading
+L = threading.RLock()
+def f(a):
+    with L:
+        b = a + 1
+        c = L._is_owned()
+    return b, c
+print(f(1))
+#### unpack_side.m
+> extract-method --range 2:5-3:15 --new-name zq
+> extract-iife --range 2:5-3:15
+--- main.py
+def f(it):
+    a, b = it
+    c = [a, b]
+    return c, a
+print(f(iter((1, 2))))
+#### nonlocal_inner.m
+> extract-method --range 7:5-8:14 --new-name zq
+> extract-iife --range 7:5-8:14
+--- main.py
+def f():
+    n = 0
+    def inc():
+        nonlocal n
+        n += 1
+        return n
+    x = inc()
+    y = inc()
+    return x, y, n
+print(f())
+#### attrgetter_mod
+> rename --file m.py --at 1:1 --new-name zq
+--- main.py
+import m, operator
+print(operator.attrgetter('total')(m))
+--- m.py
+total = 3
+#### getattr_static
+> rename --file m.py --at 1:1 --new-name zq
+--- main.py
+import m, inspect
+print(inspect.getattr_static(m, 'total'))
+--- m.py
+total = 3
+#### patch_object
+> rename --file m.py --at 1:1 --new-name zq
+--- main.py
+import m
+from unittest import mock
+with mock.patch.object(m, 'total', 5): print(m.get())
+--- m.py
+total = 3
+def get(): return total
+#### vformat
+> rename --at 2:1 --new-name zq
+--- main.py
+import string
+total = 3
+print(string.Formatter().vformat('{total}', (), globals()))
+#### sys_modules
+> rename --at 2:1 --new-name zq
+--- main.py
+import sys
+total = 3
+print(sys.modules[__name__].total)
+#### init_kw
+> rename --at 2:24 --new-name zq
+--- main.py
+class C:
+    def __init__(self, x): self.y = x
+print(C(x=2).y)
+#### init_kw_cls
+> rename --at 2:24 --new-name zq
+--- main.py
+class C:
+    def __init__(self, x): self.y = x
+    @classmethod
+    def mk(cls): return cls(x=4)
+print(C.mk().y)
+#### init_super_kw
+> rename --at 2:24 --new-name zq
+--- main.py
+class B:
+    def __init__(self, x): self.y = x
+class C(B):
+    def __init__(self): super().__init__(x=5)
+print(C().y)
+#### type_self
+> rename --at 2:24 --new-name zq
+--- main.py
+class C:
+    def __init__(self, x): self.y = x
+    def again(self): return type(self)(x=6)
+print(C(1).again().y)
+#### lambda_kw
+> rename --at 1:12 --new-name zq
+--- main.py
+f = lambda x: x
+print(f(x=1))
+#### call_dunder
+> rename --at 2:24 --new-name zq
+--- main.py
+class C:
+    def __call__(self, x): return x
+print(C()(x=3))
+#### dict_splat
+> rename --at 1:7 --new-name zq
+--- main.py
+def f(x): return x
+print(f(**{'x': 3}))
+#### dict_splat_var
+> rename --at 1:7 --new-name zq
+--- main.py
+def f(x): return x
+d = dict(x=3)
+print(f(**d))
+#### dict_splat_json
+> rename --at 2:7 --new-name zq
+--- main.py
+import json
+def f(x): return x
+print(f(**json.loads('{"x": 3}')))
+#### kwargs_forward
+> rename --at 1:7 --new-name zq
+--- main.py
+def f(x): return x
+def g(**k): return f(**k)
+print(g(x=1))
+#### override_kw
+> rename --at 4:17 --new-name zq
+--- main.py
+class A:
+    def m(self, x): return x
+class B(A):
+    def m(self, x): return -x
+def use(o): return o.m(x=1)
+print(use(A()), use(B()))
+#### starmap_varkw
+> rename --at 2:7 --new-name zq
+--- main.py
+def f(a, **k): return sorted(k)
+def g(x): return f(1, x=x)
+print(g(2))
+#### varkw_collide
+> rename --at 1:7 --new-name zq
+--- main.py
+def f(x, **k): return x, k
+print(f(1, zq=2))
+#### posonly
+: python 3.8
+> rename --at 1:7 --new-name zq
+--- main.py
+def f(x, /, **k): return x, k
+print(f(1, x=2))
+#### posonly_new
+: python 3.8
+> rename --at 1:7 --new-name zq
+--- main.py
+def f(x, /, **k): return x, k
+print(f(1, zq=2))
+#### try_import
+> rename --at 4:19 --new-name zq
+--- main.py
+try:
+    from absent import fast as work
+except ImportError:
+    from m import work
+print(work())
+--- m.py
+def work(): return 1
+#### relative
+> rename --file pkg/b.py --at 1:5 --new-name zq
+--- main.py
+import pkg.a
+print(pkg.a.go(), pkg.helper())
+--- pkg/__init__.py
+from .b import helper
+--- pkg/a.py
+from . import helper as h
+from .b import helper
+def go(): return h() + helper()
+--- pkg/b.py
+def helper(): return 2
+#### dir_getattr
+> rename --file m.py --at 1:1 --new-name zq
+--- main.py
+import m
+print(sum(getattr(m, n) for n in dir(m) if n.startswith('v_')))
+--- m.py
+v_a = 3
+v_b = 4
+#### doc_prefix
+> rename --file m.py --at 1:5 --new-name zq
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import m
+print([getattr(m, 'cmd_' + c)() for c in ('a', 'b')])
+--- m.py
+def cmd_a(): return 1
+def cmd_b(): return 2
+#### globals_prefix
+> rename --at 1:5 --new-name zq
+--- main.py
+def cmd_a(): return 1
+print(globals()['cmd_' + 'a']())
+#### class_scope_shadow
+> rename --at 3:5 --new-name x
+--- main.py
+x = 1
+def f():
+    y = 2
+    class C:
+        a = x
+        x = 5
+        b = y
+    return C.a, C.b
+print(f())
+#### comp_scope
+> rename --at 1:7 --new-name i
+--- main.py
+def f(xs):
+    return [i for i in xs if i], [xs for i in xs]
+print(f([1]))
+#### walrus_comp
+: python 3.8
+> rename --at 2:10 --new-name zq
+--- main.py
+def f(xs):
+    r = [last := x for x in xs]
+    return r, last
+print(f([1, 2]))
+#### global_decl
+> rename --at 2:12 --new-name zq
+--- main.py
+def init():
+    global conf
+    conf = 3
+init()
+print(conf)
+#### del_builtin
+> rename --at 1:1 --new-name sum
+--- main.py
+total = 3
+del total
+try: print(total)
+except NameError: print('gone')
+#### type_checking
+: python 3.7
+> rename --at 4:19 --new-name zq
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+from __future__ import annotations
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from m import Thing
+def f(a: Thing): return a
+print(f(1), f.__annotations__)
+--- m.py
+class Thing: pass
+#### dataclass_name
+: python 3.7
+> rename --at 3:7 --new-name zq
+--- main.py
+import dataclasses
+@dataclasses.dataclass
+class Item:
+    a: int
+print(Item(1) == Item(1), Item(1).a)
+#### enum_member_name
+> rename --at 2:7 --new-name zq
+--- main.py
+import enum
+class Color(enum.Enum):
+    RED = 1
+print(Color['RED'].value, Color.RED.name)
+#### singledispatch
+> rename --at 3:5 --new-name zq
+--- main.py
+import functools
+@functools.singledispatch
+def show(a): return 'o'
+@show.register
+def _(a: int): return 'i'
+print(show(1), show('a'))
+#### exc_name
+> rename --at 1:7 --new-name zq
+--- main.py
+class MyErr(Exception): pass
+try: raise MyErr('a')
+except Exception as e: print(isinstance(e, MyErr), e)
+#### mangled_new
+> rename --at 3:9 --new-name __v
+--- main.py
+class C:
+    def f(self):
+        v = 1
+        return v
+print(C().f())
+#### nfkc
+> rename --at 1:7 --new-name 'ﬁ'
+--- main.py
+def f(a):
+    ﬁ = 2
+    return a + fi
+print(f(1))
+#### lib_hook
+> rename --at 2:5 --new-name zq
+--- main.py
+import sys
+def hook(t, v, tb): print('hook', t.__name__)
+sys.excepthook = hook
+raise ValueError
+#### contextvar
+: python 3.7
+> rename --at 2:1 --new-name zq
+--- main.py
+import contextvars
+user = contextvars.ContextVar('user')
+user.set(1)
+print({c.name: v for c, v in contextvars.copy_context().items()})
+#### logging_name
+> rename --at 2:5 --new-name zq
+--- main.py
+import logging
+def handler(): return logging.getLogger('handler').name
+print(handler())
+#### argparse_dest
+> rename --at 3:8 --new-name zq
+--- main.py
+import argparse
+p = argparse.ArgumentParser(); p.add_argument('--size', type=int)
+def go(size): return size
+print(go(**vars(p.parse_args(['--size', '3']))))
+#### sqlite_fn
+> rename --at 2:8 --new-name zq
+--- main.py
+import sqlite3
+def go(uid):
+    return sqlite3.connect(':memory:').execute('select :uid', locals()).fetchone()
+print(go(3))
+#### exec_locals
+> extract-method --file m.py --range 2:12-2:17 --new-name zq
+  limitation: exec with separate globals and locals, or into globals that share a name (undecided in TODO.md)
+--- main.py
+n, l = {}, {}
+exec(open('m.py').read(), n, l)
+print(l['f'](1))
+--- m.py
+def f(a):
+    return a + 1
+#### exec_locals_compile
+> extract-method --file m.py --range 2:12-2:17 --new-name zq
+  limitation: exec with separate globals and locals, or into globals that share a name (undecided in TODO.md)
+--- main.py
+n, l = {}, {}
+exec(compile(open('m.py').read(), 'm.py', 'exec'), n, l)
+print(l['f'](1))
+--- m.py
+def f(a):
+    return a + 1
+#### exec_in_function
+> extract-method --file m.py --range 2:12-2:17 --new-name zq
+  limitation: exec with separate globals and locals, or into globals that share a name (undecided in TODO.md)
+--- main.py
+def load():
+    exec(open('m.py').read())
+    return locals()['f']
+print(load()(1))
+--- m.py
+def f(a):
+    return a + 1
+#### exec_one_ns
+> extract-method --file m.py --range 2:12-2:17 --new-name zq
+--- main.py
+n = {}
+exec(open('m.py').read(), n)
+print(n['f'](1))
+--- m.py
+def f(a):
+    return a + 1
+#### runpy
+> extract-method --file m.py --range 2:12-2:17 --new-name zq
+--- main.py
+import runpy
+print(runpy.run_path('m.py')['f'](1))
+--- m.py
+def f(a):
+    return a + 1
+#### exec_getsource
+> extract-method --file m.py --range 2:12-2:17 --new-name zq
+  limitation: exec with separate globals and locals, or into globals that share a name (undecided in TODO.md)
+--- main.py
+import inspect, m
+n, l = {}, {}
+exec(inspect.getsource(m.f), n, l)
+print(l['f'](1))
+--- m.py
+def f(a):
+    return a + 1
+#### getsource_len
+> extract-method --file m.py --range 2:12-2:17 --new-name zq
+--- main.py
+import inspect, m
+print(len(inspect.getsource(m.f)) > 0)
+--- m.py
+def f(a):
+    return a + 1
+#### rename_exec_file
+> rename --file m.py --at 1:5 --new-name zq
+--- main.py
+n = {}
+exec(open('m.py').read(), n)
+print(n['f'](1))
+--- m.py
+def f(a):
+    return a
+#### rename_runpy
+> rename --file m.py --at 1:5 --new-name zq
+--- main.py
+import runpy
+print(runpy.run_path('m.py')['f'](1))
+--- m.py
+def f(a):
+    return a
+#### rename_exec_global
+> rename --file m.py --at 1:1 --new-name zq
+  limitation: exec with separate globals and locals, or into globals that share a name (undecided in TODO.md)
+--- main.py
+total = 5
+exec(open('m.py').read())
+print(total, f())
+--- m.py
+total = 3
+def f(): return total
+#### rename_exec_reads
+> rename --at 1:1 --new-name zq
+--- main.py
+rate = 5
+exec(open('m.py').read())
+print(f())
+--- m.py
+def f(): return rate
+#### func_type_globals
+> extract-method --file m.py --range 2:12-2:17 --new-name zq
+  limitation: code that runs a function's code with other globals does not find a new name
+--- main.py
+import types, m
+g = types.FunctionType(m.f.__code__, {})
+print(g(1))
+--- m.py
+def f(a):
+    return a + 1
+#### deepcopy_module_dict
+> extract-method --file m.py --range 2:12-2:17 --new-name zq
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+import m
+print(m.f(1), len([k for k in m.__dict__ if not k.startswith('_')]))
+--- m.py
+def f(a):
+    return a + 1
+#### mv_mod
+> move-static-member --file s.py --at 5:9 --target t.Target
+--- main.py
+import t
+from s import Source
+print(Source.go(2), t.Target.kept)
+--- s.py
+from t import Target
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a * 2
+--- t.py
+class Target:
+    kept = 1
+#### mv_mod_const
+> move-static-member --file s.py --at 3:5 --target t.Target
+--- main.py
+import s, t
+print(s.Source.rate, t.Target.kept)
+--- s.py
+class Source:
+    first = 0
+    rate = 3
+--- t.py
+class Target:
+    kept = 1
+#### mv_mod_order
+> move-static-member --file s.py --at 3:5 --target t.Target --allow-import-changes
+--- main.py
+print('start')
+import s
+print('s')
+import t
+print(s.Source.rate)
+--- s.py
+class Source:
+    first = 0
+    rate = 3
+--- t.py
+print('t')
+class Target:
+    kept = 1
+#### mv_create
+> move-static-member --file s.py --at 3:5 --target new.Target --create-target
+--- main.py
+import s
+print(s.Source.rate)
+--- s.py
+class Source:
+    first = 0
+    rate = 3
+#### mv_pickle
+> move-static-member --file s.py --at 6:9 --target s.Target
+--- main.py
+import pickle
+from s import Source, Target
+print(pickle.loads(pickle.dumps(Source.go))(2))
+--- s.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a * 2
+#### mv_enum_target
+> move-static-member --at 6:5 --target main.Target
+--- main.py
+import enum
+class Target(enum.Enum):
+    A = 1
+class Source:
+    first = 0
+    rate = 3
+print(Source.rate, list(Target))
+#### mv_enum_source
+> move-static-member --at 6:5 --target main.Target
+--- main.py
+import enum
+class Target:
+    A = 1
+class Source(enum.Enum):
+    first = 0
+    rate = 3
+print(Source.rate, list(Source))
+#### mv_namedtuple
+: python 3.7
+> move-static-member --at 6:5 --target main.Target
+--- main.py
+import typing
+class Target(typing.NamedTuple):
+    a: int = 1
+class Source:
+    first = 0
+    a = 3
+print(Source.a, Target())
+#### mv_slots
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    __slots__ = ('rate',)
+class Source:
+    first = 0
+    rate = 3
+print(Source.rate, Target.__slots__)
+#### mv_inst_attr
+> move-static-member --at 6:5 --target main.Target
+--- main.py
+class Target:
+    def __init__(self): self.rate = 9
+    def get(self): return self.rate
+class Source:
+    first = 0
+    rate = 3
+print(Source.rate, Target().get())
+#### mv_inst_getattr
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    def __getattr__(self, n): return 'dyn'
+class Source:
+    first = 0
+    rate = 3
+print(Source.rate, Target().rate)
+#### mv_inst_hasattr
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print(Source.rate, hasattr(Target(), 'rate'))
+#### mv_inst_except
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+t = Target()
+try: print(Source.rate, t.rate)
+except AttributeError: print('no')
+#### mv_multi_line
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    text = '''a
+      b'''
+print(repr(Source.text))
+#### mv_tabs
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+	kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        if a:
+            return '''x
+   y'''
+print(repr(Source.go(1)))
+#### except_returns.m
+> extract-method --range 3:9-4:20 --new-name zq
+> extract-iife --range 3:9-4:20
+--- main.py
+def f(a, log):
+    try:
+        b = a + 1
+        c = 10 // a
+    except ZeroDivisionError:
+        return log
+    return b + c
+print(f(0, 'l'), f(2, 'l'))
+#### except_returns_closure.m
+> extract-method --range 5:9-6:20 --new-name zq
+> extract-iife --range 5:9-6:20
+--- main.py
+def f(a):
+    b = 0
+    get = lambda: b
+    try:
+        b = a + 1
+        c = 10 // a
+    except ZeroDivisionError:
+        return get()
+    return b + c
+print(f(0), f(2))
+#### except_returns_loop.m
+> extract-method --range 5:13-6:24 --new-name zq
+> extract-iife --range 5:13-6:24
+--- main.py
+def f(xs):
+    b = 0
+    for a in xs:
+        try:
+            b = a + 1
+            c = 10 // a
+        except ZeroDivisionError:
+            raise ValueError(a)
+    return b + c
+try: print(f([1, 0]))
+except ValueError as e: print(e, e.__context__)
+#### except_returns_finally_outer.m
+> extract-method --range 5:13-6:24 --new-name zq
+> extract-iife --range 5:13-6:24
+--- main.py
+def f(a, log):
+    b = 0
+    try:
+        try:
+            b = a + 1
+            c = 10 // a
+        except ZeroDivisionError:
+            return -1
+    finally:
+        log.append(b)
+    return b + c
+l = []
+print(f(0, l), l)
+#### except_returns_else.m
+> extract-method --range 4:9-5:20 --new-name zq
+> extract-iife --range 4:9-5:20
+--- main.py
+def f(a):
+    b = 0
+    try:
+        b = a + 1
+        c = 10 // a
+    except ZeroDivisionError:
+        return 'z'
+    else:
+        b += 1
+    return b, c
+print(f(0), f(1))
+#### except_generator.m
+> extract-method --range 4:9-5:20 --new-name zq
+> extract-iife --range 4:9-5:20
+--- main.py
+def g(a):
+    b = 0
+    try:
+        b = a + 1
+        c = 10 // a
+    except ZeroDivisionError:
+        return
+    yield b, c
+print(list(g(0)), list(g(1)))
+#### with_open.m
+> extract-method --range 4:9-5:19 --new-name zq
+> extract-iife --range 4:9-5:19
+--- main.py
+def f(p):
+    n = 0
+    with open(p) as h:
+        t = h.read()
+        n = len(t)
+    return n
+print(f(__file__) > 3)
+#### with_open_other.m
+> extract-method --range 5:9-6:17 --new-name zq
+> extract-iife --range 5:9-6:17
+--- main.py
+import contextlib
+def f():
+    n = 0
+    with open(__file__) as h, contextlib.suppress(ValueError):
+        n = 1
+        int('x')
+    return n
+print(f())
+#### with_open_shadow.m
+> extract-method --range 8:9-9:17 --new-name zq
+> extract-iife --range 8:9-9:17
+--- main.py
+class Sup:
+    def __init__(self, *a): pass
+    def __enter__(self): return self
+    def __exit__(self, *a): return True
+def f(open):
+    n = 0
+    with open('x') as h:
+        n = 1
+        int('x')
+    return n
+print(f(Sup))
+#### ret_block.m
+> extract-method --range 3:9-6:21 --new-name zq
+> extract-iife --range 3:9-6:21
+--- main.py
+def f(a):
+    if a > 3:
+        b = a * 2
+        if b > 9:
+            return 'big'
+        return 'mid'
+    return 'low'
+print(f(1), f(4), f(5))
+#### ret_block_elif.m
+> extract-method --range 4:9-5:14 --new-name zq
+> extract-iife --range 4:9-5:14
+--- main.py
+def f(a):
+    if a == 0: x = 1
+    elif a > 3:
+        if a > 9: return 'big'
+        x = a
+    return x
+print(f(0), f(4), f(10))
+#### ret_block_loop.m
+> extract-method --range 3:9-4:21 --new-name zq
+> extract-iife --range 3:9-4:21
+--- main.py
+def f(a):
+    for i in range(a):
+        if i == 2:
+            return i
+    return -1
+print(f(1), f(5))
+#### ret_none.m
+> extract-method --range 3:9-7:15 --new-name zq
+> extract-iife --range 3:9-7:15
+--- main.py
+def f(a, log):
+    if a:
+        log.append(1)
+        if a > 2:
+            return
+        log.append(2)
+        return
+    log.append(3)
+l = []
+print(f(1, l), f(3, l), f(0, l), l)
+#### ret_in_ctx_finally.m
+> extract-method --range 5:13-6:21 --new-name zq
+> extract-iife --range 5:13-6:21
+--- main.py
+def f(a, log):
+    x = 1
+    try:
+        if a:
+            x = 2
+            return x
+    finally:
+        log.append(x)
+    return 0
+l = []
+print(f(1, l), f(0, l), l)
+#### ret_async.m
+: python 3.7
+> extract-method --range 4:9-5:17 --new-name zq
+> extract-iife --range 4:9-5:17
+--- main.py
+import asyncio
+async def f(a):
+    if a:
+        b = a + 1
+        return b
+    await asyncio.sleep(0)
+    return 0
+print(asyncio.run(f(1)), asyncio.run(f(0)))
+#### ret_gen_mid.m
+> extract-method --range 4:9-5:17 --new-name zq
+> extract-iife --range 4:9-5:17
+--- main.py
+def f(a):
+    yield 1
+    if a:
+        b = a + 1
+        return b
+    yield 2
+def g(a):
+    r = yield from f(a)
+    print('r', r)
+print(list(g(1)), list(g(0)))
+#### ret_closure_nonlocal.m
+> extract-method --range 8:9-9:17 --new-name zq
+> extract-iife --range 8:9-9:17
+--- main.py
+def f(a):
+    n = 0
+    def inc():
+        nonlocal n
+        n += 1
+        return n
+    if a:
+        inc()
+        return n
+    return -1
+print(f(1), f(0))
+#### ret_cell_write.m
+> extract-method --range 5:9-6:17 --new-name zq
+> extract-iife --range 5:9-6:17
+--- main.py
+def f(a, out):
+    n = 0
+    out.append(lambda: n)
+    if a:
+        n = 5
+        return n
+    return -1
+o = []
+print(f(1, o), o[0]())
+#### all_pure
+> extract-iife --range 2:9-2:18 --all
+> extract-iife --range 2:9-2:18 --all --new-name zq
+--- main.py
+def f(a, b):
+    x = a * b + 1
+    y = (a * b + 1) * 2
+    return x, y, [a * b + 1 for _ in range(2)]
+print(f(2, 3))
+#### all_changed
+> extract-iife --range 2:9-2:18 --all
+> extract-iife --range 2:9-2:18 --all --new-name zq
+--- main.py
+def f(a, b):
+    x = a * b + 1
+    a = 5
+    y = a * b + 1
+    return x, y
+print(f(2, 3))
+#### all_shadow
+> extract-iife --range 2:9-2:18 --all
+> extract-iife --range 2:9-2:18 --all --new-name zq
+--- main.py
+def f(a, b):
+    x = a * b + 1
+    g = lambda a: a * b + 1
+    return x, g(9)
+print(f(2, 3))
+#### all_unbound
+> extract-iife --range 4:12-4:17 --all
+> extract-iife --range 4:12-4:17 --all --new-name zq
+--- main.py
+def f(a):
+    if a: b = 1
+    x = a and (b + 1)
+    return b + 1 if a else x
+print(f(1), f(0))
+#### all_self
+> extract-iife --range 4:13-4:23 --all
+> extract-iife --range 4:13-4:23 --all --new-name zq
+--- main.py
+class C:
+    def __init__(self): self.v = 2
+    def f(self):
+        a = self.v * 3
+        self.v = 4
+        return a, self.v * 3
+print(C().f())
+#### all_truth
+> extract-iife --range 5:9-5:16 --all
+> extract-iife --range 5:9-5:16 --all --new-name zq
+--- main.py
+class K:
+    n = 0
+    def __bool__(self): K.n += 1; return True
+def f(a, c):
+    x = a and c
+    if a and c: pass
+    return K.n
+print(f(K(), K()))
+#### all_annot
+: python 3.8
+> extract-iife --range 2:9-2:14 --all
+> extract-iife --range 2:9-2:14 --all --new-name zq
+--- main.py
+def f(a: int, b=1 + 2):
+    x = a + 2
+    y: 'a + 2' = a + 2
+    return x, y, f'{a + 2}', f'{a + 2=}'
+print(f(1))
+#### h13_exit_underscore
+: own process
+> rename --at 5:1 --new-name _b
+--- main.py
+class D:
+    def __init__(self, n): self.n = n
+    def __del__(self): print('del', self.n)
+a = D('a')
+b = D('b')
+print('end')
+#### h13_exit_ununderscore
+: own process
+> rename --at 5:1 --new-name b
+--- main.py
+class D:
+    def __init__(self, n): self.n = n
+    def __del__(self): print('del', self.n)
+a = D('a')
+_b = D('b')
+print('end')
+#### h13_exit_module
+: own process
+> rename --file m.py --at 5:1 --new-name _b
+--- main.py
+import m
+print('end')
+--- m.py
+class D:
+    def __init__(self, n): self.n = n
+    def __del__(self): print('del', self.n)
+a = D('a')
+b = D('b')
+#### h13_exit_function
+: own process
+> rename --at 5:5 --new-name _helper
+--- main.py
+import atexit
+class D:
+    def __del__(self): print(helper is None)
+keep = D()
+def helper(): return 1
+#### h13_locals
+> rename --at 6:5 --new-name _b
+--- main.py
+class D:
+    def __init__(self, n): self.n = n
+    def __del__(self): print('del', self.n)
+def f():
+    a = D('a')
+    b = D('b')
+f()
+print('end')
+#### h7_star_underscore
+> rename --file m.py --at 1:1 --new-name _total
+--- main.py
+from m import *
+print(total)
+--- m.py
+total = 3
+#### h7_star_ununderscore
+> rename --file m.py --at 1:1 --new-name total
+--- main.py
+total = 1
+from m import *
+print(total)
+--- m.py
+_total = 3
+#### h9_wild
+: python 3.10
+> rename --at 3:15 --new-name _
+--- main.py
+def f(p):
+    match p:
+        case [a, b]: return b
+print(f([1, 2]))
+#### h9_wild_used
+: python 3.10
+> rename --at 3:15 --new-name _
+--- main.py
+def f(p):
+    match p:
+        case [a, b]: return a, b
+print(f([1, 2]))
+#### h9_underscore_twice
+: python 3.10
+> rename --at 2:5 --new-name x
+--- main.py
+def f(p):
+    _ = 5
+    match p:
+        case [_, b]: return _, b
+print(f([1, 2]))
+#### h9_soft_match
+> rename --at 1:5 --new-name match
+--- main.py
+def f(p): return p
+f(1)
+print(f([2])[0])
+f (-1)
+#### h9_soft_type
+> rename --at 2:5 --new-name type
+--- main.py
+def go():
+    x = 5
+    print(x)
+    x = x
+    return x
+print(go())
+#### h9_soft_lazy
+> rename --at 1:1 --new-name lazy
+--- main.py
+x = 5
+print(x)
+x
+#### h9_debug
+> rename --at 1:1 --new-name __debug__
+--- main.py
+x = 5
+print(x)
+#### h9_final
+: python 3.8
+> rename --at 2:1 --new-name zq
+--- main.py
+from typing import Final
+LIMIT: Final = 3
+print(LIMIT)
+#### h2_send
+> rename --at 4:9 --new-name zq
+--- main.py
+class G:
+    def __iter__(self): return self
+    def __next__(self): return 1
+    def send(self, v): return v
+def d():
+    yield from G()
+g = d(); next(g); print(g.send(5))
+#### h2_close
+> rename --at 4:9 --new-name zq
+--- main.py
+class G:
+    def __iter__(self): return self
+    def __next__(self): return 1
+    def close(self): print('closed')
+def d():
+    yield from G()
+g = d(); next(g); g.close()
+#### h2_new_throw
+> rename --at 4:9 --new-name throw
+--- main.py
+class G:
+    def __iter__(self): return self
+    def __next__(self): return 1
+    def drop(self, *a): print('dropped'); raise StopIteration
+def d():
+    try:
+        yield from G()
+    except ValueError: print('v')
+g = d(); next(g)
+try: g.throw(ValueError)
+except StopIteration: pass
+#### h2_keys_splat
+> rename --at 2:9 --new-name zq
+--- main.py
+class K:
+    def keys(self): return ['a']
+    def __getitem__(self, k): return 1
+print({**K()}, dict(K()))
+#### h2_new_keys
+> rename --at 2:9 --new-name keys
+--- main.py
+class K:
+    def names(self): return ['a']
+    def __getitem__(self, k):
+        if k == 1: raise IndexError
+        return ('p', 2)
+print(dict(K()))
+print(K().names())
+#### h2_find_spec-1
+> rename --at 3:9 --new-name zq
+--- main.py
+import sys
+class F:
+    def find_spec(self, *a): print('asked', a[0])
+sys.meta_path.insert(0, F())
+try: import absent
+except ImportError: pass
+#### h2_find_spec_cls
+> rename --at 4:9 --new-name zq
+--- main.py
+import sys
+class F:
+    @classmethod
+    def find_spec(cls, *a): print('asked', a[0])
+sys.meta_path.insert(0, F)
+try: import absent
+except ImportError: pass
+#### h2_new_find_spec
+> rename --at 3:9 --new-name find_spec
+--- main.py
+import sys
+class F:
+    def look(self, *a): print('asked', a[0])
+sys.meta_path.append(F())
+try: import absent
+except Exception as e: print(type(e).__name__)
+#### h2_mro
+> rename --at 2:9 --new-name zq
+--- main.py
+class M(type):
+    def mro(cls): print('mro'); return type.mro(cls)
+class A(metaclass=M): pass
+print(A)
+#### h2_new_mro
+> rename --at 2:9 --new-name mro
+--- main.py
+class M(type):
+    def chain(cls): return 5
+class A(metaclass=M): pass
+print(A.chain())
+#### h2_derive
+: python 3.11
+> rename --at 2:9 --new-name zq
+--- main.py
+class G(ExceptionGroup):
+    def derive(self, excs): return G('d', excs)
+try:
+    try: raise G('g', [ValueError(), KeyError()])
+    except* ValueError: pass
+except Exception as e: print(type(e).__name__, e.message)
+#### h2_new_split
+: python 3.11
+> rename --at 2:9 --new-name split
+--- main.py
+class G(ExceptionGroup):
+    def cut(self, t): return None, self
+g = G('g', [ValueError()])
+print(g.cut(1)[0])
+try: raise g
+except* ValueError as e: print('caught')
+#### h2_missing
+: python 3.7
+> rename --at 5:9 --new-name zq
+--- main.py
+import enum
+class C(enum.Enum):
+    A = 1
+    @classmethod
+    def _missing_(cls, v): return cls.A
+print(C(9))
+#### h2_new_missing
+> rename --at 5:9 --new-name _missing_
+--- main.py
+import enum
+class C(enum.Enum):
+    A = 1
+    @classmethod
+    def other(cls, v): return cls.A
+print(C.other(9))
+try: print(C(9))
+except ValueError: print('no')
+#### h2_default
+> rename --at 3:9 --new-name zq
+--- main.py
+import json
+class E(json.JSONEncoder):
+    def default(self, o): return 'x'
+print(json.dumps({1: object()}, cls=E))
+#### h2_new_default
+> rename --at 3:9 --new-name default
+--- main.py
+import json
+class E(json.JSONEncoder):
+    def conv(self, o): return 'x'
+print(E().conv(1))
+try: print(json.dumps({1: object()}, cls=E))
+except TypeError: print('no')
+#### h2_new_visit
+> rename --at 3:9 --new-name visit_Name
+--- main.py
+import ast
+class V(ast.NodeVisitor):
+    def name(self, n): print('n')
+V().visit(ast.parse('a'))
+V().name(1)
+#### h2_new_do
+> rename --at 3:9 --new-name do_go
+--- main.py
+import cmd
+class V(cmd.Cmd):
+    def name(self, n): print('n', n)
+V().onecmd('go 1')
+V().name(1)
+#### h2_new_run
+> rename --at 3:9 --new-name run
+--- main.py
+import threading
+class T(threading.Thread):
+    def go(self): print('go')
+t = T(); t.start(); t.join(); t.go()
+#### h2_new_emit
+> rename --at 3:9 --new-name flush
+--- main.py
+import logging
+class T(logging.Handler):
+    def go(self, r): print('go')
+    def emit(self, r): self.go(r)
+h = T(); logging.getLogger().addHandler(h); logging.error('x')
+#### h2_fmt_attr
+> rename --at 2:9 --new-name zq
+--- main.py
+class C:
+    def total(self): return 1
+print(callable('{0.total}'.format) and '{0.total}'.format(C())[:14])
+#### h2_fmt_attr_self
+> rename --at 2:30 --new-name zq
+--- main.py
+class C:
+    def __init__(self): self.total = 4
+    def show(self): return '{0.total}'.format(self)
+print(C().show())
+#### h2_fmt_attr_dyn
+> rename --at 2:30 --new-name zq
+--- main.py
+class C:
+    def __init__(self): self.total = 4
+    def show(self, n): return ('{0.' + n + '}').format(self), self.total
+print(C().show('to' + 'tal'))
+#### h2_pct_vars
+> rename --at 2:30 --new-name zq
+--- main.py
+class C:
+    def __init__(self): self.total = 4
+    def show(self): return '%(total)s' % self.__dict__
+print(C().show())
+#### h2_format_map
+> rename --at 2:30 --new-name zq
+--- main.py
+class C:
+    def __init__(self): self.total = 4
+    def show(self): return '{total}'.format_map(vars(self))
+print(C().show())
+#### h2_write-1
+> rename --at 3:9 --new-name zq
+--- main.py
+import sys
+class W:
+    def write(self, s): sys.stdout.write(s)
+print('hi', file=W())
+#### h2_fileno
+> rename --at 3:9 --new-name zq
+--- main.py
+import os
+class W:
+    def fileno(self): return 1
+print(os.fstat(W()).st_size >= 0)
+#### h2_sort_name
+> rename --at 1:7 --new-name zq
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+class B: pass
+class C: pass
+print([c is B for c in sorted([C, B], key=lambda c: c.__name__)])
+#### h7_getmembers
+> rename --file m.py --at 1:5 --new-name z
+--- main.py
+import m, inspect
+print([f() for n, f in inspect.getmembers(m, inspect.isfunction)])
+--- m.py
+def a(): return 1
+def b(): return 2
+#### h7_subclasses_registry
+: python 3.7
+> rename --at 4:7 --new-name zq
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+class Base:
+    reg = {}
+    def __init_subclass__(cls): Base.reg[cls.__name__] = cls
+class Order(Base): pass
+print(Base.reg['Or' + 'der'] is Order)
+#### h7_registry_literal
+: python 3.7
+> rename --at 4:7 --new-name zq
+--- main.py
+class Base:
+    reg = {}
+    def __init_subclass__(cls): Base.reg[cls.__name__] = cls
+class Order(Base): pass
+print(Base.reg['Order'] is Order)
+#### h12_repr_eq
+: python 3.7
+> rename --at 3:7 --new-name zq
+--- main.py
+import dataclasses
+@dataclasses.dataclass
+class P:
+    a: int
+print(eval(repr(P(1))) == P(1))
+#### h18_cached
+: python 3.8
+> rename --at 4:9 --new-name zq
+--- main.py
+import functools
+class C:
+    @functools.cached_property
+    def total(self): return 4
+    def go(self): return self.total, len(self.__dict__)
+print(C().go())
+#### h18_cached_slot
+: python 3.8
+> rename --at 5:9 --new-name zq
+--- main.py
+import functools
+class C:
+    def __init__(self): self.zq = 3
+    @functools.cached_property
+    def total(self): return 4
+    def go(self): return self.total, self.zq
+print(C().go())
+#### h18_overload
+> rename --at 6:5 --new-name zq
+--- main.py
+from typing import overload
+@overload
+def f(a: int) -> int: ...
+@overload
+def f(a: str) -> str: ...
+def f(a): return a
+print(f(1))
+#### h18_singledispatchmethod
+: python 3.8
+> rename --at 4:9 --new-name zq
+--- main.py
+import functools
+class C:
+    @functools.singledispatchmethod
+    def show(self, a): return 'o'
+    @show.register
+    def _(self, a: int): return 'i'
+print(C().show(1), C().show('a'))
+#### h18_reg_deco
+> rename --at 6:5 --new-name zq
+--- main.py
+REG = {}
+def reg(f):
+    REG[f.__name__] = f
+    return f
+@reg
+def work(): return 1
+print(REG['work']())
+#### h18_reg_deco_dash
+> rename --at 6:5 --new-name zq
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+REG = {}
+def reg(f):
+    REG[f.__name__.replace('_', '-')] = f
+    return f
+@reg
+def work_it(): return 1
+print(REG['work-it']())
+#### h18_wraps
+> rename --at 4:9 --new-name zq
+--- main.py
+import functools
+def deco(f):
+    @functools.wraps(f)
+    def inner(*a): return f(*a)
+    return inner
+@deco
+def g(a): return a
+print(g(1), g.__name__)
+#### h18_lrucache
+: python 3.8
+> rename --at 3:5 --new-name zq
+--- main.py
+import functools
+@functools.lru_cache
+def f(a): return a
+print(f(1), f.cache_info().misses)
+#### h18_setname
+: python 3.7
+> rename --at 5:5 --new-name zq
+--- main.py
+class Desc:
+    def __set_name__(self, o, n): self.n = n
+    def __get__(self, o, t): return self.n
+class C:
+    total = Desc()
+print(C.total)
+#### h19_doctest-1
+> rename --at 1:5 --new-name zq
+--- main.py
+def f(a):
+    """
+    >>> f(1)
+    1
+    """
+    return a
+if __name__ == "__main__":
+    import doctest
+    print(doctest.testmod())
+#### h19_doctest_other
+> rename --at 1:5 --new-name zq
+--- main.py
+def f(a):
+    return a
+def g():
+    """
+    >>> f(1)
+    1
+    """
+if __name__ == "__main__":
+    import doctest
+    print(doctest.testmod())
+#### h19_subprocess
+: python 3.7
+> rename --at 2:5 --new-name zq
+--- main.py
+import subprocess, sys
+def f(a): return a
+if __name__ == '__main__': print(subprocess.run([sys.executable, '-c', 'import main; print(main.f(1))'], capture_output=True, text=True).stdout)
+#### h19_pyi
+> rename --file m.py --at 1:5 --new-name zq
+--- main.py
+import m
+print(m.f(1))
+--- m.py
+def f(a): return a
+--- m.pyi
+def f(a: int) -> int: ...
+#### h16_local_kw_coroutine
+: python 3.7
+> rename --at 2:11 --new-name zq
+--- main.py
+import asyncio
+async def f(a): return a
+async def g(): return await asyncio.gather(f(1), f(2))
+print(asyncio.run(g()))
+#### h14_modgetattr_new
+: python 3.7
+> rename --file m.py --at 1:1 --new-name zq
+--- main.py
+import m
+print(m.zq, m.total)
+--- m.py
+total = 3
+def __getattr__(n): return 'dyn'
+#### h15_unbound
+: python 3.10
+> rename --at 2:11 --new-name zq
+--- main.py
+def f(c):
+    if c: x = 1
+    try: return x
+    except UnboundLocalError as e: return e.name
+print(f(0))
+#### h15_nameerr
+> rename --at 5:1 --new-name zq
+--- main.py
+def f():
+    try: return total
+    except NameError as e: return 'none'
+print(f())
+total = 1
+#### h11_loopvar
+> rename --at 1:21 --new-name zq
+--- main.py
+fs = [lambda: i for i in range(3)]
+print([f() for f in fs])
+#### h10_dec-1
+> rename --at 2:1 --new-name zq
+--- main.py
+import decimal
+ctx = decimal.getcontext()
+ctx.prec = 3
+print(decimal.Decimal(1) / 3)
+#### h20_hash_seed
+> rename --at 1:7 --new-name zq
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+class A: pass
+print(A.__name__ < 'B')
+#### h3_abc
+> rename --at 4:9 --new-name zq
+--- main.py
+import abc
+class B(abc.ABC):
+    @abc.abstractmethod
+    def go(self): ...
+class C(B):
+    def go(self): return 1
+print(C().go(), sorted(B.__abstractmethods__) != [])
+#### h3_abc_register
+> rename --at 4:9 --new-name zq
+--- main.py
+import abc
+class B(abc.ABC):
+    @abc.abstractmethod
+    def go(self): ...
+class C:
+    def go(self): return 1
+B.register(C)
+def use(b: B): return b.go()
+print(use(C()))
+#### h3_mixin
+> rename --at 2:32 --new-name zq
+--- main.py
+class A:
+    def run(self): return self.step()
+class M:
+    def step(self): return 'm'
+class C(M, A): pass
+print(C().run())
+#### h3_duck
+> rename --at 2:9 --new-name zq
+--- main.py
+class A:
+    def go(self): return 1
+class B:
+    def go(self): return 2
+print([x.go() for x in (A(), B())])
+#### h3_inst_shadows
+> rename --at 3:9 --new-name zq
+--- main.py
+class A:
+    def __init__(self): self.zq = 5
+    def go(self): return 1
+print(A().go())
+#### h3_setattr
+> rename --at 4:9 --new-name zq
+--- main.py
+class A:
+    def __init__(self, **k):
+        for n, v in k.items(): setattr(self, n, v)
+    def go(self): return 1
+print(A(**{'g' + 'o': lambda: 7}).go())
+#### exit_hook_order
+: own process
+> rename --file m.py --at 5:1 --new-name _b
+  limitation: which globals a finalizer still finds while Python exits
+--- main.py
+import sys, m
+def hook(*a): pass
+sys.excepthook = hook
+print('end')
+--- m.py
+class D:
+    def __init__(self, n): self.n = n
+    def __del__(self): print('del', self.n)
+a = D('a')
+b = D('b')
+#### exit_hook_helper
+: own process
+> rename --file m.py --at 4:5 --new-name _helper
+  limitation: which globals a finalizer still finds while Python exits
+--- main.py
+import sys, m
+def hook(*a): pass
+sys.excepthook = hook
+print('end')
+--- m.py
+class Pool:
+    def __del__(self): print('closed', helper is not None and helper())
+pool = Pool()
+def helper(): return 1
+#### exit_hook_main
+> rename --at 5:5 --new-name _helper
+--- main.py
+import sys
+class Pool:
+    def __del__(self): print('closed', helper is not None and helper())
+pool = Pool()
+def helper(): return 1
+def hook(*a): pass
+sys.excepthook = hook
+print('end')
+#### exit_del.m
+: own process
+> extract-method --file m.py --range 4:9-5:27 --new-name _zq
+  limitation: which globals a finalizer still finds while Python exits
+> extract-iife --file m.py --range 4:9-5:27
+--- main.py
+import sys, m
+def hook(*a): pass
+sys.excepthook = hook
+print('end')
+--- m.py
+class Pool:
+    def __init__(self): self.n = 1
+    def __del__(self):
+        k = self.n + 1
+        print('closed', k)
+pool = Pool()
+#### exit_del_plain.m
+> extract-method --file m.py --range 4:9-5:19 --new-name zq
+> extract-iife --file m.py --range 4:9-5:19
+--- main.py
+import sys, m
+def hook(*a): pass
+sys.excepthook = hook
+print('end')
+--- m.py
+class Pool:
+    def __init__(self): self.n = 1
+    def close(self):
+        k = self.n + 1
+        self.n = k
+    def __del__(self):
+        self.close()
+pool = Pool()
+other = 1
+#### h2_ops.m
+> extract-method --range 9:5-11:15 --new-name zq
+> extract-iife --range 9:5-11:15
+--- main.py
+class V:
+    def __init__(s, n): s.n = n
+    def __add__(s, o): return V(s.n + 1)
+    def __radd__(s, o): return V(s.n + 100)
+    def __iadd__(s, o): s.n += 1000; return s
+    def __eq__(s, o): return s.n > 1
+def f(a):
+    b = a
+    a += 1
+    c = 1 + a
+    d = a == c
+    return a.n, b.n, c.n, d
+print(f(V(1)))
+#### h2_descr.m
+> extract-method --range 6:5-7:24 --new-name zq
+> extract-iife --range 6:5-7:24
+--- main.py
+class P:
+    def __get__(s, o, t): return 'get' if o else 'cls'
+    def __set__(s, o, v): print('set', v)
+class C: p = P()
+def f(c):
+    c.p = 1
+    x = c.p + type(c).p
+    return x
+print(f(C()))
+#### h3_local_class.m
+> extract-method --range 2:5-5:17 --new-name zq
+> extract-iife --range 2:5-5:17
+--- main.py
+def f():
+    class A:
+        def go(self): return super().__repr__() != ''
+    class B(A): pass
+    r = B().go()
+    return r
+print(f())
+#### h3_method_same_name.m
+> extract-method --range 5:9-6:22 --new-name zq
+> extract-iife --range 5:9-6:22
+--- main.py
+class A:
+    def zq(self): return 'A'
+class B(A):
+    def f(self, a):
+        b = a + 1
+        c = self.zq()
+        return b, c
+print(B().f(1))
+#### h4_docstring.m
+> extract-method --range 2:5-2:10 --new-name zq
+> extract-iife --range 2:5-2:10
+--- main.py
+def f(a):
+    'doc'
+    return a
+print(f(1), f.__doc__)
+#### h4_first_string.m
+> extract-method --range 3:5-4:10 --new-name zq
+> extract-iife --range 3:5-4:10
+--- main.py
+def f(a):
+    x = 1
+    'str'
+    b = a
+    return b
+print(f(1))
+#### h4_main_mod_all.m
+> extract-method --file m.py --range 3:12-3:17 --new-name zq
+> extract-iife --file m.py --range 3:12-3:17
+--- main.py
+from m import *
+print(f(1), zq if 'zq' in dir() else 'none')
+--- m.py
+__all__ = ['f']
+def f(a):
+    return a + 1
+#### h5_vars.m
+> extract-method --range 2:5-3:20 --new-name zq
+> extract-iife --range 2:5-3:20
+--- main.py
+def f(a):
+    b = a + 1
+    n = len(vars())
+    return b, n
+print(f(1))
+#### h5_callee_frame.m
+> extract-method --range 5:5-6:14 --new-name zq
+> extract-iife --range 5:5-6:14
+--- main.py
+import sys
+def who(): return sorted(sys._getframe(1).f_locals)
+def f(a):
+    b = 2
+    c = a + b
+    d = who()
+    return c, d
+print(f(1))
+#### h5_callee_frame_other.m
+> extract-method --range 4:5-5:14 --new-name zq
+> extract-iife --range 4:5-5:14
+--- main.py
+from m import who
+def f(a):
+    b = 2
+    c = a + b
+    d = who()
+    return c, d
+print(f(1))
+--- m.py
+import inspect
+def who(): return sorted(inspect.currentframe().f_back.f_locals)
+#### h5_eval.m
+> extract-method --range 3:5-3:22 --new-name zq
+> extract-iife --range 3:5-3:22
+--- main.py
+def f(a):
+    b = 2
+    c = eval('a + b')
+    return c
+print(f(1))
+#### h5_replaced_later.m
+> extract-method --file m.py --range 3:5-3:17 --new-name zq
+> extract-iife --file m.py --range 3:5-3:17
+--- main.py
+import m
+m.rate = 7
+print(m.f(1))
+--- m.py
+rate = 1
+def f(a):
+    b = a + rate
+    return b
+#### h5_mock.m
+> extract-method --file m.py --range 3:5-3:18 --new-name zq
+> extract-iife --file m.py --range 3:5-3:18
+--- main.py
+from unittest import mock
+import m
+with mock.patch('m.helper', lambda a: 9): print(m.f(1))
+--- m.py
+def helper(a): return a
+def f(a):
+    b = helper(a)
+    return b
+#### h5_setattr_new.m
+> extract-method --file m.py --range 2:5-2:14 --new-name zq
+> extract-iife --file m.py --range 2:5-2:14
+--- main.py
+import m
+setattr(m, 'zq', 4)
+print(m.f(1))
+--- m.py
+def f(a):
+    b = a + 1
+    return b
+#### h5_setattr_dyn.m
+> extract-method --file m.py --range 2:5-2:14 --new-name zq
+> extract-iife --file m.py --range 2:5-2:14
+--- main.py
+import m
+for n in ('zq', 'k'): setattr(m, n, 4)
+print(m.f(1))
+--- m.py
+def f(a):
+    b = a + 1
+    return b
+#### h5_reload.m
+> extract-method --file m.py --range 2:5-2:14 --new-name zq
+> extract-iife --file m.py --range 2:5-2:14
+--- main.py
+import importlib, m
+old = m.f
+importlib.reload(m)
+print(old(1), m.f(1))
+--- m.py
+def f(a):
+    b = a + 1
+    return b
+#### h5_hasattr.m
+> extract-method --file m.py --range 2:5-2:14 --new-name zq
+> extract-iife --file m.py --range 2:5-2:14
+--- main.py
+import m
+print(m.f(1), hasattr(m, 'zq'))
+--- m.py
+def f(a):
+    b = a + 1
+    return b
+#### h5_modgetattr.m
+: python 3.7
+> extract-method --file m.py --range 3:5-3:14 --new-name zq
+> extract-iife --file m.py --range 3:5-3:14
+--- main.py
+import m
+print(m.f(1), m.zq)
+--- m.py
+def __getattr__(n): return 'dyn'
+def f(a):
+    b = a + 1
+    return b
+#### h5_getmembers.m
+> extract-method --file m.py --range 2:5-2:14 --new-name zq
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> extract-iife --file m.py --range 2:5-2:14
+--- main.py
+import m, inspect
+print(len(inspect.getmembers(m, inspect.isfunction)), m.f(1))
+--- m.py
+def f(a):
+    b = a + 1
+    return b
+#### h5_registry_vars.m
+> extract-method --range 2:5-2:14 --new-name zq
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> extract-iife --range 2:5-2:14
+--- main.py
+def f(a):
+    b = a + 1
+    return b
+print(sorted(k for k, v in list(globals().items()) if callable(v)))
+#### h6_string.m
+> extract-method --range 2:5-2:14 --new-name zq
+> extract-iife --range 2:5-2:14
+--- main.py
+def f(a):
+    b = a + 1
+    return b
+print(f(1), globals().get('zq'))
+#### h9_syntaxwarn.m
+: flags -W ignore
+> extract-method --range 2:5-2:15 --new-name zq
+> extract-iife --range 2:5-2:15
+--- main.py
+def f(a):
+    b = a is 1
+    return b
+print(f(1))
+#### h9_fold_str.m
+> extract-method --range 2:9-2:16 --new-name zq
+> extract-iife --range 2:9-2:16
+--- main.py
+def f():
+    x = 'a' * 3
+    return x is 'aaa', x
+print(f()[1])
+#### h9_pattern.m
+: python 3.10
+> extract-method --range 3:14-3:15 --new-name zq
+> extract-iife --range 3:14-3:15
+--- main.py
+def f(a):
+    match a:
+        case 1: return 1
+    return 0
+print(f(1))
+#### h9_annot.m
+> extract-method --range 1:10-1:13 --new-name zq
+> extract-iife --range 1:10-1:13
+--- main.py
+def f(a: int = 1): return a
+print(f(), f.__annotations__)
+#### h9_assert_dbg.m
+: flags -O
+: own process
+> extract-method --range 2:5-3:10 --new-name zq
+> extract-iife --range 2:5-3:10
+--- main.py
+def f(a):
+    assert a > 5, 'x'
+    b = a
+    return b
+print(f(1))
+#### h9_debug_if.m
+: flags -O
+: own process
+> extract-method --range 3:9-3:14 --new-name zq
+> extract-iife --range 3:9-3:14
+--- main.py
+def f(a):
+    if __debug__:
+        b = a
+    else: b = 5
+    return b
+print(f(1))
+#### h10_future.m
+: python 3.7
+> extract-method --range 3:5-4:13 --new-name zq
+> extract-iife --range 3:5-4:13
+--- main.py
+from __future__ import annotations
+def f(a):
+    def g(x: Undefined): return x
+    b = g(a)
+    return b
+print(f(1))
+#### h10_fpctx.m
+> extract-method --range 7:9-7:35 --new-name zq
+> extract-iife --range 7:9-7:35
+--- main.py
+import decimal
+@decimal.localcontext(decimal.Context(prec=2))
+def f(a):
+    return a
+def g(a):
+    with decimal.localcontext(prec=2):
+        b = decimal.Decimal(a) / 3
+    return b, +decimal.Decimal('1.234')
+print(g(1))
+#### h12_closure_id.m
+> extract-method --range 2:5-3:10 --new-name zq
+> extract-iife --range 2:5-3:10
+--- main.py
+def f(a):
+    g = lambda: a
+    h = g
+    return g is h, g()
+print(f(1))
+#### h12_late.m
+> extract-method --range 2:5-2:18 --new-name zq
+> extract-iife --range 2:5-2:18
+--- main.py
+def f(a):
+    g = lambda: a
+    a = 5
+    return g()
+print(f(1))
+#### h12_mutdef.m
+> extract-method --range 2:5-6:13 --new-name zq
+> extract-iife --range 2:5-6:13
+--- main.py
+def f(a):
+    def g(x, acc=[]):
+        acc.append(x)
+        return acc
+    g(1)
+    r = g(2)
+    return r
+print(f(1), f(1))
+#### h12_exprid.m
+> extract-method --range 3:9-3:10 --new-name zq
+> extract-iife --range 3:9-3:10
+--- main.py
+def f(a):
+    x = [a]
+    y = x
+    return y is x
+print(f(1))
+#### h14_import.m
+> extract-method --range 3:5-4:12 --new-name zq
+> extract-iife --range 3:5-4:12
+--- main.py
+print('a')
+def f():
+    import m
+    b = m.x
+    return b
+print('b')
+print(f(), f())
+--- m.py
+print('m')
+x = 1
+#### h14_import_used.m
+> extract-method --range 2:5-2:13 --new-name zq
+> extract-iife --range 2:5-2:13
+--- main.py
+def f():
+    import m
+    return m.x
+print(f())
+--- m.py
+x = 1
+#### h14_classtime.m
+> extract-method --range 7:9-8:17 --new-name zq
+> extract-iife --range 7:9-8:17
+--- main.py
+def deco(c):
+    c().go(1)
+    return c
+@deco
+class C:
+    def go(self, a):
+        b = a + 1
+        print(b)
+print('end')
+#### h14_initsub.m
+> extract-method --range 6:9-6:23 --new-name zq
+> extract-iife --range 6:9-6:23
+--- main.py
+class B:
+    def __init_subclass__(cls, **k): print(cls().go(2))
+class C(B):
+    x = 1
+    def go(self, a):
+        b = a + self.x
+        return b
+#### h14_firstlines.m
+> extract-method --range 5:5-5:14 --new-name zq
+> extract-iife --range 5:5-5:14
+--- main.py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+'''Mod doc.'''
+def f(a):
+    b = a + 1
+    return b
+print(__doc__, f(1))
+#### h14_nodocstr.m
+> extract-method --range 3:5-3:14 --new-name zq
+> extract-iife --range 3:5-3:14
+--- main.py
+'''Mod doc.'''; x = 1
+def f(a):
+    b = a + 1
+    return b
+print(__doc__, f(1))
+#### h14_future_after.m
+: python 3.7
+> extract-method --range 4:5-4:14 --new-name zq
+> extract-iife --range 4:5-4:14
+--- main.py
+'''D.'''
+from __future__ import annotations
+def f(a):
+    b = a + 1
+    return b
+print(__doc__, f(1))
+#### h14_in_if.m
+> extract-method --range 4:9-4:18 --new-name zq
+> extract-iife --range 4:9-4:18
+--- main.py
+import sys
+if sys.version_info > (3,):
+    def f(a):
+        b = a + 1
+        return b
+else:
+    f = None
+print(f(1))
+#### h14_in_try.m
+> extract-method --range 3:9-3:18 --new-name zq
+> extract-iife --range 3:9-3:18
+--- main.py
+try:
+    def f(a):
+        b = a + 1
+        return b
+    raise ValueError
+except ValueError: pass
+print(f(1))
+#### h14_loop.m
+> extract-method --range 4:9-4:18 --new-name zq
+> extract-iife --range 4:9-4:18
+--- main.py
+fs = []
+for i in range(2):
+    def f(a):
+        b = a + i
+        return b
+    fs.append(f)
+print([g(1) for g in fs])
+#### h14_after_code.m
+> extract-method --range 5:5-5:14 --new-name zq
+> extract-iife --range 5:5-5:14
+--- main.py
+import threading
+out = []
+def early(): return f(1)
+def f(a):
+    b = a + 1
+    return b
+print(early())
+#### h14_del_all.m
+> extract-method --range 2:5-2:14 --new-name zq
+> extract-iife --range 2:5-2:14
+--- main.py
+def f(a):
+    b = a + 1
+    return b
+k = f
+for n in [n for n in globals() if n[0] != '_' and n != 'k']: del globals()[n]
+print(k(1))
+#### h15_attrerr_name.m
+: python 3.10
+> extract-method --range 3:9-3:19 --new-name zq
+> extract-iife --range 3:9-3:19
+--- main.py
+def f(a):
+    try:
+        b = a.nope
+    except AttributeError as e: return e.name
+    return b
+print(f(1))
+#### h15_recursion.m
+> extract-method --range 4:5-4:21 --new-name zq
+> extract-iife --range 4:5-4:21
+--- main.py
+import sys
+def f(n):
+    if n == 0: return 0
+    r = f(n - 1) + 1
+    return r
+print(f(400))
+#### h15_kbd_tb.m
+> extract-method --range 3:9-3:18 --new-name zq
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+> extract-iife --range 3:9-3:18
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+def f(a):
+    try:
+        b = 1 / a
+    except ZeroDivisionError as e:
+        return e.__traceback__.tb_next is None
+    return b
+print(f(0))
+#### h15_del_unbound.m
+> extract-method --range 3:5-4:10 --new-name zq
+> extract-iife --range 3:5-4:10
+--- main.py
+def f(a):
+    b = 1
+    del b
+    c = a
+    try: return b
+    except UnboundLocalError: return c
+print(f(3))
+#### h16_yield.m
+> extract-method --range 2:5-2:16 --new-name zq
+> extract-iife --range 2:5-2:16
+--- main.py
+def f(a):
+    b = yield a
+    yield b
+g = f(1); next(g); print(g.send(4))
+#### h16_asyncgen.m
+: python 3.7
+> extract-method --range 3:5-3:29 --new-name zq
+> extract-iife --range 3:5-3:29
+--- main.py
+import asyncio
+async def f(a):
+    b = [x async for x in a]
+    yield b
+#### h16_agen_ret.m
+: python 3.7
+> extract-method --range 5:9-6:15 --new-name zq
+> extract-iife --range 5:9-6:15
+--- main.py
+import asyncio
+async def f(a):
+    yield a
+    if a:
+        print('x')
+        return
+    yield 5
+async def m(): print([x async for x in f(1)], [x async for x in f(0)])
+asyncio.run(m())
+#### h16_thread.m
+> extract-method --range 8:5-10:10 --new-name zq
+> extract-iife --range 8:5-10:10
+--- main.py
+import threading
+def f(a):
+    n = 0
+    def w():
+        nonlocal n
+        n += 1
+    t = threading.Thread(target=w)
+    t.start()
+    t.join()
+    r = n
+    return r, n
+print(f(1))
+#### h16_ctxgen.m
+: python 3.7
+> extract-method --range 4:5-4:17 --new-name zq
+> extract-iife --range 4:5-4:17
+--- main.py
+import contextvars
+v = contextvars.ContextVar('v')
+def g():
+    t = v.set(1)
+    yield v.get()
+    v.reset(t)
+print(list(g()))
+#### h17_private.m
+> extract-method --range 5:9-5:31 --new-name zq
+> extract-iife --range 5:9-5:31
+--- main.py
+class C:
+    def __init__(self): self.__v = 3
+    def f(self, a):
+        __k = 2
+        b = self.__v + __k + a
+        return b
+print(C().f(1))
+#### h17_private_glob.m
+> extract-method --range 4:9-4:20 --new-name zq
+> extract-iife --range 4:9-4:20
+--- main.py
+_C__g = 8
+class C:
+    def f(self, a):
+        b = __g + a
+        return b
+print(C().f(1))
+#### h17_private_nested.m
+> extract-method --range 3:9-6:20 --new-name zq
+> extract-iife --range 3:9-6:20
+--- main.py
+class C:
+    def f(self, a):
+        class D:
+            def __m(self): return 1
+            def n(self): return self.__m()
+        b = D().n()
+        return b
+print(C().f(1))
+#### h17_super.m
+> extract-method --range 5:9-5:29 --new-name zq
+> extract-iife --range 5:9-5:29
+--- main.py
+class A:
+    def f(self, a): return a
+class B(A):
+    def f(self, a):
+        b = super().f(a) + 1
+        return b
+print(B().f(1))
+#### h17_class_scope.m
+> extract-method --range 3:9-3:14 --new-name zq
+> extract-iife --range 3:9-3:14
+--- main.py
+class C:
+    x = 2
+    y = x + 1
+    z = [i for i in range(x)]
+print(C.y)
+#### h17_type_param.m
+: python 3.12
+> extract-method --range 2:5-3:10 --new-name zq
+> extract-iife --range 2:5-3:10
+--- main.py
+def f[T](a: T):
+    b: T = a
+    c = b
+    return c
+print(f(1))
+#### h17_type_param_use.m
+: python 3.12
+> extract-method --range 2:5-2:19 --new-name zq
+> extract-iife --range 2:5-2:19
+--- main.py
+def f[T](a: T):
+    b = T.__name__
+    return b
+print(f(1))
+#### h17_type_param_cls.m
+: python 3.12
+> extract-method --range 3:9-3:22 --new-name zq
+> extract-iife --range 3:9-3:22
+--- main.py
+class C[T]:
+    def f(self, a):
+        b = [T, a][1]
+        return b
+print(C().f(1))
+#### h17_lambda_in_default.m
+> extract-method --range 1:22-1:27 --new-name zq
+> extract-iife --range 1:22-1:27
+--- main.py
+def f(a, g=lambda x: x + 1): return g(a)
+print(f(1))
+#### h17_comp.m
+> extract-method --range 2:13-2:22 --new-name zq
+> extract-iife --range 2:13-2:22
+--- main.py
+def f(xs, k):
+    return [x * k + 1 for x in xs if x]
+print(f([1, 2], 3))
+#### h17_genexp.m
+> extract-method --range 2:10-2:15 --new-name zq
+> extract-iife --range 2:10-2:15
+--- main.py
+def f(xs, k):
+    g = (x * k for x in xs)
+    k = 9
+    return list(g)
+print(f([1, 2], 3))
+#### h18_cache.m
+: python 3.9
+> extract-method --range 5:5-6:10 --new-name zq
+> extract-iife --range 5:5-6:10
+--- main.py
+import functools
+N = []
+@functools.cache
+def f(a):
+    N.append(a)
+    b = a
+    return b
+f(1); f(1); print(N, f.__wrapped__(1))
+#### h18_deco_expr.m
+> extract-method --range 3:4-3:9 --new-name zq
+> extract-iife --range 3:4-3:9
+--- main.py
+def d(n):
+    return lambda f: (lambda a: f(a) + n)
+@d(1 + 2)
+def f(a): return a
+print(f(1))
+#### h18_default_expr.m
+> extract-method --range 1:9-1:15 --new-name zq
+> extract-iife --range 1:9-1:15
+--- main.py
+def f(a=[1, 2]):
+    a.append(1)
+    return a
+f(); print(f())
+#### h18_deco_uses_code.m
+> extract-method --range 9:5-11:10 --new-name zq
+> extract-iife --range 9:5-11:10
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+import functools
+def deco(f):
+    n = f.__code__.co_argcount + f.__code__.co_nlocals
+    @functools.wraps(f)
+    def g(*a): return n, f(*a)
+    return g
+@deco
+def f(a):
+    b = a + 1
+    c = b * 2
+    d = c
+    return d
+print(f(1))
+#### h19_script.m
+> extract-method --file m.py --range 2:5-2:14 --new-name zq
+> extract-iife --file m.py --range 2:5-2:14
+--- main.py
+import m
+print(m.f(1))
+--- m.py
+def f(a):
+    b = a + 1
+    return b
+--- tool
+#!/usr/bin/env python3
+import m
+m.zq = 4
+print(m.f(1))
+#### h19_bad.m
+> extract-method --file m.py --range 2:5-2:14 --new-name zq
+> extract-iife --file m.py --range 2:5-2:14
+--- main.py
+import m
+print(m.f(1))
+--- m.py
+def f(a):
+    b = a + 1
+    return b
+--- old.py
+print 'x'
+#### h20_func_name.m
+> extract-method --range 3:5-3:39 --new-name zq
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> extract-iife --range 3:5-3:39
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+import sys
+def f(a):
+    b = sys._getframe().f_code.co_name
+    return b
+print(f(1))
+#### h20_warn_level.m
+> extract-method --range 4:5-5:10 --new-name zq
+> extract-iife --range 4:5-5:10
+--- main.py
+import warnings
+def dep(): warnings.warn('d', DeprecationWarning, stacklevel=3)
+def f(a):
+    dep()
+    b = a
+    return b
+with warnings.catch_warnings(record=True) as w:
+    warnings.simplefilter('always')
+    f(1)
+print(len(w))
+#### h20_log.m
+> extract-method --range 4:5-5:10 --new-name zq
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> extract-iife --range 4:5-5:10
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+import logging, sys
+logging.basicConfig(format='%(funcName)s %(message)s', stream=sys.stdout)
+def f(a):
+    logging.warning('x')
+    b = a
+    return b
+f(1)
+#### h20_file.m
+> extract-method --range 2:5-2:26 --new-name zq
+> extract-iife --range 2:5-2:26
+--- main.py
+def f(a):
+    b = __name__ + str(a)
+    return b
+print(f(1))
+#### h1_shadow_builtin_glob.m
+> extract-method --range 3:5-3:15 --new-name zq
+> extract-iife --range 3:5-3:15
+--- main.py
+len = lambda x: 7
+def f(a):
+    b = len(a)
+    return b
+print(f([]))
+#### h1_classvar.m
+> extract-method --range 7:13-7:22 --new-name zq
+> extract-iife --range 7:13-7:22
+--- main.py
+x = 'g'
+def o():
+    x = 'o'
+    class C:
+        x = 'c'
+        def f(self, a):
+            b = x + a
+            return b
+    return C().f('1')
+print(o())
+#### h8_shortcirc.m
+> extract-method --range 3:18-3:23 --new-name zq
+> extract-iife --range 3:18-3:23
+--- main.py
+def f(a):
+    if a: k = 2
+    return a and k + 1
+print(f(0), f(1))
+#### h8_ifexp.m
+> extract-method --range 3:13-3:18 --new-name zq
+> extract-iife --range 3:13-3:18
+--- main.py
+def f(a):
+    if a: k = 2
+    return (k + 1 if a else 'n')
+print(f(0), f(1))
+#### h13_with.m
+> extract-method --range 3:5-4:15 --new-name zq
+> extract-iife --range 3:5-4:15
+--- main.py
+import tempfile, os
+def f():
+    t = tempfile.TemporaryDirectory()
+    p = t.name
+    return os.path.exists(p)
+print(f())
+#### h13_ref_chain.m
+> extract-method --range 3:9-3:43 --new-name zq
+> extract-iife --range 3:9-3:43
+--- main.py
+import tempfile, os
+def f():
+    p = tempfile.TemporaryDirectory().name
+    return os.path.exists(p)
+print(f())
+#### h13_sideval.m
+> extract-method --range 5:5-6:12 --new-name zq
+> extract-iife --range 5:5-6:12
+--- main.py
+class D:
+    def __init__(s): s.v = [1]
+    def __del__(s): s.v.clear()
+def f():
+    d = D()
+    v = d.v
+    return list(v)
+print(f())
+#### h2_len
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def __len__(): return 1
+print(Source.__len__())
+#### h2_write-2
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def write(a): print(len(a), end='')
+import sys
+print('x', file=Source)
+#### h2_find_spec-2
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def find_spec(n, p, t=None): print('asked', n)
+import sys
+sys.meta_path.insert(0, Source)
+try: import absent
+except ImportError: pass
+#### h2_class_getitem
+: python 3.7
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def __class_getitem__(a): return a
+print(Source[1])
+#### h4_slots
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    __slots__ = ('a',)
+print(Source.__slots__)
+#### h4_matchargs
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    __match_args__ = ('a',)
+print(Source.__match_args__)
+#### h4_ignore
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    _ignore_ = 'a'
+print(Source._ignore_)
+#### h4_docstring
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    text = 'a'
+    'after'
+print(Source.text, Target.__doc__, Source.__doc__)
+#### h4_leaves_doc
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 1
+    'after'
+print(Source.rate, Source.__doc__)
+#### h4_leaves_doc_first
+> move-static-member --at 4:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    rate = 1
+    'after'
+print(Source.rate, Source.__doc__)
+#### h4_fields
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    _fields_ = 3
+import ctypes
+print(Source._fields_)
+#### h4_test
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def test_a(): print('t')
+Source.test_a()
+#### h6_getattr
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print(getattr(Source, 'rate'))
+#### h6_getattr_dyn
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+for n in ('ra' + 'te',): print(getattr(Source, n))
+#### h6_fmt
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print('{0.rate}'.format(Source))
+#### h6_fmt_ns
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print('{Source.rate}'.format(**globals()))
+#### h6_mock
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+from unittest import mock
+with mock.patch('main.Source.rate', 9): print(Source.rate)
+#### h6_eval
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print(eval('Source.rate'), Source.rate)
+#### h6_logdict
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print(Source.rate, 'main.Source.rate' in 'main.Source.rate')
+#### h6_hasattr_other
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+class Other: pass
+print(Source.rate, hasattr(Other, 'rate'))
+#### h8_default_side
+> move-static-member --at 7:9 --target main.Target
+--- main.py
+class Target:
+    print('t')
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a=print('def')):
+        return a
+print(Source.go())
+#### h8_default_mut
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a=[]):
+        a.append(1)
+        return a
+Source.go(); print(Source.go())
+#### h8_default_global
+> move-static-member --at 7:9 --target main.Target
+--- main.py
+K = 1
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a=K):
+        return a
+K = 2
+print(Source.go())
+#### h8_default_between
+> move-static-member --at 7:9 --target main.Target
+--- main.py
+K = 1
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a=1):
+        return a + K
+K = 3
+print(Source.go())
+#### h8_default_own
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a=first):
+        return a
+print(Source.go())
+#### h10_dec-2
+: python 3.11
+> move-static-member --at 7:9 --target main.Target
+--- main.py
+import decimal
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return decimal.Decimal(a) / 3
+with decimal.localcontext(prec=2): print(Source.go(1))
+#### h10_future
+: python 3.7
+> move-static-member --at 7:9 --target main.Target
+--- main.py
+from __future__ import annotations
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a: Undefined):
+        return a
+print(Source.go(1), Source.go.__annotations__)
+#### h11_inst_write
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    count = 0
+def bump():
+    s = Source()
+    s.count += 1
+    return s.count
+print(bump(), Source.count)
+#### h11_multi_write
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    count = 0
+def bump(n):
+    Source.count = Source.count + n
+    return Source.count
+print([bump(i) for i in (1, 2)], Source.count)
+#### h11_for_target
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    count = 0
+for Source.count in range(3): pass
+print(Source.count)
+#### h11_tuple_target
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    count = 0
+Source.count, b = 4, Source.count
+print(Source.count, b)
+#### h11_with_target
+: python 3.7
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    count = 0
+import contextlib
+with contextlib.nullcontext(5) as Source.count: pass
+print(Source.count)
+#### h13_del_class
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+print(Source.rate)
+del Source
+#### h13_del_target
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+del Target
+print(Source.rate)
+#### h13_rebind_target
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 3
+Target = None
+print(Source.rate)
+#### h13_exit
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+import sys
+class D:
+    def __del__(self): print('d', Source.go(1))
+d = D()
+sys.keep = lambda: 0
+print('end')
+#### h13_exit_mod
+: own process
+> move-static-member --file s.py --at 9:9 --target s.Target
+--- main.py
+import sys, s
+def hook(*a): pass
+sys.excepthook = hook
+print('end')
+--- s.py
+class Target:
+    kept = 1
+class D:
+    def __del__(self): print('d', Source.go(1))
+d = D()
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+--- t.py
+x = 1
+#### h14_target_later
+> move-static-member --at 3:5 --target main.Target
+--- main.py
+class Source:
+    first = 0
+    rate = 3
+print(Source.rate)
+class Target:
+    kept = 1
+#### h15_fails_now
+> move-static-member --at 7:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+try: print(Source.rate)
+except NameError: print('early')
+class Source:
+    first = 0
+    rate = 3
+print(Source.rate)
+#### h15_fails_now_fn
+> move-static-member --at 9:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+def g():
+    try: return Source.rate
+    except NameError: return 'early'
+print(g())
+class Source:
+    first = 0
+    rate = 3
+print(g())
+#### h15_fails_deco
+> move-static-member --at 9:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+def g(f):
+    try: print(Source.rate)
+    except NameError: print('early')
+    return f
+class Source:
+    first = 0
+    rate = 3
+    @g
+    def z(self): pass
+print(Source.rate)
+#### h15_raise_between
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+try:
+    class Target:
+        kept = 1
+    class Source:
+        first = 0
+        rate = 3
+    raise ValueError
+except ValueError: pass
+print(Source.rate)
+#### h14_cyc-1
+> move-static-member --file s.py --at 4:5 --target t.Target
+--- main.py
+import s
+print(s.f())
+--- s.py
+import t
+class Source:
+    first = 0
+    rate = 3
+def f(): return Source.rate
+--- t.py
+import s
+class Target:
+    kept = 1
+#### h14_cyc_allow
+> move-static-member --file s.py --at 4:5 --target t.Target --allow-import-changes
+--- main.py
+import t
+print(t.g())
+--- s.py
+import t
+class Source:
+    first = 0
+    rate = 3
+X = Source.rate
+--- t.py
+import s
+class Target:
+    kept = 1
+def g(): return s.X
+#### h14_effects-1
+> move-static-member --file s.py --at 4:9 --target t.Target --allow-import-changes
+> move-static-member --file s.py --at 4:9 --target t.Target
+--- main.py
+import s
+print('main')
+print(s.Source.go(1))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+--- t.py
+print('t loaded')
+class Target:
+    kept = 1
+#### h17_globals-1
+> move-static-member --file s.py --at 5:9 --target t.Target
+--- main.py
+import s, t
+print(s.Source.go(1))
+--- s.py
+K = 5
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a + K
+--- t.py
+K = 9
+class Target:
+    kept = 1
+#### h17_import-1
+> move-static-member --file s.py --at 5:9 --target t.Target
+--- main.py
+import s, t
+print(s.Source.go(1))
+--- s.py
+import math
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return math.floor(a)
+--- t.py
+import math
+class Target:
+    kept = 1
+#### h17_name-1
+> move-static-member --file s.py --at 4:9 --target t.Target
+--- main.py
+import s, t
+print(s.Source.go(1))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return __name__
+--- t.py
+class Target:
+    kept = 1
+#### h17_annot-1
+: python 3.7
+> move-static-member --file s.py --at 5:9 --target t.Target
+--- main.py
+import s, t
+print(s.Source.go(1))
+--- s.py
+from __future__ import annotations
+class Source:
+    first = 0
+    @staticmethod
+    def go(a: Absent):
+        return a
+--- t.py
+class Target:
+    kept = 1
+#### h17_annot_eval-1
+> move-static-member --file s.py --at 5:9 --target t.Target
+--- main.py
+import s, t, typing
+print(s.Source.go(1), typing.get_type_hints(s.Source.go))
+--- s.py
+class K: pass
+class Source:
+    first = 0
+    @staticmethod
+    def go(a: K):
+        return a
+--- t.py
+class Target:
+    kept = 1
+#### h19_pyw-1
+: entry u.pyw
+> move-static-member --file s.py --at 4:9 --target t.Target
+--- main.py
+import s, t
+print(s.Source.go(1))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+--- t.py
+class Target:
+    kept = 1
+--- u.pyw
+import s, t
+print(s.Source.go(2))
+#### h19_script-1
+: entry tool
+> move-static-member --file s.py --at 4:9 --target t.Target
+--- main.py
+import s, t
+print(s.Source.go(1))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+--- t.py
+class Target:
+    kept = 1
+--- tool
+#!/usr/bin/env python3
+import s, t
+print(s.Source.go(2))
+#### h19_doctest-2
+> move-static-member --file s.py --at 8:9 --target t.Target
+--- main.py
+import s, t
+print(s.Source.go(1))
+--- s.py
+class Source:
+    '''
+    >>> Source.go(1)
+    1
+    '''
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+--- t.py
+class Target:
+    kept = 1
+#### h16_thread-1
+> move-static-member --file s.py --at 4:9 --target t.Target
+--- main.py
+import s, t, threading
+th = threading.Thread(target=s.Source.go, args=(1,)); th.start(); th.join()
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return print(a)
+--- t.py
+class Target:
+    kept = 1
+#### h16_mp-1
+> move-static-member --file s.py --at 4:9 --target t.Target
+--- main.py
+import s, t
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(1) as e: print(e.submit(s.Source.go, 2).result())
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+--- t.py
+class Target:
+    kept = 1
+#### h20_module-1
+> move-static-member --file s.py --at 4:9 --target t.Target
+--- main.py
+import s, t
+print(s.Source.go(1), s.Source.go.__qualname__)
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+--- t.py
+class Target:
+    kept = 1
+#### h20_logger-1
+> move-static-member --file s.py --at 5:9 --target t.Target
+--- main.py
+import s, t
+print(s.Source.go(1))
+--- s.py
+import logging
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return logging.getLogger(__name__).name
+--- t.py
+class Target:
+    kept = 1
+#### h1_star-1
+> move-static-member --file s.py --at 4:9 --target t.Target
+--- main.py
+import s, t
+print(s.Source.go([1]))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return len(a)
+--- t.py
+from u import *
+class Target:
+    kept = 1
+--- u.py
+def len(a): return 'mine'
+#### h1_builtin_mod-1
+> move-static-member --file s.py --at 4:9 --target t.Target
+--- main.py
+import s, t
+print(s.Source.go([1]))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return len(a)
+--- t.py
+def len(a): return 'mine'
+class Target:
+    kept = 1
+#### h1_builtin_set-1
+> move-static-member --file s.py --at 4:9 --target t.Target
+--- main.py
+import s, t
+t.len = lambda a: 'mine'
+print(s.Source.go([1]))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return len(a)
+--- t.py
+class Target:
+    kept = 1
+#### h1_new_import_name-1
+> move-static-member --file s.py --at 3:5 --target t.Target
+--- main.py
+import s, t
+print(s.f())
+--- s.py
+class Source:
+    first = 0
+    rate = 3
+def f():
+    t = 5
+    return Source.rate + t
+--- t.py
+class Target:
+    kept = 1
+#### h3_getattr_meta-1
+> move-static-member --file s.py --at 3:5 --target t.Target
+--- main.py
+import s, t
+print(s.Source.rate)
+--- s.py
+class Source:
+    first = 0
+    rate = 3
+--- t.py
+class Meta(type):
+    def __setattr__(c, n, v): print('set', n)
+class Target(metaclass=Meta):
+    kept = 1
+#### h18_deco_target-1
+: python 3.7
+> move-static-member --file s.py --at 3:5 --target t.Target
+--- main.py
+import s, t
+print(s.Source.rate)
+--- s.py
+class Source:
+    first = 0
+    rate = 3
+--- t.py
+import dataclasses
+@dataclasses.dataclass
+class Target:
+    kept: int = 1
+#### h18_type_check_only
+> move-static-member --at 7:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    # note
+    def go(a): return a
+print(Source.go(1))
+#### h14_cyc-2
+> move-static-member --file s.py --at 4:5 --target t.Target
+> move-static-member --file s.py --at 4:5 --target t.Target --allow-import-changes
+--- main.py
+from s import Source
+print(s.f())
+--- s.py
+import t
+class Source:
+    first = 0
+    rate = 3
+def f(): return Source.rate
+--- t.py
+import s
+class Target:
+    kept = 1
+#### h14_effects-2
+> move-static-member --file s.py --at 4:9 --target t.Target --allow-import-changes
+  limitation: --allow-import-changes lets a module load earlier
+> move-static-member --file s.py --at 4:9 --target t.Target
+--- main.py
+from s import Source
+print('main')
+print(Source.go(1))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+--- t.py
+print('t loaded')
+class Target:
+    kept = 1
+#### h17_globals-2
+> move-static-member --file s.py --at 5:9 --target t.Target
+> move-static-member --file s.py --at 5:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+print(Source.go(1))
+--- s.py
+K = 5
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a + K
+--- t.py
+K = 9
+class Target:
+    kept = 1
+#### h17_import-2
+> move-static-member --file s.py --at 5:9 --target t.Target
+> move-static-member --file s.py --at 5:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+print(Source.go(1))
+--- s.py
+import math
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return math.floor(a)
+--- t.py
+import math
+class Target:
+    kept = 1
+#### h17_name-2
+> move-static-member --file s.py --at 4:9 --target t.Target
+> move-static-member --file s.py --at 4:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+print(Source.go(1))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return __name__
+--- t.py
+class Target:
+    kept = 1
+#### h17_annot-2
+: python 3.7
+> move-static-member --file s.py --at 5:9 --target t.Target
+> move-static-member --file s.py --at 5:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+print(Source.go(1))
+--- s.py
+from __future__ import annotations
+class Source:
+    first = 0
+    @staticmethod
+    def go(a: Absent):
+        return a
+--- t.py
+class Target:
+    kept = 1
+#### h17_annot_eval-2
+> move-static-member --file s.py --at 5:9 --target t.Target
+> move-static-member --file s.py --at 5:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#, typing
+print(Source.go(1), typing.get_type_hints(Source.go))
+--- s.py
+class K: pass
+class Source:
+    first = 0
+    @staticmethod
+    def go(a: K):
+        return a
+--- t.py
+class Target:
+    kept = 1
+#### h19_pyw-2
+: entry u.pyw
+> move-static-member --file s.py --at 4:9 --target t.Target
+> move-static-member --file s.py --at 4:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+print(Source.go(1))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+--- t.py
+class Target:
+    kept = 1
+--- u.pyw
+import t
+from s import Source
+#
+print(Source.go(2))
+#### h19_script-2
+: entry tool
+> move-static-member --file s.py --at 4:9 --target t.Target
+> move-static-member --file s.py --at 4:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+print(Source.go(1))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+--- t.py
+class Target:
+    kept = 1
+--- tool
+#!/usr/bin/env python3
+import t
+from s import Source
+#
+print(Source.go(2))
+#### h19_doctest-3
+> move-static-member --file s.py --at 8:9 --target t.Target
+> move-static-member --file s.py --at 8:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+print(Source.go(1))
+--- s.py
+class Source:
+    '''
+    >>> Source.go(1)
+    1
+    '''
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+--- t.py
+class Target:
+    kept = 1
+#### h16_thread-2
+> move-static-member --file s.py --at 4:9 --target t.Target
+> move-static-member --file s.py --at 4:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#, threading
+th = threading.Thread(target=Source.go, args=(1,)); th.start(); th.join()
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return print(a)
+--- t.py
+class Target:
+    kept = 1
+#### h16_mp-2
+> move-static-member --file s.py --at 4:9 --target t.Target
+> move-static-member --file s.py --at 4:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(1) as e: print(e.submit(Source.go, 2).result())
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+--- t.py
+class Target:
+    kept = 1
+#### h20_module-2
+> move-static-member --file s.py --at 4:9 --target t.Target
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> move-static-member --file s.py --at 4:9 --target t.Target --allow-import-changes
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+import t
+from s import Source
+#
+print(Source.go(1), Source.go.__qualname__)
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+--- t.py
+class Target:
+    kept = 1
+#### h20_logger-2
+> move-static-member --file s.py --at 5:9 --target t.Target
+> move-static-member --file s.py --at 5:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+print(Source.go(1))
+--- s.py
+import logging
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return logging.getLogger(__name__).name
+--- t.py
+class Target:
+    kept = 1
+#### h1_star-2
+> move-static-member --file s.py --at 4:9 --target t.Target
+> move-static-member --file s.py --at 4:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+print(Source.go([1]))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return len(a)
+--- t.py
+from u import *
+class Target:
+    kept = 1
+--- u.py
+def len(a): return 'mine'
+#### h1_builtin_mod-2
+> move-static-member --file s.py --at 4:9 --target t.Target
+> move-static-member --file s.py --at 4:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+print(Source.go([1]))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return len(a)
+--- t.py
+def len(a): return 'mine'
+class Target:
+    kept = 1
+#### h1_builtin_set-2
+> move-static-member --file s.py --at 4:9 --target t.Target
+> move-static-member --file s.py --at 4:9 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+t.len = lambda a: 'mine'
+print(Source.go([1]))
+--- s.py
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return len(a)
+--- t.py
+class Target:
+    kept = 1
+#### h1_new_import_name-2
+> move-static-member --file s.py --at 3:5 --target t.Target
+> move-static-member --file s.py --at 3:5 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+print(s.f())
+--- s.py
+class Source:
+    first = 0
+    rate = 3
+def f():
+    t = 5
+    return Source.rate + t
+--- t.py
+class Target:
+    kept = 1
+#### h3_getattr_meta-2
+> move-static-member --file s.py --at 3:5 --target t.Target
+> move-static-member --file s.py --at 3:5 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+print(Source.rate)
+--- s.py
+class Source:
+    first = 0
+    rate = 3
+--- t.py
+class Meta(type):
+    def __setattr__(c, n, v): print('set', n)
+class Target(metaclass=Meta):
+    kept = 1
+#### h18_deco_target-2
+: python 3.7
+> move-static-member --file s.py --at 3:5 --target t.Target
+> move-static-member --file s.py --at 3:5 --target t.Target --allow-import-changes
+--- main.py
+import t
+from s import Source
+#
+print(Source.rate)
+--- s.py
+class Source:
+    first = 0
+    rate = 3
+--- t.py
+import dataclasses
+@dataclasses.dataclass
+class Target:
+    kept: int = 1
+#### h13_exit_us
+> move-static-member --file s.py --at 6:9 --target s._Target
+--- main.py
+import sys, s
+def hook(*a): pass
+sys.excepthook = hook
+print('end')
+--- s.py
+class _Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+class D:
+    def __del__(self): print('d', Source.go(1))
+d = D()
+#### msm_exitTarget
+: own process
+> move-static-member --file s.py --at 6:9 --target s.Target
+--- main.py
+import sys, s
+def hook(*a): pass
+sys.excepthook = hook
+print('end')
+--- s.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+class D:
+    def __del__(self): print('d', Source.go(1))
+_d = D()
+#### msm_exit_Target
+: own process
+> move-static-member --file s.py --at 6:9 --target s._Target
+  limitation: which globals a finalizer still finds while Python exits
+--- main.py
+import sys, s
+def hook(*a): pass
+sys.excepthook = hook
+print('end')
+--- s.py
+class _Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a):
+        return a
+class D:
+    def __del__(self): print('d', Source.go(1))
+_d = D()
+#### ren_exit
+: own process
+> rename --file s.py --at 4:5 --new-name _helper
+  limitation: which globals a finalizer still finds while Python exits
+--- main.py
+import sys, s
+def hook(*a): pass
+sys.excepthook = hook
+print('end')
+--- s.py
+class D:
+    def __del__(self): print('d', helper())
+_d = D()
+def helper(): return 1
+#### ren_exit2
+> rename --file s.py --at 4:5 --new-name helper
+--- main.py
+import sys, s
+def hook(*a): pass
+sys.excepthook = hook
+print('end')
+--- s.py
+class D:
+    def __del__(self): print('d', _helper())
+d = D()
+def _helper(): return 1
+#### ren_exit3
+: own process
+> rename --file s.py --at 1:5 --new-name aid
+--- main.py
+import sys, s
+def hook(*a): pass
+sys.excepthook = hook
+print('end')
+--- s.py
+def _helper(): return 1
+class D:
+    def __del__(self): print('d', helper is None)
+helper = 1
+d = D()
+#### ren_setup_py
+> rename --file m.py --at 1:5 --new-name zq
+--- main.py
+import m
+print(m.work())
+--- m.py
+def work(): return 1
+--- setup.py
+from setuptools import setup
+setup(name='x', entry_points={'console_scripts': ['go=m:work']})
+#### ren_setup_cfg
+> rename --file m.py --at 1:5 --new-name zq
+--- main.py
+import m
+print(m.work())
+--- m.py
+def work(): return 1
+--- setup.cfg
+[options.entry_points]
+console_scripts =
+    go = m:work
+#### ren_toml
+> rename --file m.py --at 1:5 --new-name zq
+--- main.py
+import m
+print(m.work())
+--- m.py
+def work(): return 1
+--- pyproject.toml
+[project]
+name='x'
+[project.scripts]
+go = 'm:work'
+#### em_toml
+> extract-method --file m.py --range 2:12-2:17 --new-name zq
+--- main.py
+import m
+print(m.f(1))
+--- m.py
+def f(a):
+    return a + 1
+--- pyproject.toml
+[project]
+name='x'
+[project.scripts]
+go = 'm:zq'
+#### mv_toml
+> move-static-member --file s.py --at 6:9 --target s.Target
+--- main.py
+from s import Source
+print(Source.go())
+--- pyproject.toml
+[project]
+name='x'
+[project.scripts]
+go = 's:Source.go'
+--- s.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a=1):
+        return a
+#### mv_get_mapping
+: python 3.10
+> move-static-member --file s.py --at 6:9 --target s.Target
+--- main.py
+from s import Source, Target
+import collections.abc
+collections.abc.Mapping.register(Source)
+match Source():
+    case {'a': 1}: print('m')
+    case _: print('n')
+--- s.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def get(a=1):
+        return a
+#### mv_proto
+: python 3.8
+> move-static-member --file s.py --at 6:9 --target s.Target
+--- main.py
+from s import Source, Target
+import typing
+@typing.runtime_checkable
+class P(typing.Protocol):
+    def go(self): ...
+print(Source.go(), isinstance(Target(), P))
+--- s.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a=1):
+        return a
+#### ren_proto_module
+: python 3.8
+> rename --file m.py --at 1:5 --new-name zq
+--- main.py
+import m, typing
+@typing.runtime_checkable
+class P(typing.Protocol):
+    def work(self): ...
+print(isinstance(m, P))
+--- m.py
+def work(): return 1
+#### ren_fixture
+> rename --file conftest.py --at 3:5 --new-name zq
+--- main.py
+print(1)
+--- conftest.py
+import pytest
+@pytest.fixture
+def db(): return 1
+--- test_a.py
+def test_a(db): assert db == 1
+#### ren_pythonpath
+> rename --file m.py --at 1:5 --new-name zq
+--- main.py
+import sys, os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib'))
+import m
+print(m.work())
+--- lib/m.py
+def work(): return 2
+--- m.py
+def work(): return 1
+#### ren_script_dir
+: entry sub/go.py
+> rename --file m.py --at 1:5 --new-name zq
+--- main.py
+import runpy
+runpy.run_path('sub/go.py')
+import m
+print(m.work())
+--- m.py
+def work(): return 1
+--- sub/go.py
+from m import work
+print('go', work())
+--- sub/m.py
+def work(): return 3
+#### ren_two_sources
+> rename --file m.py --at 1:5 --new-name zq
+--- main.py
+try:
+    from a import work
+except ImportError:
+    from m import work
+print(work())
+--- a.py
+def work(): return 5
+--- m.py
+def work(): return 1
+#### ren_prepare
+> rename --at 8:1 --new-name zq
+--- main.py
+class NS(dict):
+    def __missing__(self, k):
+        if k == 'zq': return 9
+        raise KeyError(k)
+class Mt(type):
+    @classmethod
+    def __prepare__(c, n, b): return NS()
+val = 1
+class C(metaclass=Mt):
+    x = val
+print(C.x)
+#### ren_cells
+> rename --at 2:5 --new-name zq
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+def f():
+    n = 1
+    def g(): return n
+    return g
+print(f().__code__.co_freevars == ('n',))
+#### ren_pickled_attr
+> rename --at 3:30 --new-name zq
+--- main.py
+import pickle
+class C:
+    def __init__(self): self.total = 1
+    def get(self): return self.total
+print(pickle.loads(pickle.dumps(C())).get())
+#### ren_qualname_set
+> rename --at 6:1 --new-name zq
+--- main.py
+import pickle
+def mk():
+    def inner(): return 4
+    inner.__qualname__ = 'work'
+    return inner
+work = mk()
+print(pickle.loads(pickle.dumps(work))())
+#### ren_qualname_fstr
+> rename --at 6:1 --new-name zq
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import pickle
+def mk(n):
+    def inner(): return 4
+    inner.__qualname__ = n + 'k'
+    return inner
+work = mk('wor')
+print(pickle.loads(pickle.dumps(work))())
+#### ren_nt_split
+> rename --at 3:1 --new-name zq
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import pickle, collections
+n = 'Po' + 'int'
+Point = collections.namedtuple(n, 'x')
+print(pickle.loads(pickle.dumps(Point(1))).x)
+#### ren_mp
+: own process
+> rename --at 3:1 --new-name zq
+--- main.py
+import multiprocessing as mp
+from collections import namedtuple
+Point = namedtuple('Point', 'x')
+def f(p): return Point(p.x + 1)
+if __name__ == '__main__':
+    with mp.Pool(1) as p: print(p.map(f, [Point(1)])[0].x)
+#### ren_ppe
+: own process
+> rename --at 3:1 --new-name zq
+--- main.py
+from concurrent.futures import ProcessPoolExecutor
+from collections import namedtuple
+Point = namedtuple('Point', 'x')
+def f(p): return Point(p.x + 1)
+if __name__ == '__main__':
+    with ProcessPoolExecutor(1) as p: print(p.submit(f, Point(1)).result().x)
+#### ren_shelve
+> rename --at 3:1 --new-name zq
+--- main.py
+import shelve, tempfile, os
+from collections import namedtuple
+Point = namedtuple('Point', 'x')
+with tempfile.TemporaryDirectory() as d:
+    with shelve.open(os.path.join(d, 'a')) as s:
+        s['a'] = Point(1)
+        print(s['a'].x)
+#### ren_copyreg_enum
+> rename --at 2:1 --new-name zq
+--- main.py
+import copy, enum
+Color = enum.Enum('Color', 'RED')
+print(copy.deepcopy(Color.RED) is Color.RED, copy.copy(Color.RED).name)
+#### ren_getstate_nt
+> rename --at 2:1 --new-name zq
+--- main.py
+import marshal, typing
+Pt = typing.NamedTuple('Pt', [('x', int)])
+print(Pt(1)._asdict())
+#### ren_newtype
+: python 3.10
+> rename --at 2:1 --new-name zq
+--- main.py
+import pickle, typing
+Uid = typing.NewType('Uid', int)
+print(pickle.loads(pickle.dumps(Uid)) is Uid)
+#### ren_paramspec
+: python 3.10
+> rename --at 2:1 --new-name zq
+--- main.py
+import pickle, typing
+Ps = typing.ParamSpec('Ps')
+print(pickle.loads(pickle.dumps(Ps)) is Ps)
+#### ren_typedalias
+: python 3.12
+> rename --at 2:6 --new-name zq
+--- main.py
+import pickle
+type Al = int
+print(pickle.loads(pickle.dumps(Al)) is Al)
+#### ren_typeddict
+: python 3.8
+> rename --at 2:1 --new-name zq
+--- main.py
+import pickle, typing
+Td = typing.TypedDict('Td', {'a': int})
+print(pickle.loads(pickle.dumps(Td)) is Td)
+#### ren_newclass
+> rename --at 2:1 --new-name zq
+--- main.py
+import pickle, types
+Nc = types.new_class('Nc')
+Nc.__module__ = '__main__'
+print(type(pickle.loads(pickle.dumps(Nc()))) is Nc)
+#### ren_sentinel
+: python 3.15
+> rename --at 2:1 --new-name zq
+--- main.py
+import pickle
+MISSING = sentinel('MISSING')
+print(pickle.loads(pickle.dumps(MISSING)) is MISSING)
+#### ren_reduce_str
+> rename --at 4:1 --new-name zq
+--- main.py
+import pickle
+class S:
+    def __reduce__(self): return 'ONLY'
+ONLY = S()
+print(pickle.loads(pickle.dumps(ONLY)) is ONLY)
+#### em_pickle_lambda
+> extract-method --range 3:5-4:24 --new-name zq
+--- main.py
+import pickle
+def f(a):
+    b = pickle.dumps(a)
+    c = pickle.loads(b)
+    return c
+print(f(f) is f)
+#### mv_pickle_m
+> move-static-member --file s.py --at 6:9 --target s.Target
+--- main.py
+import pickle
+from s import Source
+print(pickle.loads(pickle.dumps(Source.go))(2))
+--- s.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a=1):
+        return a
+#### ren8_default
+> rename --at 4:1 --new-name zq
+--- main.py
+def f(a, b=[]):
+    b.append(a)
+    return b
+g = f
+g(1)
+print(g(2), 0 and g(3))
+#### ren8_param
+> rename --at 1:7 --new-name zq
+--- main.py
+def f(a, b=1): return a and b
+print(f(0), f(1, b=3))
+#### ren17_private
+> rename --at 3:9 --new-name zq
+--- main.py
+class C:
+    def f(self):
+        __v = 1
+        return __v
+print(C().f())
+#### ren17_private_method
+> rename --at 2:9 --new-name zq
+--- main.py
+class C:
+    def __f(self): return 1
+    def g(self): return self.__f()
+print(C().g(), C()._C__f())
+#### ren17_new_private_global
+> rename --at 1:1 --new-name __v
+--- main.py
+v = 1
+class C:
+    def f(self): return v
+print(C().f())
+#### ren16_nonlocal_gen
+> rename --at 2:5 --new-name zq
+--- main.py
+def f():
+    n = 0
+    def g():
+        nonlocal n
+        while True:
+            n += 1
+            yield n
+    i = g(); next(i); next(i)
+    return n
+print(f())
+#### ren12_ident
+> rename --at 1:5 --new-name zq
+--- main.py
+def f(): pass
+d = {f: 1}
+print(d[f], f is f)
+#### mv12_big
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    big = 10 ** 3
+print(Source.big)
+#### mv12_lit
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    big = 1000
+a = Source.big
+print(a is Source.big)
+#### mv7_order
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a, b): return a, b
+L = []
+print(Source.go(L.append(1), L.append(2)), L)
+#### mv15_raise
+> move-static-member --at 6:9 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    @staticmethod
+    def go(a): return 1 / a
+try: Source.go(0)
+except ZeroDivisionError as e: print(e)
+#### mv17_private_use
+> move-static-member --at 5:5 --target main.Target
+--- main.py
+class Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 1
+class C:
+    def f(self): return Source.rate
+print(C().f())
+#### mv17_private_target
+> move-static-member --at 5:5 --target main.__Target
+--- main.py
+class __Target:
+    kept = 1
+class Source:
+    first = 0
+    rate = 1
+class C:
+    def f(self): return Source.rate
+print(C().f())

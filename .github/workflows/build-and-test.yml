@@ -3,6 +3,9 @@ name: Build and Test
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - TODO.md
+      - perf/results.json
   pull_request:
   schedule:
     - cron: '23 3 * * *'
@@ -12,30 +15,34 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+permissions:
+  contents: read
+
 jobs:
-  build-and-test:
+  # The newest version, with the types, and the oldest of each kind find almost every mistake, so the others wait.
+  first:
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
+        python: ["3.15", "3.7", "3.5"]
+    uses: ./.github/workflows/_test.yml
+    with:
+      os: ${{ matrix.os }}
+      python: ${{ matrix.python }}
+
+  # The first failure cancels the others.
+  rest:
+    needs: first
+    strategy:
+      matrix:
         os: [ubuntu-latest, windows-latest]
-        # older-python-versions.yml tests the older supported versions.
-        python: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    env:
-      # Overrides the version in .mise.toml.
-      MISE_PYTHON_VERSION: ${{ matrix.python }}
-      # The types are checked for one version of Python (see mypy.ini), so once for each operating system is enough.
-      MISE_TASK_SKIP: ${{ matrix.python != '3.15' && 'mypy' || '' }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
-        with:
-          # The action installs with --locked, and mise.lock has only one Python version.
-          # build-and-test installs the tools instead.
-          install: false
-          env: false
-      # Not in bash: on Windows, the .NET install script would use the tar of Git Bash, which reads "C:" as a host name.
-      - run: mise install dotnet
-      - run: ./build-and-test
-        shell: bash
+        python: ["3.5", "3.6", "3.7", "3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+        exclude:
+          - { os: ubuntu-latest, python: "3.15" }
+          - { os: ubuntu-latest, python: "3.7" }
+          - { os: ubuntu-latest, python: "3.5" }
+    uses: ./.github/workflows/_test.yml
+    with:
+      os: ${{ matrix.os }}
+      python: ${{ matrix.python }}

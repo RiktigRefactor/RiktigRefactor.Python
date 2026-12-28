@@ -1,0 +1,323 @@
+#### mangle_outside
+> rename --at 1:7 --new-name Bar
+--- main.py
+class Foo:
+    def __init__(self):
+        self.__secret = 41
+f = Foo()
+print(f._Foo__secret + 1)
+#### mangle_two_modules
+> rename --at 2:7 --new-name Config
+--- main.py
+import base
+class AppConfig(base.Config):
+    def __init__(self):
+        super().__init__()
+        self.__opts = {"b": 2}
+    def opts(self):
+        return self.__opts
+c = AppConfig()
+print(c.base_opts(), c.opts())
+--- base.py
+class Config:
+    def __init__(self):
+        self.__opts = {"a": 1}
+    def base_opts(self):
+        return self.__opts
+#### mangle_getattr_str
+> rename --at 1:7 --new-name Bar
+--- main.py
+class Foo:
+    def __init__(self):
+        self.__secret = 41
+f = Foo()
+print(getattr(f, "_Foo__secret"))
+#### mangle_dict
+> rename --at 1:7 --new-name Bar
+--- main.py
+class Foo:
+    def __init__(self):
+        self.__secret = 41
+f = Foo()
+print(sorted(vars(f)))
+#### optional_import_new
+> rename --file m.py --at 1:5 --new-name fast
+--- main.py
+import m
+try:
+    from m import fast
+except ImportError:
+    fast = None
+print(fast, m.slow(1))
+--- m.py
+def slow(x):
+    return x + 1
+#### impl_alias_two_modules
+> rename --file slowimpl.py --at 1:5 --new-name calc
+--- main.py
+try:
+    import fastimpl as impl
+except ImportError:
+    import slowimpl as impl
+print(impl.compute(4))
+--- fastimpl.py
+def compute(x):
+    return x * 2
+--- slowimpl.py
+def compute(x):
+    return x + x
+#### kwargs_dict_call
+> rename --at 2:10 --new-name count
+--- main.py
+import threading
+def work(size, out):
+    out.append(size * 2)
+out = []
+t = threading.Thread(target=work, kwargs=dict(size=3, out=out))
+t.start(); t.join()
+print(out)
+#### kwargs_dict_var
+> rename --at 2:10 --new-name count
+--- main.py
+import threading
+def work(size, out):
+    out.append(size * 2)
+out = []
+opts = {"size": 3, "out": out}
+t = threading.Thread(target=work, kwargs=opts)
+t.start(); t.join()
+print(out)
+#### partial_kw
+> rename --at 2:10 --new-name count
+--- main.py
+import functools
+def work(size, out):
+    out.append(size * 2)
+out = []
+p = functools.partial(work, size=3)
+p(out=out)
+print(out)
+#### dunder_call_kw
+> rename --at 1:10 --new-name count
+--- main.py
+def work(size):
+    return size * 2
+print(work.__call__(size=3))
+#### class_init_kw
+> rename --at 2:24 --new-name count
+--- main.py
+class Box:
+    def __init__(self, size):
+        self.s = size
+class Big(Box):
+    pass
+print(Big(size=3).s)
+#### fstring_eq_braces
+: python 3.8
+> rename --at 1:1 --new-name y
+--- main.py
+x = 3
+print(f"{ {1: x}[1] = }")
+print(f"{x=:}")
+print(f"{x = !s:>5}")
+print(f"{x=!r:>5}|{x + 1=}")
+#### fstring_eq_set
+: python 3.8
+> rename --at 1:7 --new-name y
+--- main.py
+def f(x):
+    return f"{ {x} =}" + f"{[x]=}" + f"{(lambda: {x})()=}"
+print(f(3))
+#### match_underscore
+: python 3.10
+> rename --at 3:15 --new-name _
+--- main.py
+def f(v):
+    match v:
+        case [x]:
+            return x
+    return None
+print(f([5]))
+#### nfkc_micro
+> rename --at 1:1 --new-name mu
+--- main.py
+µ = 3
+print(μ + 1)
+def f():
+    return µ * μ
+print(f())
+#### nfkc_fullwidth
+> rename --at 1:7 --new-name y
+--- main.py
+def f(x):
+    return ｘ + 1
+print(f(1), f(x=2))
+#### type_checking_strs
+: python 3.7
+> rename --file m.py --at 1:7 --new-name Purchase
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+--- main.py
+from __future__ import annotations
+import typing
+from m import Order
+def f(o: Order) -> Order:
+    return o
+print(typing.get_type_hints(f))
+--- m.py
+class Order:
+    pass
+#### latin1
+> rename --at 2:10 --new-name zq
+--- main.py
+# -*- coding: latin-1 -*-
+s = 'é'; val = 3
+print(len(s), val)
+#### crlf
+> rename --at 2:5 --new-name zq
+--- main.py (escaped)
+def f(a):\r\n
+    val = a + 1\r\n
+    s = \'\'\'x\r\n
+y\'\'\'\r\n
+    return val, s\r\n
+print(repr(f(1)))\r\n
+#### cr_only
+> rename --at 1:15 --new-name zq
+--- main.py (escaped)
+def f(a):\r
+    val = a + 1\r
+    return val\r
+print(f(1))\r
+#### bom_tabs
+> rename --at 2:2 --new-name zq
+--- main.py (escaped)
+\xef\xbb\xbfdef f(a):\n
+\tval = a + 1\t# c\n
+\treturn val\n
+print(f(1))\n
+#### nonbmp
+> rename --at 2:15 --new-name zq
+--- main.py
+def f(a):
+    s = '😀😀'; val = a + len(s)
+    return val
+print(f(1))
+#### formfeed
+> rename --at 3:12 --new-name zq
+--- main.py
+def f(a):
+    val = a + 1
+    return val
+print(f(1))
+#### continuation
+> rename --at 4:12 --new-name zq
+--- main.py
+def f(a):
+    val = a + \
+        1
+    return val, \
+        val
+print(f(1))
+#### em_crlf
+: python 3.7
+> extract-method --range 3:9-7:8 --new-name zq
+--- main.py (escaped)
+class C:\r\n
+    def f(self, a):\r\n
+        b = a + 1\r\n
+        s = f\'\'\'x{b}\r\n
+        y\'\'\'\r\n
+        t = \'\'\'p\r\n
+   q\'\'\'\r\n
+        return b, s, t\r\n
+print(repr(C().f(1)))\r\n
+#### em_tabs
+: python 3.7
+> extract-method --range 4:4-8:7 --new-name zq
+--- main.py
+class C:
+	def f(self, a):
+		if a:
+			b = a + 1
+			s = f'''x{b}
+			y'''
+			t = (a,
+		  b)
+		else:
+			b = s = t = 0
+		return b, s, t
+print(repr(C().f(1)))
+#### em_shebang_first
+: python 3.7
+> extract-method --range 6:12-6:17 --new-name zq
+--- main.py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Doc."""
+from __future__ import annotations
+def f(a):
+    return a + 1
+print(f(1), __doc__)
+#### em_first_stmt_docless
+> extract-method --range 3:12-3:17 --new-name zq
+--- main.py
+def f(a):
+    """Doc f."""
+    return a + 1
+print(f(1), __doc__, f.__doc__)
+#### em_latin1
+> extract-method --range 4:12-4:22 --new-name zq
+--- main.py
+# -*- coding: latin-1 -*-
+def f(a):
+    s = 'é'; t = 'é'
+    return a + len(s), t
+print(f(1))
+#### em_recursion_default
+> extract-method --range 5:5-6:24 --new-name zq
+  limitation: recursive code reaches the recursion limit sooner
+--- main.py
+import sys
+def depth(n):
+    if n == 0:
+        return 0
+    m = n - 1
+    return 1 + depth(m)
+sys.setrecursionlimit(200)
+try:
+    print(depth(150))
+except RecursionError:
+    print("too deep")
+#### em_mangled_kw
+> extract-method --range 5:16-5:24 --new-name zq
+--- main.py
+def g(**kw):
+    return sorted(kw)
+class C:
+    def f(self):
+        return g(__a=1)
+print(C().f())
+#### em_mangled_attr
+> extract-method --range 5:9-6:18 --new-name zq
+--- main.py
+class C:
+    def __init__(self):
+        self.__v = 4
+    def f(self, k):
+        t = self.__v * k
+        u = t + 1
+        return t, u
+print(C().f(2))
+#### em_mangled_import
+> extract-method --range 4:13-4:23 --new-name zq
+--- main.py
+class C:
+    def f(self):
+        try:
+            import __m
+        except ImportError as e:
+            return str(e)
+        return "ok"
+print(C().f())
+--- __m.py
+V = 1

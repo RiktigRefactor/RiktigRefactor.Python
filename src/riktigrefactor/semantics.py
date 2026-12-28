@@ -37,7 +37,7 @@ import ast
 import builtins
 import functools
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
@@ -617,7 +617,9 @@ class _FileScopeWalker(ast.NodeVisitor):
             mangling_class = node.name
         return self._new_scope(kind, node, parent, display_name, mangling_class)
 
-    def _locate(self, locate, *arguments) -> name_locations.Span:
+    def _locate(
+        self, locate: Callable[..., name_locations.Span], *arguments: object
+    ) -> name_locations.Span:
         try:
             return locate(self.file, *arguments)
         except name_locations.NameNotFoundInSource as error:
@@ -661,7 +663,7 @@ class _FileScopeWalker(ast.NodeVisitor):
         finally:
             self.scope = previous
 
-    def _visit_all(self, nodes) -> None:
+    def _visit_all(self, nodes: Iterable[ast.AST | None]) -> None:
         for node in nodes:
             if node is not None:
                 self.visit(node)

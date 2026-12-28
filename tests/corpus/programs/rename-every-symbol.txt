@@ -1,0 +1,4975 @@
+#### classbody
+> rename --at 1:1 --new-name k
+> rename --at 1:1 --new-name y
+> rename --at 1:1 --new-name zs
+> rename --at 1:1 --new-name self
+> rename --at 1:1 --new-name x
+> rename --at 1:1 --new-name m
+> rename --at 1:1 --new-name ys
+> rename --at 1:1 --new-name ws
+> rename --at 1:1 --new-name _
+> rename --at 1:1 --new-name zq_fresh
+> rename --at 1:1 --new-name print
+> rename --at 1:1 --new-name len
+> rename --at 1:1 --new-name type
+> rename --at 1:1 --new-name match
+> rename --at 1:1 --new-name str
+> rename --at 2:1 --new-name xs
+> rename --at 2:1 --new-name print
+> rename --at 2:1 --new-name c
+> rename --at 2:1 --new-name x
+> rename --at 2:1 --new-name ws
+> rename --at 2:1 --new-name outer
+> rename --at 2:1 --new-name C
+> rename --at 2:1 --new-name ys
+> rename --at 2:1 --new-name y
+> rename --at 2:1 --new-name zq_fresh
+> rename --at 2:1 --new-name len
+> rename --at 2:1 --new-name _
+> rename --at 2:1 --new-name type
+> rename --at 2:1 --new-name match
+> rename --at 2:1 --new-name self
+> rename --at 2:1 --new-name str
+> rename --at 3:5 --new-name print
+> rename --at 3:5 --new-name y
+> rename --at 3:5 --new-name ws
+> rename --at 3:5 --new-name x
+> rename --at 3:5 --new-name c
+> rename --at 3:5 --new-name _
+> rename --at 3:5 --new-name m
+> rename --at 3:5 --new-name ys
+> rename --at 3:5 --new-name k
+> rename --at 3:5 --new-name zq_fresh
+> rename --at 3:5 --new-name len
+> rename --at 3:5 --new-name type
+> rename --at 3:5 --new-name match
+> rename --at 3:5 --new-name self
+> rename --at 3:5 --new-name str
+> rename --at 4:5 --new-name y
+> rename --at 4:5 --new-name ws
+> rename --at 4:5 --new-name self
+> rename --at 4:5 --new-name print
+> rename --at 4:5 --new-name ys
+> rename --at 4:5 --new-name C
+> rename --at 4:5 --new-name zs
+> rename --at 4:5 --new-name m
+> rename --at 4:5 --new-name _
+> rename --at 4:5 --new-name zq_fresh
+> rename --at 4:5 --new-name len
+> rename --at 4:5 --new-name type
+> rename --at 4:5 --new-name match
+> rename --at 4:5 --new-name str
+> rename --at 4:5 --new-name x
+> rename --at 5:11 --new-name y
+> rename --at 5:11 --new-name _
+> rename --at 5:11 --new-name c
+> rename --at 5:11 --new-name k
+> rename --at 5:11 --new-name zs
+> rename --at 5:11 --new-name outer
+> rename --at 5:11 --new-name ys
+> rename --at 5:11 --new-name print
+> rename --at 5:11 --new-name self
+> rename --at 5:11 --new-name zq_fresh
+> rename --at 5:11 --new-name len
+> rename --at 5:11 --new-name type
+> rename --at 5:11 --new-name match
+> rename --at 5:11 --new-name str
+> rename --at 5:11 --new-name x
+> rename --at 6:9 --new-name x
+> rename --at 6:9 --new-name C
+> rename --at 6:9 --new-name ws
+> rename --at 6:9 --new-name print
+> rename --at 6:9 --new-name y
+> rename --at 6:9 --new-name outer
+> rename --at 6:9 --new-name ys
+> rename --at 6:9 --new-name self
+> rename --at 6:9 --new-name m
+> rename --at 6:9 --new-name zq_fresh
+> rename --at 6:9 --new-name len
+> rename --at 6:9 --new-name _
+> rename --at 6:9 --new-name type
+> rename --at 6:9 --new-name match
+> rename --at 6:9 --new-name str
+> rename --at 7:9 --new-name y
+> rename --at 7:9 --new-name zs
+> rename --at 7:9 --new-name self
+> rename --at 7:9 --new-name m
+> rename --at 7:9 --new-name C
+> rename --at 7:9 --new-name xs
+> rename --at 7:9 --new-name k
+> rename --at 7:9 --new-name x
+> rename --at 7:9 --new-name outer
+> rename --at 7:9 --new-name zq_fresh
+> rename --at 7:9 --new-name print
+> rename --at 7:9 --new-name len
+> rename --at 7:9 --new-name _
+> rename --at 7:9 --new-name type
+> rename --at 7:9 --new-name match
+> rename --at 7:9 --new-name str
+> rename --at 7:15 --new-name _
+> rename --at 7:15 --new-name y
+> rename --at 7:15 --new-name m
+> rename --at 7:15 --new-name k
+> rename --at 7:15 --new-name c
+> rename --at 7:15 --new-name print
+> rename --at 7:15 --new-name C
+> rename --at 7:15 --new-name ws
+> rename --at 7:15 --new-name self
+> rename --at 7:15 --new-name zq_fresh
+> rename --at 7:15 --new-name len
+> rename --at 7:15 --new-name type
+> rename --at 7:15 --new-name match
+> rename --at 7:15 --new-name str
+> rename --at 8:9 --new-name print
+> rename --at 8:9 --new-name ws
+> rename --at 8:9 --new-name _
+> rename --at 8:9 --new-name ys
+> rename --at 8:9 --new-name c
+> rename --at 8:9 --new-name k
+> rename --at 8:9 --new-name outer
+> rename --at 8:9 --new-name xs
+> rename --at 8:9 --new-name self
+> rename --at 8:9 --new-name zq_fresh
+> rename --at 8:9 --new-name len
+> rename --at 8:9 --new-name type
+> rename --at 8:9 --new-name match
+> rename --at 8:9 --new-name str
+> rename --at 8:9 --new-name x
+> rename --at 8:15 --new-name ws
+> rename --at 8:15 --new-name outer
+> rename --at 8:15 --new-name ys
+> rename --at 8:15 --new-name m
+> rename --at 8:15 --new-name y
+> rename --at 8:15 --new-name zs
+> rename --at 8:15 --new-name print
+> rename --at 8:15 --new-name k
+> rename --at 8:15 --new-name C
+> rename --at 8:15 --new-name zq_fresh
+> rename --at 8:15 --new-name len
+> rename --at 8:15 --new-name _
+> rename --at 8:15 --new-name type
+> rename --at 8:15 --new-name match
+> rename --at 8:15 --new-name self
+> rename --at 8:15 --new-name str
+> rename --at 8:19 --new-name C
+> rename --at 8:19 --new-name ws
+> rename --at 8:19 --new-name outer
+> rename --at 8:19 --new-name xs
+> rename --at 8:19 --new-name x
+> rename --at 8:19 --new-name k
+> rename --at 8:19 --new-name ys
+> rename --at 8:19 --new-name m
+> rename --at 8:19 --new-name print
+> rename --at 8:19 --new-name zq_fresh
+> rename --at 8:19 --new-name len
+> rename --at 8:19 --new-name _
+> rename --at 8:19 --new-name type
+> rename --at 8:19 --new-name match
+> rename --at 8:19 --new-name self
+> rename --at 8:19 --new-name str
+> rename --at 9:9 --new-name x
+> rename --at 9:9 --new-name xs
+> rename --at 9:9 --new-name C
+> rename --at 9:9 --new-name m
+> rename --at 9:9 --new-name zs
+> rename --at 9:9 --new-name ys
+> rename --at 9:9 --new-name self
+> rename --at 9:9 --new-name _
+> rename --at 9:9 --new-name c
+> rename --at 9:9 --new-name zq_fresh
+> rename --at 9:9 --new-name print
+> rename --at 9:9 --new-name len
+> rename --at 9:9 --new-name type
+> rename --at 9:9 --new-name match
+> rename --at 9:9 --new-name str
+> rename --at 9:21 --new-name c
+> rename --at 9:21 --new-name self
+> rename --at 9:21 --new-name x
+> rename --at 9:21 --new-name print
+> rename --at 9:21 --new-name ws
+> rename --at 9:21 --new-name zs
+> rename --at 9:21 --new-name m
+> rename --at 9:21 --new-name ys
+> rename --at 9:21 --new-name C
+> rename --at 9:21 --new-name zq_fresh
+> rename --at 9:21 --new-name len
+> rename --at 9:21 --new-name type
+> rename --at 9:21 --new-name match
+> rename --at 9:21 --new-name str
+> rename --at 10:13 --new-name _
+> rename --at 10:13 --new-name c
+> rename --at 10:13 --new-name print
+> rename --at 10:13 --new-name outer
+> rename --at 10:13 --new-name zs
+> rename --at 10:13 --new-name C
+> rename --at 10:13 --new-name k
+> rename --at 10:13 --new-name ys
+> rename --at 10:13 --new-name xs
+> rename --at 10:13 --new-name zq_fresh
+> rename --at 10:13 --new-name len
+> rename --at 10:13 --new-name type
+> rename --at 10:13 --new-name match
+> rename --at 10:13 --new-name self
+> rename --at 10:13 --new-name str
+> rename --at 10:13 --new-name x
+> rename --at 10:15 --new-name x
+> rename --at 10:15 --new-name ys
+> rename --at 10:15 --new-name xs
+> rename --at 10:15 --new-name print
+> rename --at 10:15 --new-name y
+> rename --at 10:15 --new-name C
+> rename --at 10:15 --new-name m
+> rename --at 10:15 --new-name outer
+> rename --at 10:15 --new-name zs
+> rename --at 10:15 --new-name zq_fresh
+> rename --at 10:15 --new-name len
+> rename --at 10:15 --new-name _
+> rename --at 10:15 --new-name type
+> rename --at 10:15 --new-name match
+> rename --at 10:15 --new-name str
+> rename --at 10:21 --new-name c
+> rename --at 10:21 --new-name y
+> rename --at 10:21 --new-name zs
+> rename --at 10:21 --new-name m
+> rename --at 10:21 --new-name outer
+> rename --at 10:21 --new-name ws
+> rename --at 10:21 --new-name self
+> rename --at 10:21 --new-name ys
+> rename --at 10:21 --new-name C
+> rename --at 10:21 --new-name zq_fresh
+> rename --at 10:21 --new-name print
+> rename --at 10:21 --new-name len
+> rename --at 10:21 --new-name _
+> rename --at 10:21 --new-name type
+> rename --at 10:21 --new-name match
+> rename --at 10:21 --new-name str
+> rename --at 10:21 --new-name x
+> rename --at 13:1 --new-name C
+> rename --at 13:1 --new-name k
+> rename --at 13:1 --new-name ys
+> rename --at 13:1 --new-name outer
+> rename --at 13:1 --new-name y
+> rename --at 13:1 --new-name m
+> rename --at 13:1 --new-name self
+> rename --at 13:1 --new-name x
+> rename --at 13:1 --new-name _
+> rename --at 13:1 --new-name zq_fresh
+> rename --at 13:1 --new-name print
+> rename --at 13:1 --new-name len
+> rename --at 13:1 --new-name type
+> rename --at 13:1 --new-name match
+> rename --at 13:1 --new-name str
+> rename --at 14:1 --new-name ys
+> rename --at 14:1 --new-name x
+> rename --at 14:1 --new-name k
+> rename --at 14:1 --new-name C
+> rename --at 14:1 --new-name y
+> rename --at 14:1 --new-name xs
+> rename --at 14:1 --new-name self
+> rename --at 14:1 --new-name ws
+> rename --at 14:1 --new-name m
+> rename --at 14:1 --new-name zq_fresh
+> rename --at 14:1 --new-name len
+> rename --at 14:1 --new-name _
+> rename --at 14:1 --new-name type
+> rename --at 14:1 --new-name match
+> rename --at 14:1 --new-name str
+--- main.py
+xs = [10, 20]
+k = 3
+def outer():
+    k = 5
+    class C:
+        xs = [1, 2]
+        ys = [x for x in xs]
+        zs = [x + y for x in xs for y in xs]
+        ws = [k for _ in xs]
+        def m(self, k=k):
+            return k, xs
+    return C
+c = outer()
+print(c.ys, c.zs, c.ws, c().m())
+#### classbody2
+> rename --at 1:1 --new-name d
+> rename --at 1:1 --new-name get
+> rename --at 1:1 --new-name self
+> rename --at 1:1 --new-name g
+> rename --at 1:1 --new-name make
+> rename --at 1:1 --new-name v
+> rename --at 1:1 --new-name h
+> rename --at 1:1 --new-name label
+> rename --at 1:1 --new-name B
+> rename --at 1:1 --new-name zq_fresh
+> rename --at 1:1 --new-name print
+> rename --at 1:1 --new-name len
+> rename --at 1:1 --new-name _
+> rename --at 1:1 --new-name type
+> rename --at 1:1 --new-name match
+> rename --at 1:1 --new-name str
+> rename --at 1:1 --new-name x
+> rename --at 2:5 --new-name range
+> rename --at 2:5 --new-name B
+> rename --at 2:5 --new-name g
+> rename --at 2:5 --new-name A
+> rename --at 2:5 --new-name K
+> rename --at 2:5 --new-name h
+> rename --at 2:5 --new-name f
+> rename --at 2:5 --new-name i
+> rename --at 2:5 --new-name v
+> rename --at 2:5 --new-name zq_fresh
+> rename --at 2:5 --new-name print
+> rename --at 2:5 --new-name len
+> rename --at 2:5 --new-name _
+> rename --at 2:5 --new-name type
+> rename --at 2:5 --new-name match
+> rename --at 2:5 --new-name self
+> rename --at 2:5 --new-name str
+> rename --at 2:5 --new-name x
+> rename --at 3:5 --new-name get
+> rename --at 3:5 --new-name self
+> rename --at 3:5 --new-name range
+> rename --at 3:5 --new-name i
+> rename --at 3:5 --new-name B
+> rename --at 3:5 --new-name A
+> rename --at 3:5 --new-name K
+> rename --at 3:5 --new-name make
+> rename --at 3:5 --new-name v
+> rename --at 3:5 --new-name zq_fresh
+> rename --at 3:5 --new-name print
+> rename --at 3:5 --new-name len
+> rename --at 3:5 --new-name _
+> rename --at 3:5 --new-name type
+> rename --at 3:5 --new-name match
+> rename --at 3:5 --new-name str
+> rename --at 3:5 --new-name x
+> rename --at 4:11 --new-name h
+> rename --at 4:11 --new-name range
+> rename --at 4:11 --new-name K
+> rename --at 4:11 --new-name g
+> rename --at 4:11 --new-name label
+> rename --at 4:11 --new-name d
+> rename --at 4:11 --new-name self
+> rename --at 4:11 --new-name print
+> rename --at 4:11 --new-name B
+> rename --at 4:11 --new-name zq_fresh
+> rename --at 4:11 --new-name len
+> rename --at 4:11 --new-name _
+> rename --at 4:11 --new-name type
+> rename --at 4:11 --new-name match
+> rename --at 4:11 --new-name str
+> rename --at 4:11 --new-name x
+> rename --at 5:9 --new-name i
+> rename --at 5:9 --new-name self
+> rename --at 5:9 --new-name f
+> rename --at 5:9 --new-name label
+> rename --at 5:9 --new-name A
+> rename --at 5:9 --new-name name
+> rename --at 5:9 --new-name d
+> rename --at 5:9 --new-name v
+> rename --at 5:9 --new-name range
+> rename --at 5:9 --new-name zq_fresh
+> rename --at 5:9 --new-name len
+> rename --at 5:9 --new-name _
+> rename --at 5:9 --new-name type
+> rename --at 5:9 --new-name match
+> rename --at 5:9 --new-name str
+> rename --at 5:9 --new-name x
+> rename --at 6:9 --new-name d
+> rename --at 6:9 --new-name range
+> rename --at 6:9 --new-name v
+> rename --at 6:9 --new-name get
+> rename --at 6:9 --new-name i
+> rename --at 6:9 --new-name f
+> rename --at 6:9 --new-name B
+> rename --at 6:9 --new-name g
+> rename --at 6:9 --new-name print
+> rename --at 6:9 --new-name zq_fresh
+> rename --at 6:9 --new-name len
+> rename --at 6:9 --new-name _
+> rename --at 6:9 --new-name type
+> rename --at 6:9 --new-name match
+> rename --at 6:9 --new-name self
+> rename --at 6:9 --new-name str
+> rename --at 6:9 --new-name x
+> rename --at 7:11 --new-name i
+> rename --at 7:11 --new-name get
+> rename --at 7:11 --new-name g
+> rename --at 7:11 --new-name make
+> rename --at 7:11 --new-name A
+> rename --at 7:11 --new-name self
+> rename --at 7:11 --new-name v
+> rename --at 7:11 --new-name f
+> rename --at 7:11 --new-name h
+> rename --at 7:11 --new-name zq_fresh
+> rename --at 7:11 --new-name print
+> rename --at 7:11 --new-name len
+> rename --at 7:11 --new-name _
+> rename --at 7:11 --new-name type
+> rename --at 7:11 --new-name match
+> rename --at 7:11 --new-name str
+> rename --at 7:11 --new-name x
+> rename --at 8:9 --new-name print
+> rename --at 8:9 --new-name self
+> rename --at 8:9 --new-name make
+> rename --at 8:9 --new-name K
+> rename --at 8:9 --new-name A
+> rename --at 8:9 --new-name B
+> rename --at 8:9 --new-name h
+> rename --at 8:9 --new-name get
+> rename --at 8:9 --new-name v
+> rename --at 8:9 --new-name zq_fresh
+> rename --at 8:9 --new-name len
+> rename --at 8:9 --new-name _
+> rename --at 8:9 --new-name type
+> rename --at 8:9 --new-name match
+> rename --at 8:9 --new-name str
+> rename --at 8:9 --new-name x
+> rename --at 9:13 --new-name f
+> rename --at 9:13 --new-name name
+> rename --at 9:13 --new-name g
+> rename --at 9:13 --new-name i
+> rename --at 9:13 --new-name B
+> rename --at 9:13 --new-name d
+> rename --at 9:13 --new-name h
+> rename --at 9:13 --new-name A
+> rename --at 9:13 --new-name make
+> rename --at 9:13 --new-name zq_fresh
+> rename --at 9:13 --new-name print
+> rename --at 9:13 --new-name len
+> rename --at 9:13 --new-name _
+> rename --at 9:13 --new-name type
+> rename --at 9:13 --new-name match
+> rename --at 9:13 --new-name self
+> rename --at 9:13 --new-name str
+> rename --at 9:13 --new-name x
+> rename --at 9:17 --new-name make
+> rename --at 9:17 --new-name v
+> rename --at 9:17 --new-name print
+> rename --at 9:17 --new-name d
+> rename --at 9:17 --new-name get
+> rename --at 9:17 --new-name f
+> rename --at 9:17 --new-name range
+> rename --at 9:17 --new-name g
+> rename --at 9:17 --new-name A
+> rename --at 9:17 --new-name zq_fresh
+> rename --at 9:17 --new-name len
+> rename --at 9:17 --new-name _
+> rename --at 9:17 --new-name type
+> rename --at 9:17 --new-name match
+> rename --at 9:17 --new-name str
+> rename --at 9:17 --new-name x
+> rename --at 13:7 --new-name name
+> rename --at 13:7 --new-name get
+> rename --at 13:7 --new-name range
+> rename --at 13:7 --new-name d
+> rename --at 13:7 --new-name self
+> rename --at 13:7 --new-name make
+> rename --at 13:7 --new-name h
+> rename --at 13:7 --new-name print
+> rename --at 13:7 --new-name i
+> rename --at 13:7 --new-name zq_fresh
+> rename --at 13:7 --new-name len
+> rename --at 13:7 --new-name _
+> rename --at 13:7 --new-name type
+> rename --at 13:7 --new-name match
+> rename --at 13:7 --new-name str
+> rename --at 13:7 --new-name x
+> rename --at 14:5 --new-name get
+> rename --at 14:5 --new-name A
+> rename --at 14:5 --new-name label
+> rename --at 14:5 --new-name B
+> rename --at 14:5 --new-name K
+> rename --at 14:5 --new-name range
+> rename --at 14:5 --new-name g
+> rename --at 14:5 --new-name d
+> rename --at 14:5 --new-name make
+> rename --at 14:5 --new-name zq_fresh
+> rename --at 14:5 --new-name print
+> rename --at 14:5 --new-name len
+> rename --at 14:5 --new-name _
+> rename --at 14:5 --new-name type
+> rename --at 14:5 --new-name match
+> rename --at 14:5 --new-name self
+> rename --at 14:5 --new-name str
+> rename --at 14:5 --new-name x
+> rename --at 15:5 --new-name g
+> rename --at 15:5 --new-name name
+> rename --at 15:5 --new-name label
+> rename --at 15:5 --new-name print
+> rename --at 15:5 --new-name K
+> rename --at 15:5 --new-name make
+> rename --at 15:5 --new-name A
+> rename --at 15:5 --new-name range
+> rename --at 15:5 --new-name d
+> rename --at 15:5 --new-name zq_fresh
+> rename --at 15:5 --new-name len
+> rename --at 15:5 --new-name _
+> rename --at 15:5 --new-name type
+> rename --at 15:5 --new-name match
+> rename --at 15:5 --new-name self
+> rename --at 15:5 --new-name str
+> rename --at 15:5 --new-name x
+> rename --at 15:16 --new-name A
+> rename --at 15:16 --new-name make
+> rename --at 15:16 --new-name print
+> rename --at 15:16 --new-name range
+> rename --at 15:16 --new-name i
+> rename --at 15:16 --new-name g
+> rename --at 15:16 --new-name label
+> rename --at 15:16 --new-name name
+> rename --at 15:16 --new-name get
+> rename --at 15:16 --new-name zq_fresh
+> rename --at 15:16 --new-name len
+> rename --at 15:16 --new-name _
+> rename --at 15:16 --new-name type
+> rename --at 15:16 --new-name match
+> rename --at 15:16 --new-name str
+> rename --at 15:16 --new-name x
+> rename --at 16:5 --new-name f
+> rename --at 16:5 --new-name i
+> rename --at 16:5 --new-name name
+> rename --at 16:5 --new-name print
+> rename --at 16:5 --new-name A
+> rename --at 16:5 --new-name K
+> rename --at 16:5 --new-name v
+> rename --at 16:5 --new-name B
+> rename --at 16:5 --new-name make
+> rename --at 16:5 --new-name zq_fresh
+> rename --at 16:5 --new-name len
+> rename --at 16:5 --new-name _
+> rename --at 16:5 --new-name type
+> rename --at 16:5 --new-name match
+> rename --at 16:5 --new-name self
+> rename --at 16:5 --new-name str
+> rename --at 16:5 --new-name x
+> rename --at 16:19 --new-name d
+> rename --at 16:19 --new-name K
+> rename --at 16:19 --new-name name
+> rename --at 16:19 --new-name make
+> rename --at 16:19 --new-name self
+> rename --at 16:19 --new-name v
+> rename --at 16:19 --new-name range
+> rename --at 16:19 --new-name B
+> rename --at 16:19 --new-name f
+> rename --at 16:19 --new-name zq_fresh
+> rename --at 16:19 --new-name print
+> rename --at 16:19 --new-name len
+> rename --at 16:19 --new-name _
+> rename --at 16:19 --new-name type
+> rename --at 16:19 --new-name match
+> rename --at 16:19 --new-name str
+> rename --at 16:19 --new-name x
+> rename --at 16:24 --new-name v
+> rename --at 16:24 --new-name h
+> rename --at 16:24 --new-name make
+> rename --at 16:24 --new-name d
+> rename --at 16:24 --new-name g
+> rename --at 16:24 --new-name i
+> rename --at 16:24 --new-name B
+> rename --at 16:24 --new-name label
+> rename --at 16:24 --new-name name
+> rename --at 16:24 --new-name zq_fresh
+> rename --at 16:24 --new-name print
+> rename --at 16:24 --new-name len
+> rename --at 16:24 --new-name _
+> rename --at 16:24 --new-name type
+> rename --at 16:24 --new-name match
+> rename --at 16:24 --new-name self
+> rename --at 16:24 --new-name str
+> rename --at 16:24 --new-name x
+> rename --at 17:9 --new-name label
+> rename --at 17:9 --new-name d
+> rename --at 17:9 --new-name i
+> rename --at 17:9 --new-name name
+> rename --at 17:9 --new-name make
+> rename --at 17:9 --new-name g
+> rename --at 17:9 --new-name range
+> rename --at 17:9 --new-name self
+> rename --at 17:9 --new-name v
+> rename --at 17:9 --new-name zq_fresh
+> rename --at 17:9 --new-name print
+> rename --at 17:9 --new-name len
+> rename --at 17:9 --new-name _
+> rename --at 17:9 --new-name type
+> rename --at 17:9 --new-name match
+> rename --at 17:9 --new-name str
+> rename --at 17:9 --new-name x
+> rename --at 17:11 --new-name label
+> rename --at 17:11 --new-name d
+> rename --at 17:11 --new-name name
+> rename --at 17:11 --new-name make
+> rename --at 17:11 --new-name print
+> rename --at 17:11 --new-name range
+> rename --at 17:11 --new-name K
+> rename --at 17:11 --new-name get
+> rename --at 17:11 --new-name i
+> rename --at 17:11 --new-name zq_fresh
+> rename --at 17:11 --new-name len
+> rename --at 17:11 --new-name _
+> rename --at 17:11 --new-name type
+> rename --at 17:11 --new-name match
+> rename --at 17:11 --new-name str
+> rename --at 17:11 --new-name x
+> rename --at 17:17 --new-name get
+> rename --at 17:17 --new-name print
+> rename --at 17:17 --new-name h
+> rename --at 17:17 --new-name make
+> rename --at 17:17 --new-name name
+> rename --at 17:17 --new-name v
+> rename --at 17:17 --new-name i
+> rename --at 17:17 --new-name label
+> rename --at 17:17 --new-name range
+> rename --at 17:17 --new-name zq_fresh
+> rename --at 17:17 --new-name len
+> rename --at 17:17 --new-name _
+> rename --at 17:17 --new-name type
+> rename --at 17:17 --new-name match
+> rename --at 17:17 --new-name self
+> rename --at 17:17 --new-name str
+> rename --at 17:17 --new-name x
+--- main.py
+name = "g"
+def make():
+    name = "f"
+    class A:
+        print(name)
+        label = name
+    class B:
+        name = name if False else "b" + name
+        def get(self):
+            return name
+    return A.label, B.name, B().get()
+print(make())
+class K:
+    v = name
+    f = lambda self: name
+    g = [name for i in range(2)]
+    def h(self, d=name):
+        return d + name
+print(K.v, K().f(), K.g, K().h())
+#### closures
+> rename --at 1:5 --new-name shadow
+> rename --at 1:5 --new-name i
+> rename --at 1:5 --new-name append
+> rename --at 1:5 --new-name fs
+> rename --at 1:5 --new-name step
+> rename --at 1:5 --new-name late
+> rename --at 1:5 --new-name acts
+> rename --at 1:5 --new-name inner
+> rename --at 1:5 --new-name bump
+> rename --at 1:5 --new-name zq_fresh
+> rename --at 1:5 --new-name print
+> rename --at 1:5 --new-name len
+> rename --at 1:5 --new-name _
+> rename --at 1:5 --new-name type
+> rename --at 1:5 --new-name match
+> rename --at 1:5 --new-name self
+> rename --at 1:5 --new-name str
+> rename --at 1:5 --new-name x
+> rename --at 1:13 --new-name late
+> rename --at 1:13 --new-name i
+> rename --at 1:13 --new-name shadow
+> rename --at 1:13 --new-name counter
+> rename --at 1:13 --new-name inner
+> rename --at 1:13 --new-name acts
+> rename --at 1:13 --new-name a
+> rename --at 1:13 --new-name range
+> rename --at 1:13 --new-name fs
+> rename --at 1:13 --new-name zq_fresh
+> rename --at 1:13 --new-name print
+> rename --at 1:13 --new-name len
+> rename --at 1:13 --new-name _
+> rename --at 1:13 --new-name type
+> rename --at 1:13 --new-name match
+> rename --at 1:13 --new-name self
+> rename --at 1:13 --new-name str
+> rename --at 1:13 --new-name x
+> rename --at 2:5 --new-name peek
+> rename --at 2:5 --new-name append
+> rename --at 2:5 --new-name start
+> rename --at 2:5 --new-name i
+> rename --at 2:5 --new-name range
+> rename --at 2:5 --new-name n
+> rename --at 2:5 --new-name a
+> rename --at 2:5 --new-name j
+> rename --at 2:5 --new-name bump
+> rename --at 2:5 --new-name zq_fresh
+> rename --at 2:5 --new-name print
+> rename --at 2:5 --new-name len
+> rename --at 2:5 --new-name _
+> rename --at 2:5 --new-name type
+> rename --at 2:5 --new-name match
+> rename --at 2:5 --new-name self
+> rename --at 2:5 --new-name str
+> rename --at 2:5 --new-name x
+> rename --at 3:9 --new-name late
+> rename --at 3:9 --new-name i
+> rename --at 3:9 --new-name inner
+> rename --at 3:9 --new-name range
+> rename --at 3:9 --new-name append
+> rename --at 3:9 --new-name n
+> rename --at 3:9 --new-name acts
+> rename --at 3:9 --new-name print
+> rename --at 3:9 --new-name start
+> rename --at 3:9 --new-name zq_fresh
+> rename --at 3:9 --new-name len
+> rename --at 3:9 --new-name _
+> rename --at 3:9 --new-name type
+> rename --at 3:9 --new-name match
+> rename --at 3:9 --new-name self
+> rename --at 3:9 --new-name str
+> rename --at 3:9 --new-name x
+> rename --at 3:14 --new-name i
+> rename --at 3:14 --new-name print
+> rename --at 3:14 --new-name f
+> rename --at 3:14 --new-name shadow
+> rename --at 3:14 --new-name n
+> rename --at 3:14 --new-name j
+> rename --at 3:14 --new-name range
+> rename --at 3:14 --new-name append
+> rename --at 3:14 --new-name late
+> rename --at 3:14 --new-name zq_fresh
+> rename --at 3:14 --new-name len
+> rename --at 3:14 --new-name _
+> rename --at 3:14 --new-name type
+> rename --at 3:14 --new-name match
+> rename --at 3:14 --new-name self
+> rename --at 3:14 --new-name str
+> rename --at 3:14 --new-name x
+> rename --at 7:9 --new-name counter
+> rename --at 7:9 --new-name a
+> rename --at 7:9 --new-name range
+> rename --at 7:9 --new-name n
+> rename --at 7:9 --new-name acts
+> rename --at 7:9 --new-name bump
+> rename --at 7:9 --new-name step
+> rename --at 7:9 --new-name f
+> rename --at 7:9 --new-name fs
+> rename --at 7:9 --new-name zq_fresh
+> rename --at 7:9 --new-name print
+> rename --at 7:9 --new-name len
+> rename --at 7:9 --new-name _
+> rename --at 7:9 --new-name type
+> rename --at 7:9 --new-name match
+> rename --at 7:9 --new-name self
+> rename --at 7:9 --new-name str
+> rename --at 7:9 --new-name x
+> rename --at 10:1 --new-name counter
+> rename --at 10:1 --new-name n
+> rename --at 10:1 --new-name inner
+> rename --at 10:1 --new-name total
+> rename --at 10:1 --new-name f
+> rename --at 10:1 --new-name fs
+> rename --at 10:1 --new-name i
+> rename --at 10:1 --new-name a
+> rename --at 10:1 --new-name late
+> rename --at 10:1 --new-name zq_fresh
+> rename --at 10:1 --new-name print
+> rename --at 10:1 --new-name len
+> rename --at 10:1 --new-name _
+> rename --at 10:1 --new-name type
+> rename --at 10:1 --new-name match
+> rename --at 10:1 --new-name self
+> rename --at 10:1 --new-name str
+> rename --at 10:1 --new-name x
+> rename --at 10:7 --new-name shadow
+> rename --at 10:7 --new-name f
+> rename --at 10:7 --new-name step
+> rename --at 10:7 --new-name range
+> rename --at 10:7 --new-name j
+> rename --at 10:7 --new-name append
+> rename --at 10:7 --new-name print
+> rename --at 10:7 --new-name bump
+> rename --at 10:7 --new-name start
+> rename --at 10:7 --new-name zq_fresh
+> rename --at 10:7 --new-name len
+> rename --at 10:7 --new-name _
+> rename --at 10:7 --new-name type
+> rename --at 10:7 --new-name match
+> rename --at 10:7 --new-name self
+> rename --at 10:7 --new-name str
+> rename --at 10:7 --new-name x
+> rename --at 11:1 --new-name n
+> rename --at 11:1 --new-name range
+> rename --at 11:1 --new-name total
+> rename --at 11:1 --new-name f
+> rename --at 11:1 --new-name a
+> rename --at 11:1 --new-name fs
+> rename --at 11:1 --new-name inner
+> rename --at 11:1 --new-name i
+> rename --at 11:1 --new-name j
+> rename --at 11:1 --new-name zq_fresh
+> rename --at 11:1 --new-name len
+> rename --at 11:1 --new-name _
+> rename --at 11:1 --new-name type
+> rename --at 11:1 --new-name match
+> rename --at 11:1 --new-name self
+> rename --at 11:1 --new-name str
+> rename --at 11:1 --new-name x
+> rename --at 12:1 --new-name total
+> rename --at 12:1 --new-name print
+> rename --at 12:1 --new-name shadow
+> rename --at 12:1 --new-name j
+> rename --at 12:1 --new-name step
+> rename --at 12:1 --new-name inner
+> rename --at 12:1 --new-name bump
+> rename --at 12:1 --new-name a
+> rename --at 12:1 --new-name range
+> rename --at 12:1 --new-name zq_fresh
+> rename --at 12:1 --new-name len
+> rename --at 12:1 --new-name _
+> rename --at 12:1 --new-name type
+> rename --at 12:1 --new-name match
+> rename --at 12:1 --new-name self
+> rename --at 12:1 --new-name str
+> rename --at 12:1 --new-name x
+> rename --at 13:5 --new-name print
+> rename --at 13:5 --new-name total
+> rename --at 13:5 --new-name range
+> rename --at 13:5 --new-name f
+> rename --at 13:5 --new-name step
+> rename --at 13:5 --new-name a
+> rename --at 13:5 --new-name append
+> rename --at 13:5 --new-name bump
+> rename --at 13:5 --new-name acts
+> rename --at 13:5 --new-name zq_fresh
+> rename --at 13:5 --new-name len
+> rename --at 13:5 --new-name _
+> rename --at 13:5 --new-name type
+> rename --at 13:5 --new-name match
+> rename --at 13:5 --new-name self
+> rename --at 13:5 --new-name str
+> rename --at 13:5 --new-name x
+> rename --at 13:10 --new-name n
+> rename --at 13:10 --new-name inner
+> rename --at 13:10 --new-name a
+> rename --at 13:10 --new-name print
+> rename --at 13:10 --new-name i
+> rename --at 13:10 --new-name start
+> rename --at 13:10 --new-name f
+> rename --at 13:10 --new-name total
+> rename --at 13:10 --new-name late
+> rename --at 13:10 --new-name zq_fresh
+> rename --at 13:10 --new-name len
+> rename --at 13:10 --new-name _
+> rename --at 13:10 --new-name type
+> rename --at 13:10 --new-name match
+> rename --at 13:10 --new-name self
+> rename --at 13:10 --new-name str
+> rename --at 13:10 --new-name x
+> rename --at 14:8 --new-name late
+> rename --at 14:8 --new-name fs
+> rename --at 14:8 --new-name f
+> rename --at 14:8 --new-name print
+> rename --at 14:8 --new-name acts
+> rename --at 14:8 --new-name n
+> rename --at 14:8 --new-name total
+> rename --at 14:8 --new-name j
+> rename --at 14:8 --new-name range
+> rename --at 14:8 --new-name zq_fresh
+> rename --at 14:8 --new-name len
+> rename --at 14:8 --new-name _
+> rename --at 14:8 --new-name type
+> rename --at 14:8 --new-name match
+> rename --at 14:8 --new-name self
+> rename --at 14:8 --new-name str
+> rename --at 14:8 --new-name x
+> rename --at 14:22 --new-name inner
+> rename --at 14:22 --new-name late
+> rename --at 14:22 --new-name i
+> rename --at 14:22 --new-name counter
+> rename --at 14:22 --new-name start
+> rename --at 14:22 --new-name append
+> rename --at 14:22 --new-name peek
+> rename --at 14:22 --new-name shadow
+> rename --at 14:22 --new-name step
+> rename --at 14:22 --new-name zq_fresh
+> rename --at 14:22 --new-name print
+> rename --at 14:22 --new-name len
+> rename --at 14:22 --new-name _
+> rename --at 14:22 --new-name type
+> rename --at 14:22 --new-name match
+> rename --at 14:22 --new-name self
+> rename --at 14:22 --new-name str
+> rename --at 14:22 --new-name x
+> rename --at 15:8 --new-name late
+> rename --at 15:8 --new-name bump
+> rename --at 15:8 --new-name inner
+> rename --at 15:8 --new-name j
+> rename --at 15:8 --new-name step
+> rename --at 15:8 --new-name fs
+> rename --at 15:8 --new-name range
+> rename --at 15:8 --new-name n
+> rename --at 15:8 --new-name acts
+> rename --at 15:8 --new-name zq_fresh
+> rename --at 15:8 --new-name print
+> rename --at 15:8 --new-name len
+> rename --at 15:8 --new-name _
+> rename --at 15:8 --new-name type
+> rename --at 15:8 --new-name match
+> rename --at 15:8 --new-name self
+> rename --at 15:8 --new-name str
+> rename --at 15:8 --new-name x
+> rename --at 16:5 --new-name append
+> rename --at 16:5 --new-name counter
+> rename --at 16:5 --new-name acts
+> rename --at 16:5 --new-name i
+> rename --at 16:5 --new-name j
+> rename --at 16:5 --new-name start
+> rename --at 16:5 --new-name total
+> rename --at 16:5 --new-name shadow
+> rename --at 16:5 --new-name inner
+> rename --at 16:5 --new-name zq_fresh
+> rename --at 16:5 --new-name print
+> rename --at 16:5 --new-name len
+> rename --at 16:5 --new-name _
+> rename --at 16:5 --new-name type
+> rename --at 16:5 --new-name match
+> rename --at 16:5 --new-name self
+> rename --at 16:5 --new-name str
+> rename --at 16:5 --new-name x
+> rename --at 17:5 --new-name step
+> rename --at 17:5 --new-name a
+> rename --at 17:5 --new-name n
+> rename --at 17:5 --new-name counter
+> rename --at 17:5 --new-name range
+> rename --at 17:5 --new-name total
+> rename --at 17:5 --new-name peek
+> rename --at 17:5 --new-name f
+> rename --at 17:5 --new-name fs
+> rename --at 17:5 --new-name zq_fresh
+> rename --at 17:5 --new-name print
+> rename --at 17:5 --new-name len
+> rename --at 17:5 --new-name _
+> rename --at 17:5 --new-name type
+> rename --at 17:5 --new-name match
+> rename --at 17:5 --new-name self
+> rename --at 17:5 --new-name str
+> rename --at 17:5 --new-name x
+> rename --at 17:21 --new-name a
+> rename --at 17:21 --new-name fs
+> rename --at 17:21 --new-name f
+> rename --at 17:21 --new-name peek
+> rename --at 17:21 --new-name total
+> rename --at 17:21 --new-name step
+> rename --at 17:21 --new-name counter
+> rename --at 17:21 --new-name i
+> rename --at 17:21 --new-name inner
+> rename --at 17:21 --new-name zq_fresh
+> rename --at 17:21 --new-name print
+> rename --at 17:21 --new-name len
+> rename --at 17:21 --new-name _
+> rename --at 17:21 --new-name type
+> rename --at 17:21 --new-name match
+> rename --at 17:21 --new-name self
+> rename --at 17:21 --new-name str
+> rename --at 17:21 --new-name x
+> rename --at 18:5 --new-name peek
+> rename --at 18:5 --new-name start
+> rename --at 18:5 --new-name step
+> rename --at 18:5 --new-name a
+> rename --at 18:5 --new-name late
+> rename --at 18:5 --new-name total
+> rename --at 18:5 --new-name range
+> rename --at 18:5 --new-name j
+> rename --at 18:5 --new-name bump
+> rename --at 18:5 --new-name zq_fresh
+> rename --at 18:5 --new-name print
+> rename --at 18:5 --new-name len
+> rename --at 18:5 --new-name _
+> rename --at 18:5 --new-name type
+> rename --at 18:5 --new-name match
+> rename --at 18:5 --new-name self
+> rename --at 18:5 --new-name str
+> rename --at 18:5 --new-name x
+> rename --at 19:13 --new-name n
+> rename --at 19:13 --new-name counter
+> rename --at 19:13 --new-name peek
+> rename --at 19:13 --new-name append
+> rename --at 19:13 --new-name shadow
+> rename --at 19:13 --new-name late
+> rename --at 19:13 --new-name j
+> rename --at 19:13 --new-name bump
+> rename --at 19:13 --new-name total
+> rename --at 19:13 --new-name zq_fresh
+> rename --at 19:13 --new-name print
+> rename --at 19:13 --new-name len
+> rename --at 19:13 --new-name _
+> rename --at 19:13 --new-name type
+> rename --at 19:13 --new-name match
+> rename --at 19:13 --new-name self
+> rename --at 19:13 --new-name str
+> rename --at 19:13 --new-name x
+> rename --at 21:1 --new-name acts
+> rename --at 21:1 --new-name j
+> rename --at 21:1 --new-name inner
+> rename --at 21:1 --new-name print
+> rename --at 21:1 --new-name n
+> rename --at 21:1 --new-name bump
+> rename --at 21:1 --new-name f
+> rename --at 21:1 --new-name shadow
+> rename --at 21:1 --new-name range
+> rename --at 21:1 --new-name zq_fresh
+> rename --at 21:1 --new-name len
+> rename --at 21:1 --new-name _
+> rename --at 21:1 --new-name type
+> rename --at 21:1 --new-name match
+> rename --at 21:1 --new-name self
+> rename --at 21:1 --new-name str
+> rename --at 21:1 --new-name x
+> rename --at 22:5 --new-name start
+> rename --at 22:5 --new-name counter
+> rename --at 22:5 --new-name inner
+> rename --at 22:5 --new-name a
+> rename --at 22:5 --new-name late
+> rename --at 22:5 --new-name f
+> rename --at 22:5 --new-name fs
+> rename --at 22:5 --new-name n
+> rename --at 22:5 --new-name j
+> rename --at 22:5 --new-name zq_fresh
+> rename --at 22:5 --new-name print
+> rename --at 22:5 --new-name len
+> rename --at 22:5 --new-name _
+> rename --at 22:5 --new-name type
+> rename --at 22:5 --new-name match
+> rename --at 22:5 --new-name self
+> rename --at 22:5 --new-name str
+> rename --at 22:5 --new-name x
+> rename --at 23:9 --new-name shadow
+> rename --at 23:9 --new-name bump
+> rename --at 23:9 --new-name acts
+> rename --at 23:9 --new-name j
+> rename --at 23:9 --new-name start
+> rename --at 23:9 --new-name range
+> rename --at 23:9 --new-name f
+> rename --at 23:9 --new-name fs
+> rename --at 23:9 --new-name print
+> rename --at 23:9 --new-name zq_fresh
+> rename --at 23:9 --new-name len
+> rename --at 23:9 --new-name _
+> rename --at 23:9 --new-name type
+> rename --at 23:9 --new-name match
+> rename --at 23:9 --new-name self
+> rename --at 23:9 --new-name str
+> rename --at 23:9 --new-name x
+> rename --at 1:13 --new-name total
+> rename --at 1:13 --new-name n
+> rename --at 1:13 --new-name f
+> rename --at 2:5 --new-name fs
+> rename --at 3:9 --new-name peek
+> rename --at 3:9 --new-name j
+> rename --at 3:14 --new-name acts
+> rename --at 3:14 --new-name counter
+> rename --at 7:9 --new-name inner
+> rename --at 7:9 --new-name j
+> rename --at 7:9 --new-name total
+> rename --at 10:1 --new-name range
+> rename --at 10:1 --new-name j
+> rename --at 10:7 --new-name i
+> rename --at 10:7 --new-name a
+> rename --at 10:7 --new-name acts
+> rename --at 12:1 --new-name start
+> rename --at 12:1 --new-name append
+> rename --at 12:1 --new-name f
+> rename --at 13:5 --new-name peek
+> rename --at 13:5 --new-name inner
+> rename --at 13:10 --new-name step
+> rename --at 14:8 --new-name i
+> rename --at 14:22 --new-name range
+> rename --at 14:22 --new-name a
+> rename --at 14:22 --new-name fs
+> rename --at 15:8 --new-name append
+> rename --at 16:5 --new-name fs
+> rename --at 16:5 --new-name step
+> rename --at 17:5 --new-name j
+> rename --at 17:5 --new-name late
+> rename --at 17:21 --new-name range
+> rename --at 17:21 --new-name bump
+> rename --at 17:21 --new-name acts
+> rename --at 18:5 --new-name acts
+> rename --at 18:5 --new-name i
+> rename --at 18:5 --new-name f
+> rename --at 18:5 --new-name append
+> rename --at 19:13 --new-name range
+> rename --at 19:13 --new-name fs
+> rename --at 19:13 --new-name acts
+> rename --at 19:13 --new-name start
+> rename --at 21:1 --new-name late
+> rename --at 21:1 --new-name peek
+> rename --at 21:1 --new-name fs
+> rename --at 22:5 --new-name step
+> rename --at 23:9 --new-name n
+> rename --at 23:9 --new-name append
+> rename --at 23:9 --new-name a
+--- main.py
+def counter(start):
+    total = start
+    def bump(step=1):
+        nonlocal total
+        total += step
+        return total
+    def peek():
+        return total
+    return bump, peek
+bump, peek = counter(10)
+print(bump(), bump(5), peek())
+fs = []
+for i in range(3):
+    fs.append(lambda j=i: (i, j))
+print([f() for f in fs])
+def late():
+    acts = [lambda: n for n in range(3)]
+    n = 99
+    return [a() for a in acts], n
+print(late())
+total = 7
+def shadow():
+    def inner():
+        return total
+    return inner()
+print(shadow())
+#### globals_decl
+> rename --at 1:1 --new-name last
+> rename --at 1:1 --new-name print
+> rename --at 1:1 --new-name read
+> rename --at 1:1 --new-name Reg
+> rename --at 1:1 --new-name b
+> rename --at 1:1 --new-name zq_fresh
+> rename --at 1:1 --new-name _
+> rename --at 1:1 --new-name type
+> rename --at 1:1 --new-name x
+> rename --at 2:5 --new-name a
+> rename --at 2:5 --new-name read
+> rename --at 2:5 --new-name made
+> rename --at 2:5 --new-name self
+> rename --at 2:5 --new-name print
+> rename --at 2:5 --new-name zq_fresh
+> rename --at 2:5 --new-name _
+> rename --at 2:5 --new-name type
+> rename --at 2:5 --new-name x
+> rename --at 6:5 --new-name print
+> rename --at 6:5 --new-name made
+> rename --at 6:5 --new-name Reg
+> rename --at 6:5 --new-name inc
+> rename --at 6:5 --new-name self
+> rename --at 6:5 --new-name zq_fresh
+> rename --at 6:5 --new-name _
+> rename --at 6:5 --new-name type
+> rename --at 6:5 --new-name x
+> rename --at 7:12 --new-name m
+> rename --at 7:12 --new-name a
+> rename --at 7:12 --new-name inc
+> rename --at 7:12 --new-name b
+> rename --at 7:12 --new-name count
+> rename --at 7:12 --new-name zq_fresh
+> rename --at 7:12 --new-name print
+> rename --at 7:12 --new-name _
+> rename --at 7:12 --new-name type
+> rename --at 7:12 --new-name x
+> rename --at 9:5 --new-name inc
+> rename --at 9:5 --new-name made
+> rename --at 9:5 --new-name setup
+> rename --at 9:5 --new-name m
+> rename --at 9:5 --new-name last
+> rename --at 9:5 --new-name zq_fresh
+> rename --at 9:5 --new-name print
+> rename --at 9:5 --new-name _
+> rename --at 9:5 --new-name type
+> rename --at 9:5 --new-name x
+> rename --at 11:7 --new-name a
+> rename --at 11:7 --new-name b
+> rename --at 11:7 --new-name nested
+> rename --at 11:7 --new-name inc
+> rename --at 11:7 --new-name m
+> rename --at 11:7 --new-name zq_fresh
+> rename --at 11:7 --new-name print
+> rename --at 11:7 --new-name _
+> rename --at 11:7 --new-name type
+> rename --at 11:7 --new-name x
+> rename --at 12:12 --new-name m
+> rename --at 12:12 --new-name count
+> rename --at 12:12 --new-name setup
+> rename --at 12:12 --new-name self
+> rename --at 12:12 --new-name nested
+> rename --at 12:12 --new-name zq_fresh
+> rename --at 12:12 --new-name print
+> rename --at 12:12 --new-name _
+> rename --at 12:12 --new-name type
+> rename --at 12:12 --new-name x
+> rename --at 14:9 --new-name print
+> rename --at 14:9 --new-name last
+> rename --at 14:9 --new-name zq_fresh
+> rename --at 14:11 --new-name last
+> rename --at 14:11 --new-name m
+> rename --at 14:11 --new-name print
+> rename --at 14:11 --new-name inc
+> rename --at 14:11 --new-name read
+> rename --at 14:11 --new-name zq_fresh
+> rename --at 14:11 --new-name _
+> rename --at 14:11 --new-name type
+> rename --at 14:11 --new-name x
+> rename --at 19:1 --new-name a
+> rename --at 19:1 --new-name self
+> rename --at 19:1 --new-name zq_fresh
+> rename --at 20:5 --new-name inc
+> rename --at 20:5 --new-name m
+> rename --at 20:5 --new-name b
+> rename --at 20:5 --new-name last
+> rename --at 20:5 --new-name setup
+> rename --at 20:5 --new-name zq_fresh
+> rename --at 20:5 --new-name print
+> rename --at 20:5 --new-name _
+> rename --at 20:5 --new-name type
+> rename --at 20:5 --new-name x
+> rename --at 21:5 --new-name Reg
+> rename --at 21:5 --new-name m
+> rename --at 21:5 --new-name nested
+> rename --at 21:5 --new-name read
+> rename --at 21:5 --new-name self
+> rename --at 21:5 --new-name zq_fresh
+> rename --at 21:5 --new-name print
+> rename --at 21:5 --new-name _
+> rename --at 21:5 --new-name type
+> rename --at 21:5 --new-name x
+> rename --at 22:9 --new-name made
+> rename --at 22:9 --new-name m
+> rename --at 22:9 --new-name self
+> rename --at 22:9 --new-name nested
+> rename --at 22:9 --new-name read
+> rename --at 22:9 --new-name zq_fresh
+> rename --at 22:9 --new-name print
+> rename --at 22:9 --new-name _
+> rename --at 22:9 --new-name type
+> rename --at 22:9 --new-name x
+> rename --at 25:13 --new-name made
+> rename --at 25:13 --new-name count
+> rename --at 25:13 --new-name m
+> rename --at 25:13 --new-name nested
+> rename --at 25:13 --new-name a
+> rename --at 25:13 --new-name zq_fresh
+> rename --at 25:13 --new-name print
+> rename --at 25:13 --new-name _
+> rename --at 25:13 --new-name type
+> rename --at 25:13 --new-name x
+--- main.py
+count = 0
+def inc():
+    global count
+    count += 1
+    return count
+def setup():
+    global made
+    made = "yes"
+def read():
+    return made, count
+class Reg:
+    global last
+    last = "cls"
+    def m(self):
+        global count
+        count = count + 10
+        return count
+inc(); setup()
+print(read(), last, Reg().m(), count)
+def nested():
+    count = 100
+    def a():
+        global count
+        count += 1
+        def b():
+            return count
+        return b()
+    return a(), count
+print(nested(), count)
+#### comps
+: python 3.8
+> rename --at 1:1 --new-name range
+> rename --at 1:1 --new-name q
+> rename --at 1:1 --new-name a
+> rename --at 1:1 --new-name e
+> rename --at 1:1 --new-name i
+> rename --at 1:1 --new-name zq_fresh
+> rename --at 1:1 --new-name print
+> rename --at 1:1 --new-name _
+> rename --at 1:1 --new-name type
+> rename --at 2:1 --new-name b
+> rename --at 2:1 --new-name print
+> rename --at 2:1 --new-name zip
+> rename --at 2:1 --new-name list
+> rename --at 2:1 --new-name d
+> rename --at 2:1 --new-name zq_fresh
+> rename --at 2:1 --new-name _
+> rename --at 2:1 --new-name type
+> rename --at 2:1 --new-name x
+> rename --at 3:5 --new-name b
+> rename --at 3:5 --new-name zip
+> rename --at 3:5 --new-name q
+> rename --at 3:5 --new-name a
+> rename --at 3:5 --new-name range
+> rename --at 3:5 --new-name zq_fresh
+> rename --at 3:5 --new-name print
+> rename --at 3:5 --new-name _
+> rename --at 3:5 --new-name type
+> rename --at 3:5 --new-name x
+> rename --at 3:7 --new-name i
+> rename --at 3:7 --new-name q
+> rename --at 3:7 --new-name b
+> rename --at 3:7 --new-name print
+> rename --at 3:7 --new-name c
+> rename --at 3:7 --new-name zq_fresh
+> rename --at 3:7 --new-name _
+> rename --at 3:7 --new-name type
+> rename --at 3:7 --new-name x
+> rename --at 4:5 --new-name zip
+> rename --at 4:5 --new-name b
+> rename --at 4:5 --new-name range
+> rename --at 4:5 --new-name z
+> rename --at 4:5 --new-name e
+> rename --at 4:5 --new-name zq_fresh
+> rename --at 4:5 --new-name print
+> rename --at 4:5 --new-name _
+> rename --at 4:5 --new-name type
+> rename --at 5:5 --new-name z
+> rename --at 5:5 --new-name q
+> rename --at 5:5 --new-name list
+> rename --at 5:5 --new-name i
+> rename --at 5:5 --new-name e
+> rename --at 5:5 --new-name zq_fresh
+> rename --at 5:5 --new-name print
+> rename --at 5:5 --new-name _
+> rename --at 5:5 --new-name type
+> rename --at 5:5 --new-name x
+> rename --at 5:10 --new-name any
+> rename --at 5:10 --new-name i
+> rename --at 5:10 --new-name d
+> rename --at 5:10 --new-name zip
+> rename --at 5:10 --new-name _
+> rename --at 5:10 --new-name zq_fresh
+> rename --at 5:10 --new-name print
+> rename --at 5:10 --new-name type
+> rename --at 6:5 --new-name e
+> rename --at 6:5 --new-name list
+> rename --at 6:5 --new-name any
+> rename --at 6:5 --new-name zip
+> rename --at 6:5 --new-name y
+> rename --at 6:5 --new-name zq_fresh
+> rename --at 6:5 --new-name print
+> rename --at 6:5 --new-name _
+> rename --at 6:5 --new-name type
+> rename --at 6:5 --new-name x
+> rename --at 6:16 --new-name z
+> rename --at 6:16 --new-name print
+> rename --at 6:16 --new-name b
+> rename --at 6:16 --new-name last
+> rename --at 6:16 --new-name x
+> rename --at 6:16 --new-name zq_fresh
+> rename --at 6:16 --new-name type
+> rename --at 6:31 --new-name f
+> rename --at 6:31 --new-name y
+> rename --at 6:31 --new-name any
+> rename --at 6:31 --new-name list
+> rename --at 6:31 --new-name z
+> rename --at 6:31 --new-name zq_fresh
+> rename --at 6:31 --new-name print
+> rename --at 6:31 --new-name _
+> rename --at 6:31 --new-name type
+> rename --at 6:31 --new-name x
+> rename --at 7:5 --new-name y
+> rename --at 7:5 --new-name z
+> rename --at 7:5 --new-name b
+> rename --at 7:5 --new-name print
+> rename --at 7:5 --new-name last
+> rename --at 7:5 --new-name zq_fresh
+> rename --at 7:5 --new-name _
+> rename --at 7:5 --new-name type
+> rename --at 7:5 --new-name x
+> rename --at 7:10 --new-name any
+> rename --at 7:10 --new-name c
+> rename --at 7:10 --new-name a
+> rename --at 7:10 --new-name zip
+> rename --at 7:10 --new-name i
+> rename --at 7:10 --new-name zq_fresh
+> rename --at 7:10 --new-name print
+> rename --at 7:10 --new-name _
+> rename --at 7:10 --new-name type
+> rename --at 7:13 --new-name _
+> rename --at 7:13 --new-name list
+> rename --at 7:13 --new-name print
+> rename --at 7:13 --new-name q
+> rename --at 7:13 --new-name x
+> rename --at 7:13 --new-name zq_fresh
+> rename --at 7:13 --new-name type
+> rename --at 7:27 --new-name c
+> rename --at 7:27 --new-name _
+> rename --at 7:27 --new-name zq_fresh
+> rename --at 8:5 --new-name q
+> rename --at 8:5 --new-name zip
+> rename --at 8:5 --new-name z
+> rename --at 8:5 --new-name items
+> rename --at 8:5 --new-name f
+> rename --at 8:5 --new-name zq_fresh
+> rename --at 8:5 --new-name print
+> rename --at 8:5 --new-name _
+> rename --at 8:5 --new-name type
+> rename --at 8:5 --new-name x
+> rename --at 8:9 --new-name e
+> rename --at 8:9 --new-name last
+> rename --at 8:9 --new-name zq_fresh
+> rename --at 8:18 --new-name last
+> rename --at 8:18 --new-name any
+> rename --at 8:18 --new-name g
+> rename --at 8:18 --new-name d
+> rename --at 8:18 --new-name zip
+> rename --at 8:18 --new-name zq_fresh
+> rename --at 8:18 --new-name print
+> rename --at 8:18 --new-name _
+> rename --at 8:18 --new-name type
+> rename --at 8:18 --new-name x
+> rename --at 9:5 --new-name x
+> rename --at 9:5 --new-name y
+> rename --at 9:5 --new-name any
+> rename --at 9:5 --new-name f
+> rename --at 9:5 --new-name d
+> rename --at 9:5 --new-name zq_fresh
+> rename --at 9:5 --new-name print
+> rename --at 9:5 --new-name _
+> rename --at 9:5 --new-name type
+> rename --at 9:11 --new-name d
+> rename --at 9:11 --new-name i
+> rename --at 9:11 --new-name e
+> rename --at 9:11 --new-name _
+> rename --at 9:11 --new-name items
+> rename --at 9:11 --new-name zq_fresh
+> rename --at 9:11 --new-name print
+> rename --at 9:11 --new-name type
+> rename --at 9:22 --new-name d
+> rename --at 9:22 --new-name zip
+> rename --at 9:22 --new-name zq_fresh
+> rename --at 9:28 --new-name zip
+> rename --at 9:28 --new-name z
+> rename --at 9:28 --new-name c
+> rename --at 9:28 --new-name last
+> rename --at 9:28 --new-name a
+> rename --at 9:28 --new-name zq_fresh
+> rename --at 9:28 --new-name print
+> rename --at 9:28 --new-name _
+> rename --at 9:28 --new-name type
+> rename --at 9:28 --new-name x
+> rename --at 10:5 --new-name any
+> rename --at 10:5 --new-name d
+> rename --at 10:5 --new-name y
+> rename --at 10:5 --new-name a
+> rename --at 10:5 --new-name z
+> rename --at 10:5 --new-name zq_fresh
+> rename --at 10:5 --new-name print
+> rename --at 10:5 --new-name _
+> rename --at 10:5 --new-name type
+> rename --at 10:5 --new-name x
+> rename --at 10:10 --new-name last
+> rename --at 10:10 --new-name f
+> rename --at 10:10 --new-name x
+> rename --at 10:10 --new-name items
+> rename --at 10:10 --new-name d
+> rename --at 10:10 --new-name zq_fresh
+> rename --at 10:10 --new-name print
+> rename --at 10:10 --new-name _
+> rename --at 10:10 --new-name type
+> rename --at 10:30 --new-name a
+> rename --at 10:30 --new-name print
+> rename --at 10:30 --new-name zq_fresh
+> rename --at 10:39 --new-name last
+> rename --at 10:39 --new-name list
+> rename --at 10:39 --new-name x
+> rename --at 10:39 --new-name f
+> rename --at 10:39 --new-name zip
+> rename --at 10:39 --new-name zq_fresh
+> rename --at 10:39 --new-name print
+> rename --at 10:39 --new-name _
+> rename --at 10:39 --new-name type
+> rename --at 12:1 --new-name a
+> rename --at 12:1 --new-name any
+> rename --at 12:1 --new-name zq_fresh
+> rename --at 13:8 --new-name a
+> rename --at 13:8 --new-name z
+> rename --at 13:8 --new-name b
+> rename --at 13:8 --new-name zip
+> rename --at 13:8 --new-name f
+> rename --at 13:8 --new-name zq_fresh
+> rename --at 13:8 --new-name print
+> rename --at 13:8 --new-name _
+> rename --at 13:8 --new-name type
+> rename --at 13:30 --new-name zip
+> rename --at 13:30 --new-name i
+> rename --at 13:30 --new-name print
+> rename --at 13:30 --new-name a
+> rename --at 13:30 --new-name g
+> rename --at 13:30 --new-name zq_fresh
+> rename --at 13:30 --new-name _
+> rename --at 13:30 --new-name type
+> rename --at 13:30 --new-name x
+> rename --at 14:1 --new-name d
+> rename --at 14:1 --new-name f
+> rename --at 14:1 --new-name z
+> rename --at 14:1 --new-name c
+> rename --at 14:1 --new-name _
+> rename --at 14:1 --new-name zq_fresh
+> rename --at 14:1 --new-name print
+> rename --at 14:1 --new-name type
+> rename --at 14:1 --new-name x
+> rename --at 14:6 --new-name x
+> rename --at 14:6 --new-name _
+> rename --at 14:6 --new-name range
+> rename --at 14:6 --new-name list
+> rename --at 14:6 --new-name zip
+> rename --at 14:6 --new-name zq_fresh
+> rename --at 14:6 --new-name print
+> rename --at 14:6 --new-name type
+--- main.py
+x = "gx"
+y = "gy"
+def f(items):
+    x = 1
+    a = [x for x in items]
+    b = [y for _ in items if (last := _) is not None]
+    c = {x: y for x, y in zip(items, items)}
+    d = list(x + i for i in items)
+    e = [[x for x in range(i)] for i in items]
+    g = [z for z in items if any(z == q for q in items)]
+    return a, b, c, d, e, g, x, last
+print(f([1, 2, 3]))
+print([x for x in "ab"], x, [y + x for y in "cd"], y)
+i = [i for i in range(2)]
+print(i)
+#### except_del
+> rename --at 1:1 --new-name NameError
+> rename --at 1:1 --new-name val
+> rename --at 1:1 --new-name err
+> rename --at 1:1 --new-name g
+> rename --at 1:1 --new-name f
+> rename --at 1:1 --new-name zq_fresh
+> rename --at 1:1 --new-name print
+> rename --at 1:1 --new-name _
+> rename --at 1:1 --new-name type
+> rename --at 1:1 --new-name x
+> rename --at 2:5 --new-name print
+> rename --at 2:5 --new-name g
+> rename --at 2:5 --new-name exc
+> rename --at 2:5 --new-name NameError
+> rename --at 2:5 --new-name out
+> rename --at 2:5 --new-name zq_fresh
+> rename --at 2:5 --new-name _
+> rename --at 2:5 --new-name type
+> rename --at 2:5 --new-name x
+> rename --at 2:7 --new-name exc
+> rename --at 2:7 --new-name ZeroDivisionError
+> rename --at 2:7 --new-name err
+> rename --at 2:7 --new-name out
+> rename --at 2:7 --new-name str
+> rename --at 2:7 --new-name zq_fresh
+> rename --at 2:7 --new-name print
+> rename --at 2:7 --new-name _
+> rename --at 2:7 --new-name type
+> rename --at 2:7 --new-name x
+> rename --at 3:5 --new-name str
+> rename --at 3:5 --new-name f
+> rename --at 3:5 --new-name g
+> rename --at 3:5 --new-name out
+> rename --at 3:5 --new-name msg
+> rename --at 3:5 --new-name zq_fresh
+> rename --at 3:5 --new-name print
+> rename --at 3:5 --new-name _
+> rename --at 3:5 --new-name type
+> rename --at 3:5 --new-name x
+> rename --at 6:12 --new-name msg
+> rename --at 6:12 --new-name exc
+> rename --at 6:12 --new-name zq_fresh
+> rename --at 6:33 --new-name out
+> rename --at 6:33 --new-name g
+> rename --at 6:33 --new-name val
+> rename --at 6:33 --new-name UnboundLocalError
+> rename --at 6:33 --new-name ZeroDivisionError
+> rename --at 6:33 --new-name zq_fresh
+> rename --at 6:33 --new-name print
+> rename --at 6:33 --new-name _
+> rename --at 6:33 --new-name type
+> rename --at 6:33 --new-name x
+> rename --at 8:9 --new-name exc
+> rename --at 8:9 --new-name print
+> rename --at 8:9 --new-name ZeroDivisionError
+> rename --at 8:9 --new-name str
+> rename --at 8:9 --new-name err
+> rename --at 8:9 --new-name zq_fresh
+> rename --at 8:9 --new-name _
+> rename --at 8:9 --new-name type
+> rename --at 8:9 --new-name x
+> rename --at 8:15 --new-name exc
+> rename --at 8:15 --new-name out
+> rename --at 8:15 --new-name zq_fresh
+> rename --at 10:9 --new-name ZeroDivisionError
+> rename --at 10:9 --new-name tmp
+> rename --at 10:9 --new-name zq_fresh
+> rename --at 11:12 --new-name str
+> rename --at 11:12 --new-name err
+> rename --at 11:12 --new-name zq_fresh
+> rename --at 11:25 --new-name e
+> rename --at 11:25 --new-name g
+> rename --at 11:25 --new-name NameError
+> rename --at 11:25 --new-name msg
+> rename --at 11:25 --new-name err
+> rename --at 11:25 --new-name zq_fresh
+> rename --at 11:25 --new-name print
+> rename --at 11:25 --new-name _
+> rename --at 11:25 --new-name type
+> rename --at 11:25 --new-name x
+> rename --at 12:26 --new-name UnboundLocalError
+> rename --at 12:26 --new-name val
+> rename --at 12:26 --new-name zq_fresh
+> rename --at 12:36 --new-name tmp
+> rename --at 12:36 --new-name print
+> rename --at 12:36 --new-name zq_fresh
+> rename --at 15:5 --new-name f
+> rename --at 15:5 --new-name UnboundLocalError
+> rename --at 15:5 --new-name val
+> rename --at 15:5 --new-name msg
+> rename --at 15:5 --new-name err
+> rename --at 15:5 --new-name zq_fresh
+> rename --at 15:5 --new-name print
+> rename --at 15:5 --new-name _
+> rename --at 15:5 --new-name type
+> rename --at 15:5 --new-name x
+> rename --at 16:5 --new-name g
+> rename --at 16:5 --new-name ZeroDivisionError
+> rename --at 16:5 --new-name NameError
+> rename --at 16:5 --new-name UnboundLocalError
+> rename --at 16:5 --new-name msg
+> rename --at 16:5 --new-name zq_fresh
+> rename --at 16:5 --new-name print
+> rename --at 16:5 --new-name _
+> rename --at 16:5 --new-name type
+> rename --at 16:5 --new-name x
+> rename --at 17:5 --new-name UnboundLocalError
+> rename --at 17:5 --new-name msg
+> rename --at 17:5 --new-name err
+> rename --at 17:5 --new-name NameError
+> rename --at 17:5 --new-name exc
+> rename --at 17:5 --new-name zq_fresh
+> rename --at 17:5 --new-name print
+> rename --at 17:5 --new-name _
+> rename --at 17:5 --new-name type
+> rename --at 17:5 --new-name x
+> rename --at 21:12 --new-name err
+> rename --at 21:12 --new-name exc
+> rename --at 21:12 --new-name zq_fresh
+> rename --at 21:33 --new-name v
+> rename --at 21:33 --new-name msg
+> rename --at 21:33 --new-name e
+> rename --at 21:33 --new-name f
+> rename --at 21:33 --new-name exc
+> rename --at 21:33 --new-name zq_fresh
+> rename --at 21:33 --new-name print
+> rename --at 21:33 --new-name _
+> rename --at 21:33 --new-name type
+> rename --at 21:33 --new-name x
+> rename --at 24:1 --new-name NameError
+> rename --at 24:1 --new-name f
+> rename --at 24:1 --new-name out
+> rename --at 24:1 --new-name type
+> rename --at 24:1 --new-name msg
+> rename --at 24:1 --new-name zq_fresh
+> rename --at 24:1 --new-name print
+> rename --at 24:1 --new-name _
+> rename --at 24:1 --new-name x
+> rename --at 28:21 --new-name NameError
+> rename --at 28:21 --new-name f
+> rename --at 28:21 --new-name print
+> rename --at 28:21 --new-name UnboundLocalError
+> rename --at 28:21 --new-name g
+> rename --at 28:21 --new-name zq_fresh
+> rename --at 28:21 --new-name _
+> rename --at 28:21 --new-name type
+> rename --at 28:21 --new-name x
+--- main.py
+e = "module e"
+def f(v):
+    err = None
+    try:
+        return 10 // v
+    except ZeroDivisionError as e:
+        err = e
+        msg = str(e)
+    try:
+        print(e)
+    except NameError as exc:
+        print("unbound", type(exc).__name__)
+    return msg, type(err).__name__
+print(f(2), f(0), e)
+def g():
+    tmp = [1]
+    out = tmp
+    del tmp
+    try:
+        return tmp
+    except UnboundLocalError as err:
+        return "deleted", out
+print(g())
+val = 5
+del val
+try:
+    print(val)
+except NameError as err:
+    print("no val")
+#### builtins_shadow
+> rename --at 1:5 --new-name items
+> rename --at 1:5 --new-name i
+> rename --at 1:5 --new-name range
+> rename --at 1:5 --new-name max
+> rename --at 1:5 --new-name str
+> rename --at 1:5 --new-name zq_fresh
+> rename --at 1:5 --new-name print
+> rename --at 1:5 --new-name _
+> rename --at 1:5 --new-name type
+> rename --at 1:5 --new-name x
+> rename --at 1:10 --new-name type
+> rename --at 1:10 --new-name sep
+> rename --at 1:10 --new-name sorted
+> rename --at 1:10 --new-name kind
+> rename --at 1:10 --new-name size
+> rename --at 1:10 --new-name zq_fresh
+> rename --at 1:10 --new-name print
+> rename --at 1:10 --new-name _
+> rename --at 1:10 --new-name x
+> rename --at 2:12 --new-name range
+> rename --at 2:12 --new-name kind
+> rename --at 2:12 --new-name zq_fresh
+> rename --at 3:5 --new-name width
+> rename --at 3:5 --new-name size
+> rename --at 3:5 --new-name rjust
+> rename --at 3:5 --new-name fmt
+> rename --at 3:5 --new-name seq
+> rename --at 3:5 --new-name zq_fresh
+> rename --at 3:5 --new-name print
+> rename --at 3:5 --new-name _
+> rename --at 3:5 --new-name type
+> rename --at 3:5 --new-name x
+> rename --at 3:10 --new-name kind
+> rename --at 3:10 --new-name seq
+> rename --at 3:10 --new-name text
+> rename --at 3:10 --new-name print
+> rename --at 3:10 --new-name len
+> rename --at 3:10 --new-name zq_fresh
+> rename --at 3:10 --new-name _
+> rename --at 3:10 --new-name type
+> rename --at 3:10 --new-name x
+> rename --at 3:17 --new-name value
+> rename --at 3:17 --new-name rjust
+> rename --at 3:17 --new-name show
+> rename --at 3:17 --new-name list
+> rename --at 3:17 --new-name range
+> rename --at 3:17 --new-name zq_fresh
+> rename --at 3:17 --new-name print
+> rename --at 3:17 --new-name _
+> rename --at 3:17 --new-name type
+> rename --at 3:17 --new-name x
+> rename --at 4:5 --new-name len
+> rename --at 4:5 --new-name show
+> rename --at 4:5 --new-name range
+> rename --at 4:5 --new-name type
+> rename --at 4:5 --new-name sum
+> rename --at 4:5 --new-name zq_fresh
+> rename --at 4:5 --new-name print
+> rename --at 4:5 --new-name _
+> rename --at 4:5 --new-name x
+> rename --at 4:13 --new-name width
+> rename --at 4:13 --new-name range
+> rename --at 4:13 --new-name zq_fresh
+> rename --at 5:5 --new-name range
+> rename --at 5:5 --new-name list
+> rename --at 5:5 --new-name items
+> rename --at 5:5 --new-name show
+> rename --at 5:5 --new-name total
+> rename --at 5:5 --new-name zq_fresh
+> rename --at 5:5 --new-name print
+> rename --at 5:5 --new-name _
+> rename --at 5:5 --new-name type
+> rename --at 5:5 --new-name x
+> rename --at 5:13 --new-name list
+> rename --at 5:13 --new-name join
+> rename --at 5:13 --new-name zq_fresh
+> rename --at 5:21 --new-name value
+> rename --at 5:21 --new-name width
+> rename --at 5:21 --new-name zq_fresh
+> rename --at 5:25 --new-name map
+> rename --at 5:25 --new-name sep
+> rename --at 5:25 --new-name sum
+> rename --at 5:25 --new-name range
+> rename --at 5:25 --new-name len
+> rename --at 5:25 --new-name zq_fresh
+> rename --at 5:25 --new-name print
+> rename --at 5:25 --new-name _
+> rename --at 5:25 --new-name type
+> rename --at 5:25 --new-name x
+> rename --at 6:5 --new-name seq
+> rename --at 6:5 --new-name max
+> rename --at 6:5 --new-name sorted
+> rename --at 6:5 --new-name len
+> rename --at 6:5 --new-name print
+> rename --at 6:5 --new-name zq_fresh
+> rename --at 6:5 --new-name _
+> rename --at 6:5 --new-name type
+> rename --at 6:5 --new-name x
+> rename --at 6:16 --new-name range
+> rename --at 6:16 --new-name print
+> rename --at 6:16 --new-name zq_fresh
+> rename --at 6:25 --new-name text
+> rename --at 6:25 --new-name count
+> rename --at 6:25 --new-name rjust
+> rename --at 6:25 --new-name fmt
+> rename --at 6:25 --new-name value
+> rename --at 6:25 --new-name zq_fresh
+> rename --at 6:25 --new-name print
+> rename --at 6:25 --new-name _
+> rename --at 6:25 --new-name type
+> rename --at 6:25 --new-name x
+> rename --at 6:28 --new-name count
+> rename --at 6:28 --new-name map
+> rename --at 6:28 --new-name zq_fresh
+> rename --at 8:1 --new-name kind
+> rename --at 8:1 --new-name max
+> rename --at 8:1 --new-name zq_fresh
+> rename --at 9:1 --new-name count
+> rename --at 9:1 --new-name sep
+> rename --at 9:1 --new-name rjust
+> rename --at 9:1 --new-name i
+> rename --at 9:1 --new-name print
+> rename --at 9:1 --new-name zq_fresh
+> rename --at 9:1 --new-name _
+> rename --at 9:1 --new-name type
+> rename --at 9:1 --new-name x
+> rename --at 9:9 --new-name print
+> rename --at 9:9 --new-name len
+> rename --at 9:9 --new-name zq_fresh
+> rename --at 9:14 --new-name sep
+> rename --at 9:14 --new-name max
+> rename --at 9:14 --new-name zq_fresh
+> rename --at 10:1 --new-name map
+> rename --at 10:1 --new-name text
+> rename --at 10:1 --new-name total
+> rename --at 10:1 --new-name value
+> rename --at 10:1 --new-name len
+> rename --at 10:1 --new-name zq_fresh
+> rename --at 10:1 --new-name print
+> rename --at 10:1 --new-name _
+> rename --at 10:1 --new-name type
+> rename --at 10:1 --new-name x
+> rename --at 11:5 --new-name i
+> rename --at 11:5 --new-name count
+> rename --at 11:5 --new-name sorted
+> rename --at 11:5 --new-name list
+> rename --at 11:5 --new-name sum
+> rename --at 11:5 --new-name zq_fresh
+> rename --at 11:5 --new-name print
+> rename --at 11:5 --new-name _
+> rename --at 11:5 --new-name type
+> rename --at 11:5 --new-name x
+> rename --at 11:9 --new-name sep
+> rename --at 11:9 --new-name text
+> rename --at 11:9 --new-name total
+> rename --at 11:9 --new-name sum
+> rename --at 11:9 --new-name type
+> rename --at 11:9 --new-name zq_fresh
+> rename --at 11:9 --new-name print
+> rename --at 11:9 --new-name _
+> rename --at 11:9 --new-name x
+> rename --at 12:5 --new-name sep
+> rename --at 12:5 --new-name len
+> rename --at 12:5 --new-name str
+> rename --at 12:5 --new-name value
+> rename --at 12:5 --new-name max
+> rename --at 12:5 --new-name zq_fresh
+> rename --at 12:5 --new-name print
+> rename --at 12:5 --new-name _
+> rename --at 12:5 --new-name type
+> rename --at 12:5 --new-name x
+> rename --at 12:12 --new-name count
+> rename --at 12:12 --new-name size
+> rename --at 12:12 --new-name zq_fresh
+> rename --at 12:24 --new-name len
+> rename --at 12:24 --new-name value
+> rename --at 12:24 --new-name zq_fresh
+> rename --at 14:24 --new-name str
+> rename --at 14:24 --new-name print
+> rename --at 14:24 --new-name sum
+> rename --at 14:24 --new-name kind
+> rename --at 14:24 --new-name max
+> rename --at 14:24 --new-name zq_fresh
+> rename --at 14:24 --new-name _
+> rename --at 14:24 --new-name type
+> rename --at 14:24 --new-name x
+> rename --at 14:44 --new-name i
+> rename --at 14:44 --new-name show
+> rename --at 14:44 --new-name zq_fresh
+> rename --at 14:51 --new-name kind
+> rename --at 14:51 --new-name rjust
+> rename --at 14:51 --new-name zq_fresh
+--- main.py
+def size(seq):
+    return len(seq) + 100
+def show(items, sep=", "):
+    total = sum(items)
+    width = max(len(str(i)) for i in items)
+    text = sep.join(str(i).rjust(width) for i in items)
+    return text, total, size(items)
+print(show([1, 22, 333]))
+items = list(range(3))
+count = len(items)
+def fmt(value):
+    kind = type(value).__name__
+    return "%s:%s" % (kind, value)
+print(fmt(count), [fmt(i) for i in items], sorted(map(str, items)))
+#### params
+: python 3.8
+> rename --at 1:5 --new-name sq
+> rename --at 1:5 --new-name n
+> rename --at 1:5 --new-name wrap
+> rename --at 1:5 --new-name len
+> rename --at 1:5 --new-name extra
+> rename --at 1:5 --new-name zq_fresh
+> rename --at 1:5 --new-name print
+> rename --at 1:5 --new-name _
+> rename --at 1:5 --new-name type
+> rename --at 1:5 --new-name x
+> rename --at 1:10 --new-name b
+> rename --at 1:10 --new-name area
+> rename --at 1:10 --new-name acc
+> rename --at 1:10 --new-name pos
+> rename --at 1:10 --new-name wrap
+> rename --at 1:10 --new-name zq_fresh
+> rename --at 1:10 --new-name print
+> rename --at 1:10 --new-name _
+> rename --at 1:10 --new-name type
+> rename --at 1:10 --new-name x
+> rename --at 1:17 --new-name c
+> rename --at 1:17 --new-name pos
+> rename --at 1:17 --new-name rec
+> rename --at 1:17 --new-name scale
+> rename --at 1:17 --new-name b
+> rename --at 1:17 --new-name zq_fresh
+> rename --at 1:17 --new-name print
+> rename --at 1:17 --new-name _
+> rename --at 1:17 --new-name type
+> rename --at 1:17 --new-name x
+> rename --at 1:28 --new-name extra
+> rename --at 1:28 --new-name inner
+> rename --at 1:28 --new-name n
+> rename --at 1:28 --new-name pos
+> rename --at 1:28 --new-name opts
+> rename --at 1:28 --new-name zq_fresh
+> rename --at 1:28 --new-name print
+> rename --at 1:28 --new-name _
+> rename --at 1:28 --new-name type
+> rename --at 1:28 --new-name x
+> rename --at 1:34 --new-name wrap
+> rename --at 1:34 --new-name rest
+> rename --at 1:34 --new-name b
+> rename --at 1:34 --new-name pos
+> rename --at 1:34 --new-name extra
+> rename --at 1:34 --new-name zq_fresh
+> rename --at 1:34 --new-name print
+> rename --at 1:34 --new-name _
+> rename --at 1:34 --new-name type
+> rename --at 1:34 --new-name x
+> rename --at 1:45 --new-name area
+> rename --at 1:45 --new-name extra
+> rename --at 1:45 --new-name n
+> rename --at 1:45 --new-name c
+> rename --at 1:45 --new-name acc
+> rename --at 1:45 --new-name zq_fresh
+> rename --at 1:45 --new-name print
+> rename --at 1:45 --new-name _
+> rename --at 1:45 --new-name type
+> rename --at 1:45 --new-name x
+> rename --at 2:37 --new-name acc
+> rename --at 2:37 --new-name extra
+> rename --at 2:37 --new-name zq_fresh
+> rename --at 3:1 --new-name opts
+> rename --at 3:1 --new-name pos
+> rename --at 3:1 --new-name zq_fresh
+> rename --at 3:94 --new-name pos
+> rename --at 3:94 --new-name rest
+> rename --at 3:94 --new-name zq_fresh
+> rename --at 4:5 --new-name sq
+> rename --at 4:5 --new-name scale
+> rename --at 4:5 --new-name d
+> rename --at 4:5 --new-name area
+> rename --at 4:5 --new-name inner
+> rename --at 4:5 --new-name zq_fresh
+> rename --at 4:5 --new-name print
+> rename --at 4:5 --new-name _
+> rename --at 4:5 --new-name type
+> rename --at 4:5 --new-name x
+> rename --at 4:9 --new-name acc
+> rename --at 4:9 --new-name height
+> rename --at 4:9 --new-name rec
+> rename --at 4:9 --new-name d
+> rename --at 4:9 --new-name b
+> rename --at 4:9 --new-name zq_fresh
+> rename --at 4:9 --new-name print
+> rename --at 4:9 --new-name _
+> rename --at 4:9 --new-name type
+> rename --at 4:9 --new-name x
+> rename --at 4:12 --new-name c
+> rename --at 4:12 --new-name opts
+> rename --at 4:12 --new-name len
+> rename --at 4:12 --new-name height
+> rename --at 4:12 --new-name rest
+> rename --at 4:12 --new-name zq_fresh
+> rename --at 4:12 --new-name print
+> rename --at 4:12 --new-name _
+> rename --at 4:12 --new-name type
+> rename --at 4:12 --new-name x
+> rename --at 4:18 --new-name area
+> rename --at 4:18 --new-name a
+> rename --at 4:18 --new-name print
+> rename --at 4:18 --new-name len
+> rename --at 4:18 --new-name extra
+> rename --at 4:18 --new-name zq_fresh
+> rename --at 4:18 --new-name _
+> rename --at 4:18 --new-name type
+> rename --at 4:18 --new-name x
+> rename --at 4:24 --new-name rest
+> rename --at 4:24 --new-name area
+> rename --at 4:24 --new-name n
+> rename --at 4:24 --new-name b
+> rename --at 4:24 --new-name c
+> rename --at 4:24 --new-name zq_fresh
+> rename --at 4:24 --new-name print
+> rename --at 4:24 --new-name _
+> rename --at 4:24 --new-name type
+> rename --at 4:24 --new-name x
+> rename --at 7:5 --new-name pos
+> rename --at 7:5 --new-name b
+> rename --at 7:5 --new-name a
+> rename --at 7:5 --new-name c
+> rename --at 7:5 --new-name opts
+> rename --at 7:5 --new-name zq_fresh
+> rename --at 7:5 --new-name print
+> rename --at 7:5 --new-name _
+> rename --at 7:5 --new-name type
+> rename --at 7:5 --new-name x
+> rename --at 7:10 --new-name rest
+> rename --at 7:10 --new-name b
+> rename --at 7:10 --new-name d
+> rename --at 7:10 --new-name extra
+> rename --at 7:10 --new-name rec
+> rename --at 7:10 --new-name zq_fresh
+> rename --at 7:10 --new-name print
+> rename --at 7:10 --new-name _
+> rename --at 7:10 --new-name type
+> rename --at 7:10 --new-name x
+> rename --at 8:9 --new-name n
+> rename --at 8:9 --new-name a
+> rename --at 8:9 --new-name area
+> rename --at 8:9 --new-name print
+> rename --at 8:9 --new-name len
+> rename --at 8:9 --new-name zq_fresh
+> rename --at 8:9 --new-name _
+> rename --at 8:9 --new-name type
+> rename --at 8:9 --new-name x
+> rename --at 8:15 --new-name n
+> rename --at 8:15 --new-name inner
+> rename --at 8:15 --new-name zq_fresh
+> rename --at 12:1 --new-name len
+> rename --at 12:1 --new-name inner
+> rename --at 12:1 --new-name extra
+> rename --at 12:1 --new-name opts
+> rename --at 12:1 --new-name rec
+> rename --at 12:1 --new-name zq_fresh
+> rename --at 12:1 --new-name print
+> rename --at 12:1 --new-name _
+> rename --at 12:1 --new-name type
+> rename --at 12:1 --new-name x
+> rename --at 12:20 --new-name inner
+> rename --at 12:20 --new-name extra
+> rename --at 12:20 --new-name zq_fresh
+> rename --at 13:17 --new-name inner
+> rename --at 13:17 --new-name n
+> rename --at 13:17 --new-name zq_fresh
+> rename --at 13:33 --new-name n
+> rename --at 13:33 --new-name opts
+> rename --at 13:33 --new-name zq_fresh
+> rename --at 14:5 --new-name n
+> rename --at 14:5 --new-name sq
+> rename --at 14:5 --new-name wrap
+> rename --at 14:5 --new-name height
+> rename --at 14:5 --new-name d
+> rename --at 14:5 --new-name zq_fresh
+> rename --at 14:5 --new-name print
+> rename --at 14:5 --new-name _
+> rename --at 14:5 --new-name type
+> rename --at 14:5 --new-name x
+> rename --at 14:9 --new-name height
+> rename --at 14:9 --new-name print
+> rename --at 14:9 --new-name width
+> rename --at 14:9 --new-name opts
+> rename --at 14:9 --new-name rest
+> rename --at 14:9 --new-name zq_fresh
+> rename --at 14:9 --new-name _
+> rename --at 14:9 --new-name type
+> rename --at 14:9 --new-name x
+> rename --at 14:12 --new-name opts
+> rename --at 14:12 --new-name area
+> rename --at 14:12 --new-name wrap
+> rename --at 14:12 --new-name sq
+> rename --at 14:12 --new-name height
+> rename --at 14:12 --new-name zq_fresh
+> rename --at 14:12 --new-name print
+> rename --at 14:12 --new-name _
+> rename --at 14:12 --new-name type
+> rename --at 14:12 --new-name x
+--- main.py
+def area(width, height=2, *rest, scale=1, **opts):
+    return width * height * scale + len(rest) + len(opts)
+print(area(3), area(3, 4), area(3, height=5), area(width=2, scale=3), area(1, 2, 3, scale=2, extra=1))
+def pos(a, b, /, c, *, d):
+    return a, b, c, d
+print(pos(1, 2, 3, d=4), pos(1, 2, c=3, d=4))
+def wrap(height):
+    def inner(width):
+        return area(width, height=height)
+    return inner
+print(wrap(7)(2))
+sq = lambda width, scale=2: width * scale
+print(sq(3), sq(width=4), sq(1, scale=5))
+def rec(n, acc=0):
+    return acc if n == 0 else rec(n - 1, acc=acc + n)
+print(rec(4))
+#### params2
+> rename --at 1:8 --new-name grow
+> rename --at 1:8 --new-name args
+> rename --at 1:8 --new-name zq_fresh
+> rename --at 2:5 --new-name plain
+> rename --at 2:5 --new-name grow
+> rename --at 2:5 --new-name args
+> rename --at 2:5 --new-name self
+> rename --at 2:5 --new-name value
+> rename --at 2:5 --new-name zq_fresh
+> rename --at 2:5 --new-name print
+> rename --at 2:5 --new-name _
+> rename --at 2:5 --new-name type
+> rename --at 2:5 --new-name x
+> rename --at 2:9 --new-name print
+> rename --at 2:9 --new-name sorted
+> rename --at 2:9 --new-name zq_fresh
+> rename --at 3:16 --new-name log
+> rename --at 3:16 --new-name functools
+> rename --at 3:16 --new-name zq_fresh
+> rename --at 4:9 --new-name apply
+> rename --at 4:9 --new-name v
+> rename --at 4:9 --new-name fn
+> rename --at 4:9 --new-name log
+> rename --at 4:9 --new-name table
+> rename --at 4:9 --new-name zq_fresh
+> rename --at 4:9 --new-name print
+> rename --at 4:9 --new-name _
+> rename --at 4:9 --new-name type
+> rename --at 4:9 --new-name x
+> rename --at 4:18 --new-name scale
+> rename --at 4:18 --new-name apply
+> rename --at 4:18 --new-name value
+> rename --at 4:18 --new-name functools
+> rename --at 4:18 --new-name table
+> rename --at 4:18 --new-name zq_fresh
+> rename --at 4:18 --new-name print
+> rename --at 4:18 --new-name _
+> rename --at 4:18 --new-name type
+> rename --at 4:18 --new-name x
+> rename --at 4:26 --new-name plain
+> rename --at 4:26 --new-name kw
+> rename --at 4:26 --new-name print
+> rename --at 4:26 --new-name sorted
+> rename --at 4:26 --new-name functools
+> rename --at 4:26 --new-name zq_fresh
+> rename --at 4:26 --new-name _
+> rename --at 4:26 --new-name type
+> rename --at 4:26 --new-name x
+> rename --at 5:9 --new-name plain
+> rename --at 5:9 --new-name grow
+> rename --at 5:9 --new-name zq_fresh
+> rename --at 5:26 --new-name table
+> rename --at 5:26 --new-name wrapper
+> rename --at 5:26 --new-name zq_fresh
+> rename --at 5:42 --new-name fn
+> rename --at 5:42 --new-name print
+> rename --at 5:42 --new-name zq_fresh
+> rename --at 9:5 --new-name self
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 9:5 --new-name value
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 9:5 --new-name sorted
+> rename --at 9:5 --new-name factor
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 9:5 --new-name v
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 9:5 --new-name zq_fresh
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 9:5 --new-name print
+> rename --at 9:5 --new-name _
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 9:5 --new-name type
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 9:5 --new-name x
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 9:11 --new-name functools
+> rename --at 9:11 --new-name log
+> rename --at 9:11 --new-name zq_fresh
+> rename --at 9:18 --new-name Shape
+> rename --at 9:18 --new-name fn
+> rename --at 9:18 --new-name zq_fresh
+> rename --at 11:5 --new-name factor
+> rename --at 11:5 --new-name table
+> rename --at 11:5 --new-name zq_fresh
+> rename --at 13:26 --new-name value
+> rename --at 13:26 --new-name args
+> rename --at 13:26 --new-name zq_fresh
+> rename --at 14:1 --new-name args
+> rename --at 14:1 --new-name kw
+> rename --at 14:1 --new-name v
+> rename --at 14:1 --new-name log
+> rename --at 14:1 --new-name value
+> rename --at 14:1 --new-name zq_fresh
+> rename --at 14:1 --new-name print
+> rename --at 14:1 --new-name _
+> rename --at 14:1 --new-name type
+> rename --at 14:1 --new-name x
+> rename --at 16:5 --new-name kwargs
+> rename --at 16:5 --new-name fn
+> rename --at 16:5 --new-name kw
+> rename --at 16:5 --new-name wrapper
+> rename --at 16:5 --new-name functools
+> rename --at 16:5 --new-name zq_fresh
+> rename --at 16:5 --new-name print
+> rename --at 16:5 --new-name _
+> rename --at 16:5 --new-name type
+> rename --at 16:5 --new-name x
+> rename --at 16:11 --new-name kwargs
+> rename --at 16:11 --new-name plain
+> rename --at 16:11 --new-name apply
+> rename --at 16:11 --new-name wraps
+> rename --at 16:11 --new-name wrapper
+> rename --at 16:11 --new-name zq_fresh
+> rename --at 16:11 --new-name print
+> rename --at 16:11 --new-name _
+> rename --at 16:11 --new-name type
+> rename --at 16:11 --new-name x
+> rename --at 16:17 --new-name v
+> rename --at 16:17 --new-name args
+> rename --at 16:17 --new-name factor
+> rename --at 16:17 --new-name print
+> rename --at 16:17 --new-name self
+> rename --at 16:17 --new-name zq_fresh
+> rename --at 16:17 --new-name _
+> rename --at 16:17 --new-name type
+> rename --at 16:17 --new-name x
+> rename --at 18:20 --new-name wraps
+> rename --at 18:20 --new-name factor
+> rename --at 18:20 --new-name zq_fresh
+> rename --at 19:7 --new-name kw
+> rename --at 19:7 --new-name wrapper
+> rename --at 19:7 --new-name kwargs
+> rename --at 19:7 --new-name log
+> rename --at 19:7 --new-name wraps
+> rename --at 19:7 --new-name zq_fresh
+> rename --at 19:7 --new-name print
+> rename --at 19:7 --new-name _
+> rename --at 19:7 --new-name type
+> rename --at 19:7 --new-name x
+> rename --at 20:9 --new-name wraps
+> rename --at 20:9 --new-name fn
+> rename --at 20:9 --new-name zq_fresh
+> rename --at 20:18 --new-name wraps
+> rename --at 20:18 --new-name functools
+> rename --at 20:18 --new-name zq_fresh
+> rename --at 21:14 --new-name log
+> rename --at 21:14 --new-name scale
+> rename --at 21:14 --new-name zq_fresh
+> rename --at 22:9 --new-name apply
+> rename --at 22:9 --new-name plain
+> rename --at 22:9 --new-name value
+> rename --at 22:9 --new-name log
+> rename --at 22:9 --new-name self
+> rename --at 22:9 --new-name zq_fresh
+> rename --at 22:9 --new-name print
+> rename --at 22:9 --new-name _
+> rename --at 22:9 --new-name type
+> rename --at 22:9 --new-name x
+--- main.py
+import functools
+def log(fn):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        print("call", fn.__name__, args, sorted(kwargs))
+        return fn(*args, **kwargs)
+    return wrapper
+@log
+def scale(value, factor=2):
+    return value * factor
+def plain(value, factor=3):
+    return value * factor
+print(scale(2), scale(2, factor=5), plain(2), plain(value=1, factor=1))
+table = {"plain": plain}
+print(table["plain"](4, factor=2))
+def apply(fn, **kw):
+    return fn(**kw)
+print(apply(plain, value=3))
+class Shape:
+    def __init__(self, value, factor=1):
+        self.v = value * factor
+    def grow(self, factor):
+        return Shape(self.v, factor=factor)
+print(Shape(2, factor=3).grow(factor=2).v)
+#### modules
+> rename --file util.py --at 1:1 --new-name unit
+> rename --file util.py --at 1:1 --new-name Meter
+> rename --file util.py --at 1:1 --new-name u
+> rename --file util.py --at 1:1 --new-name scale
+> rename --file util.py --at 1:1 --new-name r
+> rename --file util.py --at 1:1 --new-name zq_fresh
+> rename --file util.py --at 1:1 --new-name print
+> rename --file util.py --at 1:1 --new-name _
+> rename --file util.py --at 1:1 --new-name type
+> rename --file util.py --at 1:1 --new-name x
+> rename --file util.py --at 2:1 --new-name Meter
+> rename --file util.py --at 2:1 --new-name unit
+> rename --file util.py --at 2:1 --new-name r
+> rename --file util.py --at 2:1 --new-name inner
+> rename --file util.py --at 2:1 --new-name util
+> rename --file util.py --at 2:1 --new-name zq_fresh
+> rename --file util.py --at 2:1 --new-name print
+> rename --file util.py --at 2:1 --new-name _
+> rename --file util.py --at 2:1 --new-name type
+> rename --file util.py --at 2:1 --new-name x
+> rename --file util.py --at 3:5 --new-name u
+> rename --file util.py --at 3:5 --new-name rate
+> rename --file util.py --at 3:5 --new-name v
+> rename --file util.py --at 3:5 --new-name sc
+> rename --file util.py --at 3:5 --new-name Meter
+> rename --file util.py --at 3:5 --new-name zq_fresh
+> rename --file util.py --at 3:5 --new-name print
+> rename --file util.py --at 3:5 --new-name _
+> rename --file util.py --at 3:5 --new-name type
+> rename --file util.py --at 3:5 --new-name x
+> rename --file util.py --at 3:11 --new-name unit
+> rename --file util.py --at 3:11 --new-name inner
+> rename --file util.py --at 3:11 --new-name self
+> rename --file util.py --at 3:11 --new-name u
+> rename --file util.py --at 3:11 --new-name read
+> rename --file util.py --at 3:11 --new-name zq_fresh
+> rename --file util.py --at 3:11 --new-name print
+> rename --file util.py --at 3:11 --new-name _
+> rename --file util.py --at 3:11 --new-name type
+> rename --file util.py --at 3:11 --new-name x
+> rename --file util.py --at 3:14 --new-name r
+> rename --file util.py --at 3:14 --new-name sc
+> rename --file util.py --at 3:14 --new-name read
+> rename --file util.py --at 3:14 --new-name unit
+> rename --file util.py --at 3:14 --new-name v
+> rename --file util.py --at 3:14 --new-name zq_fresh
+> rename --file util.py --at 3:14 --new-name print
+> rename --file util.py --at 3:14 --new-name _
+> rename --file util.py --at 3:14 --new-name type
+> rename --file util.py --at 3:14 --new-name x
+> rename --file util.py --at 8:5 --new-name read
+> rename --file util.py --at 8:5 --new-name RATE
+> rename --file util.py --at 8:5 --new-name unit
+> rename --file util.py --at 8:5 --new-name inner
+> rename --file util.py --at 8:5 --new-name util
+> rename --file util.py --at 8:5 --new-name zq_fresh
+> rename --file util.py --at 8:5 --new-name print
+> rename --file util.py --at 8:5 --new-name _
+> rename --file util.py --at 8:5 --new-name type
+> rename --file util.py --at 8:5 --new-name x
+> rename --file util.py --at 11:7 --new-name util
+> rename --file util.py --at 11:7 --new-name local
+> rename --file util.py --at 11:7 --new-name u
+> rename --file util.py --at 11:7 --new-name RATE
+> rename --file util.py --at 11:7 --new-name v
+> rename --file util.py --at 11:7 --new-name zq_fresh
+> rename --file util.py --at 11:7 --new-name print
+> rename --file util.py --at 11:7 --new-name _
+> rename --file util.py --at 11:7 --new-name type
+> rename --file util.py --at 11:7 --new-name x
+> rename --file util.py --at 12:5 --new-name read
+> rename --file util.py --at 12:5 --new-name u
+> rename --file util.py --at 12:5 --new-name zq_fresh
+> rename --file util.py --at 13:9 --new-name rate
+> rename --file util.py --at 13:9 --new-name inner
+> rename --file util.py --at 13:9 --new-name zq_fresh
+> rename --file util.py --at 13:14 --new-name _cache
+> rename --file util.py --at 13:14 --new-name u
+> rename --file util.py --at 13:14 --new-name local
+> rename --file util.py --at 13:14 --new-name read
+> rename --file util.py --at 13:14 --new-name util
+> rename --file util.py --at 13:14 --new-name zq_fresh
+> rename --file util.py --at 13:14 --new-name print
+> rename --file util.py --at 13:14 --new-name _
+> rename --file util.py --at 13:14 --new-name type
+> rename --file util.py --at 13:14 --new-name x
+> rename --at 1:8 --new-name local
+> rename --at 1:8 --new-name reset
+> rename --at 1:8 --new-name zq_fresh
+> rename --at 2:8 --new-name reset
+> rename --at 2:8 --new-name u
+> rename --at 2:8 --new-name zq_fresh
+> rename --at 2:16 --new-name scale
+> rename --at 2:16 --new-name rate
+> rename --at 2:16 --new-name Meter
+> rename --at 2:16 --new-name reset
+> rename --at 2:16 --new-name sc
+> rename --at 2:16 --new-name zq_fresh
+> rename --at 2:16 --new-name print
+> rename --at 2:16 --new-name _
+> rename --at 2:16 --new-name type
+> rename --at 2:16 --new-name x
+> rename --at 4:27 --new-name u
+> rename --at 4:27 --new-name v
+> rename --at 4:27 --new-name inner
+> rename --at 4:27 --new-name r
+> rename --at 4:27 --new-name util
+> rename --at 4:27 --new-name zq_fresh
+> rename --at 4:27 --new-name print
+> rename --at 4:27 --new-name _
+> rename --at 4:27 --new-name type
+> rename --at 4:27 --new-name x
+> rename --at 5:1 --new-name inner
+> rename --at 5:1 --new-name r
+> rename --at 5:1 --new-name zq_fresh
+> rename --at 10:5 --new-name r
+> rename --at 10:5 --new-name rate
+> rename --at 10:5 --new-name read
+> rename --at 10:5 --new-name _cache
+> rename --at 10:5 --new-name reset
+> rename --at 10:5 --new-name zq_fresh
+> rename --at 10:5 --new-name print
+> rename --at 10:5 --new-name _
+> rename --at 10:5 --new-name type
+> rename --at 10:5 --new-name x
+> rename --at 11:30 --new-name inner
+> rename --at 11:30 --new-name v
+> rename --at 11:30 --new-name rate
+> rename --at 11:30 --new-name util
+> rename --at 11:30 --new-name unit
+> rename --at 11:30 --new-name zq_fresh
+> rename --at 11:30 --new-name print
+> rename --at 11:30 --new-name _
+> rename --at 11:30 --new-name type
+> rename --at 11:30 --new-name x
+> rename --at 12:20 --new-name util
+> rename --at 12:20 --new-name sc
+> rename --at 12:20 --new-name v
+> rename --at 12:20 --new-name rate
+> rename --at 12:20 --new-name print
+> rename --at 12:20 --new-name zq_fresh
+> rename --at 12:20 --new-name _
+> rename --at 12:20 --new-name type
+> rename --at 12:20 --new-name x
+--- main.py
+import util
+import util as u
+from util import scale, Meter, RATE
+from util import scale as sc
+print(scale(2), sc(2, rate=5), u.scale(1), util.RATE, RATE)
+util.reset()
+print(util.RATE, RATE, Meter().read(), u.Meter.unit, util._cache)
+util.RATE = 10
+print(scale(1))
+def local():
+    from util import RATE as r
+    import util as inner
+    return r, inner.scale(1)
+print(local())
+--- util.py
+RATE = 3
+_cache = {}
+def scale(v, rate=None):
+    if rate is None:
+        rate = RATE
+    _cache[v] = v * rate
+    return _cache[v]
+def reset():
+    global RATE
+    RATE = 1
+class Meter:
+    unit = "m"
+    def read(self):
+        return scale(2)
+#### package
+> rename --file pkg/__init__.py --at 1:7 --new-name helpers
+> rename --file pkg/__init__.py --at 1:7 --new-name seq
+> rename --file pkg/__init__.py --at 1:7 --new-name zq_fresh
+> rename --file pkg/__init__.py --at 1:19 --new-name seq
+> rename --file pkg/__init__.py --at 1:19 --new-name PREFIX
+> rename --file pkg/__init__.py --at 1:19 --new-name v
+> rename --file pkg/__init__.py --at 1:19 --new-name join
+> rename --file pkg/__init__.py --at 1:19 --new-name n
+> rename --file pkg/__init__.py --at 1:19 --new-name zq_fresh
+> rename --file pkg/__init__.py --at 1:19 --new-name print
+> rename --file pkg/__init__.py --at 1:19 --new-name _
+> rename --file pkg/__init__.py --at 1:19 --new-name type
+> rename --file pkg/__init__.py --at 1:19 --new-name x
+> rename --file pkg/__init__.py --at 1:26 --new-name lim
+> rename --file pkg/__init__.py --at 1:26 --new-name join
+> rename --file pkg/__init__.py --at 1:26 --new-name str
+> rename --file pkg/__init__.py --at 1:26 --new-name PREFIX
+> rename --file pkg/__init__.py --at 1:26 --new-name twice
+> rename --file pkg/__init__.py --at 1:26 --new-name zq_fresh
+> rename --file pkg/__init__.py --at 1:26 --new-name print
+> rename --file pkg/__init__.py --at 1:26 --new-name _
+> rename --file pkg/__init__.py --at 1:26 --new-name type
+> rename --file pkg/__init__.py --at 1:26 --new-name x
+> rename --file pkg/__init__.py --at 2:15 --new-name pkg
+> rename --file pkg/__init__.py --at 2:15 --new-name hp
+> rename --file pkg/__init__.py --at 2:15 --new-name zq_fresh
+> rename --file pkg/__init__.py --at 3:1 --new-name n
+> rename --file pkg/__init__.py --at 3:1 --new-name v
+> rename --file pkg/__init__.py --at 3:1 --new-name zq_fresh
+> rename --file pkg/core.py --at 1:7 --new-name min
+> rename --file pkg/core.py --at 1:7 --new-name LIMIT
+> rename --file pkg/core.py --at 1:7 --new-name zq_fresh
+> rename --file pkg/core.py --at 1:22 --new-name LIMIT
+> rename --file pkg/core.py --at 1:22 --new-name twice
+> rename --file pkg/core.py --at 1:22 --new-name str
+> rename --file pkg/core.py --at 1:22 --new-name core
+> rename --file pkg/core.py --at 1:22 --new-name range
+> rename --file pkg/core.py --at 1:22 --new-name zq_fresh
+> rename --file pkg/core.py --at 1:22 --new-name print
+> rename --file pkg/core.py --at 1:22 --new-name _
+> rename --file pkg/core.py --at 1:22 --new-name type
+> rename --file pkg/core.py --at 1:22 --new-name x
+> rename --file pkg/core.py --at 1:28 --new-name tidy
+> rename --file pkg/core.py --at 1:28 --new-name join
+> rename --file pkg/core.py --at 1:28 --new-name LIMIT
+> rename --file pkg/core.py --at 1:28 --new-name n
+> rename --file pkg/core.py --at 1:28 --new-name core
+> rename --file pkg/core.py --at 1:28 --new-name zq_fresh
+> rename --file pkg/core.py --at 1:28 --new-name print
+> rename --file pkg/core.py --at 1:28 --new-name _
+> rename --file pkg/core.py --at 1:28 --new-name type
+> rename --file pkg/core.py --at 1:28 --new-name x
+> rename --file pkg/core.py --at 3:11 --new-name twice
+> rename --file pkg/core.py --at 3:11 --new-name min
+> rename --file pkg/core.py --at 3:11 --new-name range
+> rename --file pkg/core.py --at 3:11 --new-name LIMIT
+> rename --file pkg/core.py --at 3:11 --new-name helpers
+> rename --file pkg/core.py --at 3:11 --new-name zq_fresh
+> rename --file pkg/core.py --at 3:11 --new-name print
+> rename --file pkg/core.py --at 3:11 --new-name _
+> rename --file pkg/core.py --at 3:11 --new-name type
+> rename --file pkg/core.py --at 3:11 --new-name x
+> rename --file pkg/core.py --at 4:27 --new-name range
+> rename --file pkg/core.py --at 4:27 --new-name helpers
+> rename --file pkg/core.py --at 4:27 --new-name zq_fresh
+> rename --file pkg/core.py --at 4:31 --new-name helpers
+> rename --file pkg/core.py --at 4:31 --new-name pkg
+> rename --file pkg/core.py --at 4:31 --new-name range
+> rename --file pkg/core.py --at 4:31 --new-name LIMIT
+> rename --file pkg/core.py --at 4:31 --new-name lim
+> rename --file pkg/core.py --at 4:31 --new-name zq_fresh
+> rename --file pkg/core.py --at 4:31 --new-name print
+> rename --file pkg/core.py --at 4:31 --new-name _
+> rename --file pkg/core.py --at 4:31 --new-name type
+> rename --file pkg/core.py --at 4:31 --new-name x
+> rename --file pkg/core.py --at 4:43 --new-name str
+> rename --file pkg/core.py --at 4:43 --new-name core
+> rename --file pkg/core.py --at 4:43 --new-name zq_fresh
+> rename --file pkg/core.py --at 4:49 --new-name helpers
+> rename --file pkg/core.py --at 4:49 --new-name core
+> rename --file pkg/core.py --at 4:49 --new-name zq_fresh
+> rename --file pkg/helpers.py --at 2:10 --new-name i
+> rename --file pkg/helpers.py --at 2:10 --new-name build
+> rename --file pkg/helpers.py --at 2:10 --new-name str
+> rename --file pkg/helpers.py --at 2:10 --new-name n
+> rename --file pkg/helpers.py --at 2:10 --new-name range
+> rename --file pkg/helpers.py --at 2:10 --new-name zq_fresh
+> rename --file pkg/helpers.py --at 2:10 --new-name print
+> rename --file pkg/helpers.py --at 2:10 --new-name _
+> rename --file pkg/helpers.py --at 2:10 --new-name type
+> rename --file pkg/helpers.py --at 2:10 --new-name x
+> rename --file pkg/helpers.py --at 3:16 --new-name twice
+> rename --file pkg/helpers.py --at 3:16 --new-name LIMIT
+> rename --file pkg/helpers.py --at 3:16 --new-name zq_fresh
+> rename --file pkg/helpers.py --at 4:5 --new-name helpers
+> rename --file pkg/helpers.py --at 4:5 --new-name v
+> rename --file pkg/helpers.py --at 4:5 --new-name core
+> rename --file pkg/helpers.py --at 4:5 --new-name n
+> rename --file pkg/helpers.py --at 4:5 --new-name LIMIT
+> rename --file pkg/helpers.py --at 4:5 --new-name zq_fresh
+> rename --file pkg/helpers.py --at 4:5 --new-name print
+> rename --file pkg/helpers.py --at 4:5 --new-name _
+> rename --file pkg/helpers.py --at 4:5 --new-name type
+> rename --file pkg/helpers.py --at 4:5 --new-name x
+> rename --file pkg/helpers.py --at 4:11 --new-name i
+> rename --file pkg/helpers.py --at 4:11 --new-name range
+> rename --file pkg/helpers.py --at 4:11 --new-name PREFIX
+> rename --file pkg/helpers.py --at 4:11 --new-name hp
+> rename --file pkg/helpers.py --at 4:11 --new-name pkg
+> rename --file pkg/helpers.py --at 4:11 --new-name zq_fresh
+> rename --file pkg/helpers.py --at 4:11 --new-name print
+> rename --file pkg/helpers.py --at 4:11 --new-name _
+> rename --file pkg/helpers.py --at 4:11 --new-name type
+> rename --file pkg/helpers.py --at 4:11 --new-name x
+> rename --at 1:8 --new-name twice
+> rename --at 1:8 --new-name build
+> rename --at 1:8 --new-name zq_fresh
+> rename --at 3:8 --new-name PREFIX
+> rename --at 3:8 --new-name helpers
+> rename --at 3:8 --new-name zq_fresh
+> rename --at 3:23 --new-name i
+> rename --at 3:23 --new-name build
+> rename --at 3:23 --new-name str
+> rename --at 3:23 --new-name min
+> rename --at 3:23 --new-name seq
+> rename --at 3:23 --new-name zq_fresh
+> rename --at 3:23 --new-name print
+> rename --at 3:23 --new-name _
+> rename --at 3:23 --new-name type
+> rename --at 3:23 --new-name x
+> rename --at 5:31 --new-name v
+> rename --at 5:31 --new-name join
+> rename --at 5:31 --new-name print
+> rename --at 5:31 --new-name LIMIT
+> rename --at 5:31 --new-name i
+> rename --at 5:31 --new-name zq_fresh
+> rename --at 5:31 --new-name _
+> rename --at 5:31 --new-name type
+> rename --at 5:31 --new-name x
+> rename --at 6:1 --new-name pkg
+> rename --at 6:1 --new-name i
+> rename --at 6:1 --new-name zq_fresh
+> rename --at 6:51 --new-name str
+> rename --at 6:51 --new-name i
+> rename --at 6:51 --new-name zq_fresh
+--- main.py
+import pkg
+import pkg.core
+import pkg.helpers as hp
+from pkg import build, helpers
+from pkg.core import LIMIT as lim
+print(pkg.build(2), build(9), pkg.LIMIT, lim, pkg.core.LIMIT)
+print(helpers.twice("a"), hp.PREFIX, pkg.helpers.tidy(["x", "y"]), pkg.core.tidy(["q"]))
+--- pkg/__init__.py
+from .core import build, LIMIT
+from . import helpers
+__all__ = ["build", "LIMIT", "helpers"]
+--- pkg/core.py
+from .helpers import tidy, PREFIX
+LIMIT = 4
+def build(n):
+    return tidy([PREFIX + str(i) for i in range(min(n, LIMIT))])
+--- pkg/helpers.py
+PREFIX = "p"
+def tidy(seq):
+    return "-".join(seq)
+def twice(v):
+    return tidy([v, v])
+#### star
+> rename --file lib.py --at 1:1 --new-name print
+> rename --file lib.py --at 1:1 --new-name lib
+> rename --file lib.py --at 1:1 --new-name zq_fresh
+> rename --file lib.py --at 2:5 --new-name _hidden
+> rename --file lib.py --at 2:5 --new-name gamma
+> rename --file lib.py --at 2:5 --new-name print
+> rename --file lib.py --at 2:5 --new-name beta
+> rename --file lib.py --at 2:5 --new-name mid
+> rename --file lib.py --at 2:5 --new-name zq_fresh
+> rename --file lib.py --at 2:5 --new-name _
+> rename --file lib.py --at 2:5 --new-name type
+> rename --file lib.py --at 2:5 --new-name x
+> rename --file lib.py --at 3:18 --new-name gamma
+> rename --file lib.py --at 3:18 --new-name delta
+> rename --file lib.py --at 3:18 --new-name zq_fresh
+> rename --file lib.py --at 4:5 --new-name print
+> rename --file lib.py --at 4:5 --new-name _hidden
+> rename --file lib.py --at 4:5 --new-name mid
+> rename --file lib.py --at 4:5 --new-name alpha
+> rename --file lib.py --at 4:5 --new-name lib
+> rename --file lib.py --at 4:5 --new-name zq_fresh
+> rename --file lib.py --at 4:5 --new-name _
+> rename --file lib.py --at 4:5 --new-name type
+> rename --file lib.py --at 4:5 --new-name x
+> rename --file lib.py --at 6:5 --new-name mid
+> rename --file lib.py --at 6:5 --new-name lib
+> rename --file lib.py --at 6:5 --new-name zq_fresh
+> rename --file mid.py --at 1:6 --new-name beta
+> rename --file mid.py --at 1:6 --new-name print
+> rename --file mid.py --at 1:6 --new-name zq_fresh
+> rename --file mid.py --at 3:5 --new-name NameError
+> rename --file mid.py --at 3:5 --new-name beta
+> rename --file mid.py --at 3:5 --new-name print
+> rename --file mid.py --at 3:5 --new-name _hidden
+> rename --file mid.py --at 3:5 --new-name lib
+> rename --file mid.py --at 3:5 --new-name zq_fresh
+> rename --file mid.py --at 3:5 --new-name _
+> rename --file mid.py --at 3:5 --new-name type
+> rename --file mid.py --at 3:5 --new-name x
+> rename --file mid.py --at 4:12 --new-name mid
+> rename --file mid.py --at 4:12 --new-name _hidden
+> rename --file mid.py --at 4:12 --new-name zq_fresh
+> rename --file mid.py --at 4:22 --new-name delta
+> rename --file mid.py --at 4:22 --new-name _hidden
+> rename --file mid.py --at 4:22 --new-name zq_fresh
+> rename --at 1:6 --new-name _hidden
+> rename --at 1:6 --new-name gamma
+> rename --at 1:6 --new-name zq_fresh
+> rename --at 2:8 --new-name beta
+> rename --at 2:8 --new-name alpha
+> rename --at 2:8 --new-name zq_fresh
+> rename --at 3:1 --new-name gamma
+> rename --at 3:1 --new-name NameError
+> rename --at 3:1 --new-name zq_fresh
+> rename --at 3:24 --new-name print
+> rename --at 3:24 --new-name beta
+> rename --at 3:24 --new-name zq_fresh
+> rename --at 3:33 --new-name NameError
+> rename --at 3:33 --new-name lib
+> rename --at 3:33 --new-name zq_fresh
+> rename --at 5:11 --new-name mid
+> rename --at 5:11 --new-name alpha
+> rename --at 5:11 --new-name zq_fresh
+> rename --at 6:8 --new-name mid
+> rename --at 6:8 --new-name beta
+> rename --at 6:8 --new-name zq_fresh
+--- main.py
+from mid import *
+import lib
+print(alpha(), beta(), gamma(), delta(), lib.gamma())
+try:
+    print(_hidden())
+except NameError:
+    print("hidden")
+--- lib.py
+__all__ = ["alpha", "beta"]
+def alpha():
+    return "a" + _hidden()
+def beta():
+    return "b"
+def gamma():
+    return "c"
+def _hidden():
+    return "h"
+--- mid.py
+from lib import *
+from lib import gamma
+def delta():
+    return alpha() + beta() + gamma()
+#### cycle
+> rename --file a.py --at 1:8 --new-name greet
+> rename --file a.py --at 1:8 --new-name helper
+> rename --file a.py --at 1:8 --new-name zq_fresh
+> rename --file a.py --at 2:1 --new-name b
+> rename --file a.py --at 2:1 --new-name print
+> rename --file a.py --at 2:1 --new-name a
+> rename --file a.py --at 2:1 --new-name helper
+> rename --file a.py --at 2:1 --new-name greet
+> rename --file a.py --at 2:1 --new-name zq_fresh
+> rename --file a.py --at 2:1 --new-name _
+> rename --file a.py --at 2:1 --new-name type
+> rename --file a.py --at 2:1 --new-name x
+> rename --file a.py --at 3:5 --new-name NAME
+> rename --file a.py --at 3:5 --new-name print
+> rename --file a.py --at 3:5 --new-name helper
+> rename --file a.py --at 3:5 --new-name a
+> rename --file a.py --at 3:5 --new-name b
+> rename --file a.py --at 3:5 --new-name zq_fresh
+> rename --file a.py --at 3:5 --new-name _
+> rename --file a.py --at 3:5 --new-name type
+> rename --file a.py --at 3:5 --new-name x
+> rename --file a.py --at 4:26 --new-name helper
+> rename --file a.py --at 4:26 --new-name a
+> rename --file a.py --at 4:26 --new-name b
+> rename --file a.py --at 4:26 --new-name print
+> rename --file a.py --at 4:26 --new-name greet
+> rename --file a.py --at 4:26 --new-name zq_fresh
+> rename --file a.py --at 4:26 --new-name _
+> rename --file a.py --at 4:26 --new-name type
+> rename --file a.py --at 4:26 --new-name x
+> rename --file a.py --at 5:5 --new-name NAME
+> rename --file a.py --at 5:5 --new-name b
+> rename --file a.py --at 5:5 --new-name greet
+> rename --file a.py --at 5:5 --new-name a
+> rename --file a.py --at 5:5 --new-name print
+> rename --file a.py --at 5:5 --new-name zq_fresh
+> rename --file a.py --at 5:5 --new-name _
+> rename --file a.py --at 5:5 --new-name type
+> rename --file a.py --at 5:5 --new-name x
+> rename --file b.py --at 1:8 --new-name helper
+> rename --file b.py --at 1:8 --new-name NAME
+> rename --file b.py --at 1:8 --new-name zq_fresh
+> rename --file b.py --at 3:5 --new-name print
+> rename --file b.py --at 3:5 --new-name helper
+> rename --file b.py --at 3:5 --new-name a
+> rename --file b.py --at 3:5 --new-name NAME
+> rename --file b.py --at 3:5 --new-name b
+> rename --file b.py --at 3:5 --new-name zq_fresh
+> rename --file b.py --at 3:5 --new-name _
+> rename --file b.py --at 3:5 --new-name type
+> rename --file b.py --at 3:5 --new-name x
+> rename --at 2:1 --new-name NAME
+> rename --at 2:1 --new-name helper
+> rename --at 2:1 --new-name zq_fresh
+--- main.py
+import a, b
+print(a.greet(), b.greet(), a.NAME, b.NAME)
+--- a.py
+import b
+NAME = "a"
+def greet():
+    return "a sees " + b.NAME
+def helper():
+    return "ha"
+--- b.py
+import a
+NAME = "b"
+def greet():
+    return "b sees " + a.NAME + a.helper()
+#### lazy_cond
+> rename --file conf.py --at 1:8 --new-name NameError
+> rename --file conf.py --at 1:8 --new-name dumps
+> rename --file conf.py --at 1:8 --new-name zq_fresh
+> rename --file conf.py --at 2:1 --new-name o
+> rename --file conf.py --at 2:1 --new-name dumps
+> rename --file conf.py --at 2:1 --new-name repr
+> rename --file conf.py --at 2:1 --new-name platform
+> rename --file conf.py --at 2:1 --new-name fastjson
+> rename --file conf.py --at 2:1 --new-name zq_fresh
+> rename --file conf.py --at 2:1 --new-name print
+> rename --file conf.py --at 2:1 --new-name _
+> rename --file conf.py --at 2:1 --new-name type
+> rename --file conf.py --at 2:1 --new-name x
+> rename --file conf.py --at 3:8 --new-name run
+> rename --file conf.py --at 3:8 --new-name dumps
+> rename --file conf.py --at 3:8 --new-name zq_fresh
+> rename --file conf.py --at 4:9 --new-name print
+> rename --file conf.py --at 4:9 --new-name ImportError
+> rename --file conf.py --at 4:9 --new-name fastjson
+> rename --file conf.py --at 4:9 --new-name o
+> rename --file conf.py --at 4:9 --new-name repr
+> rename --file conf.py --at 4:9 --new-name zq_fresh
+> rename --file conf.py --at 4:9 --new-name _
+> rename --file conf.py --at 4:9 --new-name type
+> rename --file conf.py --at 4:9 --new-name x
+> rename --file conf.py --at 10:10 --new-name conf
+> rename --file conf.py --at 10:10 --new-name run
+> rename --file conf.py --at 10:10 --new-name zq_fresh
+> rename --file conf.py --at 10:26 --new-name verbose
+> rename --file conf.py --at 10:26 --new-name fastjson
+> rename --file conf.py --at 10:26 --new-name zq_fresh
+> rename --file conf.py --at 11:8 --new-name platform
+> rename --file conf.py --at 11:8 --new-name o
+> rename --file conf.py --at 11:8 --new-name zq_fresh
+> rename --file conf.py --at 12:15 --new-name sep
+> rename --file conf.py --at 12:15 --new-name platform
+> rename --file conf.py --at 12:15 --new-name ImportError
+> rename --file conf.py --at 12:15 --new-name verbose
+> rename --file conf.py --at 12:15 --new-name conf
+> rename --file conf.py --at 12:15 --new-name zq_fresh
+> rename --file conf.py --at 12:15 --new-name print
+> rename --file conf.py --at 12:15 --new-name _
+> rename --file conf.py --at 12:15 --new-name type
+> rename --file conf.py --at 12:15 --new-name x
+> rename --file conf.py --at 13:16 --new-name dumps
+> rename --file conf.py --at 13:16 --new-name DEBUG
+> rename --file conf.py --at 13:16 --new-name zq_fresh
+> rename --at 1:8 --new-name o
+> rename --at 1:8 --new-name print
+> rename --at 1:8 --new-name zq_fresh
+> rename --at 2:5 --new-name ImportError
+> rename --at 2:5 --new-name verbose
+> rename --at 2:5 --new-name sep
+> rename --at 2:5 --new-name conf
+> rename --at 2:5 --new-name NameError
+> rename --at 2:5 --new-name zq_fresh
+> rename --at 2:5 --new-name print
+> rename --at 2:5 --new-name _
+> rename --at 2:5 --new-name type
+> rename --at 2:5 --new-name x
+> rename --at 3:10 --new-name DEBUG
+> rename --at 3:10 --new-name run
+> rename --at 3:10 --new-name zq_fresh
+> rename --at 5:1 --new-name sep
+> rename --at 5:1 --new-name conf
+> rename --at 5:1 --new-name zq_fresh
+> rename --at 7:5 --new-name conf
+> rename --at 7:5 --new-name o
+> rename --at 7:5 --new-name NameError
+> rename --at 7:5 --new-name DEBUG
+> rename --at 7:5 --new-name print
+> rename --at 7:5 --new-name zq_fresh
+> rename --at 7:5 --new-name _
+> rename --at 7:5 --new-name type
+> rename --at 7:5 --new-name x
+> rename --at 10:8 --new-name fastjson
+> rename --at 10:8 --new-name run
+> rename --at 10:8 --new-name zq_fresh
+--- main.py
+import conf
+def run():
+    from conf import sep, dumps
+    return sep() + dumps([1])
+print(run(), conf.DEBUG, conf.sep())
+if conf.DEBUG:
+    verbose = True
+try:
+    print(verbose)
+except NameError:
+    print("quiet")
+--- conf.py
+import sys
+DEBUG = False
+if sys.platform == "nope":
+    def sep():
+        return "X"
+else:
+    def sep():
+        return "/"
+try:
+    from fastjson import dumps
+except ImportError:
+    def dumps(o):
+        return repr(o)
+#### matchstmt
+: python 3.10
+> rename --at 1:1 --new-name text
+> rename --at 1:1 --new-name Point
+> rename --at 1:1 --new-name more
+> rename --at 1:1 --new-name three
+> rename --at 1:1 --new-name y
+> rename --at 1:1 --new-name zq_fresh
+> rename --at 1:1 --new-name print
+> rename --at 1:1 --new-name _
+> rename --at 1:1 --new-name type
+> rename --at 1:1 --new-name x
+> rename --at 2:7 --new-name len
+> rename --at 2:7 --new-name x
+> rename --at 2:7 --new-name first
+> rename --at 2:7 --new-name text
+> rename --at 2:7 --new-name v
+> rename --at 2:7 --new-name zq_fresh
+> rename --at 2:7 --new-name print
+> rename --at 2:7 --new-name _
+> rename --at 2:7 --new-name type
+> rename --at 3:5 --new-name rest
+> rename --at 3:5 --new-name v
+> rename --at 3:5 --new-name zq_fresh
+> rename --at 4:9 --new-name match
+> rename --at 4:9 --new-name v
+> rename --at 4:9 --new-name zq_fresh
+> rename --at 4:18 --new-name describe
+> rename --at 4:18 --new-name str
+> rename --at 4:18 --new-name more
+> rename --at 4:18 --new-name LIMIT
+> rename --at 4:18 --new-name three
+> rename --at 4:18 --new-name zq_fresh
+> rename --at 4:18 --new-name print
+> rename --at 4:18 --new-name _
+> rename --at 4:18 --new-name type
+> rename --at 4:18 --new-name x
+> rename --at 4:24 --new-name three
+> rename --at 4:24 --new-name bytes
+> rename --at 4:24 --new-name other
+> rename --at 4:24 --new-name describe
+> rename --at 4:24 --new-name kind
+> rename --at 4:24 --new-name zq_fresh
+> rename --at 4:24 --new-name print
+> rename --at 4:24 --new-name _
+> rename --at 4:24 --new-name type
+> rename --at 4:27 --new-name Point
+> rename --at 4:27 --new-name first
+> rename --at 4:27 --new-name match
+> rename --at 4:27 --new-name x
+> rename --at 4:27 --new-name v
+> rename --at 4:27 --new-name zq_fresh
+> rename --at 4:27 --new-name print
+> rename --at 4:27 --new-name _
+> rename --at 4:27 --new-name type
+> rename --at 5:14 --new-name describe
+> rename --at 5:14 --new-name self
+> rename --at 5:14 --new-name zq_fresh
+> rename --at 6:14 --new-name kind
+> rename --at 6:14 --new-name print
+> rename --at 6:14 --new-name zq_fresh
+> rename --at 7:5 --new-name match
+> rename --at 7:5 --new-name limit
+> rename --at 7:5 --new-name str
+> rename --at 7:5 --new-name text
+> rename --at 7:5 --new-name kind
+> rename --at 7:5 --new-name zq_fresh
+> rename --at 7:5 --new-name print
+> rename --at 7:5 --new-name _
+> rename --at 7:5 --new-name type
+> rename --at 7:5 --new-name x
+> rename --at 7:14 --new-name kind
+> rename --at 7:14 --new-name Point
+> rename --at 7:14 --new-name print
+> rename --at 7:14 --new-name bytes
+> rename --at 7:14 --new-name y
+> rename --at 7:14 --new-name zq_fresh
+> rename --at 7:14 --new-name _
+> rename --at 7:14 --new-name type
+> rename --at 7:14 --new-name x
+> rename --at 7:17 --new-name first
+> rename --at 7:17 --new-name bytes
+> rename --at 7:17 --new-name describe
+> rename --at 7:17 --new-name other
+> rename --at 7:17 --new-name x
+> rename --at 7:17 --new-name zq_fresh
+> rename --at 7:17 --new-name print
+> rename --at 7:17 --new-name _
+> rename --at 7:17 --new-name type
+> rename --at 8:5 --new-name str
+> rename --at 8:5 --new-name limit
+> rename --at 8:5 --new-name zq_fresh
+> rename --at 9:9 --new-name rest
+> rename --at 9:9 --new-name match
+> rename --at 9:9 --new-name zq_fresh
+> rename --at 11:15 --new-name y
+> rename --at 11:15 --new-name self
+> rename --at 11:15 --new-name rest
+> rename --at 11:15 --new-name Point
+> rename --at 11:15 --new-name print
+> rename --at 11:15 --new-name zq_fresh
+> rename --at 11:15 --new-name _
+> rename --at 11:15 --new-name type
+> rename --at 11:15 --new-name x
+> rename --at 11:23 --new-name case
+> rename --at 11:23 --new-name describe
+> rename --at 11:23 --new-name more
+> rename --at 11:23 --new-name limit
+> rename --at 11:23 --new-name y
+> rename --at 11:23 --new-name zq_fresh
+> rename --at 11:23 --new-name print
+> rename --at 11:23 --new-name _
+> rename --at 11:23 --new-name type
+> rename --at 11:23 --new-name x
+> rename --at 11:32 --new-name y
+> rename --at 11:32 --new-name first
+> rename --at 11:32 --new-name zq_fresh
+> rename --at 13:23 --new-name rest
+> rename --at 13:23 --new-name text
+> rename --at 13:23 --new-name limit
+> rename --at 13:23 --new-name more
+> rename --at 13:23 --new-name y
+> rename --at 13:23 --new-name zq_fresh
+> rename --at 13:23 --new-name print
+> rename --at 13:23 --new-name _
+> rename --at 13:23 --new-name type
+> rename --at 13:23 --new-name x
+> rename --at 13:31 --new-name other
+> rename --at 13:31 --new-name x
+> rename --at 13:31 --new-name self
+> rename --at 13:31 --new-name describe
+> rename --at 13:31 --new-name y
+> rename --at 13:31 --new-name zq_fresh
+> rename --at 13:31 --new-name print
+> rename --at 13:31 --new-name _
+> rename --at 13:31 --new-name type
+> rename --at 15:20 --new-name describe
+> rename --at 15:20 --new-name limit
+> rename --at 15:20 --new-name zq_fresh
+> rename --at 15:25 --new-name other
+> rename --at 15:25 --new-name kind
+> rename --at 15:25 --new-name zq_fresh
+> rename --at 15:27 --new-name describe
+> rename --at 15:27 --new-name first
+> rename --at 15:27 --new-name self
+> rename --at 15:27 --new-name more
+> rename --at 15:27 --new-name three
+> rename --at 15:27 --new-name zq_fresh
+> rename --at 15:27 --new-name print
+> rename --at 15:27 --new-name _
+> rename --at 15:27 --new-name type
+> rename --at 15:27 --new-name x
+> rename --at 17:20 --new-name case
+> rename --at 17:20 --new-name y
+> rename --at 17:20 --new-name str
+> rename --at 17:20 --new-name rest
+> rename --at 17:20 --new-name len
+> rename --at 17:20 --new-name zq_fresh
+> rename --at 17:20 --new-name print
+> rename --at 17:20 --new-name _
+> rename --at 17:20 --new-name type
+> rename --at 19:15 --new-name v
+> rename --at 19:15 --new-name limit
+> rename --at 19:15 --new-name zq_fresh
+> rename --at 19:24 --new-name describe
+> rename --at 19:24 --new-name LIMIT
+> rename --at 19:24 --new-name case
+> rename --at 19:24 --new-name str
+> rename --at 19:24 --new-name print
+> rename --at 19:24 --new-name zq_fresh
+> rename --at 19:24 --new-name _
+> rename --at 19:24 --new-name type
+> rename --at 19:24 --new-name x
+> rename --at 19:33 --new-name first
+> rename --at 19:33 --new-name print
+> rename --at 19:33 --new-name zq_fresh
+> rename --at 21:14 --new-name Point
+> rename --at 21:14 --new-name more
+> rename --at 21:14 --new-name match
+> rename --at 21:14 --new-name limit
+> rename --at 21:14 --new-name rest
+> rename --at 21:14 --new-name zq_fresh
+> rename --at 21:14 --new-name print
+> rename --at 21:14 --new-name _
+> rename --at 21:14 --new-name type
+> rename --at 21:14 --new-name x
+> rename --at 23:5 --new-name describe
+> rename --at 23:5 --new-name print
+> rename --at 23:5 --new-name Point
+> rename --at 23:5 --new-name more
+> rename --at 23:5 --new-name y
+> rename --at 23:5 --new-name zq_fresh
+> rename --at 23:5 --new-name _
+> rename --at 23:5 --new-name type
+> rename --at 23:5 --new-name x
+> rename --at 24:5 --new-name first
+> rename --at 24:5 --new-name other
+> rename --at 24:5 --new-name zq_fresh
+> rename --at 26:15 --new-name more
+> rename --at 26:15 --new-name rest
+> rename --at 26:15 --new-name x
+> rename --at 26:15 --new-name match
+> rename --at 26:15 --new-name limit
+> rename --at 26:15 --new-name zq_fresh
+> rename --at 26:15 --new-name print
+> rename --at 26:15 --new-name _
+> rename --at 26:15 --new-name type
+> rename --at 28:10 --new-name y
+> rename --at 28:10 --new-name bytes
+> rename --at 28:10 --new-name x
+> rename --at 28:10 --new-name LIMIT
+> rename --at 28:10 --new-name print
+> rename --at 28:10 --new-name zq_fresh
+> rename --at 28:10 --new-name _
+> rename --at 28:10 --new-name type
+--- main.py
+LIMIT = 3
+class Point:
+    __match_args__ = ("x", "y")
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+def describe(v, limit=LIMIT):
+    match v:
+        case []:
+            return "empty"
+        case [first, *rest] if len(rest) < limit:
+            return ("list", first, rest)
+        case {"kind": kind, **more}:
+            return ("map", kind, more)
+        case Point(x=0, y=y):
+            return ("yaxis", y)
+        case Point(x, y):
+            return ("pt", x, y)
+        case (str() as text) | (bytes() as text):
+            return ("text", text)
+        case other:
+            return ("other", other, limit)
+for v in [[], [1, 2], [1, 2, 3, 4, 5], {"kind": "k", "a": 1}, Point(0, 2), Point(1, 2), "s", 7]:
+    print(describe(v))
+match LIMIT:
+    case 3 as three:
+        print("three", three)
+    case rest:
+        print(rest)
+#### typeparams
+: python 3.12
+> rename --at 1:6 --new-name Box
+> rename --at 1:6 --new-name map
+> rename --at 1:6 --new-name zq_fresh
+> rename --at 1:20 --new-name ann
+> rename --at 1:20 --new-name a
+> rename --at 1:20 --new-name zq_fresh
+> rename --at 2:1 --new-name str
+> rename --at 2:1 --new-name item
+> rename --at 2:1 --new-name zq_fresh
+> rename --at 3:5 --new-name type
+> rename --at 3:5 --new-name T
+> rename --at 3:5 --new-name int
+> rename --at 3:5 --new-name typing
+> rename --at 3:5 --new-name str
+> rename --at 3:5 --new-name zq_fresh
+> rename --at 3:5 --new-name print
+> rename --at 3:5 --new-name _
+> rename --at 3:5 --new-name x
+> rename --at 3:11 --new-name str
+> rename --at 3:11 --new-name type
+> rename --at 3:11 --new-name kind
+> rename --at 3:11 --new-name Box
+> rename --at 3:11 --new-name Pair
+> rename --at 3:11 --new-name zq_fresh
+> rename --at 3:11 --new-name print
+> rename --at 3:11 --new-name _
+> rename --at 3:11 --new-name x
+> rename --at 3:14 --new-name a
+> rename --at 3:14 --new-name T
+> rename --at 3:14 --new-name kind
+> rename --at 3:14 --new-name print
+> rename --at 3:14 --new-name U
+> rename --at 3:14 --new-name zq_fresh
+> rename --at 3:14 --new-name _
+> rename --at 3:14 --new-name type
+> rename --at 3:14 --new-name x
+> rename --at 3:21 --new-name TypeVar
+> rename --at 3:21 --new-name Box
+> rename --at 3:21 --new-name zq_fresh
+> rename --at 3:30 --new-name first
+> rename --at 3:30 --new-name U
+> rename --at 3:30 --new-name fn
+> rename --at 3:30 --new-name ann
+> rename --at 3:30 --new-name typing
+> rename --at 3:30 --new-name zq_fresh
+> rename --at 3:30 --new-name print
+> rename --at 3:30 --new-name _
+> rename --at 3:30 --new-name type
+> rename --at 3:30 --new-name x
+> rename --at 5:7 --new-name typing
+> rename --at 5:7 --new-name ann
+> rename --at 5:7 --new-name zq_fresh
+> rename --at 5:11 --new-name str
+> rename --at 5:11 --new-name K
+> rename --at 5:11 --new-name self
+> rename --at 5:11 --new-name int
+> rename --at 5:11 --new-name a
+> rename --at 5:11 --new-name zq_fresh
+> rename --at 5:11 --new-name print
+> rename --at 5:11 --new-name _
+> rename --at 5:11 --new-name type
+> rename --at 5:11 --new-name x
+> rename --at 6:5 --new-name U
+> rename --at 6:5 --new-name type
+> rename --at 6:5 --new-name zq_fresh
+> rename --at 7:9 --new-name Box
+> rename --at 7:9 --new-name default
+> rename --at 7:9 --new-name zq_fresh
+> rename --at 7:18 --new-name items
+> rename --at 7:18 --new-name K
+> rename --at 7:18 --new-name b
+> rename --at 7:18 --new-name kind
+> rename --at 7:18 --new-name int
+> rename --at 7:18 --new-name zq_fresh
+> rename --at 7:18 --new-name print
+> rename --at 7:18 --new-name _
+> rename --at 7:18 --new-name type
+> rename --at 7:18 --new-name x
+> rename --at 7:24 --new-name items
+> rename --at 7:24 --new-name type
+> rename --at 7:24 --new-name first
+> rename --at 7:24 --new-name ann
+> rename --at 7:24 --new-name T
+> rename --at 7:24 --new-name zq_fresh
+> rename --at 7:24 --new-name print
+> rename --at 7:24 --new-name _
+> rename --at 7:24 --new-name x
+> rename --at 8:14 --new-name sorted
+> rename --at 8:14 --new-name K
+> rename --at 8:14 --new-name zq_fresh
+> rename --at 9:9 --new-name sorted
+> rename --at 9:9 --new-name fn
+> rename --at 9:9 --new-name zq_fresh
+> rename --at 9:13 --new-name list
+> rename --at 9:13 --new-name sorted
+> rename --at 9:13 --new-name Pair
+> rename --at 9:13 --new-name a
+> rename --at 9:13 --new-name c
+> rename --at 9:13 --new-name zq_fresh
+> rename --at 9:13 --new-name print
+> rename --at 9:13 --new-name _
+> rename --at 9:13 --new-name type
+> rename --at 9:13 --new-name x
+> rename --at 9:16 --new-name kind
+> rename --at 9:16 --new-name type
+> rename --at 9:16 --new-name b
+> rename --at 9:16 --new-name U
+> rename --at 9:16 --new-name c
+> rename --at 9:16 --new-name zq_fresh
+> rename --at 9:16 --new-name print
+> rename --at 9:16 --new-name _
+> rename --at 9:16 --new-name x
+> rename --at 9:22 --new-name T
+> rename --at 9:22 --new-name U
+> rename --at 9:22 --new-name type
+> rename --at 9:22 --new-name default
+> rename --at 9:22 --new-name c
+> rename --at 9:22 --new-name zq_fresh
+> rename --at 9:22 --new-name print
+> rename --at 9:22 --new-name _
+> rename --at 9:22 --new-name x
+> rename --at 11:1 --new-name U
+> rename --at 11:1 --new-name map
+> rename --at 11:1 --new-name zq_fresh
+> rename --at 11:6 --new-name item
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 11:6 --new-name c
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 11:6 --new-name Box
+> rename --at 11:6 --new-name U
+> rename --at 11:6 --new-name b
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 11:6 --new-name zq_fresh
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 11:6 --new-name print
+> rename --at 11:6 --new-name _
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 11:6 --new-name type
+> rename --at 11:6 --new-name x
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 11:11 --new-name typing
+> rename --at 11:11 --new-name U
+> rename --at 11:11 --new-name first
+> rename --at 11:11 --new-name c
+> rename --at 11:11 --new-name a
+> rename --at 11:11 --new-name zq_fresh
+> rename --at 11:11 --new-name print
+> rename --at 11:11 --new-name _
+> rename --at 11:11 --new-name type
+> rename --at 11:11 --new-name x
+> rename --at 11:16 --new-name type
+> rename --at 11:16 --new-name list
+> rename --at 11:16 --new-name zq_fresh
+> rename --at 12:1 --new-name str
+> rename --at 12:1 --new-name tuple
+> rename --at 12:1 --new-name zq_fresh
+> rename --at 12:44 --new-name type
+> rename --at 12:44 --new-name d
+> rename --at 12:44 --new-name zq_fresh
+> rename --at 12:60 --new-name T
+> rename --at 12:60 --new-name first
+> rename --at 12:60 --new-name zq_fresh
+> rename --at 13:5 --new-name list
+> rename --at 13:5 --new-name typing
+> rename --at 13:5 --new-name TypeVar
+> rename --at 13:5 --new-name map
+> rename --at 13:5 --new-name Box
+> rename --at 13:5 --new-name zq_fresh
+> rename --at 13:5 --new-name print
+> rename --at 13:5 --new-name _
+> rename --at 13:5 --new-name type
+> rename --at 13:5 --new-name x
+> rename --at 13:9 --new-name items
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:9 --new-name tuple
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:9 --new-name map
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:9 --new-name type
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:9 --new-name b
+> rename --at 13:9 --new-name zq_fresh
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:9 --new-name print
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:9 --new-name _
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:9 --new-name x
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:12 --new-name sorted
+> rename --at 13:12 --new-name default
+> rename --at 13:12 --new-name zq_fresh
+> rename --at 13:17 --new-name list
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:17 --new-name int
+> rename --at 13:17 --new-name c
+> rename --at 13:17 --new-name T
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:17 --new-name item
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:17 --new-name zq_fresh
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:17 --new-name print
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:17 --new-name _
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:17 --new-name type
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 13:17 --new-name x
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --at 14:5 --new-name kind
+> rename --at 14:5 --new-name first
+> rename --at 14:5 --new-name default
+> rename --at 14:5 --new-name TypeVar
+> rename --at 14:5 --new-name b
+> rename --at 14:5 --new-name zq_fresh
+> rename --at 14:5 --new-name print
+> rename --at 14:5 --new-name _
+> rename --at 14:5 --new-name type
+> rename --at 14:5 --new-name x
+> rename --at 15:5 --new-name TypeVar
+> rename --at 15:5 --new-name c
+> rename --at 15:5 --new-name item
+> rename --at 15:5 --new-name first
+> rename --at 15:5 --new-name sorted
+> rename --at 15:5 --new-name zq_fresh
+> rename --at 15:5 --new-name print
+> rename --at 15:5 --new-name _
+> rename --at 15:5 --new-name type
+> rename --at 15:5 --new-name x
+> rename --at 17:15 --new-name list
+> rename --at 17:15 --new-name fn
+> rename --at 17:15 --new-name zq_fresh
+> rename --at 17:26 --new-name tuple
+> rename --at 17:26 --new-name c
+> rename --at 17:26 --new-name zq_fresh
+--- main.py
+from typing import TypeVar
+T = TypeVar("T")
+def first[T](items: list[T], default: T = None) -> T:
+    return items[0] if items else default
+class Box[T]:
+    kind = "box"
+    def __init__(self, item: T):
+        self.item = item
+    def map[U](self, fn) -> "Box[U]":
+        return Box(fn(self.item))
+type Pair[K] = tuple[K, K]
+print(first([1]), first([], 2), Box(1).map(str).item, Pair.__name__, T.__name__, Box.kind)
+def ann(a: int, b: "str" = "x") -> list:
+    c: int = a
+    d: str
+    return [c, b]
+print(ann(1), sorted(ann.__annotations__))
+#### walrus_loops
+: python 3.8
+> rename --at 1:5 --new-name head
+> rename --at 1:5 --new-name data
+> rename --at 1:5 --new-name read
+> rename --at 1:5 --new-name fh
+> rename --at 1:5 --new-name enumerate
+> rename --at 1:5 --new-name zq_fresh
+> rename --at 1:5 --new-name print
+> rename --at 1:5 --new-name _
+> rename --at 1:5 --new-name type
+> rename --at 1:5 --new-name x
+> rename --at 1:10 --new-name idx
+> rename --at 1:10 --new-name read
+> rename --at 1:10 --new-name enumerate
+> rename --at 1:10 --new-name done
+> rename --at 1:10 --new-name item
+> rename --at 1:10 --new-name zq_fresh
+> rename --at 1:10 --new-name print
+> rename --at 1:10 --new-name _
+> rename --at 1:10 --new-name type
+> rename --at 1:10 --new-name x
+> rename --at 2:5 --new-name scan
+> rename --at 2:5 --new-name a
+> rename --at 2:5 --new-name fh
+> rename --at 2:5 --new-name sys
+> rename --at 2:5 --new-name system
+> rename --at 2:5 --new-name zq_fresh
+> rename --at 2:5 --new-name print
+> rename --at 2:5 --new-name _
+> rename --at 2:5 --new-name type
+> rename --at 2:5 --new-name x
+> rename --at 3:5 --new-name fh
+> rename --at 3:5 --new-name len
+> rename --at 3:5 --new-name range
+> rename --at 3:5 --new-name system
+> rename --at 3:5 --new-name sys
+> rename --at 3:5 --new-name zq_fresh
+> rename --at 3:5 --new-name print
+> rename --at 3:5 --new-name _
+> rename --at 3:5 --new-name type
+> rename --at 3:5 --new-name x
+> rename --at 4:12 --new-name fh
+> rename --at 4:12 --new-name len
+> rename --at 4:12 --new-name os
+> rename --at 4:12 --new-name c
+> rename --at 4:12 --new-name i
+> rename --at 4:12 --new-name zq_fresh
+> rename --at 4:12 --new-name print
+> rename --at 4:12 --new-name _
+> rename --at 4:12 --new-name type
+> rename --at 4:12 --new-name x
+> rename --at 4:17 --new-name enumerate
+> rename --at 4:17 --new-name idx
+> rename --at 4:17 --new-name zq_fresh
+> rename --at 5:13 --new-name open
+> rename --at 5:13 --new-name b
+> rename --at 5:13 --new-name data
+> rename --at 5:13 --new-name os
+> rename --at 5:13 --new-name n
+> rename --at 5:13 --new-name zq_fresh
+> rename --at 5:13 --new-name print
+> rename --at 5:13 --new-name _
+> rename --at 5:13 --new-name type
+> rename --at 5:13 --new-name x
+> rename --at 6:18 --new-name range
+> rename --at 6:18 --new-name fh
+> rename --at 6:18 --new-name zq_fresh
+> rename --at 10:20 --new-name print
+> rename --at 10:20 --new-name idx
+> rename --at 10:20 --new-name zq_fresh
+> rename --at 13:9 --new-name a
+> rename --at 13:9 --new-name idx
+> rename --at 13:9 --new-name read
+> rename --at 13:9 --new-name c
+> rename --at 13:9 --new-name append
+> rename --at 13:9 --new-name zq_fresh
+> rename --at 13:9 --new-name print
+> rename --at 13:9 --new-name _
+> rename --at 13:9 --new-name type
+> rename --at 13:9 --new-name x
+> rename --at 14:10 --new-name head
+> rename --at 14:10 --new-name b
+> rename --at 14:10 --new-name zq_fresh
+> rename --at 14:15 --new-name c
+> rename --at 14:15 --new-name osp
+> rename --at 14:15 --new-name zq_fresh
+> rename --at 14:28 --new-name enumerate
+> rename --at 14:28 --new-name data
+> rename --at 14:28 --new-name path
+> rename --at 14:28 --new-name i
+> rename --at 14:28 --new-name seen
+> rename --at 14:28 --new-name zq_fresh
+> rename --at 14:28 --new-name print
+> rename --at 14:28 --new-name _
+> rename --at 14:28 --new-name type
+> rename --at 14:28 --new-name x
+> rename --at 15:9 --new-name range
+> rename --at 15:9 --new-name sys
+> rename --at 15:9 --new-name data
+> rename --at 15:9 --new-name basename
+> rename --at 15:9 --new-name a
+> rename --at 15:9 --new-name zq_fresh
+> rename --at 15:9 --new-name print
+> rename --at 15:9 --new-name _
+> rename --at 15:9 --new-name type
+> rename --at 15:9 --new-name x
+> rename --at 15:19 --new-name len
+> rename --at 15:19 --new-name seen
+> rename --at 15:19 --new-name zq_fresh
+> rename --at 17:1 --new-name system
+> rename --at 17:1 --new-name a
+> rename --at 17:1 --new-name zq_fresh
+> rename --at 18:5 --new-name os
+> rename --at 18:5 --new-name fh
+> rename --at 18:5 --new-name range
+> rename --at 18:5 --new-name a
+> rename --at 18:5 --new-name osp
+> rename --at 18:5 --new-name zq_fresh
+> rename --at 18:5 --new-name print
+> rename --at 18:5 --new-name _
+> rename --at 18:5 --new-name type
+> rename --at 18:5 --new-name x
+> rename --at 18:12 --new-name c
+> rename --at 18:12 --new-name b
+> rename --at 18:12 --new-name zq_fresh
+> rename --at 21:8 --new-name osp
+> rename --at 21:8 --new-name read
+> rename --at 21:8 --new-name zq_fresh
+> rename --at 21:11 --new-name basename
+> rename --at 21:11 --new-name open
+> rename --at 21:11 --new-name zq_fresh
+> rename --at 21:19 --new-name len
+> rename --at 21:19 --new-name basename
+> rename --at 21:19 --new-name item
+> rename --at 21:19 --new-name sys
+> rename --at 21:19 --new-name n
+> rename --at 21:19 --new-name zq_fresh
+> rename --at 21:19 --new-name print
+> rename --at 21:19 --new-name _
+> rename --at 21:19 --new-name type
+> rename --at 21:19 --new-name x
+> rename --at 21:24 --new-name i
+> rename --at 21:24 --new-name system
+> rename --at 21:24 --new-name zq_fresh
+> rename --at 21:31 --new-name i
+> rename --at 21:31 --new-name basename
+> rename --at 21:31 --new-name path
+> rename --at 21:31 --new-name n
+> rename --at 21:31 --new-name done
+> rename --at 21:31 --new-name zq_fresh
+> rename --at 21:31 --new-name print
+> rename --at 21:31 --new-name _
+> rename --at 21:31 --new-name type
+> rename --at 21:31 --new-name x
+> rename --at 22:11 --new-name fh
+> rename --at 22:11 --new-name maxsize
+> rename --at 22:11 --new-name zq_fresh
+> rename --at 22:35 --new-name basename
+> rename --at 22:35 --new-name read
+> rename --at 22:35 --new-name zq_fresh
+> rename --at 23:1 --new-name n
+> rename --at 23:1 --new-name done
+> rename --at 23:1 --new-name os
+> rename --at 23:1 --new-name maxsize
+> rename --at 23:1 --new-name i
+> rename --at 23:1 --new-name zq_fresh
+> rename --at 23:1 --new-name print
+> rename --at 23:1 --new-name _
+> rename --at 23:1 --new-name type
+> rename --at 23:1 --new-name x
+> rename --at 23:5 --new-name len
+> rename --at 23:5 --new-name idx
+> rename --at 23:5 --new-name done
+> rename --at 23:5 --new-name range
+> rename --at 23:5 --new-name item
+> rename --at 23:5 --new-name zq_fresh
+> rename --at 23:5 --new-name print
+> rename --at 23:5 --new-name _
+> rename --at 23:5 --new-name type
+> rename --at 23:5 --new-name x
+> rename --at 23:9 --new-name os
+> rename --at 23:9 --new-name osp
+> rename --at 23:9 --new-name done
+> rename --at 23:9 --new-name scan
+> rename --at 23:9 --new-name b
+> rename --at 23:9 --new-name zq_fresh
+> rename --at 23:9 --new-name print
+> rename --at 23:9 --new-name _
+> rename --at 23:9 --new-name type
+> rename --at 23:9 --new-name x
+--- main.py
+def scan(data):
+    seen = []
+    i = 0
+    while (n := len(seen)) < len(data):
+        if (item := data[i]) % 2:
+            seen.append(item)
+        else:
+            seen.append(-item)
+        i += 1
+    for i, item in enumerate(seen):
+        pass
+    else:
+        done = True
+    with open(__file__) as fh:
+        head = fh.read(3)
+    return seen, n, i, item, done, len(head)
+print(scan([1, 2, 3]))
+for idx in range(2):
+    pass
+print(idx)
+import os.path as osp, sys as system
+print(osp.basename("a/b"), system.maxsize > 0)
+a, (b, *c) = 1, (2, 3, 4)
+print(a, b, c)
+#### decorators
+> rename --at 1:1 --new-name print
+> rename --at 1:1 --new-name deco
+> rename --at 1:1 --new-name Tool
+> rename --at 1:1 --new-name double
+> rename --at 1:1 --new-name fn
+> rename --at 1:1 --new-name zq_fresh
+> rename --at 1:1 --new-name _
+> rename --at 1:1 --new-name type
+> rename --at 1:1 --new-name x
+> rename --at 2:5 --new-name inner
+> rename --at 2:5 --new-name build
+> rename --at 2:5 --new-name print
+> rename --at 2:5 --new-name store
+> rename --at 2:5 --new-name str
+> rename --at 2:5 --new-name zq_fresh
+> rename --at 2:5 --new-name _
+> rename --at 2:5 --new-name type
+> rename --at 2:5 --new-name x
+> rename --at 2:14 --new-name v
+> rename --at 2:14 --new-name str
+> rename --at 2:14 --new-name cls
+> rename --at 2:14 --new-name slow
+> rename --at 2:14 --new-name staticmethod
+> rename --at 2:14 --new-name zq_fresh
+> rename --at 2:14 --new-name print
+> rename --at 2:14 --new-name _
+> rename --at 2:14 --new-name type
+> rename --at 2:14 --new-name x
+> rename --at 3:9 --new-name cached
+> rename --at 3:9 --new-name str
+> rename --at 3:9 --new-name build
+> rename --at 3:9 --new-name store
+> rename --at 3:9 --new-name triple
+> rename --at 3:9 --new-name zq_fresh
+> rename --at 3:9 --new-name print
+> rename --at 3:9 --new-name _
+> rename --at 3:9 --new-name type
+> rename --at 3:9 --new-name x
+> rename --at 3:14 --new-name Tool
+> rename --at 3:14 --new-name registry
+> rename --at 3:14 --new-name len
+> rename --at 3:14 --new-name classmethod
+> rename --at 3:14 --new-name cached
+> rename --at 3:14 --new-name zq_fresh
+> rename --at 3:14 --new-name print
+> rename --at 3:14 --new-name _
+> rename --at 3:14 --new-name type
+> rename --at 3:14 --new-name x
+> rename --at 4:26 --new-name cls
+> rename --at 4:26 --new-name name
+> rename --at 4:26 --new-name zq_fresh
+> rename --at 8:5 --new-name triple
+> rename --at 8:5 --new-name build
+> rename --at 8:5 --new-name zq_fresh
+> rename --at 8:12 --new-name build
+> rename --at 8:12 --new-name map
+> rename --at 8:12 --new-name name
+> rename --at 8:12 --new-name len
+> rename --at 8:12 --new-name deco
+> rename --at 8:12 --new-name zq_fresh
+> rename --at 8:12 --new-name print
+> rename --at 8:12 --new-name _
+> rename --at 8:12 --new-name type
+> rename --at 8:12 --new-name x
+> rename --at 11:5 --new-name str
+> rename --at 11:5 --new-name cls
+> rename --at 11:5 --new-name print
+> rename --at 11:5 --new-name double
+> rename --at 11:5 --new-name deco
+> rename --at 11:5 --new-name zq_fresh
+> rename --at 11:5 --new-name _
+> rename --at 11:5 --new-name type
+> rename --at 11:5 --new-name x
+> rename --at 11:12 --new-name fn
+> rename --at 11:12 --new-name register
+> rename --at 11:12 --new-name cached
+> rename --at 11:12 --new-name deco
+> rename --at 11:12 --new-name Tool
+> rename --at 11:12 --new-name zq_fresh
+> rename --at 11:12 --new-name print
+> rename --at 11:12 --new-name _
+> rename --at 11:12 --new-name type
+> rename --at 11:12 --new-name x
+> rename --at 13:5 --new-name classmethod
+> rename --at 13:5 --new-name make
+> rename --at 13:5 --new-name name
+> rename --at 13:5 --new-name staticmethod
+> rename --at 13:5 --new-name double
+> rename --at 13:5 --new-name zq_fresh
+> rename --at 13:5 --new-name print
+> rename --at 13:5 --new-name _
+> rename --at 13:5 --new-name type
+> rename --at 13:5 --new-name x
+> rename --at 13:12 --new-name cached
+> rename --at 13:12 --new-name registry
+> rename --at 13:12 --new-name make
+> rename --at 13:12 --new-name sorted
+> rename --at 13:12 --new-name len
+> rename --at 13:12 --new-name zq_fresh
+> rename --at 13:12 --new-name print
+> rename --at 13:12 --new-name _
+> rename --at 13:12 --new-name type
+> rename --at 13:12 --new-name x
+> rename --at 13:16 --new-name make
+> rename --at 13:16 --new-name slow
+> rename --at 13:16 --new-name map
+> rename --at 13:16 --new-name staticmethod
+> rename --at 13:16 --new-name cls
+> rename --at 13:16 --new-name zq_fresh
+> rename --at 13:16 --new-name print
+> rename --at 13:16 --new-name _
+> rename --at 13:16 --new-name type
+> rename --at 13:16 --new-name x
+> rename --at 14:9 --new-name staticmethod
+> rename --at 14:9 --new-name store
+> rename --at 14:9 --new-name triple
+> rename --at 14:9 --new-name classmethod
+> rename --at 14:9 --new-name map
+> rename --at 14:9 --new-name zq_fresh
+> rename --at 14:9 --new-name print
+> rename --at 14:9 --new-name _
+> rename --at 14:9 --new-name type
+> rename --at 14:9 --new-name x
+> rename --at 14:15 --new-name inner
+> rename --at 14:15 --new-name str
+> rename --at 14:15 --new-name sorted
+> rename --at 14:15 --new-name len
+> rename --at 14:15 --new-name staticmethod
+> rename --at 14:15 --new-name zq_fresh
+> rename --at 14:15 --new-name print
+> rename --at 14:15 --new-name _
+> rename --at 14:15 --new-name type
+> rename --at 14:15 --new-name x
+> rename --at 20:5 --new-name build
+> rename --at 20:5 --new-name cached
+> rename --at 20:5 --new-name cls
+> rename --at 20:5 --new-name store
+> rename --at 20:5 --new-name name
+> rename --at 20:5 --new-name zq_fresh
+> rename --at 20:5 --new-name print
+> rename --at 20:5 --new-name _
+> rename --at 20:5 --new-name type
+> rename --at 20:5 --new-name x
+> rename --at 20:10 --new-name build
+> rename --at 20:10 --new-name store
+> rename --at 20:10 --new-name classmethod
+> rename --at 20:10 --new-name str
+> rename --at 20:10 --new-name fn
+> rename --at 20:10 --new-name zq_fresh
+> rename --at 20:10 --new-name print
+> rename --at 20:10 --new-name _
+> rename --at 20:10 --new-name type
+> rename --at 20:10 --new-name x
+> rename --at 21:5 --new-name build
+> rename --at 21:5 --new-name map
+> rename --at 21:5 --new-name zq_fresh
+> rename --at 23:7 --new-name build
+> rename --at 23:7 --new-name cls
+> rename --at 23:7 --new-name zq_fresh
+> rename --at 23:14 --new-name Tool
+> rename --at 23:14 --new-name name
+> rename --at 23:14 --new-name zq_fresh
+> rename --at 23:18 --new-name slow
+> rename --at 23:18 --new-name map
+> rename --at 23:18 --new-name zq_fresh
+> rename --at 24:7 --new-name map
+> rename --at 24:7 --new-name double
+> rename --at 24:7 --new-name fn
+> rename --at 24:7 --new-name len
+> rename --at 24:7 --new-name staticmethod
+> rename --at 24:7 --new-name zq_fresh
+> rename --at 24:7 --new-name print
+> rename --at 24:7 --new-name _
+> rename --at 24:7 --new-name type
+> rename --at 24:7 --new-name x
+> rename --at 25:6 --new-name make
+> rename --at 25:6 --new-name slow
+> rename --at 25:6 --new-name zq_fresh
+> rename --at 26:9 --new-name Tool
+> rename --at 26:9 --new-name cls
+> rename --at 26:9 --new-name name
+> rename --at 26:9 --new-name len
+> rename --at 26:9 --new-name classmethod
+> rename --at 26:9 --new-name zq_fresh
+> rename --at 26:9 --new-name print
+> rename --at 26:9 --new-name _
+> rename --at 26:9 --new-name type
+> rename --at 26:9 --new-name x
+> rename --at 26:14 --new-name cached
+> rename --at 26:14 --new-name slow
+> rename --at 26:14 --new-name cls
+> rename --at 26:14 --new-name fn
+> rename --at 26:14 --new-name sorted
+> rename --at 26:14 --new-name zq_fresh
+> rename --at 26:14 --new-name print
+> rename --at 26:14 --new-name _
+> rename --at 26:14 --new-name type
+> rename --at 26:14 --new-name x
+> rename --at 28:6 --new-name register
+> rename --at 28:6 --new-name str
+> rename --at 28:6 --new-name zq_fresh
+> rename --at 29:9 --new-name cached
+> rename --at 29:9 --new-name fn
+> rename --at 29:9 --new-name str
+> rename --at 29:9 --new-name name
+> rename --at 29:9 --new-name map
+> rename --at 29:9 --new-name zq_fresh
+> rename --at 29:9 --new-name print
+> rename --at 29:9 --new-name _
+> rename --at 29:9 --new-name type
+> rename --at 29:9 --new-name x
+> rename --at 29:15 --new-name register
+> rename --at 29:15 --new-name registry
+> rename --at 29:15 --new-name map
+> rename --at 29:15 --new-name deco
+> rename --at 29:15 --new-name v
+> rename --at 29:15 --new-name zq_fresh
+> rename --at 29:15 --new-name print
+> rename --at 29:15 --new-name _
+> rename --at 29:15 --new-name type
+> rename --at 29:15 --new-name x
+> rename --at 29:20 --new-name cached
+> rename --at 29:20 --new-name sorted
+> rename --at 29:20 --new-name str
+> rename --at 29:20 --new-name staticmethod
+> rename --at 29:20 --new-name registry
+> rename --at 29:20 --new-name zq_fresh
+> rename --at 29:20 --new-name print
+> rename --at 29:20 --new-name _
+> rename --at 29:20 --new-name type
+> rename --at 29:20 --new-name x
+--- main.py
+registry = {}
+def register(name=None):
+    def deco(fn):
+        registry[name or len(registry)] = fn
+        return fn
+    return deco
+@register("double")
+def double(v):
+    return v * 2
+@register()
+def triple(v):
+    return v * 3
+def cached(fn, store={}):
+    def inner(v):
+        if v not in store:
+            store[v] = fn(v)
+        return store[v]
+    return inner
+@cached
+def slow(v):
+    print("computing", v)
+    return v + 1
+print(sorted(map(str, registry)), registry["double"](2), triple(1), slow(1), slow(1))
+class Tool:
+    @staticmethod
+    def make(v):
+        return double(v)
+    @classmethod
+    def build(cls, v):
+        return cls.make(v) + triple(v)
+print(Tool.build(1))
+#### trycond
+> rename --at 1:8 --new-name kind
+> rename --at 1:8 --new-name print
+> rename --at 1:8 --new-name zq_fresh
+> rename --at 3:12 --new-name kind
+> rename --at 3:12 --new-name dump
+> rename --at 3:12 --new-name zq_fresh
+> rename --at 3:20 --new-name ImportError
+> rename --at 3:20 --new-name sys
+> rename --at 3:20 --new-name json
+> rename --at 3:20 --new-name pick
+> rename --at 3:20 --new-name result
+> rename --at 3:20 --new-name zq_fresh
+> rename --at 3:20 --new-name print
+> rename --at 3:20 --new-name _
+> rename --at 3:20 --new-name type
+> rename --at 3:20 --new-name x
+> rename --at 4:8 --new-name kind
+> rename --at 4:8 --new-name print
+> rename --at 4:8 --new-name zq_fresh
+> rename --at 7:9 --new-name sys
+> rename --at 7:9 --new-name ImportError
+> rename --at 7:9 --new-name o
+> rename --at 7:9 --new-name dumps
+> rename --at 7:9 --new-name result
+> rename --at 7:9 --new-name zq_fresh
+> rename --at 7:9 --new-name print
+> rename --at 7:9 --new-name _
+> rename --at 7:9 --new-name type
+> rename --at 7:9 --new-name x
+> rename --at 7:14 --new-name NameError
+> rename --at 7:14 --new-name type
+> rename --at 7:14 --new-name repr
+> rename --at 7:14 --new-name flag
+> rename --at 7:14 --new-name result
+> rename --at 7:14 --new-name zq_fresh
+> rename --at 7:14 --new-name print
+> rename --at 7:14 --new-name _
+> rename --at 7:14 --new-name x
+> rename --at 8:22 --new-name result
+> rename --at 8:22 --new-name codec
+> rename --at 8:22 --new-name zq_fresh
+> rename --at 10:12 --new-name sys
+> rename --at 10:12 --new-name pick
+> rename --at 10:12 --new-name zq_fresh
+> rename --at 11:5 --new-name err
+> rename --at 11:5 --new-name print
+> rename --at 11:5 --new-name dump
+> rename --at 11:5 --new-name o
+> rename --at 11:5 --new-name result
+> rename --at 11:5 --new-name zq_fresh
+> rename --at 11:5 --new-name _
+> rename --at 11:5 --new-name type
+> rename --at 11:5 --new-name x
+> rename --at 11:10 --new-name err
+> rename --at 11:10 --new-name v
+> rename --at 11:10 --new-name dump
+> rename --at 11:10 --new-name dumps
+> rename --at 11:10 --new-name kind
+> rename --at 11:10 --new-name zq_fresh
+> rename --at 11:10 --new-name print
+> rename --at 11:10 --new-name _
+> rename --at 11:10 --new-name type
+> rename --at 11:10 --new-name x
+> rename --at 13:9 --new-name NameError
+> rename --at 13:9 --new-name handler
+> rename --at 13:9 --new-name err
+> rename --at 13:9 --new-name dump
+> rename --at 13:9 --new-name type
+> rename --at 13:9 --new-name zq_fresh
+> rename --at 13:9 --new-name print
+> rename --at 13:9 --new-name _
+> rename --at 13:9 --new-name x
+> rename --at 16:12 --new-name kind
+> rename --at 16:12 --new-name v
+> rename --at 16:12 --new-name zq_fresh
+> rename --at 16:25 --new-name flag
+> rename --at 16:25 --new-name kind
+> rename --at 16:25 --new-name handlers
+> rename --at 16:25 --new-name result
+> rename --at 16:25 --new-name handler
+> rename --at 16:25 --new-name zq_fresh
+> rename --at 16:25 --new-name print
+> rename --at 16:25 --new-name _
+> rename --at 16:25 --new-name type
+> rename --at 16:25 --new-name x
+> rename --at 17:16 --new-name codec
+> rename --at 17:16 --new-name print
+> rename --at 17:16 --new-name zq_fresh
+> rename --at 17:26 --new-name o
+> rename --at 17:26 --new-name err
+> rename --at 17:26 --new-name zq_fresh
+> rename --at 18:1 --new-name dump
+> rename --at 18:1 --new-name handlers
+> rename --at 18:1 --new-name zq_fresh
+> rename --at 19:1 --new-name json
+> rename --at 19:1 --new-name codec
+> rename --at 19:1 --new-name repr
+> rename --at 19:1 --new-name err
+> rename --at 19:1 --new-name flag
+> rename --at 19:1 --new-name zq_fresh
+> rename --at 19:1 --new-name print
+> rename --at 19:1 --new-name _
+> rename --at 19:1 --new-name type
+> rename --at 19:1 --new-name x
+> rename --at 20:5 --new-name sys
+> rename --at 20:5 --new-name dump
+> rename --at 20:5 --new-name NameError
+> rename --at 20:5 --new-name v
+> rename --at 20:5 --new-name pick
+> rename --at 20:5 --new-name zq_fresh
+> rename --at 20:5 --new-name print
+> rename --at 20:5 --new-name _
+> rename --at 20:5 --new-name type
+> rename --at 20:5 --new-name x
+> rename --at 21:9 --new-name flag
+> rename --at 21:9 --new-name result
+> rename --at 21:9 --new-name print
+> rename --at 21:9 --new-name o
+> rename --at 21:9 --new-name v
+> rename --at 21:9 --new-name zq_fresh
+> rename --at 21:9 --new-name _
+> rename --at 21:9 --new-name type
+> rename --at 21:9 --new-name x
+> rename --at 21:17 --new-name dump
+> rename --at 21:17 --new-name result
+> rename --at 21:17 --new-name flag
+> rename --at 21:17 --new-name handlers
+> rename --at 21:17 --new-name kind
+> rename --at 21:17 --new-name zq_fresh
+> rename --at 21:17 --new-name print
+> rename --at 21:17 --new-name _
+> rename --at 21:17 --new-name type
+> rename --at 21:17 --new-name x
+> rename --at 21:20 --new-name codec
+> rename --at 21:20 --new-name dumps
+> rename --at 21:20 --new-name json
+> rename --at 21:20 --new-name flag
+> rename --at 21:20 --new-name pick
+> rename --at 21:20 --new-name zq_fresh
+> rename --at 21:20 --new-name print
+> rename --at 21:20 --new-name _
+> rename --at 21:20 --new-name type
+> rename --at 21:20 --new-name x
+--- main.py
+import sys
+try:
+    import json as codec
+except ImportError:
+    codec = None
+if codec is not None:
+    def dump(o):
+        return codec.dumps(o)
+else:
+    dump = repr
+def pick(flag):
+    if flag:
+        result = "yes"
+    try:
+        return result
+    except NameError as err:
+        return type(err).__name__
+print(dump([1]), pick(True), pick(False))
+handlers = {}
+for kind in ("a", "b"):
+    def handler(v, kind=kind):
+        return kind + v
+    handlers[kind] = handler
+print(handlers["a"]("1"), handler("2"), kind)
+#### all_reexport
+> rename --file shapes/__init__.py --at 1:6 --new-name s
+> rename --file shapes/__init__.py --at 1:6 --new-name PI
+> rename --file shapes/__init__.py --at 1:6 --new-name zq_fresh
+> rename --file shapes/__init__.py --at 1:13 --new-name square_area
+> rename --file shapes/__init__.py --at 1:13 --new-name r
+> rename --file shapes/__init__.py --at 1:13 --new-name zq_fresh
+> rename --file shapes/__init__.py --at 1:27 --new-name shapes
+> rename --file shapes/__init__.py --at 1:27 --new-name print
+> rename --file shapes/__init__.py --at 1:27 --new-name PI
+> rename --file shapes/__init__.py --at 1:27 --new-name SIDES
+> rename --file shapes/__init__.py --at 1:27 --new-name r
+> rename --file shapes/__init__.py --at 1:27 --new-name zq_fresh
+> rename --file shapes/__init__.py --at 1:27 --new-name _
+> rename --file shapes/__init__.py --at 1:27 --new-name type
+> rename --file shapes/__init__.py --at 1:27 --new-name x
+> rename --file shapes/__init__.py --at 1:35 --new-name square
+> rename --file shapes/__init__.py --at 1:35 --new-name PI
+> rename --file shapes/__init__.py --at 1:35 --new-name r
+> rename --file shapes/__init__.py --at 1:35 --new-name SIDES
+> rename --file shapes/__init__.py --at 1:35 --new-name print
+> rename --file shapes/__init__.py --at 1:35 --new-name zq_fresh
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --file shapes/__init__.py --at 1:35 --new-name _
+> rename --file shapes/__init__.py --at 1:35 --new-name type
+> rename --file shapes/__init__.py --at 1:35 --new-name x
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --file shapes/__init__.py --at 1:48 --new-name r
+> rename --file shapes/__init__.py --at 1:48 --new-name PI
+> rename --file shapes/__init__.py --at 1:48 --new-name square_area
+> rename --file shapes/__init__.py --at 1:48 --new-name sorted
+> rename --file shapes/__init__.py --at 1:48 --new-name circle
+> rename --file shapes/__init__.py --at 1:48 --new-name zq_fresh
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --file shapes/__init__.py --at 1:48 --new-name print
+> rename --file shapes/__init__.py --at 1:48 --new-name _
+> rename --file shapes/__init__.py --at 1:48 --new-name type
+> rename --file shapes/__init__.py --at 1:48 --new-name x
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --file shapes/__init__.py --at 2:13 --new-name PI
+> rename --file shapes/__init__.py --at 2:13 --new-name r
+> rename --file shapes/__init__.py --at 2:13 --new-name zq_fresh
+> rename --file shapes/__init__.py --at 2:27 --new-name sorted
+> rename --file shapes/__init__.py --at 2:27 --new-name SIDES
+> rename --file shapes/__init__.py --at 2:27 --new-name square
+> rename --file shapes/__init__.py --at 2:27 --new-name circle
+> rename --file shapes/__init__.py --at 2:27 --new-name square_area
+> rename --file shapes/__init__.py --at 2:27 --new-name zq_fresh
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --file shapes/__init__.py --at 2:27 --new-name print
+> rename --file shapes/__init__.py --at 2:27 --new-name _
+> rename --file shapes/__init__.py --at 2:27 --new-name type
+> rename --file shapes/__init__.py --at 2:27 --new-name x
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --file shapes/__init__.py --at 3:1 --new-name r
+> rename --file shapes/__init__.py --at 3:1 --new-name sorted
+> rename --file shapes/__init__.py --at 3:1 --new-name zq_fresh
+> rename --file shapes/square.py --at 2:10 --new-name sorted
+> rename --file shapes/square.py --at 2:10 --new-name square
+> rename --file shapes/square.py --at 2:10 --new-name square_area
+> rename --file shapes/square.py --at 2:10 --new-name circle
+> rename --file shapes/square.py --at 2:10 --new-name SIDES
+> rename --file shapes/square.py --at 2:10 --new-name zq_fresh
+> rename --file shapes/square.py --at 2:10 --new-name print
+> rename --file shapes/square.py --at 2:10 --new-name _
+> rename --file shapes/square.py --at 2:10 --new-name type
+> rename --file shapes/square.py --at 2:10 --new-name x
+> rename --file shapes/circle.py --at 1:1 --new-name shapes
+> rename --file shapes/circle.py --at 1:1 --new-name sorted
+> rename --file shapes/circle.py --at 1:1 --new-name area
+> rename --file shapes/circle.py --at 1:1 --new-name r
+> rename --file shapes/circle.py --at 1:1 --new-name square
+> rename --file shapes/circle.py --at 1:1 --new-name zq_fresh
+> rename --file shapes/circle.py --at 1:1 --new-name print
+> rename --file shapes/circle.py --at 1:1 --new-name _
+> rename --file shapes/circle.py --at 1:1 --new-name type
+> rename --file shapes/circle.py --at 1:1 --new-name x
+> rename --file shapes/circle.py --at 2:10 --new-name PI
+> rename --file shapes/circle.py --at 2:10 --new-name s
+> rename --file shapes/circle.py --at 2:10 --new-name print
+> rename --file shapes/circle.py --at 2:10 --new-name area
+> rename --file shapes/circle.py --at 2:10 --new-name square_area
+> rename --file shapes/circle.py --at 2:10 --new-name zq_fresh
+> rename --file shapes/circle.py --at 2:10 --new-name _
+> rename --file shapes/circle.py --at 2:10 --new-name type
+> rename --file shapes/circle.py --at 2:10 --new-name x
+> rename --at 2:8 --new-name circle
+> rename --at 2:8 --new-name square_area
+> rename --at 2:8 --new-name zq_fresh
+> rename --at 4:1 --new-name circle
+> rename --at 4:1 --new-name square_area
+> rename --at 4:1 --new-name zq_fresh
+> rename --at 4:7 --new-name PI
+> rename --at 4:7 --new-name square
+> rename --at 4:7 --new-name zq_fresh
+> rename --at 4:23 --new-name SIDES
+> rename --at 4:23 --new-name sorted
+> rename --at 4:23 --new-name zq_fresh
+> rename --at 4:32 --new-name print
+> rename --at 4:32 --new-name square_area
+> rename --at 4:32 --new-name zq_fresh
+> rename --at 4:46 --new-name s
+> rename --at 4:46 --new-name SIDES
+> rename --at 4:46 --new-name zq_fresh
+> rename --at 4:73 --new-name PI
+> rename --at 4:73 --new-name r
+> rename --at 4:73 --new-name zq_fresh
+--- main.py
+from shapes import *
+import shapes
+import shapes.circle
+print(square_area(2), area(1), SIDES, shapes.circle.PI, shapes.area(2), sorted(shapes.__all__))
+--- shapes/__init__.py
+from shapes.square import area as square_area, SIDES
+from shapes.circle import area
+__all__ = ["square_area", "area"]
+__all__ += ["SIDES"]
+--- shapes/circle.py
+PI = 3
+def area(r):
+    return PI * r * r
+--- shapes/square.py
+SIDES = 4
+def area(s):
+    return s * s
+#### mangled
+> rename --at 1:1 --new-name peek
+> rename --at 1:1 --new-name print
+> rename --at 1:1 --new-name zq_fresh
+> rename --at 2:1 --new-name self
+> rename --at 2:1 --new-name Sub
+> rename --at 2:1 --new-name zq_fresh
+> rename --at 3:7 --new-name _Vault__slots_like
+> rename --at 3:7 --new-name self
+> rename --at 3:7 --new-name zq_fresh
+> rename --at 4:5 --new-name self
+> rename --at 4:5 --new-name Vault
+> rename --at 4:5 --new-name zq_fresh
+> rename --at 5:9 --new-name self
+> rename --at 5:9 --new-name _Vault__slots_like
+> rename --at 5:9 --new-name zq_fresh
+> rename --at 5:18 --new-name print
+> rename --at 5:18 --new-name peek
+> rename --at 5:18 --new-name _Vault__slots_like
+> rename --at 5:18 --new-name key
+> rename --at 5:18 --new-name _Vault__key
+> rename --at 5:18 --new-name zq_fresh
+> rename --at 5:18 --new-name _
+> rename --at 5:18 --new-name type
+> rename --at 5:18 --new-name x
+> rename --at 5:24 --new-name peek
+> rename --at 5:24 --new-name print
+> rename --at 5:24 --new-name Sub
+> rename --at 5:24 --new-name read
+> rename --at 5:24 --new-name top
+> rename --at 5:24 --new-name zq_fresh
+> rename --at 5:24 --new-name _
+> rename --at 5:24 --new-name type
+> rename --at 5:24 --new-name x
+> rename --at 6:14 --new-name peek
+> rename --at 6:14 --new-name read
+> rename --at 6:14 --new-name zq_fresh
+> rename --at 7:9 --new-name Sub
+> rename --at 7:9 --new-name print
+> rename --at 7:9 --new-name zq_fresh
+> rename --at 7:14 --new-name _Vault__key
+> rename --at 7:14 --new-name v
+> rename --at 7:14 --new-name key
+> rename --at 7:14 --new-name peek
+> rename --at 7:14 --new-name print
+> rename --at 7:14 --new-name zq_fresh
+> rename --at 7:14 --new-name _
+> rename --at 7:14 --new-name type
+> rename --at 7:14 --new-name x
+> rename --at 9:9 --new-name v
+> rename --at 9:9 --new-name Vault
+> rename --at 9:9 --new-name zq_fresh
+> rename --at 9:13 --new-name key
+> rename --at 9:13 --new-name v
+> rename --at 9:13 --new-name _Vault__key
+> rename --at 9:13 --new-name Vault
+> rename --at 9:13 --new-name Sub
+> rename --at 9:13 --new-name zq_fresh
+> rename --at 9:13 --new-name print
+> rename --at 9:13 --new-name _
+> rename --at 9:13 --new-name type
+> rename --at 9:13 --new-name x
+> rename --at 11:7 --new-name key
+> rename --at 11:7 --new-name _Vault__key
+> rename --at 11:7 --new-name peek
+> rename --at 11:7 --new-name self
+> rename --at 11:7 --new-name _Vault__slots_like
+> rename --at 11:7 --new-name zq_fresh
+> rename --at 11:7 --new-name print
+> rename --at 11:7 --new-name _
+> rename --at 11:7 --new-name type
+> rename --at 11:7 --new-name x
+> rename --at 12:9 --new-name top
+> rename --at 12:9 --new-name v
+> rename --at 12:9 --new-name key
+> rename --at 12:9 --new-name read
+> rename --at 12:9 --new-name _Vault__slots_like
+> rename --at 12:9 --new-name zq_fresh
+> rename --at 12:9 --new-name print
+> rename --at 12:9 --new-name _
+> rename --at 12:9 --new-name type
+> rename --at 12:9 --new-name x
+> rename --at 12:14 --new-name Sub
+> rename --at 12:14 --new-name _Vault__key
+> rename --at 12:14 --new-name _Vault__slots_like
+> rename --at 12:14 --new-name Vault
+> rename --at 12:14 --new-name top
+> rename --at 12:14 --new-name zq_fresh
+> rename --at 12:14 --new-name print
+> rename --at 12:14 --new-name _
+> rename --at 12:14 --new-name type
+> rename --at 12:14 --new-name x
+> rename --at 13:21 --new-name v
+> rename --at 13:21 --new-name key
+> rename --at 13:21 --new-name zq_fresh
+> rename --at 14:1 --new-name Sub
+> rename --at 14:1 --new-name _Vault__slots_like
+> rename --at 14:1 --new-name self
+> rename --at 14:1 --new-name Vault
+> rename --at 14:1 --new-name _Vault__key
+> rename --at 14:1 --new-name zq_fresh
+> rename --at 14:1 --new-name print
+> rename --at 14:1 --new-name _
+> rename --at 14:1 --new-name type
+> rename --at 14:1 --new-name x
+> rename --at 15:1 --new-name self
+> rename --at 15:1 --new-name Sub
+> rename --at 15:1 --new-name zq_fresh
+> rename --at 15:42 --new-name _Vault__key
+> rename --at 15:42 --new-name print
+> rename --at 15:42 --new-name zq_fresh
+--- main.py
+_Vault__key = "global key"
+__top = "top"
+class Vault:
+    __slots_like = ("a",)
+    def __init__(self, key):
+        self.__key = key
+    def read(self):
+        return self.__key, __key
+    def top(self):
+        return _Vault__key
+class Sub(Vault):
+    def peek(self):
+        return self._Vault__key
+v = Sub("k")
+print(v.read(), v.top(), v.peek(), Vault._Vault__slots_like)
+#### strings
+: python 3.8
+> rename --at 1:1 --new-name r
+> rename --at 1:1 --new-name value
+> rename --at 1:1 --new-name fields
+> rename --at 1:1 --new-name split
+> rename --at 1:1 --new-name render
+> rename --at 1:1 --new-name zq_fresh
+> rename --at 1:1 --new-name print
+> rename --at 1:1 --new-name _
+> rename --at 1:1 --new-name type
+> rename --at 1:1 --new-name x
+> rename --at 2:1 --new-name render
+> rename --at 2:1 --new-name format
+> rename --at 2:1 --new-name f
+> rename --at 2:1 --new-name print
+> rename --at 2:1 --new-name width
+> rename --at 2:1 --new-name zq_fresh
+> rename --at 2:1 --new-name _
+> rename --at 2:1 --new-name type
+> rename --at 2:1 --new-name x
+> rename --at 3:5 --new-name value
+> rename --at 3:5 --new-name f
+> rename --at 3:5 --new-name label
+> rename --at 3:5 --new-name r
+> rename --at 3:5 --new-name row
+> rename --at 3:5 --new-name zq_fresh
+> rename --at 3:5 --new-name print
+> rename --at 3:5 --new-name _
+> rename --at 3:5 --new-name type
+> rename --at 3:5 --new-name x
+> rename --at 3:12 --new-name dict
+> rename --at 3:12 --new-name label
+> rename --at 3:12 --new-name fields
+> rename --at 3:12 --new-name r
+> rename --at 3:12 --new-name width
+> rename --at 3:12 --new-name zq_fresh
+> rename --at 3:12 --new-name print
+> rename --at 3:12 --new-name _
+> rename --at 3:12 --new-name type
+> rename --at 3:12 --new-name x
+> rename --at 3:19 --new-name value
+> rename --at 3:19 --new-name render
+> rename --at 3:19 --new-name f
+> rename --at 3:19 --new-name r
+> rename --at 3:19 --new-name print
+> rename --at 3:19 --new-name zq_fresh
+> rename --at 3:19 --new-name _
+> rename --at 3:19 --new-name type
+> rename --at 3:19 --new-name x
+> rename --at 4:38 --new-name width
+> rename --at 4:38 --new-name describe
+> rename --at 4:38 --new-name zq_fresh
+> rename --at 4:71 --new-name split
+> rename --at 4:71 --new-name describe
+> rename --at 4:71 --new-name zq_fresh
+> rename --at 4:78 --new-name row
+> rename --at 4:78 --new-name format
+> rename --at 4:78 --new-name zq_fresh
+> rename --at 5:1 --new-name dict
+> rename --at 5:1 --new-name f
+> rename --at 5:1 --new-name zq_fresh
+> rename --at 6:1 --new-name row
+> rename --at 6:1 --new-name split
+> rename --at 6:1 --new-name r
+> rename --at 6:1 --new-name f
+> rename --at 6:1 --new-name format
+> rename --at 6:1 --new-name zq_fresh
+> rename --at 6:1 --new-name print
+> rename --at 6:1 --new-name _
+> rename --at 6:1 --new-name type
+> rename --at 6:1 --new-name x
+> rename --at 7:1 --new-name print
+> rename --at 7:1 --new-name f
+> rename --at 7:1 --new-name render
+> rename --at 7:1 --new-name fields
+> rename --at 7:1 --new-name split
+> rename --at 7:1 --new-name zq_fresh
+> rename --at 7:1 --new-name _
+> rename --at 7:1 --new-name type
+> rename --at 7:1 --new-name x
+> rename --at 7:7 --new-name width
+> rename --at 7:7 --new-name value
+> rename --at 7:7 --new-name zq_fresh
+> rename --at 7:12 --new-name dict
+> rename --at 7:12 --new-name r
+> rename --at 7:12 --new-name zq_fresh
+> rename --at 7:21 --new-name r
+> rename --at 7:21 --new-name split
+> rename --at 7:21 --new-name zq_fresh
+> rename --at 8:12 --new-name format
+> rename --at 8:12 --new-name width
+> rename --at 8:12 --new-name render
+> rename --at 8:12 --new-name dict
+> rename --at 8:12 --new-name value
+> rename --at 8:12 --new-name zq_fresh
+> rename --at 8:12 --new-name print
+> rename --at 8:12 --new-name _
+> rename --at 8:12 --new-name type
+> rename --at 8:12 --new-name x
+> rename --at 9:5 --new-name label
+> rename --at 9:5 --new-name f
+> rename --at 9:5 --new-name fields
+> rename --at 9:5 --new-name print
+> rename --at 9:5 --new-name dict
+> rename --at 9:5 --new-name zq_fresh
+> rename --at 9:5 --new-name _
+> rename --at 9:5 --new-name type
+> rename --at 9:5 --new-name x
+> rename --at 9:14 --new-name print
+> rename --at 9:14 --new-name format
+> rename --at 9:14 --new-name render
+> rename --at 9:14 --new-name label
+> rename --at 9:14 --new-name f
+> rename --at 9:14 --new-name zq_fresh
+> rename --at 9:14 --new-name _
+> rename --at 9:14 --new-name type
+> rename --at 9:14 --new-name x
+> rename --at 15:29 --new-name value
+> rename --at 15:29 --new-name split
+> rename --at 15:29 --new-name zq_fresh
+> rename --at 15:37 --new-name print
+> rename --at 15:37 --new-name f
+> rename --at 15:37 --new-name zq_fresh
+--- main.py
+width = 5
+label = "width"
+def render(value, width=width):
+    return f"{value:>{width}}|{value!r}|{width=}|{label}" + "{width}".format(width=width) + "%(width)s" % {"width": width}
+print(render("ab"), render("c", width=2))
+fields = ["value", "label"]
+row = dict(value=1, label="x")
+print([row[f] for f in fields])
+def describe(value):
+    """Return value.
+
+    >>> describe(1)
+    """
+    return "value=%r" % (value,)
+print(describe(3), describe.__doc__.split()[0])
+#### names_misc
+> rename --at 1:8 --new-name inner
+> rename --at 1:8 --new-name data
+> rename --at 1:8 --new-name zq_fresh
+> rename --at 2:1 --new-name data
+> rename --at 2:1 --new-name Color
+> rename --at 2:1 --new-name x
+> rename --at 2:1 --new-name err
+> rename --at 2:1 --new-name inner
+> rename --at 2:1 --new-name zq_fresh
+> rename --at 2:1 --new-name print
+> rename --at 2:1 --new-name _
+> rename --at 2:1 --new-name type
+> rename --at 2:21 --new-name Error
+> rename --at 2:21 --new-name inner
+> rename --at 2:21 --new-name zq_fresh
+> rename --at 3:7 --new-name Point
+> rename --at 3:7 --new-name _replace
+> rename --at 3:7 --new-name name
+> rename --at 3:7 --new-name value
+> rename --at 3:7 --new-name print
+> rename --at 3:7 --new-name zq_fresh
+> rename --at 3:7 --new-name _
+> rename --at 3:7 --new-name type
+> rename --at 3:7 --new-name x
+> rename --at 4:5 --new-name fail
+> rename --at 4:5 --new-name data
+> rename --at 4:5 --new-name zq_fresh
+> rename --at 5:5 --new-name data
+> rename --at 5:5 --new-name _replace
+> rename --at 5:5 --new-name zq_fresh
+> rename --at 6:9 --new-name Point
+> rename --at 6:9 --new-name namedtuple
+> rename --at 6:9 --new-name origin
+> rename --at 6:9 --new-name self
+> rename --at 6:9 --new-name Error
+> rename --at 6:9 --new-name zq_fresh
+> rename --at 6:9 --new-name print
+> rename --at 6:9 --new-name _
+> rename --at 6:9 --new-name type
+> rename --at 6:9 --new-name x
+> rename --at 6:14 --new-name name
+> rename --at 6:14 --new-name Exception
+> rename --at 6:14 --new-name Point
+> rename --at 6:14 --new-name inner
+> rename --at 6:14 --new-name origin
+> rename --at 6:14 --new-name zq_fresh
+> rename --at 6:14 --new-name print
+> rename --at 6:14 --new-name _
+> rename --at 6:14 --new-name type
+> rename --at 6:14 --new-name x
+> rename --at 6:20 --new-name namedtuple
+> rename --at 6:20 --new-name origin
+> rename --at 6:20 --new-name collections
+> rename --at 6:20 --new-name RED
+> rename --at 6:20 --new-name print
+> rename --at 6:20 --new-name zq_fresh
+> rename --at 6:20 --new-name _
+> rename --at 6:20 --new-name type
+> rename --at 6:20 --new-name x
+> rename --at 8:1 --new-name outer
+> rename --at 8:1 --new-name inner
+> rename --at 8:1 --new-name zq_fresh
+> rename --at 9:1 --new-name _replace
+> rename --at 9:1 --new-name Color
+> rename --at 9:1 --new-name value
+> rename --at 9:1 --new-name names
+> rename --at 9:1 --new-name Error
+> rename --at 9:1 --new-name zq_fresh
+> rename --at 9:1 --new-name print
+> rename --at 9:1 --new-name _
+> rename --at 9:1 --new-name type
+> rename --at 9:1 --new-name x
+> rename --at 9:16 --new-name Point
+> rename --at 9:16 --new-name Exception
+> rename --at 9:16 --new-name zq_fresh
+> rename --at 9:25 --new-name names
+> rename --at 9:25 --new-name print
+> rename --at 9:25 --new-name zq_fresh
+> rename --at 10:1 --new-name fail
+> rename --at 10:1 --new-name Point
+> rename --at 10:1 --new-name zq_fresh
+> rename --at 10:20 --new-name fail
+> rename --at 10:20 --new-name Color
+> rename --at 10:20 --new-name zq_fresh
+> rename --at 10:45 --new-name _replace
+> rename --at 10:45 --new-name self
+> rename --at 10:45 --new-name zq_fresh
+> rename --at 11:5 --new-name namedtuple
+> rename --at 11:5 --new-name fail
+> rename --at 11:5 --new-name value
+> rename --at 11:5 --new-name err
+> rename --at 11:5 --new-name Point
+> rename --at 11:5 --new-name zq_fresh
+> rename --at 11:5 --new-name print
+> rename --at 11:5 --new-name _
+> rename --at 11:5 --new-name type
+> rename --at 11:5 --new-name x
+> rename --at 12:5 --new-name namedtuple
+> rename --at 12:5 --new-name value
+> rename --at 12:5 --new-name data
+> rename --at 12:5 --new-name y
+> rename --at 12:5 --new-name x
+> rename --at 12:5 --new-name zq_fresh
+> rename --at 12:5 --new-name print
+> rename --at 12:5 --new-name _
+> rename --at 12:5 --new-name type
+> rename --at 13:9 --new-name data
+> rename --at 13:9 --new-name names
+> rename --at 13:9 --new-name _replace
+> rename --at 13:9 --new-name self
+> rename --at 13:9 --new-name name
+> rename --at 13:9 --new-name zq_fresh
+> rename --at 13:9 --new-name print
+> rename --at 13:9 --new-name _
+> rename --at 13:9 --new-name type
+> rename --at 13:9 --new-name x
+> rename --at 17:1 --new-name Error
+> rename --at 17:1 --new-name origin
+> rename --at 17:1 --new-name fail
+> rename --at 17:1 --new-name Point
+> rename --at 17:1 --new-name y
+> rename --at 17:1 --new-name zq_fresh
+> rename --at 17:1 --new-name print
+> rename --at 17:1 --new-name _
+> rename --at 17:1 --new-name type
+> rename --at 17:1 --new-name x
+> rename --at 18:22 --new-name err
+> rename --at 18:22 --new-name name
+> rename --at 18:22 --new-name zq_fresh
+> rename --at 19:7 --new-name outer
+> rename --at 19:7 --new-name y
+> rename --at 19:7 --new-name data
+> rename --at 19:7 --new-name inner
+> rename --at 19:7 --new-name namedtuple
+> rename --at 19:7 --new-name zq_fresh
+> rename --at 19:7 --new-name print
+> rename --at 19:7 --new-name _
+> rename --at 19:7 --new-name type
+> rename --at 19:7 --new-name x
+> rename --at 19:13 --new-name value
+> rename --at 19:13 --new-name origin
+> rename --at 19:13 --new-name zq_fresh
+> rename --at 21:5 --new-name moved
+> rename --at 21:5 --new-name names
+> rename --at 21:5 --new-name _replace
+> rename --at 21:5 --new-name y
+> rename --at 21:5 --new-name Exception
+> rename --at 21:5 --new-name zq_fresh
+> rename --at 21:5 --new-name print
+> rename --at 21:5 --new-name _
+> rename --at 21:5 --new-name type
+> rename --at 21:5 --new-name x
+> rename --at 25:17 --new-name self
+> rename --at 25:17 --new-name data
+> rename --at 25:17 --new-name Point
+> rename --at 25:17 --new-name Error
+> rename --at 25:17 --new-name inner
+> rename --at 25:17 --new-name zq_fresh
+> rename --at 25:17 --new-name print
+> rename --at 25:17 --new-name _
+> rename --at 25:17 --new-name type
+> rename --at 25:17 --new-name x
+--- main.py
+import collections
+Point = collections.namedtuple("Point", "x y")
+class Color:
+    RED = 1
+    names = {RED: "red"}
+    def name(self, value=RED):
+        return Color.names[value]
+origin = Point(0, 0)
+moved = origin._replace(x=5)
+print(moved, moved.x, Color().name(), Point.__name__)
+def outer():
+    Point = "shadow"
+    def inner():
+        return Point
+    return inner()
+print(outer())
+data = {"origin": origin}
+print(data["origin"].y)
+class Error(Exception):
+    pass
+def fail():
+    raise Error("bad")
+try:
+    fail()
+except Error as err:
+    print("caught", err)
+#### lambda_default
+> rename --at 1:1 --new-name by
+> rename --at 1:1 --new-name print
+> rename --at 1:1 --new-name max
+> rename --at 1:1 --new-name sorted
+> rename --at 1:1 --new-name v
+> rename --at 1:1 --new-name zq_fresh
+> rename --at 1:1 --new-name _
+> rename --at 1:1 --new-name type
+> rename --at 1:1 --new-name x
+> rename --at 2:5 --new-name max
+> rename --at 2:5 --new-name key
+> rename --at 2:5 --new-name pairs
+> rename --at 2:5 --new-name print
+> rename --at 2:5 --new-name add
+> rename --at 2:5 --new-name zq_fresh
+> rename --at 2:5 --new-name _
+> rename --at 2:5 --new-name type
+> rename --at 2:5 --new-name x
+> rename --at 2:10 --new-name v
+> rename --at 2:10 --new-name mul
+> rename --at 2:10 --new-name pair
+> rename --at 2:10 --new-name pairs
+> rename --at 2:10 --new-name sub
+> rename --at 2:10 --new-name zq_fresh
+> rename --at 2:10 --new-name print
+> rename --at 2:10 --new-name _
+> rename --at 2:10 --new-name type
+> rename --at 2:10 --new-name x
+> rename --at 3:5 --new-name pairs
+> rename --at 3:5 --new-name make
+> rename --at 3:5 --new-name v
+> rename --at 3:5 --new-name by
+> rename --at 3:5 --new-name key
+> rename --at 3:5 --new-name zq_fresh
+> rename --at 3:5 --new-name print
+> rename --at 3:5 --new-name _
+> rename --at 3:5 --new-name type
+> rename --at 3:5 --new-name x
+> rename --at 3:18 --new-name base
+> rename --at 3:18 --new-name make
+> rename --at 3:18 --new-name by
+> rename --at 3:18 --new-name pair
+> rename --at 3:18 --new-name add
+> rename --at 3:18 --new-name zq_fresh
+> rename --at 3:18 --new-name print
+> rename --at 3:18 --new-name _
+> rename --at 3:18 --new-name type
+> rename --at 3:18 --new-name x
+> rename --at 3:21 --new-name mul
+> rename --at 3:21 --new-name print
+> rename --at 3:21 --new-name sorted
+> rename --at 3:21 --new-name make
+> rename --at 3:21 --new-name key
+> rename --at 3:21 --new-name zq_fresh
+> rename --at 3:21 --new-name _
+> rename --at 3:21 --new-name type
+> rename --at 3:21 --new-name x
+> rename --at 4:5 --new-name base
+> rename --at 4:5 --new-name add
+> rename --at 4:5 --new-name sub
+> rename --at 4:5 --new-name key
+> rename --at 4:5 --new-name print
+> rename --at 4:5 --new-name zq_fresh
+> rename --at 4:5 --new-name _
+> rename --at 4:5 --new-name type
+> rename --at 4:5 --new-name x
+> rename --at 4:18 --new-name by
+> rename --at 4:18 --new-name sub
+> rename --at 4:18 --new-name key
+> rename --at 4:18 --new-name add
+> rename --at 4:18 --new-name print
+> rename --at 4:18 --new-name zq_fresh
+> rename --at 4:18 --new-name _
+> rename --at 4:18 --new-name type
+> rename --at 4:18 --new-name x
+> rename --at 5:9 --new-name mul
+> rename --at 5:9 --new-name by
+> rename --at 5:9 --new-name add
+> rename --at 5:9 --new-name v
+> rename --at 5:9 --new-name make
+> rename --at 5:9 --new-name zq_fresh
+> rename --at 5:9 --new-name print
+> rename --at 5:9 --new-name _
+> rename --at 5:9 --new-name type
+> rename --at 5:9 --new-name x
+> rename --at 5:13 --new-name make
+> rename --at 5:13 --new-name key
+> rename --at 5:13 --new-name add
+> rename --at 5:13 --new-name mul
+> rename --at 5:13 --new-name pair
+> rename --at 5:13 --new-name zq_fresh
+> rename --at 5:13 --new-name print
+> rename --at 5:13 --new-name _
+> rename --at 5:13 --new-name type
+> rename --at 5:13 --new-name x
+> rename --at 5:19 --new-name max
+> rename --at 5:19 --new-name mul
+> rename --at 5:19 --new-name base
+> rename --at 5:19 --new-name sorted
+> rename --at 5:19 --new-name add
+> rename --at 5:19 --new-name zq_fresh
+> rename --at 5:19 --new-name print
+> rename --at 5:19 --new-name _
+> rename --at 5:19 --new-name type
+> rename --at 5:19 --new-name x
+> rename --at 8:1 --new-name mul
+> rename --at 8:1 --new-name max
+> rename --at 8:1 --new-name zq_fresh
+> rename --at 9:1 --new-name base
+> rename --at 9:1 --new-name print
+> rename --at 9:1 --new-name pairs
+> rename --at 9:1 --new-name sub
+> rename --at 9:1 --new-name v
+> rename --at 9:1 --new-name zq_fresh
+> rename --at 9:1 --new-name _
+> rename --at 9:1 --new-name type
+> rename --at 9:1 --new-name x
+> rename --at 9:14 --new-name sub
+> rename --at 9:14 --new-name by
+> rename --at 9:14 --new-name max
+> rename --at 9:14 --new-name make
+> rename --at 9:14 --new-name base
+> rename --at 9:14 --new-name zq_fresh
+> rename --at 9:14 --new-name print
+> rename --at 9:14 --new-name _
+> rename --at 9:14 --new-name type
+> rename --at 9:14 --new-name x
+> rename --at 10:1 --new-name key
+> rename --at 10:1 --new-name make
+> rename --at 10:1 --new-name by
+> rename --at 10:1 --new-name mul
+> rename --at 10:1 --new-name max
+> rename --at 10:1 --new-name zq_fresh
+> rename --at 10:1 --new-name print
+> rename --at 10:1 --new-name _
+> rename --at 10:1 --new-name type
+> rename --at 10:1 --new-name x
+> rename --at 10:9 --new-name v
+> rename --at 10:9 --new-name key
+> rename --at 10:9 --new-name zq_fresh
+> rename --at 10:38 --new-name v
+> rename --at 10:38 --new-name pairs
+> rename --at 10:38 --new-name zq_fresh
+> rename --at 11:14 --new-name base
+> rename --at 11:14 --new-name make
+> rename --at 11:14 --new-name zq_fresh
+> rename --at 11:36 --new-name v
+> rename --at 11:36 --new-name sorted
+> rename --at 11:36 --new-name add
+> rename --at 11:36 --new-name by
+> rename --at 11:36 --new-name key
+> rename --at 11:36 --new-name zq_fresh
+> rename --at 11:36 --new-name print
+> rename --at 11:36 --new-name _
+> rename --at 11:36 --new-name type
+> rename --at 11:36 --new-name x
+--- main.py
+base = 10
+def make(base=base):
+    add = lambda v, base=base: v + base
+    mul = lambda v: v * base
+    def sub(v, *, by=base):
+        return v - by
+    return add(1), mul(2), sub(3), sub(3, by=1)
+print(make(), make(2))
+key = lambda pair: pair[1]
+pairs = sorted([(1, "b"), (2, "a")], key=key)
+print(pairs, max(pairs, key=lambda pair: pair[0]))
+#### future_ann
+: python 3.7
+> rename --file model.py --at 1:6 --new-name annotations
+> rename --file model.py --at 1:6 --new-name self
+> rename --file model.py --at 1:6 --new-name zq_fresh
+> rename --file model.py --at 1:24 --new-name cost
+> rename --file model.py --at 1:24 --new-name int
+> rename --file model.py --at 1:24 --new-name zq_fresh
+> rename --file model.py --at 2:8 --new-name int
+> rename --file model.py --at 2:8 --new-name total
+> rename --file model.py --at 2:8 --new-name zq_fresh
+> rename --file model.py --at 3:14 --new-name model
+> rename --file model.py --at 3:14 --new-name self
+> rename --file model.py --at 3:14 --new-name zq_fresh
+> rename --file model.py --at 4:7 --new-name print
+> rename --file model.py --at 4:7 --new-name dataclasses
+> rename --file model.py --at 4:7 --new-name total
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --file model.py --at 4:7 --new-name dataclass
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --file model.py --at 4:7 --new-name it
+> rename --file model.py --at 4:7 --new-name zq_fresh
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --file model.py --at 4:7 --new-name _
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --file model.py --at 4:7 --new-name type
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --file model.py --at 4:7 --new-name x
+  limitation: names as text: code that prints or compares the name of a definition, or lists names, sees the new one
+> rename --file model.py --at 5:5 --new-name model
+> rename --file model.py --at 5:5 --new-name print
+> rename --file model.py --at 5:5 --new-name zq_fresh
+> rename --file model.py --at 5:11 --new-name annotations
+> rename --file model.py --at 5:11 --new-name dataclasses
+> rename --file model.py --at 5:11 --new-name zq_fresh
+> rename --file model.py --at 6:5 --new-name cost
+> rename --file model.py --at 6:5 --new-name item
+> rename --file model.py --at 6:5 --new-name zq_fresh
+> rename --file model.py --at 6:10 --new-name name
+> rename --file model.py --at 6:10 --new-name total
+> rename --file model.py --at 6:10 --new-name zq_fresh
+> rename --file model.py --at 7:9 --new-name Price
+> rename --file model.py --at 7:9 --new-name int
+> rename --file model.py --at 7:9 --new-name zq_fresh
+> rename --file model.py --at 7:15 --new-name qty
+> rename --file model.py --at 7:15 --new-name item
+> rename --file model.py --at 7:15 --new-name price
+> rename --file model.py --at 7:15 --new-name dataclass
+> rename --file model.py --at 7:15 --new-name model
+> rename --file model.py --at 7:15 --new-name zq_fresh
+> rename --file model.py --at 7:15 --new-name print
+> rename --file model.py --at 7:15 --new-name _
+> rename --file model.py --at 7:15 --new-name type
+> rename --file model.py --at 7:15 --new-name x
+> rename --file model.py --at 7:21 --new-name dataclasses
+> rename --file model.py --at 7:21 --new-name Item
+> rename --file model.py --at 7:21 --new-name name
+> rename --file model.py --at 7:21 --new-name str
+> rename --file model.py --at 7:21 --new-name dataclass
+> rename --file model.py --at 7:21 --new-name zq_fresh
+> rename --file model.py --at 7:21 --new-name print
+> rename --file model.py --at 7:21 --new-name _
+> rename --file model.py --at 7:21 --new-name type
+> rename --file model.py --at 7:21 --new-name x
+> rename --file model.py --at 7:28 --new-name it
+> rename --file model.py --at 7:28 --new-name cost
+> rename --file model.py --at 7:28 --new-name Item
+> rename --file model.py --at 7:28 --new-name model
+> rename --file model.py --at 7:28 --new-name price
+> rename --file model.py --at 7:28 --new-name zq_fresh
+> rename --file model.py --at 7:28 --new-name print
+> rename --file model.py --at 7:28 --new-name _
+> rename --file model.py --at 7:28 --new-name type
+> rename --file model.py --at 7:28 --new-name x
+> rename --file model.py --at 10:5 --new-name item
+> rename --file model.py --at 10:5 --new-name print
+> rename --file model.py --at 10:5 --new-name annotations
+> rename --file model.py --at 10:5 --new-name Item
+> rename --file model.py --at 10:5 --new-name price
+> rename --file model.py --at 10:5 --new-name zq_fresh
+> rename --file model.py --at 10:5 --new-name _
+> rename --file model.py --at 10:5 --new-name type
+> rename --file model.py --at 10:5 --new-name x
+> rename --file model.py --at 10:10 --new-name print
+> rename --file model.py --at 10:10 --new-name price
+> rename --file model.py --at 10:10 --new-name annotations
+> rename --file model.py --at 10:10 --new-name int
+> rename --file model.py --at 10:10 --new-name name
+> rename --file model.py --at 10:10 --new-name zq_fresh
+> rename --file model.py --at 10:10 --new-name _
+> rename --file model.py --at 10:10 --new-name type
+> rename --file model.py --at 10:10 --new-name x
+> rename --file model.py --at 10:22 --new-name print
+> rename --file model.py --at 10:22 --new-name cost
+> rename --file model.py --at 10:22 --new-name self
+> rename --file model.py --at 10:22 --new-name qty
+> rename --file model.py --at 10:22 --new-name int
+> rename --file model.py --at 10:22 --new-name zq_fresh
+> rename --file model.py --at 10:22 --new-name _
+> rename --file model.py --at 10:22 --new-name type
+> rename --file model.py --at 10:22 --new-name x
+> rename --at 1:6 --new-name price
+> rename --at 1:6 --new-name Price
+> rename --at 1:6 --new-name zq_fresh
+> rename --at 2:1 --new-name dataclasses
+> rename --at 2:1 --new-name name
+> rename --at 2:1 --new-name total
+> rename --at 2:1 --new-name price
+> rename --at 2:1 --new-name dataclass
+> rename --at 2:1 --new-name zq_fresh
+> rename --at 2:1 --new-name print
+> rename --at 2:1 --new-name _
+> rename --at 2:1 --new-name type
+> rename --at 2:1 --new-name x
+> rename --at 2:16 --new-name it
+> rename --at 2:16 --new-name cost
+> rename --at 2:16 --new-name zq_fresh
+> rename --at 3:1 --new-name annotations
+> rename --at 3:1 --new-name price
+> rename --at 3:1 --new-name zq_fresh
+--- main.py
+from model import Item, cost, Price
+it = Item("a", qty=3)
+print(cost(it), cost(it, price=Price(5)), it)
+--- model.py
+from __future__ import annotations
+import dataclasses
+@dataclasses.dataclass
+class Item:
+    name: str
+    qty: int = 1
+    def total(self, price: Price) -> Price:
+        return price * self.qty
+Price = int
+def cost(item: Item, price: Price = 2) -> Price:
+    return item.total(price)

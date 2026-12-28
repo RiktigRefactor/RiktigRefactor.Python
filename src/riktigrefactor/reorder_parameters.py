@@ -15,7 +15,7 @@ import copy
 import keyword
 import re
 import warnings
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from itertools import combinations
 from typing import Union
@@ -771,7 +771,7 @@ def _would_be_mangled(name: str) -> bool:
     return name.startswith("__") and not name.endswith("__")
 
 
-def _why_not_nameable(names, signature: _Signature) -> str | None:
+def _why_not_nameable(names: Iterable[str], signature: _Signature) -> str | None:
     for name in names:
         if name in signature.positional_only:
             return f"{name} is positional-only, so it cannot be passed by keyword"

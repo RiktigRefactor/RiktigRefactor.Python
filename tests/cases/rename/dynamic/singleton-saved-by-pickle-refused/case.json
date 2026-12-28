@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "ABSENT"
+  },
+  "refuse": "string-names-symbol",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "pickle looks an object up in its module by the string that __reduce__ returns."
+}

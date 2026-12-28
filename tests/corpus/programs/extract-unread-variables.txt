@@ -1,0 +1,1057 @@
+#### hand_em-1
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w" * n
+    print(word)
+    return n
+print(f(2))
+#### hand_em-2
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    return sorted(vars())
+print(f(2))
+#### hand_em-3
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    return sorted(locals())
+print(f(2))
+#### hand_em-4
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    return sorted(dir())
+print(f(2))
+#### hand_em-5
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    exec("print(word)")
+    return n
+print(f(2))
+#### hand_em-6
+> extract-method --range 3:5-5:1 --new-name extracted
+> extract-iife --range 3:5-5:1
+--- main.py
+e = eval
+def f(n):
+    word = "w"
+    print(word)
+    return e("wo" + "rd")
+print(f(2))
+#### hand_em-7
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    return eval("wo" + "rd")
+print(f(2))
+#### hand_em-8
+> extract-method --range 3:5-5:1 --new-name extracted
+> extract-iife --range 3:5-5:1
+--- main.py
+import builtins
+def f(n):
+    word = "w"
+    print(word)
+    return builtins.eval("wo" + "rd")
+print(f(2))
+#### hand_em-9
+> extract-method --range 3:5-5:1 --new-name extracted
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+> extract-iife --range 3:5-5:1
+  limitation: a name that is computed at run time, or code in a string that is evaluated later, is not followed
+--- main.py
+import builtins
+def f(n):
+    word = "w"
+    print(word)
+    return getattr(builtins, "ev" + "al")("wo" + "rd")
+print(f(2))
+#### hand_em-10
+> extract-method --range 3:5-5:1 --new-name extracted
+> extract-iife --range 3:5-5:1
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+import sys
+def f(n):
+    word = "w"
+    print(word)
+    return sorted(sys._getframe().f_locals)
+print(f(2))
+#### hand_em-11
+> extract-method --range 5:5-7:1 --new-name extracted
+> extract-iife --range 5:5-7:1
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+import sys
+def peek():
+    return sorted(sys._getframe(1).f_locals)
+def f(n):
+    word = "w"
+    print(word)
+    return peek()
+print(f(2))
+#### hand_em-12
+> extract-method --range 5:5-7:1 --new-name extracted
+> extract-iife --range 5:5-7:1
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+import inspect
+def peek():
+    return sorted(inspect.currentframe().f_back.f_locals)
+def f(n):
+    word = "w"
+    print(word)
+    return peek()
+print(f(2))
+#### hand_em-13
+> extract-method --range 5:5-7:1 --new-name extracted
+> extract-iife --range 5:5-7:1
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+import inspect
+def peek():
+    return sorted(inspect.stack()[1].frame.f_locals)
+def f(n):
+    word = "w"
+    print(word)
+    return peek()
+print(f(2))
+#### hand_em-14
+> extract-method --range 6:5-8:1 --new-name extracted
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+> extract-iife --range 6:5-8:1
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+import inspect
+def peek():
+    fr = inspect.stack()[1][0]
+    return sorted(getattr(fr, "f_" + "locals"))
+def f(n):
+    word = "w"
+    print(word)
+    return peek()
+print(f(2))
+#### hand_em-15
+> extract-method --range 3:5-5:1 --new-name extracted
+> extract-iife --range 3:5-5:1
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+import sys
+def f(n):
+    word = "w"
+    print(word)
+    raise ValueError(n)
+try:
+    f(2)
+except ValueError:
+    print(sorted(sys.exc_info()[2].tb_next.tb_frame.f_locals))
+#### hand_em-16
+> extract-method --range 3:5-5:1 --new-name extracted
+> extract-iife --range 3:5-5:1
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+import sys
+def f(n):
+    word = "w"
+    print(word)
+    raise ValueError(n)
+try:
+    f(2)
+except ValueError as e:
+    fr = e.__traceback__.tb_next.tb_frame
+    print(sorted(vars(fr)["f_locals"] if 0 else getattr(fr, "f_l" "ocals")))
+#### hand_em-17
+> extract-method --range 3:5-5:1 --new-name extracted
+> extract-iife --range 3:5-5:1
+--- main.py
+import traceback
+def f(n):
+    word = "w"
+    print(word)
+    raise ValueError(n)
+try:
+    f(2)
+except ValueError as e:
+    print("".join(traceback.TracebackException.from_exception(e, capture_locals=True).format()).count("word"))
+#### hand_em-18
+> extract-method --range 3:5-5:1 --new-name extracted
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+> extract-iife --range 3:5-5:1
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+import traceback
+def f(n):
+    word = "w"
+    print(word)
+    raise ValueError(n)
+opts = {"capture_" + "locals": True}
+try:
+    f(2)
+except ValueError as e:
+    print("".join(traceback.TracebackException.from_exception(e, **opts).format()).count("word"))
+#### hand_em-19
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    yield n
+g = f(2)
+next(g)
+print(sorted(g.gi_frame.f_locals))
+#### hand_em-20
+> extract-method --range 3:5-5:1 --new-name extracted
+> extract-iife --range 3:5-5:1
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+import inspect
+def f(n):
+    word = "w"
+    print(word)
+    yield n
+g = f(2)
+next(g)
+print(sorted(inspect.getgeneratorlocals(g)))
+#### hand_em-21
+> extract-method --range 7:5-9:1 --new-name extracted
+> extract-iife --range 7:5-9:1
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+import sys
+seen = []
+def tr(frame, event, arg):
+    if event == "return" and frame.f_code.co_name == "f": seen.append(sorted(frame.f_locals))
+    return tr
+def f(n):
+    word = "w"
+    print(word)
+    return n
+sys.settrace(tr)
+f(2)
+sys.settrace(None)
+print(seen)
+#### hand_em-22
+> extract-method --range 2:5-4:1 --new-name extracted
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+> extract-iife --range 2:5-4:1
+  limitation: reflection on the code object, the frame or the lines of a function, or its variables listed
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    return n
+f(2)
+print(f.__code__.co_varnames, f.__code__.co_nlocals)
+#### hand_em-23
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    def g():
+        return word
+    return g()
+print(f(2))
+#### hand_em-24
+> extract-method --range 4:5-6:1 --new-name extracted
+> extract-iife --range 4:5-6:1
+--- main.py
+def f(n):
+    def g():
+        return word
+    word = "w"
+    print(word)
+    return g()
+print(f(2))
+#### hand_em-25
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    return (lambda: word)()
+print(f(2))
+#### hand_em-26
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    return [word for _ in range(n)]
+print(f(2))
+#### hand_em-27
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    class C:
+        w = word
+    return C.w
+print(f(2))
+#### hand_em-28
+> extract-method --range 3:5-5:1 --new-name extracted
+> extract-iife --range 3:5-5:1
+--- main.py
+word = "G"
+def f(n):
+    word = "w"
+    print(word)
+    class C:
+        word = word
+    return C.word
+try:
+    print(f(2))
+except NameError as e: print("NE")
+#### hand_em-29
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    del word
+    return n
+print(f(2))
+#### hand_em-30
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    if n:
+        del word
+    return n
+print(f(2))
+#### hand_em-31
+> extract-method --range 7:5-9:1 --new-name extracted
+> extract-iife --range 7:5-9:1
+--- main.py
+word = "G"
+def f(n):
+    try:
+        print(word)
+    except NameError:
+        print("unbound")
+    word = "w"
+    print(word)
+    return n
+print(f(2))
+#### hand_em-32
+> extract-method --range 3:5-5:1 --new-name extracted
+> extract-iife --range 3:5-5:1
+--- main.py
+word = "G"
+def f(n):
+    word = "w"
+    print(word)
+    return n
+    print(word)
+print(f(2))
+#### hand_em-33
+> extract-method --range 9:5-11:1 --new-name extracted
+> extract-iife --range 9:5-11:1
+--- main.py
+word = "G"
+def f(n):
+    def g():
+        try:
+            return word
+        except NameError:
+            return "unbound"
+    print(g())
+    word = "w"
+    print(word)
+    return n
+print(f(2))
+#### hand_em-34
+> extract-method --range 3:9-6:1 --new-name extracted
+> extract-iife --range 3:9-6:1
+--- main.py
+def f(items):
+    for n in items:
+        if n > 1:
+            print(seen)
+        seen = "s" * n
+    return 1
+print(f([1, 2, 3]))
+#### hand_em-35
+> extract-method --range 4:13-7:1 --new-name extracted
+> extract-iife --range 4:13-7:1
+--- main.py
+def f(items):
+    for m in items:
+        for n in items:
+            if m > 1:
+                print(seen)
+            seen = "s" * n
+    return 1
+print(f([1, 2, 3]))
+#### hand_em-36
+> extract-method --range 5:9-7:1 --new-name extracted
+> extract-iife --range 5:9-7:1
+--- main.py
+def f(items):
+    for n in items:
+        if n > 1:
+            print(seen)
+        seen = "s" * n
+        print(n)
+    return 1
+print(f([1, 2, 3]))
+#### hand_em-37
+> extract-method --range 3:9-7:1 --new-name extracted
+> extract-iife --range 3:9-7:1
+--- main.py
+def f(n):
+    while n:
+        n -= 1
+        if n < 2:
+            print(seen)
+        seen = "s" * n
+    return 1
+print(f(4))
+#### hand_em-38
+> extract-method --range 3:9-5:1 --new-name extracted
+> extract-iife --range 3:9-5:1
+--- main.py
+def f(items):
+    for n in items:
+        seen = "s" * n
+        print(n)
+    else:
+        print(seen)
+    return 1
+print(f([1, 2, 3]))
+#### hand_em-39
+> extract-method --range 3:9-6:1 --new-name extracted
+> extract-iife --range 3:9-6:1
+--- main.py
+def f(n):
+    try:
+        word = "w"
+        print(word)
+        n / 0
+    finally:
+        print(word)
+    return n
+try:
+    f(2)
+except ZeroDivisionError: print("z")
+#### hand_em-40
+> extract-method --range 4:9-7:1 --new-name extracted
+> extract-iife --range 4:9-7:1
+--- main.py
+def f(n):
+    word = "old"
+    try:
+        word = "w"
+        print(word)
+        n / 0
+    except ZeroDivisionError:
+        print(word)
+    return n
+print(f(2))
+#### hand_em-41
+> extract-method --range 3:9-6:1 --new-name extracted
+> extract-iife --range 3:9-6:1
+--- main.py
+def f(n):
+    try:
+        word = "w"
+        print(word)
+        n / 0
+    except ZeroDivisionError:
+        print(word)
+    return n
+print(f(2))
+#### hand_em-42
+> extract-method --range 4:9-6:1 --new-name extracted
+> extract-iife --range 4:9-6:1
+--- main.py
+def f(n):
+    word = "old"
+    try:
+        word = "w"
+        n / 0
+    except ZeroDivisionError:
+        pass
+    return n
+print(f(2))
+#### hand_em-43
+> extract-method --range 5:5-7:1 --new-name extracted
+> extract-iife --range 5:5-7:1
+--- main.py
+def f(n):
+    word = "old"
+    def show():
+        print(word)
+    word = "w"
+    show()
+    return n
+print(f(2))
+#### hand_em-44
+> extract-method --range 5:5-7:1 --new-name extracted
+> extract-iife --range 5:5-7:1
+--- main.py
+def f(n):
+    word = "old"
+    def show():
+        print(word)
+    word = "w"
+    print(word)
+    show()
+    return n
+print(f(2))
+#### hand_em-45
+> extract-method --range 6:5-8:1 --new-name extracted
+> extract-iife --range 6:5-8:1
+--- main.py
+def f(n):
+    word = "old"
+    def setw():
+        nonlocal word
+        word = [n]
+    word = "w"
+    print(word)
+    setw()
+    return n
+print(f(2))
+#### hand_em-46
+> extract-method --range 4:5-6:1 --new-name extracted
+> extract-iife --range 4:5-6:1
+--- main.py
+class D:
+    def __del__(self): print("del")
+def f(n):
+    tmp = n
+    print("in")
+    n = None
+    print("after")
+    return 1
+print(f(D()))
+#### hand_em-47
+> extract-method --range 4:5-6:1 --new-name extracted
+  limitation: when an object is freed is not promised
+> extract-iife --range 4:5-6:1
+  limitation: when an object is freed is not promised
+--- main.py
+class D:
+    def __del__(self): print("del")
+def f(n):
+    n = "plain"
+    print("in")
+    print("after")
+    return 1
+print(f(D()))
+#### hand_em-48
+> extract-method --range 4:5-7:1 --new-name extracted
+> extract-iife --range 4:5-7:1
+--- main.py
+class D:
+    def __del__(self): print("del")
+def f(n):
+    for x in [D()]:
+        pass
+    x = "s"
+    print("after")
+    return 1
+print(f(1))
+#### hand_em-49
+> extract-method --range 5:5-7:1 --new-name extracted
+  limitation: when an object is freed is not promised
+> extract-iife --range 5:5-7:1
+  limitation: when an object is freed is not promised
+--- main.py
+class D:
+    def __del__(self): print("del")
+def f(n):
+    x = D()
+    x = "s"
+    print("in")
+    print("after")
+    return 1
+print(f(1))
+#### hand_em-50
+: python 3.8
+> extract-method --range 4:5-6:1 --new-name extracted
+> extract-iife --range 4:5-6:1
+--- main.py
+class D:
+    def __del__(self): print("del")
+def f(n):
+    x = "s"
+    print((x := D()) is None)
+    print("after")
+    return 1
+print(f(1))
+#### hand_em-51
+> extract-method --range 4:5-7:1 --new-name extracted
+> extract-iife --range 4:5-7:1
+--- main.py
+class D:
+    def __del__(self): print("del")
+def f(n):
+    y = D()
+    x = (y, 1)
+    del y
+    print("after")
+    return 1
+print(f(1))
+#### hand_em-52
+> extract-method --range 4:5-9:1 --new-name extracted
+> extract-iife --range 4:5-9:1
+--- main.py
+class D:
+    def __del__(self): print("del")
+def f(n):
+    y = "a"
+    x = y
+    y = D()
+    x = y
+    y = "b"
+    print("after")
+    return 1
+print(f(1))
+#### hand_em-53
+> extract-method --range 4:5-10:1 --new-name extracted
+> extract-iife --range 4:5-10:1
+--- main.py
+class D:
+    def __del__(self): print("del")
+def f(n):
+    a = "s"
+    b = a
+    a = b
+    a = D()
+    s = b + "x" if n else a
+    a = "t"
+    print("after")
+    return 1
+print(f(0))
+#### hand_em-54
+> extract-method --range 4:5-11:1 --new-name extracted
+> extract-iife --range 4:5-11:1
+--- main.py
+class D:
+    def __del__(self): print("del")
+def f(n):
+    b = "s"
+    a = b
+    b = a
+    a = D()
+    b = a
+    s = (b, a)
+    a = b = "t"
+    print("after")
+    return 1
+print(f(0))
+#### hand_em-55
+> extract-method --range 5:5-7:1 --new-name extracted
+> extract-iife --range 5:5-7:1
+--- main.py
+class D:
+    def __del__(self): print("del")
+    def __radd__(self, o): return self
+def f(n):
+    x = 1
+    x += D()
+    print("after")
+    return 1
+print(f(0))
+#### hand_em-56
+> extract-method --range 5:5-6:1 --new-name extracted
+> extract-iife --range 5:5-6:1
+--- main.py
+class S(str):
+    def __del__(self): print("del")
+    def __rmod__(self, o): return self
+def f(n):
+    x = "%s" % S("q")
+    print("after")
+    return 1
+print(f(0))
+#### hand_em-57
+: python 3.7
+> extract-method --range 6:5-7:1 --new-name extracted
+> extract-iife --range 6:5-7:1
+--- main.py
+class S(str):
+    def __del__(self): print("del")
+class F:
+    def __format__(self, spec): return S("z")
+def f(n):
+    x = f"{F()}"
+    print("after")
+    return 1
+print(f(0))
+#### hand_em-58
+: python 3.7
+> extract-method --range 6:5-7:1 --new-name extracted
+> extract-iife --range 6:5-7:1
+--- main.py
+class S(str):
+    def __del__(self): print("del")
+class F:
+    def __format__(self, spec): return S("z")
+def f(n):
+    x = f"{F()}" ""
+    print("after")
+    return 1
+print(f(0))
+#### hand_em-59
+: python 3.12
+> extract-method --range 6:5-7:1 --new-name extracted
+> extract-iife --range 6:5-7:1
+--- main.py
+class S(str):
+    def __del__(self): print("del")
+class F:
+    def __format__(self, spec): return S("z")
+def f(n):
+    x = f"{F()}{""}"
+    print("after")
+    return 1
+print(f(0))
+#### hand_em-60
+> extract-method --range 7:5-9:1 --new-name extracted
+> extract-iife --range 7:5-9:1
+--- main.py
+class D:
+    def __del__(self): print("del")
+class E:
+    def __eq__(self, o): return D()
+    def __contains__(self, o): return D()
+def f(n):
+    x = 1 in E()
+    y = E() == 1
+    print("after")
+    return 1
+print(f(0))
+#### hand_em-61
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    x = 1 < 2 < 3
+    y = "a" == "b"
+    print("after")
+    return 1
+print(f(0))
+#### hand_em-62
+> extract-method --range 4:5-5:1 --new-name extracted
+> extract-iife --range 4:5-5:1
+--- main.py
+class D:
+    def __del__(self): print("del")
+def f(n):
+    x = "" or D()
+    print("after")
+    return 1
+print(f(0))
+#### hand_em-63
+> extract-method --range 4:5-5:1 --new-name extracted
+> extract-iife --range 4:5-5:1
+--- main.py
+class D:
+    def __del__(self): print("del")
+def f(n):
+    x = "s" if n else D()
+    print("after")
+    return 1
+print(f(0))
+#### hand_em-64
+> extract-method --range 5:5-7:1 --new-name extracted
+> extract-iife --range 5:5-7:1
+--- main.py
+class D:
+    def __del__(self): print("del")
+    def __neg__(self): return self
+def f(n):
+    x = -D()
+    y = not D()
+    print("after")
+    return 1
+print(f(0))
+#### hand_em-65
+> extract-method --range 3:5-5:1 --new-name extracted
+> extract-iife --range 3:5-5:1
+--- main.py
+def f(n):
+    global word
+    word = "w"
+    print(word)
+    return n
+print(f(2), word)
+#### hand_em-66
+> extract-method --range 5:9-7:1 --new-name extracted
+> extract-iife --range 5:9-7:1
+--- main.py
+def outer():
+    word = "o"
+    def f(n):
+        nonlocal word
+        word = "w"
+        print(word)
+        return n
+    f(1)
+    return word
+print(outer())
+#### hand_em-67
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+class K:
+    word = "w"
+    print(word)
+    other = 1
+print(K.word)
+#### hand_em-68
+> extract-method --range 3:9-5:1 --new-name extracted
+> extract-iife --range 3:9-5:1
+--- main.py
+class K:
+    def m(self, n):
+        word = "w" * n
+        self.w = word
+        return n
+k = K(); print(k.m(2), k.w)
+#### hand_em-69
+: python 3.7
+> extract-method --range 3:5-5:1 --new-name extracted
+> extract-iife --range 3:5-5:1
+--- main.py
+import asyncio
+async def f(n):
+    word = "w" * n
+    print(word)
+    await asyncio.sleep(0)
+    return n
+print(asyncio.run(f(2)))
+#### hand_em-70
+> extract-method --range 3:5-6:1 --new-name extracted
+> extract-iife --range 3:5-6:1
+--- main.py
+def f(n):
+    word = "old"
+    if n:
+        word = "new"
+    print(word)
+    return n
+print(f(0), f(1))
+#### hand_em-71
+> extract-method --range 3:5-6:1 --new-name extracted
+> extract-iife --range 3:5-6:1
+--- main.py
+def f(n):
+    word = "old"
+    if n:
+        word = "new"
+    print(n)
+    return word
+print(f(0), f(1))
+#### hand_em-72
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    word = "x"
+    return word
+print(f(0), f(1))
+#### hand_em-73
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    word += "x"
+    return n
+print(f(0), f(1))
+#### hand_em-74
+: python 3.7
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    other: word = 1
+    return n
+print(f(0), f(1))
+#### hand_em-75
+: python 3.8
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    return f"{word=}"
+print(f(0), f(1))
+#### hand_em-76
+: python 3.10
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "w"
+    print(word)
+    match n:
+        case 0 if word:
+            return "m"
+    return n
+print(f(0), f(1))
+#### hand_em-77
+> extract-method --range 2:5-5:1 --new-name extracted
+> extract-iife --range 2:5-5:1
+--- main.py
+def f(n):
+    word = "a"
+    word2 = "b" * n
+    print(word, word2)
+    try:
+        raise KeyError(n)
+    except KeyError as word:
+        pass
+    return n
+print(f(0), f(1))
+#### hand_em-78
+: python 3.7
+> extract-method --range 3:5-5:1 --new-name extracted
+> extract-iife --range 3:5-5:1
+--- main.py
+import contextlib
+def f(n):
+    word = "a"
+    print(word)
+    with contextlib.nullcontext(word):
+        pass
+    return n
+print(f(0), f(1))
+#### hand_em-79
+: python 3.9
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "a"
+    print(word)
+    @(lambda fn: word)
+    def g(): pass
+    return g
+print(f(0), f(1))
+#### hand_em-80
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    os = "a"
+    print(os)
+    import os
+    return os.sep
+print(f(0), f(1))
+#### hand_em-81
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "a"
+    print(word)
+    def g(x=word): return x
+    return g()
+print(f(0), f(1))
+#### hand_em-82
+> extract-method --range 2:5-4:1 --new-name extracted
+> extract-iife --range 2:5-4:1
+--- main.py
+def f(n):
+    word = "a"
+    print(word)
+    return list(word for _ in range(2))
+print(f(0), f(1))
+#### hand_em-83
+> extract-method --range 5:5-7:1 --new-name extracted
+> extract-iife --range 5:5-7:1
+--- main.py
+def f(n):
+    word = "o"
+    if n:
+        del word
+    word = "a"
+    print(word)
+    return n
+print(f(0), f(1))
+#### hand_em-84
+> extract-method --range 2:5-6:1 --new-name extracted
+> extract-iife --range 2:5-6:1
+--- main.py
+def f(n):
+    a = "x" * n
+    b = a + "y"
+    c = b + "z"
+    print(c)
+    return b
+print(f(0), f(1))
+#### hand_em-85
+> extract-method --range 4:9-7:1 --new-name extracted
+> extract-iife --range 4:9-7:1
+--- main.py
+def f(n):
+    i = 0
+    while i < n:
+        label = "odd" if i % 2 else "even"
+        print(i, label)
+        i += 1
+    return i
+print(f(3))
+#### hand_em-86
+> extract-method --range 3:9-5:1 --new-name extracted
+> extract-iife --range 3:9-5:1
+--- main.py
+def f(n):
+    for i in range(n):
+        tag = "t" * i
+        print(tag)
+        if i:
+            break
+    return tag
+print(f(3))
+#### hand_em-87
+> extract-method --range 3:9-5:1 --new-name extracted
+> extract-iife --range 3:9-5:1
+--- main.py
+def f(n):
+    for i in range(n):
+        tag = "t" * i
+        print(tag)
+        yield i
+print(list(f(3)))
