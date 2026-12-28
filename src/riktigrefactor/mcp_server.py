@@ -51,7 +51,7 @@ Commits: commit each refactoring on its own, apart from behavior changes, with t
 
 
 class _ProtocolError(Exception):
-    def __init__(self, code, message, data=None) -> None:
+    def __init__(self, code: int, message: str, data: object = None) -> None:
         super().__init__(message)
         self.code = code
         self.data = data
@@ -183,7 +183,9 @@ def serve(incoming, outgoing):
         try:
             message = json.loads(line.decode("utf-8"))
         except (ValueError, RecursionError):
-            response = _error(None, _PARSE_ERROR, "Parse error: a line is not JSON.")
+            response: dict[str, object] | None = _error(
+                None, _PARSE_ERROR, "Parse error: a line is not JSON."
+            )
         else:
             response = response_to(message)
         if response is not None:

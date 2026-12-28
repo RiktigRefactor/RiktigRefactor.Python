@@ -18,7 +18,7 @@ import unicodedata
 import warnings
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import TypeVar, Union
+from typing import Any, TypeVar, Union
 
 from riktigrefactor.text_positions import (
     TextPositions,
@@ -164,7 +164,7 @@ class _Positions:
         if self.count != len(self.tokens):
             raise ValueError("the tokens of the file cannot be established")
 
-    def _simplified(self, concrete: tuple) -> _Tree | None:
+    def _simplified(self, concrete: tuple[Any, ...]) -> _Tree | None:
         while len(concrete) == 2 and isinstance(concrete[1], tuple):
             concrete = concrete[1]
         if isinstance(concrete[1], str):

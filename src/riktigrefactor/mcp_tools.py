@@ -113,6 +113,7 @@ def _option_schema(name):
             "items": _location("One more occurrence.", ("selectionPattern",)),
             "description": "More occurrences to replace; `file` may be left out.",
         }
+    assert isinstance(schema, dict)
     return schema
 
 

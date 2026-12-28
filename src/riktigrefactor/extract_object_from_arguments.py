@@ -1011,7 +1011,10 @@ class _Grouping:
 
     def _expected_tree(self, file: SourceFile) -> ast.Module:
         """The file's tree with the calls, imports, and (in the function's own file) the function rewritten."""
-        position = lambda node: (node.lineno, node.col_offset)
+
+        def position(node: ast.expr | ast.stmt | ast.keyword) -> tuple[int, int]:
+            return node.lineno, node.col_offset
+
         read_positions = set()
         if file is self.file:
             read_positions = {position(read.node) for read in self.reads}

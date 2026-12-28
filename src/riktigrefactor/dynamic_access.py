@@ -6,6 +6,7 @@ import ast
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from typing import Any
 
 from riktigrefactor import newer_syntax
 from riktigrefactor.frames_of_python import reads_of_variables, uses_of_frames
@@ -81,7 +82,7 @@ class AnalyzedWorkspace:
     workspace: Workspace
     bindings: WorkspaceBindings
     parents: _Parents = field(default_factory=_Parents)
-    cache: dict = field(default_factory=dict)
+    cache: dict[object, Any] = field(default_factory=dict)
 
     def file(self, path: str) -> SourceFile:
         return self.workspace.files[path]
