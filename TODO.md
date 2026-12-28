@@ -102,6 +102,10 @@
     - A method is refused because `dict.fromkeys` is said to get it (`_locate` in `semantics.py`).
   - It cannot replace a type that is too wide, such as `ast.AST` where only a function is possible: the old type has to be removed by hand first, in a commit that mypy rejects.
   - The three methods of `ClassFamilies` that were tried are refused, because an object of the class is kept in the `dict` `AnalyzedWorkspace.cache`, which is said to be from outside the workspace.
+  - A trial on 40 random places in our source with a type that has `Any`, after removing that type: 28 were accepted, and the 12 others got `annotations-may-be-read`:
+    - 7 because a function of the standard library that does not read annotations gets an object of the class: `json.dumps` (5) and `dict.fromkeys` (2).
+      Knowing such functions would help the most.
+    - 5 for others: `functools.wraps` (2), which copies the annotations, `dataclass(frozen=True)`, `monkeypatch.setitem` in a test, and a class held by a parameter.
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
   Run adversarial passes on it until one finds nothing, also with stubs, `atexit`, `signal`, pytest plugins and older Pythons than 3.15.
 - Refactorings that must find every call, such as Reorder Parameters and Replace Parameter with Value, still refuse most functions of a project where one place uses `globals()` with a computed name, `exec`, `sys.modules`, or `f_globals`, as in toolz, boltons and flask, or where a doctest names the function.
