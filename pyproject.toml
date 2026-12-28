@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "riktigrefactor"
-version = "0.2.1"
+version = "0.4.0"
 description = "Seriously safe behavior-preserving refactorings for Python."
 readme = "pypi/README.md"
 requires-python = ">=3.7"
