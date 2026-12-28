@@ -428,7 +428,9 @@ class ClassFamilies:
             return None
         return symbol_of_class(self.context, file, found[0])
 
-    def receives_an_object(self, file: SourceFile, method: ast.AST) -> bool:
+    def receives_an_object(
+        self, file: SourceFile, method: ast.FunctionDef | ast.AsyncFunctionDef
+    ) -> bool:
         if method.name in METHODS_RECEIVING_THE_CLASS:
             return False
         made = what_decorators_make(self.context, file, method)
@@ -443,7 +445,9 @@ class ClassFamilies:
             decorates_for_pytest(self.context, file, d) for d in method.decorator_list
         )
 
-    def receives_a_class(self, file: SourceFile, method: ast.AST) -> bool:
+    def receives_a_class(
+        self, file: SourceFile, method: ast.FunctionDef | ast.AsyncFunctionDef
+    ) -> bool:
         if method.name == "__new__":
             return not method.decorator_list
         return what_decorators_make(self.context, file, method) is Made.CLASS_METHOD
@@ -857,7 +861,7 @@ class ClassFamilies:
         return True
 
     def _may_lose_track_of_the_class_it_receives(
-        self, file: SourceFile, method: ast.AST
+        self, file: SourceFile, method: ast.FunctionDef | ast.AsyncFunctionDef
     ) -> bool:
         if what_decorators_make(self.context, file, method) is None and any(
             self._is_builtin(file, d, "classmethod") for d in method.decorator_list
