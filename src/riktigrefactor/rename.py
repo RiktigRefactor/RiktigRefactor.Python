@@ -511,7 +511,7 @@ def _plan_method_rename(
                     (
                         d.class_definition.file,
                         d.class_definition.node,
-                        d.occurrence.node,
+                        d.occurrence.function_node,
                     )
                     for d in uses.definitions
                 ],

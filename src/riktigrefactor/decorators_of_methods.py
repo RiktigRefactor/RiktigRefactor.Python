@@ -121,15 +121,17 @@ def definitions_of_one_method(
     parts = [
         decorator.value
         for definition in defs[1:]
-        for decorator in definition.node.decorator_list
-        if is_accessor_of(decorator, definition.node.name)
+        for decorator in definition.function_node.decorator_list
+        if isinstance(decorator, ast.Attribute)
+        and is_accessor_of(decorator, definition.function_node.name)
     ]
     reads = [o for o in ordered if o not in defs]
     if (
         not defs
-        or what_decorators_make(context, file, defs[0].node) is not Made.PROPERTY
+        or what_decorators_make(context, file, defs[0].function_node)
+        is not Made.PROPERTY
         or any(
-            what_decorators_make(context, file, definition.node)
+            what_decorators_make(context, file, definition.function_node)
             is not Made.PART_OF_PROPERTY
             for definition in defs[1:]
         )

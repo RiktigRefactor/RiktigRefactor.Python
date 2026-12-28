@@ -6,6 +6,7 @@ For the agents that write refactorings; the code is in `src/riktigrefactor/seman
 It holds every identifier occurrence in the workspace.
 
 - An `Occurrence` has its file, its exact span (`start_offset`, `end_offset` in `SourceFile.text`), its `source_name` as written, its `role`, its `scope`, the `ast` `node`, the `symbol` it binds to, and `alternatives`.
+  Where the role says what the node is, ask for it as `attribute_node`, `expression_node`, `function_node`, `import_node`, or `parameter_node`, which have its type.
 - A `Symbol` is `(kind, module, scope path, name)`.
   Module-level names have an empty scope path.
   A scope path is a tuple of `ScopeKey(kind, start_offset)`, so symbols stay comparable between the texts before and after edits.

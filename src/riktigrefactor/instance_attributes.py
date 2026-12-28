@@ -111,7 +111,7 @@ def class_whose_instance_attribute_is_at(
     if not trusts_type_hints:
         return None
     families = class_families(context, trusts_type_hints=True)
-    hinted = families.type_hints.class_of(file, occurrence.node.value)
+    hinted = families.type_hints.class_of(file, occurrence.attribute_node.value)
     if hinted is None:
         return None
     [definition, *others] = families.definitions[hinted]
@@ -122,7 +122,7 @@ def _class_of_self(
     context: AnalyzedWorkspace, file: SourceFile, occurrence: Occurrence
 ) -> ast.ClassDef | None:
     """`self` here means: the first positional parameter, never rebound, of an undecorated method."""
-    base = occurrence.node.value
+    base = occurrence.attribute_node.value
     if not isinstance(base, ast.Name):
         return None
     module = context.bindings.module_of_file(file.path)
@@ -253,7 +253,7 @@ def uses_of_instance_attribute(
         settled = None
         if families.type_hints is not None and class_of_self is not class_node:
             settled = families.type_hints.settle(
-                file, occurrence.node.value, family, occurrence.symbol.name
+                file, occurrence.attribute_node.value, family, occurrence.symbol.name
             )
             if isinstance(settled, IsAnotherObject):
                 hints |= settled.hints

@@ -190,7 +190,7 @@ def _method_at(
                 statement
                 for statement in class_node.body
                 if isinstance(statement, _FUNCTION_NODES)
-                and statement.name == cursor.node.attr
+                and statement.name == cursor.attribute_node.attr
             ]
             if len(definitions) == 1:
                 return definitions[0], class_node
@@ -561,7 +561,7 @@ def _verify_new_tree(
         copied = copies.of(occurrence.node)
         if isinstance(copied, ast.Name):
             copied.id = receiver_name
-        else:
+        elif isinstance(copied, ast.arg):
             copied.arg = receiver_name
     for call in calls:
         copied_call = copies.of(call)

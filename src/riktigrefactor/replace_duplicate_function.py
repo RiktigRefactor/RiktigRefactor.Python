@@ -446,7 +446,8 @@ def _verify_result(
                 f"Where {duplicate.name} is called, {kept_symbol.name} means something else.",
             )
     old_file = old_workspace.files[path]
-    retargeted = {(call.node.lineno, call.node.col_offset) for call in calls}
+    called = [call.expression_node for call in calls]
+    retargeted = {(node.lineno, node.col_offset) for node in called}
 
     class Retarget(ast.NodeTransformer):
         def visit_Name(self, node: ast.Name) -> ast.Name:

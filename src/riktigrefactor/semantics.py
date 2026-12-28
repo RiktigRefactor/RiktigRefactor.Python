@@ -40,7 +40,6 @@ import sys
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any
 
 from riktigrefactor import name_locations, newer_syntax
 from riktigrefactor.import_roots import ImportRoots
@@ -226,12 +225,42 @@ class Occurrence:
     scope: Scope
     symbol: Symbol
     alternatives: tuple[Symbol, ...]
-    node: Any
+    node: ast.AST
     """The ast node: `Name`, `arg`, `alias`, `Attribute`, `keyword`, `FunctionDef`/`ClassDef` for definitions, ..."""
 
     @property
     def span(self) -> tuple[int, int]:
         return self.start_offset, self.end_offset
+
+    @property
+    def attribute_node(self) -> ast.Attribute:
+        """For the roles of attributes, and every occurrence of a symbol whose kind is ATTRIBUTE."""
+        assert isinstance(self.node, ast.Attribute)
+        return self.node
+
+    @property
+    def expression_node(self) -> ast.expr:
+        """For a read: a `Name` or an `Attribute`."""
+        assert isinstance(self.node, ast.expr)
+        return self.node
+
+    @property
+    def function_node(self) -> ast.FunctionDef | ast.AsyncFunctionDef:
+        """For the definition of a function; a class and a type alias are definitions too."""
+        assert isinstance(self.node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        return self.node
+
+    @property
+    def import_node(self) -> ast.alias:
+        """For a name that an import binds, or imports from a module."""
+        assert isinstance(self.node, ast.alias)
+        return self.node
+
+    @property
+    def parameter_node(self) -> ast.arg:
+        """For the role PARAMETER."""
+        assert isinstance(self.node, ast.arg)
+        return self.node
 
 
 @dataclass(frozen=True)
@@ -551,6 +580,13 @@ def _spells_an_attribute_reaching_every_namespace(node: ast.AST) -> bool:
     )
 
 
+@dataclass(frozen=True)
+class _ImportedMember:
+    module: str
+    name: str
+    is_relative: bool
+
+
 @dataclass
 class _Pending:
     role: OccurrenceRole
@@ -559,10 +595,11 @@ class _Pending:
     spelling: str
     name: str
     scope: Scope
-    node: Any
+    node: ast.AST
     resolution: str
     """"load", "bind", "attribute", "keyword", or "import-source"."""
-    detail: Any = None
+    detail: ast.AST | _ImportedMember | None = None
+    """The callee of a keyword, or the member of a module that an import names."""
 
 
 @dataclass
@@ -644,10 +681,10 @@ class _FileScopeWalker(ast.NodeVisitor):
         self,
         role: OccurrenceRole,
         span: name_locations.Span,
-        node: Any,
+        node: ast.AST,
         resolution: str,
         lookup_scope: Scope | None = None,
-        detail: Any = None,
+        detail: ast.AST | _ImportedMember | None = None,
         name: str | None = None,
     ) -> _Pending:
         start, end, spelling = span
@@ -757,7 +794,7 @@ class _FileScopeWalker(ast.NodeVisitor):
             ast.Store: OccurrenceRole.ATTRIBUTE_WRITE,
             ast.Del: OccurrenceRole.ATTRIBUTE_DELETE,
         }
-        self._add(roles[type(node.ctx)], span, node, "attribute", detail=node.value)
+        self._add(roles[type(node.ctx)], span, node, "attribute")
         if node.attr == "__dict__":
             self.dynamic_name_uses.append(
                 DynamicNameUse(self.file.path, span[0], span[1], "dunder-dict")
@@ -871,7 +908,7 @@ class _FileScopeWalker(ast.NodeVisitor):
                 first,
                 alias,
                 "import-source",
-                detail=(module, alias.name, node.level > 0),
+                detail=_ImportedMember(module, alias.name, node.level > 0),
                 name=alias.name,
             )
             if as_span is not None:
@@ -1484,7 +1521,9 @@ class _WorkspaceAnalyzer:
                 symbol = self.resolvers[path].resolve_binding(
                     spec.pending.scope, spec.pending.name
                 )
-                is_whole_path = spec.pending.node.asname is not None
+                alias = spec.pending.node
+                assert isinstance(alias, ast.alias)
+                is_whole_path = alias.asname is not None
                 imported = ImportedName(
                     file,
                     spec.pending.start_offset,
@@ -1685,15 +1724,19 @@ class _WorkspaceAnalyzer:
 
     def _resolve_deferred(self, path: str, pending: _Pending) -> Occurrence:
         if pending.resolution == "import-source":
-            module, name, is_relative = pending.detail
+            imported = pending.detail
+            assert isinstance(imported, _ImportedMember)
             others = self.roots.other_modules(
-                self.workspace.files[path], module, is_relative
+                self.workspace.files[path], imported.module, imported.is_relative
             )
             return self._occurrence(
                 path,
                 pending,
-                self._imported_member(path, module, name),
-                tuple(self.member_of_module(other, name) for other in sorted(others)),
+                self._imported_member(path, imported.module, imported.name),
+                tuple(
+                    self.member_of_module(other, imported.name)
+                    for other in sorted(others)
+                ),
             )
         if pending.resolution == "attribute":
             return self._occurrence(
@@ -1705,6 +1748,7 @@ class _WorkspaceAnalyzer:
         self, path: str, pending: _Pending
     ) -> tuple[Symbol, tuple[Symbol, ...]]:
         """The member of a module that the attribute certainly is, or an unknown attribute with the members that it can be."""
+        assert isinstance(pending.node, ast.Attribute)
         member, possible = self.meanings.members_read_by(
             self.workspace.files[path], pending.node
         )
@@ -1728,7 +1772,7 @@ class _WorkspaceAnalyzer:
 
     def _keyword_symbol(self, path: str, pending: _Pending) -> Symbol:
         unknown = Symbol(SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE, "", (), pending.name)
-        if pending.detail is None:
+        if not isinstance(pending.detail, ast.AST):
             return unknown
         origin = self.meanings.of_expression(
             self.workspace.files[path], pending.detail

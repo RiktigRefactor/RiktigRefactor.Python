@@ -278,7 +278,7 @@ class _Move:
             return statements[0], found[0]
         statement = node
         if isinstance(node, ast.Name):
-            statement = self.context.parents.of(file, node)
+            statement = self.context.parents.existing_parent_of(file, node)
         parent = self.context.parents.of(file, statement)
         if (
             isinstance(parent, ast.ClassDef)
@@ -956,7 +956,7 @@ class _Move:
                     where,
                 )
 
-            receiver = occurrence.node.value
+            receiver = occurrence.attribute_node.value
             found = None
             if isinstance(receiver, ast.Name):
                 found = self._class_named_by(use_file, receiver)
@@ -977,7 +977,11 @@ class _Move:
                         "or other code can give it another value.",
                         where,
                     )
-            if found is None or found[0] is not self.source_class:
+            if (
+                not isinstance(receiver, ast.Name)
+                or found is None
+                or found[0] is not self.source_class
+            ):
                 raise not_movable(
                     f"is not written {self.source_class.name}.{name}: a reference through an instance, self, cls or "
                     "another expression might find a subclass's or an instance's attribute instead"

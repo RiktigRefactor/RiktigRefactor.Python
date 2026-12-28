@@ -113,7 +113,7 @@ def _uses_of_the_builtins_module(
             occurrence.symbol
         )
         if is_module or occurrence.source_name == "__builtins__":
-            yield context.file(occurrence.file), occurrence.node
+            yield context.file(occurrence.file), occurrence.expression_node
 
 
 def _is_call_that_leaves_attribute_alone(
