@@ -114,7 +114,7 @@ _METHODS_PYTEST_LOOKS_UP = frozenset(
 
 def warnings_about_methods_of_pytest(
     context: AnalyzedWorkspace,
-    methods,
+    methods: list[tuple[SourceFile, ast.ClassDef, ast.FunctionDef | ast.AsyncFunctionDef]],
     class_names: list[str],
     new_name: str,
 ) -> Iterator[RefactoringWarning]:
