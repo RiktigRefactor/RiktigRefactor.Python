@@ -88,6 +88,9 @@
 - `npm install -g github:RiktigRefactor/RiktigRefactor.Python` leaves a broken link (npm 10 with Node.js 22); the URL of the `main.tar.gz` archive works.
 - `riktig-py doctor` says to update with `npm install --global`, also for an installation from PyPI.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
+- One Python 2 file, such as a test fixture, stops every refactoring in the workspace (`file-not-parseable`), and only Remove Unused Import has `--exclude`.
+  RiktigRefactor.Python2 had to move its Python 3 code into a directory of its own for this.
+- A workspace that has a `__main__.py` is refused as only a part of a project when a file of the repository outside it says `import __main__`, although that means the program that runs, which is rarely this file.
 - Add Type Annotation (its trial on 30 places of our own source, with the types of #96):
   - `typeImports`: 16 or more of them first needed an import, which it does not add yet.
   - A method is refused when another class has a method of the same name that is used as a value.
