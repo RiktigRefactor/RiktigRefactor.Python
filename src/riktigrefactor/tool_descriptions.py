@@ -287,9 +287,10 @@ TOOL_DESCRIPTIONS = {
         "A type checker reports a missing type, or a reader has to guess it.",
         "A cursor on the name of a function, for its returned value or, with `types`, for several types at once; or on a "
         "parameter.",
-        "Nothing can read the annotations at run time, and a type that Python evaluates is certain to work.",
+        "Nothing that visibly gets the function can read its annotations at run time, and a type that Python evaluates is "
+        "certain to work. Code that finds the function by a computed name is not looked for.",
         ("annotations-may-be-read", "annotation-may-fail", "type-not-certain"),
-        ("type", "types", "allowDynamicAccess"),
+        ("type", "types"),
     ),
     "unroll-loop": ToolDescription(
         "Replaces a small `for` loop with a copy of its body for each value.",

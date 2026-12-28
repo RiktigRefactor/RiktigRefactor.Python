@@ -3,6 +3,9 @@
 Annotations change nothing by themselves, but `typing.get_type_hints`, `inspect.signature`, `functools.singledispatch`,
 and many libraries choose what to do by them. There is no list of such libraries: whatever is not from the standard
 library and gets the function, or an object that has it, may read them.
+
+Code that reaches the function only by a name that it computes, by `eval`, or through a frame is not looked for: see
+docs/limitations.md.
 """
 
 from __future__ import annotations
@@ -10,16 +13,13 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Union
 
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
-from riktigrefactor.dynamic_access import (
-    AnalyzedWorkspace,
-    find_dynamic_access,
-)
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
-from riktigrefactor.protocol import DynamicAccess, Location
+from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import (
     Occurrence,
     OccurrenceRole,
@@ -37,8 +37,6 @@ class Reader:
     what: str
     """The subject of a sentence."""
     where: Location
-    needs_dynamic_access: bool = False
-    """It can have the function only from code that reaches it by a name or a list of members that it computes."""
 
 
 _WORDS_OF_READERS = {
@@ -47,8 +45,6 @@ _WORDS_OF_READERS = {
 }  # fmt: skip
 _WORDS_OF_READERS_OF_WHAT_IS_REGISTERED = {"singledispatch", "singledispatchmethod"}
 """They read the annotations only of a function that they are given."""
-_LISTS_MEMBERS = {"__dict__", "dir", "getmembers", "vars"}
-_GETS_A_MEMBER_BY_NAME = {"attrgetter", "getattr", "methodcaller"}
 _READER_IN_AN_EXAMPLE = re.compile(
     rf">>>.*\b({'|'.join(sorted(_WORDS_OF_READERS))}|signature|help)\b"
 )
@@ -76,12 +72,6 @@ _DECORATORS_THAT_GIVE_SOMETHING_ELSE = {
 }
 _ACCESSORS_OF_A_PROPERTY = {"setter", "getter", "deleter"}
 _METHODS_THAT_SIGNATURE_READS_OF_A_CLASS = {"__call__", "__init__", "__new__"}
-_ACCESSES_THAT_GIVE_ONE_OBJECT = {
-    DynamicAccess.FRAMES,
-    DynamicAccess.GETATTR,
-    DynamicAccess.LOCALS,
-}
-"""A library gets that only where the program gives it the result."""
 _READING_ROLES = {OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ}
 
 
@@ -181,20 +171,6 @@ class AnnotationReaders:
                     return Reader(str(name), _location(file, node))
         return None
 
-    def _members_are_found_by_computed_names(self) -> bool:
-        for file in self.context.workspace.files.values():
-            for node in ast.walk(file.tree):
-                if getattr(node, "attr", getattr(node, "id", None)) in _LISTS_MEMBERS:
-                    return True
-                if (
-                    isinstance(node, ast.Call)
-                    and getattr(node.func, "attr", getattr(node.func, "id", None))
-                    in _GETS_A_MEMBER_BY_NAME
-                    and not all(isinstance(one, ast.Constant) for one in node.args[1:2])
-                ):
-                    return True
-        return False
-
     def _is_only_compared(self, file: SourceFile, node: ast.AST) -> bool:
         """The string, or the display that has it, is an operand of `in` or `==`, also by the name of a constant."""
         parent = self.context.parents.of(file, node)
@@ -245,13 +221,9 @@ class AnnotationReaders:
     # ---- functions ---------------------------------------------------------------------------------------------
 
     def why_function_may_be_read(
-        self,
-        file: SourceFile,
-        function: FunctionNode,
-        symbol: Symbol,
-        allows_dynamic_access: bool,
+        self, file: SourceFile, function: FunctionNode, symbol: Symbol
     ) -> Reader | None:
-        """What may look at the annotations of the function, or None when that is ruled out."""
+        """What visibly gets the function and may look at its annotations, or None."""
         for decorator in function.decorator_list:
             if not self._is_harmless_decorator(file, decorator):
                 return Reader(
@@ -275,40 +247,6 @@ class AnnotationReaders:
         if is_method and function.name in _METHODS_THAT_SIGNATURE_READS_OF_A_CLASS:
             if code is not None:
                 return code
-        if allows_dynamic_access:
-            return None
-        if (
-            is_method
-            and code is not None
-            and self._members_are_found_by_computed_names()
-        ):
-            return replace(code, needs_dynamic_access=True)
-        return self._reader_by_dynamic_access(file, function, symbol, code, library)
-
-    def _reader_by_dynamic_access(
-        self,
-        file: SourceFile,
-        function: FunctionNode,
-        symbol: Symbol,
-        code: Reader | None,
-        library: Reader | None,
-    ) -> Reader | None:
-        looked_for = symbol
-        if isinstance(self.context.parents.of(file, function), ast.ClassDef):
-            looked_for = Symbol(SymbolKind.ATTRIBUTE, "", (), function.name)
-        for access, description, where in find_dynamic_access(
-            self.context, [looked_for]
-        ):
-            what: str | None = None
-            if access is DynamicAccess.EVAL:
-                what = description
-            elif code is not None:
-                what = f"{code.what}, which may get the function by {description},"
-                where = code.where
-            elif library is not None and access not in _ACCESSES_THAT_GIVE_ONE_OBJECT:
-                what = f"{library.what}, which may get the function by {description},"
-            if what is not None:
-                return Reader(what, where or file.location_of_node(function), True)
         return None
 
     def _is_harmless_decorator(self, file: SourceFile, decorator: ast.expr) -> bool:
@@ -482,20 +420,6 @@ class AnnotationReaders:
             elif definition[1] is wanted:
                 return True
         return False
-
-    # ---- modules -----------------------------------------------------------------------------------------------
-
-    def why_module_may_be_read(self, file: SourceFile) -> Reader | None:
-        """What may see that the module has annotations of its variables: also a list of its names has `__annotations__`."""
-        code = self.code_that_reads_annotations()
-        if code is not None:
-            return code
-        annotations = Symbol(SymbolKind.BINDING, file.module_key, (), "__annotations__")
-        for _, description, where in find_dynamic_access(
-            self.context, [annotations], also_when_only_seen=True
-        ):
-            return Reader(description, where or file.location_of_offsets(0, 0), True)
-        return None
 
 
 def _top(module: str) -> str:

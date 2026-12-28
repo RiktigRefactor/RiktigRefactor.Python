@@ -95,8 +95,6 @@
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
 - Add Type Annotation (its trial on 30 places of our own source, with the types of #96):
   - `typeImports`: 16 or more of them first needed an import, which it does not add yet.
-  - Without `--allow-dynamic-access` it refused all 30: our tests call `inspect.signature` and `typing.get_type_hints` on computed values, and our source has names such as `f_locals` in sets that count as access to frames.
-    Follow what is given to `inspect.signature`, and leave out strings that are only compared.
   - A method is refused when another class has a method of the same name that is used as a value.
   - Variables in the body of a class that is certainly plain.
   - A second trial, on 30 places chosen at random among the 174 that mypy reports, adds these, the most frequent first:

@@ -1112,7 +1112,6 @@ EXPLANATIONS: dict[str, Explanation] = {
         "Add Type Annotation: a decorator, a library, or code such as `typing.get_type_hints` may get the function, read its annotations, and do something else when it has them.",
         (
             "Look at the place that the message names: it may need the type, or ignore it.",
-            "Where only a computed name could reach the function, `allowDynamicAccess` adds the type anyway; that gives up a guarantee, so ask the user first.",
         ),
     ),
     "default-value-not-immutable": Explanation(

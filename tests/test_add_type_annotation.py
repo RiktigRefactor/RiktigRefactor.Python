@@ -118,15 +118,31 @@ def test_a_metaclass_of_the_workspace():
     assert _add(program, type="int").startswith("annotations-may-be-read")
 
 
-def test_code_that_may_reach_the_function_by_a_computed_name():
-    program = (
-        "import typing\n"
-        "def f(^x): return x\n"
-        "print(typing.get_type_hints(vars()[input()]))\n"
-    )
+@pytest.mark.parametrize(
+    "program",
+    [
+        "import typing\ndef f(^x): return x\nprint(typing.get_type_hints(vars()[input()]))\n",
+        "import inspect\nclass A:\n    def f(self, ^x): return x\n"
+        "print([inspect.signature(getattr(A, name)) for name in dir(A)])\n",
+        "import typing\ndef f(^x): return x\neval('print(typing.get_type_hints(f))')\n",
+    ],
+)
+def test_code_that_finds_the_function_by_a_computed_name_is_a_limitation(program):
+    assert 'x: "int"' in _add(program, type='"int"')
+
+
+@pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
+def test_code_that_lists_the_names_of_the_module_is_a_limitation():
+    program = "^COUNT = 1\nprint(list(globals()))\n"
+
+    assert _add(program, type='"int"').startswith('COUNT: "int" = 1\n')
+
+
+@pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
+def test_code_that_reads_the_annotations_of_the_module():
+    program = "^COUNT = 1\nprint(__annotations__)\n"
 
     assert _add(program, type="int").startswith("annotations-may-be-read")
-    assert 'x: "int"' in _add(program, type='"int"', allow_dynamic_access=True)
 
 
 def test_types_for_a_name_that_is_no_parameter():

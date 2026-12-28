@@ -1,7 +1,7 @@
 """Add Type Annotation: writes down the type of a parameter, a returned value, a variable, or an attribute.
 
 See docs/add-type-annotation.md. The caller gives the type. This module proves that adding it does not change what the
-program does, and makes no claim that the type is right.
+program does, within docs/limitations.md, and makes no claim that the type is right.
 """
 
 from __future__ import annotations
@@ -28,7 +28,6 @@ from riktigrefactor.names_set_from_outside import (
 )
 from riktigrefactor.own_scope import FUNCTIONS, nodes_of_the_scope
 from riktigrefactor.protocol import (
-    ALL_DYNAMIC_ACCESSES_OPTION,
     TYPE_OPTION,
     TYPES_OPTION,
     AddTypeAnnotationRequest,
@@ -39,7 +38,6 @@ from riktigrefactor.protocol import (
     Success,
     TextEdit,
     experimental_refactoring,
-    true_or_false_option,
 )
 from riktigrefactor.refactoring_descriptor import (
     AtCursor,
@@ -117,7 +115,6 @@ class _AddTypeAnnotation:
         self.file = context.file(request.file)
         self.module = context.bindings.module_of_file(self.file.path)
         self.target = self._target_at(self.file.offset_of_position(request.position))
-        self.allows_dynamic_access = request.allow_dynamic_access
         self.annotations = [
             self._annotation(node, text)
             for node, text in self._wanted_annotations(request)
@@ -274,7 +271,7 @@ class _AddTypeAnnotation:
             if occurrence.role is OccurrenceRole.DEFINITION
         ]
         found = AnnotationReaders(self.context).why_function_may_be_read(
-            self.file, function, symbol, self.allows_dynamic_access
+            self.file, function, symbol
         )
         if found is None:
             return
@@ -282,7 +279,6 @@ class _AddTypeAnnotation:
             _Codes.ANNOTATIONS_MAY_BE_READ,
             f"{found.what} may read the annotations of {function.name}, and do something else when it has them.",
             found.where,
-            self._suggestion_to_allow() if found.needs_dynamic_access else None,
         )
 
     def _check_assignment(self, statement: ast.Assign) -> None:
@@ -329,14 +325,13 @@ class _AddTypeAnnotation:
                 "In the body of a class, a variable with a type can be a field, as for @dataclass; that is not supported "
                 "yet."
             )
-        found = AnnotationReaders(self.context).why_module_may_be_read(self.file)
-        if found is None or self.allows_dynamic_access:
+        found = AnnotationReaders(self.context).code_that_reads_annotations()
+        if found is None:
             return None
         raise RefusalError(
             _Codes.ANNOTATIONS_MAY_BE_READ,
             f"{found.what} may see that the module has annotations.",
             found.where,
-            self._suggestion_to_allow(),
         )
 
     def _scope_around(self, node: ast.AST) -> ast.AST:
@@ -347,12 +342,6 @@ class _AddTypeAnnotation:
             parent = self.context.parents.of(self.file, parent)
         assert parent is not None
         return parent
-
-    def _suggestion_to_allow(self) -> str:
-        return (
-            "To add the type anyway, which can change behavior, set the option "
-            f"{ALL_DYNAMIC_ACCESSES_OPTION}."
-        )
 
     # ---- the change --------------------------------------------------------------------------------------------
 
@@ -703,7 +692,6 @@ def _request_from_command_line(
         location.selection_pattern,
         type=unnamed[0] if unnamed else None,
         types=tuple((name, text) for name, text in named),
-        allow_dynamic_access=arguments.allow_dynamic_access,
     )
 
 
@@ -715,12 +703,6 @@ def _add_command_line_options(command: argparse.ArgumentParser) -> None:
         metavar="TYPE",  # one with brackets makes `--help` fail on Python 3.5
         help="the type of what the cursor is on; or, on the name of a function, NAME=TYPE for each parameter, "
         "and return=TYPE; may be repeated. Without it, a function that returns nothing gets -> None",
-    )
-    command.add_argument(
-        "--allow-dynamic-access",
-        action="store_true",
-        help="add the type even if code that reads annotations may reach the function by getattr, vars(), eval, or the "
-        "like; this can change behavior",
     )
 
 
@@ -736,7 +718,6 @@ DESCRIPTOR = RefactoringDescriptor(
         location.selection_pattern,
         type=_text_option(options, TYPE_OPTION),
         types=_types_option(options),
-        allow_dynamic_access=true_or_false_option(options, ALL_DYNAMIC_ACCESSES_OPTION),
     ),
     add_command_line_options=_add_command_line_options,
     request_from_command_line=_request_from_command_line,
