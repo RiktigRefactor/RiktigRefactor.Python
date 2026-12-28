@@ -365,7 +365,7 @@ def _reflective_name_in_string(
     )
 
 
-def attribute_names_in_call(node: ast.AST) -> set[str]:
+def attribute_names_in_call(node: ast.AST | None) -> set[str]:
     """The names in the strings that `getattr(x, "name")` or `attrgetter("a.name")` gets."""
     if not isinstance(node, ast.Call):
         return set()

@@ -648,6 +648,7 @@ def _plan_call(
 ) -> _CallPlan:
     file = context.file(occurrence.file)
     call = context.parents.of(file, occurrence.node)
+    assert isinstance(call, ast.Call)  # _call_at and _every_call refuse other uses
     location = file.location_of_node(call)
     caller = occurrence.scope
     if caller.kind is not ScopeKind.FUNCTION or not isinstance(
@@ -821,7 +822,7 @@ def _statement_that_evaluates_the_call_first(
     context: AnalyzedWorkspace, file: SourceFile, call: ast.Call
 ) -> ast.stmt:
     location = file.location_of_node(call)
-    node = call
+    node: ast.AST = call
     parent = context.parents.of(file, node)
     while not isinstance(parent, ast.stmt):
         if parent is None or not _is_evaluated_first_in(parent, node):

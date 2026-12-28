@@ -91,16 +91,17 @@ def move_to_module_level(
                 where,
             )
 
-    outermost = function
+    outermost: ast.AST = function
     while not isinstance(context.parents.of(file, outermost), ast.Module):
-        outermost = context.parents.of(file, outermost)
+        outermost = context.parents.existing_parent_of(file, outermost)
+    assert isinstance(outermost, ast.stmt)
     insert_at = start_including_comments_above(file, outermost)
     newline = newline_of(file.text)
     start, end = lines_of_statement(file, function)
     start = start_including_comments_above(file, function)
     moved_text = _dedented_source(file, function, start, end)
     replacement = ""
-    parent = context.parents.of(file, function)
+    parent = context.parents.existing_parent_of(file, function)
     if any(block == [function] for _, block in ast.iter_fields(parent)):
         replacement = _indentation_of(file, function) + "pass" + newline
     else:
@@ -240,7 +241,7 @@ def _check_every_use_is_a_call_after_the_definition(
     function: _FunctionNode,
     symbol: Symbol,
 ) -> None:
-    parent = context.parents.of(file, function)
+    parent = context.parents.existing_parent_of(file, function)
     block = next(
         value
         for _, value in ast.iter_fields(parent)

@@ -795,8 +795,8 @@ def _refuse_two_imports_in_one_block(
         ):
             continue
         file = context.file(occurrence.file)
-        statement = context.parents.of(file, occurrence.node)
-        block = context.parents.of(file, statement)
+        statement = context.parents.existing_parent_of(file, occurrence.node)
+        block = context.parents.existing_parent_of(file, statement)
         blocks = [
             value
             for _, value in ast.iter_fields(block)

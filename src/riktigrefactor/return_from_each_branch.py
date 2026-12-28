@@ -121,9 +121,10 @@ def _if_statement_and_return_at_cursor(
                 and _is_return_of_variable(variable, following[0])
             ):
                 return statement, following[0]
-            statement = parents.of(file, statement)
-            if following or not isinstance(statement, ast.If):
+            parent = parents.of(file, statement)
+            if following or not isinstance(parent, ast.If):
                 break
+            statement = parent
     raise RefusalError(
         ReturnFromEachBranchCodes.NOT_RETURNED_AFTER_IF,
         "The cursor is not on `return name` right after an `if` statement, or on the last assignment of a branch "

@@ -567,10 +567,12 @@ class ClassFamilies:
         for binding in self.bindings.binding_occurrences_of(origin):
             binding_file = self.context.file(binding.file)
             statement = self.context.parents.of(binding_file, binding.node)
-            is_whole_target = (
-                isinstance(statement, ast.Assign) and binding.node in statement.targets
-            ) or isinstance(statement, (ast.AnnAssign, newer_syntax.NamedExpr))
-            if not is_whole_target or statement.value is None:
+            if isinstance(statement, ast.Assign):
+                if binding.node not in statement.targets:
+                    return []
+            elif not isinstance(statement, (ast.AnnAssign, newer_syntax.NamedExpr)):
+                return []
+            if statement.value is None:
                 return []
             values.append((binding_file, statement.value))
         return values
@@ -668,10 +670,11 @@ class ClassFamilies:
     def _extends_a_property(self, file: SourceFile, node: ast.AST) -> bool:
         """`@total.setter`"""
         attribute = self.context.parents.of(file, node)
+        if not isinstance(attribute, ast.Attribute):
+            return False
         function = self.context.parents.of(file, attribute)
         return (
-            isinstance(attribute, ast.Attribute)
-            and attribute.attr in ("getter", "setter", "deleter")
+            attribute.attr in ("getter", "setter", "deleter")
             and isinstance(function, _FUNCTION_DEFINITIONS)
             and attribute in function.decorator_list
         )
@@ -985,12 +988,14 @@ class ClassFamilies:
         self, file: SourceFile, attribute: ast.Attribute, name: str, family: Family
     ) -> bool:
         statement = self.context.parents.of(file, attribute)
-        is_assigned = (
-            isinstance(statement, ast.Assign) and attribute in statement.targets
-        ) or (
-            isinstance(statement, ast.AugAssign)
-            and any(self.bindings_in_class(m, name) for m in self.members(family))
-        )
+        if isinstance(statement, ast.Assign):
+            is_assigned = attribute in statement.targets
+        elif isinstance(statement, ast.AugAssign):
+            is_assigned = any(
+                self.bindings_in_class(m, name) for m in self.members(family)
+            )
+        else:
+            return False
         return (
             not is_dunder_name(name)
             and is_assigned
