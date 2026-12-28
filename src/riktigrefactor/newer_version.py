@@ -15,7 +15,7 @@ PACKAGE_NAME = "riktig-py"
 DEFAULT_REGISTRY = "https://registry.npmjs.org/"
 REGISTRY_TIMEOUT_SECONDS = 15
 
-_VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-main\.(\d+))?$")
+_VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-ci\.(\d+))?$")
 
 
 @dataclass(frozen=True)

@@ -36,8 +36,14 @@ It cannot assume a version before 3.10, so only the tests find what Python 3.7 t
 
 ```shell
 ./release 1.2.3       # a release
-./release prerelease  # a prerelease, such as PyPI 0.1.0a9 and npm 0.1.0-main.9
+./release prerelease  # a prerelease, such as npm and GitHub 0.1.0-ci.9, and on PyPI, which does not allow that form, 0.1.0a9
 ```
+
+The version in `main`, in `pyproject.toml`, `version.py` and `package.json`, is the next version to release.
+A prerelease is named after it.
+After a release, the workflow raises it by a patch.
+When the changes since the release call for a minor or major version by the [specification's rule](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/testing-releases-and-telemetry.md), raise it by hand, such as with `python3 scripts/release_version.py set 1.3.0`.
+The workflow publishes only a version above the latest release, which is the highest tag `vX.Y.Z`.
 
 Before it publishes, the workflow runs all tests, and [uses the packed tool as a user does](https://github.com/RiktigRefactor/RiktigRefactor.FuzzTesting/blob/main/docs/design.md#as-a-user): it follows the tutorial and the katas, and refactors a huge project and runs its tests, which takes about half an hour.
 It needs a GitHub login: run `mise exec -- gh auth login` once.
