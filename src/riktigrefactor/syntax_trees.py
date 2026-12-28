@@ -389,7 +389,7 @@ def _set_position(
     node.end_col_offset = source.utf8_column_of(node.end_lineno, end)
 
 
-def _unexplained(node) -> ValueError:
+def _unexplained(node: ast.expr | ast.stmt) -> ValueError:
     return ValueError(
         f"the positions in the brackets on line {node.lineno} cannot be established; "
         "Python 3.9 and later give them"
