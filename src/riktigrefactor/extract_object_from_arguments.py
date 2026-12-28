@@ -222,7 +222,7 @@ class _Grouping:
         the same arguments, and code that may reach the class or its `__init__` without naming the class.
         """
         module = self.bindings.module_of_file(self.file.path)
-        if "__new__" in module.scope_of(self.class_node).bound_names:
+        if "__new__" in module.existing_scope_of(self.class_node).bound_names:
             raise self.refuse(
                 ExtractObjectFromArgumentsCodes.CALL_NOT_CONVERTIBLE,
                 f"{self.class_node.name} defines __new__, which gets the same arguments.",

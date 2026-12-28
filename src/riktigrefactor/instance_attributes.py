@@ -397,7 +397,7 @@ def _check_class_definition_is_closed(
             f"{class_node.name} has a base class, class keyword or decorator.", location
         )
     module = context.bindings.module_of_file(file.path)
-    class_scope = module.scope_of(class_node)
+    class_scope = module.existing_scope_of(class_node)
     conventional = names & NAMES_THE_LANGUAGE_LOOKS_UP
     if conventional:
         raise _unsupported(

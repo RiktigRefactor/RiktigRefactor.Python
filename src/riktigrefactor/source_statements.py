@@ -10,9 +10,11 @@ import tokenize
 
 from riktigrefactor import newer_syntax
 from riktigrefactor.protocol import RefusalCodes, RefusalError
+from riktigrefactor.text_positions import end_of_match
 from riktigrefactor.workspace import SourceFile
 
 _ENCODING_DECLARATION = re.compile(r"[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+")
+_BLANK_LINES = re.compile(r"(?:[ \t]*\r?\n)*")
 _TRIVIA = re.compile(r"(?:\s|#[^\r\n]*)*")
 _NESTED_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 
@@ -114,6 +116,10 @@ def lines_of_statement(file: SourceFile, statement: ast.stmt) -> tuple[int, int]
     if last_line < file.line_count:
         return file.line_start_offset(first_line), file.line_start_offset(last_line + 1)
     return file.line_start_offset(first_line), len(file.text)
+
+
+def end_of_blank_lines(text: str, start: int) -> int:
+    return end_of_match(_BLANK_LINES, text, start)
 
 
 def last_line_of(statement: ast.stmt) -> int:

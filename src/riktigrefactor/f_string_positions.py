@@ -17,7 +17,7 @@ from riktigrefactor.syntax_trees_before_python_3_8 import (
     IS_BEFORE_PYTHON_3_8,
     as_in_python_3_8,
 )
-from riktigrefactor.text_positions import TextPositions
+from riktigrefactor.text_positions import TextPositions, end_of_match
 
 POSITIONS_MAY_BE_WRONG = sys.version_info < (3, 10, 6)
 _START_OF_STRING = re.compile(r"""([A-Za-z]*)('''|\"""|'|")""")
@@ -112,7 +112,7 @@ def _fields_of_strings(text: str, start: int, end: int) -> list[_Field]:
         if "f" in prefix:
             scanner = _Scanner(text, opening.end(), body_end, is_raw="r" in prefix)
             fields += scanner.fields(in_format_spec=False)
-        position = _SPACE_BETWEEN_STRINGS.match(text, body_end + len(quote)).end()
+        position = end_of_match(_SPACE_BETWEEN_STRINGS, text, body_end + len(quote))
     return fields
 
 

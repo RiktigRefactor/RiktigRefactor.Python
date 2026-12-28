@@ -23,6 +23,7 @@ from typing import Any, TypeVar, Union
 from riktigrefactor.text_positions import (
     TextPositions,
     as_tokenized,
+    end_of_match,
     is_layout,
     tokens_of,
 )
@@ -153,7 +154,7 @@ class _Positions:
         except (tokenize.TokenError, SyntaxError) as error:
             raise ValueError("the tokens of the file cannot be established") from error
         # Python ignores the declared encoding of a text that is decoded already, and `parser` does not.
-        head = _FIRST_TWO_LINES.match(text).end()
+        head = end_of_match(_FIRST_TWO_LINES, text, 0)
         text = _CODING_COMMENT.sub(" ", text[:head]) + text[head:]
         parse = parser.expr if mode == "eval" else parser.suite
         with warnings.catch_warnings():
@@ -507,7 +508,7 @@ class _Positions:
                 # As Python 3.8 does, which `syntax_trees` corrects.
                 parameter.end_lineno = parameter.lineno
                 name = self.source.offset_of(parameter.lineno, parameter.col_offset)
-                name = re.compile(r"\w+").match(self.source.text, name).end()
+                name = end_of_match(re.compile(r"\w+"), self.source.text, name)
                 parameter.end_col_offset = self.source.utf8_column_of(
                     parameter.lineno, name
                 )

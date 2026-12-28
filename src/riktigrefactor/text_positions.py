@@ -18,6 +18,13 @@ _LAYOUT = {
 }
 
 
+def end_of_match(pattern: "re.Pattern[str]", text: str, start: int) -> int:
+    """For a pattern that matches at any place, if only an empty text."""
+    found = pattern.match(text, start)
+    assert found is not None
+    return found.end()
+
+
 def is_layout(token_type: int) -> bool:
     return token_type in _LAYOUT
 

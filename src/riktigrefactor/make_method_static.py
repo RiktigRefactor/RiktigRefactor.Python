@@ -531,9 +531,11 @@ def _edit_of_call(
             f"{class_name}.{call.func.attr}({receiver_text})",
         )
     first = min(file.start_offset(argument) for argument in following)
-    space = _OPENING_PARENTHESIS_AND_SPACE.fullmatch(
+    opening = _OPENING_PARENTHESIS_AND_SPACE.fullmatch(
         file.text[file.end_offset(call.func) : first]
-    ).group(1)
+    )
+    assert opening is not None  # _check_call_can_name_the_class refuses other calls
+    space = opening.group(1)
     return workspace.edit(
         file.path,
         start,

@@ -3,12 +3,11 @@
 ## Remaining work
 
 - Check the types with mypy as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
-  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 777 findings that are left, in 80 of the 160 files of `src`.
+  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 748 findings that are left, in 78 of the 160 files of `src`.
   Next, one kind of finding or a few at a time, deleting their suppressions.
   Nothing reports a suppression that no finding needs any more, so look for those by hand each time: run mypy without the suppressions and compare.
-  1. Null checks and wrong types: `attr-defined` (174), `arg-type` (185), `union-attr` (112) and `assignment` (26).
+  1. Null checks and wrong types: `attr-defined` (174), `arg-type` (184), `union-attr` (84) and `assignment` (26).
      Many have a few causes, such as `parents.of` returning `ast.AST | None`.
-     Paused: the branch `mypy-parents` has the first part, about scopes that exist and patterns that always match, and needs only a pull request.
   2. `explicit-override` (54), like `override` in C#.
      `typing.override` is new in Python 3.12, so older versions need a replacement for it.
   3. `Any`, which is like `dynamic` in C#: `explicit-any` (177) and `no-any-return` (31).

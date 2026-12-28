@@ -142,7 +142,7 @@ def why_class_definition_is_not_closed(
         or class_node.decorator_list
     ):
         return "has a base class, class keyword or decorator"
-    if "__getattribute__" in module.scope_of(class_node).bound_names:
+    if "__getattribute__" in module.existing_scope_of(class_node).bound_names:
         return "defines __getattribute__"
     class_symbol = symbol_of_class(context, file, class_node)
     if len(

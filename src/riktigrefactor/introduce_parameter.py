@@ -181,7 +181,7 @@ class _IntroduceParameter:
             for occurrence in self.module.occurrences_of_node(self.node)
             if occurrence.role is OccurrenceRole.DEFINITION
         )
-        self.path = self.module.scope_of(self.node).path
+        self.path = self.module.existing_scope_of(self.node).path
         self.signature = _Signature.of(self.node.args)
         self._check_function_is_supported()
         self.assignment = self._assignment_that_the_parameter_replaces()
