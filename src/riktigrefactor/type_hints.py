@@ -453,8 +453,11 @@ class TypeHints:
                 ):
                     yield None
                 else:
-                    found = standard_object(origin)
-                    yield found if isinstance(found, type) else origin.name
+                    classes = classes_it_stands_for(standard_object(origin))
+                    if classes is None:
+                        yield origin.name
+                    else:
+                        yield from classes
 
     def _ancestors(self, class_symbol: Symbol) -> list[Symbol | type | str | None]:
         """The class itself first, then its bases, those of the nearest classes first."""

@@ -338,6 +338,55 @@ def test_a_hint_that_a_base_class_from_typing_does_not_stand_for(base, unrelated
     assert [edit.start.line for edit in result.edits] == [6]
 
 
+@pytest.mark.parametrize(
+    ("base", "hint"),
+    [
+        ("dict", "dict"),
+        ("typing.Dict[str, int]", "typing.Dict[str, int]"),
+        ("NamedTuple", "typing.Tuple[int]"),
+    ],
+)
+def test_a_type_test_for_a_subclass_of_what_the_hint_names(base, hint):
+    program = _CLASS_BASED_ON_NAMED_TUPLE.replace("(NamedTuple)", f"({base})")
+
+    result = _rename(
+        f"{program}def f(x: {hint}):\n    if isinstance(x, Price): x.total()",
+        "def total",
+    )
+
+    assert isinstance(result, Success), result.reasons[0]
+    assert [edit.start.line for edit in result.edits] == [6, 9]
+
+
+@pytest.mark.parametrize("base", ["dict", "typing.Dict[str, int]", "NamedTuple"])
+def test_a_type_test_that_contradicts_the_hint(base):
+    program = _CLASS_BASED_ON_NAMED_TUPLE.replace("(NamedTuple)", f"({base})")
+
+    result = _rename(
+        f"{program}def f(x: int):\n    if isinstance(x, Price): x.total()", "def total"
+    )
+
+    assert "contradict each other" in result.reasons[0].message
+
+
+@pytest.mark.parametrize(
+    ("base", "hint"),
+    [("typing.Dict[str, int]", "dict"), ("NamedTuple", "tuple")],
+)
+def test_another_class_with_the_name_that_is_based_on_what_the_hint_names(base, hint):
+    program = _CLASS_BASED_ON_NAMED_TUPLE.replace("(NamedTuple)", f"({base})")
+
+    result = _rename(
+        f"{program}class Order:\n    def save(self): ...\n"
+        f"class Other(Price):\n    def save(self): ...\n"
+        f"def f(x: typing.Union[Order, {hint}]): x.save()"
+    )
+
+    assert f"it may also be an object of {hint}, which may have save too" in (
+        result.reasons[0].message
+    )
+
+
 def _standard_classes_that_can_be_a_base():
     public = [thing for name, thing in vars(typing).items() if name[0] != "_"]
     for base in [*public, *_names_by_base()]:
