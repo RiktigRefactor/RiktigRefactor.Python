@@ -1269,7 +1269,7 @@ def _check_parameter(
 
 
 def _refuse_keywords_to_a_replaced_function(
-    context: AnalyzedWorkspace, parameter: Symbol, owner
+    context: AnalyzedWorkspace, parameter: Symbol, owner: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
 ) -> None:
     """`patch("lib.function", fake)`: a call by that name passes its keywords to the fake, whose parameters stay."""
     bindings = context.bindings
