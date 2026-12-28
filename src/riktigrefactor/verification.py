@@ -14,7 +14,7 @@ import warnings
 from bisect import bisect_left, bisect_right
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import accumulate
 
 from riktigrefactor.protocol import (
@@ -92,7 +92,9 @@ class _Mapper:
         moved_symbols: Mapping[Symbol, Symbol] | None = None,
         occurrences_keeping_their_name: frozenset[tuple[str, int]] = frozenset(),
         renamed_attributes: Mapping[tuple[str, int], str] | None = None,
+        occurrences_with_one_meaning: frozenset[tuple[str, int]] = frozenset(),
     ) -> None:
+        self.occurrences_with_one_meaning = occurrences_with_one_meaning
         self.renamed_attributes = renamed_attributes or {}
         self.occurrences_keeping_their_name = occurrences_keeping_their_name
         self.moved_symbols = moved_symbols or {}
@@ -160,6 +162,8 @@ class _Mapper:
             )
         symbol = self.map_symbol(occurrence.symbol)
         origin = self.map_symbol(self._origin_before(occurrence.symbol))
+        if self.has_one_meaning(occurrence):
+            occurrence = replace(occurrence, alternatives=())
         alternatives = [
             self.map_symbol(alternative)
             for alternative in _alternatives_to_compare(occurrence)
@@ -176,6 +180,12 @@ class _Mapper:
             tuple(a for a in alternatives if a is not None),
             origin,
         )
+
+    def has_one_meaning(self, occurrence: Occurrence) -> bool:
+        return (
+            occurrence.file,
+            occurrence.start_offset,
+        ) in self.occurrences_with_one_meaning
 
 
 def _alternatives_to_compare(occurrence: Occurrence) -> tuple[Symbol, ...]:
@@ -217,6 +227,7 @@ def verify_edits(
     moved_symbols: Mapping[Symbol, Symbol] | None = None,
     occurrences_keeping_their_name: frozenset[tuple[str, int]] = frozenset(),
     renamed_attributes: Mapping[tuple[str, int], str] | None = None,
+    occurrences_with_one_meaning: frozenset[tuple[str, int]] = frozenset(),
 ) -> Workspace:
     """Returns the workspace after the edits, or raises `RefusalError` (internal-verification-failed).
 
@@ -231,6 +242,8 @@ def verify_edits(
     renamed, such as another class's `self.name`, which shares its symbol with the renamed attribute.
     `renamed_attributes` gives the new name of an attribute at a (file, start offset), such as a use of a method: every
     attribute with the same spelling is one symbol, and those of other objects keep their name or get another.
+    `occurrences_with_one_meaning` are the (file, start offset) of names in a class body that the body has certainly
+    bound before, such as `total` in `@total.setter`, so they cannot mean a global, as such a name otherwise can.
     `returned_imports` are import-bound symbols (as before the edits) that the refactoring turned into plain
     variables: they were bound by an import inside the edited text, which now returns the name, so they stop being
     import aliases. Any other change of an alias's origin is still a failure.
@@ -257,6 +270,7 @@ def verify_edits(
         moved_symbols,
         occurrences_keeping_their_name,
         renamed_attributes,
+        occurrences_with_one_meaning,
     )
     for symbol in renamed_symbols:  # finds a merge also when nothing uses the symbols
         mapper.map_symbol(symbol)
@@ -401,6 +415,8 @@ def _compare_region(
     new_occurrences: list[Occurrence],
 ) -> None:
     expected = Counter(mapper.fingerprint(o) for o in old_occurrences)
+    if any(mapper.has_one_meaning(old) for old in old_occurrences):
+        new_occurrences = [replace(new, alternatives=()) for new in new_occurrences]
     actual = Counter(_fingerprint_of_new(after, o) for o in new_occurrences)
     if expected != actual:
         raise _verification_failed(

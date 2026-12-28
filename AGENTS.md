@@ -6,6 +6,7 @@ A refactoring gets its ✅ only by the steps in [hardening.md](https://github.co
 
 When asked to "build" or "test", run `./build-and-test`.
 Also run it automatically before each commit.
+Run `mise run quick-check` before every push: it takes seconds, and finds wrong types and what does not import with the newest Python, 3.7, or 3.5.
 Run `./run ARGS` to build the command line from source and run it with those arguments, in the current directory.
 For a quick run while working, pass a filter to `./build-and-test`, which hands it to pytest: `./build-and-test -q -k "extract_method or extract-method"` runs the tests whose names contain either spelling: unit tests use underscores, and case tests use the hyphenated names of their directories (about 20 seconds instead of 4 minutes on 2 cores).
 
@@ -20,6 +21,9 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `workspace.py`: loading a project root, module names, and offset/position conversion (`ast` columns are UTF-8 bytes; protocol columns are Unicode scalar values).
 - `source_files.py`: which files are source, links to directories, and whether `src` is a package.
 - `enclosing_project.py`: whether a workspace is only a part of a project, which is a mistake in the request.
+- `python_version.py`: which version of Python a workspace is checked against, from the option, a setting, or an exact version in the project's files (`version_specifiers.py` reads specifiers, `toml_values.py` TOML without `tomllib`, and `setup_script.py` finds the call of `setup` in a `setup.py`); `other_python.py` finds that Python and runs the tool with it.
+  Only the command line and the MCP server choose a version; the library and most tests check against the running Python.
+  A test of what users get has the marker `projects_name_their_python`, or a `riktig.toml` when it starts a process.
 - `semantics.py`: the binding model; every name occurrence and the symbol it binds to.
   See [docs/semantic-model.md](docs/semantic-model.md).
 - `standard_modules.py`: the modules that Python finds before any file, so a workspace file with such a name is not what an import means.
@@ -47,6 +51,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `names_in_build_files.py`: the words of `pyproject.toml`, `setup.cfg`, `setup.py`, `tox.ini`, and the files that `setup.cfg` reads, which may name a module and an object in it.
 - `strings_as_types.py`: strings that are evaluated by name as types, such as string annotations.
 - `spelled_names.py`: whether anything in the workspace spells a name; `star_imports.py`: where a star import takes a global; `dunder_all.py`: the one place that decides whether anything but the statements of a module may set its `__all__`; `function_uses.py`: uses of a function that cannot call it; `literals.py`: literals of immutable types.
+- `names_given_to_factories.py`: names that an object gets as a string, by which pickle finds it.
 - `own_scope.py`: the code that a function runs itself, which includes the headers of the functions and classes in it.
 - `context_managers.py`: which `with` statements certainly let every exception go on.
 - `plain_values.py`: expressions that certainly give a value of an immutable builtin type, whose end nothing can see, and variables that hold only these; the two extractions leave such a variable out when it is unread, and Remove Unused Returned Value removes one.
@@ -61,11 +66,12 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin; every refactoring that moves code to another module, or adds a global, asks it.
 - `source_statements.py`: where statements are in source text.
 - `field_annotations.py`: whether a parameter's annotation can become the annotation of a dataclass field.
+- `annotation_readers.py`: what may read the annotations of a function at run time, for Add Type Annotation.
 - `independent_expressions.py`: whether two expressions can be evaluated in either order, and `reordered_lists.py`: arguments or parameters written in another order with their comments, both for Reorder Parameters.
 - `truth_tests.py`: where CPython tests a condition such as `a and b` by jumping, so that moving it changes how often an operand is tested for truth.
 - `refactorings.py`: the list of every refactoring, which the command line, batch mode, the tests, and the fuzzer read.
   Each refactoring is in the module of its name, such as `rename.py` or `extract_iife.py`, which ends with its `DESCRIPTOR` (see `refactoring_descriptor.py`).
-  `instance_attributes.py` holds Rename of `self.name`, `method_names.py` Rename of a method with `class_families.py` (which classes are related, what an object certainly is, and which mentions keep a class to themselves), `names_of_standard_bases.py` (the names that base classes of the standard library have or look up, derived by a test), `type_hints.py` (what annotations say an object is, for the option `trustTypeHints` only, since that is no proof) and `reflection.py` (the names, modules, and uses of `type` that are known to be harmless), `local_variables.py` serves Remove Dead Assignment, `module_import_effects.py` (which modules import without effects) serves Remove Unused Import, `closed_classes.py` (classes whose instances the whole workspace shows) serves Convert to Instance Method, and `new_local_name.py` (checks of a new local's name) serves Extract Variable and Split Variable.
+  `instance_attributes.py` holds Rename of `self.name`, `method_names.py` Rename of a method with `class_families.py` (which classes are related, what an object certainly is, and which mentions keep a class to themselves), `names_of_standard_bases.py` (the names that base classes of the standard library have or look up, derived by a test), `type_hints.py` (what annotations say an object is, for the option `trustTypeHints` only, since that is no proof) and `reflection.py` (the names, modules, and uses of `type` that are known to be harmless) with `modules_without_reflection.py` (modules of the standard library whose source was read for that, with reasons), `local_variables.py` serves Remove Dead Assignment, `module_import_effects.py` (which modules import without effects) serves Remove Unused Import, `closed_classes.py` (classes whose instances the whole workspace shows) serves Convert to Instance Method, and `new_local_name.py` (checks of a new local's name) serves Extract Variable and Split Variable.
 - `all_occurrences.py`: finds every occurrence of an expression for `allOccurrences`, which replaces all of them or refuses; `extract_iife_every_occurrence.py`: the lambda that all of them call.
 - `attribute_reads.py`: what a function visibly does to the attributes that an expression such as `item.name` reads.
 - `possible_changes.py`: whether code between two occurrences of an expression is known to change nothing that the expression reads.
@@ -92,6 +98,7 @@ Decisions already made:
   Module globals and builtins are looked up by name, unless a local shadows them.
   The generated function must have no free variables (verify with `symtable`).
 - The target is the latest Python (3.15 now); the code must work on 3.7 and later, and a copy that `npm/older_python.py` makes must work on 3.5 and 3.6.
+- A change is checked against one version of Python, which the user names unless the project requires exactly one; several versions are not checked, and the docs say so.
 - The PyPI package is `riktigrefactor`, the import is `riktigrefactor`, and the command is `riktig-py`.
 
 ## Test cases
@@ -130,7 +137,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the commit notation convention.
 - `gh pr create` is blocked in cloud sessions (it uses GraphQL).
   Open pull requests with `gh api repos/OWNER/REPO/pulls -f title=... -f head=... -f base=main -f body=...`.
 - Cloud sessions reach the network only through an allowlisting proxy.
-  Hosts needed: PyPI (`pypi.org`, `files.pythonhosted.org`).
+  Hosts needed: PyPI (`pypi.org`, `files.pythonhosted.org`), and conda-forge (`conda.anaconda.org`) for `quick-check`.
+- Where there is no `mise`, get it with `npm install -g @jdxcode/mise`.
 
 ## After every task
 

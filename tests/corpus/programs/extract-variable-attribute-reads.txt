@@ -1,0 +1,2752 @@
+#### ctl
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    x = 1
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### ctl_call
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    item.other = 2
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_assign
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+> extract-variable --range 6:9-6:18 --new-name v --allow-attribute-reads
+> extract-variable --range 6:9-6:18 --new-name v --allow-attribute-reads --also-selection-pattern 'b = (item\.name)'
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    item.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_aug
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    item.name += 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_del
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    del item.name
+    item.name = 'z'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_tuple_target
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    item.name, q = 'x', 1
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_star_target
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    *item.name, q = 'x', 1
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_nested_target
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    (q, [item.name]) = 1, ['x']
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_for_target
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    for item.name in 'xy':
+        pass
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_with_target
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    import contextlib
+    with contextlib.nullcontext('x') as item.name:
+        pass
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_ann_assign
+: python 3.7
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    item.name: str = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_setattr
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    setattr(item, 'name', 'x')
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_setattr_computed
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    setattr(item, 'na' + 'me', 'x')
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_setattr_other
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    setattr(item, 'other', 'x')
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_setattr_kw
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    setattr(item, *('name', 'x'))
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_delattr
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    delattr(item, 'name')
+    item.other = 0
+    setattr(item, 'name', 'z')
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_obj_setattr
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    object.__setattr__(item, 'name', 'x')
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_dunder_setattr
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    item.__setattr__('name', 'x')
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_dict
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    item.__dict__['name'] = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_dict_update
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    item.__dict__.update(name='x')
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_vars
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    vars(item)['name'] = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_vars_alias
+> extract-variable --range 7:9-7:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    d = vars(item)
+    a = item.name
+    d['name'] = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_class_swap
+> extract-variable --range 11:9-11:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    name = 'n'
+    def __init__(self):
+        pass
+        self.other = 1
+class Other:
+    name = 'cls'
+    def __init__(self):
+        pass
+def update(item):
+    a = item.name
+    item.__class__ = Other
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_type_attr
+> extract-variable --range 7:9-7:18 --new-name v --all --allow-attribute-reads
+  limitation: --allow-attribute-reads takes the user's word that nothing changes the attribute
+--- main.py
+class Item:
+    name = 'n'
+    def __init__(self, name='n'):
+        pass
+        self.other = 1
+def update(item):
+    a = item.name
+    type(item).name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias
+> extract-variable --range 7:9-7:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    same = item
+    a = item.name
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_after
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    same = item
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_tuple
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    same, q = item, 1
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_star
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    same, *q = item, 1, 2
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_nested_tuple
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    (same, (q, r)) = (item, (1, 2))
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_tuple_var
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+  limitation: --allow-attribute-reads takes the user's word that nothing changes the attribute
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    pair = (item, 1)
+    same, q = pair
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_walrus
+: python 3.8
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    print((same := item) is None)
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_ifexp
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    same = item if a else None
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_or
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    same = None or item
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_chain
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    s1 = item
+    s2 = s1
+    s3 = s2
+    s3.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_paren
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    same = (item)
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_list_index
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+  limitation: --allow-attribute-reads takes the user's word that nothing changes the attribute
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    same = [item][0]
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_for
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+  limitation: --allow-attribute-reads takes the user's word that nothing changes the attribute
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    for same in [item]:
+        same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_with
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+  limitation: --allow-attribute-reads takes the user's word that nothing changes the attribute
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    import contextlib
+    with contextlib.nullcontext(item) as same:
+        same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_aug
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    same = None
+    same = same or item
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_multi_target
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    same = other = item
+    other.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_attr_holder
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item, h=Item()):
+    a = item.name
+    h.item = item
+    h.item.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_attr_holder_read
+> extract-variable --range 7:9-7:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item, h=Item()):
+    h.item = item
+    a = item.name
+    same = h.item
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_setattr
+> extract-variable --range 7:9-7:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    same = item
+    a = item.name
+    setattr(same, 'name', 'x')
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_global
+> extract-variable --range 9:9-9:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+SAME = None
+def update(item):
+    global SAME
+    SAME = item
+    a = item.name
+    SAME.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_default
+> extract-variable --range 7:9-7:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item, same=None):
+    same = same or item
+    a = item.name
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_alias_nested_fn
+> extract-variable --range 9:9-9:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    def change():
+        same = item
+        same.name = 'x'
+    a = item.name
+    change()
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_nested_fn_before
+> extract-variable --range 8:9-8:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    def change():
+        item.name = 'x'
+    a = item.name
+    change()
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_lambda_before
+> extract-variable --range 7:9-7:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    change = lambda: setattr(item, 'name', 'x')
+    a = item.name
+    change()
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_nested_param_same_name
+> extract-variable --range 8:9-8:18 --new-name v --all --allow-attribute-reads
+  limitation: --allow-attribute-reads takes the user's word that nothing changes the attribute
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    def change(item):
+        item.name = 'x'
+    a = item.name
+    change(item)
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_comp_same_name
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+  limitation: --allow-attribute-reads takes the user's word that nothing changes the attribute
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    [setattr(item, 'name', 'x') for item in [item]]
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_long_path
+> extract-variable --range 7:9-7:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    item.a = item.b = item.c = item.d = item.e = item.f = item.g = item.h = item
+    a = item.name
+    item.a.b.c.d.e.f.g.h.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### b_long_alias_path
+> extract-variable --range 8:9-8:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item, h=Item()):
+    h.a = h.b = h.c = h.d = h.e = h.f = h.g = h
+    h.a.b.c.d.e.f.g.i = item
+    a = item.name
+    h.a.b.c.d.e.f.g.i.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_assign
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    item = Item('x')
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_aug
+> extract-variable --range 8:9-8:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+    def __iadd__(self, o):
+        return Item('x')
+def update(item):
+    a = item.name
+    item += 1
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_for
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    for item in [Item('x')]:
+        pass
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_with
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    import contextlib
+    with contextlib.nullcontext(Item('x')) as item:
+        pass
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_except
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    try:
+        raise ValueError
+    except ValueError as item:
+        item = Item('x')
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_walrus
+: python 3.8
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    print((item := Item('x')) is None)
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_match
+: python 3.10
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    match Item('x'):
+        case item:
+            pass
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_tuple
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    item, q = Item('x'), 1
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_del
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    del item
+    item = Item('x')
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_import
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    import os as item
+    item = Item('x')
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_nested_nonlocal
+> extract-variable --range 9:9-9:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    def swap():
+        nonlocal item
+        item = Item('x')
+    a = item.name
+    swap()
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_comp_walrus
+: python 3.8
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    [(item := Item('x')) for _ in range(1)]
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_global_var
+> extract-variable --range 10:9-10:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+item = Item()
+def swap():
+    global item
+    item = Item('x')
+def update():
+    a = item.name
+    swap()
+    b = item.name
+    return a, b
+# END
+print(update())
+#### r_global_var_const
+> extract-variable --range 7:9-7:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+item = Item()
+def update():
+    a = item.name
+    b = item.name
+    return a, b
+# END
+print(update())
+#### r_global_other_module_set
+> extract-variable --range 10:9-10:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+import sys
+item = Item()
+def swap():
+    setattr(sys.modules[__name__], 'item', Item('x'))
+def update():
+    a = item.name
+    swap()
+    b = item.name
+    return a, b
+# END
+print(update())
+#### r_def_same_name
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    def item():
+        pass
+    item.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### r_class_same_name
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    class item:
+        name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### l_loop_back
+> extract-variable --range 6:12-6:21 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    out = [item.name]
+    for i in range(2):
+        out.append(item.name)
+        item.name = 'x'
+    return out
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### l_loop_inner_both
+> extract-variable --range 8:20-8:29 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    out = []
+    for i in range(2):
+        out.append(item.name)
+        out.append(item.name)
+        item.name = 'x'
+    return out
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### l_loop_rebind_back
+> extract-variable --range 6:12-6:21 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    out = [item.name]
+    for i in range(2):
+        out.append(item.name)
+        item = Item('x')
+    return out
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### l_while_cond
+> extract-variable --range 8:11-8:20 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    n = 0
+    out = []
+    while item.name != 'x' and n < 3:
+        out.append(item.name)
+        n += 1
+        if n == 2:
+            item.name = 'x'
+    return out
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### l_while_cond_call
+> extract-variable --range 10:11-10:20 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def rename(i):
+    i.name = 'x'
+def update(item):
+    n = 0
+    out = []
+    while item.name != 'x' and n < 3:
+        out.append(item.name)
+        n += 1
+        if n == 2:
+            rename(item)
+    return out
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### l_try_finally
+> extract-variable --range 7:13-7:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    try:
+        a = item.name
+    finally:
+        item.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### l_try_except
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    try:
+        int('q')
+    except ValueError:
+        item.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### l_for_var
+> extract-variable --range 8:20-8:29 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(items):
+    out = []
+    for item in items:
+        out.append(item.name)
+        out.append(item.name)
+    return out
+# END
+try:
+    print(update([Item('a'), Item('b')]))
+except Exception as e:
+    print(type(e).__name__, e)
+#### l_for_var_outside
+> extract-variable --range 8:20-8:29 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(items):
+    out = []
+    for item in items:
+        out.append(item.name)
+    out.append(item.name)
+    return out
+# END
+try:
+    print(update([Item('a'), Item('b')]))
+except Exception as e:
+    print(type(e).__name__, e)
+#### l_for_var_before
+> extract-variable --range 7:12-7:21 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(items):
+    item = items[0]
+    out = [item.name]
+    for item in items:
+        out.append(item.name)
+    return out
+# END
+try:
+    print(update([Item('a'), Item('b')]))
+except Exception as e:
+    print(type(e).__name__, e)
+#### l_generator
+: python 3.8
+> extract-variable --range 6:11-6:20 --new-name v --all --allow-attribute-reads
+  limitation: --allow-attribute-reads takes the user's word that nothing changes the attribute
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    yield item.name
+    yield item.name
+# END
+try:
+    print((lambda i: [next(g := update(i)), setattr(i, 'name', 'x'), next(g)])(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_if_guard
+> extract-variable --range 7:13-7:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    if item:
+        a = item.name
+        b = item.name
+        return a, b
+    return None
+# END
+try:
+    print(update(None))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_and_guard
+> extract-variable --range 6:17-6:26 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    if item and item.name == 'a':
+        return 1
+    if item and item.name == 'b':
+        return 2
+    return 0
+# END
+try:
+    print(update(None))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_is_not_none_and
+> extract-variable --range 6:30-6:39 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    r = item is not None and item.name == 'a'
+    s = item is not None and item.name == 'b'
+    return r, s
+# END
+try:
+    print(update(None))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_ifexp_guard
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name if item else ''
+    b = item.name if item else ''
+    return a, b
+# END
+try:
+    print(update(None))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_or_guard
+> extract-variable --range 6:25-6:34 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item is None or item.name
+    b = item is None or item.name
+    return a, b
+# END
+try:
+    print(update(None))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_elif
+> extract-variable --range 8:10-8:19 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    if item is None:
+        return 'none'
+    elif item.name == 'a':
+        return 'a'
+    return item.name
+# END
+try:
+    print(update(None))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_elif_after_first
+> extract-variable --range 8:10-8:19 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    if item is None:
+        return 'none'
+    elif item.name == 'a':
+        return 'a'
+    elif item.name == 'b':
+        return 'b'
+    return 'other'
+# END
+try:
+    print(update(None))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_second_in_other_branch
+> extract-variable --range 7:13-7:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    if item is not None:
+        a = item.name
+    else:
+        a = ''
+    if item is not None:
+        a += item.name
+    return a
+# END
+try:
+    print(update(None))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_first_in_branch_second_after
+> extract-variable --range 8:13-8:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item, c):
+    a = ''
+    if c:
+        a = item.name
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item(), False))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_first_in_try
+> extract-variable --range 7:13-7:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    try:
+        a = item.name
+    except AttributeError:
+        a = 'none'
+    try:
+        b = item.name
+    except AttributeError:
+        b = 'none'
+    return a, b
+# END
+try:
+    print(update(None))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_first_in_try_same
+> extract-variable --range 7:13-7:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    try:
+        a = item.name
+        b = item.name
+    except AttributeError:
+        a = b = 'none'
+    return a, b
+# END
+try:
+    print(update(None))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_hasattr_guard
+> extract-variable --range 6:35-6:44 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = hasattr(item, 'name') and item.name
+    b = hasattr(item, 'name') and item.name
+    return a, b
+# END
+try:
+    print(update(object()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_early_return
+> extract-variable --range 8:9-8:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    if item is None:
+        return 'none'
+    a = item.name
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(None))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_walrus_same_stmt
+: python 3.8
+> extract-variable --range 8:29-8:38 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def find():
+    return Item()
+def update():
+    if (item := find()) and item.name == 'n':
+        return item.name
+    return ''
+# END
+try:
+    print(update())
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_walrus_stmt_before_ok
+> extract-variable --range 9:8-9:17 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def find():
+    return Item()
+def update():
+    item = find()
+    if item.name == 'n':
+        return item.name
+    return ''
+# END
+try:
+    print(update())
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_assign_same_stmt_tuple
+> extract-variable --range 9:9-9:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def find():
+    return Item()
+def update():
+    item, a = find(), 1
+    b = item.name
+    return b + item.name
+# END
+try:
+    print(update())
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_unbound_until_branch
+> extract-variable --range 9:13-9:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(c):
+    if c:
+        item = Item()
+    if c:
+        a = item.name
+        return a + item.name
+    return ''
+# END
+try:
+    print(update(False))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_for_else
+> extract-variable --range 10:12-10:21 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(items):
+    for item in items:
+        pass
+    else:
+        return ''
+    return item.name + item.name
+# END
+try:
+    print(update([]))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_with_as
+> extract-variable --range 8:13-8:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update():
+    import contextlib
+    with contextlib.nullcontext(Item()) as item:
+        a = item.name
+        return a + item.name
+# END
+try:
+    print(update())
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_except_as
+> extract-variable --range 9:13-9:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update():
+    try:
+        raise KeyError('k')
+    except KeyError as item:
+        a = item.args
+        return a + item.args
+# END
+try:
+    print(update())
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_lambda_later
+> extract-variable --range 6:17-6:26 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    g = lambda: item.name
+    h = lambda: item.name
+    return g() + h()
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_nested_def
+> extract-variable --range 7:16-7:25 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    def g():
+        return item.name + item.name
+    return g()
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_comp
+> extract-variable --range 6:13-6:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    return [item.name for _ in range(2)] + [item.name]
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_comp_guard
+> extract-variable --range 6:13-6:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    return [item.name for _ in range(0)] + [item.name for _ in range(0)]
+# END
+try:
+    print(update(None))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_assert
+> extract-variable --range 6:12-6:21 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    assert item.name
+    return item.name
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_default_arg
+> extract-variable --range 6:13-6:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    def g(x=item.name):
+        return x
+    return g() + item.name
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_second_guarded_first_not
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    b = item and item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_loop_first_inside
+> extract-variable --range 8:16-8:25 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item, n):
+    out = ''
+    for i in range(n):
+        out += item.name
+    return out + (item.name if n else '')
+# END
+try:
+    print(update(None, 0))
+except Exception as e:
+    print(type(e).__name__, e)
+#### c_match_guard
+: python 3.10
+> extract-variable --range 9:19-9:28 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    match item:
+        case None:
+            return 'none'
+        case _ if item.name == 'a':
+            return 'a'
+    return item.name
+# END
+try:
+    print(update(None))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_spacing
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    b = item . name
+    c = (item).name
+    d = item.\
+        name
+    return a, b, c, d
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_fstring
+: python 3.7
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    return a + f'{item.name}'
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_fstring_debug
+: python 3.8
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    return a + f'{item.name=}'
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_fstring_spec
+: python 3.7
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    return a + f'{item.name:>3}'
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_nested_fn
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    def g():
+        return item.name
+    return a + g()
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_lambda
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    g = lambda: item.name
+    return a + g()
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_comp
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    return a + ''.join(item.name for _ in range(1))
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_class_body
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    class K:
+        v = item.name
+    return a + K.v
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_callee
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    return a + item.name.upper() + item.name[0]
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_call_of_attr
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    return a(), item.name()
+# END
+try:
+    print(update(Item(lambda: 'called')))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_longer_chain
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    return a + item.name.real_missing if False else a + str(item.name.__class__.__name__)
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_decorator
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    x = [item.name]
+    return a
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_del_target
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    b = item.name
+    del item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_store_after
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    b = item.name
+    item.name = 'x'
+    return a, b, item.name
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_store_after_noread
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    b = item.name
+    item.name = 'x'
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_getattr
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    return a + getattr(item, 'name')
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_other_var_same_attr
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item, other):
+    a = item.name
+    return a + other.name + item.name
+# END
+try:
+    print(update(Item(), Item('o')))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_annotation
+: python 3.7
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    b: item.name = 1
+    return a
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_string
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    return a + 'item.name' + item.name
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_match_value
+: python 3.10
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    match a:
+        case item.name:
+            return 'same'
+    return 'no'
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_global_decl
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    return a + (lambda item: item.name)(Item('L'))
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_in_while_cond
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    n = 0
+    while item.name and n < 2:
+        n += 1
+    return a, n
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_aug_read
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    s = ''
+    s += item.name
+    return a + s
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### a_self_chain
+> extract-variable --range 9:13-9:28 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+class Holder:
+    def __init__(self):
+        self.order = Item()
+    def update(self):
+        a = self.order.name
+        b = self.order.name
+        return a, b
+# END
+print(Holder().update())
+#### a_self_chain_mid_assign
+> extract-variable --range 9:13-9:28 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+class Holder:
+    def __init__(self):
+        self.order = Item()
+    def update(self):
+        a = self.order.name
+        self.order = Item('x')
+        b = self.order.name
+        return a, b
+# END
+print(Holder().update())
+#### a_self_chain_alias_mid
+> extract-variable --range 10:13-10:28 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+class Holder:
+    def __init__(self):
+        self.order = Item()
+    def update(self):
+        o = self.order
+        a = self.order.name
+        o.name = 'x'
+        b = self.order.name
+        return a, b
+# END
+print(Holder().update())
+#### a_self_chain_other_self
+> extract-variable --range 9:13-9:28 --new-name v --all --allow-attribute-reads
+  limitation: --allow-attribute-reads takes the user's word that nothing changes the attribute
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+class Holder:
+    def __init__(self):
+        self.order = Item()
+    def update(self, other):
+        a = self.order.name
+        other.order = Item('x')
+        b = self.order.name
+        return a, b
+# END
+h = Holder()
+print(h.update(h))
+#### d_call
+> extract-variable --range 9:9-9:20 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = lambda: self.n
+        self.other = 1
+        self.n = 0
+    def bump(self):
+        self.n += 1
+def update(item):
+    a = item.name()
+    item.bump()
+    b = item.name()
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### d_subscript
+> extract-variable --range 9:9-9:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+        self.names = ['a']
+    def push(self):
+        self.names.insert(0, 'z')
+def update(item):
+    a = item.names[0]
+    item.push()
+    b = item.names[0]
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### d_binop
+> extract-variable --range 8:9-8:23 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+    def bump(self):
+        self.other += 1
+def update(item):
+    a = item.other * 2
+    item.bump()
+    b = item.other * 2
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### d_call_base
+> extract-variable --range 10:9-10:19 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+N = []
+def get():
+    N.append(1)
+    return Item(str(len(N)))
+def update():
+    a = get().name
+    b = get().name
+    return a, b
+# END
+try:
+    print(update())
+except Exception as e:
+    print(type(e).__name__, e)
+#### d_subscript_base
+> extract-variable --range 6:9-6:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(items):
+    a = items[0].name
+    items.insert(0, Item('z'))
+    b = items[0].name
+    return a, b
+# END
+try:
+    print(update([Item()]))
+except Exception as e:
+    print(type(e).__name__, e)
+#### d_super
+> extract-variable --range 7:13-7:29 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+class Sub(Item):
+    def update(self):
+        a = super().__init__
+        b = super().__init__
+        return a == b
+# END
+print(Sub().update())
+#### d_module_attr
+> extract-variable --range 3:9-3:17 --new-name v --all --allow-attribute-reads
+--- main.py
+import sys
+def update():
+    a = sys.argv
+    sys.argv = ['x']
+    b = sys.argv
+    return a is b
+# END
+print(update())
+#### d_module_attr_ok
+> extract-variable --range 3:9-3:15 --new-name v --all --allow-attribute-reads
+--- main.py
+import os
+def update():
+    a = os.sep
+    b = os.sep
+    return a, b
+# END
+print(update())
+#### d_walrus_base
+: python 3.8
+> extract-variable --range 6:9-6:25 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = (x := item).name
+    b = (x := item).name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### d_dunder_dict
+> extract-variable --range 6:9-6:22 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.__dict__
+    item.name = 'x'
+    b = item.__dict__
+    return a is b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### d_class_attr
+> extract-variable --range 6:9-6:32 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.__class__.__name__
+    b = item.__class__.__name__
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### d_truth_tested
+> extract-variable --range 12:8-12:17 --new-name v --all --allow-attribute-reads
+--- main.py
+class F:
+    n = 0
+    def __bool__(self):
+        F.n += 1
+        return F.n < 2
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+        self.flag = F()
+def update(item):
+    if item.flag:
+        a = 1
+    else:
+        a = 0
+    if item.flag:
+        a += 1
+    return a
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### v_dict_before
+> extract-variable --range 7:9-7:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    d = item.__dict__
+    a = item.name
+    d['name'] = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### v_dict_before_update
+> extract-variable --range 7:9-7:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    d = item.__dict__
+    a = item.name
+    d.update(name='x')
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### v_vars_in_middle_unused
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    d = vars(item)
+    b = item.name
+    return a, b, len(d)
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### v_nested_fn_vars
+> extract-variable --range 8:9-8:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    def change():
+        vars(item)['name'] = 'x'
+    a = item.name
+    change()
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### v_alias_star_only
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    *q, same = 1, item
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### v_alias_dict_unpack
+> extract-variable --range 6:9-6:18 --new-name v --all --allow-attribute-reads
+  limitation: --allow-attribute-reads takes the user's word that nothing changes the attribute
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    same = {'k': item}['k']
+    same.name = 'x'
+    b = item.name
+    return a, b
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)
+#### v_also_ok
+> extract-variable --range 6:9-6:18 --new-name v --allow-attribute-reads --also-selection-pattern 'b = (item\.name)'
+--- main.py
+class Item:
+    def __init__(self, name='n'):
+        self.name = name
+        self.other = 1
+def update(item):
+    a = item.name
+    item.other = 'x'
+    b = item.name
+    c = item.name
+    return a, b, c
+# END
+try:
+    print(update(Item()))
+except Exception as e:
+    print(type(e).__name__, e)

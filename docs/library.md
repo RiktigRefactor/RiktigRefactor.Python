@@ -7,7 +7,9 @@ from riktigrefactor.rename import rename
 
 workspace = Workspace.load("path/to/project")
 renamed = rename(RenameRequest("src/order.py", Position(12, 5), "count"), workspace)
-extracted = extract_iife(ExtractIifeRequest("src/order.py", Position(12, 19), Position(12, 30)), workspace)
+extracted = extract_iife(
+    ExtractIifeRequest("src/order.py", Position(12, 19), Position(12, 30)), workspace
+)
 ```
 
 `ExtractGeneratorRequest(file, start, end)` goes with `riktigrefactor.extract_generator.extract_generator`.
@@ -22,6 +24,7 @@ The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAss
 `ChainExclusiveIfsRequest` takes a cursor and `allow_custom_equality`, for `riktigrefactor.chain_exclusive_ifs.chain_exclusive_ifs`.
 `IntroduceEmptyConditionalRequest` takes a cursor, the `condition`, `allow_custom_equality`, and `allow_unproven_boolean`, for `riktigrefactor.introduce_empty_conditional.introduce_empty_conditional`.
 `IntroduceParameterRequest` takes a range, `new_name` and `use_default_value`, for `riktigrefactor.introduce_parameter.introduce_parameter`.
+`AddTypeAnnotationRequest` takes a cursor, and `type`, or `types`, a tuple of pairs of a name and a type, for `riktigrefactor.add_type_annotation.add_type_annotation`.
 `RemoveUnusedReturnedValueRequest` takes a cursor and `allow_earlier_release`, for `riktigrefactor.remove_unused_returned_value.remove_unused_returned_value`.
 `RemoveEmptyConditionalRequest` takes a cursor, `allow_custom_equality`, `allow_unproven_boolean`, and `allow_fewer_evaluations`, for `riktigrefactor.remove_empty_conditional.remove_empty_conditional`.
 `ReplaceConditionWithKnownValueRequest` takes a range, `allow_custom_equality`, and `allow_unproven_boolean`, for `riktigrefactor.replace_condition_with_known_value.replace_condition_with_known_value`.
@@ -33,6 +36,9 @@ The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAss
 `InlineFunctionRequest` takes a cursor, and `inline_all` and `new_local_names`, for `riktigrefactor.inline_function.inline_function`.
 
 The request of an [experimental refactoring](command-line.md#experimental-refactorings) also takes `experimental`; without `experimental=True`, its function refuses with `experimental-refactoring`.
+
+The library checks a change against the Python that runs it, whatever the project says: run it with the version that the project targets.
+Only the command line and the MCP server [choose a version](command-line.md#the-python-version) and start it.
 
 Every request also takes `selection_pattern`, which makes the refactoring refuse a location that holds [something else](command-line.md#checking-the-location).
 `riktigrefactor.selection_pattern.locate_by_pattern(file, selection_pattern, is_range, workspace)` finds a location from the pattern alone ([locating by pattern](command-line.md#locating-by-pattern)), or raises `RefusalError`.

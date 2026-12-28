@@ -1,0 +1,56 @@
+name: Corpus
+
+# Repeats the attacks of earlier adversarial passes, and attacks new random programs; see docs/corpus.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Seed of the random programs (the date by default)
+      minutes:
+        description: How long to attack random programs
+        default: "30"
+  schedule:
+    # In the night in the Pacific time zone.
+    - cron: '23 8 * * *'
+
+permissions:
+  contents: read
+
+env:
+  # The tools that only tidy-code and publishing use.
+  MISE_DISABLE_TOOLS: dotnet,gh,ruff,npm:jscpd,npm:markdownlint-cli2
+
+jobs:
+  corpus:
+    strategy:
+      fail-fast: false
+      matrix:
+        python: [newest, "3.7", "3.5"]
+    # ubuntu-latest, not ubuntu-slim: the corpus grows with every pass, and ubuntu-slim stops a job after 15 minutes.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+      - uses: actions/cache@v6
+        if: matrix.python != 'newest'
+        with:
+          path: ~/.cache/riktigrefactor
+          key: older-python-${{ hashFiles('scripts/quick_check.py') }}-${{ matrix.python }}
+          restore-keys: older-python-${{ hashFiles('scripts/quick_check.py') }}
+      - run: mise run corpus
+        if: matrix.python == 'newest'
+      - run: mise run corpus --python ${{ matrix.python }}
+        if: matrix.python != 'newest'
+
+  random:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SEED: ${{ inputs.seed }}
+      MINUTES: ${{ inputs.minutes || '30' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+      - run: mise run random-attacks --minutes "$MINUTES" --seed "${SEED:-$(date --utc +%Y%m%d)}"

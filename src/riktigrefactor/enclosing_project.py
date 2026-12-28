@@ -59,6 +59,14 @@ def check_is_a_whole_project(root: Path) -> None:
     )
 
 
+def directories_up_to_the_repository(root: Path) -> list[Path]:
+    """The directories above the root, nearest first, up to its git repository; none without one."""
+    repository = next(filter(_is_repository, [root, *root.parents]), None)
+    if repository is None or repository == root:
+        return []
+    return _directories_between(root, repository)
+
+
 def _larger_project(root: Path) -> _LargerProject | None:
     if _is_repository(root):
         return None

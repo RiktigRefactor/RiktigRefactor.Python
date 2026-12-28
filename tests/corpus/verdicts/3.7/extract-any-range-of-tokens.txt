@@ -1,0 +1,10 @@
+extract-iife_2_5-2_7 1897: invalid-selection
+extract-iife_2_5-2_7 1898: invalid-selection
+extract-iife_2_5-2_7 1989: invalid-selection
+extract-iife_2_5-2_7 1990: invalid-selection
+extract-iife_2_5-2_7 2055: invalid-selection
+extract-iife_2_5-2_7 2056: invalid-selection
+extract-iife_2_5-2_7 2061: invalid-selection
+extract-iife_2_5-2_7 2062: invalid-selection
+extract-iife_2_5-2_7 2077: invalid-selection
+extract-iife_2_5-2_7 2078: invalid-selection

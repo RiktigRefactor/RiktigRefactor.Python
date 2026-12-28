@@ -1,0 +1,230 @@
+from __future__ import annotations
+
+import ast
+import sys
+import sysconfig
+from pathlib import Path
+
+import pytest
+
+from riktigrefactor.add_type_annotation import add_type_annotation
+from riktigrefactor.protocol import AddTypeAnnotationRequest, Position, Success
+from riktigrefactor.workspace import Workspace
+
+_BEFORE_PYTHON_3_14 = pytest.mark.skipif(
+    sys.version_info >= (3, 14), reason="Python evaluates annotations later"
+)
+
+
+def _add(program: str, files: dict[str, str] | None = None, **options) -> str:
+    """The program with the types, or the code and message of the refusal. The cursor is before the `^`'s place."""
+    offset = program.index("^")
+    text = program.replace("^", "")
+    line_start = text.rfind("\n", 0, offset) + 1
+    position = Position(text.count("\n", 0, offset) + 1, offset - line_start + 1)
+    workspace = Workspace.from_texts("/workspace", {"main.py": text, **(files or {})})
+    result = add_type_annotation(
+        AddTypeAnnotationRequest("main.py", position, experimental=True, **options),
+        workspace,
+    )
+    if isinstance(result, Success):
+        return workspace.apply_edits(result.edits)["main.py"]
+    return f"{result.reasons[0].code}: {result.reasons[0].message}"
+
+
+def test_async_function_and_type_with_spaces_around_it():
+    assert (
+        _add("async def ^wait(a, *, b = 1): await a\n", type=" int ")
+        == "async def wait(a, *, b = 1) -> int: await a\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "    pass\n",
+        '    """Not yet."""\n',
+        "    raise NotImplementedError\n",
+        "    print()\n    raise SystemExit\n",
+        "    while True:\n        print()\n",
+        "    return 1\n",
+        "    yield\n",
+    ],
+)
+def test_no_type_is_guessed_when_the_code_does_not_say_it(body):
+    assert _add("def ^work():\n" + body).startswith("type-not-certain")
+
+
+def test_a_nested_function_may_return_something():
+    program = "def ^work():\n    def one(): return 1\n    print(one())\n"
+
+    assert _add(program).startswith("def work() -> None:")
+
+
+@_BEFORE_PYTHON_3_14
+@pytest.mark.parametrize(
+    "type_",
+    ["int[str]", "1 | None", "shop.Order", "Order[int]", '"int" | None'],
+)
+def test_types_that_may_fail_when_they_are_evaluated(type_):
+    program = "import shop\nclass Order: pass\ndef f(^x): return x\n"
+
+    found = _add(program, {"shop.py": "class Order: pass\n"}, type=type_)
+
+    assert found.startswith("annotation-may-fail")
+
+
+@pytest.mark.skipif(sys.version_info >= (3, 10), reason="Python 3.10 has it")
+def test_a_union_with_a_bar_fails_on_older_versions():
+    assert _add("def f(^x): return x\n", type="int | None").startswith(
+        "annotation-may-fail"
+    )
+
+
+@pytest.mark.parametrize(
+    "type_",
+    ["", "int; x", "int  # x", "a if b else c", "lambda: 1", "(x := int)", "f()"],
+)
+def test_what_is_not_a_type(type_):
+    found = _add("def ^f(x): return x\n", types=(("x", "int"), ("return", type_)))
+
+    assert found.startswith("type-not-supported")
+
+
+def test_a_library_that_gets_the_function():
+    program = "import click\ndef f(^x): return x\nclick.command()(f)\n"
+
+    assert _add(program, type="int").startswith("annotations-may-be-read")
+
+
+def test_a_library_that_does_not_get_the_function():
+    program = "import click\ndef f(^x): return x\nclick.echo(f(1))\n"
+
+    assert "x: int" in _add(program, type="int")
+
+
+def test_a_class_with_a_base_class_from_a_library():
+    program = "import click\nclass A(click.Command):\n    def f(self, ^x): return x\n"
+
+    assert _add(program, type="int").startswith("annotations-may-be-read")
+
+
+def test_a_metaclass_of_the_workspace():
+    program = (
+        "class Meta(type): pass\n"
+        "class A(metaclass=Meta):\n    def f(self, ^x): return x\n"
+    )
+
+    assert _add(program, type="int").startswith("annotations-may-be-read")
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "import typing\ndef f(^x): return x\nprint(typing.get_type_hints(vars()[input()]))\n",
+        "import inspect\nclass A:\n    def f(self, ^x): return x\n"
+        "print([inspect.signature(getattr(A, name)) for name in dir(A)])\n",
+        "import typing\ndef f(^x): return x\neval('print(typing.get_type_hints(f))')\n",
+    ],
+)
+def test_code_that_finds_the_function_by_a_computed_name_is_a_limitation(program):
+    assert 'x: "int"' in _add(program, type='"int"')
+
+
+@pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
+def test_code_that_lists_the_names_of_the_module_is_a_limitation():
+    program = "^COUNT = 1\nprint(list(globals()))\n"
+
+    assert _add(program, type='"int"').startswith('COUNT: "int" = 1\n')
+
+
+@pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
+def test_code_that_reads_the_annotations_of_the_module():
+    program = "^COUNT = 1\nprint(__annotations__)\n"
+
+    assert _add(program, type="int").startswith("annotations-may-be-read")
+
+
+def test_types_for_a_name_that_is_no_parameter():
+    assert _add("def ^f(x): return x\n", types=(("y", "int"),)).startswith(
+        "not-annotatable"
+    )
+
+
+_MODULES_THAT_READ_ANNOTATIONS = {
+    "annotationlib", "idlelib", "inspect", "pydoc", "rlcompleter", "turtle", "xmlrpc",  # annotation_readers has them
+    "typing", "functools", "unittest",  # only by the names that annotation_readers looks for
+    "dataclasses",  # the signature in the docstring, and the variables of a class
+    "reprlib",  # copies them to its wrapper
+    "signal",  # its own functions
+    "doctest", "pdb", "test", "_pyrepl", "lib2to3",
+}  # fmt: skip
+
+
+def test_every_module_of_the_standard_library_that_reads_annotations_is_known():
+    names = {
+        "__annotate__", "__annotations__", "get_annotations", "get_type_hints", "getfullargspec", "signature",
+    }  # fmt: skip
+    library = Path(sysconfig.get_paths()["stdlib"])
+    reading = set()
+    for path in library.rglob("*.py"):
+        parts = path.relative_to(library).parts
+        if parts[0] in ("site-packages", "dist-packages", "test"):
+            continue
+        try:
+            tree = ast.parse(path.read_bytes())
+        except (SyntaxError, ValueError):
+            continue
+        if any(
+            isinstance(node, ast.Attribute)
+            and (
+                node.attr in names - {"signature"}
+                or ast.dump(node).startswith(
+                    "Attribute(value=Name(id='inspect', ctx=Load()), attr='signature'"
+                )
+            )
+            for node in ast.walk(tree)
+        ):
+            reading.add(parts[0].partition(".")[0])
+
+    assert reading - _MODULES_THAT_READ_ANNOTATIONS == set()
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "def f():\n    x = ^y = []\n",
+        "def f():\n    (^x) = []\n",
+        "def f():\n    ^x += 1\n",
+        "def f():\n    for ^x in []: pass\n",
+        "def f():\n    ^x, y = 1, 2\n",
+        "def f():\n    x = 1\n    def g():\n        nonlocal x\n        ^x = 2\n",
+        "class A: pass\nA.^x = 1\n",
+    ],
+)
+def test_targets_that_cannot_have_a_type(program):
+    assert _add(program, type="int").startswith("not-annotatable")
+
+
+@pytest.mark.skipif(sys.version_info < (3, 8), reason="needs parentheses")
+def test_values_without_parentheses():
+    program = "class A:\n    def f(self):\n        self.^x = 1, 2\n"
+
+    assert "self.x: tuple = 1, 2\n" in _add(program, type="tuple")
+
+
+@pytest.mark.skipif(sys.version_info >= (3, 8), reason="Python 3.8 accepts them")
+def test_values_without_parentheses_before_python_3_8():
+    assert _add("def f():\n    ^x = 1, 2\n", type="tuple").startswith("not-annotatable")
+
+
+@pytest.mark.skipif(sys.version_info >= (3, 6), reason="Python 3.6 accepts them")
+def test_a_variable_before_python_3_6():
+    assert _add("def f():\n    ^x = 1\n", type="int").startswith("not-annotatable")
+
+
+@pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
+def test_a_variable_that_has_a_type():
+    assert _add("def f():\n    ^x: int = 1\n", type="int").startswith(
+        "already-annotated"
+    )

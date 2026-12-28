@@ -67,7 +67,22 @@ EXPLANATIONS: dict[str, Explanation] = {
     "file-not-parseable": Explanation(
         "A file of the workspace does not parse, or parses but does not compile, such as a type parameter without a default after one with a default.",
         (
-            "Fix the syntax error in the file that the message names, or run riktig-py with the Python version that the project runs on (`RIKTIG_PYTHON`).",
+            "Fix the syntax error in the file that the message names, or choose the version of Python that the project runs on (`--python`, or `python` in a request).",
+        ),
+    ),
+    "python-version-needed": Explanation(
+        "riktig-py parses and checks code as one version of Python does, and nothing says which: the request has no option `python`, the project has no setting, and `requires-python` or its like is absent, allows several versions, or cannot be read; or two projects in the workspace name different versions. A change that is correct on one version can fail on another. It is not checked on the others.",
+        (
+            "Set the option that the suggestion gives, such as `--python 3.9` (`python` in a request), with a version that the project runs on; the lowest is usually the best choice.",
+            'Or save it for the project: `[tool.riktig]` with `python = "3.9"` in `pyproject.toml`, or only `python = "3.9"` in a file `riktig.toml` in the workspace root.',
+        ),
+    ),
+    "python-not-available": Explanation(
+        "riktig-py has to run with the version of Python that the project is checked against, and found none of that version, or cannot run on it.",
+        (
+            "Install that version, such as with `uv python install 3.9`, or set the environment variable `RIKTIG_PYTHON` to the path of one.",
+            "For Python 3.5 and 3.6, install riktig-py from npm: the PyPI package needs Python 3.7 or later.",
+            "Or choose another version that the project runs on, with `--python` (`python` in a request).",
         ),
     ),
     "nested-too-deeply": Explanation(
@@ -1009,7 +1024,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Write `__all__` as a list of string literals in the module itself first.",),
     ),
     "string-names-symbol": Explanation(
-        'Split Variable: a read to rename is in an f-string `=` field or a template string. Rename: a string or template string that the program can observe as source text names the symbol: an f-string `=` field whose text cannot be copied safely, a template string interpolation, a string annotation, or a string that `typing` takes for a type (`Optional["Order"]`). Move Static Member, Move to Module, Replace Duplicate Function, Convert to Instance Method, and Inline Function with `inlineAll`: a string that is used as a type names the member or function that would no longer be there.',
+        'Split Variable: a read to rename is in an f-string `=` field or a template string. Rename: a string or template string that the program can observe as source text names the symbol: an f-string `=` field whose text cannot be copied safely, a template string interpolation, a string annotation, or a string that `typing` takes for a type (`Optional["Order"]`), or the string that gives an object its name, by which pickle finds it (`Point = namedtuple("Point", ...)`). Move Static Member, Move to Module, Replace Duplicate Function, Convert to Instance Method, and Inline Function with `inlineAll`: a string that is used as a type names the member or function that would no longer be there.',
         ("Change the string that the message names first.",),
     ),
     "not-a-git-repository": Explanation(
@@ -1066,6 +1081,38 @@ EXPLANATIONS: dict[str, Explanation] = {
     "argument-not-repeatable": Explanation(
         "Introduce Parameter: the selection reads a parameter, so the call's argument for it would be evaluated twice, and it is not a literal or a variable that keeps its value.",
         ("Run `extract-variable` on the argument first.",),
+    ),
+    "not-annotatable": Explanation(
+        "Add Type Annotation: what the cursor is on cannot get a type, or a type is given for a name that is no parameter of the function.",
+        (
+            "Put the cursor on a parameter of a `def`, on the name of a function in its `def`, or on the only target of an assignment.",
+            "Give the types of several parameters by their names, and that of the returned value as `return`.",
+        ),
+    ),
+    "already-annotated": Explanation(
+        "Add Type Annotation: the parameter or the returned value has a type already.",
+        ("Leave it out.",),
+    ),
+    "type-not-certain": Explanation(
+        "Add Type Annotation without a type: only `-> None` is added on its own, for a function whose code certainly returns nothing.",
+        ("Give the type.",),
+    ),
+    "type-not-supported": Explanation(
+        "Add Type Annotation: the type is not made of names, attributes, subscripts, unions, literals and quoted types, or has a name that the module does not have, or that a function or class around it has.",
+        ("Import the name first.",),
+    ),
+    "annotation-may-fail": Explanation(
+        "Add Type Annotation: Python evaluates the type when it runs the `def`, and it is not certain that this works on the project's Python version and at that point of the program.",
+        (
+            'Quote the type, as in `"Order"`.',
+            "Or add `from __future__ import annotations` to the file first, and check what reads its other annotations.",
+        ),
+    ),
+    "annotations-may-be-read": Explanation(
+        "Add Type Annotation: a decorator, a library, or code such as `typing.get_type_hints` may get the function, read its annotations, and do something else when it has them.",
+        (
+            "Look at the place that the message names: it may need the type, or ignore it.",
+        ),
     ),
     "default-value-not-immutable": Explanation(
         "Introduce Parameter with `useDefaultValue`: the selection is not an immutable literal, and Python evaluates a default value only once, when it defines the function.",

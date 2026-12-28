@@ -20,6 +20,7 @@ from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.extract_method import extract_method
 from riktigrefactor.protocol import (
+    AddTypeAnnotationRequest,
     ChainExclusiveIfsRequest,
     CollapseElseIfRequest,
     ConsolidateDuplicateConditionalFragmentsRequest,
@@ -549,6 +550,43 @@ def naive_remove_unused_returned_value(
             node.value = without_the_element(node.value)
         elif isinstance(node, ast.Assign):
             node.targets = [without_the_element(target) for target in node.targets]
+    return {file.path: unparse(tree) + "\n"}
+
+
+def naive_add_type_annotation(
+    workspace: Workspace, request: AddTypeAnnotationRequest
+) -> dict[str, str]:
+    """Writes the type at the parameter or function with the name at the cursor, or `-> None`, checking nothing."""
+    file = workspace.file(request.file)
+    cursor = file.offset_of_position(request.position)
+    name = re.match(r"\w+", file.text[cursor:]).group()
+    types = dict(request.types) or {name: request.type or "None"}
+    tree = syntax_trees.parse(file.text)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            text = types.get("return", types.get(name))
+            node.returns = ast.parse(text, mode="eval").body
+        elif isinstance(node, ast.arg) and node.arg in types:
+            node.annotation = ast.parse(types[node.arg], mode="eval").body
+        for field in ("body", "orelse"):
+            statements = getattr(node, field, None)
+            if isinstance(statements, list):
+                statements[:] = [
+                    ast.AnnAssign(
+                        one.targets[0],
+                        ast.parse(request.type, mode="eval").body,
+                        one.value,
+                        int(isinstance(one.targets[0], ast.Name)),
+                    )
+                    if isinstance(one, ast.Assign)
+                    and name
+                    in (
+                        getattr(one.targets[0], "id", None),
+                        getattr(one.targets[0], "attr", None),
+                    )
+                    else one
+                    for one in statements
+                ]
     return {file.path: unparse(tree) + "\n"}
 
 

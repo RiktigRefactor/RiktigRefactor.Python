@@ -3,6 +3,7 @@
 > riktig-py refactors Python code (rename, extract, inline, move, and more) and preserves its behavior; it refuses when it cannot prove a change safe.
 
 Install it with `npm install -g riktig-py`; it needs Node.js 22 or later to install, and Python 3.5 or later to run.
+It checks a change against one version of Python: pass `--python 3.8`, or save `python = "3.8"` in `[tool.riktig]` of `pyproject.toml`; it does not ensure that the change is valid on other versions that the project targets.
 Run `riktig-py skill` for the instructions for AI agents that match the installed version.
 To change an expression or literal everywhere, first run `riktig-py extract-variable` or `extract-constant` with `--all`, which replaces every occurrence or refuses, and then change the one place that is left; `extract-iife --all --new-name NAME` does it with a function where the value changes in between.
 Start the MCP server with `riktig-py mcp` (stdio), for example `claude mcp add riktig-py -- riktig-py mcp`.

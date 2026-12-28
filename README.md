@@ -16,6 +16,9 @@ When Riktig cannot prove a transformation is safe, it refuses with a clear reaso
 This is the Python implementation of the [RiktigRefactor specification](https://github.com/RiktigRefactor/riktigrefactor.spec).
 It uses only the Python standard library: `ast` for syntax and `symtable` for scopes.
 
+**One version of Python at a time:** Riktig checks a change against one version of Python, the one that the project names or that [you choose](#choose-the-python-version).
+If your project targets several versions, Riktig does **not** ensure that the changes are valid on all of them: run your tests on the others.
+
 ## Install
 
 It needs Node.js 22 or later, to install it, and Python 3.5 or later, to run it.
@@ -33,8 +36,8 @@ To try the latest prerelease, run `npm install -g riktig-py@next`.
 When npm has a newer version, `riktig-py` says so on stderr after it runs; it checks at most once a day.
 Set `RIKTIG_NO_UPDATE_CHECK=1` to turn that off.
 
-`riktig-py` runs with the first Python 3.5 or later it finds: `RIKTIG_PYTHON` if it is set, then the active virtual environment, then `py -3` on Windows, then `python3` and `python`.
-It parses your code with that Python, so use the version your project runs on.
+`riktig-py` starts with the first Python 3.5 or later it finds: `RIKTIG_PYTHON` if it is set, then the active virtual environment, then `py -3` on Windows, then `python3` and `python`.
+To check your code, it then runs itself with the version of Python that you choose, if that is another one.
 
 It supports versions of Python that are past their end of life on purpose.
 A project that is stuck on one needs tests before it can upgrade safely, and often needs refactoring before it can have tests.
@@ -46,6 +49,27 @@ pip install riktigrefactor
 ```
 
 To learn by doing, follow the [Gilded Rose tutorial](https://github.com/RiktigRefactor/RiktigRefactor.Tutorial.GildedRose).
+
+## Choose the Python version
+
+Riktig parses and checks your code as one version of Python does, so it has to know which.
+If `pyproject.toml`, `setup.cfg`, or `setup.py` names exactly one version, such as `requires-python = "==3.8.*"`, Riktig uses that.
+If they allow several, such as `>=3.8`, or say nothing, it refuses until you choose one, usually the lowest that the project supports.
+Save it once for the project, in `pyproject.toml`:
+
+```toml
+[tool.riktig]
+python = "3.8"
+```
+
+or, in a project without that file, in a file `riktig.toml` in its root:
+
+```toml
+python = "3.8"
+```
+
+or give it with each command, as `--python 3.8`, which wins over the setting.
+That Python must be installed; see [the Python version](docs/command-line.md#the-python-version) for where Riktig looks for it.
 
 ## Use it from an AI agent over MCP
 
@@ -81,6 +105,7 @@ The tool has these refactorings:
 | [Replace Duplicate Method (Python: function)](docs/replace-duplicate-function.md) | 🟡 |
 | [Replace Parameter with Value](docs/replace-parameter-with-value.md) | 🟡 |
 | [Reorder Parameters](docs/reorder-parameters.md) | 🟡 |
+| [Add Type Annotation](docs/add-type-annotation.md) | 🟡 |
 | [Introduce Parameter](docs/introduce-parameter.md) | 🟡 |
 | [Remove Unused Returned Value](docs/remove-unused-returned-value.md) | 🟡 |
 | [Return from Each Branch](docs/return-from-each-branch.md) | 🟡 |
@@ -113,6 +138,7 @@ The tool has these refactorings:
 
 The latest adversarial pass over the ✅ refactorings, by Fable (about 10,900 tries, about 4,980 accepted), found two ways to change behavior.
 One is fixed, and the other, that recursive code reaches the recursion limit sooner, is a documented [limitation](docs/limitations.md#extract-non-capturing-lambda--iife).
+A later check of every [hazard answer](docs/hazards.md) found one more, which is fixed.
 
 The 🟡 refactorings run only with [`--experimental`](docs/command-line.md#experimental-refactorings).
 
@@ -129,6 +155,7 @@ Rename `total` to `grand_total`:
 def total(items):
     return sum(items)
 
+
 def receipt(items):
     return f"Total: {total(items)}"
 ```
@@ -138,6 +165,7 @@ def receipt(items):
 ```python
 def grand_total(items):
     return sum(items)
+
 
 def receipt(items):
     return f"Total: {grand_total(items)}"
@@ -167,6 +195,7 @@ def step(a, b):
         a += 1
         b = a * 2
         return a, b
+
     a, b = _extracted1(a)
     return a, b
 ```
@@ -214,6 +243,11 @@ See [docs/introduce-parameter.md](docs/introduce-parameter.md).
 
 Takes a value that no caller reads out of every `return` of a function, and out of every call.
 See [docs/remove-unused-returned-value.md](docs/remove-unused-returned-value.md).
+
+### Add Type Annotation
+
+Adds the types that you give to the parameters and the returned value of a function, or to a variable or an attribute, and proves that the program runs the same; a type checker says whether they are right.
+See [docs/add-type-annotation.md](docs/add-type-annotation.md).
 
 ### Reorder Parameters
 

@@ -1,0 +1,2978 @@
+#### plain_isinstance_extract-variable
+> extract-variable --range 27:8-27:32 --new-name zq
+> extract-method --range 27:8-27:32 --new-name zq
+> extract-iife --range 27:8-27:32
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if isinstance(a, int) and b:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### obj_first_extract-variable
+> extract-variable --range 27:8-27:15 --new-name zq
+> extract-method --range 27:8-27:15 --new-name zq
+> extract-iife --range 27:8-27:15
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if a and b:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### obj_first_or_extract-variable
+> extract-variable --range 27:8-27:14 --new-name zq
+> extract-method --range 27:8-27:14 --new-name zq
+> extract-iife --range 27:8-27:14
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if a or b:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### nested_or_in_and_extract-variable
+> extract-variable --range 27:8-27:39 --new-name zq
+> extract-method --range 27:8-27:39 --new-name zq
+> extract-iife --range 27:8-27:39
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if (a is None or b) and a is not b:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### nested_or_last_obj_extract-variable
+> extract-variable --range 27:8-27:42 --new-name zq
+> extract-method --range 27:8-27:42 --new-name zq
+> extract-iife --range 27:8-27:42
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if (isinstance(a, int) or b) and True:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### nested_and_in_or_extract-variable
+> extract-variable --range 27:8-27:41 --new-name zq
+> extract-method --range 27:8-27:41 --new-name zq
+> extract-iife --range 27:8-27:41
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if (isinstance(a, B) and b) or False:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### cond_expr_operand_extract-variable
+> extract-variable --range 27:8-27:59 --new-name zq
+> extract-method --range 27:8-27:59 --new-name zq
+> extract-iife --range 27:8-27:59
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if (a if isinstance(a, B) else True) and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### cmp_param_extract-variable
+> extract-variable --range 27:8-27:31 --new-name zq
+> extract-method --range 27:8-27:31 --new-name zq
+> extract-iife --range 27:8-27:31
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if a < b and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (F, T), (1, 2), (2, 1)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### cmp_plain_vs_param_extract-variable
+> extract-variable --range 28:8-28:32 --new-name zq
+> extract-method --range 28:8-28:32 --new-name zq
+> extract-iife --range 28:8-28:32
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 0
+    if n == a and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### cmp_plain_lt_param_extract-variable
+> extract-variable --range 28:8-28:31 --new-name zq
+> extract-method --range 28:8-28:31 --new-name zq
+> extract-iife --range 28:8-28:31
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 0
+    if n < a and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (F, T), (1, 2)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### p76-1
+> extract-variable --range 28:8-28:35 --new-name zq
+> extract-method --range 28:8-28:35 --new-name zq
+> extract-iife --range 28:8-28:35
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 0
+    if n < 1 < a and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (F, T), (2, 2)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### p76-2
+> extract-variable --range 29:8-29:23 --new-name zq
+> extract-method --range 29:8-29:23 --new-name zq
+> extract-iife --range 29:8-29:23
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 0
+    m = 5
+    if n < 1 < m and b:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### in_obj_extract-variable
+> extract-variable --range 27:8-27:32 --new-name zq
+> extract-method --range 27:8-27:32 --new-name zq
+> extract-iife --range 27:8-27:32
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if 1 in a and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (F, T), ([1], 2)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### not_obj_extract-variable
+> extract-variable --range 27:8-27:31 --new-name zq
+> extract-method --range 27:8-27:31 --new-name zq
+> extract-iife --range 27:8-27:31
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if not a and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_aug_obj_extract-variable
+> extract-variable --range 29:8-29:27 --new-name zq
+> extract-method --range 29:8-29:27 --new-name zq
+> extract-iife --range 29:8-29:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 0
+    n += a
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (F, T), (1, 2), (0, 1)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_binop_obj_extract-variable
+> extract-variable --range 28:8-28:27 --new-name zq
+> extract-method --range 28:8-28:27 --new-name zq
+> extract-iife --range 28:8-28:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 2 * a
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (F, T), (1, 2), (0, 1)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_two_assign_extract-variable
+> extract-variable --range 30:8-30:24 --new-name zq
+> extract-method --range 30:8-30:24 --new-name zq
+> extract-iife --range 30:8-30:24
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 0
+    if b is None:
+        n = a
+    if n and b is not a:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_loop_target_extract-variable
+> extract-variable --range 30:8-30:27 --new-name zq
+> extract-method --range 30:8-30:27 --new-name zq
+> extract-iife --range 30:8-30:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 0
+    for n in (a,):
+        pass
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_unpack_extract-variable
+> extract-variable --range 28:8-28:27 --new-name zq
+> extract-method --range 28:8-28:27 --new-name zq
+> extract-iife --range 28:8-28:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n, m = 0, a
+    if m and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_chain_assign_extract-variable
+> extract-variable --range 28:8-28:27 --new-name zq
+> extract-method --range 28:8-28:27 --new-name zq
+> extract-iife --range 28:8-28:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = m = a
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_walrus_extract-variable
+: python 3.8
+> extract-variable --range 29:8-29:27 --new-name zq
+> extract-method --range 29:8-29:27 --new-name zq
+> extract-iife --range 29:8-29:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 0
+    print((n := a) is None)
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_nonlocal_extract-variable
+> extract-variable --range 32:8-32:27 --new-name zq
+> extract-method --range 32:8-32:27 --new-name zq
+> extract-iife --range 32:8-32:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 0
+    def setn():
+        nonlocal n
+        n = a
+    setn()
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_except_as_extract-variable
+> extract-variable --range 32:8-32:27 --new-name zq
+> extract-method --range 32:8-32:27 --new-name zq
+> extract-iife --range 32:8-32:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 0
+    try:
+        raise ValueError(a)
+    except ValueError as n:
+        n = n.args[0]
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_with_as_extract-variable
+> extract-variable --range 31:8-31:27 --new-name zq
+> extract-method --range 31:8-31:27 --new-name zq
+> extract-iife --range 31:8-31:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    import contextlib
+    n = 0
+    with contextlib.nullcontext(a) as n:
+        pass
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_match_capture_extract-variable
+: python 3.10
+> extract-variable --range 31:8-31:27 --new-name zq
+> extract-method --range 31:8-31:27 --new-name zq
+> extract-iife --range 31:8-31:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 0
+    match a:
+        case n:
+            pass
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_copy_of_param_extract-variable
+> extract-variable --range 28:8-28:27 --new-name zq
+> extract-method --range 28:8-28:27 --new-name zq
+> extract-iife --range 28:8-28:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = a
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_plain_via_other_extract-variable
+> extract-variable --range 30:8-30:27 --new-name zq
+> extract-method --range 30:8-30:27 --new-name zq
+> extract-iife --range 30:8-30:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    m = a
+    n = 0
+    n = m
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_str_mod_extract-variable
+> extract-variable --range 28:8-28:27 --new-name zq
+> extract-method --range 28:8-28:27 --new-name zq
+> extract-iife --range 28:8-28:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = '%s' % (a,)
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_fstring_extract-variable
+: python 3.7
+> extract-variable --range 28:8-28:27 --new-name zq
+> extract-method --range 28:8-28:27 --new-name zq
+> extract-iife --range 28:8-28:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = f'{a}x'
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_tuple_with_obj_extract-variable
+> extract-variable --range 28:8-28:27 --new-name zq
+> extract-method --range 28:8-28:27 --new-name zq
+> extract-iife --range 28:8-28:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = (a,)
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_plain_times_obj_extract-variable
+> extract-variable --range 28:8-28:27 --new-name zq
+> extract-method --range 28:8-28:27 --new-name zq
+> extract-iife --range 28:8-28:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 'x' * a
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (F, T), (1, 2), (0, 1)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_global_same_name_extract-variable
+> extract-variable --range 28:8-28:27 --new-name zq
+> extract-method --range 28:8-28:27 --new-name zq
+> extract-iife --range 28:8-28:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+G = F
+def f(a, b):
+    if G and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### local_default_param_extract-variable
+> extract-variable --range 27:8-27:27 --new-name zq
+> extract-method --range 27:8-27:27 --new-name zq
+> extract-iife --range 27:8-27:27
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b, n=0):
+    if n and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, T, T), (1, 2, F)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### shadow_any_global_extract-variable
+> extract-variable --range 29:8-29:34 --new-name zq
+> extract-method --range 29:8-29:34 --new-name zq
+> extract-iife --range 29:8-29:34
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def any(x):
+    return x[0]
+def f(a, b):
+    if any([a]) and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### shadow_bool_local_extract-variable
+> extract-variable --range 28:8-28:33 --new-name zq
+> extract-method --range 28:8-28:33 --new-name zq
+> extract-iife --range 28:8-28:33
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    bool = lambda v: v
+    if bool(a) and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### shadow_isinstance_param_extract-variable
+> extract-variable --range 27:8-27:44 --new-name zq
+> extract-method --range 27:8-27:44 --new-name zq
+> extract-iife --range 27:8-27:44
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b, isinstance=lambda v, t: v):
+    if isinstance(a, int) and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### shadow_builtins_mod_extract-variable
+> extract-variable --range 29:8-29:37 --new-name zq
+> extract-method --range 29:8-29:37 --new-name zq
+> extract-iife --range 29:8-29:37
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+import builtins
+builtins.callable = lambda v: v
+def f(a, b):
+    if callable(a) and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### shadow_globals_dict_extract-variable
+> extract-variable --range 28:8-28:41 --new-name zq
+> extract-method --range 28:8-28:41 --new-name zq
+> extract-iife --range 28:8-28:41
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+globals()['hasattr'] = lambda v, n: v
+def f(a, b):
+    if hasattr(a, 'n') and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### shadow_star_import_extract-variable
+> extract-variable --range 28:8-28:34 --new-name zq
+> extract-method --range 28:8-28:34 --new-name zq
+> extract-iife --range 28:8-28:34
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+from helpers import *
+def f(a, b):
+    if all([a]) and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### shadow_late_global_extract-variable
+> extract-variable --range 27:8-27:33 --new-name zq
+> extract-method --range 27:8-27:33 --new-name zq
+> extract-iife --range 27:8-27:33
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if bool(a) and b is not None:
+        return 'y'
+    return 'n'
+bool = lambda v: v
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### shadow_other_module_sets_extract-variable
+> extract-variable --range 29:8-29:33 --new-name zq
+> extract-method --range 29:8-29:33 --new-name zq
+> extract-iife --range 29:8-29:33
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+import helpers
+helpers.patch()
+def f(a, b):
+    if bool(a) and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### shadow_class_scope_extract-variable
+> extract-variable --range 30:12-30:38 --new-name zq
+> extract-method --range 30:12-30:38 --new-name zq
+> extract-iife --range 30:12-30:38
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+class K:
+    def any(x):
+        return x[0]
+    def f(a, b, any=any):
+        if any([a]) and b is not None:
+            return 'y'
+        return 'n'
+f = K.f
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### elif_cond_extract-variable
+> extract-variable --range 29:10-29:56 --new-name zq
+> extract-method --range 29:10-29:56 --new-name zq
+> extract-iife --range 29:10-29:56
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if a is None:
+        return 'none'
+    elif isinstance(a, int) and a > 0 and noisy('e', b):
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### elif_raises_extract-variable
+> extract-variable --range 29:10-29:33 --new-name zq
+> extract-method --range 29:10-29:33 --new-name zq
+> extract-iife --range 29:10-29:33
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if isinstance(a, B):
+        return 'B'
+    elif a > 0 and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### while_cond_extract-variable
+> extract-variable --range 28:11-28:37 --new-name zq
+> extract-method --range 28:11-28:37 --new-name zq
+> extract-iife --range 28:11-28:37
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 0
+    while n < 3 and noisy('w', True):
+        n = n + 1
+    return n
+for args in [(1, 1)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### while_cond_obj_extract-variable
+> extract-variable --range 28:11-28:22 --new-name zq
+> extract-method --range 28:11-28:22 --new-name zq
+> extract-iife --range 28:11-28:22
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 0
+    while a and n < 2:
+        n = n + 1
+    return n
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### assert_O_extract-variable
+: flags -O
+: own process
+> extract-variable --range 27:12-27:56 --new-name zq
+> extract-method --range 27:12-27:56 --new-name zq
+> extract-iife --range 27:12-27:56
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    assert noisy('as', a is not None) and b is not None, 'msg'
+    return 'ok'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### assert_plain_extract-variable
+> extract-variable --range 27:12-27:43 --new-name zq
+> extract-method --range 27:12-27:43 --new-name zq
+> extract-iife --range 27:12-27:43
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    assert a is not None and b is not None, noisy('m', 'msg')
+    return 'ok'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### comp_cond_extract-variable
+> extract-variable --range 27:34-27:56 --new-name zq
+> extract-method --range 27:34-27:56 --new-name zq
+> extract-iife --range 27:34-27:56
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    return [v for v in (a, b) if isinstance(v, B) and v]
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### comp_cond_outer_extract-variable
+> extract-variable --range 28:34-28:53 --new-name zq
+> extract-method --range 28:34-28:53 --new-name zq
+> extract-iife --range 28:34-28:53
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    x = a is None
+    return [v for v in (1, 2) if x and noisy('c', b)]
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### ternary_test_extract-variable
+> extract-variable --range 27:38-27:77 --new-name zq
+> extract-method --range 27:38-27:77 --new-name zq
+> extract-iife --range 27:38-27:77
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    return noisy('first', 1) + (1 if a is not None and noisy('t', b is None) else 2)
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### second_of_or_extract-variable
+> extract-variable --range 27:22-27:62 --new-name zq
+> extract-method --range 27:22-27:62 --new-name zq
+> extract-iife --range 27:22-27:62
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if a is None or (isinstance(a, int) and noisy('s', a > 0)):
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### inner_of_and_extract-variable
+> extract-variable --range 27:27-27:64 --new-name zq
+> extract-method --range 27:27-27:64 --new-name zq
+> extract-iife --range 27:27-27:64
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if b is not None and (isinstance(a, B) or noisy('s', False)):
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### not_wrapped_extract-variable
+> extract-variable --range 27:12-27:38 --new-name zq
+> extract-method --range 27:12-27:38 --new-name zq
+> extract-iife --range 27:12-27:38
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if not (isinstance(a, int) and b):
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### not_whole_extract-variable
+> extract-variable --range 27:8-27:28 --new-name zq
+> extract-method --range 27:8-27:28 --new-name zq
+> extract-iife --range 27:8-27:28
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if not (a is None or b):
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### value_used_extract-variable
+> extract-variable --range 27:9-27:23 --new-name zq
+> extract-method --range 27:9-27:23 --new-name zq
+> extract-iife --range 27:9-27:23
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    r = a is None or b
+    return r
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### return_value_extract-variable
+> extract-variable --range 27:12-27:36 --new-name zq
+> extract-method --range 27:12-27:36 --new-name zq
+> extract-iife --range 27:12-27:36
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    return isinstance(a, int) and b
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### if_in_loop_extract-variable
+> extract-variable --range 29:12-29:40 --new-name zq
+> extract-method --range 29:12-29:40 --new-name zq
+> extract-iife --range 29:12-29:40
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    out = []
+    for v in (a, b, a):
+        if v is not None and v is not b:
+            out.append(v)
+    return out
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### if_after_mutation_extract-variable
+> extract-variable --range 29:12-29:37 --new-name zq
+> extract-method --range 29:12-29:37 --new-name zq
+> extract-iife --range 29:12-29:37
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    lst = []
+    for v in (a, b):
+        if not lst and v is not None:
+            lst.append(v)
+    return lst
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### walrus_inside_extract-variable
+: python 3.8
+> extract-variable --range 27:8-27:46 --new-name zq
+> extract-method --range 27:8-27:46 --new-name zq
+> extract-iife --range 27:8-27:46
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if (n := a) is not None and b is not None:
+        return n
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### walrus_neighbor_extract-variable
+: python 3.8
+> extract-variable --range 27:28-27:59 --new-name zq
+> extract-method --range 27:28-27:59 --new-name zq
+> extract-iife --range 27:28-27:59
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if (n := b) is None or n is not a and isinstance(n, B):
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### lambda_body_extract-variable
+> extract-variable --range 27:17-27:36 --new-name zq
+> extract-method --range 27:17-27:36 --new-name zq
+> extract-iife --range 27:17-27:36
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    g = lambda: a is not None and b
+    return 'y' if g() else 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### three_ops_extract-variable
+> extract-variable --range 27:8-27:55 --new-name zq
+> extract-method --range 27:8-27:55 --new-name zq
+> extract-iife --range 27:8-27:55
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if a is not None and isinstance(b, (B, int)) and b:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### three_ops_mid_obj_extract-variable
+> extract-variable --range 27:8-27:42 --new-name zq
+> extract-method --range 27:8-27:42 --new-name zq
+> extract-iife --range 27:8-27:42
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if a is not None and b and a is not b:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### or_of_ands_extract-variable
+> extract-variable --range 27:8-27:57 --new-name zq
+> extract-method --range 27:8-27:57 --new-name zq
+> extract-iife --range 27:8-27:57
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if a is None and b is None or isinstance(a, B) and b:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### or_of_ands_first_obj_last_extract-variable
+> extract-variable --range 27:8-27:61 --new-name zq
+> extract-method --range 27:8-27:61 --new-name zq
+> extract-iife --range 27:8-27:61
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if a is None and b or isinstance(a, B) and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### cmp_chain_cond_extract-variable
+> extract-variable --range 28:8-28:23 --new-name zq
+> extract-method --range 28:8-28:23 --new-name zq
+> extract-iife --range 28:8-28:23
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    n = 1
+    if 0 < n < 5 and b:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### len_call_extract-variable
+> extract-variable --range 28:8-28:33 --new-name zq
+> extract-method --range 28:8-28:33 --new-name zq
+> extract-iife --range 28:8-28:33
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    xs = [a]
+    if len(xs) and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### bool_subclass_result_extract-variable
+> extract-variable --range 27:8-27:33 --new-name zq
+> extract-method --range 27:8-27:33 --new-name zq
+> extract-iife --range 27:8-27:33
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if bool(a) and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### any_gen_extract-variable
+> extract-variable --range 27:8-27:48 --new-name zq
+> extract-method --range 27:8-27:48 --new-name zq
+> extract-iife --range 27:8-27:48
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if any(v for v in (a, b)) and b is not None:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v
+#### hasattr_prop_extract-variable
+> extract-variable --range 27:8-27:29 --new-name zq
+> extract-method --range 27:8-27:29 --new-name zq
+> extract-iife --range 27:8-27:29
+--- main.py
+class B:
+    """Reports each truth test; comparisons give another B."""
+    def __init__(self, n, v): self.n = n; self.v = v
+    def __bool__(self): print("bool", self.n); return bool(self.v)
+    def __repr__(self): return "B(%s)" % self.n
+    def __lt__(self, o): print("lt", self.n); return B(self.n + "<", self.v < getattr(o, "v", o))
+    def __gt__(self, o): print("gt", self.n); return B(self.n + ">", self.v > getattr(o, "v", o))
+    def __eq__(self, o): print("eq", self.n); return B(self.n + "==", self.v == getattr(o, "v", o))
+    def __ne__(self, o): print("ne", self.n); return B(self.n + "!=", self.v != getattr(o, "v", o))
+    def __hash__(self): return 1
+    def __add__(self, o): print("add", self.n); return B(self.n + "+", self.v + getattr(o, "v", o))
+    def __radd__(self, o): print("radd", self.n); return B("+" + self.n, self.v + o)
+    def __rmul__(self, o): print("rmul", self.n); return B("*" + self.n, self.v * o)
+    def __contains__(self, o): print("contains", self.n); return self.v
+    def __len__(self): print("len", self.n); return 1
+    def __iter__(self): print("iter", self.n); return iter([self])
+    def __index__(self): return self.v
+T, F = B("T", 1), B("F", 0)
+def call(f, *a):
+    try:
+        print(f.__name__, a, "->", repr(f(*a)))
+    except BaseException as e:
+        print(f.__name__, a, "raised", type(e).__name__, e)
+def noisy(tag, v):
+    print("noisy", tag); return v
+def f(a, b):
+    if hasattr(a, 'n') and b:
+        return 'y'
+    return 'n'
+for args in [(T, T), (T, F), (F, T), (F, F), (1, 0), (0, 'x'), ('s', 3), (None, T), (T, None)]: call(f, *args)
+--- helpers.py
+def all(x):
+    return x[0]
+def patch():
+    import builtins
+    builtins.bool = lambda v: v

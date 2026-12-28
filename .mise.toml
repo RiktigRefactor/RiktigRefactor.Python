@@ -7,6 +7,7 @@ node = "26.15.1"
 uv = "0.14.0"
 "npm:jscpd" = "5.4.4"
 gh = "2.108.0"
+micromamba = "2.10.0-1"
 
 [env]
 _.python.venv = { path = ".venv", create = true, uv_create_args = ["--seed"] }
@@ -20,6 +21,26 @@ run = "python -m pytest -n auto"
 description = "Check the types"
 depends = ["install-dev-dependencies"]
 run = "python -m mypy"
+
+[tasks.quick-check]
+description = "Before every push: the types, and imports with the newest and the oldest Python, in seconds"
+depends = ["install-dev-dependencies"]
+run = "python scripts/quick_check.py"
+
+[tasks.corpus]
+description = "Repeat the attacks of earlier adversarial passes; see docs/corpus.md"
+depends = ["install-dev-dependencies"]
+run = "python scripts/corpus.py"
+
+[tasks.random-attacks]
+description = "Attack new random programs; see docs/corpus.md"
+depends = ["install-dev-dependencies"]
+run = "python tests/corpus/run_random.py"
+
+[tasks.prepare-corpus]
+description = "Find out how new programs of the corpus must run, and leave out those that cannot be compared"
+depends = ["install-dev-dependencies"]
+run = "python tests/corpus/prepare_programs.py"
 
 [tasks.install-dev-dependencies]
 description = "Install the package and the dev dependencies"

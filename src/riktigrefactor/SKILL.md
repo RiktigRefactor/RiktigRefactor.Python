@@ -22,6 +22,7 @@ When the user asked only for a fix or a feature, make only the refactorings that
 | Put behavior where its data is | `make-method-static`, `move-static-member`, `convert-to-instance-method` |
 | Remove duplication | `replace-duplicate-function`, `consolidate-duplicate-conditional-fragments`, `extract-constant` |
 | Simplify a signature | `extract-object-from-arguments`, `replace-parameter-with-value`, `reorder-parameters`, `introduce-parameter`, `remove-unused-returned-value` |
+| Say what types a function takes and returns | `add-type-annotation` |
 | Untangle conditions | `split-and-condition`, `join-nested-ifs`, `chain-exclusive-ifs`, `return-from-each-branch`, `collapse-else-if`, `remove-empty-conditional` |
 | Specialize code for one case, then simplify it | `inline-function`, `unroll-loop`, `simplify-constant-condition` |
 | Remove a needless layer | `inline-function` |
@@ -55,6 +56,7 @@ Review the diff and run the tests after using one.
 | `reorder-parameters --parameters NAME... [--allow-evaluation-order-changes]` | cursor on the function | Puts the parameters in the given order (name all of them) and updates every call; `--allow-evaluation-order-changes` also reorders arguments that may depend on each other and cannot be passed by keyword, which can change behavior. |
 | `introduce-parameter --new-name NAME [--use-default-value]` | range over an expression in a function | Makes the expression a parameter and passes it at every call; with `--use-default-value`, a literal becomes the default value and no call changes, also for a method. |
 | `remove-unused-returned-value [--allow-earlier-release]` | cursor on the value in `return a, b`, or on its variable at a call | Takes a value that no caller reads out of every `return` and every call; one that may be more than a number or a string needs `--allow-earlier-release`, which can change behavior where freeing it does something. |
+| `add-type-annotation [--type TYPE] [--type NAME=TYPE...]` | cursor on the function, a parameter, or the target of an assignment | Adds the types you give, with `return=TYPE` for the returned value, or `-> None` without a type; it proves that nothing changes, except for code that finds the function by a computed name and reads its annotations, and not that the types are right, so run the type checker. |
 | `unroll-loop` | cursor on `for` | Replaces a small `for` over `range(...)` or a tuple of literals with a copy of its body per value. |
 | `simplify-constant-condition` | cursor on `if` or `elif` | Replaces an `if` or `elif` whose condition literals decide, such as `1 == 1` or `False and a`, with the branch that runs; `True and a` becomes `a`. |
 | `convert-to-instance-method --receiver NAME` | cursor on the function | Makes a module-level function a method of the class whose `self` every call passes as `NAME`. |
@@ -90,6 +92,16 @@ Give `--also` only when some equal literals or expressions mean something else, 
 ```shell
 riktig-py extract-constant --experimental --workspace . --file src/order.py --selection-pattern 'price \* (0\.2)' --new-name TAX_RATE --all
 ```
+
+## The Python version
+
+riktig-py checks a change against one version of Python, and refuses with `python-version-needed` until it knows which.
+It knows when the project requires exactly one version, such as `==3.8.*`; `>=3.8` is not enough.
+Do what the suggestion of the refusal says: add `--python 3.8` with the lowest version that the project supports.
+If the project declares nothing, look for the version that it runs on, such as in `.python-version`, its CI workflows, or its Dockerfile, before you take the one that the suggestion names.
+When more refactorings will follow, offer to save it, as `python = "3.8"` in `[tool.riktig]` of `pyproject.toml`, or in a file `riktig.toml` in the root of a project without one; commit it on its own.
+If the refusal is `python-not-available`, install that version with the user's consent, and do not pick a later one only because it is installed.
+If the project supports several versions, tell the user that the change is not checked on the others, and run the tests on them.
 
 ## Locations
 
@@ -145,7 +157,7 @@ The `--allow-...` options of `rename`, and `--trust-type-hints`, can change beha
 
 ## MCP
 
-`riktig-py mcp` is an MCP server with the same refactorings as tools: `extract-method` is `extract_method`, and `--new-name` is `newName` in `options`.
+`riktig-py mcp` is an MCP server with the same refactorings as tools: `extract-method` is `extract_method`, and `--new-name` is `newName` and `--python` is `python` in `options`.
 `location` takes `file` and `selectionPattern`, and `apply: true` writes the files; without it, the call is a preview.
 
 ## Reporting an issue

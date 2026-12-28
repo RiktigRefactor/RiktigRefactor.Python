@@ -10,6 +10,7 @@
      They come early because mypy finds more in a function once it has types.
   2. Null checks and wrong types: `attr-defined` (179), `arg-type` (182), `union-attr` (112) and `assignment` (26).
      Many have a few causes, such as `parents.of` returning `ast.AST | None`.
+     Paused: the branch `mypy-parents` has the first part, about scopes that exist and patterns that always match, and needs only a pull request.
   3. `explicit-override` (53), like `override` in C#.
      `typing.override` is new in Python 3.12, so older versions need a replacement for it.
   4. `Any`, which is like `dynamic` in C#: `explicit-any` (144) and `no-any-return` (31).
@@ -17,8 +18,16 @@
   5. `tests`, which is not checked yet: 1762 findings in 90 of 102 files with these settings, of which 1439 are functions without types and calls of them; without `--strict` there are 141.
   6. Decide about `disallow_any_expr` (4415 more), which is not realistic for all of `src`: `ast.iter_fields`, `getattr` with a computed name, `json.loads` and the arguments of `argparse` give `Any`.
      It could be on for the modules that use none of these.
+- Bug: [decide about a file that the program runs with `exec`](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/109), which Extract Method and Rename can break.
+- The [new random programs](docs/corpus.md#new-random-programs) never got Move Static Member or Make Method Static accepted, so they don't test these yet.
+- Later: [decide whether Extract Method refuses in code that `__del__` runs](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/105).
 - Run a new [adversarial pass](docs/adversarial-pass.md) over the ✅ refactorings (Rename, Extract Non-capturing Lambda / IIFE, Extract Method and Move Static Member) until one is clean: the [pass of 2026-12-25](docs/hazards.md#adversarial-passes) found two problems that were not documented, so [they need one to keep their ✅](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#when-a-behavior-change-turns-up-later).
 - The npm launcher ignores a `.venv` that is not activated and uses `python3` from `PATH`, so Move to Module can create a module that hides an installed package.
+- [The Python version](docs/command-line.md#the-python-version) is asked for where it could be known:
+  - A project that is only a test fixture, such as `tests/data/app/pyproject.toml`, counts as one of the workspace.
+  - Started with Python 3.10 or earlier, the reader of `pyproject.toml` does not read inline tables (`project = {...}`), strings of several lines, or escapes.
+  - Versions of four parts and post-releases, such as `~=3.8.0.0`, are not read.
+  - `[tool.riktig]` in `riktig.toml`, which wants `python` alone, is ignored without a word.
 - Performance benchmark (`perf/`): add the 100k project.
   Rename refuses a module-level name that many files use in every project of 15,000 lines or more that was tried, with up to 40 candidate names each (prompt_toolkit, pip, sqlfluff, LibCST, rich, black, jedi, scrapy, werkzeug, urllib3, click, starlette, isort and others).
   The reasons: `dynamic-access-possible` for `from m import *`, `inspect.getmembers`, `exec` and `getattr` anywhere in the workspace, even when only a test uses it; `binding-would-change` for a class body that looks the name up when the metaclass is not known, and for the builtin check.
@@ -51,12 +60,15 @@
     With `trustTypeHints`, the receivers are mostly known, and the shape of the class refuses: in ten packages, the option alone accepts no method either.
     What would help most is ranked in the to-do list of the specification.
     Needless refusals that an attack found, those that would accept the most first (of 749 methods of nine packages, unless it says otherwise):
-    a property or another harmless decorator such as `abc.abstractmethod` (30 properties, and 2 abstract methods, in the packages; 19 properties of 99 methods in an application);
     a nested class and one under an `if` (77 together, but each has another reason too);
     a dataclass (at most 5 have a class keyword, a decorator or a type parameter);
     and, seen only in programs made for the attack: a member of an Enum (`Color.RED.total()`, `for c in Color`), and the variable of `except OrderError as e`.
-  - Rename of a method refuses `K.show()` of a class method when a sibling class has a plain method `show`, a label such as `"Order.total"` in a string, a name of a method of a string where the string comes from anything but a literal or `str(x)`, every workspace that uses `self.__dict__ == other.__dict__` or `sys.modules`, or imports `timeit`, `inspect`, `pickle`, `importlib`, or another module that can hand out classes, and a decorator or value in the class body that another package may give.
-  - Rename of a method refuses a class that an annotation names, a property, a harmless decorator such as `typing.override` or `abc.abstractmethod`, and a dataclass.
+  - Rename of a method refuses `K.show()` of a class method when a sibling class has a plain method `show`, a label such as `"Order.total"` in a string, a name of a method of a string where the string comes from anything but a literal or `str(x)`, every workspace that uses `self.__dict__ == other.__dict__` or `sys.modules`, calls `pickle.loads` or another function that can hand out classes, or replaces a class of the standard library, also by a subclass that a test puts there for a while (`datetime.datetime = MockDate`, as in schedule), and a decorator or value in the class body that another package may give.
+  - Rename of a method refuses `json.dumps(x, default=lambda o: o.total())` and `copy.copy(x).total()`, since the parameter of a lambda and a copy may be any object; `pickle.dumps(Order())`, although pickle looks up only names with two underscores; and a format string that is not a literal, also where a hint says that all it formats are numbers or text.
+  - Rename of a method refuses a class that an annotation names, and these, the most frequent first (of the 749 methods, 99 of asciinema and 845 of pip):
+    `typing.overload` (15 methods); a dataclass (25, with 4 properties); `cost = property(total)` (1);
+    and, in none of them: `case Order(total=t)`, `cached_property` with a fallback in `except ImportError`, `typing_extensions.override`, `functools.singledispatchmethod`, `@Order.total.setter` in a subclass, and `Order.total.cache_clear()`.
+  - Rename of a method in a class of tests refuses `Base.__init__(self, size)` in another class of the family, although `Base` is not based on `unittest.TestCase` (3 methods of cachetools).
   - Extract Non-capturing Lambda / IIFE takes a local type alias for possibly unbound, and refuses assignments in the body of a `with` statement over a plain lock, such as two statements in `with lock:`; only a call of the builtin `open` is known not to suppress an exception.
   - Extract Non-capturing Lambda / IIFE refuses to assign a variable of the function again when a type alias or the body of a generic class uses it, even when that cannot run during the selection.
   - Move Statement into Branches refuses a branch on its header's line that would get no copy (`if a: return None`), although the branch does not change.
@@ -71,7 +83,7 @@
   Where only one file can have the name, and it is not the name of an installed module, the import could be followed and changed.
 - Replace Duplicate Function keeps only a function of the same file (`keep` in another file is refused).
 - `visible-outside-workspace` does not follow a star import that makes a private module's name public.
-- Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship an executable with an embedded interpreter, which asks the project's own Python for what depends on its version, and refuses where that matters and it finds none.
+- Make the tool standalone (see [principles](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/correctness-and-refusal-principles.md#standalone)): ship an executable that starts without Python, and then runs the analysis with [the version that is chosen](docs/command-line.md#the-python-version), as now.
 - Windows before Python 3.15: check that output with characters outside the code page, such as a non-ASCII name in a commit message, can be piped; if not, write standard output as UTF-8.
 - Release the newer refactorings: npm 0.2.0 and `next` lack Introduce Empty Conditional, Replace Condition with Known Value, Remove Empty Conditional and Collapse Else-If, which the [Gilded Rose tutorial](https://github.com/RiktigRefactor/RiktigRefactor.Tutorial.GildedRose) needs.
 - Refusals name an option only as in a request, such as `allowFewerEvaluations`; name the flag `--allow-fewer-evaluations` too, as Java and TypeScript do.
@@ -80,6 +92,16 @@
 - `npm install -g github:RiktigRefactor/RiktigRefactor.Python` leaves a broken link (npm 10 with Node.js 22); the URL of the `main.tar.gz` archive works.
 - `riktig-py doctor` says to update with `npm install --global`, also for an installation from PyPI.
 - Refuse cleanly when the repo uses a language version the bundled analyzer cannot parse, and when the repo's build tool is missing but needed.
+- Add Type Annotation (its trial on 30 places of our own source, with the types of #96):
+  - `typeImports`: 16 or more of them first needed an import, which it does not add yet.
+  - A method is refused when another class has a method of the same name that is used as a value.
+  - Variables in the body of a class that is certainly plain.
+  - A second trial, on 30 places chosen at random among the 174 that mypy reports, adds these, the most frequent first:
+    - An annotation without its type arguments, such as `options: dict`, is refused (`already-annotated`): 12 of the 30, and 69 of the 174, but 45 of these come from one alias, `Family = frozenset`, which is better corrected by hand.
+      Completing it to `dict[str, object]` could be allowed when the type stays the same but for its arguments.
+    - A type that has no name in the file yet, such as `Union[ast.FunctionDef, ast.AsyncFunctionDef]`, needs an alias or an import first.
+    - A method of a subclass of `ast.NodeTransformer` is refused, although it only calls its methods.
+    - A method is refused because `dict.fromkeys` is said to get it (`_locate` in `semantics.py`).
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
   Run adversarial passes on it until one finds nothing, also with stubs, `atexit`, `signal`, pytest plugins and older Pythons than 3.15.
 - Refactorings that must find every call, such as Reorder Parameters and Replace Parameter with Value, still refuse most functions of a project where one place uses `globals()` with a computed name, `exec`, `sys.modules`, or `f_globals`, as in toolz, boltons and flask, or where a doctest names the function.

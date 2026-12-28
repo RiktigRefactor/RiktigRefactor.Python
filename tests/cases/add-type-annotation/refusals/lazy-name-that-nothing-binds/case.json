@@ -1,0 +1,12 @@
+{
+  "options": {
+    "type": "Money"
+  },
+  "refuse": "type-not-supported",
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "It would never be evaluated, but a type checker cannot know the name either.",
+  "minimumPythonVersion": "3.14"
+}

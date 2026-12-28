@@ -64,8 +64,15 @@ jobs:
           name: dist
           path: dist/
 
+  # Nothing is published unless a user could install and use it: the tutorial, the katas, and a huge project.
+  as-a-user:
+    if: github.event_name == 'workflow_dispatch'
+    uses: RiktigRefactor/RiktigRefactor.FuzzTesting/.github/workflows/_as-a-user.yml@main
+    with:
+      riktig-py-ref: ${{ github.sha }}
+
   pypi:
-    needs: build
+    needs: [build, as-a-user]
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -80,7 +87,11 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   npm:
-    needs: build
+    needs: [build, as-a-user]
+    # A push skips as-a-user, and publishes nothing.
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' &&
+      (needs.as-a-user.result == 'success' || (github.event_name == 'push' && needs.as-a-user.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

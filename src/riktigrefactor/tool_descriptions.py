@@ -73,6 +73,15 @@ LOCATION = "location"
 LOCATIONS = "locations"
 
 OPTIONS = {
+    "type": _string(
+        "The type of the parameter, variable or attribute at the cursor, or, on the name of a function, of the returned value. Without it, a function that "
+        "certainly returns nothing gets `-> None`."
+    ),
+    "types": {
+        "type": "object",
+        "additionalProperties": {"type": "string"},
+        "description": "Instead of `type`: the types of parameters by name, and of the returned value as `return`.",
+    },
     "newName": _string("The new name."),
     "allowOpenClass": _boolean(
         "Proceed although a class is used other than by calling it. This gives up a guarantee: ask the user first."
@@ -270,6 +279,18 @@ TOOL_DESCRIPTIONS = {
         ("calls-not-traced", "evaluation-order", "dynamic-access-possible"),
         ("parameters", "allowEvaluationOrderChanges"),
         ("parameters",),
+    ),
+    "add-type-annotation": ToolDescription(
+        "Adds the types that you give to the parameters and the returned value of a function, or to a variable or an attribute, and proves "
+        "that the program runs the same. It does not check that a type is right: run a type "
+        "checker afterwards.",
+        "A type checker reports a missing type, or a reader has to guess it.",
+        "A cursor on the name of a function, for its returned value or, with `types`, for several types at once; or on a "
+        "parameter.",
+        "Nothing that visibly gets the function can read its annotations at run time, and a type that Python evaluates is "
+        "certain to work. Code that finds the function by a computed name is not looked for.",
+        ("annotations-may-be-read", "annotation-may-fail", "type-not-certain"),
+        ("type", "types"),
     ),
     "unroll-loop": ToolDescription(
         "Replaces a small `for` loop with a copy of its body for each value.",
