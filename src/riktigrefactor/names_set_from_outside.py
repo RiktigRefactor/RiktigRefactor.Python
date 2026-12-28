@@ -14,6 +14,7 @@ from collections.abc import Iterator
 
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
+    _module_importing_function_reads,
     code_in_a_string_may_spell,
     import_of_the_namespace_of,
     sys_modules_reads,
@@ -48,6 +49,8 @@ _FUNCTIONS_THAT_ONLY_READ = {
     "id",
     "isinstance",
 }
+_ATTRIBUTES_WITH_GLOBALS = {"__globals__", "f_globals"}
+_METHODS_THAT_READ_A_DICT = {"copy", "get", "items", "keys", "values"}
 
 
 def may_be_a_builtin(context: AnalyzedWorkspace, name: str) -> bool:
@@ -316,6 +319,88 @@ def why_global_may_be_set_from_outside(
             if location is not None:
                 return f"this may set {name} on the module", location
     return None
+
+
+def code_that_may_change_a_namespace(context: AnalyzedWorkspace) -> Location | None:
+    """The first code that gets the globals of some module as a dict, without naming the module, and does more with them
+    than look one up: `function.__globals__`, `frame.f_globals`, and, where code gets a module by a string,
+    `module.__dict__` and `vars(module)`, or `module.__setattr__`.
+    """
+    key = "code-that-may-change-a-namespace"
+    if key not in context.cache:
+        context.cache[key] = next(_changes_of_a_namespace(context), None)
+    found: Location | None = context.cache[key]
+    return found
+
+
+def _changes_of_a_namespace(context: AnalyzedWorkspace) -> Iterator[Location]:
+    may_get_module_by_name = (
+        next(sys_modules_reads(context), None) is not None
+        or next(_module_importing_function_reads(context), None) is not None
+        or context.bindings.any_module_may_be_changed()
+    )
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if _gives_globals_of_a_function_or_frame(node) or (
+                may_get_module_by_name and _is_dict_of_an_object(node)
+            ):
+                changes = not _only_looks_one_up(context, file, node)
+            else:
+                changes = may_get_module_by_name and _sets_through_a_dunder(node)
+            if changes:
+                yield file.location_of_node(node)
+
+
+def _gives_globals_of_a_function_or_frame(node: ast.AST) -> bool:
+    """Also by a string, such as that of `getattr(function, "__globals__")` or `mock.patch.dict("shop.__dict__")`."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value in _ATTRIBUTES_WITH_GLOBALS or node.value.endswith(
+            ".__dict__"
+        )
+    return isinstance(node, ast.Attribute) and node.attr in _ATTRIBUTES_WITH_GLOBALS
+
+
+def _sets_through_a_dunder(node: ast.AST) -> bool:
+    """`module.__setattr__(name, value)` and `object.__setattr__(module, name, value)`, but not those of `self`."""
+    if not (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in ("__setattr__", "__delattr__")
+    ):
+        return False
+    owner = node.func.value
+    is_of_super = isinstance(owner, ast.Call) and _is_name(owner.func, "super")
+    changed = [owner, *node.args[:1]]
+    return not (is_of_super or any(_is_name(one, "self", "cls") for one in changed))
+
+
+def _is_dict_of_an_object(node: ast.AST) -> bool:
+    if isinstance(node, ast.Attribute) and node.attr == "__dict__":
+        owner: ast.AST = node.value
+    elif (
+        isinstance(node, ast.Call)
+        and getattr(node.func, "id", getattr(node.func, "attr", None)) == "vars"
+        and node.args
+    ):
+        owner = node.args[0]
+    else:
+        return False
+    return not _is_name(owner, "self", "cls")
+
+
+def _is_name(node: ast.AST, *names: str) -> bool:
+    return isinstance(node, ast.Name) and node.id in names
+
+
+def _only_looks_one_up(
+    context: AnalyzedWorkspace, file: SourceFile, namespace: ast.AST
+) -> bool:
+    parent = context.parents.of(file, namespace)
+    if isinstance(parent, ast.Subscript):
+        return parent.value is namespace and isinstance(parent.ctx, ast.Load)
+    if isinstance(parent, ast.Attribute):
+        return parent.attr in _METHODS_THAT_READ_A_DICT
+    return isinstance(parent, ast.Compare)
 
 
 def why_unspelled_global_may_be_set(

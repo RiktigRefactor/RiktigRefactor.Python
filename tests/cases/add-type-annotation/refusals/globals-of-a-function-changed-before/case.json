@@ -1,0 +1,13 @@
+{
+  "options": {
+    "type": "Optional[int]"
+  },
+  "refuse": "annotation-may-fail",
+  "naiveShouldFail": true,
+  "notes": "The module's global is deleted through the namespace of a function, by a name that is computed.",
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §3.2.8.1 User-defined functions"
+  ],
+  "maximumPythonVersion": "3.13"
+}

@@ -39,6 +39,7 @@ An annotation can be seen in two ways.
 Then every name in the type must certainly be a builtin, or a global that is bound before, once and for good.
 The tool also evaluates the type itself, with the real objects of the standard library, on the project's Python version, so `int | None` is refused on Python 3.9.
 A quoted type is not evaluated.
+Any code of the workspace that may change the globals of a module without naming it, such as `function.__globals__`, `frame.f_globals` or `sys.modules[name].__dict__`, refuses a type that is evaluated, unless it only looks one up.
 
 **Something reads it**, as `typing.get_type_hints`, `inspect.signature`, `functools.singledispatch`, `@dataclass`, and many frameworks do.
 There is no list of frameworks.

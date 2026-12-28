@@ -24,6 +24,7 @@ from riktigrefactor.field_annotations import can_annotate_a_field
 from riktigrefactor.independent_expressions import IndependentExpressions
 from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.names_set_from_outside import (
+    code_that_may_change_a_namespace,
     why_name_may_not_be_the_builtin,
 )
 from riktigrefactor.own_scope import FUNCTIONS, nodes_of_the_scope
@@ -515,6 +516,11 @@ class _CheckOfNames:
     def check_evaluation(self, new: ast.expr) -> None:
         if isinstance(new, ast.Constant):
             return
+        changed = code_that_may_change_a_namespace(self.context)
+        if changed is not None:
+            raise self._may_fail(
+                f"line {changed.start.line} of {changed.file} may change the globals of any module before"
+            )
         expressions = IndependentExpressions(self.context)
         for node in _evaluated_parts(new):
             why = None

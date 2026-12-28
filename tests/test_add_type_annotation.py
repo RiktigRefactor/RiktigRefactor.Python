@@ -252,3 +252,43 @@ def test_a_variable_that_has_a_type():
     assert _add("def f():\n    ^x: int = 1\n", type="int").startswith(
         "already-annotated"
     )
+
+
+@_BEFORE_PYTHON_3_14
+@pytest.mark.parametrize(
+    "change",
+    [
+        "(lambda: 0).__globals__.pop('An' + 'y')",
+        "namespace = (lambda: 0).__globals__",
+        "import sys; sys._getframe().f_globals.pop('An' + 'y')",
+        "import sys; getattr(sys._getframe(), 'f_globals').clear()",
+        "import sys; sys.modules['main'].__dict__.pop('An' + 'y')",
+        "import sys; vars(sys.modules['main']).pop('An' + 'y')",
+        "import sys; sys.modules['main'].__delattr__('An' + 'y')",
+        "import sys; object.__delattr__(sys.modules['main'], 'An' + 'y')",
+        "import importlib; importlib.import_module('main').__dict__.clear()",
+        "from unittest import mock; mock.patch.dict('main.__dict__').start()",
+    ],
+)
+def test_code_that_may_change_the_globals_of_any_module(change):
+    program = "from typing import Any\nimport other\ndef f(^x): return x\n"
+
+    found = _add(program, {"other.py": change + "\n"}, type="Any")
+
+    assert found.startswith("annotation-may-fail")
+
+
+@pytest.mark.parametrize(
+    "use",
+    [
+        "(lambda: 0).__globals__['__name__']",
+        "(lambda: 0).__globals__.get('size')",
+        "'size' in (lambda: 0).__globals__",
+        "import sys; sys.modules['main'].__dict__['f']",
+        "import sys; print(sys.modules)\nclass A:\n    def g(self): self.__dict__.clear()",
+    ],
+)
+def test_code_that_only_looks_a_global_up(use):
+    program = "from typing import Any\ndef f(^x): return x\n"
+
+    assert "x: Any" in _add(program, {"other.py": use + "\n"}, type="Any")
