@@ -211,7 +211,7 @@ def why_pytest_may_use_an_import(
 
 
 def _warnings_about_a_fixture(
-    context: AnalyzedWorkspace, function, new_name: str, location: Location
+    context: AnalyzedWorkspace, function: ast.FunctionDef | ast.AsyncFunctionDef, new_name: str, location: Location
 ) -> Iterator[RefactoringWarning]:
     if not function.decorator_list:
         return
