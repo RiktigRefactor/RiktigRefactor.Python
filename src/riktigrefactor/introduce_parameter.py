@@ -12,7 +12,7 @@ import copy
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import TypeVar, Union, cast
+from typing import TypeVar, Union
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.class_namespaces import origin_of_expression
@@ -28,6 +28,7 @@ from riktigrefactor.inline_function import (
     _NAMES_THAT_SEE_THE_RUNNING_FRAME,
 )
 from riktigrefactor.literals import is_immutable_literal
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.names_of_test_frameworks import pytest_gives_arguments_to
 from riktigrefactor.new_local_name import (
     NewLocalNameCodes,
@@ -919,19 +920,15 @@ class _ExpectedTrees:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
         self.trees: dict[str, ast.Module] = {}
-        self._copies: dict[str, dict[int, ast.AST]] = {}
+        self._copies = MatchingNodes()
         self._replacements: dict[int, ast.AST] = {}
         self._new_arguments: dict[int, ast.AST] = {}
 
     def _copy_of(self, file: SourceFile, node: _Node) -> _Node:
         if file.path not in self.trees:
             tree = self.workspace.file(file.path).tree
-            new = copy.deepcopy(tree)
-            self.trees[file.path] = new
-            self._copies[file.path] = {
-                id(one): other for one, other in zip(ast.walk(tree), ast.walk(new))
-            }
-        return cast("_Node", self._copies[file.path][id(node)])
+            self.trees[file.path] = self._copies.add_copy_of(tree)
+        return self._copies.of(node)
 
     def add_parameter(
         self,

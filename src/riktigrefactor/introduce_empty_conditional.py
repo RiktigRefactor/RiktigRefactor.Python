@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import copy
 import warnings
 from dataclasses import replace
 
@@ -21,6 +20,7 @@ from riktigrefactor.conditions_on_locals import (
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.if_chains import block_containing, is_elif
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.protocol import (
     ALLOW_UNPROVEN_BOOLEAN_OPTION,
     IntroduceEmptyConditionalRequest,
@@ -219,13 +219,11 @@ def _check_tree(
     old: SourceFile, new: SourceFile, statement: ast.stmt, condition: ast.expr
 ) -> None:
     """The new tree is the old one with only the empty conditional before the statement."""
-    expected = copy.deepcopy(old.tree)
-    statement_index = next(
-        index for index, node in enumerate(ast.walk(old.tree)) if node is statement
-    )
-    counterpart = list(ast.walk(expected))[statement_index]
-    block = block_containing(parent_map(expected)[id(counterpart)], counterpart)
-    position = next(i for i, item in enumerate(block) if item is counterpart)
+    copies = MatchingNodes()
+    expected = copies.add_copy_of(old.tree)
+    copied = copies.of(statement)
+    block = block_containing(parent_map(expected)[id(copied)], copied)
+    position = next(i for i, item in enumerate(block) if item is copied)
     block.insert(position, ast.If(condition, [ast.Pass()], [ast.Pass()]))
     if syntax_trees.dump(expected) != syntax_trees.dump(new.tree):
         raise RefusalError(

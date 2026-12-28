@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import copy
 import importlib
 import re
 from collections.abc import Iterator
@@ -22,6 +21,7 @@ from riktigrefactor.dynamic_access import (
     module_object_by_name_may_reach,
     sys_modules_reads,
 )
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.members_with_a_role import Role, role_of_global
 from riktigrefactor.module_import_effects import (
     PLATFORM_DEPENDENT_MODULES,
@@ -850,23 +850,20 @@ def _is_string_statement(statement: ast.stmt) -> bool:
 def _verify_only_the_alias_is_gone(
     old: SourceFile, new: SourceFile, found: _FoundImport, removes_the_block: bool
 ) -> None:
-    expected = copy.deepcopy(old.tree)
-    copy_of = {
-        id(original): duplicate
-        for original, duplicate in zip(ast.walk(old.tree), ast.walk(expected))
-    }
+    copies = MatchingNodes()
+    expected = copies.add_copy_of(old.tree)
     if removes_the_block:
-        expected.body.remove(copy_of[id(found.module_statement)])
+        expected.body.remove(copies.of(found.module_statement))
     elif len(found.statement.names) == 1:
-        block_owner = copy_of[id(found.block_owner)]
+        block_owner = copies.of(found.block_owner)
         block = next(
             value
             for _, value in ast.iter_fields(block_owner)
-            if isinstance(value, list) and copy_of[id(found.statement)] in value
+            if isinstance(value, list) and copies.of(found.statement) in value
         )
-        block.remove(copy_of[id(found.statement)])
+        block.remove(copies.of(found.statement))
     else:
-        copy_of[id(found.statement)].names.remove(copy_of[id(found.alias)])
+        copies.of(found.statement).names.remove(copies.of(found.alias))
     if syntax_trees.dump(expected) != syntax_trees.dump(new.tree):
         raise RefusalError(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED, "More than the import changed."

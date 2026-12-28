@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import copy
 import keyword
 import re
 import unicodedata
@@ -30,6 +29,7 @@ from riktigrefactor.convert_to_instance_method import (
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.instance_attributes import class_whose_instance_attribute_is_at
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.members_with_a_role import check_has_no_role, role_of_method
 from riktigrefactor.protocol import (
     Location,
@@ -554,27 +554,25 @@ def _verify_new_tree(
     receiver_name: str,
 ) -> None:
     """The new tree is the old one with @staticmethod on the def, the receiver renamed, and each call made static."""
-    expected = copy.deepcopy(file.tree)
-    copy_of = {
-        id(original): copied
-        for original, copied in zip(ast.walk(file.tree), ast.walk(expected))
-    }
-    copy_of[id(method)].decorator_list = [ast.Name(id="staticmethod", ctx=ast.Load())]
+    copies = MatchingNodes()
+    expected = copies.add_copy_of(file.tree)
+    copies.of(method).decorator_list = [ast.Name(id="staticmethod", ctx=ast.Load())]
     for occurrence in receiver_occurrences:
-        copied = copy_of[id(occurrence.node)]
+        copied = copies.of(occurrence.node)
         if isinstance(copied, ast.Name):
             copied.id = receiver_name
         else:
             copied.arg = receiver_name
     for call in calls:
-        copied_call = copy_of[id(call)]
-        receiver = copied_call.func.value
+        copied_call = copies.of(call)
+        method_of_receiver = copied_call.func
+        assert isinstance(method_of_receiver, ast.Attribute)
         copied_call.func = ast.Attribute(
             value=ast.Name(id=class_node.name, ctx=ast.Load()),
-            attr=copied_call.func.attr,
+            attr=method_of_receiver.attr,
             ctx=ast.Load(),
         )
-        copied_call.args = [receiver, *copied_call.args]
+        copied_call.args = [method_of_receiver.value, *copied_call.args]
     if syntax_trees.dump(expected) != syntax_trees.dump(new_file.tree):
         raise _refuse(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,

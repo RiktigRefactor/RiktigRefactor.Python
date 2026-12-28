@@ -11,19 +11,19 @@ from __future__ import annotations
 
 import argparse
 import ast
-import copy
 import keyword
 import re
 import warnings
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from itertools import combinations
-from typing import Union
+from typing import TypeVar, Union
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.imports_of_another_file import ambiguous_imports, files_led_through
 from riktigrefactor.independent_expressions import IndependentExpressions
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
     names_of_submodules,
@@ -81,7 +81,6 @@ from riktigrefactor.semantics import (
     analyze_workspace,
     is_dunder_name,
 )
-from riktigrefactor.strict_zip import zip_strict
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -105,6 +104,7 @@ _Codes = ReorderParametersCodes
 EVALUATION_ORDER_CHANGED_WARNING = "evaluation-order-changed"
 COMMENT_NOT_MOVED_WARNING = "comment-not-moved"
 _FunctionNode = Union[ast.FunctionDef, ast.AsyncFunctionDef]
+_Node = TypeVar("_Node", bound=ast.AST)
 _TYPES_EVALUATED_LATER = {"TypeAlias", "TypeVar", "ParamSpec", "TypeVarTuple"}
 _TYPE_COMMENT_OF_SIGNATURE = re.compile(r"#\s*type:\s*\((?!\s*\.\.\.)")
 
@@ -907,10 +907,13 @@ class _ArgumentCheck:
         self.old = old
         self.new = new
         self.plans = plans
-        self.copies: dict[int, ast.AST] = {}
-        """The node of the expected tree for each old node, by id."""
-        self.new_nodes: dict[int, ast.AST] = {}
-        """The node of the new tree for each old node, by id."""
+        self.copies = MatchingNodes()
+        """The node of the expected tree for each old node."""
+        self.new_nodes_of_copies = MatchingNodes()
+        """The node of the new tree for each node of the expected tree."""
+
+    def _new_node_of(self, old_node: _Node) -> _Node:
+        return self.new_nodes_of_copies.of(self.copies.of(old_node))
 
     def run(self) -> None:
         self._compare_trees()
@@ -924,33 +927,20 @@ class _ArgumentCheck:
         expected = {}
         files = [self.function.file, *(plan.file for plan in self.plans)]
         for path, file in {file.path: file for file in files}.items():
-            expected[path] = copy.deepcopy(file.tree)
-            for old_node, copied in zip_strict(
-                list(ast.walk(file.tree)), list(ast.walk(expected[path]))
-            ):
-                self.copies[id(old_node)] = copied
+            expected[path] = self.copies.add_copy_of(file.tree)
         self._reorder_copied_parameters()
         for plan in self.plans:
             self._rewrite_copied_call(plan)
-        new_nodes_of_copies = {}
         for path, tree in expected.items():
             new_tree = self.new_workspace.file(path).tree
             if syntax_trees.dump(tree) != syntax_trees.dump(new_tree):
                 raise self._failed(
                     f"{path} changed in a way other than reordering the parameters and the arguments."
                 )
-            for copied, new_node in zip_strict(
-                list(ast.walk(tree)), list(ast.walk(new_tree))
-            ):
-                new_nodes_of_copies[id(copied)] = new_node
-        self.new_nodes = {
-            old_id: new_nodes_of_copies[id(copied)]
-            for old_id, copied in self.copies.items()
-            if id(copied) in new_nodes_of_copies
-        }
+            self.new_nodes_of_copies.add(tree, new_tree)
 
     def _reorder_copied_parameters(self) -> None:
-        arguments = self.copies[id(self.function.node)].args
+        arguments = self.copies.of(self.function.node).args
         defaults = {
             parameter.arg: default
             for parameter, default in _parameters_with_defaults(arguments)
@@ -962,12 +952,14 @@ class _ArgumentCheck:
         ):
             parameters.sort(key=lambda parameter: names.index(parameter.arg))
         arguments.defaults = [
-            defaults[name] for name in self.new.positional if defaults[name] is not None
+            default
+            for default in (defaults[name] for name in self.new.positional)
+            if default is not None
         ]
         arguments.kw_defaults = [defaults[name] for name in self.new.keyword_only]
 
     def _rewrite_copied_call(self, plan: _CallPlan) -> None:
-        call = self.copies[id(plan.call)]
+        call = self.copies.of(plan.call)
         arguments = [call.args[index] for index in plan.new_order]
         first_named = min(plan.names, default=len(arguments))
         call.args = arguments[:first_named]
@@ -983,8 +975,7 @@ class _ArgumentCheck:
         context = AnalyzedWorkspace(
             self.new_workspace, analyze_workspace(self.new_workspace)
         )
-        new_function = self.new_nodes[id(self.function.node)]
-        assert isinstance(new_function, (ast.FunctionDef, ast.AsyncFunctionDef))
+        new_function = self._new_node_of(self.function.node)
         signature = _Signature.of(new_function.args)
         if signature != self.new:
             raise self._failed("The parameters are not in the new order.")
@@ -993,15 +984,15 @@ class _ArgumentCheck:
             raise self._failed(
                 f"The calls cannot be found after the change, because {calls.description}."
             )
-        planned = {id(self.new_nodes[id(plan.call)]) for plan in self.plans}
+        planned = {id(self._new_node_of(plan.call)) for plan in self.plans}
         if planned != {id(call) for _, call in calls}:
             raise self._failed("The change adds or removes a call of the function.")
         for plan in self.plans:
             before, _ = _bound_arguments(plan.call, self.old)
-            after, _ = _bound_arguments(self.new_nodes[id(plan.call)], signature)
+            after, _ = _bound_arguments(self._new_node_of(plan.call), signature)
             if before is None or after is None:
                 raise self._failed("A call does not match the parameters.")
-            if {name: id(self.new_nodes[id(value)]) for name, value in before} != {
+            if {name: id(self._new_node_of(value)) for name, value in before} != {
                 name: id(value) for name, value in after
             }:
                 raise self._failed("An argument would reach another parameter.")

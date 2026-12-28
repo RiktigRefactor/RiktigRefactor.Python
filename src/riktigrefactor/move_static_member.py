@@ -9,10 +9,9 @@ from __future__ import annotations
 
 import argparse
 import ast
-import copy
 import re
 import unicodedata
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
@@ -35,6 +34,7 @@ from riktigrefactor.imports_of_another_file import (
     why_a_new_import_may_fail,
 )
 from riktigrefactor.make_method_static import check_staticmethod_is_the_builtin
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
     may_read_attribute,
@@ -97,7 +97,6 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
     statement_start,
 )
-from riktigrefactor.strict_zip import zip_strict
 from riktigrefactor.strings_as_types import check_no_string_names_as_a_type
 from riktigrefactor.text_positions import end_of_match
 from riktigrefactor.verification import verify_edits
@@ -1449,61 +1448,62 @@ class _Move:
         target_class: ast.ClassDef | None,
     ) -> None:
         """Each file is the old one with the member moved, each `Source` made the target, and the imports added."""
-        copies: dict[str, tuple[ast.Module, dict[int, ast.AST]]] = {}
+        copies = MatchingNodes()
+        expected: dict[str, ast.Module] = {}
 
-        def copy_of(file: SourceFile) -> tuple[ast.Module, dict[int, ast.AST]]:
-            if file.path not in copies:
-                tree = copy.deepcopy(file.tree)
-                copies[file.path] = (
-                    tree,
-                    {id(a): b for a, b in zip(ast.walk(file.tree), ast.walk(tree))},
-                )
-            return copies[file.path]
+        def expected_tree_of(file: SourceFile) -> ast.Module:
+            if file.path not in expected:
+                expected[file.path] = copies.add_copy_of(file.tree)
+            return expected[file.path]
 
-        source_tree, source_map = copy_of(self.source)
-        moved = source_map[id(self.member)]
-        source_map[id(self.source_class)].body.remove(moved)
+        expected_tree_of(self.source)
+        moved = copies.of(self.member)
+        copies.of(self.source_class).body.remove(moved)
         if target_class is None:
             expected_new = syntax_trees.parse(
                 f"class {self.target_class_name}:\n    pass\n"
             )
-            expected_new.body[0].body = [moved]
-            copies[self.target.path] = (expected_new, {})
+            [new_class] = expected_new.body
+            assert isinstance(new_class, ast.ClassDef)
+            new_class.body = [moved]
+            expected[self.target.path] = expected_new
         else:
-            _, target_map = copy_of(self.target)
-            target_map[id(target_class)].body.append(moved)
+            expected_tree_of(self.target)
+            copies.of(target_class).body.append(moved)
         for file, receiver in references:
-            copy_of(file)[1][id(receiver)].id = self.target_class_name
+            expected_tree_of(file)
+            copies.of(receiver).id = self.target_class_name
         for path, new_import in imports.items():
-            copy_of(self.workspace.file(path))[0].body.insert(
+            expected_tree_of(self.workspace.file(path)).body.insert(
                 new_import.index, new_import.statement
             )
-        new_node_of: dict[int, ast.AST] = {}
-        for path, (tree, _) in copies.items():
+        new_nodes_of_copies = MatchingNodes()
+        for path, tree in expected.items():
             new_tree = new_workspace.file(path).tree
             if syntax_trees.dump(tree) != syntax_trees.dump(new_tree):
                 raise self.refuse(
                     RefusalCodes.INTERNAL_VERIFICATION_FAILED,
                     f"{path} is not the expected program.",
                 )
-            new_node_of.update(
-                {id(a): b for a, b in zip_strict(ast.walk(tree), ast.walk(new_tree))}
-            )
+            new_nodes_of_copies.add(tree, new_tree)
 
-        def new_node(file: SourceFile, node: ast.AST) -> ast.AST:
-            return new_node_of[id(copies[file.path][1][id(node)])]
-
-        self._verify_bindings(new_workspace, references, imports, new_node, new_node_of)
+        self._verify_bindings(
+            new_workspace, references, imports, copies, new_nodes_of_copies
+        )
 
     def _verify_bindings(
         self,
         new_workspace: Workspace,
         references: list[tuple[SourceFile, ast.Name]],
         imports: dict[str, _NewImport],
-        new_node: Callable[[SourceFile, ast.AST], ast.AST],
-        new_node_of: dict[int, ast.AST],
+        copies: MatchingNodes,
+        new_nodes_of_copies: MatchingNodes,
     ) -> None:
         """Each name in the moved member binds as before, and each name that the edits wrote is the target class."""
+
+        def new_node(node: ast.AST) -> ast.AST:
+            return new_nodes_of_copies.of(copies.of(node))
+
         after = analyze_workspace(new_workspace)
         [target_class] = [
             statement
@@ -1516,7 +1516,7 @@ class _Move:
             new_workspace.file(self.target.path),
             target_class,
         )
-        if new_node(self.source, self.member) not in target_class.body:
+        if new_node(self.member) not in target_class.body:
             raise moved_code_changed("the member is not in the target class.")
 
         def check_is_target(path: str, node: ast.AST) -> None:
@@ -1539,15 +1539,15 @@ class _Move:
         receivers = {id(receiver) for _, receiver in references}
         for node in ast.walk(self.member):
             if id(node) not in receivers:
-                check.compare_names(node, new_node(self.source, node))
+                check.compare_names(node, new_node(node))
         in_member = {id(node) for node in ast.walk(self.member)}
         for file, receiver in references:
             check_is_target(
                 self.target.path if id(receiver) in in_member else file.path,
-                new_node(file, receiver),
+                new_node(receiver),
             )
         for path, new_import in imports.items():
-            check_is_target(path, new_node_of[id(new_import.statement.names[0])])
+            check_is_target(path, new_nodes_of_copies.of(new_import.statement.names[0]))
 
 
 def _is_same_symbol(old: Symbol, new: Symbol) -> bool:

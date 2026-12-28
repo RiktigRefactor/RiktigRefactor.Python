@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import copy
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.collapse_else_if import offset_of_else
@@ -27,6 +26,7 @@ from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.extract_variable import FEWER_EVALUATIONS_WARNING
 from riktigrefactor.if_chains import block_containing, is_elif
 from riktigrefactor.if_headers import header_of, if_keyword_at
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.protocol import (
     ALLOW_CUSTOM_EQUALITY_OPTION,
     ALLOW_FEWER_EVALUATIONS_OPTION,
@@ -178,20 +178,17 @@ def _expected_tree(
     owner: ast.If | None,
     clause: ast.If | None,
 ) -> ast.Module:
-    expected = copy.deepcopy(file.tree)
-    counterparts = {
-        id(old): new for old, new in zip(ast.walk(file.tree), ast.walk(expected))
-    }
+    copies = MatchingNodes()
+    expected = copies.add_copy_of(file.tree)
     if owner is not None:
-        counterparts[id(owner)].orelse = []  # type: ignore[attr-defined]
+        copies.of(owner).orelse = []
         return expected
     assert clause is not None
     parent = parents[id(clause)]
-    expected_parent = counterparts[id(parent)]
-    block = block_containing(expected_parent, counterparts[id(clause)])
-    position = next(
-        i for i, item in enumerate(block) if item is counterparts[id(clause)]
-    )
+    expected_parent = copies.of(parent)
+    expected_clause = copies.of(clause)
+    block = block_containing(expected_parent, expected_clause)
+    position = next(i for i, item in enumerate(block) if item is expected_clause)
     is_only_statement = len(block) == 1 and not isinstance(parent, ast.Module)
     block[position : position + 1] = [ast.Pass()] if is_only_statement else []
     check_docstring_stays(file, clause, parent, expected_parent)

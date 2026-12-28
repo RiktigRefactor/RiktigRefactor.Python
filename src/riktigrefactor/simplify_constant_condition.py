@@ -7,7 +7,6 @@ See docs/simplify-constant-condition.md.
 from __future__ import annotations
 
 import ast
-import copy
 import io
 import re
 import warnings
@@ -20,6 +19,7 @@ from riktigrefactor.dropped_code import (
     check_no_annotation_is_dropped,
     check_scopes_stay,
 )
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.parentheses import is_the_same_without_parentheses
 from riktigrefactor.partly_constant_conditions import (
     ConditionSimplifier,
@@ -155,12 +155,9 @@ def _with_shorter_condition(
     check_scopes_stay(file, new_text, dropped)
     check_enclosing_code_stays(file, parents, statement, new_text)
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
-    nodes = list(ast.walk(file.tree))
-    expected = copy.deepcopy(file.tree)
-    counterpart = list(ast.walk(expected))[
-        next(i for i, node in enumerate(nodes) if node is statement)
-    ]
-    counterpart.test = condition.tree
+    copies = MatchingNodes()
+    expected = copies.add_copy_of(file.tree)
+    copies.of(statement).test = condition.tree
     if syntax_trees.dump(new_workspace.file(file.path).tree) != syntax_trees.dump(
         expected
     ):
@@ -288,19 +285,15 @@ def _expected_tree(
 
     Also returns the node that holds the `if` statement, in the new module.
     """
-    nodes = list(ast.walk(tree))
-    expected = copy.deepcopy(tree)
-    expected_nodes = list(ast.walk(expected))
-    expected_parent = expected_nodes[
-        next(i for i, node in enumerate(nodes) if node is parent)
-    ]
-    expected_statement = expected_nodes[
-        next(i for i, node in enumerate(nodes) if node is statement)
-    ]
+    copies = MatchingNodes()
+    expected = copies.add_copy_of(tree)
+    expected_parent = copies.of(parent)
+    expected_statement = copies.of(statement)
     expected_kept = (
         expected_statement.body if kept is statement.body else expected_statement.orelse
     )
     if is_elif:
+        assert isinstance(expected_parent, ast.If)
         expected_parent.orelse = expected_kept
         return expected, expected_parent
     block = _block_of(expected_parent, expected_statement)

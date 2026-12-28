@@ -3,11 +3,11 @@
 ## Remaining work
 
 - Check the types with mypy as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
-  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 627 findings that are left, in 70 of the 160 files of `src`.
+  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 592 findings that are left, in 70 of the 161 files of `src`.
   Next, one kind of finding or a few at a time, deleting their suppressions.
   Nothing reports a suppression that no finding needs any more, so look for those by hand each time: run mypy without the suppressions and compare.
-  1. Null checks and wrong types: `attr-defined` (138), `arg-type` (137), `union-attr` (54) and `assignment` (19).
-     Many have a few causes, such as finding the copy of a node in a `dict[int, ast.AST]`, which forgets what kind of node it is.
+  1. Null checks and wrong types: `attr-defined` (109), `arg-type` (131), `union-attr` (54) and `assignment` (19).
+     Many have a few causes, such as a call whose `func` is certainly an `ast.Attribute`, which an earlier function checked.
   2. `explicit-override` (54), like `override` in C#.
      `typing.override` is new in Python 3.12, so older versions need a replacement for it.
   3. `Any`, which is like `dynamic` in C#: `explicit-any` (177) and `no-any-return` (30).
@@ -102,6 +102,10 @@
     - A method is refused because `dict.fromkeys` is said to get it (`_locate` in `semantics.py`).
   - It cannot replace a type that is too wide, such as `ast.AST` where only a function is possible: the old type has to be removed by hand first, in a commit that mypy rejects.
   - The three methods of `ClassFamilies` that were tried are refused, because an object of the class is kept in the `dict` `AnalyzedWorkspace.cache`, which is said to be from outside the workspace.
+  - A trial on 40 random places in our source with a type that has `Any`, after removing that type: 28 were accepted, and the 12 others got `annotations-may-be-read`:
+    - 7 because a function of the standard library that does not read annotations gets an object of the class: `json.dumps` (5) and `dict.fromkeys` (2).
+      Knowing such functions would help the most.
+    - 5 for others: `functools.wraps` (2), which copies the annotations, `dataclass(frozen=True)`, `monkeypatch.setitem` in a test, and a class held by a parameter.
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
   Run adversarial passes on it until one finds nothing, also with stubs, `atexit`, `signal`, pytest plugins and older Pythons than 3.15.
 - Refactorings that must find every call, such as Reorder Parameters and Replace Parameter with Value, still refuse most functions of a project where one place uses `globals()` with a computed name, `exec`, `sys.modules`, or `f_globals`, as in toolz, boltons and flask, or where a doctest names the function.

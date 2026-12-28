@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import copy
 import importlib
 import re
 import sys
@@ -23,6 +22,7 @@ from riktigrefactor.class_namespaces import origin_of_expression, standard_objec
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.field_annotations import can_annotate_a_field
 from riktigrefactor.independent_expressions import IndependentExpressions
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.names_set_from_outside import (
     why_name_may_not_be_the_builtin,
 )
@@ -425,11 +425,10 @@ class _AddTypeAnnotation:
         ]
 
     def _check_only_annotations_are_new(self, new_file: SourceFile) -> None:
-        old = self.file.tree
-        expected = copy.deepcopy(old)
-        counterpart = dict(zip(map(id, ast.walk(old)), ast.walk(expected)))
+        copies = MatchingNodes()
+        expected = copies.add_copy_of(self.file.tree)
         for annotation in self.annotations:
-            node = counterpart[id(annotation.node)]
+            node = copies.of(annotation.node)
             if isinstance(node, ast.arg):
                 node.annotation = annotation.type
             elif isinstance(node, FUNCTIONS):
@@ -438,9 +437,11 @@ class _AddTypeAnnotation:
                 [target] = node.targets
                 assert isinstance(target, (ast.Name, ast.Attribute))
                 is_name = int(isinstance(target, ast.Name))
-                holder = self.context.parents.of(self.file, annotation.node)
+                holder = self.context.parents.existing_parent_of(
+                    self.file, annotation.node
+                )
                 _replace(
-                    counterpart[id(holder)],
+                    copies.of(holder),
                     node,
                     ast.AnnAssign(target, annotation.type, node.value, is_name),
                 )
