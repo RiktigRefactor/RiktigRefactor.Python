@@ -70,15 +70,16 @@ def holds_only_plain_values(
 
     def assigns_a_plain_value(target: ast.AST) -> bool:
         statement = context.parents.of(file, target)
-        is_assigned_a_value = (
-            isinstance(statement, ast.Assign)
-            and any(other is target for other in statement.targets)
-        ) or (
+        if isinstance(statement, ast.Assign):
+            return any(
+                other is target for other in statement.targets
+            ) and is_plain_value(statement.value, is_plain_name)
+        return (
             isinstance(statement, (ast.AugAssign, ast.AnnAssign))
             and statement.target is target
             and statement.value is not None
+            and is_plain_value(statement.value, is_plain_name)
         )
-        return is_assigned_a_value and is_plain_value(statement.value, is_plain_name)
 
     def is_plain_name(name: ast.Name) -> bool:
         occurrences = module.occurrences_of_node(name)

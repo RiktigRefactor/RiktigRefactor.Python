@@ -101,7 +101,7 @@ def assignment_to_only_this_name(
 def block_containing(
     variable: LocalVariableAtCursor, statement: ast.stmt
 ) -> list[ast.stmt]:
-    parent = variable.context.parents.of(variable.file, statement)
+    parent = variable.context.parents.existing_parent_of(variable.file, statement)
     return next(
         value
         for _, value in ast.iter_fields(parent)

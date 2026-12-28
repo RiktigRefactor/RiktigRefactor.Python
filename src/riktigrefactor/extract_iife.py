@@ -2470,7 +2470,9 @@ class Extraction:
         for symbol in module_globals:
             for occurrence in self.bindings.binding_occurrences_of(symbol):
                 if occurrence.role is OccurrenceRole.IMPORT_BINDING:
-                    imports.append(self.parents[id(occurrence.node)])
+                    statement = self.parents[id(occurrence.node)]
+                    assert isinstance(statement, (ast.Import, ast.ImportFrom))
+                    imports.append(statement)
         for statement in imports:
             if getattr(statement, "is_lazy", 0) or lazy_file is not None:
                 why = (

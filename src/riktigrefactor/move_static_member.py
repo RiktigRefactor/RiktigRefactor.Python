@@ -803,9 +803,10 @@ class _Move:
         for receiver in receivers:
             [use] = module.occurrences_of_node(receiver)
             for binding in self.context.bindings.binding_occurrences_of(use.symbol):
-                statement = self.context.parents.of(file, binding.node)
+                statement = self.context.parents.existing_parent_of(file, binding.node)
                 holder = self.context.parents.of(file, statement)
                 if holder is file.tree:
+                    assert isinstance(statement, ast.stmt)
                     found = statement
                 elif (
                     holder is not use.scope.node

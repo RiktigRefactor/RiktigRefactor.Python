@@ -87,7 +87,7 @@ def simplify_constant_condition(
     file = workspace.file(request.file)
     parents = parent_map(file.tree)
     statement = _if_statement_at(file, file.offset_of_position(request.position))
-    parent = parents.get(id(statement))
+    parent = parents[id(statement)]
     is_elif = _is_elif(file, statement, parent)
     simplifier = ConditionSimplifier(
         file, lambda expression: _constant_truth_value(file, expression)
@@ -267,7 +267,7 @@ def _constant_truth_value(file: SourceFile, test: ast.expr) -> bool | None:
         ) from None
 
 
-def _block_of(parent: ast.AST | None, statement: ast.stmt) -> list[ast.stmt]:
+def _block_of(parent: ast.AST, statement: ast.stmt) -> list[ast.stmt]:
     for _, value in ast.iter_fields(parent):
         if isinstance(value, list) and any(item is statement for item in value):
             return value

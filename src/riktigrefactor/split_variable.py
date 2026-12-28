@@ -116,9 +116,10 @@ def split_variable(request: SplitVariableRequest, workspace: Workspace) -> Resul
 def _enclosing_function(
     variable: LocalVariableAtCursor, assignment: ast.Assign
 ) -> ast.FunctionDef | ast.AsyncFunctionDef:
-    node = variable.context.parents.of(variable.file, assignment)
+    parents = variable.context.parents
+    node = parents.existing_parent_of(variable.file, assignment)
     while not isinstance(node, _FUNCTION_NODES):
-        node = variable.context.parents.of(variable.file, node)
+        node = parents.existing_parent_of(variable.file, node)
     return node
 
 

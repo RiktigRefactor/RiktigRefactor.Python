@@ -142,7 +142,7 @@ def _if_statement_at(
 def _next_statement_if(
     context: AnalyzedWorkspace, file: SourceFile, statement: ast.If
 ) -> ast.If:
-    parent = context.parents.of(file, statement)
+    parent = context.parents.existing_parent_of(file, statement)
     block = next(
         value
         for _, value in ast.iter_fields(parent)

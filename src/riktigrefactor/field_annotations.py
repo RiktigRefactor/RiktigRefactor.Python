@@ -173,15 +173,14 @@ class _Evaluation:
     def _value_of_alias(self, file: SourceFile, name: ast.AST, is_alone: bool) -> Any:
         """The value of `name` in `name = value`, or `name: TypeAlias = value`."""
         assignment = self.context.parents.of(file, name)
+        value: ast.expr | None = None
         if isinstance(assignment, ast.Assign):
-            is_only_target = assignment.targets == [name]
-        else:
-            is_only_target = (
-                isinstance(assignment, ast.AnnAssign) and assignment.target is name
-            )
-        if not is_only_target or assignment.value is None:
+            if assignment.targets == [name]:
+                value = assignment.value
+        elif isinstance(assignment, ast.AnnAssign) and assignment.target is name:
+            value = assignment.value
+        if value is None:
             raise _NotKnownToBePlainError
-        value = assignment.value
         if isinstance(value, ast.Call):
             origin = origin_of_expression(self.context, file, value.func)
             made_by = None if origin is None else (origin.module, origin.name)

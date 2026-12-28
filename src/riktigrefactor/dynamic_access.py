@@ -67,6 +67,13 @@ class _Parents:
         self._by_file: dict[str, dict[int, ast.AST]] = {}
 
     def of(self, file: SourceFile, node: ast.AST) -> ast.AST | None:
+        return self._in_file(file).get(id(node))
+
+    def existing_parent_of(self, file: SourceFile, node: ast.AST) -> ast.AST:
+        """For a node in the file's syntax tree other than the module, each of which has a parent."""
+        return self._in_file(file)[id(node)]
+
+    def _in_file(self, file: SourceFile) -> dict[int, ast.AST]:
         parents = self._by_file.get(file.path)
         if parents is None:
             parents = {}
@@ -74,7 +81,7 @@ class _Parents:
                 for child in ast.iter_child_nodes(parent):
                     parents[id(child)] = parent
             self._by_file[file.path] = parents
-        return parents.get(id(node))
+        return parents
 
 
 @dataclass
@@ -462,6 +469,7 @@ def find_module_objects_used_as_values(
                     )
                     or (
                         is_checked_by_a_type
+                        and isinstance(parent, ast.Call)
                         and getattr(parent.func, "id", "") == "isinstance"
                     )
                 )

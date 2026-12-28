@@ -349,11 +349,11 @@ def _receiver_call(
         )
 
     call = context.parents.of(use_file, occurrence.node)
-    is_call = isinstance(call, ast.Call) and call.func is occurrence.node
     if (
         occurrence.file != file.path
         or occurrence.role is not OccurrenceRole.READ
-        or not is_call
+        or not isinstance(call, ast.Call)
+        or call.func is not occurrence.node
     ):
         raise not_convertible("is not a call in the file that defines it")
     if any(isinstance(a, ast.Starred) for a in call.args) or any(

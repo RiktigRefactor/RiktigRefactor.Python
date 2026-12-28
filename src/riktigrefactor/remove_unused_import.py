@@ -246,10 +246,12 @@ def _import_at(
             for _, value in ast.iter_fields(block_owner)
             if isinstance(value, list) and statement in value
         )
-        module_statement = statement
+        module_statement: ast.AST = statement
         while parents[id(module_statement)] is not file.tree:
             module_statement = parents[id(module_statement)]
-        function = _innermost_scope(parents, statement)
+        assert isinstance(module_statement, ast.stmt)
+        scope_node = _innermost_scope(parents, statement)
+        function: ast.FunctionDef | ast.AsyncFunctionDef | None = None
         if block_owner is file.tree:
             placement = _Placement.MODULE
         elif (
@@ -259,8 +261,9 @@ def _import_at(
             and _is_type_checking(context, file, block_owner.test)
         ):
             placement = _Placement.TYPE_CHECKING_BLOCK
-        elif isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        elif isinstance(scope_node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             placement = _Placement.FUNCTION
+            function = scope_node
         else:
             raise not_supported(
                 "The import is in a block that may not run, or in a class body"
@@ -272,7 +275,7 @@ def _import_at(
             placement,
             block,
             block_owner,
-            function if placement is _Placement.FUNCTION else None,
+            function,
             module_statement,
         )
     raise not_supported("The cursor is not on a name that an import statement binds")

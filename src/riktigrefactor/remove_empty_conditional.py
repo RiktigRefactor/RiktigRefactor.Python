@@ -70,13 +70,16 @@ def remove_empty_conditional(
     parents = parent_map(file.tree)
     offset = file.offset_of_position(request.position)
     clause = if_keyword_at(file, offset)
+    owner: ast.If | None
     if clause is None:
         owner = _if_whose_else_is_at(file, offset)
         dropped_clauses: list[ast.If] = []
         _check_holds_only_pass(file, owner.orelse)
     else:
         parent = parents[id(clause)]
-        owner = parent if is_elif(file, clause, parent) else None
+        owner = None
+        if isinstance(parent, ast.If) and is_elif(file, clause, parent):
+            owner = parent
         dropped_clauses = _empty_clauses(file, clause)
     try:
         start, end, new_text = _replacement(file, parents, owner, clause)

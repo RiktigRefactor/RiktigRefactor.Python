@@ -252,7 +252,8 @@ def _pytest_passes_arguments_by_name(
     context: AnalyzedWorkspace, file: SourceFile, parameter: ast.AST
 ) -> bool:
     """Whether the parameter is of a test, a hook, or a fixture that is defined in a module or a class."""
-    function = context.parents.of(file, context.parents.of(file, parameter))
+    arguments = context.parents.existing_parent_of(file, parameter)
+    function = context.parents.of(file, arguments)
     return isinstance(function, _FUNCTIONS) and pytest_gives_arguments_to(
         context, file, function
     )

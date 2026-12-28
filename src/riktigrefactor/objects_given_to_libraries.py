@@ -178,9 +178,9 @@ class _Search:
 
     def follow_results(self, file: SourceFile, node: ast.AST) -> None:
         """The function that holds the `return` or `yield` gives back such an object."""
-        function = self.context.parents.of(file, node)
+        function = self.context.parents.existing_parent_of(file, node)
         while not isinstance(function, (*_FUNCTION_NODES, ast.ClassDef, ast.Module)):
-            function = self.context.parents.of(file, function)
+            function = self.context.parents.existing_parent_of(file, function)
         if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
             if isinstance(function, ast.Lambda):
                 self.follow(file, function)
@@ -221,7 +221,9 @@ class _Search:
             holder = self.context.parents.of(file, parent)
             if isinstance(holder, ast.Call):
                 self.follow_argument(file, holder, parent)
-            elif any(self.is_outside(file, base) for base in holder.bases):
+            elif isinstance(holder, ast.ClassDef) and any(
+                self.is_outside(file, base) for base in holder.bases
+            ):
                 raise self.found(file, parent, f"the class statement of {holder.name}")
         elif isinstance(parent, ast.Attribute):
             call = self.context.parents.of(file, parent)
@@ -247,6 +249,7 @@ class _Search:
             self.follow(file, parent)
         elif isinstance(parent, ast.arguments):
             function = self.context.parents.of(file, parent)
+            assert isinstance(function, _FUNCTION_NODES)
             for parameter in _parameters(function):
                 self.follow_symbol(self.symbol_bound_by(file, parameter))
         elif isinstance(parent, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
