@@ -8,7 +8,7 @@ from __future__ import annotations
 import ast
 import copy
 import re
-from typing import Tuple
+from typing import Tuple, Union
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
@@ -53,6 +53,7 @@ class ReplaceParameterWithValueCodes:
 
 _Codes = ReplaceParameterWithValueCodes
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
+_FunctionNode = Union[ast.FunctionDef, ast.AsyncFunctionDef]
 _SPACE = r"(?:[ \t\r\n]|#[^\r\n]*[\r\n])*"
 _ONLY_A_COMMA = re.compile(rf"{_SPACE},{_SPACE}")
 _ONLY_WHITESPACE = re.compile(_SPACE)
@@ -155,11 +156,11 @@ def _parameter_at(
     )
 
 
-def _positional_parameters(function) -> list[ast.arg]:
+def _positional_parameters(function: _FunctionNode) -> list[ast.arg]:
     return [*function.args.posonlyargs, *function.args.args]
 
 
-def _default_of(function, parameter: ast.arg) -> ast.expr | None:
+def _default_of(function: _FunctionNode, parameter: ast.arg) -> ast.expr | None:
     arguments = function.args
     positional = _positional_parameters(function)
     if any(parameter is other for other in positional):
@@ -175,7 +176,10 @@ def _default_of(function, parameter: ast.arg) -> ast.expr | None:
 
 
 def _check_parameter_is_plain(
-    context: AnalyzedWorkspace, file: SourceFile, function, parameter: ast.arg
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    function: _FunctionNode,
+    parameter: ast.arg,
 ) -> None:
     arguments = function.args
     location = file.location_of_node(parameter)
@@ -200,7 +204,7 @@ def _check_parameter_is_plain(
 
 
 def _every_call(
-    context: AnalyzedWorkspace, function, file: SourceFile
+    context: AnalyzedWorkspace, function: _FunctionNode, file: SourceFile
 ) -> list[tuple[SourceFile, ast.Call]]:
     calls = _all_calls_of_function_if_known(context, function)
     if isinstance(calls, _WhyCallsAreNotTraced):
@@ -222,7 +226,7 @@ def _every_call(
 
 
 def _argument_for(
-    file: SourceFile, function, parameter: ast.arg, call: ast.Call
+    file: SourceFile, function: _FunctionNode, parameter: ast.arg, call: ast.Call
 ) -> ast.expr | ast.keyword:
     """The argument that the call binds to the parameter: a positional argument, or a keyword argument."""
     location = file.location_of_node(call)
@@ -338,7 +342,7 @@ def _span_inside_parentheses(file: SourceFile, start: int, end: int) -> Span | N
 
 
 def _edit_removing_parameter(
-    workspace: Workspace, file: SourceFile, function, parameter: ast.arg
+    workspace: Workspace, file: SourceFile, function: _FunctionNode, parameter: ast.arg
 ) -> TextEdit:
     elements = []
     for other in [*_positional_parameters(function), *function.args.kwonlyargs]:
@@ -389,7 +393,7 @@ def _edit_removing_argument(
     return workspace.edit(file.path, span[0], span[1], "")
 
 
-def _docstring_of(function) -> ast.stmt | None:
+def _docstring_of(function: _FunctionNode) -> ast.stmt | None:
     first = function.body[0]
     if (
         isinstance(first, ast.Expr)
@@ -401,7 +405,10 @@ def _docstring_of(function) -> ast.stmt | None:
 
 
 def _edit_inserting_assignment(
-    workspace: Workspace, file: SourceFile, function, assignment_text: str
+    workspace: Workspace,
+    file: SourceFile,
+    function: _FunctionNode,
+    assignment_text: str,
 ) -> TextEdit:
     """Puts the assignment first in the body, after the docstring and above the comments over the first statement."""
     text = file.text
@@ -461,7 +468,7 @@ def _verify_syntax_trees(
     workspace: Workspace,
     new_workspace: Workspace,
     edits: list[TextEdit],
-    function,
+    function: _FunctionNode,
     parameter: ast.arg,
     assignment_text: str,
     arguments: list[tuple[SourceFile, ast.Call, ast.expr | ast.keyword]],

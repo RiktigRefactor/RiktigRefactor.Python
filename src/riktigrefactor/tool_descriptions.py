@@ -26,15 +26,15 @@ class ToolDescription:
     required: tuple[str, ...] = ()
 
 
-def _string(description):
+def _string(description: str) -> dict[str, object]:
     return {"type": "string", "description": description}
 
 
-def _boolean(description):
+def _boolean(description: str) -> dict[str, object]:
     return {"type": "boolean", "description": description}
 
 
-def _names(description):
+def _names(description: str) -> dict[str, object]:
     return {"type": "array", "items": {"type": "string"}, "description": description}
 
 

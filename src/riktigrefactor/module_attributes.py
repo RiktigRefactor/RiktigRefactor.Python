@@ -59,7 +59,7 @@ def _functions_python_calls_on_a_module() -> set[str]:
     module = _fresh_module()
     called: set[str] = set()
 
-    def recorder(name: str):
+    def recorder(name: str) -> object:
         def record(*arguments: object) -> list[str]:
             called.add(name)
             if name == "__getattr__":

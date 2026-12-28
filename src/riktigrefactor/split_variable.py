@@ -8,6 +8,7 @@ reaches no other read, and no other value reaches those reads.
 from __future__ import annotations
 
 import ast
+from collections.abc import Iterator
 
 from riktigrefactor.local_variables import (
     LocalVariableAtCursor,
@@ -123,7 +124,7 @@ def _enclosing_function(
 
 def _ancestors_within_function(
     variable: LocalVariableAtCursor, node: ast.AST, function: ast.AST | None
-):
+) -> Iterator[tuple[ast.AST, ast.AST]]:
     """Yields (ancestor, child on the way down) from the node's parent up to, not including, the function (or the module)."""
     child = node
     parent = variable.context.parents.of(variable.file, node)

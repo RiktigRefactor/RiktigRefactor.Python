@@ -22,7 +22,7 @@ def add_positions_of_imported_names(tree: ast.AST, text: str) -> None:
 
 def _add_positions(statement: ast.stmt, source: TextPositions) -> None:
     tokens = _tokens_after_import(statement, source)
-    items: list[list[re.Match]] = [[]]
+    items: list[list[re.Match[str]]] = [[]]
     for token in tokens:
         if token.group() == ",":
             items.append([])
@@ -49,7 +49,9 @@ def _add_positions(statement: ast.stmt, source: TextPositions) -> None:
         alias.end_col_offset = source.utf8_column_of(alias.end_lineno, end)
 
 
-def _tokens_after_import(statement: ast.stmt, source: TextPositions) -> list[re.Match]:
+def _tokens_after_import(
+    statement: ast.stmt, source: TextPositions
+) -> list[re.Match[str]]:
     position = source.offset_of(statement.lineno, statement.col_offset)
     end = source.offset_of(statement.end_lineno, statement.end_col_offset)
     tokens = []

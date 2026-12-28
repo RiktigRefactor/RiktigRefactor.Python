@@ -11,7 +11,7 @@ import fnmatch
 from collections.abc import Iterator
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
-from riktigrefactor.protocol import RefactoringWarning
+from riktigrefactor.protocol import Location, RefactoringWarning
 from riktigrefactor.semantics import OccurrenceRole, ScopeKind, Symbol
 from riktigrefactor.source_files import NamesOfTests
 from riktigrefactor.syntax_trees import spelled_in
@@ -73,8 +73,12 @@ def warnings_about_names_of_pytest(
 
 
 def _warnings_about_what_is_collected(
-    context: AnalyzedWorkspace, node: ast.AST, name: str, new_name: str, location
-):
+    context: AnalyzedWorkspace,
+    node: ast.AST,
+    name: str,
+    new_name: str,
+    location: Location,
+) -> Iterator[RefactoringWarning]:
     for names_of_tests in context.workspace.names_of_tests:
         old_role = _role_for_pytest(name, node, names_of_tests)
         new_role = _role_for_pytest(new_name, node, names_of_tests)
@@ -207,7 +211,7 @@ def why_pytest_may_use_an_import(
 
 
 def _warnings_about_a_fixture(
-    context: AnalyzedWorkspace, function: ast.AST, new_name: str, location
+    context: AnalyzedWorkspace, function: ast.AST, new_name: str, location: Location
 ) -> Iterator[RefactoringWarning]:
     if not function.decorator_list:
         return

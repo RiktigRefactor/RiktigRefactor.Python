@@ -454,7 +454,7 @@ def _verify_unrolled_statements(
         raise failed("the loop's block was not found.")
     old_block = getattr(path[-1][0], path[-1][1])
     new_node: ast.AST = new_file.tree
-    new_block: list = []
+    new_block: list[ast.stmt] = []
     for index, (old_node, field) in enumerate(path):
         new_value = getattr(new_node, field, None)
         if not isinstance(new_value, list):

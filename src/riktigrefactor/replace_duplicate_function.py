@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import ast
 import copy
-from typing import Any
+from typing import Any, Union
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
@@ -78,6 +78,7 @@ class ReplaceDuplicateFunctionCodes:
 
 
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
+_FunctionNode = Union[ast.FunctionDef, ast.AsyncFunctionDef]
 _NODES_WITH_THEIR_OWN_QUALIFIED_NAME = (
     *_FUNCTION_NODES,
     ast.ClassDef,
@@ -165,7 +166,9 @@ def _not_a_module_function(name: str) -> RefusalError:
     )
 
 
-def _function_at(context: AnalyzedWorkspace, file: SourceFile, offset: int):
+def _function_at(
+    context: AnalyzedWorkspace, file: SourceFile, offset: int
+) -> _FunctionNode:
     at_cursor = context.bindings.occurrences_at_cursor(file.path, offset)
     if not at_cursor:
         raise RefusalError(RefusalCodes.NO_SYMBOL, "There is no name at the cursor.")
@@ -179,7 +182,7 @@ def _function_to_keep(
     context: AnalyzedWorkspace,
     file: SourceFile,
     request: ReplaceDuplicateFunctionRequest,
-):
+) -> _FunctionNode:
     if request.keep is None:
         return _function_named(context, file, request.keep_name)
     check_location_pattern(request.keep, context.workspace)
@@ -192,7 +195,9 @@ def _function_to_keep(
     return _function_at(context, file, file.offset_of_position(request.keep.start))
 
 
-def _function_named(context: AnalyzedWorkspace, file: SourceFile, name: str):
+def _function_named(
+    context: AnalyzedWorkspace, file: SourceFile, name: str
+) -> _FunctionNode:
     symbol = Symbol(SymbolKind.BINDING, file.module_key, (), name)
     definitions = context.bindings.binding_occurrences_of(symbol)
     if (
@@ -207,12 +212,12 @@ def _function_named(context: AnalyzedWorkspace, file: SourceFile, name: str):
     raise _not_a_module_function(name)
 
 
-def _comparable_dump(function) -> str:
+def _comparable_dump(function: _FunctionNode) -> str:
     """The syntax tree without the function's own name, including where the body refers to it."""
     itself = function.name
 
     class ForgetOwnName(ast.NodeTransformer):
-        def visit_Name(self, node: ast.Name):
+        def visit_Name(self, node: ast.Name) -> ast.Name:
             if node.id == itself:
                 node.id = _ITSELF
             return node
@@ -222,7 +227,9 @@ def _comparable_dump(function) -> str:
     return syntax_trees.dump(anonymous)
 
 
-def _check_equivalent(file: SourceFile, kept, duplicate) -> None:
+def _check_equivalent(
+    file: SourceFile, kept: _FunctionNode, duplicate: _FunctionNode
+) -> None:
     def differ(why: str) -> RefusalError:
         return RefusalError(
             ReplaceDuplicateFunctionCodes.FUNCTIONS_NOT_EQUIVALENT,
@@ -317,7 +324,9 @@ def _is_inert_definition(statement: ast.stmt) -> bool:
     )
 
 
-def _check_definition_order(file: SourceFile, kept, duplicate) -> None:
+def _check_definition_order(
+    file: SourceFile, kept: _FunctionNode, duplicate: _FunctionNode
+) -> None:
     body = file.tree.body
     first, second = body.index(kept), body.index(duplicate)
     if (
@@ -349,7 +358,10 @@ def _may_call_a_function_of_the_file(
 
 
 def _calls_to_retarget(
-    context: AnalyzedWorkspace, file: SourceFile, duplicate, symbol: Symbol
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    duplicate: _FunctionNode,
+    symbol: Symbol,
 ) -> list[Occurrence]:
     def used(occurrence: Occurrence, why: str) -> RefusalError:
         where = context.file(occurrence.file).location_of_offsets(
@@ -385,7 +397,7 @@ def _calls_to_retarget(
 
 
 def _edit_removing_definition(
-    workspace: Workspace, file: SourceFile, duplicate
+    workspace: Workspace, file: SourceFile, duplicate: _FunctionNode
 ) -> TextEdit:
     _, end = lines_of_statement(file, duplicate)
     start = start_including_comments_above(file, duplicate)
@@ -410,7 +422,7 @@ def _verify_result(
     new_workspace: Workspace,
     path: str,
     edits: tuple[TextEdit, ...],
-    duplicate,
+    duplicate: _FunctionNode,
     kept_symbol: Symbol,
     calls: list[Occurrence],
 ) -> None:
@@ -437,7 +449,7 @@ def _verify_result(
     retargeted = {(call.node.lineno, call.node.col_offset) for call in calls}
 
     class Retarget(ast.NodeTransformer):
-        def visit_Name(self, node: ast.Name):
+        def visit_Name(self, node: ast.Name) -> ast.Name:
             if (node.lineno, node.col_offset) in retargeted:
                 node.id = kept_symbol.name
             return node

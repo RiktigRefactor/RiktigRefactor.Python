@@ -12,7 +12,7 @@ import copy
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Union
+from typing import TypeVar, Union, cast
 
 from riktigrefactor import newer_syntax, syntax_trees
 from riktigrefactor.class_namespaces import origin_of_expression
@@ -109,6 +109,7 @@ class IntroduceParameterCodes:
 
 
 _Codes = IntroduceParameterCodes
+_Node = TypeVar("_Node", bound=ast.AST)
 _FunctionNode = Union[ast.FunctionDef, ast.AsyncFunctionDef]
 _STRINGS_WITH_SOURCE_TEXT = tuple(
     getattr(ast, name)
@@ -922,7 +923,7 @@ class _ExpectedTrees:
         self._replacements: dict[int, ast.AST] = {}
         self._new_arguments: dict[int, ast.AST] = {}
 
-    def _copy_of(self, file: SourceFile, node: ast.AST):
+    def _copy_of(self, file: SourceFile, node: _Node) -> _Node:
         if file.path not in self.trees:
             tree = self.workspace.file(file.path).tree
             new = copy.deepcopy(tree)
@@ -930,7 +931,7 @@ class _ExpectedTrees:
             self._copies[file.path] = {
                 id(one): other for one, other in zip(ast.walk(tree), ast.walk(new))
             }
-        return self._copies[file.path][id(node)]
+        return cast("_Node", self._copies[file.path][id(node)])
 
     def add_parameter(
         self,

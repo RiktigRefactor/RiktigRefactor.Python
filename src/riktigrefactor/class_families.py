@@ -15,6 +15,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import FrozenSet
 
 from riktigrefactor import newer_syntax
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
@@ -136,7 +137,7 @@ class ClassDefinition:
         return self.file.location_of_node(self.node)
 
 
-Family = frozenset  # of the symbols of its classes
+Family = FrozenSet[Symbol]  # of its classes
 
 
 def _is_plain_literal(file: SourceFile, node: ast.expr) -> bool:
@@ -198,7 +199,7 @@ class ClassFamilies:
             for related in self._related[pending.pop()] - found:
                 found.add(related)
                 pending.append(related)
-        return Family(found)
+        return frozenset(found)
 
     def family_of_class(self, file: SourceFile, class_node: ast.ClassDef) -> Family:
         return self.family_of(symbol_of_class(self.context, file, class_node))

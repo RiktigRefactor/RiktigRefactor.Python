@@ -11,6 +11,7 @@ import ast
 from collections.abc import Iterable
 
 from riktigrefactor.source_files import (
+    ImportsOfFile,
     Parts,
     imports_of,
     names_the_path_may_be_imported_as,
@@ -167,7 +168,7 @@ def _find_files_run_from(workspace: Workspace, directory: Parts) -> set[str]:
     return reached
 
 
-def _imports_of_files(workspace: Workspace) -> dict:
+def _imports_of_files(workspace: Workspace) -> dict[str, ImportsOfFile]:
     if "imports of files" not in workspace.analysis_cache:
         workspace.analysis_cache["imports of files"] = {
             path: imports_of(path, file.tree) for path, file in workspace.files.items()

@@ -81,6 +81,7 @@ from riktigrefactor.semantics import (
     Occurrence,
     OccurrenceRole,
     Scope,
+    ScopeKey,
     ScopeKind,
     Symbol,
     SymbolKind,
@@ -530,11 +531,11 @@ class Extraction:
         self.context = AnalyzedWorkspace(workspace, self.bindings)
         self.module: ModuleBindings = self.bindings.modules[self.file.module_key]
         self.index = OccurrenceIndex(self.module.occurrences)
-        self.scope_by_path: dict[tuple, Scope] = {
+        self.scope_by_path: dict[tuple[ScopeKey, ...], Scope] = {
             scope.path: scope for scope in self.module.scopes
         }
         self.state_cache: dict[int, State] = {}
-        self.exposed_cache: dict[tuple, dict[Symbol, int]] = {}
+        self.exposed_cache: dict[tuple[ScopeKey, ...], dict[Symbol, int]] = {}
 
     # ---- helpers ----
 
@@ -1249,7 +1250,9 @@ class Extraction:
             symbol
         ) and symbol in self.read_before_assigned(symbol.scope)
 
-    def read_before_assigned(self, owner_path: tuple) -> dict[Symbol, int]:
+    def read_before_assigned(
+        self, owner_path: tuple[ScopeKey, ...]
+    ) -> dict[Symbol, int]:
         """The variables of the scope that the selection may read before it assigns them."""
         if owner_path not in self.exposed_cache:
             flow = AssignmentFlow(

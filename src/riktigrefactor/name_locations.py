@@ -155,7 +155,7 @@ def declared_names(
 
 def import_alias_names(
     file: SourceFile, alias_start: int, alias_end: int, name: str, as_name: str | None
-):
+) -> tuple[Span, Span | None]:
     """Returns (span of the first part of the imported name, span of the name after `as` or None)."""
     words = identifiers_in(file, alias_start, alias_end)
     if not words:

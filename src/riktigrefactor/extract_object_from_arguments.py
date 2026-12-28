@@ -1011,7 +1011,10 @@ class _Grouping:
 
     def _expected_tree(self, file: SourceFile) -> ast.Module:
         """The file's tree with the calls, imports, and (in the function's own file) the function rewritten."""
-        position = lambda node: (node.lineno, node.col_offset)
+
+        def position(node: ast.expr | ast.stmt | ast.keyword) -> tuple[int, int]:
+            return node.lineno, node.col_offset
+
         read_positions = set()
         if file is self.file:
             read_positions = {position(read.node) for read in self.reads}
@@ -1023,7 +1026,7 @@ class _Grouping:
         grouping = self
 
         class Rewrite(ast.NodeTransformer):
-            def visit_Name(self, node: ast.Name):
+            def visit_Name(self, node: ast.Name) -> ast.expr:
                 if position(node) in read_positions:
                     return ast.Attribute(
                         ast.Name(grouping.parameter_name, ast.Load()),
@@ -1032,7 +1035,7 @@ class _Grouping:
                     )
                 return node
 
-            def visit_Call(self, node: ast.Call):
+            def visit_Call(self, node: ast.Call) -> ast.expr:
                 call = calls.get((position(node), node.end_col_offset))
                 self.generic_visit(node)
                 if call is None:

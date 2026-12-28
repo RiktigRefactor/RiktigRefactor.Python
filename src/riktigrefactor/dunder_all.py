@@ -8,7 +8,7 @@ binding model shows the statements of the module itself. This module finds the o
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING
 
 from riktigrefactor.name_locations import words_in_text
@@ -117,7 +117,7 @@ class DunderAllElsewhere:
                 return set()
         return {_ANY_MODULE}
 
-    def _modules_or_any(self, file: SourceFile):
+    def _modules_or_any(self, file: SourceFile) -> Callable[[ast.AST], set[str]]:
         def modules(expression: ast.AST) -> set[str]:
             if isinstance(expression, ast.Name) and expression.id in ("self", "cls"):
                 return set()

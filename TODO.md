@@ -3,21 +3,18 @@
 ## Remaining work
 
 - Check the types with mypy as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
-  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 1006 findings that are left, in 91 of the 148 files of `src`.
+  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 777 findings that are left, in 80 of the 160 files of `src`.
   Next, one kind of finding or a few at a time, deleting their suppressions.
   Nothing reports a suppression that no finding needs any more, so look for those by hand each time: run mypy without the suppressions and compare.
-  1. Null checks and wrong types: `attr-defined` (179), `arg-type` (170), `union-attr` (112) and `assignment` (26).
+  1. Null checks and wrong types: `attr-defined` (174), `arg-type` (185), `union-attr` (112) and `assignment` (26).
      Many have a few causes, such as `parents.of` returning `ast.AST | None`.
      Paused: the branch `mypy-parents` has the first part, about scopes that exist and patterns that always match, and needs only a pull request.
-  2. Missing types: `no-untyped-def` (101), `no-untyped-call` (100) and `type-arg` (69).
-     They wait for the refactoring Add Type Annotation, which is to make these changes; [#96](https://github.com/RiktigRefactor/RiktigRefactor.Python/pull/96) shows which types they are.
-     mypy finds more in a function once it has types.
-  3. `explicit-override` (53), like `override` in C#.
+  2. `explicit-override` (54), like `override` in C#.
      `typing.override` is new in Python 3.12, so older versions need a replacement for it.
-  4. `Any`, which is like `dynamic` in C#: `explicit-any` (143) and `no-any-return` (35).
+  3. `Any`, which is like `dynamic` in C#: `explicit-any` (177) and `no-any-return` (31).
      Then turn on `disallow_any_decorated` (38 more), most of which come from one decorator of the refactorings.
-  5. `tests`, which is not checked yet: 1762 findings in 90 of 102 files with these settings, of which 1439 are functions without types and calls of them; without `--strict` there are 141.
-  6. Decide about `disallow_any_expr` (4415 more), which is not realistic for all of `src`: `ast.iter_fields`, `getattr` with a computed name, `json.loads` and the arguments of `argparse` give `Any`.
+  4. `tests`, which is not checked yet: 1762 findings in 90 of 102 files with these settings, of which 1439 are functions without types and calls of them; without `--strict` there are 141.
+  5. Decide about `disallow_any_expr` (4415 more), which is not realistic for all of `src`: `ast.iter_fields`, `getattr` with a computed name, `json.loads` and the arguments of `argparse` give `Any`.
      It could be on for the modules that use none of these.
 - Bug: [decide about a file that the program runs with `exec`](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/109), which Extract Method and Rename can break.
 - The [new random programs](docs/corpus.md#new-random-programs) never got Move Static Member or Make Method Static accepted, so they don't test these yet.
@@ -96,6 +93,8 @@
 - Add Type Annotation (its trial on 30 places of our own source, with the types of #96):
   - `typeImports`: 16 or more of them first needed an import, which it does not add yet.
   - A method is refused when another class has a method of the same name that is used as a value.
+  - `__init__` is refused where a string such as `"__annotate__"` is in a set that is used for more than comparing.
+  - It takes about 17 seconds for each function of our own source, so 39 functions took 11 minutes; adding the types of several functions in one run would help.
   - Variables in the body of a class that is certainly plain.
   - A second trial, on 30 places chosen at random among the 174 that mypy reports, adds these, the most frequent first:
     - An annotation without its type arguments, such as `options: dict`, is refused (`already-annotated`): 12 of the 30, and 69 of the 174, but 45 of these come from one alias, `Family = frozenset`, which is better corrected by hand.
