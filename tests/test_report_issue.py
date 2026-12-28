@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -65,6 +66,8 @@ def test_help_lists_report_issue(capsys):
     assert "report-issue" in capsys.readouterr().out
 
 
-def test_the_version_is_the_one_in_pyproject():
+def test_the_version_is_the_one_in_pyproject_and_package_json():
     pyproject = loads((REPOSITORY / "pyproject.toml").read_text("utf-8"))
+    package = json.loads((REPOSITORY / "package.json").read_text("utf-8"))
     assert pyproject["project"]["version"] == VERSION
+    assert package["version"] == VERSION

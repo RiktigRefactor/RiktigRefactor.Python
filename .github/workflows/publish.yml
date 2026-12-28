@@ -19,7 +19,19 @@ permissions:
   contents: read
 
 jobs:
+  # Before any building or testing. A push publishes nothing, so this checks nothing there.
+  check-version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - if: github.event_name == 'workflow_dispatch'
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: python3 scripts/release_version.py check "$INPUT_VERSION"
+
   build:
+    needs: check-version
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -66,6 +78,7 @@ jobs:
 
   # Nothing is published unless a user could install and use it: the tutorial, the katas, and a huge project.
   as-a-user:
+    needs: check-version
     if: github.event_name == 'workflow_dispatch'
     uses: RiktigRefactor/RiktigRefactor.FuzzTesting/.github/workflows/_as-a-user.yml@main
     with:
@@ -150,3 +163,30 @@ jobs:
           flag=""; [ "$PRE" = true ] && flag="--prerelease"
           gh release create "v$V" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "v$V" --generate-notes $flag
+
+  # Main holds the next version, so after a release it moves past the released one.
+  next-version:
+    needs: [build, pypi, npm, github-release]
+    if: github.event_name == 'workflow_dispatch' && needs.build.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Not the released commit: main may have moved since.
+          ref: main
+      - name: Raise the version in main
+        env:
+          RELEASED: ${{ needs.build.outputs.version }}
+        run: |
+          python3 scripts/release_version.py bump-after-release "$RELEASED"
+          if git diff --quiet; then
+            exit 0
+          fi
+          git config user.name "Github Actions"
+          git config user.email actions@github.com
+          git commit -am ". e Raise the version after the release of $RELEASED"
+          git pull --rebase
+          git push
