@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import copy
 import io
 import re
 import sys
@@ -28,6 +27,7 @@ from riktigrefactor.closed_classes import (
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
 from riktigrefactor.instance_attributes import find_dynamic_attribute_access
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.members_with_a_role import (
     check_function_has_no_role,
     check_has_no_role,
@@ -662,16 +662,13 @@ def _verify_new_tree(
     calls: list[_ReceiverCall],
 ) -> None:
     """The new tree is the old one with the def moved to the end of the class and each call made a method call."""
-    expected = copy.deepcopy(file.tree)
-    copy_of = {
-        id(original): copied
-        for original, copied in zip(ast.walk(file.tree), ast.walk(expected))
-    }
-    moved = copy_of[id(function)]
+    copies = MatchingNodes()
+    expected = copies.add_copy_of(file.tree)
+    moved = copies.of(function)
     expected.body.remove(moved)
-    copy_of[id(class_node)].body.append(moved)
+    copies.of(class_node).body.append(moved)
     for receiver_call in calls:
-        copied_call = copy_of[id(receiver_call.call)]
+        copied_call = copies.of(receiver_call.call)
         copied_call.func = ast.Attribute(
             value=copied_call.args[0], attr=function.name, ctx=ast.Load()
         )

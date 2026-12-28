@@ -6,13 +6,13 @@ See docs/replace-parameter-with-value.md.
 from __future__ import annotations
 
 import ast
-import copy
 import re
 from typing import Tuple, Union
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.function_uses import annotation_only_reads_names
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.members_with_a_role import check_function_has_no_role
 from riktigrefactor.protocol import (
     RefusalCodes,
@@ -475,20 +475,13 @@ def _verify_syntax_trees(
     arguments: list[tuple[SourceFile, ast.Call, ast.expr | ast.keyword]],
 ) -> None:
     """Each edited module is its old syntax tree with exactly the intended changes, whatever the text looks like."""
-    copies: dict[str, dict[int, ast.AST]] = {}
+    copies = MatchingNodes()
     expected: dict[str, ast.Module] = {}
     for path in {edit.file for edit in edits}:
-        tree = workspace.file(path).tree
-        expected[path] = copy.deepcopy(tree)
-        copies[path] = {
-            id(old): new for old, new in zip(ast.walk(tree), ast.walk(expected[path]))
-        }
-    function_path = next(
-        path for path, nodes in copies.items() if id(function) in nodes
-    )
-    new_function = copies[function_path][id(function)]
+        expected[path] = copies.add_copy_of(workspace.file(path).tree)
+    new_function = copies.of(function)
     new_arguments = new_function.args
-    removed = copies[function_path][id(parameter)]
+    removed = copies.of(parameter)
     for parameters in (new_arguments.posonlyargs, new_arguments.args):
         if removed in parameters:
             parameters.remove(removed)
@@ -498,13 +491,12 @@ def _verify_syntax_trees(
         del new_arguments.kw_defaults[index]
     position = 1 if _docstring_of(function) is not None else 0
     new_function.body.insert(position, syntax_trees.parse(assignment_text).body[0])
-    for call_file, call, argument in arguments:
-        new_call = copies[call_file.path][id(call)]
-        new_argument = copies[call_file.path][id(argument)]
+    for _, call, argument in arguments:
+        new_call = copies.of(call)
         if isinstance(argument, ast.keyword):
-            new_call.keywords.remove(new_argument)
+            new_call.keywords.remove(copies.of(argument))
         else:
-            new_call.args.remove(new_argument)
+            new_call.args.remove(copies.of(argument))
     for path, tree in expected.items():
         if syntax_trees.dump(tree) != syntax_trees.dump(new_workspace.file(path).tree):
             raise RefusalError(

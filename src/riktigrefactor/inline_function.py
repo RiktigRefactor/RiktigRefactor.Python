@@ -23,6 +23,7 @@ from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
 from riktigrefactor.independent_expressions import IndependentExpressions
 from riktigrefactor.literals import is_immutable_literal
 from riktigrefactor.lost_comments import comment_lost
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.members_with_a_role import check_function_has_no_role
 from riktigrefactor.names_in_strings import (
     find_access_by_spelling,
@@ -1726,9 +1727,9 @@ def _expected_statements(function: _Function, plan: _CallPlan) -> list[ast.stmt]
     statements += [
         _copy_with_names(s, names_by_node) for s in function.statements_before_return
     ]
-    statement = copy.deepcopy(plan.statement)
-    copies = dict(zip(map(id, ast.walk(plan.statement)), ast.walk(statement)))
-    call_copy = copies[id(plan.call)]
+    copies = MatchingNodes()
+    statement = copies.add_copy_of(plan.statement)
+    call_copy = copies.of(plan.call)
     returned = _copy_with_names(function.returned, names_by_node)
     for node in ast.walk(statement):
         for field_name, value in ast.iter_fields(node):
@@ -1748,6 +1749,7 @@ def _copy_with_names(node: _Node, names_by_node: dict[int, str]) -> _Node:
     duplicate = copy.deepcopy(node)
     for original, copied in zip(ast.walk(node), ast.walk(duplicate)):
         if id(original) in names_by_node:
+            assert isinstance(copied, ast.Name)
             copied.id = names_by_node[id(original)]
     return duplicate
 

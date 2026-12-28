@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import copy
 import re
 from dataclasses import dataclass
 from typing import Union
@@ -18,6 +17,7 @@ from riktigrefactor.definite_assignment import AssignmentFlow, OccurrenceIndex
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
 from riktigrefactor.function_uses import annotation_only_reads_names
 from riktigrefactor.literals import is_immutable_literal
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.members_with_a_role import check_function_has_no_role
 from riktigrefactor.names_set_from_outside import (
     _ROLES_THAT_UNBIND,
@@ -579,16 +579,16 @@ def _verify_trees(
 ) -> None:
     for path in {one.file.path for one in lists}:
         tree = workspace.file(path).tree
-        expected = copy.deepcopy(tree)
-        copies = {id(old): new for old, new in zip(ast.walk(tree), ast.walk(expected))}
-        replacements = {}
+        copies = MatchingNodes()
+        expected = copies.add_copy_of(tree)
+        replacements: dict[int, ast.AST] = {}
         for one in lists:
             if one.file.path != path:
                 continue
-            elements = copies[id(one.elements)]
-            del elements.elts[index]  # type: ignore[attr-defined]
-            if len(elements.elts) == 1:  # type: ignore[attr-defined]
-                replacements[id(copies[id(one.whole)])] = elements.elts[0]  # type: ignore[attr-defined]
+            elements = copies.of(one.elements)
+            del elements.elts[index]
+            if len(elements.elts) == 1:
+                replacements[id(copies.of(one.whole))] = elements.elts[0]
         _replace_nodes(expected, replacements)
         if syntax_trees.dump(expected) != syntax_trees.dump(
             new_workspace.file(path).tree

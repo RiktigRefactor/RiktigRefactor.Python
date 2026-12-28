@@ -7,7 +7,6 @@ See docs/replace-condition-with-known-value.md.
 from __future__ import annotations
 
 import ast
-import copy
 from collections.abc import Iterator
 from typing import Tuple
 
@@ -22,6 +21,7 @@ from riktigrefactor.conditions_on_locals import (
     not_supported,
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.protocol import (
     ALLOW_UNPROVEN_BOOLEAN_OPTION,
     RefusalCodes,
@@ -357,13 +357,13 @@ def _check_tree(
 
     class Replacer(ast.NodeTransformer):
         def visit(self, node: ast.AST) -> ast.AST:
-            if node is counterpart:
+            if node is copied:
                 return ast.Constant(value)
             return super().visit(node)
 
-    index = next(i for i, node in enumerate(ast.walk(old)) if node is repeat)
-    expected = copy.deepcopy(old)
-    counterpart = list(ast.walk(expected))[index]
+    copies = MatchingNodes()
+    expected = copies.add_copy_of(old)
+    copied = copies.of(repeat)
     if syntax_trees.dump(Replacer().visit(expected)) != syntax_trees.dump(new):
         raise RefusalError(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
