@@ -1,6 +1,6 @@
 # Add Type Annotation
 
-Adds the types that you give to the parameters and the returned value of a function, or to a variable or an attribute, and proves that the program runs the same with them.
+Adds the types that you give to the parameters and the returned value of a function, or to a variable or an attribute, and proves that the program runs the same with them, within its [limitations](limitations.md#add-type-annotation).
 **It makes no claim that a type is right.**
 Run a type checker, such as mypy, afterwards.
 See the [specification's page](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/add-type-annotation.md).
@@ -42,18 +42,19 @@ A quoted type is not evaluated.
 
 **Something reads it**, as `typing.get_type_hints`, `inspect.signature`, `functools.singledispatch`, `@dataclass`, and many frameworks do.
 There is no list of frameworks.
-These are the ways to get the function, and each must be ruled out:
+These are the ways to visibly get the function, and each must be ruled out:
 
 | Way | Accepted |
 | --- | --- |
 | A decorator | Only those of the standard library that are known not to look, such as `@staticmethod`, `@property`, `@lru_cache`, and `@contextmanager` |
 | The function is used as a value | Only when the workspace imports nothing but itself and the standard library, and has no code that reads annotations; `sorted(orders, key=price)` only calls it |
 | A method, through its class or an object | The class has only bases, decorators and metaclasses from the workspace and the standard library, and no library is given the class or an object of it |
-| `getattr`, `vars`, `globals`, frames, or a module found by name | Only when no code of the workspace reads annotations; `--allow-dynamic-access` gives up this check |
-| `eval` or `exec` that may name the function | Only with `--allow-dynamic-access` |
+
+**Code that finds the function by a name that it computes is not looked for**, as with `getattr`, `vars`, `globals`, a frame, `eval` or `exec`.
+The program can behave differently when such code also reads the annotations: see the [limitations](limitations.md#add-type-annotation).
 
 **In a function**, Python neither evaluates nor keeps the annotation of a variable or an attribute, so any type whose names are known is accepted there.
-At module level it does both, so the same checks hold as for a function, and nothing may list the names of the module, which then has `__annotations__`.
+At module level it does both, so the type must be certain to evaluate there, and no code of the workspace may read annotations.
 In the body of a class, a variable with a type can be a field, as for `@dataclass`, so it is refused.
 
 Names in a type are names of the module, so no variable of a function around it is kept alive or shared.
