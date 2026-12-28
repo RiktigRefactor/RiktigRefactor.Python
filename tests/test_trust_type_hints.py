@@ -293,6 +293,11 @@ def test_such_a_hint_in_every_place_of_a_hint(code):
     assert "an object of int can be an object of Order" in result.reasons[0].message
 
 
+_KNOWS_BASES_FROM_TYPING = pytest.mark.skipif(
+    sys.version_info < (3, 7),
+    reason="a class based on typing.Dict is always refused before Python 3.7",
+)
+
 _CLASS_BASED_ON_NAMED_TUPLE = """\
 import typing
 from typing import NamedTuple
@@ -304,6 +309,7 @@ class Price(NamedTuple):
 """
 
 
+@_KNOWS_BASES_FROM_TYPING
 @pytest.mark.parametrize(
     ("base", "hint"),
     [
@@ -325,6 +331,7 @@ def test_a_hint_that_names_what_a_base_class_from_typing_stands_for(base, hint):
     assert "can be an object of Price" in result.reasons[0].message
 
 
+@_KNOWS_BASES_FROM_TYPING
 @pytest.mark.parametrize(
     ("base", "unrelated_hint"),
     [("NamedTuple", "dict"), ("typing.Dict[str, int]", "tuple")],
@@ -338,6 +345,7 @@ def test_a_hint_that_a_base_class_from_typing_does_not_stand_for(base, unrelated
     assert [edit.start.line for edit in result.edits] == [6]
 
 
+@_KNOWS_BASES_FROM_TYPING
 @pytest.mark.parametrize(
     ("base", "hint"),
     [
@@ -358,6 +366,7 @@ def test_a_type_test_for_a_subclass_of_what_the_hint_names(base, hint):
     assert [edit.start.line for edit in result.edits] == [6, 9]
 
 
+@_KNOWS_BASES_FROM_TYPING
 @pytest.mark.parametrize("base", ["dict", "typing.Dict[str, int]", "NamedTuple"])
 def test_a_type_test_that_contradicts_the_hint(base):
     program = _CLASS_BASED_ON_NAMED_TUPLE.replace("(NamedTuple)", f"({base})")
@@ -369,6 +378,7 @@ def test_a_type_test_that_contradicts_the_hint(base):
     assert "contradict each other" in result.reasons[0].message
 
 
+@_KNOWS_BASES_FROM_TYPING
 @pytest.mark.parametrize(
     ("base", "hint"),
     [("typing.Dict[str, int]", "dict"), ("NamedTuple", "tuple")],
