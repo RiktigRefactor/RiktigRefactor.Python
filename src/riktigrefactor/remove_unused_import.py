@@ -18,6 +18,7 @@ from typing import Union
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
+    is_workspace_class_name,
     module_object_by_name_may_reach,
     uses_of_sys_modules,
 )
@@ -68,6 +69,8 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.suspect_calls import stored_suspect_that_it_may_call, uses_at
+from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -85,6 +88,17 @@ class RemoveUnusedImportCodes:
 
 
 ImportStatement = Union[ast.Import, ast.ImportFrom]
+_FUNCTIONS_FINDING_AN_ATTRIBUTE = SuspectPaths(
+    "builtins.delattr",
+    "builtins.getattr",
+    "builtins.hasattr",
+    "operator.attrgetter",
+    "unittest.mock.patch.object",
+    "*.attrgetter",
+    "*.delattr",
+    "*.object",
+    "*.setattr",
+)
 
 
 @experimental_refactoring
@@ -704,11 +718,9 @@ def _check_not_importing_is_unobservable(
             raise _effects(
                 f"{alias.name} is a module that may run only because of this import"
             )
-        _check_no_attribute_relies_on_the_submodule(workspace, alias.name)
+        _check_no_attribute_relies_on_the_submodule(context, alias.name)
     if "." in module and not module_stays_loaded:
-        _check_no_attribute_relies_on_the_submodule(
-            workspace, module.rpartition(".")[2]
-        )
+        _check_no_attribute_relies_on_the_submodule(context, module.rpartition(".")[2])
 
 
 def _check_sys_modules_cannot_unload(context: AnalyzedWorkspace, module: str) -> None:
@@ -736,7 +748,7 @@ def _check_first_import_has_no_effects(
             f"{first_time}, and {use.file.path} reads sys.modules, which lists the modules that have run"
         )
     for submodule_name in module.split(".")[1:]:
-        _check_no_attribute_relies_on_the_submodule(context.workspace, submodule_name)
+        _check_no_attribute_relies_on_the_submodule(context, submodule_name)
 
 
 def _effects(why: str) -> RefusalError:
@@ -747,17 +759,52 @@ def _effects(why: str) -> RefusalError:
 
 
 def _check_no_attribute_relies_on_the_submodule(
-    workspace: Workspace, submodule_name: str
+    context: AnalyzedWorkspace, submodule_name: str
 ) -> None:
-    """`import a` followed by `a.b` works only if something imported `a.b`."""
-    for file in workspace.files.values():
-        if any(
-            isinstance(node, ast.Attribute) and node.attr == submodule_name
-            for node in ast.walk(file.tree)
-        ):
-            raise _effects(
-                f"{file.path} reads .{submodule_name}, which may need this import to have run"
-            )
+    """`import a` followed by `a.b` or `hasattr(a, "b")` works only if something imported `a.b`, and so does the name `b`
+    in `a/__init__.py`.
+    """
+    readers = [
+        file.path
+        for file in context.workspace.files.values()
+        for node in ast.walk(file.tree)
+        if (isinstance(node, ast.Attribute) and node.attr == submodule_name)
+        or (
+            isinstance(node, ast.Call)
+            and _may_look_for_it_in_a_module(context, file, node, submodule_name)
+        )
+    ]
+    readers += [
+        occurrence.file
+        for occurrence in context.bindings.occurrences
+        if occurrence.role is OccurrenceRole.READ
+        and occurrence.source_name == submodule_name
+        and occurrence.symbol.kind is SymbolKind.MODULE
+    ]
+    if readers:
+        raise _effects(
+            f"{readers[0]} reads {submodule_name} of a package, which may need this import to have run"
+        )
+
+
+def _may_look_for_it_in_a_module(
+    context: AnalyzedWorkspace, file: SourceFile, call: ast.Call, name: str
+) -> bool:
+    """`hasattr(package, "name")`, `attrgetter("name")`, and the like."""
+    given = [*call.args, *(keyword.value for keyword in call.keywords)]
+    if not any(
+        isinstance(argument, ast.Constant)
+        and isinstance(argument.value, str)
+        and name in argument.value.split(".")
+        for argument in given
+    ):
+        return False
+    module = context.bindings.module_of_file(file.path)
+    suspects = _FUNCTIONS_FINDING_AN_ATTRIBUTE
+    return not is_workspace_class_name(context, module, given[0]) and (
+        bool(uses_at(context, call.func, suspects))
+        or stored_suspect_that_it_may_call(context, file, call, suspects) is not None
+    )
 
 
 def _is_loaded_earlier(

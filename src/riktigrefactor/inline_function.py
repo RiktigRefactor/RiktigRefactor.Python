@@ -117,10 +117,16 @@ FUNCTIONS_THAT_SEE_THE_RUNNING_FRAME = SuspectPaths(
     "builtins.locals",
     "builtins.super",
     "builtins.vars",
+    "faulthandler.dump_traceback",
     "inspect.currentframe",
     "inspect.stack",
     "sys._current_frames",
     "sys._getframe",
+    "sys._getframemodulename",
+    "traceback.extract_stack",
+    "traceback.format_stack",
+    "traceback.print_stack",
+    "traceback.walk_stack",
 )
 _FRAME_ATTRIBUTES = {
     "_getframe",

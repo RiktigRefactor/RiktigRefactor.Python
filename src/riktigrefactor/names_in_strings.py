@@ -32,7 +32,7 @@ from riktigrefactor.name_locations import (
 from riktigrefactor.protocol import DynamicAccess, Location, Position
 from riktigrefactor.semantics import Symbol, SymbolKind
 from riktigrefactor.star_imports import globals_given_by_star_imports
-from riktigrefactor.uses_of_paths import SuspectPaths
+from riktigrefactor.uses_of_paths import SuspectPaths, Use
 from riktigrefactor.workspace import SourceFile
 
 _PATH_IN_TEXT = re.compile(
@@ -71,6 +71,17 @@ _METHODS_OF_LIBRARIES_RUNNING_STRINGS = SuspectPaths(
         )
     ),
 )  # fmt: skip
+
+_FUNCTIONS_THAT_PATCH_A_MEMBER = SuspectPaths(
+    "unittest.mock.patch.dict",
+    "unittest.mock.patch.multiple",
+    "unittest.mock.patch.object",
+    "*.delattr",
+    "*.dict",
+    "*.multiple",
+    "*.object",
+    "*.setattr",
+)
 
 
 @dataclass(frozen=True)
@@ -112,6 +123,55 @@ def global_may_be_rebound(context: AnalyzedWorkspace, symbol: Symbol) -> bool:
         context.bindings.global_may_be_rebound_elsewhere(symbol)
         or code_that_is_run_may_use(context, symbol)
         or path_naming_global(context, symbol) is not None
+        or symbol.module in _modules_patched_by_computed_names(context)
+    )
+
+
+def _modules_patched_by_computed_names(context: AnalyzedWorkspace) -> set[str]:
+    """The modules that `mock.patch.multiple("lib", **{name: fake})`, `mock.patch.object(lib, name, fake)`, and the like
+    change. A target that is a path put together at run time is a limitation, as is an unknown object.
+    """
+    key = "modules-patched-by-computed-names"
+    if key not in context.cache:
+        finder = _Finder(context, {}, None)
+        context.cache[key] = {
+            module
+            for use in context.bindings.meanings.uses_of(_FUNCTIONS_THAT_PATCH_A_MEMBER)
+            for module in _modules_that_it_patches(finder, use)
+        }
+    return context.cache[key]
+
+
+def _modules_that_it_patches(finder: _Finder, use: Use) -> set[str]:
+    if use.call is None:
+        may_patch_anything = not (use.is_of_an_unknown_object or use.is_of_its_module)
+        return set(finder.context.bindings.modules) if may_patch_anything else set()
+    target = _argument(use.call, 0, {"in_dict", "target"})
+    if target is None:
+        return set()
+    function = use.path.rpartition(".")[2]
+    if function in ("dict", "multiple"):
+        fakes = [k.value for k in use.call.keywords if k.arg is None]
+        if function == "dict":
+            fakes += filter(None, [_argument(use.call, 1, {"values"})])
+        is_computed = not all(map(_spells_its_keys, fakes))
+    else:
+        name = _argument(use.call, 1, {"attribute", "name"})
+        is_computed = name is not None and not any(
+            isinstance(node, ast.Constant) for node in (name, target)
+        )
+    return finder.modules_given_as(use.file, target) if is_computed else set()
+
+
+def _argument(call: ast.Call, index: int, names: set[str]) -> ast.expr | None:
+    if index < len(call.args):
+        return call.args[index]
+    return next((k.value for k in call.keywords if k.arg in names), None)
+
+
+def _spells_its_keys(values: ast.expr) -> bool:
+    return isinstance(values, ast.Dict) and all(
+        isinstance(key, ast.Constant) for key in values.keys
     )
 
 
@@ -477,6 +537,37 @@ class _Finder:
             for length in range(1, len(parts))
         )
 
+    def modules_given_as(self, file: SourceFile, target: ast.expr) -> set[str]:
+        """What `lib`, `"lib"`, `"lib.__dict__"`, `import_module("lib")`, `__name__`, or `lib.__name__` can be."""
+        if isinstance(target, ast.Name) and target.id == "__name__":
+            return {file.module_key}
+        if isinstance(target, ast.Attribute) and target.attr == "__name__":
+            target = target.value
+        meaning = self.context.bindings.meanings.of_expression(file, target)
+        modules = {
+            symbol.module
+            for symbol in meaning.possible
+            if symbol.kind is SymbolKind.MODULE
+        }
+        for string in _strings_that_it_can_be(self.context, file, target):
+            modules |= self.modules_at(re.sub(r"\.__dict__$", "", _text_of(string)))
+        return modules
+
+    def modules_at(self, path: str) -> set[str]:
+        """What `"package.module"`, or `"package.module.name"` where that name is a module, is."""
+        found = set(self.modules_by_name.get(path, set()))
+        holder, _, name = path.rpartition(".")
+        if holder:
+            for module in self.modules_at(holder):
+                found |= self._modules_that_it_is(module, name)
+        return found
+
+    def _modules_that_it_is(self, module: str, name: str) -> set[str]:
+        origins = self.context.bindings.possible_origins_of(
+            Symbol(SymbolKind.BINDING, module, (), name)
+        )
+        return {origin.module for origin in origins if origin.kind is SymbolKind.MODULE}
+
     def _member_path_names_one(self, modules: set[str], members: list[str]) -> bool:
         for module in modules:
             if members[0] in self.names_by_module.get(module, set()):
@@ -485,12 +576,7 @@ class _Finder:
                     or len(members) == 1
                     or members[1] == self.member
                 )
-            origins = self.context.bindings.possible_origins_of(
-                Symbol(SymbolKind.BINDING, module, (), members[0])
-            )
-            modules_below = {
-                origin.module for origin in origins if origin.kind is SymbolKind.MODULE
-            }
+            modules_below = self._modules_that_it_is(module, members[0])
             if (
                 len(members) > 1
                 and modules_below

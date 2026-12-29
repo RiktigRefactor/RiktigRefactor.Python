@@ -24,6 +24,7 @@ from riktigrefactor.dynamic_access import (
 )
 from riktigrefactor.imported_files import files_imported_by, modules_named_by
 from riktigrefactor.imports_of_another_file import why_a_new_import_may_fail
+from riktigrefactor.inline_function import FUNCTIONS_THAT_SEE_THE_RUNNING_FRAME
 from riktigrefactor.members_with_a_role import role_of_global
 from riktigrefactor.module_import_effects import (
     from_import_calls_getattr_of,
@@ -66,6 +67,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     WorkspaceBindings,
     analyze_workspace,
+    attribute_names_spelled_by,
 )
 from riktigrefactor.source_files import (
     names_the_path_may_be_imported_as,
@@ -104,15 +106,9 @@ _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _FunctionNode = Union[ast.FunctionDef, ast.AsyncFunctionDef]
 _ImportToRewrite = Tuple[SourceFile, ast.ImportFrom, ast.alias]
 _FUNCTIONS_THAT_SEE_THE_MODULE = SuspectPaths(
-    "builtins.globals",
-    "builtins.locals",
-    "builtins.vars",
-    "builtins.dir",
-    "builtins.eval",
-    "builtins.exec",
-    "builtins.compile",
-    "builtins.super",
+    *FUNCTIONS_THAT_SEE_THE_RUNNING_FRAME.paths,
     "builtins.__import__",
+    "builtins.compile",
 )
 _LOGGING_METHOD_NAMES = frozenset(
     {
@@ -346,6 +342,8 @@ class _Move:
                 self.context, self.source, node, _FUNCTIONS_THAT_RECORD_THE_MODULE
             ):
                 raise depends("may log or warn, which records the module")
+            if "f_globals" in attribute_names_spelled_by(node):
+                raise depends("reads f_globals, which may be those of its module")
             seen_by = suspect_used_by(
                 self.context, self.source, node, _FUNCTIONS_THAT_SEE_THE_MODULE
             )

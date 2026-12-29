@@ -9,11 +9,10 @@
   - Where a check allows something because of what a function is, add `certainly_is(file, node, AllowedPaths)`, and replace `dotted_path_of` and `origin_of_expression` with it.
   - `names_set_by_spelling.py` and `semantics.py` find code that sets globals by its spelling first, and by `uses_of` only where the program may use another name.
     With `uses_of` alone there would be one way, but it would read every workspace twice.
-- Bug: four changes of behavior are accepted, although the program uses no other name for a function:
-  - Inline Function with `traceback.extract_stack()[-1].name` in the body.
-  - Inline Function where `mock.patch.multiple("prices", **{computed name: ...})` replaces the function.
-  - Remove Unused Import of `from pkg.sub import X` where `hasattr(pkg, "sub")` needs the import.
-  - Move to Module of a function whose body reads a global of its module through `sys._getframe().f_globals`.
+- Bug: some changes of behavior are still accepted:
+  - Remove Unused Import of `from pkg.sub import X` where `vars(pkg)`, `dir(pkg)`, `pkg.__dict__.get("sub")`, or `"sub" in globals()` in the package's `__init__.py` needs the import.
+  - Inline Function where `setattr` or a patch replaces the function through a variable, a parameter or a loop variable that holds its module.
+  - Move to Module of a function whose body reads `tb_frame.f_code.co_filename`, or creates a class with `namedtuple(...)` or `Enum(...)`, which records its module.
 - Check the types with mypy as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
   All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 585 findings that are left, in 70 of the 161 files of `src`.
   Next, one kind of finding or a few at a time, deleting their suppressions.

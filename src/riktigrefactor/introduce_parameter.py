@@ -129,10 +129,6 @@ _LOGGING_METHODS = {
     "critical", "debug", "error", "exception", "fatal", "info", "log", "warn", "warning",
 }  # fmt: skip
 _FUNCTIONS_THAT_REPORT_THEIR_FRAME = SuspectPaths(
-    "traceback.extract_stack",
-    "traceback.format_stack",
-    "traceback.print_stack",
-    "traceback.walk_stack",
     "warnings.warn",
     *(f"logging.{name}" for name in _LOGGING_METHODS),
 )
@@ -395,8 +391,8 @@ class _IntroduceParameter:
             )
 
     def _reports_the_frame_it_runs_in(self, node: ast.AST) -> bool:
-        """`warnings.warn`, which shows a warning once for each line, `logging.info` and `logger.info`, which can log the
-        name of the function, and `traceback.print_stack`.
+        """`warnings.warn`, which shows a warning once for each line, and `logging.info` and `logger.info`, which can log
+        the name of the function.
         """
         if suspect_used_by(
             self.context, self.file, node, _FUNCTIONS_THAT_REPORT_THEIR_FRAME

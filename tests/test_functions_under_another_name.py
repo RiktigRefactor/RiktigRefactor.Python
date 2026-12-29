@@ -560,6 +560,76 @@ SCENARIOS = {
         },
         since=(3, 7),
     ),
+    "inline a function that calls traceback.extract_stack": Scenario(
+        "traceback",
+        "extract_stack",
+        "body-not-inlinable",
+        "inline-function",
+        {
+            "main.py": """\
+                IMPORT_IT
+                def where():
+                    return FUNCTION()[-1].name
+                def show():
+                    return where()  # [where()]
+                print(show())
+                """
+        },
+    ),
+    "inline a function that patch replaces under a computed name": Scenario(
+        "unittest.mock",
+        "patch",
+        "function-not-inlinable",
+        "inline-function",
+        {
+            "prices.py": """\
+                def total(a):
+                    return a
+
+                def show():
+                    return total(5)  # [total(5)]
+                """,
+            "main.py": """\
+                import prices
+                IMPORT_IT
+                with FUNCTION.multiple("prices", **{"to" + "tal": lambda a: 7}):
+                    print(prices.show())
+                """,
+        },
+    ),
+    "remove the import of a submodule that hasattr looks for": Scenario(
+        "builtins",
+        "hasattr",
+        "import-may-have-effects",
+        "remove-unused-import",
+        {
+            "shop/__init__.py": "",
+            "shop/prices.py": "RATE = 2\n",
+            "main.py": """\
+                IMPORT_IT
+                import shop
+                from shop.prices import RATE  # |RATE
+                print(FUNCTION(shop, "prices"))
+                """,
+        },
+    ),
+    "move a function that calls sys._getframe": Scenario(
+        "sys",
+        "_getframe",
+        "body-depends-on-its-module",
+        "move-to-module",
+        {
+            "prices.py": "",
+            "main.py": """\
+                IMPORT_IT
+                import prices
+                def where():  # |where
+                    return FUNCTION().f_code.co_filename.endswith("main.py")
+                print(where())
+                """,
+        },
+        options={"target": "prices"},
+    ),
     "introduce a parameter for a logging call": Scenario(
         "logging",
         "warning",

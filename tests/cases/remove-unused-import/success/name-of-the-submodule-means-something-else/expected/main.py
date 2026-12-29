@@ -1,0 +1,8 @@
+
+
+class Order:
+    pricing = "fixed"
+
+
+assert hasattr(Order, "pricing")
+assert {"pricing": 1}["pricing"] == 1

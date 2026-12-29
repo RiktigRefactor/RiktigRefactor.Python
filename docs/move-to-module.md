@@ -59,7 +59,7 @@ Such a module is a standard module known to have no import effects (`json`, `mat
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
 - A method, nested function, or decorated, annotated, or generic function, or non-constant defaults.
-- A body that uses a global that its module defines rather than imports (move that first, or pass it as a parameter); or that uses `globals`, logging, warnings, or creates functions or classes.
+- A body that uses a global that its module defines rather than imports (move that first, or pass it as a parameter); or that uses `globals`, `f_globals`, its own frame (`sys._getframe`, `traceback.extract_stack`), logging, warnings, or creates functions or classes.
 - A body that uses a name its module imports, when the target uses that name for something else, the import is relative and the target is in another package, the import comes after the function, the import may have effects, or the imported module imports, perhaps indirectly, the source, the target, or a user of the function.
 - A body that uses a builtin whose name code may set on either module, as `mock.patch("shop.open")` and `shop.open = ...` do, or that a star import may bind there (`body-depends-on-its-module`).
 - A file that would import the target by a name that may not work there, because no file shows that it can be imported by that name, or because the file is in a package and may run as a script, whose import root is its own directory (`module-may-have-another-name`).
