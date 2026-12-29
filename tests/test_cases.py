@@ -73,6 +73,7 @@ from riktigrefactor.protocol import (
     Success,
 )
 from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
+from riktigrefactor.selection_pattern import locate_by_pattern
 from riktigrefactor.workspace import Workspace
 
 CASES_ROOT = Path(__file__).parent / "cases"
@@ -187,8 +188,13 @@ def write_tree(directory: Path, files: dict[str, str]) -> None:
 
 
 def strip_markers_from_files(
-    files: dict[str, str],
+    files: dict[str, str], selection_pattern: str | None = None
 ) -> tuple[dict[str, str], str, markers.Selection]:
+    """With a pattern, the selection is the range that it finds in main.py, and the files have no markers."""
+    if selection_pattern is not None:
+        workspace = Workspace.from_texts("/project", files)
+        found = locate_by_pattern("main.py", selection_pattern, True, workspace)
+        return files, found.file, markers.Selection(found.start, found.end)
     stripped_files, _ = strip_all_markers_from_files(files)
     found = [
         (path, markers.strip_all_markers(text).selection)
@@ -295,7 +301,9 @@ def test_case(case_directory: Path, tmp_path: Path) -> None:
         )
         return
     refactoring = REFACTORINGS[case_directory.relative_to(CASES_ROOT).parts[0]]
-    unmarked_files, selection_file, selection = strip_markers_from_files(input_files)
+    unmarked_files, selection_file, selection = strip_markers_from_files(
+        input_files, metadata.get("selectionPattern")
+    )
     _, labeled_options = strip_all_markers_from_files(input_files)
     run_input_program(program_directory, unmarked_files, python_path)
     try:

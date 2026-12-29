@@ -90,6 +90,8 @@ b = g(a)
 # ]
 ```
 
+Where markers cannot mark the selection, as for a comment, `selectionPattern` in `case.json` finds it in `main.py`: a regular expression whose one group is the range.
+
 Run the tests with `RIKTIG_WRITE_EXPECTED=1` to write `expected/` for a new case, then read it and confirm it is correct before keeping it.
 Edge cases must fail under the deliberately naive implementation of the refactoring in `tests/naive.py`.
 
