@@ -341,10 +341,11 @@ class NameMeanings:
         for name in rest:  # `import a.b as c` reads the attribute `b` of `a`
             reached = NOTHING
             for symbol in found.possible:
-                if symbol.kind in ("module", "external") and not symbol.name:
-                    reached |= self._of_member(
-                        symbol.module, name, imported.file, None, seen
-                    )
+                if symbol.kind == "external" or (
+                    symbol.kind == "module" and not symbol.name
+                ):
+                    module = f"{symbol.module}.{symbol.name}".rstrip(".")
+                    reached |= self._of_member(module, name, imported.file, None, seen)
                 else:
                     reached |= UNKNOWN
             found = Meaning(reached.possible, reached.is_open or found.is_open)

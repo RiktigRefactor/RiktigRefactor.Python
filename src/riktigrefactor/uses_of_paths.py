@@ -503,7 +503,18 @@ def _names_of_path(path: str) -> frozenset[str]:
     A module in another package that has the name of one of Python, such as `six.moves.builtins`, may be that.
     """
     holder, _, name = path.rpartition(".")
-    if not holder or name.lstrip("_") not in STANDARD_LIBRARY_MODULES:
+    if not holder:
+        return frozenset({path})
+    return frozenset(
+        name_of_member
+        for name_of_holder in _names_of_path(holder)
+        for name_of_member in _names_of_member(f"{name_of_holder}.{name}")
+    )
+
+
+def _names_of_member(path: str) -> frozenset[str]:
+    holder, _, name = path.rpartition(".")
+    if name.lstrip("_") not in STANDARD_LIBRARY_MODULES:
         return frozenset({path})
     if not _is_of_python(path):
         return frozenset({path, name})
