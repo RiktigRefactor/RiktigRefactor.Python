@@ -1215,17 +1215,17 @@ def returning_refusals(
 
         try:
             result = refactoring(request, workspace)
+            is_about_a_comment = isinstance(
+                request, (ChangeCommentRequest, RemoveCommentRequest)
+            )
+            if not isinstance(result, Success) or is_about_a_comment:
+                return result
+            lost = warnings_about_lost_comments(workspace, result.edits)
+            return replace(result, warnings=(*result.warnings, *lost))
         except RefusalError as refusal:
             return Refused(workspace.root_text, refusal.to_reasons())
         except RecursionError:
             reason = nested_too_deeply("A file of the workspace").to_reason()
             return Refused(workspace.root_text, (reason,))
-        is_about_a_comment = isinstance(
-            request, (ChangeCommentRequest, RemoveCommentRequest)
-        )
-        if not isinstance(result, Success) or is_about_a_comment:
-            return result
-        lost = warnings_about_lost_comments(workspace, result.edits)
-        return replace(result, warnings=(*result.warnings, *lost))
 
     return run

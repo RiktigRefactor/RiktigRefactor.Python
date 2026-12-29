@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import functools
-import io
 import tokenize
-from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from riktigrefactor.comments_that_tools_read import (
@@ -13,8 +11,9 @@ from riktigrefactor.comments_that_tools_read import (
     comments_that_python_reads,
     tool_that_reads,
 )
+from riktigrefactor.reindentation import tokens_with_layout
 from riktigrefactor.source_statements import lines_with_endings
-from riktigrefactor.text_positions import TextPositions, as_tokenized
+from riktigrefactor.text_positions import TextPositions
 
 
 @dataclass(frozen=True)
@@ -39,7 +38,7 @@ def lines_of(text: str) -> list[str]:
 
 @functools.lru_cache(maxsize=4)
 def whole_comments(text: str) -> tuple[WholeComment, ...]:
-    """Raises TokenError or SyntaxError."""
+    """Raises `RefusalError` for the layouts that `tokenize` does not read, although Python does."""
     positions = TextPositions(text)
     lines = lines_of(text)
     reads = comments_that_python_reads(lines)
@@ -91,7 +90,7 @@ def _comment_tokens(text: str) -> list[tuple[int, int, bool]]:
     comments: list[tuple[int, int]] = []
     recorded: set[int] = set()
     strings: list[_FormattedString] = []
-    for token in tokens_and_comments(text):
+    for token in tokens_with_layout(text):
         name = tokenize.tok_name[token.type]
         if name in ("FSTRING_START", "TSTRING_START"):
             strings.append(_FormattedString(name == "TSTRING_START"))
@@ -107,8 +106,3 @@ def _comment_tokens(text: str) -> list[tuple[int, int, bool]]:
             # The `=` of a keyword argument counts too: refusing is always acceptable.
             strings[-1].is_recorded = True
     return [(*place, index in recorded) for index, place in enumerate(comments)]
-
-
-def tokens_and_comments(text: str) -> Iterator[tokenize.TokenInfo]:
-    lines = io.StringIO(as_tokenized(text), newline="")
-    return tokenize.generate_tokens(lines.readline)

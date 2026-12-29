@@ -9,7 +9,6 @@ import argparse
 import re
 import sys
 import textwrap
-import tokenize
 
 from riktigrefactor.comment_edits import CommentCodes, checked_result, selected_comment
 from riktigrefactor.protocol import (
@@ -71,10 +70,7 @@ def _laid_out(new_text: str, file: SourceFile, comment: WholeComment) -> str:
 
 
 def _check_is_one_comment(file: SourceFile, span: EditSpan) -> None:
-    try:
-        comments = whole_comments(apply_spans(file.text, [span]))
-    except (tokenize.TokenError, SyntaxError):
-        comments = ()
+    comments = whole_comments(apply_spans(file.text, [span]))
     end = span.start_offset + len(span.new_text)
     if not any(
         (comment.start, comment.end) == (span.start_offset, end) for comment in comments

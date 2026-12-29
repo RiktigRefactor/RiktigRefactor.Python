@@ -74,7 +74,12 @@ def refusals_of_every_edit(text: str) -> list[str]:
         return []  # the program needs another version of Python
     file = workspace.file("main.py")
     refusals = []
-    for comment in whole_comments(text):
+    try:
+        comments = whole_comments(text)
+    except RefusalError:  # and so does every edit; see test_lost_comments.py
+        assert sys.version_info < (3, 12)
+        return ["file-not-parseable"]
+    for comment in comments:
         start = file.position_of_offset(comment.start)
         end = file.position_of_offset(comment.end)
         old_comment = Counter(
@@ -112,5 +117,6 @@ def test_every_comment_can_be_removed_and_replaced(group):
             "code-would-change",
             "comment-read-by-language",
             "comment-text-recorded",
+            "file-not-parseable",
             "new-text-not-one-comment",
         }

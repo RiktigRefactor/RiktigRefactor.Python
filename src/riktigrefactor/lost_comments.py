@@ -7,7 +7,13 @@ import tokenize
 from collections import Counter
 from collections.abc import Iterator, Sequence
 
-from riktigrefactor.protocol import Location, RefactoringWarning, TextEdit
+from riktigrefactor.protocol import (
+    Location,
+    RefactoringWarning,
+    RefusalCodes,
+    RefusalError,
+    TextEdit,
+)
 from riktigrefactor.workspace import SourceFile, Workspace
 
 COMMENT_LOST_WARNING = "comment-lost"
@@ -56,9 +62,16 @@ def warnings_about_lost_comments(
 
 
 def _comments_of(text: str) -> Iterator[tuple[tuple[int, int], str]]:
-    for token in tokenize.generate_tokens(io.StringIO(text, newline="").readline):
-        if token.type == tokenize.COMMENT:
-            yield token.start, token.string.rstrip()
+    lines = io.StringIO(text, newline="").readline
+    try:
+        for token in tokenize.generate_tokens(lines):
+            if token.type == tokenize.COMMENT:
+                yield token.start, token.string.rstrip()
+    except (tokenize.TokenError, SyntaxError):
+        # Before Python 3.12, `tokenize` does not read every layout that Python does.
+        raise RefusalError(
+            RefusalCodes.FILE_NOT_PARSEABLE, "The file cannot be tokenized."
+        ) from None
 
 
 def comments_with_offsets(file: SourceFile) -> Iterator[tuple[int, str]]:

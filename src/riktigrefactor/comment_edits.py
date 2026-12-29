@@ -12,16 +12,15 @@ from riktigrefactor.comments_that_tools_read import (
 from riktigrefactor.protocol import (
     ChangeCommentRequest,
     RefactoringWarning,
-    RefusalCodes,
     RefusalError,
     RemoveCommentRequest,
     Success,
 )
+from riktigrefactor.reindentation import tokens_with_layout
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.whole_comments import (
     WholeComment,
     lines_of,
-    tokens_and_comments,
     whole_comments,
 )
 from riktigrefactor.workspace import EditSpan, SourceFile, Workspace, apply_spans
@@ -80,19 +79,10 @@ def comment_at(file: SourceFile, offset: int) -> WholeComment | None:
     text = file.text
     while offset < len(text) and text[offset].isspace():
         offset += 1
-    for comment in _comments_of(file):
+    for comment in whole_comments(text):
         if comment.start <= offset < comment.end:
             return comment
     return None
-
-
-def _comments_of(file: SourceFile) -> tuple[WholeComment, ...]:
-    try:
-        return whole_comments(file.text)
-    except (tokenize.TokenError, SyntaxError):
-        raise RefusalError(
-            RefusalCodes.FILE_NOT_PARSEABLE, f"{file.path} cannot be tokenized."
-        ) from None
 
 
 def checked_result(
@@ -138,12 +128,14 @@ def _read_by_python(text: str) -> list[str]:
 
 
 def _is_same_code(workspace: Workspace, file: SourceFile, new_text: str) -> bool:
+    old_tokens = _tokens_of_code(file.text)
     try:
-        if _tokens_of_code(file.text) != _tokens_of_code(new_text):
-            return False
-        new_file = workspace.with_texts({file.path: new_text}).file(file.path)
-    except (tokenize.TokenError, SyntaxError):
+        new_tokens = _tokens_of_code(new_text)
+    except RefusalError:
         return False
+    if old_tokens != new_tokens:
+        return False
+    new_file = workspace.with_texts({file.path: new_text}).file(file.path)
     return syntax_trees.dump(file.tree) == syntax_trees.dump(new_file.tree)
 
 
@@ -151,7 +143,7 @@ def _tokens_of_code(text: str) -> list[tuple[int, str]]:
     """With line ends and indentation, but without comments and the line breaks that mean nothing."""
     end_of_line = (tokenize.NEWLINE, "")  # its text only says which line break it is
     tokens = [end_of_line]
-    for token in tokens_and_comments(text):
+    for token in tokens_with_layout(text):
         if token.type == tokenize.NEWLINE:
             # Before Python 3.12, there is one more after a comment that ends the file.
             if tokens[-1] != end_of_line:
