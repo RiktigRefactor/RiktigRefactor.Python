@@ -1,0 +1,15 @@
+annotation_attr 3: annotation-may-fail
+annotation_attr 4: annotation-may-fail
+annotation_removed 1: annotation-may-fail
+truth_alias_0 1: truth-test-count-changes
+truth_alias_0 3: truth-test-count-changes
+truth_alias_1 1: truth-test-count-changes
+truth_alias_1 3: truth-test-count-changes
+truth_module_0 1: truth-test-count-changes
+truth_module_0 3: truth-test-count-changes
+truth_module_1 1: truth-test-count-changes
+truth_module_1 3: truth-test-count-changes
+truth_bare_0 1: truth-test-count-changes
+truth_bare_0 3: truth-test-count-changes
+truth_bare_1 1: truth-test-count-changes
+truth_bare_1 3: truth-test-count-changes

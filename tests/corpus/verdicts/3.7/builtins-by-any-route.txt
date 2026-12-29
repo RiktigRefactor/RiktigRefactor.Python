@@ -1,0 +1,3 @@
+annotation_attr 3: annotation-may-fail
+annotation_attr 4: annotation-may-fail
+annotation_removed 1: annotation-may-fail

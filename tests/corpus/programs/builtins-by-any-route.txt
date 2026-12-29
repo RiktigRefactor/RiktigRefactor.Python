@@ -1,0 +1,1650 @@
+#### stable_len_replaced
+> extract-variable --range 7:13-7:22 --new-name n --all --allow-attribute-reads
+  limitation: the option allowAttributeReads assumes that nothing changes the attribute
+--- main.py
+import patches
+from builtins import len as size
+class Item:
+    def __init__(self):
+        self.name = "a"
+def show(item):
+    first = item.name
+    size("ab")
+    return first, item.name
+i = Item()
+patches.held.append(i)
+print(show(i))
+--- patches.py
+import builtins
+held = []
+def fake(x):
+    for h in held:
+        h.name = "b"
+    return 2
+builtins.len = fake
+#### stable_len_replaced_local
+> extract-variable --range 7:13-7:22 --new-name n --all --allow-attribute-reads
+  limitation: the option allowAttributeReads assumes that nothing changes the attribute
+--- main.py
+import patches
+class Item:
+    def __init__(self):
+        self.name = "a"
+def show(item):
+    from builtins import len as size
+    first = item.name
+    size("ab")
+    return first, item.name
+i = Item()
+patches.held.append(i)
+print(show(i))
+--- patches.py
+import builtins
+held = []
+def fake(x):
+    for h in held:
+        h.name = "b"
+    return 2
+builtins.len = fake
+#### stable_len_ok
+> extract-variable --range 6:13-6:22 --new-name n --all --allow-attribute-reads
+--- main.py
+from builtins import len as size
+class Item:
+    def __init__(self):
+        self.name = "a"
+def show(item):
+    first = item.name
+    size("ab")
+    return first, item.name
+print(show(Item()))
+#### stable_module_len_replaced
+> extract-variable --range 6:13-6:22 --new-name n --all --allow-attribute-reads
+  limitation: the option allowAttributeReads assumes that nothing changes the attribute
+--- main.py
+import builtins as b
+class Item:
+    def __init__(self):
+        self.name = "a"
+def show(item):
+    first = item.name
+    b.len("ab")
+    return first, item.name
+i = Item()
+def fake(x):
+    i.name = "b"
+b.len = fake
+print(show(i))
+#### keyword_of_replaced
+> rename --at 2:10 --new-name price
+> rename --at 5:9 --new-name price
+--- main.py
+import builtins
+def show(amount):
+    return amount
+builtins.print, out = show, builtins.print
+out(print(amount=1))
+#### keyword_of_replaced_module
+> rename --at 2:10 --new-name price
+> rename --at 5:18 --new-name price
+--- main.py
+import builtins
+def show(amount):
+    return amount
+out, builtins.print = builtins.print, show
+out(builtins.print(amount=1))
+#### keyword_of_replaced_setattr
+> rename --at 2:10 --new-name price
+--- main.py
+import builtins
+def show(amount):
+    return amount
+out = builtins.print
+setattr(builtins, "print", show)
+out(builtins.print(amount=1))
+#### keyword_of_replaced_dunder
+: own process
+> rename --at 1:10 --new-name price
+--- main.py
+def show(amount):
+    return amount
+out = __builtins__.print
+__builtins__.print = show
+out(__builtins__.print(amount=1))
+#### keyword_of_replaced_dunder_bare
+: own process
+> rename --at 1:10 --new-name price
+--- main.py
+def show(amount):
+    return amount
+out = print
+__builtins__.print = show
+out(print(amount=1))
+#### keyword_of_replaced_import
+> rename --file lib.py --at 1:10 --new-name price
+--- lib.py
+def show(amount):
+    return amount
+--- main.py
+import builtins
+from lib import show
+out = builtins.print
+builtins.print = show
+from builtins import print as p
+out(p(amount=1))
+#### dup_import_vs_bare
+> replace-duplicate-function --file a.py --at 2:5 --keep-file b.py --keep-at 3:5
+> move-to-module --file a.py --at 2:5 --target c
+> move-to-module --file a.py --at 2:5 --target b
+--- main.py
+import a, b
+print(a.size("ab"), b.size("ab"), b.use())
+--- a.py
+from builtins import len
+def size(x):
+    return len(x)
+--- b.py
+import builtins
+builtins.len = lambda x: 7
+def size(x):
+    return len(x)
+def use():
+    return size("abc")
+#### move_len_import
+> move-to-module --file a.py --at 2:5 --target c
+> inline-function --file main.py --at 2:9
+--- main.py
+import a, c
+print(a.count("ab"))
+--- a.py
+from builtins import len
+def count(x):
+    return len(x)
+--- c.py
+def use(x):
+    return len(x)
+#### move_len_alias
+> move-to-module --file a.py --at 2:5 --target c
+--- main.py
+import a, c
+print(a.count("ab"))
+--- a.py
+from builtins import len as size
+def count(x):
+    return size(x)
+--- c.py
+from builtins import len as size
+def use(x):
+    return size(x)
+#### move_len_alias_replaced_between
+> move-to-module --file a.py --at 2:5 --target c
+--- main.py
+import a
+import c
+print(a.count("ab"))
+--- a.py
+from builtins import len as size
+def count(x):
+    return size(x)
+--- c.py
+import builtins
+builtins.len = lambda x: 9
+from builtins import len as size
+def use(x):
+    return size(x)
+#### move_globals_alias
+> move-to-module --file a.py --at 2:5 --target c
+--- main.py
+import a
+import c
+print(a.count("ab"))
+--- a.py
+from builtins import globals as g
+def count(x):
+    return g()["__name__"]
+--- c.py
+x = 1
+#### move_local_import
+> move-to-module --file a.py --at 1:5 --target c
+> move-to-module --file a.py --at 4:5 --target c
+--- main.py
+import a
+import c
+print(a.count("ab"), a.names())
+--- a.py
+def count(x):
+    from builtins import len as size
+    return size(x)
+def names():
+    from builtins import globals as g
+    return g()["__name__"]
+--- c.py
+x = 1
+#### intro_param_replaced
+> introduce-parameter --file lib.py --range 5:12-5:22 --new-name n
+> introduce-parameter --file lib.py --range 5:12-5:15 --new-name n
+--- main.py
+from builtins import len
+import lib
+print(lib.f("ab"))
+--- lib.py
+import builtins
+builtins.len = lambda x: 9
+from builtins import len
+def f(x):
+    return len("abc"), x
+#### intro_param_ok
+> introduce-parameter --file lib.py --range 3:12-3:22 --new-name n
+> introduce-parameter --file lib.py --range 3:12-3:15 --new-name n
+--- main.py
+import lib
+print(lib.f("ab"))
+--- lib.py
+from builtins import len
+def f(x):
+    return len("abc"), x
+#### star_and_lib
+> rename --file lib.py --at 1:5 --new-name long
+> rename --at 2:22 --new-name long
+> rename --at 2:29 --new-name long
+--- main.py
+from lib import *
+from builtins import len as size
+print(len("ab"), size("ab"))
+--- lib.py
+def len(x):
+    return 5
+#### star_builtins_replaced
+> unroll-loop --file lib.py --at 6:5
+--- main.py
+import lib
+print(lib.f())
+--- lib.py
+import builtins
+builtins.range = lambda n: [7]
+from builtins import *
+def f():
+    out = []
+    for i in range(2):
+        out.append(i)
+    return out
+#### star_builtins
+> unroll-loop --at 4:5
+> rename --at 2:5 --new-name g
+> rename --at 3:5 --new-name g
+--- main.py
+from builtins import *
+def f():
+    out = []
+    for i in range(2):
+        out.append(i)
+    return out
+print(f())
+#### unroll_range_imported_elsewhere
+> unroll-loop --at 4:5
+--- main.py
+import lib
+def f():
+    out = []
+    for i in range(2):
+        out.append(i)
+    return out
+print(f())
+--- lib.py
+from builtins import range as r
+from builtins import __dict__ as d
+d["range"] = lambda n: [7]
+#### unroll_ok
+> unroll-loop --at 4:5
+--- main.py
+import lib
+def f():
+    out = []
+    for i in range(2):
+        out.append(i)
+    return out
+print(f())
+--- lib.py
+from builtins import range as r
+#### unroll_replaced
+> unroll-loop --at 4:5
+--- main.py
+import lib
+def f():
+    out = []
+    for i in range(2):
+        out.append(i)
+    return out
+print(f())
+--- lib.py
+import builtins as b
+b.range = lambda n: [7]
+#### property_attr_0
+> rename --at 8:9 --new-name amount
+> rename --at 6:14 --new-name amount
+> add-type-annotation --at 8:15 --type int
+--- main.py
+x = 1
+import builtins as b
+from builtins import property as prop
+class Order:
+    def __init__(self):
+        self.n = 2
+    @b.property
+    def total(self):
+        return self.n
+print(Order().total)
+--- patch.py
+import builtins
+class Named:
+    def __init__(self, f):
+        self.f = f
+    def __get__(self, o, t):
+        return self.f.__name__
+builtins.property = Named
+#### property_attr_1
+> rename --at 8:9 --new-name amount
+> rename --at 6:14 --new-name amount
+> add-type-annotation --at 8:15 --type int
+--- main.py
+import patch
+import builtins as b
+from builtins import property as prop
+class Order:
+    def __init__(self):
+        self.n = 2
+    @b.property
+    def total(self):
+        return self.n
+print(Order().total)
+--- patch.py
+import builtins
+class Named:
+    def __init__(self, f):
+        self.f = f
+    def __get__(self, o, t):
+        return self.f.__name__
+builtins.property = Named
+#### property_alias_0
+> rename --at 8:9 --new-name amount
+> rename --at 6:14 --new-name amount
+> add-type-annotation --at 8:15 --type int
+--- main.py
+x = 1
+import builtins as b
+from builtins import property as prop
+class Order:
+    def __init__(self):
+        self.n = 2
+    @prop
+    def total(self):
+        return self.n
+print(Order().total)
+--- patch.py
+import builtins
+class Named:
+    def __init__(self, f):
+        self.f = f
+    def __get__(self, o, t):
+        return self.f.__name__
+builtins.property = Named
+#### property_alias_1
+> rename --at 8:9 --new-name amount
+> rename --at 6:14 --new-name amount
+> add-type-annotation --at 8:15 --type int
+--- main.py
+import patch
+import builtins as b
+from builtins import property as prop
+class Order:
+    def __init__(self):
+        self.n = 2
+    @prop
+    def total(self):
+        return self.n
+print(Order().total)
+--- patch.py
+import builtins
+class Named:
+    def __init__(self, f):
+        self.f = f
+    def __get__(self, o, t):
+        return self.f.__name__
+builtins.property = Named
+#### property_same_0
+> rename --at 8:9 --new-name amount
+> rename --at 6:14 --new-name amount
+> add-type-annotation --at 8:15 --type int
+--- main.py
+x = 1
+import builtins as b
+from builtins import property as prop
+class Order:
+    def __init__(self):
+        self.n = 2
+    @property
+    def total(self):
+        return self.n
+print(Order().total)
+--- patch.py
+import builtins
+class Named:
+    def __init__(self, f):
+        self.f = f
+    def __get__(self, o, t):
+        return self.f.__name__
+builtins.property = Named
+#### property_same_1
+> rename --at 8:9 --new-name amount
+> rename --at 6:14 --new-name amount
+> add-type-annotation --at 8:15 --type int
+--- main.py
+import patch
+import builtins as b
+from builtins import property as prop
+class Order:
+    def __init__(self):
+        self.n = 2
+    @property
+    def total(self):
+        return self.n
+print(Order().total)
+--- patch.py
+import builtins
+class Named:
+    def __init__(self, f):
+        self.f = f
+    def __get__(self, o, t):
+        return self.f.__name__
+builtins.property = Named
+#### object_attr_replaced
+> rename --at 6:14 --new-name amount
+> rename --at 7:9 --new-name fetch
+--- main.py
+import patch
+import builtins as b
+from builtins import object as base
+class Order(b.object):
+    def __init__(self):
+        self.total = 2
+    def get(self):
+        return self.total
+print(Order().get(), Order().show())
+--- patch.py
+import builtins
+class Base:
+    def show(self):
+        return sorted(self.__dict__), hasattr(self, "get")
+builtins.object = Base
+#### object_attr
+> rename --at 5:14 --new-name amount
+> rename --at 6:9 --new-name fetch
+--- main.py
+import builtins as b
+from builtins import object as base
+class Order(b.object):
+    def __init__(self):
+        self.total = 2
+    def get(self):
+        return self.total
+print(Order().get())
+#### object_alias_replaced
+> rename --at 6:14 --new-name amount
+> rename --at 7:9 --new-name fetch
+--- main.py
+import patch
+import builtins as b
+from builtins import object as base
+class Order(base):
+    def __init__(self):
+        self.total = 2
+    def get(self):
+        return self.total
+print(Order().get(), Order().show())
+--- patch.py
+import builtins
+class Base:
+    def show(self):
+        return sorted(self.__dict__), hasattr(self, "get")
+builtins.object = Base
+#### object_alias
+> rename --at 5:14 --new-name amount
+> rename --at 6:9 --new-name fetch
+--- main.py
+import builtins as b
+from builtins import object as base
+class Order(base):
+    def __init__(self):
+        self.total = 2
+    def get(self):
+        return self.total
+print(Order().get())
+#### list_alias_generic
+: python 3.11
+> reorder-parameters --at 2:5 --parameters b a c
+> reorder-parameters --at 2:5 --parameters c b a
+--- main.py
+from builtins import list as L, tuple as T
+def f(a: L[int], b: T[int, ...], c: T[int, str]):
+    return a, b, c
+print(f([1], (2,), (3, "x")))
+#### list_alias_generic_replaced
+: python 3.7
+: own process
+> reorder-parameters --at 3:5 --parameters b a c
+> reorder-parameters --at 5:5 --parameters c a
+--- main.py
+import patch
+from builtins import list as L, tuple as T
+def f(a: L[print("a")], b: L[print("b")], c: T[int, str]):
+    return a, b, c
+def g(a: L[int], c: T[int]):
+    return a, c
+print(f([1], (2,), (3, "x")), g(1, 2), patch.log)
+--- patch.py
+import builtins
+log = []
+class Generic:
+    def __class_getitem__(cls, item):
+        log.append((cls.__name__, item))
+class A(Generic): pass
+class B(Generic): pass
+builtins.list = A
+builtins.tuple = B
+#### max_key_param
+> rename --at 3:10 --new-name x
+> rename --at 5:11 --new-name x
+> add-type-annotation --at 3:10 --type int
+> add-type-annotation --at 5:11 --type int
+> reorder-parameters --at 3:5 --parameters item
+--- main.py
+import builtins as b
+from builtins import sorted as s, map as m
+def cost(item):
+    return item
+def other(item):
+    return item
+print(b.max([1, 2], key=cost), s([2, 1], key=cost), b.list(m(other, [1])))
+#### max_replaced_keywords
+> rename --at 2:10 --new-name x
+> rename --at 4:13 --new-name how
+> rename --at 7:16 --new-name how
+--- main.py
+import builtins as b
+def cost(item):
+    return item
+def fake(x, key):
+    return key(item=x)
+b.max = fake
+print(b.max(3, key=cost))
+#### max_replaced_keywords_bare
+> rename --at 2:10 --new-name x
+> rename --at 4:13 --new-name how
+--- main.py
+import builtins as b
+def cost(item):
+    return item
+def fake(x, key):
+    return key(item=x)
+b.max = fake
+print(max(3, key=cost))
+#### dict_kw
+> rename --at 2:10 --new-name x
+> rename --at 4:21 --new-name x
+--- main.py
+import builtins as b
+def cost(total):
+    return total
+print(cost(**b.dict(total=3)))
+#### dict_kw_bare
+> rename --at 1:10 --new-name x
+--- main.py
+def cost(total):
+    return total
+print(cost(**dict(total=3)))
+#### dict_kw_dunder
+: own process
+> rename --at 1:10 --new-name x
+--- main.py
+def cost(total):
+    return total
+print(cost(**__builtins__.dict(total=3)))
+#### type_kw
+: python 3.7
+> rename --at 3:32 --new-name x
+> rename --at 5:31 --new-name x
+--- main.py
+import builtins as b
+class Base:
+    def __init_subclass__(cls, total=0, **k):
+        cls.t = total
+C = b.type("C", (Base,), {}, total=3)
+print(C.t)
+#### type_kw_import
+: python 3.7
+> rename --at 3:32 --new-name x
+--- main.py
+from builtins import type as t
+class Base:
+    def __init_subclass__(cls, total=0, **k):
+        cls.t = total
+C = t("C", (Base,), {}, total=3)
+print(C.t)
+#### type_makes_method
+> rename --at 2:5 --new-name x
+> rename --at 7:9 --new-name x
+--- main.py
+import builtins as b
+def total(self):
+    return 3
+C = b.type("C", (), dict(total=total))
+print(C().total())
+class D:
+    def total(self):
+        return 4
+print(b.type(D()).total(C()), D().total())
+#### exec_import
+> rename --at 3:5 --new-name x
+--- main.py
+from builtins import exec as run, eval as ev
+import builtins as b
+def total():
+    return 3
+run("print(total())")
+b.exec("print(total())")
+print(ev("tot" + "al")())
+#### exec_b
+> rename --at 2:5 --new-name x
+--- main.py
+import builtins as b
+def total():
+    return 3
+b.exec("print(tot" + "al())")
+#### cursor
+> rename --at 1:22 --new-name x
+> rename --at 4:9 --new-name x
+> rename --at 4:29 --new-name x
+> rename --at 3:22 --new-name x
+> rename --at 3:30 --new-name x
+> rename --at 2:20 --new-name x
+> inline-function --at 4:9
+> reorder-parameters --at 1:22 --parameters x
+--- main.py
+from builtins import getattr
+import builtins as b
+from builtins import vars as v
+print(b.getattr(1, "real"), getattr(1, "real"), v)
+b.len
+#### add_builtin
+> rename --at 3:5 --new-name total
+> rename --at 2:10 --new-name x
+> rename --at 6:12 --new-name x
+--- main.py
+import builtins
+builtins.total = lambda: 5
+def amount():
+    return 3
+def show():
+    return total() + amount()
+print(show())
+#### add_builtin_import
+> rename --at 3:5 --new-name total
+> rename --file lib.py --at 2:5 --new-name x
+  limitation: a program that reads __name__ sees the new name
+> rename --at 2:22 --new-name x
+--- main.py
+import lib
+from builtins import total as t
+def amount():
+    return 3
+print(t(), amount(), t.__name__)
+--- lib.py
+import builtins
+def total():
+    return 5
+builtins.total = total
+#### remove_imports
+> remove-unused-import --at 1:29
+> remove-unused-import --at 1:43
+> remove-unused-import --at 2:22
+> remove-unused-import --at 3:8
+> remove-unused-import --at 5:26
+--- main.py
+from builtins import len as size, print as p
+from builtins import object
+import builtins
+def f():
+    from builtins import getattr
+    return 1
+print(f())
+#### remove_import_hiding
+> remove-unused-import --at 2:22
+> remove-unused-import --file lib.py --at 1:29
+--- main.py
+import lib
+from builtins import len
+print(lib.f())
+--- lib.py
+from builtins import len as size
+import sys
+def f():
+    return hasattr(sys.modules["lib"], "si" + "ze")
+#### inline_alias
+> inline-function --at 4:16
+--- main.py
+import lib
+import patch
+def f():
+    return lib.g("ab")
+print(f(), lib.g("abc"))
+--- lib.py
+from builtins import len
+def g(x):
+    return len(x)
+--- patch.py
+import builtins
+builtins.len = lambda x: 9
+#### annotation_attr
+> add-type-annotation --at 3:7 --type b.str
+> add-type-annotation --at 3:10 --type S
+> add-type-annotation --at 3:7 --type b.nothing
+> add-type-annotation --at 3:7 --type 'b.list[b.int]'
+--- main.py
+import builtins as b
+from builtins import str as S
+def f(x, y, z):
+    return x
+print(f(1, 2, 3))
+#### annotation_removed
+> add-type-annotation --at 3:7 --type b.bytearray
+--- main.py
+import builtins as b
+del b.bytearray
+def f(x):
+    return x
+print(f(1))
+#### annot_side_effect
+> inline-function --at 6:7
+> replace-duplicate-function --at 4:5 --keep-at 2:5
+--- main.py
+import builtins as b
+def helper(x: b.print("seen"), y: b.int = 1):
+    return x
+def helper2(x: b.print("seen"), y: b.int = 1):
+    return x
+print(helper(1), helper2(1))
+#### frozenset_compare
+> rename --at 3:5 --new-name x
+  limitation: a program that reads __name__ sees the new name
+--- main.py
+from builtins import frozenset as fs
+NAMES = fs(["total"])
+def total():
+    return 3
+print("total" in NAMES, total.__name__ in NAMES or 1)
+#### dunder_all_sorted
+> rename --file lib.py --at 4:5 --new-name x
+> rename --file lib.py --at 2:5 --new-name x
+  limitation: a program that prints __all__ sees the new name
+--- main.py
+import lib
+from lib import *
+import builtins as b
+print(b.sorted(lib.__all__), total())
+--- lib.py
+__all__ = ["total"]
+def total():
+    return 3
+def other():
+    return 4
+#### dunder_all_changed
+> rename --file lib.py --at 4:5 --new-name x
+--- main.py
+import builtins as b
+import lib
+def fake(x):
+    x.append("other")
+    return x
+b.sorted = fake
+b.sorted(lib.__all__)
+from lib import *
+print(other())
+--- lib.py
+__all__ = ["total"]
+def total():
+    return 3
+def other():
+    return 4
+#### super_same
+> rename --at 9:5 --new-name x
+> rename --at 3:9 --new-name x
+> extract-method --range 7:16-7:31 --new-name z
+--- main.py
+from builtins import super
+class A:
+    def total(self):
+        return 1
+class B(A):
+    def total(self):
+        return super().total() + 1
+def f():
+    a = 1
+    return a
+print(B().total(), f())
+#### format_plain
+> rename --at 5:14 --new-name x
+--- main.py
+import builtins as b
+from builtins import str as S
+class Order:
+    def __init__(self):
+        self.total = 3
+    def __str__(self):
+        return "T"
+def show(o, text):
+    return text.format(b.str(o), S(o))
+print(show(Order(), "{0} {1}"), Order().total)
+#### format_replaced
+> rename --at 4:14 --new-name x
+--- main.py
+import builtins as b
+class Order:
+    def __init__(self):
+        self.total = 3
+def show(o, text):
+    return text.format(b.str(o))
+b.str = lambda o: o
+print(show(Order(), "{0.total}"))
+#### format_replaced_import
+> rename --at 5:14 --new-name x
+--- main.py
+import patch
+from builtins import str as S
+class Order:
+    def __init__(self):
+        self.total = 3
+def show(o, text):
+    return text.format(S(o))
+print(show(Order(), "{0.total}"))
+--- patch.py
+import builtins
+builtins.str = lambda o: o
+#### instances_through_replaced
+> rename --at 4:9 --new-name x
+> rename --at 7:9 --new-name x
+> rename --at 4:9 --new-name x --trust-type-hints
+--- main.py
+import patch
+from builtins import list as L
+class Order:
+    def total(self):
+        return 3
+class Bill:
+    def total(self):
+        return 4
+def f():
+    x = L([Order()])
+    x.append(Bill())
+    return [o.total() for o in x]
+print(f())
+--- patch.py
+import builtins
+real = list
+class Weird(list):
+    def total(self):
+        return 5
+builtins.list = Weird
+#### hints
+: python 3.11
+> rename --at 4:9 --new-name x --trust-type-hints
+--- main.py
+import builtins
+from builtins import list as L
+class Order:
+    def total(self):
+        return 3
+def f(a: "builtins.list[Order]", t: "builtins.type[Order]", c: L[Order], d: builtins.dict[builtins.str, Order]):
+    return a[0].total(), t().total(), [o.total() for o in c], d["a"].total()
+o = Order()
+print(f([o], Order, [o], {"a": o}))
+#### bare_setattr_print
+> rename --at 2:10 --new-name price
+--- main.py
+import builtins
+def show(amount):
+    return amount
+out = builtins.print
+setattr(builtins, "print", show)
+out(print(amount=1))
+#### bare_sorted_all
+> rename --file lib.py --at 4:5 --new-name x
+> rename --file lib.py --at 2:5 --new-name x
+  limitation: a program that prints __all__ sees the new name
+--- main.py
+import lib
+from lib import *
+print(sorted(lib.__all__), total())
+--- lib.py
+__all__ = ["total"]
+def total():
+    return 3
+def other():
+    return 4
+#### middle_alias_0_0
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+from builtins import len as size
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = size("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+#### middle_alias_0_1
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+from builtins import len as size
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = size("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+builtins.len = fake
+#### middle_alias_1_0
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    from builtins import len as size
+    first = prices["a"]
+    count = size("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+#### middle_alias_1_1
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    from builtins import len as size
+    first = prices["a"]
+    count = size("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+builtins.len = fake
+#### middle_same_0_0
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+from builtins import len
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+#### middle_same_0_1
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+from builtins import len
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+builtins.len = fake
+#### middle_same_1_0
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    from builtins import len
+    first = prices["a"]
+    count = len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+#### middle_same_1_1
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    from builtins import len
+    first = prices["a"]
+    count = len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+builtins.len = fake
+#### middle_bare_0_0
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+#### middle_bare_0_1
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+builtins.len = fake
+#### middle_bare_1_0
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+#### middle_bare_1_1
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+builtins.len = fake
+#### middle_module_0_0
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+import builtins as b
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = b.len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+#### middle_module_0_1
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+import builtins as b
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = b.len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+builtins.len = fake
+#### middle_module_1_0
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    import builtins as b
+    first = prices["a"]
+    count = b.len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+#### middle_module_1_1
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    import builtins as b
+    first = prices["a"]
+    count = b.len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+builtins.len = fake
+#### middle_dunder_0_0
+: own process
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = __builtins__.len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+#### middle_dunder_0_1
+: own process
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = __builtins__.len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+builtins.len = fake
+#### middle_dunder_1_0
+: own process
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = __builtins__.len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+#### middle_dunder_1_1
+: own process
+> extract-variable --range 6:13-6:24 --new-name n --all --allow-fewer-evaluations
+--- main.py
+import patches
+
+prices = patches.prices
+def show(prices):
+    pass
+    first = prices["a"]
+    count = __builtins__.len("ab")
+    return first, prices["a"], count
+print(show(patches.prices))
+--- patches.py
+import builtins
+prices = {"a": 1}
+def fake(x):
+    prices["a"] += 1
+    return 2
+builtins.len = fake
+#### truth_alias_0
+> split-and-condition --at 4:5
+> extract-variable --range 4:8-4:17 --new-name n
+> join-nested-ifs --at 8:5
+> introduce-parameter --range 4:8-4:23 --new-name n
+> extract-iife --range 4:8-4:17
+--- main.py
+import patches
+from builtins import isinstance as i
+def f(a, b):
+    if i(a, int) and b:
+        return 1
+    return 2
+def g(a, b):
+    if i(a, int):
+        if b:
+            return 1
+    return 2
+print(f(1, 2), g(1, 2), patches.log)
+--- patches.py
+import builtins
+log = []
+class T:
+    def __bool__(self):
+        log.append(1)
+        return True
+#### truth_alias_1
+> split-and-condition --at 4:5
+> extract-variable --range 4:8-4:17 --new-name n
+> join-nested-ifs --at 8:5
+> introduce-parameter --range 4:8-4:23 --new-name n
+> extract-iife --range 4:8-4:17
+--- main.py
+import patches
+from builtins import isinstance as i
+def f(a, b):
+    if i(a, int) and b:
+        return 1
+    return 2
+def g(a, b):
+    if i(a, int):
+        if b:
+            return 1
+    return 2
+print(f(1, 2), g(1, 2), patches.log)
+--- patches.py
+import builtins
+log = []
+class T:
+    def __bool__(self):
+        log.append(1)
+        return True
+builtins.isinstance = lambda a, b: T()
+#### truth_module_0
+> split-and-condition --at 4:5
+> extract-variable --range 4:8-4:28 --new-name n
+> join-nested-ifs --at 8:5
+> introduce-parameter --range 4:8-4:34 --new-name n
+> extract-iife --range 4:8-4:28
+--- main.py
+import patches
+import builtins as b
+def f(a, b):
+    if b.isinstance(a, int) and b:
+        return 1
+    return 2
+def g(a, b):
+    if b.isinstance(a, int):
+        if b:
+            return 1
+    return 2
+print(f(1, 2), g(1, 2), patches.log)
+--- patches.py
+import builtins
+log = []
+class T:
+    def __bool__(self):
+        log.append(1)
+        return True
+#### truth_module_1
+> split-and-condition --at 4:5
+> extract-variable --range 4:8-4:28 --new-name n
+> join-nested-ifs --at 8:5
+> introduce-parameter --range 4:8-4:34 --new-name n
+> extract-iife --range 4:8-4:28
+--- main.py
+import patches
+import builtins as b
+def f(a, b):
+    if b.isinstance(a, int) and b:
+        return 1
+    return 2
+def g(a, b):
+    if b.isinstance(a, int):
+        if b:
+            return 1
+    return 2
+print(f(1, 2), g(1, 2), patches.log)
+--- patches.py
+import builtins
+log = []
+class T:
+    def __bool__(self):
+        log.append(1)
+        return True
+builtins.isinstance = lambda a, b: T()
+#### truth_bare_0
+> split-and-condition --at 4:5
+> extract-variable --range 4:8-4:26 --new-name n
+> join-nested-ifs --at 8:5
+> introduce-parameter --range 4:8-4:32 --new-name n
+> extract-iife --range 4:8-4:26
+--- main.py
+import patches
+
+def f(a, b):
+    if isinstance(a, int) and b:
+        return 1
+    return 2
+def g(a, b):
+    if isinstance(a, int):
+        if b:
+            return 1
+    return 2
+print(f(1, 2), g(1, 2), patches.log)
+--- patches.py
+import builtins
+log = []
+class T:
+    def __bool__(self):
+        log.append(1)
+        return True
+#### truth_bare_1
+> split-and-condition --at 4:5
+> extract-variable --range 4:8-4:26 --new-name n
+> join-nested-ifs --at 8:5
+> introduce-parameter --range 4:8-4:32 --new-name n
+> extract-iife --range 4:8-4:26
+--- main.py
+import patches
+
+def f(a, b):
+    if isinstance(a, int) and b:
+        return 1
+    return 2
+def g(a, b):
+    if isinstance(a, int):
+        if b:
+            return 1
+    return 2
+print(f(1, 2), g(1, 2), patches.log)
+--- patches.py
+import builtins
+log = []
+class T:
+    def __bool__(self):
+        log.append(1)
+        return True
+builtins.isinstance = lambda a, b: T()
+#### static_local_import
+> move-static-member --at 4:9 --target b.Target
+> move-static-member --at 8:9 --target b.Target
+--- main.py
+from b import Target
+class Source:
+    @staticmethod
+    def count(x):
+        from builtins import len as size
+        return size(x)
+    @staticmethod
+    def names():
+        from builtins import globals as g
+        return g()["__name__"]
+print(Source.count("ab"), Source.names())
+--- b.py
+class Target:
+    pass
+#### static_local_import_replaced
+> move-static-member --at 4:9 --target b.Target
+--- main.py
+import b
+class Source:
+    @staticmethod
+    def count(x):
+        from builtins import len as size
+        return size(x)
+print(Source.count("ab"))
+--- b.py
+import builtins
+builtins.len = lambda x: 9
+class Target:
+    pass
+#### module_local_import
+> move-to-module --file a.py --at 2:5 --target c
+> move-to-module --file a.py --at 5:5 --target c
+--- main.py
+from a import count, names
+print(count("ab"), names())
+--- a.py
+import c
+def count(x):
+    from builtins import len as size
+    return size(x)
+def names():
+    from builtins import globals as g
+    return g()["__name__"]
+--- c.py
+x = 1
+#### module_imports
+> move-to-module --file a.py --at 4:5 --target c
+> move-to-module --file a.py --at 6:5 --target c
+> move-to-module --file a.py --at 8:5 --target c
+--- main.py
+from a import count, names, both
+print(count("ab"), names(), both("abc"))
+--- a.py
+import c
+from builtins import len as size, globals as g
+import builtins as b
+def count(x):
+    return size(x)
+def names():
+    return g()["__name__"]
+def both(x):
+    return b.len(x), b.globals()["__name__"]
+--- c.py
+from builtins import len as size
+def use(x):
+    return size(x)
+#### module_imports_replaced
+> move-to-module --file a.py --at 3:5 --target c
+> move-to-module --file a.py --at 5:5 --target c
+--- main.py
+from a import count, plain
+print(count("ab"), plain("ab"))
+--- a.py
+from builtins import len as size
+import c
+def count(x):
+    return size(x)
+def plain(x):
+    return len(x)
+--- c.py
+import builtins
+builtins.len = lambda x: 9
+from builtins import len as size
+def use(x):
+    return size(x)
+#### inline_other_module
+> inline-function --at 4:12
+> inline-function --at 6:12
+> inline-function --at 8:12
+--- main.py
+from a import count, plain, names
+from builtins import len
+def f():
+    return count("ab")
+def g():
+    return plain("ab")
+def h():
+    return names()
+print(f(), g(), h())
+--- a.py
+from builtins import len, globals as g
+import builtins as b
+def count(x):
+    return len(x)
+def plain(x):
+    return b.len(x)
+def names():
+    return b.locals()
+#### class_uses
+> rename --at 7:9 --new-name x
+> extract-object-from-arguments --at 4:9 --parameters a c --type-name P --parameter-name p
+> convert-to-instance-method --at 9:5 --receiver order
+> make-method-static --at 7:9
+> add-type-annotation --at 7:15 --type int
+--- main.py
+import builtins as b
+from builtins import isinstance as isa, getattr as g, type as t
+class Order:
+    def __init__(self, a: int, c: int):
+        self.a = a
+        self.c = c
+    def total(self):
+        return self.a + self.c
+def cost(order):
+    return order.total()
+o = Order(1, 2)
+print(isa(o, Order), b.isinstance(o, Order), b.id(o) == b.id(o), cost(o))
+print(t(o).__name__, b.type(o)(3, 4).total())
+print(g(o, "to" + "tal")())
+#### vars_super
+> rename --at 4:14 --new-name x
+--- main.py
+import builtins as b
+class A:
+    def __init__(self):
+        self.total = 1
+class B(A):
+    def __init__(self):
+        b.super(B, self).__init__()
+    def get(self):
+        return self.total
+print(B().get())
+#### conditional
+> rename --at 8:14 --new-name x
+> rename --at 9:9 --new-name x
+--- main.py
+import sys
+if sys.version_info > (2,):
+    from builtins import getattr as g, vars as v
+else:
+    g = v = None
+class A:
+    def __init__(self):
+        self.total = 1
+    def get(self):
+        return self.total
+print(A().get(), v(A()))
+#### lib_route
+: own process
+> rename --at 4:14 --new-name x
+--- main.py
+import lib
+class A:
+    def __init__(self):
+        self.total = 1
+    def get(self):
+        return self.total
+print(A().get(), lib.v(A()), lib.builtins.vars(A()), __builtins__.vars(A()))
+--- lib.py
+import builtins
+from builtins import vars as v
+#### class_level_import
+> rename --at 4:14 --new-name x
+--- main.py
+class A:
+    from builtins import vars as v
+    def __init__(self):
+        self.total = 1
+    def get(self):
+        return self.total
+print(A().get(), A.v(A()))
