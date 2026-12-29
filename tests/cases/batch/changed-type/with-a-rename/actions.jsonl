@@ -1,0 +1,2 @@
+{"refactoring":"change-type-annotation","location":{"file":"main.py","start":{"line":5,"column":11},"end":{"line":5,"column":11}},"options":{"type":"Order"}}
+{"refactoring":"rename","location":{"file":"main.py","start":{"line":5,"column":11},"end":{"line":5,"column":11}},"options":{"newName":"basket"}}

@@ -61,6 +61,34 @@ Marks of plugins, such as `@pytest.mark.asyncio`, are refused.
 **Code that finds the function by a name that it computes is not looked for**, as with `getattr`, `vars`, `globals`, a frame, `eval` or `exec`.
 The program can behave differently when such code also reads the annotations: see the [limitations](limitations.md#add-type-annotation).
 
+## Readers that you vouch for
+
+Much code could read annotations and does nothing with them, such as a decorator that logs, or a library that gets an object of the class.
+With `--allow-annotation-readers` (`allowAnnotationReaders`) you say that nothing changes what it does because of the type.
+Then `annotations-may-be-read` becomes a warning, `annotation-reader-assumed`, at each reader that the tool would refuse for:
+
+```text
+warning [annotation-reader-assumed] (main.py:3:2): the decorator check may read the annotations of total, and do something else when it has them.
+```
+
+What the workspace visibly gives this very function, class or module, and that exists to use its types, is still refused:
+
+- `functools.singledispatch`, `singledispatchmethod`, and `register` where the workspace uses one of them (not `atexit.register`);
+- `typing.get_type_hints(total)`, `get_annotations(total)`, `total.__annotations__`, and `getattr(total, "__annotations__")`, also for a method of the same name on an object that the tool does not know;
+- for [a variable of a class](change-type-annotation.md#why-it-preserves-behavior), `@dataclass`, `NamedTuple` and `TypedDict`.
+
+`inspect.signature(total)` only gives a warning, since most code uses it for the names and default values of the parameters.
+So does `typing.get_type_hints` that may get the function through a parameter or a container.
+
+- The option lifts no other refusal, and the refusal names it only where the tool would accept with it.
+- Where it was not needed, there is no warning, and the commit message starts with `. r`; otherwise with `! r`, and names the option and the warning.
+- Where a function is used as a value and several things in the workspace may read annotations, the warning there names one of them.
+- Of the places where a library gets an object of the class, only the first has a warning.
+- A type that Python evaluates is still refused in a class whose metaclass may give its names another meaning (`annotation-may-fail`), as that of any class from a library may.
+  Quote the type there.
+
+## Types in a function, a module or a class
+
 **In a function**, Python neither evaluates nor keeps the annotation of a variable or an attribute, so any type whose names are known is accepted there.
 At module level it does both, so the type must be certain to evaluate there, and no code of the workspace may read annotations.
 In the body of a class, a variable with a type can be a field, as for `@dataclass`, so it is refused.
@@ -89,7 +117,7 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - No type is given, and `-> None` is not certain (`type-not-certain`).
 - The type has something else than names, attributes, subscripts, `|`, literals and quoted types, or a name that the module does not have (`type-not-supported`).
 - Evaluating it may fail (`annotation-may-fail`).
-- Something may read it (`annotations-may-be-read`).
+- Something may read it (`annotations-may-be-read`), unless [you vouch for it](#readers-that-you-vouch-for).
 
 See the [limitations](limitations.md#add-type-annotation).
 

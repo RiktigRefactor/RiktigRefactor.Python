@@ -1,0 +1,11 @@
+{
+  "options": {
+    "type": "int"
+  },
+  "refuse": "old-type-not-certain",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions"
+  ],
+  "maximumPythonVersion": "3.13"
+}

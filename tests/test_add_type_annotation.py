@@ -97,6 +97,15 @@ def test_a_library_that_gets_the_function():
     assert _add(program, type="int").startswith("annotations-may-be-read")
 
 
+def test_singledispatch_under_another_name():
+    program = (
+        "from functools import singledispatch as by_type\n"
+        "@by_type\ndef show(value): pass\ndef f(^x): return x\nshow.register(f)\n"
+    )
+
+    assert _add(program, type="int").startswith("annotations-may-be-read")
+
+
 def test_a_library_that_does_not_get_the_function():
     program = "import click\ndef f(^x): return x\nclick.echo(f(1))\n"
 
@@ -383,3 +392,38 @@ def test_a_mark_with_files_that_may_read_annotations(files):
     found = _add_to_a_test("@pytest.mark.parametrize('x', ['a'])", files=files)
 
     assert found.startswith("annotations-may-be-read")
+
+
+@pytest.mark.parametrize(
+    "above",
+    [
+        "print('a' == '__annotations__', 'a' in ('b', '__annotations__'))",
+        "NAMES = frozenset({'__annotations__'})\nprint('a' in NAMES)",
+    ],
+)
+def test_a_string_that_is_only_compared_reads_no_annotations(above):
+    assert "x: \"str\" = 'abc'" in _add_to_a_test("@pytest.mark.skip", above=above)
+
+
+@pytest.mark.parametrize(
+    "above",
+    [
+        "NAMES = {'__annotations__'}\nfor name in NAMES: print(getattr(print, name))",
+        "class A:\n    NAMES = {'__annotations__'}\n    known = 'a' in NAMES",
+        "def frozenset(names): return names\nprint('a' in frozenset(['__annotations__']))",
+    ],
+)
+def test_a_string_that_may_be_used_to_read_annotations(above):
+    found = _add_to_a_test("@pytest.mark.skip", above=above)
+
+    assert found.startswith("annotations-may-be-read")
+
+
+@pytest.mark.skipif(
+    not (3, 12) <= sys.version_info < (3, 14), reason="ast.Num warns only there"
+)
+def test_a_deprecated_name_that_warns_when_it_is_read():
+    program = "import ast\ndef f(^x): return x\n"
+
+    assert _add(program, type="ast.Num").startswith("annotation-may-fail")
+    assert "x: ast.Name" in _add(program, type="ast.Name")

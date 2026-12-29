@@ -234,10 +234,15 @@ A result can have these warnings (the refactoring succeeds).
 | `default-value-not-immutable` | Introduce Parameter with `useDefaultValue`: the selection is not an immutable literal, and Python evaluates a default value only once, when it defines the function. |
 | `python-version-needed` | riktig-py parses and checks code as one version of Python does, and nothing says which: the request has no option `python`, the project has no setting, and `requires-python` or its like is absent, allows several versions, or cannot be read; or two projects in the workspace name different versions. A change that is correct on one version can fail on another. It is not checked on the others. |
 | `python-not-available` | riktig-py has to run with the version of Python that the project is checked against, and found none of that version, or cannot run on it. |
+| `annotation-reader-assumed` | Add Type Annotation and Change Type Annotation with `allowAnnotationReaders`: what the message names may read the type, and it is assumed that it does nothing else because of it; where that is wrong, the program can behave differently. |
 | `attribute-reads-assumed` | Extract Variable with `allowAttributeReads`: reading the attribute is assumed to give the same value at each occurrence and to have no side effects; where that is wrong, the program can behave differently. |
-| `not-annotatable` | Add Type Annotation: what the cursor is on cannot get a type, or a type is given for a name that is no parameter of the function. |
+| `not-annotatable` | Add Type Annotation and Change Type Annotation: what the cursor is on cannot get a type, or a type is given for a name that is no parameter of the function. |
 | `already-annotated` | Add Type Annotation: the parameter or the returned value has a type already. |
-| `type-not-certain` | Add Type Annotation without a type: only `-> None` is added on its own, for a function whose code certainly returns nothing. |
-| `type-not-supported` | Add Type Annotation: the type is not made of names, attributes, subscripts, unions, literals and quoted types, or has a name that the module does not have, or that a function or class around it has. |
-| `annotation-may-fail` | Add Type Annotation: Python evaluates the type when it runs the `def`, and it is not certain that this works on the project's Python version and at that point of the program. |
-| `annotations-may-be-read` | Add Type Annotation: a decorator, a library, or code such as `typing.get_type_hints` may get the function, read its annotations, and do something else when it has them. |
+| `type-not-certain` | Add Type Annotation without a type: only `-> None` is added on its own, for a function whose code certainly returns nothing. Change Type Annotation without a type. |
+| `type-not-supported` | Add Type Annotation and Change Type Annotation: the new type is not made of names, attributes, subscripts, unions, literals and quoted types, or has a name that the module does not have, or that a function or class around it has. |
+| `annotation-may-fail` | Add Type Annotation and Change Type Annotation: Python evaluates the new type when it runs the `def`, and it is not certain that this works on the project's Python version and at that point of the program. |
+| `annotations-may-be-read` | Add Type Annotation and Change Type Annotation: a decorator, a library, or code such as `typing.get_type_hints` may get the function, or the class of a variable, read its annotations, and do something else by them. |
+| `not-annotated` | Change Type Annotation: what the cursor is on, or one of the names that types are given for, has no type yet. |
+| `type-not-changed` | Change Type Annotation: the new type is the one that is there, apart from its layout. |
+| `comment-in-the-type` | Change Type Annotation: there is a comment inside the old type, which would be lost. |
+| `old-type-not-certain` | Change Type Annotation: Python evaluates the old type, and it is not certain that this does nothing and does not fail; or the old type names a variable of a function or class around it, or has `:=`, `yield` or `await`, which can change that function. |

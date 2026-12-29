@@ -1,0 +1,13 @@
+{
+  "options": {
+    "type": "int"
+  },
+  "refuse": "old-type-not-certain",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2.2 Annotated assignment statements",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "minimumPythonVersion": "3.6",
+  "maximumPythonVersion": "3.13"
+}

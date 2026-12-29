@@ -345,6 +345,21 @@ def write_batch(tmp_path, *requests):
     return ["batch", "--workspace", str(tmp_path), str(actions)]
 
 
+def test_a_warning_says_where(tmp_path, capsys):
+    (tmp_path / "main.py").write_text("def total(price):\n    return price\n")
+
+    exit_code = cli.main(
+        ["rename", "--workspace", str(tmp_path), "--file", "main.py"]
+        + ["--at", "1:5", "--new-name", "subtotal"]
+    )
+
+    assert exit_code == cli.EXIT_SUCCESS
+    assert (
+        "warning [visible-outside-workspace] (main.py:1:5): Code outside"
+        in capsys.readouterr().err
+    )
+
+
 @pytest.mark.parametrize("flags", [["--apply"], ["--json"], ["--help"]])
 def test_batch_is_switched_off(tmp_path, capsys, flags):
     arguments = write_batch(tmp_path, (7, "c"))

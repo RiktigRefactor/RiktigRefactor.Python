@@ -1,0 +1,13 @@
+{
+  "options": {
+    "type": "object",
+    "allowAnnotationReaders": true
+  },
+  "warnings": [
+    "annotation-reader-assumed"
+  ],
+  "spec": [
+    "Python §7.2.2 Annotated assignment statements"
+  ],
+  "minimumPythonVersion": "3.6"
+}

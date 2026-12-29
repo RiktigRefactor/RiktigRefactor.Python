@@ -19,6 +19,7 @@ class WarningKind(Enum):
 
 
 KIND_OF_WARNING: dict[str, WarningKind] = {
+    "annotation-reader-assumed": WarningKind.SOMETHING_MAY_BREAK,
     "attribute-reads-assumed": WarningKind.SOMETHING_MAY_BREAK,
     "boolean-assumed": WarningKind.SOMETHING_MAY_BREAK,
     "comment-lost": WarningKind.NOTHING_BREAKS,  # the behavior is the same

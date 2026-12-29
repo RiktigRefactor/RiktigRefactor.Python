@@ -1,0 +1,12 @@
+{
+  "options": {
+    "type": "int",
+    "allowAnnotationReaders": true
+  },
+  "refuse": "annotation-may-fail",
+  "naiveShouldFail": true,
+  "maximumPythonVersion": "3.13",
+  "spec": [
+    "Python §3.3.3.4 Preparing the class namespace"
+  ]
+}

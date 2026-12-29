@@ -46,7 +46,7 @@ def warnings_about_lost_comments(
     warnings = []
     for path, places in replaced.items():
         file = workspace.files[path]
-        for offset, comment in _comments_with_offsets(file):
+        for offset, comment in comments_with_offsets(file):
             is_replaced = any(start <= offset < end for start, end in places)
             if is_replaced and missing[comment] > 0:
                 missing[comment] -= 1
@@ -61,6 +61,6 @@ def _comments_of(text: str) -> Iterator[tuple[tuple[int, int], str]]:
             yield token.start, token.string.rstrip()
 
 
-def _comments_with_offsets(file: SourceFile) -> Iterator[tuple[int, str]]:
+def comments_with_offsets(file: SourceFile) -> Iterator[tuple[int, str]]:
     for (line, column), comment in _comments_of(file.text):
         yield file.line_start_offset(line) + column, comment
