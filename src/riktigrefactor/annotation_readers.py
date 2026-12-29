@@ -399,7 +399,7 @@ class AnnotationReaders:
         """The places where something else than a call may get the function."""
         if any(
             self._path_of(file, decorator) in _DECORATORS_THAT_GIVE_SOMETHING_ELSE
-            or isinstance(decorator, ast.Attribute)
+            or self._is_accessor_of_a_property(file, decorator)
             for decorator in function.decorator_list
         ):
             return

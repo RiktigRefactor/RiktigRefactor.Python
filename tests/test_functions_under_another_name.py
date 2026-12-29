@@ -888,6 +888,25 @@ OTHER_PROGRAMS = {
             {"type": "int"},
         ),
     ),
+    "a decorator that is an attribute of its module, on a function whose signature is read": (
+        "annotations-may-be-read",
+        Program(
+            "add-type-annotation",
+            {
+                "main.py": """\
+                    import contextlib
+                    import inspect
+
+                    @contextlib.contextmanager
+                    def price(value):  # |value
+                        yield value
+
+                    print(inspect.signature(price))
+                    """
+            },
+            {"type": "int"},
+        ),
+    ),
     "builtins.help": (
         "annotations-may-be-read",
         Program(
