@@ -41,6 +41,9 @@ For a `def` or a variable directly in the body of the module, it is enough that 
 The tool also evaluates the type itself, with the real objects of the standard library, on the project's Python version, so `int | None` is refused on Python 3.9.
 A quoted type is not evaluated.
 Any code of the workspace that may change the globals of a module without naming it, such as `function.__globals__`, `frame.f_globals` or `sys.modules[name].__dict__`, refuses a type that is evaluated, unless it only looks one up.
+A string such as `"__globals__"` counts too, unless it is only compared.
+`json.dumps(order, default=lambda one: one.__dict__)` does not count: the encoder of the standard library only iterates over the items of that dict, and does not keep it.
+With `cls=`, which can do anything, it does.
 
 **Something reads it**, as `typing.get_type_hints`, `inspect.signature`, `functools.singledispatch`, `@dataclass`, and many frameworks do.
 There is no list of frameworks.

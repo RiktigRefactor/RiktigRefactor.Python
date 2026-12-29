@@ -5,8 +5,15 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 
+from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
-from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol
+from riktigrefactor.semantics import (
+    Occurrence,
+    OccurrenceRole,
+    ScopeKind,
+    Symbol,
+    SymbolKind,
+)
 from riktigrefactor.workspace import SourceFile
 
 READING_ROLES = {OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ}
@@ -19,8 +26,8 @@ def is_only_compared(
     parent = context.parents.of(file, node)
     while isinstance(parent, (ast.Tuple, ast.List, ast.Set)) or (
         isinstance(parent, ast.Call)
-        and isinstance(parent.func, ast.Name)
-        and parent.func.id == "frozenset"
+        and origin_of_expression(context, file, parent.func)
+        == Symbol(SymbolKind.BUILTIN, "", (), "frozenset")
     ):
         node, parent = parent, context.parents.of(file, parent)
     if isinstance(parent, ast.Compare):
@@ -34,7 +41,9 @@ def is_only_compared(
     occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(
         parent.targets[0]
     )
-    return len(occurrences) == 1 and all(
+    if len(occurrences) != 1 or occurrences[0].scope.kind is ScopeKind.CLASS:
+        return False  # `self.NAMES` is not followed
+    return all(
         isinstance(
             context.parents.of(context.file(read.file), read.node),
             ast.Compare,

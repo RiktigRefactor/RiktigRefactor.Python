@@ -268,6 +268,10 @@ def test_a_variable_that_has_a_type():
         "import sys; object.__delattr__(sys.modules['main'], 'An' + 'y')",
         "import importlib; importlib.import_module('main').__dict__.clear()",
         "from unittest import mock; mock.patch.dict('main.__dict__').start()",
+        "getattr(lambda: 0, '__glob' + 'als__').clear()",
+        "NAMES = {'__globals__'}\nfor name in NAMES: print(getattr(print, name))",
+        "class A:\n    NAMES = {'__globals__'}\n    known = 'a' in NAMES",
+        "def frozenset(names): return names\nprint('a' in frozenset(['__globals__']))",
     ],
 )
 def test_code_that_may_change_the_globals_of_any_module(change):
@@ -284,6 +288,8 @@ def test_code_that_may_change_the_globals_of_any_module(change):
         "(lambda: 0).__globals__['__name__']",
         "(lambda: 0).__globals__.get('size')",
         "'size' in (lambda: 0).__globals__",
+        "print('a' == '__globals__', 'a' in ('b', 'f_globals'))",
+        "NAMES = frozenset({'__globals__'})\nprint('a' in NAMES)",
         "import sys; sys.modules['main'].__dict__['f']",
         "import sys; print(sys.modules)\nclass A:\n    def g(self): self.__dict__.clear()",
     ],
@@ -485,3 +491,54 @@ def test_a_mark_with_files_that_may_read_annotations(files):
     found = _add_to_a_test("@pytest.mark.parametrize('x', ['a'])", files=files)
 
     assert found.startswith("annotations-may-be-read")
+
+
+def _add_beside_json(call: str, above: str = "") -> str:
+    program = (
+        "from typing import Any\nimport json, sys\nprint(sys.modules)\n"
+        f"{above}\ndef write(order, file): {call}\ndef f(^x): return x\n"
+    )
+    return _add(program, type="Any")
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "json.dumps(order, default=lambda one: one.__dict__, indent=4)",
+        "json.dump(order, file, default=lambda one: one.__dict__)",
+    ],
+)
+def test_json_only_reads_the_dict_that_it_gets(call):
+    assert "x: Any" in _add_beside_json(call)
+
+
+@_BEFORE_PYTHON_3_14
+@pytest.mark.parametrize(
+    "call",
+    [
+        "json.dumps(order, cls=file, default=lambda one: one.__dict__)",
+        "json.dumps(order, default=lambda one: one.__dict__, **file)",
+        "json.dumps(order, default=lambda one: file.append(one.__dict__))",
+        "json.dumps(order, object_hook=lambda one: one.__dict__)",
+        "file.dumps(order, default=lambda one: one.__dict__)",
+    ],
+)
+def test_a_dict_that_something_else_than_json_may_get(call):
+    assert _add_beside_json(call).startswith("annotation-may-fail")
+
+
+@_BEFORE_PYTHON_3_14
+@pytest.mark.parametrize(
+    "change",
+    [
+        "json = other",
+        "json.dumps = other",
+        "json.JSONEncoder.__init__ = other",
+        "json.encoder.c_make_encoder = other",
+        "from json import JSONEncoder as Encoder\nEncoder.encode = other",
+    ],
+)
+def test_json_that_the_program_may_change(change):
+    call = "json.dumps(order, default=lambda one: one.__dict__)"
+
+    assert _add_beside_json(call, above=change).startswith("annotation-may-fail")

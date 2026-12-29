@@ -13,6 +13,7 @@ import re
 from collections.abc import Iterator
 
 from riktigrefactor.class_namespaces import origin_of_expression
+from riktigrefactor.compared_strings import is_only_compared
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     _module_importing_function_reads,
@@ -51,6 +52,12 @@ _FUNCTIONS_THAT_ONLY_READ = {
     "isinstance",
 }
 _ATTRIBUTES_WITH_GLOBALS = {"__globals__", "f_globals"}
+_METHODS_THAT_CHANGE_A_DICT = {
+    "__delitem__", "__setitem__", "clear", "pop", "popitem", "setdefault", "update",
+}  # fmt: skip
+_NAMES_THAT_ENCODE_JSON = {
+    "JSONEncoder", "_iterencode", "_make_iterencode", "c_make_encoder", "encode", "iterencode",
+}  # fmt: skip
 _METHODS_THAT_READ_A_DICT = {"copy", "get", "items", "keys", "values"}
 
 
@@ -403,7 +410,8 @@ def _may_set_an_attribute(node: ast.AST, name: str) -> bool:
 def code_that_may_change_a_namespace(context: AnalyzedWorkspace) -> Location | None:
     """The first code that gets the globals of some module as a dict, without naming the module, and does more with them
     than look one up: `function.__globals__`, `frame.f_globals`, and, where code gets a module by a string,
-    `module.__dict__` and `vars(module)`, or `module.__setattr__`.
+    `module.__dict__` and `vars(module)`, or `module.__setattr__`. An attribute whose name is computed counts only when
+    it is changed at once.
     """
     key = "code-that-may-change-a-namespace"
     if key not in context.cache:
@@ -420,23 +428,105 @@ def _changes_of_a_namespace(context: AnalyzedWorkspace) -> Iterator[Location]:
     )
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            if _gives_globals_of_a_function_or_frame(node) or (
-                may_get_module_by_name and _is_dict_of_an_object(node)
-            ):
-                changes = not _only_looks_one_up(context, file, node)
+            if _is_text_with_globals(node):
+                changes = not is_only_compared(context, file, node)
+            elif (
+                isinstance(node, ast.Attribute)
+                and node.attr in _ATTRIBUTES_WITH_GLOBALS
+            ) or (may_get_module_by_name and _is_dict_of_an_object(node)):
+                changes = not (
+                    _only_looks_one_up(context, file, node)
+                    or _is_given_to_json(context, file, node)
+                )
             else:
-                changes = may_get_module_by_name and _sets_through_a_dunder(node)
+                changes = _changes_what_a_computed_name_gives(context, file, node) or (
+                    may_get_module_by_name and _sets_through_a_dunder(node)
+                )
             if changes:
                 yield file.location_of_node(node)
 
 
-def _gives_globals_of_a_function_or_frame(node: ast.AST) -> bool:
-    """Also by a string, such as that of `getattr(function, "__globals__")` or `mock.patch.dict("shop.__dict__")`."""
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value in _ATTRIBUTES_WITH_GLOBALS or node.value.endswith(
-            ".__dict__"
+def _is_text_with_globals(node: ast.AST) -> bool:
+    """As in `getattr(function, "__globals__")` or `mock.patch.dict("shop.__dict__")`."""
+    return (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and (node.value in _ATTRIBUTES_WITH_GLOBALS or node.value.endswith(".__dict__"))
+    )
+
+
+def _changes_what_a_computed_name_gives(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
+) -> bool:
+    """`getattr(function, name).clear()`, where the name could be `__globals__`."""
+    if not (
+        isinstance(node, ast.Call)
+        and _is_name(node.func, "getattr")
+        and not (len(node.args) > 1 and isinstance(node.args[1], ast.Constant))
+    ):
+        return False
+    parent = context.parents.of(file, node)
+    if isinstance(parent, ast.Subscript):
+        return parent.value is node and not isinstance(parent.ctx, ast.Load)
+    return isinstance(parent, ast.Attribute) and (
+        parent.attr in _METHODS_THAT_CHANGE_A_DICT
+    )
+
+
+def _is_given_to_json(
+    context: AnalyzedWorkspace, file: SourceFile, namespace: ast.AST
+) -> bool:
+    """`json.dumps(order, default=lambda one: one.__dict__)`, also with `json.dump`.
+
+    The encoder of `json` only iterates over the items of a dict that `default` gives, and keeps it no longer than the
+    call. An encoder given as `cls` could do anything, and so could one that code of the workspace has changed.
+    """
+    function = context.parents.of(file, namespace)
+    if not (isinstance(function, ast.Lambda) and function.body is namespace):
+        return False
+    keyword = context.parents.of(file, function)
+    call = context.parents.of(file, keyword) if keyword is not None else None
+    if not (
+        isinstance(keyword, ast.keyword)
+        and keyword.arg == "default"
+        and isinstance(call, ast.Call)
+        and all(one.arg not in (None, "cls") for one in call.keywords)
+    ):
+        return False
+    origin = origin_of_expression(context, file, call.func)
+    return (
+        origin is not None
+        and origin.kind is SymbolKind.EXTERNAL
+        and origin.module == "json"
+        and origin.name in ("dump", "dumps")
+        and not any(
+            attribute_may_be_replaced(context, name)
+            for name in (origin.name, *_NAMES_THAT_ENCODE_JSON)
         )
-    return isinstance(node, ast.Attribute) and node.attr in _ATTRIBUTES_WITH_GLOBALS
+        and not _uses_the_encoder_of_json(context)
+    )
+
+
+def _uses_the_encoder_of_json(context: AnalyzedWorkspace) -> bool:
+    """Code gets the class, or the module that has it, and so may change how it encodes; to base a class on it is fine."""
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if isinstance(node, (ast.Name, ast.Attribute)):
+                name = node.id if isinstance(node, ast.Name) else node.attr
+                parent = context.parents.of(file, node)
+                is_base = isinstance(parent, ast.ClassDef) and node in parent.bases
+                if name == "JSONEncoder" and not is_base:
+                    return True
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                module = getattr(node, "module", None)
+                for alias in node.names:
+                    path = f"{module}.{alias.name}" if module else alias.name
+                    renamed = alias.name == "JSONEncoder" and alias.asname
+                    if path.startswith("json.encoder") or renamed:
+                        return True
+            if isinstance(node, ast.Attribute) and node.attr == "encoder":
+                return True
+    return False
 
 
 def _sets_through_a_dunder(node: ast.AST) -> bool:
