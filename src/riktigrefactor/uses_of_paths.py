@@ -75,6 +75,8 @@ class Use:
     node: ast.expr | ast.alias
     call: ast.Call | None
     """The call of it. With None, it is used in another way, and any code may then do what it does."""
+    is_of_its_module: bool = False
+    """The node is the module that holds it, used as a value, and the workspace spells the name of the member."""
 
     @property
     def is_of_an_unknown_object(self) -> bool:
@@ -485,7 +487,7 @@ class UsesOfPaths:
             if module in self._escapes and all(map(self._is_spelled, parts[length:])):
                 for place in self._escapes[module]:
                     if id(place.node) not in places:
-                        yield Use(path, place.file, place.node, None)
+                        yield Use(path, place.file, place.node, None, True)
 
 
 _NOTHING = _Value(frozenset(), frozenset(), False)

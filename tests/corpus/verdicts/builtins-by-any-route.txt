@@ -193,7 +193,7 @@ module_imports_replaced 1: new-import-needed
 module_imports_replaced 2: new-import-needed
 inline_other_module 1: global-resolves-differently
 inline_other_module 2: global-resolves-differently
-inline_other_module 3: global-resolves-differently
+inline_other_module 3: body-not-inlinable
 class_uses 1: attribute-not-supported
 class_uses 2: class-not-closed
 class_uses 3: call-not-convertible

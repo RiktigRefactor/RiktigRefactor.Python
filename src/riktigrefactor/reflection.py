@@ -34,7 +34,8 @@ from riktigrefactor.semantics import (
 from riktigrefactor.source_files import without_suffix
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.strings_as_types import is_in_a_type_hint
-from riktigrefactor.uses_of_paths import SuspectPaths, Use
+from riktigrefactor.suspect_calls import uses_at
+from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.workspace import SourceFile
 
 _FUNCTION_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -319,19 +320,6 @@ def _why_reflective(
         or _why_attribute_name_is_computed(context, node)
         or _why_use_of_builtin_is_reflective(context, file, node)
     )
-
-
-def _uses_at(
-    context: AnalyzedWorkspace, node: ast.AST, suspects: SuspectPaths
-) -> list[Use]:
-    """The functions that the node may be."""
-    key = ("uses-by-node", suspects)
-    if key not in context.cache:
-        uses_by_node: dict[int, list[Use]] = {}
-        for use in context.bindings.meanings.uses_of(suspects):
-            uses_by_node.setdefault(id(use.node), []).append(use)
-        context.cache[key] = uses_by_node
-    return context.cache[key].get(id(node), [])
 
 
 def describes_a_class(
@@ -649,7 +637,7 @@ def _why_patch_replaces_what_is_trusted(
     """`mock.patch("datetime.date")`, `mock.patch.multiple("datetime", date=fake)`, and `monkeypatch.setattr` with such
     a path. When they get the module itself, it counts as a use of the module as a value.
     """
-    for use in _uses_at(context, node.func, _FUNCTIONS_THAT_PATCH):
+    for use in uses_at(context, node.func, _FUNCTIONS_THAT_PATCH):
         found = _why_it_replaces_what_is_trusted(
             context, use.path.rpartition(".")[2], node
         )
@@ -695,7 +683,7 @@ def _why_patch_is_a_value(
     """`replace = mock.patch`, after which `replace("datetime.date")` does not show that it patches."""
     if all(
         use.call is not None or only_leads_to_a_member(context, use)
-        for use in _uses_at(context, node, _MOCK_PATCH)
+        for use in uses_at(context, node, _MOCK_PATCH)
     ):
         return None
     return DynamicAccess.GETATTR, "the use of mock.patch as a value"
@@ -826,7 +814,7 @@ def _why_attribute_name_is_computed(
     context: AnalyzedWorkspace, node: ast.AST
 ) -> tuple[DynamicAccess, str] | None:
     """`attrgetter(name)`, which looks up a name that the source does not show."""
-    for use in _uses_at(context, node, _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME):
+    for use in uses_at(context, node, _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME):
         function = use.path.rpartition(".")[2]
         names: list[ast.expr] = []
         if use.call is not None:
@@ -845,7 +833,7 @@ def _why_attribute_name_is_computed(
 def _why_use_of_builtin_is_reflective(
     context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
 ) -> tuple[DynamicAccess, str] | None:
-    for use in _uses_at(context, node, _REFLECTIVE_BUILTINS):
+    for use in uses_at(context, node, _REFLECTIVE_BUILTINS):
         if use.path == "builtins.dir":
             return DynamicAccess.NAMESPACE_DICT, "a use of dir"
         if use.path == "builtins.locals":

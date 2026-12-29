@@ -7,7 +7,9 @@ from __future__ import annotations
 import ast
 
 from riktigrefactor import newer_syntax
+from riktigrefactor.class_families import classes_below
 from riktigrefactor.class_namespaces import origin_of_expression
+from riktigrefactor.compared_strings import reads_of
 from riktigrefactor.definite_assignment import never_suppresses
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_set_from_outside import why_global_may_be_set_from_outside
@@ -17,6 +19,9 @@ from riktigrefactor.semantics import (
     Symbol,
     SymbolKind,
 )
+from riktigrefactor.strings_as_types import is_in_a_type_hint
+from riktigrefactor.suspect_calls import suspect_used_by
+from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.workspace import SourceFile
 
 _MANAGERS_OF_THE_STANDARD_LIBRARY = {
@@ -29,9 +34,17 @@ _MANAGERS_OF_THE_STANDARD_LIBRARY = {
     "zipfile.ZipFile",
 }  # fmt: skip
 """Their `__exit__` returns None or False, whatever the arguments, apart from those that `_may_supply_a_manager` finds."""
-_OTHER_WAYS_TO_SET_ATTRIBUTES = {
-    "__dict__", "__getattr__", "__getattribute__", "__new__", "__setattr__", "__setstate__", "delattr", "setattr", "vars",
+_NAMES_THAT_SET_ATTRIBUTES = {
+    "__dict__", "__getattr__", "__getattribute__", "__new__", "__setattr__", "__setstate__",
 }  # fmt: skip
+_FUNCTIONS_THAT_SET_ATTRIBUTES = SuspectPaths(
+    "builtins.delattr",
+    "builtins.setattr",
+    "builtins.vars",
+    "*.delattr",
+    "*.setattr",
+    "*.vars",
+)
 _TRY_NODES = (ast.Try, *((ast.TryStar,) if hasattr(ast, "TryStar") else ()))
 
 
@@ -155,7 +168,7 @@ class _Managers:
         whatever the workspace assigns to an attribute of that name is known.
         """
         owner = self._class_whose_object_is(file, attribute.value)
-        if owner is None or not self._sets_attributes_only_by_assignment(owner):
+        if owner is None or not self._sets_attributes_only_by_assignment(file, owner):
             return False
         is_assigned_in_the_class = False
         nodes_of_the_class = {id(node) for node in ast.walk(owner)}
@@ -197,20 +210,49 @@ class _Managers:
         owner = self.context.parents.of(file, method)
         return owner if isinstance(owner, ast.ClassDef) else None
 
-    def _sets_attributes_only_by_assignment(self, owner: ast.ClassDef) -> bool:
+    def _sets_attributes_only_by_assignment(
+        self, file: SourceFile, owner: ast.ClassDef
+    ) -> bool:
         if owner.bases or owner.keywords or owner.decorator_list:
             return False
         for node in ast.walk(owner):
             names = {getattr(node, name, None) for name in ("id", "attr", "name")}
-            if names & _OTHER_WAYS_TO_SET_ATTRIBUTES:
+            if names & _NAMES_THAT_SET_ATTRIBUTES or suspect_used_by(
+                self.context, file, node, _FUNCTIONS_THAT_SET_ATTRIBUTES
+            ):
                 return False
-        return not any(
-            owner.name in (getattr(base, "id", None), getattr(base, "attr", None))
+        return not (
+            self._may_be_used_as_a_base(file, owner)
+            and classes_below(self.context, owner)
+        )
+
+    def _may_be_used_as_a_base(self, file: SourceFile, owner: ast.ClassDef) -> bool:
+        """Some use of the class, or of an attribute with its name, may give the class itself to other code."""
+        module = self.context.bindings.module_of_file(file.path)
+        [definition] = module.occurrences_of_node(owner)
+        uses = [
+            (self.context.file(read.file), read.node)
+            for read in reads_of(self.context, definition.symbol)
+        ]
+        uses += [
+            (other, node)
             for other in self.context.workspace.files.values()
             for node in ast.walk(other.tree)
-            if isinstance(node, ast.ClassDef)
-            for base in node.bases
-        )
+            if isinstance(node, ast.Attribute) and node.attr == owner.name
+        ]
+        return not all(self._keeps_the_class_to_itself(*use) for use in uses)
+
+    def _keeps_the_class_to_itself(self, file: SourceFile, node: ast.AST) -> bool:
+        """`Owner()`, `Owner.name`, `isinstance(x, Owner)`, and a type hint."""
+        parent = self.context.parents.of(file, node)
+        if isinstance(parent, ast.Attribute):
+            return True
+        if isinstance(parent, ast.Call):
+            called = self.context.bindings.meanings.of_expression(file, parent.func)
+            return parent.func is node or called.certain == Symbol(
+                SymbolKind.BUILTIN, "", (), "isinstance"
+            )
+        return is_in_a_type_hint(self.context, file, node)
 
     def _class_returns_nothing_from_exit(
         self, file: SourceFile, definition: ast.ClassDef

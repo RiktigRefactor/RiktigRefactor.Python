@@ -10,12 +10,24 @@ from collections.abc import Iterator
 from typing import Any, Tuple
 
 from riktigrefactor import newer_syntax
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.semantics import ModuleBindings
+from riktigrefactor.suspect_calls import (
+    is_stored,
+    stored_suspect_that_it_may_call,
+    uses_at,
+)
+from riktigrefactor.uses_of_paths import SuspectPaths
+from riktigrefactor.workspace import SourceFile
 
 Path = Tuple[Any, ...]
 """The symbol of a variable, and then the name of each attribute."""
 
-_SETTERS = ("setattr", "delattr", "__setattr__", "__delattr__")
+_METHODS_THAT_SET = ("__setattr__", "__delattr__")
+_SETTERS = SuspectPaths(
+    "builtins.delattr", "builtins.setattr", "*.delattr", "*.setattr"
+)
+_VARS = SuspectPaths("builtins.vars", "*.vars")
 _ATTRIBUTES_THAT_HOLD_OTHERS = ("__dict__", "__class__")
 _DICTIONARY = "__dict__"
 
@@ -31,7 +43,10 @@ def variable_of_attribute_reads(expression: ast.expr) -> ast.Name | None:
 
 
 def visible_changes_of_attributes(
-    module: ModuleBindings, function: ast.AST, expression: ast.Attribute
+    context: AnalyzedWorkspace,
+    module: ModuleBindings,
+    function: ast.AST,
+    expression: ast.Attribute,
 ) -> Iterator[ast.AST]:
     """What in the function assigns or deletes one of the attributes that the expression reads, of the same object: by the same
     name, or by one that a plain assignment anywhere in the file gives it, such as `same = item`.
@@ -60,7 +75,9 @@ def visible_changes_of_attributes(
         elif isinstance(node, ast.Call):
             is_a_change = any(
                 is_changed(base, attribute)
-                for base, attribute in _objects_whose_attributes_it_sets(node)
+                for base, attribute in _objects_whose_attributes_it_sets(
+                    context, module.file, node
+                )
             )
         else:
             is_a_change = False
@@ -81,7 +98,7 @@ def _objects_and_attributes_read(
 
 
 def dictionary_that_is_kept(
-    module: ModuleBindings, expression: ast.Attribute
+    context: AnalyzedWorkspace, module: ModuleBindings, expression: ast.Attribute
 ) -> ast.AST | None:
     """Where the file gets the `__dict__` of an object that the expression reads from, and does not use it on the spot:
     `d = vars(item)`, `keep(item.__dict__)`. A write through it can be anywhere, and looks like one to any dictionary.
@@ -104,7 +121,7 @@ def dictionary_that_is_kept(
                 node, parents
             )
         elif isinstance(node, ast.Call):
-            names_it = getattr(node.func, "id", None) == "vars" or any(
+            names_it = _may_call(context, module.file, node, _VARS) or any(
                 isinstance(argument, ast.Constant) and argument.value == _DICTIONARY
                 for argument in node.args
             )
@@ -116,9 +133,6 @@ def dictionary_that_is_kept(
                 and any(map(is_read_from, given))
                 and not _is_used_on_the_spot(node, parents)
             )
-        elif isinstance(node, ast.Name) and node.id == "vars":
-            parent = parents[id(node)]  # `get = vars`, and then `get(item)`
-            is_kept = not (isinstance(parent, ast.Call) and parent.func is node)
         elif isinstance(node, newer_syntax.MatchClass):
             is_kept = _DICTIONARY in node.kwd_attrs
         elif isinstance(node, ast.Constant) and node.value == _DICTIONARY:
@@ -129,9 +143,26 @@ def dictionary_that_is_kept(
             )
         else:
             is_kept = False
-        if is_kept:
+        if is_kept or _stores_vars(context, node):
             return node
     return None
+
+
+def _stores_vars(context: AnalyzedWorkspace, node: ast.AST) -> bool:
+    """`get = vars`, and then `get(item)`."""
+    return any(
+        is_stored(use) and not use.is_of_its_module
+        for use in uses_at(context, node, _VARS)
+    )
+
+
+def _may_call(
+    context: AnalyzedWorkspace, file: SourceFile, call: ast.Call, suspects: SuspectPaths
+) -> bool:
+    return (
+        bool(uses_at(context, call.func, suspects))
+        or stored_suspect_that_it_may_call(context, file, call, suspects) is not None
+    )
 
 
 def _is_used_on_the_spot(node: ast.AST, parents: dict[int, ast.AST]) -> bool:
@@ -150,16 +181,16 @@ def _is_used_on_the_spot(node: ast.AST, parents: dict[int, ast.AST]) -> bool:
 
 
 def _objects_whose_attributes_it_sets(
-    call: ast.Call,
+    context: AnalyzedWorkspace, file: SourceFile, call: ast.Call
 ) -> Iterator[tuple[ast.AST, str | None]]:
     """`setattr(item, "name", value)`, `item.__setattr__("name", value)`, `object.__setattr__(item, "name", value)`, and
     `vars(item)`, each with the name of the attribute, or None when it is computed.
     """
     function = call.func
-    name = getattr(function, "attr", getattr(function, "id", None))
-    if name == "vars" and call.args:
+    if _may_call(context, file, call, _VARS) and call.args:
         yield call.args[0], None
-    if name not in _SETTERS:
+    is_a_method_that_sets = getattr(function, "attr", None) in _METHODS_THAT_SET
+    if not is_a_method_that_sets and not _may_call(context, file, call, _SETTERS):
         return
     given = list(call.args)
     if isinstance(function, ast.Attribute):

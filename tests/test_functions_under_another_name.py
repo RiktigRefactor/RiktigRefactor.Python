@@ -689,37 +689,6 @@ SCENARIOS = {
     ),
 }
 
-# Accepted today, although the refactoring changes what the program does. Delete the line when it is refused.
-KNOWN_FAILURES = {
-    ("inline a function that calls sys._getframe", "from import"),
-    ("inline a function that calls sys._getframe", "import as"),
-    ("inline a function that calls sys._getframe", "assigned function"),
-    ("inline a function that calls sys._getframe", "through a workspace module"),
-    ("introduce a parameter for a logging call", "assigned function"),
-}
-KNOWN_FAILURES_OF_OTHER_PROGRAMS = {
-    "locals through builtins under another name, in an inlined function",
-    "a frame from sys._getframe in a variable, for Introduce Parameter",
-    "a moved function logs under another name, which the target also imports",
-    "setattr under another name changes a repeated attribute",
-    "vars under another name changes a repeated attribute",
-    "setattr under another name replaces a lock",
-    "a subclass of a variable that holds the class replaces its lock",
-}
-
-
-def _expected_to_fail_if(is_known_failure):
-    return pytest.mark.xfail(
-        is_known_failure,
-        reason="accepted, although it changes what the program does",
-        raises=WronglyAccepted,
-        strict=True,
-    )
-
-
-class WronglyAccepted(AssertionError):
-    pass
-
 
 def _check_refusal(program, code, directory):
     program.skip_unless_python_fits()
@@ -732,8 +701,7 @@ def _check_refusal(program, code, directory):
 
     result = refactoring.run(request, Workspace.load(directory))
 
-    if not isinstance(result, Refused):
-        raise WronglyAccepted("accepted, expected the refusal " + code)
+    assert isinstance(result, Refused), "accepted, expected the refusal " + code
     assert result.reasons[0].code == code, result.reasons
 
 
@@ -785,16 +753,7 @@ def _check_that_the_naive_change_is_seen(program, directory):
     assert after != before
 
 
-MATRIX = [
-    pytest.param(
-        name,
-        form,
-        marks=_expected_to_fail_if((name, form) in KNOWN_FAILURES),
-        id=name + "-" + form,
-    )
-    for name in SCENARIOS
-    for form in FORMS
-]
+MATRIX = [(name, form) for name in SCENARIOS for form in FORMS]
 
 
 @pytest.mark.parametrize("scenario, form", MATRIX)
@@ -804,7 +763,7 @@ def test_refused_however_the_function_is_named(scenario, form, tmp_path):
     _check_refusal(program, SCENARIOS[scenario].code, tmp_path)
 
 
-@pytest.mark.parametrize("scenario, form", [(n, f) for n in SCENARIOS for f in FORMS])
+@pytest.mark.parametrize("scenario, form", MATRIX)
 def test_every_form_does_what_the_plain_form_does(scenario, form, tmp_path):
     def output(of_form):
         program = SCENARIOS[scenario].written_with(of_form)
@@ -905,6 +864,50 @@ OTHER_PROGRAMS = {
                     """
             },
             {"type": "int"},
+        ),
+    ),
+    "a moved function calls globals under another name, which the target also imports": (
+        "body-depends-on-its-module",
+        Program(
+            "move-to-module",
+            {
+                "other.py": "from builtins import globals as g\n",
+                "main.py": """\
+                    from builtins import globals as g
+                    import other
+
+                    def first():  # |first
+                        return "mark" in g()
+
+                    mark = 1
+                    print(first())
+                    """,
+            },
+            {"target": "other"},
+        ),
+    ),
+    "dir of a package that is not in the workspace, in an inlined function": (
+        "body-not-inlinable",
+        Program(
+            "inline-function",
+            {
+                "main.py": """\
+                    try:
+                        from past.builtins import dir
+                    except ImportError:
+                        from builtins import dir
+
+                    def where():
+                        return sorted(dir())
+
+                    def show():
+                        x = 1
+                        return where(), x  # |where
+
+                    print(show())
+                    """
+            },
+            {},
         ),
     ),
     "builtins.help": (
@@ -1084,6 +1087,61 @@ OTHER_PROGRAMS = {
             since=(3, 7),
         ),
     ),
+    "a frame from sys._getframe in a dict, in an inlined function": (
+        "body-not-inlinable",
+        Program(
+            "inline-function",
+            {
+                "main.py": """\
+                    import sys
+                    others = {"frame": sys._getframe}
+                    def where():
+                        return str(others["frame"]())[-6:]
+                    def show():
+                        return where()  # [where()]
+                    print(show())
+                    """
+            },
+            since=(3, 7),
+        ),
+    ),
+    "a frame from an attribute that holds sys._getframe, in an inlined function": (
+        "body-not-inlinable",
+        Program(
+            "inline-function",
+            {
+                "main.py": """\
+                    import sys
+                    import types
+                    others = types.SimpleNamespace(frame=sys._getframe)
+                    def where():
+                        return str(others.frame())[-6:]
+                    def show():
+                        return where()  # [where()]
+                    print(show())
+                    """
+            },
+            since=(3, 7),
+        ),
+    ),
+    "a frame from a variable of another module, in an inlined function": (
+        "body-not-inlinable",
+        Program(
+            "inline-function",
+            {
+                "lib.py": "import sys\nother = sys._getframe\n",
+                "main.py": """\
+                    from lib import other
+                    def where():
+                        return str(other())[-6:]
+                    def show():
+                        return where()  # [where()]
+                    print(show())
+                    """,
+            },
+            since=(3, 7),
+        ),
+    ),
     "a moved function logs under another name, which the target also imports": (
         "body-depends-on-its-module",
         Program(
@@ -1188,6 +1246,26 @@ OTHER_PROGRAMS = {
             {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
         ),
     ),
+    "setattr in a variable changes a repeated attribute": (
+        "expression-not-stable",
+        Program(
+            "extract-variable",
+            {
+                "main.py": """\
+                    other = setattr
+                    class Item:
+                        def __init__(self):
+                            self.name = "a"
+                    def show(item):
+                        first = item.name  # [item.name]
+                        other(item, "name", "b")
+                        return first, item.name
+                    print(show(Item()))
+                    """
+            },
+            {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+        ),
+    ),
     "locals through a workspace module, for Extract Variable": (
         "dynamic-access-possible",
         Program(
@@ -1225,7 +1303,7 @@ OTHER_PROGRAMS = {
         ),
     ),
     "setattr under another name replaces a lock": (
-        "returned-value-not-removable",
+        "returns-not-supported",
         Program(
             "remove-unused-returned-value",
             {
@@ -1262,7 +1340,7 @@ OTHER_PROGRAMS = {
         ),
     ),
     "a subclass of a variable that holds the class replaces its lock": (
-        "returned-value-not-removable",
+        "returns-not-supported",
         Program(
             "remove-unused-returned-value",
             {
@@ -1305,16 +1383,7 @@ OTHER_PROGRAMS = {
 }
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        pytest.param(
-            name,
-            marks=_expected_to_fail_if(name in KNOWN_FAILURES_OF_OTHER_PROGRAMS),
-        )
-        for name in OTHER_PROGRAMS
-    ],
-)
+@pytest.mark.parametrize("name", OTHER_PROGRAMS)
 def test_refused_although_the_function_is_hard_to_recognize(name, tmp_path):
     code, program = OTHER_PROGRAMS[name]
 
@@ -1326,13 +1395,6 @@ def test_the_naive_change_of_another_program_is_seen(name, tmp_path):
     _, program = OTHER_PROGRAMS[name]
 
     _check_that_the_naive_change_is_seen(program, tmp_path)
-
-
-def test_every_known_failure_names_a_test():
-    matrix = {(name, form) for name in SCENARIOS for form in FORMS}
-
-    assert KNOWN_FAILURES - matrix == set()
-    assert KNOWN_FAILURES_OF_OTHER_PROGRAMS - set(OTHER_PROGRAMS) == set()
 
 
 HARMLESS = {
@@ -1382,6 +1444,172 @@ HARMLESS = {
                 def show():
                     return biggest()  # [biggest()]
                 print(show())
+                """
+        },
+    ),
+    "a function in a variable, in an inlined function, where another file logs": Program(
+        "inline-function",
+        {
+            "log.py": """\
+                import logging
+                import sys
+                def report():
+                    logging.warning(sys._getframe().f_lineno)
+                """,
+            "main.py": """\
+                import log
+                largest = max
+                def biggest():
+                    return largest(1, 2)
+                def show():
+                    return biggest()  # [biggest()]
+                print(show())
+                """,
+        },
+    ),
+    "a method, in an inlined function, where a variable holds sys._getframe": Program(
+        "inline-function",
+        {
+            "main.py": """\
+                import sys
+                frame = sys._getframe
+                def words(text):
+                    return text.split()
+                def show():
+                    return words("a b")  # [words("a b")]
+                print(show(), frame().f_lineno)
+                """
+        },
+    ),
+    "a parameter, in an inlined function, where only calls use a variable with sys._getframe": Program(
+        "inline-function",
+        {
+            "main.py": """\
+                import sys
+                frame = sys._getframe
+                def first(largest):
+                    return largest(1, 2)
+                def show():
+                    return first(max)  # [first(max)]
+                print(show(), frame().f_lineno)
+                """
+        },
+    ),
+    "a parameter, in an inlined function, where a string names a function": Program(
+        "inline-function",
+        {
+            "main.py": """\
+                def first(largest):
+                    return largest(1, 2)
+                def show():
+                    return first(max)  # [first(max)]
+                print(show(), len("sys._getframe"))
+                """
+        },
+    ),
+    "a lock of a class that is only called, where the base of another class is not known": Program(
+        "remove-unused-returned-value",
+        {
+            "main.py": """\
+                import threading
+
+                class Owner:
+                    def __init__(self):
+                        self._lock = threading.Lock()
+
+                    def get(self, text):
+                        def f():
+                            with self._lock:
+                                int(text)
+                                unread = 1
+                                return unread, 2
+
+                        unread, b = f()  # |unread
+                        return b
+
+                class Child([Exception][0]):
+                    pass
+
+                print(Owner().get("1"), Child.__name__)
+                """
+        },
+    ),
+    "a parameter, in a moved function, where only a default value is warnings.warn": Program(
+        "move-to-module",
+        {
+            "other.py": "",
+            "main.py": """\
+                import other
+                import warnings
+                def close(show=warnings.warn):
+                    show("closed")
+                def first(largest):  # |first
+                    return largest(1, 2)
+                print(first(max))
+                """,
+        },
+        {"target": "other"},
+    ),
+    "len under another name, for Move to Module": Program(
+        "move-to-module",
+        {
+            "other.py": "from builtins import len as size\n",
+            "main.py": """\
+                import other
+                import logging
+                from builtins import len as size
+                def first():  # |first
+                    return size("x")
+                logging.warning(first())
+                """,
+        },
+        {"target": "other"},
+    ),
+    "len under another name between the occurrences of an attribute": Program(
+        "extract-variable",
+        {
+            "main.py": """\
+                from builtins import len as size
+                class Item:
+                    def __init__(self):
+                        self.name = "a"
+                def show(item, items):
+                    first = item.name  # [item.name]
+                    count = size(items)
+                    return first, count, item.name
+                print(show(Item(), []))
+                """
+        },
+        {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+    ),
+    "a lock of a class where others are subclasses of another class": Program(
+        "remove-unused-returned-value",
+        {
+            "main.py": """\
+                import threading
+                from builtins import len as s
+
+                class Owner:
+                    def __init__(self):
+                        self._lock = threading.Lock()
+
+                    def get(self, text):
+                        def f():
+                            with self._lock:
+                                s(text)
+                                unread = 1
+                                return unread, 2
+
+                        unread, b = f()  # |unread
+                        return b
+
+                class Other:
+                    pass
+                Base = Other
+                class Child(Other):
+                    pass
+
+                print(Owner().get("a"), Child.__name__)
                 """
         },
     ),

@@ -71,7 +71,9 @@ from riktigrefactor.source_statements import (
     string_continuation_lines,
 )
 from riktigrefactor.strings_as_types import check_no_string_names_as_a_type
+from riktigrefactor.suspect_calls import suspect_used_by
 from riktigrefactor.truth_tests import truth_tests_would_change
+from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.verification import OffsetShifter, verify_edits
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -107,16 +109,19 @@ _SUSPENDING_NODES = (ast.Yield, ast.YieldFrom, ast.Await, ast.AsyncFor, ast.Asyn
 _STRING_WITH_SOURCE_TEXT_NODES = tuple(
     getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name)
 )
-_NAMES_THAT_SEE_THE_RUNNING_FRAME = {
-    "locals",
-    "vars",
-    "dir",
-    "eval",
-    "exec",
-    "globals",
-    "super",
-    "__class__",
-}
+FUNCTIONS_THAT_SEE_THE_RUNNING_FRAME = SuspectPaths(
+    "builtins.dir",
+    "builtins.eval",
+    "builtins.exec",
+    "builtins.globals",
+    "builtins.locals",
+    "builtins.super",
+    "builtins.vars",
+    "inspect.currentframe",
+    "inspect.stack",
+    "sys._current_frames",
+    "sys._getframe",
+)
 _FRAME_ATTRIBUTES = {
     "_getframe",
     "currentframe",
@@ -586,22 +591,16 @@ def _check_body(context: AnalyzedWorkspace, function: _Function) -> None:
                     f"The body uses .{node.attr}, which may inspect the running frame.",
                     where,
                 )
-    for occurrence in function.body_occurrences:
-        names = {
-            occurrence.source_name,
-            context.bindings.origin_of(occurrence.symbol).name,
-        }
-        if (
-            occurrence.role is OccurrenceRole.READ
-            and names & _NAMES_THAT_SEE_THE_RUNNING_FRAME
-        ):
-            if not function.is_internal(occurrence):
+            suspect = suspect_used_by(
+                context, file, node, FUNCTIONS_THAT_SEE_THE_RUNNING_FRAME
+            )
+            if isinstance(node, ast.Name) and node.id == "__class__":
+                suspect = node.id
+            if suspect is not None:
                 raise _refuse(
                     InlineFunctionCodes.BODY_NOT_INLINABLE,
-                    f"The body uses {occurrence.source_name}, which sees the function it runs in.",
-                    file.location_of_offsets(
-                        occurrence.start_offset, occurrence.end_offset
-                    ),
+                    f"The body uses {suspect.rstrip(',')}, which sees the function it runs in.",
+                    where,
                 )
 
 
