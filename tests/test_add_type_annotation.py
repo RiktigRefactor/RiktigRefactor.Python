@@ -410,3 +410,78 @@ def test_a_string_that_may_name_a_global_to_change(use):
     program = _CAST + use + "\ndef f(^x): return x\n"
 
     assert _add(program, type="Any").startswith("annotation-may-fail")
+
+
+def _add_to_a_test(decorator: str, above: str = "", files=None) -> str:
+    program = (
+        f"import pytest\n{above}\n{decorator}\ndef test_size(^x='abc'): assert len(x)\n"
+    )
+    return _add(program, files, type='"str"')
+
+
+@pytest.mark.parametrize(
+    "decorator",
+    [
+        "@pytest.mark.parametrize('x', ['a', 'b'])",
+        "@pytest.mark.parametrize(argnames='x', argvalues=['a'], ids=str)",
+        "@pytest.mark.skip",
+        "@pytest.mark.skip('later')",
+        "@pytest.mark.skipif(True, reason='later')",
+        "@pytest.mark.xfail()",
+        "@pytest.mark.usefixtures('tmp_path')\n@pytest.mark.filterwarnings('error')",
+    ],
+)
+def test_marks_of_pytest_itself(decorator):
+    assert "x: \"str\" = 'abc'" in _add_to_a_test(decorator)
+
+
+@pytest.mark.parametrize(
+    "decorator",
+    [
+        "@pytest.mark.asyncio",
+        "@pytest.fixture",
+        "@pytest.mark.skip(typeguard)",
+        "@pytest.mark.parametrize(*arguments)",
+        "@pytest.mark.parametrize(typeguard, **{})",
+        "@pytest.mark.skip()(typeguard)",
+    ],
+)
+def test_decorators_that_are_not_certainly_a_mark_of_pytest_itself(decorator):
+    assert _add_to_a_test(decorator).startswith("annotations-may-be-read")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "pytest = other",
+        "pytest.mark = other",
+        "pytest.mark.parametrize = other",
+        "setattr(pytest.mark, 'parametrize', other)",
+        "setattr(pytest.mark, 'para' + 'metrize', other)",
+        "pytest.mark.__dict__['para' + 'metrize'] = other",
+        "vars(pytest.mark)['para' + 'metrize'] = other",
+        "vars(pytest)['ma' + 'rk'] = other",
+        "type(pytest.mark.skip).__call__ = other",
+        "from unittest import mock\nmock.patch('pytest.mark').start()",
+    ],
+)
+def test_marks_of_pytest_that_the_program_may_replace(change):
+    found = _add_to_a_test("@pytest.mark.parametrize('x', ['a'])", above=change)
+
+    assert found.startswith("annotations-may-be-read")
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {"pytest.py": "mark = 1\n"},
+        {
+            "conftest.py": "def pytest_generate_tests(metafunc):\n"
+            "    print(metafunc.function.__annotations__)\n"
+        },
+    ],
+)
+def test_a_mark_with_files_that_may_read_annotations(files):
+    found = _add_to_a_test("@pytest.mark.parametrize('x', ['a'])", files=files)
+
+    assert found.startswith("annotations-may-be-read")

@@ -48,9 +48,14 @@ These are the ways to visibly get the function, and each must be ruled out:
 
 | Way | Accepted |
 | --- | --- |
-| A decorator | Only those of the standard library that are known not to look, such as `@staticmethod`, `@property`, `@lru_cache`, and `@contextmanager` |
+| A decorator | Only those of the standard library that are known not to look, such as `@staticmethod`, `@property`, `@lru_cache`, and `@contextmanager`, and the marks of pytest itself, such as `@pytest.mark.parametrize` |
 | The function is used as a value | Only when the workspace imports nothing but itself and the standard library, and has no code that reads annotations; `sorted(orders, key=price)` only calls it |
 | A method, through its class or an object | The class has only bases, decorators and metaclasses from the workspace and the standard library, and no library is given the class or an object of it |
+
+A mark of pytest only sets the attribute `pytestmark` of the function and gives the function back.
+pytest gets every test, also one without a mark, and looks only at the names, kinds and default values of its parameters (read in the source of pytest 9.2, and the marks also in 5.4 and 7.0).
+A mark is refused where code of the workspace reads annotations, or may replace the marks, and in `@pytest.mark.skip(function)`, which gives back that function.
+Marks of plugins, such as `@pytest.mark.asyncio`, are refused.
 
 **Code that finds the function by a name that it computes is not looked for**, as with `getattr`, `vars`, `globals`, a frame, `eval` or `exec`.
 The program can behave differently when such code also reads the annotations: see the [limitations](limitations.md#add-type-annotation).
