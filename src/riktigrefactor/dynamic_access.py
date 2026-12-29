@@ -18,6 +18,7 @@ from riktigrefactor.semantics import (
     ModuleBindings,
     Occurrence,
     OccurrenceRole,
+    Scope,
     ScopeKind,
     Symbol,
     SymbolKind,
@@ -30,6 +31,7 @@ from riktigrefactor.star_imports import (
     globals_given_by_star_imports,
     is_of_one_module_of_the_workspace,
 )
+from riktigrefactor.uses_of_paths import SuspectPaths, Use
 from riktigrefactor.workspace import SourceFile, Workspace
 
 _SCOPE_BASED_DYNAMIC_BUILTINS = {"eval", "exec", "compile"}
@@ -39,25 +41,39 @@ _FRAME_ATTRIBUTES_REACHING_ANY_LOCALS = {"f_locals"}
 """Other attributes, such as `f_back`, give frames, but not their variables."""
 _FRAME_ATTRIBUTES_REACHING_GLOBALS = {"f_globals", "__globals__"}
 _GETATTR_FAMILY = {"getattr", "setattr", "delattr", "hasattr"}
-_ATTRIBUTES_LISTING_A_NAMESPACE = frozenset({"__dict__", "__globals__", "f_globals"})
-_FUNCTIONS_GIVING_THE_MEMBERS = {"getmembers", "getmembers_static"}
-_FUNCTIONS_LISTING_A_NAMESPACE = frozenset(
-    {"vars", "dir", "getmembers", "getmembers_static"}
+_DYNAMIC_BUILTINS = SuspectPaths(
+    *(f"builtins.{name}" for name in _DYNAMIC_BUILTIN_NAMES)
 )
+_FUNCTIONS_TAKING_THE_NAME_OF_A_MEMBER = SuspectPaths(
+    *(f"builtins.{name}" for name in _GETATTR_FAMILY)
+)
+_ATTRIBUTES_LISTING_A_NAMESPACE = frozenset({"__dict__", "__globals__", "f_globals"})
+_FUNCTIONS_GIVING_THE_MEMBERS = SuspectPaths(
+    "inspect.getmembers",
+    "inspect.getmembers_static",
+    "*.getmembers",
+    "*.getmembers_static",
+)
+_BUILTINS_LISTING_A_NAMESPACE = SuspectPaths("builtins.dir", "builtins.vars")
 _FUNCTIONS_MAKING_A_MODULE = {
     "exec_module", "importfile", "load_module", "load_source", "locate", "module_from_spec", "safeimport", "spec_from_file_location",
     "spec_from_loader", "run_module", "run_path",
 }  # fmt: skip
 """Of importlib.util, of loaders, of pydoc, and of runpy; they are known by these names alone, on any object."""
-_FUNCTIONS_RETURNING_A_MODULE = (
-    ("importlib", "import_module"),
-    ("importlib", "__import__"),
-    ("importlib", "reload"),
-    ("inspect", "getmodule"),
-    ("pkgutil", "resolve_name"),
-    ("runpy", "run_module"),
-    ("runpy", "run_path"),
+_FUNCTIONS_RETURNING_A_MODULE = SuspectPaths(
+    "builtins.__import__",
+    "importlib.__import__",
+    "importlib.import_module",
+    "importlib.reload",
+    "inspect.getmodule",
+    "pkgutil.resolve_name",
+    "runpy.run_module",
+    "runpy.run_path",
 )
+_FUNCTIONS_OF_RUNPY = SuspectPaths("runpy.run_module", "runpy.run_path")
+_MODULES_BY_NAME = SuspectPaths("sys.modules")
+_SUPER = SuspectPaths("builtins.super")
+_STATIC_METHODS = SuspectPaths("abc.abstractstaticmethod", "builtins.staticmethod")
 
 
 class _Parents:
@@ -131,48 +147,43 @@ def find_dynamic_access(
         set() if new_name is None else {new_name}
     )
     global_modules = {symbol.module for symbol in global_symbols}
-    for use in context.bindings.dynamic_name_uses():
-        file = context.file(use.file)
-        if use.kind == "star-import":
+    for dynamic_use in context.bindings.dynamic_name_uses():
+        file = context.file(dynamic_use.file)
+        if dynamic_use.kind == "star-import":
             if follows_star_imports and is_of_one_module_of_the_workspace(
-                context.bindings, use
+                context.bindings, dynamic_use
             ):
                 continue
             if global_symbols and (
                 file.module_key in global_modules
                 or not global_modules.isdisjoint(
-                    context.bindings.modules_of_star_import(use)
+                    context.bindings.modules_of_star_import(dynamic_use)
                 )
             ):
                 yield (
                     DynamicAccess.STAR_IMPORT,
-                    f"a `from {use.detail} import *` in {use.file}",
-                    file.location_of_offsets(use.start_offset, use.end_offset),
+                    f"a `from {dynamic_use.detail} import *` in {dynamic_use.file}",
+                    file.location_of_offsets(
+                        dynamic_use.start_offset, dynamic_use.end_offset
+                    ),
                 )
-    for builtin_name, occurrence in _dynamic_builtin_reads(context):
+    for builtin_name, use in uses_of_dynamic_builtins(context):
         runs_code = builtin_name in _SCOPE_BASED_DYNAMIC_BUILTINS
         if (
             also_when_only_seen and runs_code and global_symbols
-        ) or _dynamic_builtin_may_use(
-            context, builtin_name, occurrence, symbols, new_name
-        ):
-            file = context.file(occurrence.file)
+        ) or _dynamic_builtin_may_use(context, builtin_name, use, symbols, new_name):
             is_listing = not runs_code and len(global_symbols) == len(symbols)
             if (
                 not also_when_only_seen
                 and is_listing
-                and _uses_no_member_named(
-                    context, file, _call_of(context, file, occurrence.node), spellings
-                )
+                and use.call is not None
+                and _uses_no_member_named(context, use.file, use.call, spellings)
             ):
                 continue
-            access = access_of_builtin(context, builtin_name, occurrence)
             yield (
-                access,
-                f"a use of {builtin_name} in {occurrence.file}",
-                file.location_of_offsets(
-                    occurrence.start_offset, occurrence.end_offset
-                ),
+                access_of_builtin(builtin_name, use),
+                f"a use of {use.description} in {use.file.path}",
+                use.location,
             )
     for file, node, attribute in _frame_introspections(context, bool(global_symbols)):
         if (
@@ -208,20 +219,14 @@ def find_dynamic_access(
         is_reachable_by_name = any(
             module_object_by_name_may_reach(context, name) for name in spellings
         )
-        for occurrence in sys_modules_reads(context):
-            file = context.file(occurrence.file)
+        for use in uses_of_sys_modules(context):
             is_only_a_lookup = not also_when_only_seen and not is_reachable_by_name
-            if is_only_a_lookup and _only_looks_modules_up(
-                context, file, occurrence.node
-            ):
+            if is_only_a_lookup and _only_looks_modules_up(context, use):
                 continue
-            location = file.location_of_offsets(
-                occurrence.start_offset, occurrence.end_offset
-            )
             yield (
                 DynamicAccess.SYS_MODULES,
-                f"a use of sys.modules in {file.path}",
-                location,
+                f"a use of {use.description} in {use.file.path}",
+                use.location,
             )
         for occurrence in _attributes_of_what_may_be_a_module(
             context, global_modules, spellings
@@ -238,15 +243,11 @@ def find_dynamic_access(
             yield DynamicAccess.IMPORT_MODULE, description, location
         if not is_reachable_by_name:
             return
-        for function_name, occurrence in _module_importing_function_reads(context):
-            file = context.file(occurrence.file)
-            location = file.location_of_offsets(
-                occurrence.start_offset, occurrence.end_offset
-            )
+        for use in _uses_of(context, _FUNCTIONS_RETURNING_A_MODULE):
             yield (
                 DynamicAccess.IMPORT_MODULE,
-                f"a use of {function_name} in {file.path}",
-                location,
+                f"a use of {use.description} in {use.file.path}",
+                use.location,
             )
         for occurrence in reads_that_make_a_module(context):
             file = context.file(occurrence.file)
@@ -255,6 +256,10 @@ def find_dynamic_access(
             )
             description = f"a use of {occurrence.source_name} in {file.path}, which can make a module from a file,"
             yield DynamicAccess.IMPORT_MODULE, description, location
+
+
+def _uses_of(context: AnalyzedWorkspace, suspects: SuspectPaths) -> Iterator[Use]:
+    return context.bindings.meanings.uses_of(suspects)
 
 
 def reads_that_make_a_module(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
@@ -296,26 +301,32 @@ def _other_globals_that_may_be(
     return list(found)
 
 
-def _reads_of_computed_members(
+def _uses_that_compute_a_member(
     context: AnalyzedWorkspace, modules: set[str]
-) -> Iterator[tuple[SourceFile, ast.Call]]:
-    """`getattr(lib, name)` on one of the modules, with a name that the code does not spell there."""
-    for file in context.workspace.files.values():
-        for node in ast.walk(file.tree):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id in _GETATTR_FAMILY
-                and len(node.args) > 1
-                and not isinstance(node.args[1], ast.Constant)
-                and _may_be_one_of_the_modules(context, file, node.args[0], modules)
-            ):
-                yield file, node
+) -> Iterator[Use]:
+    """`getattr(lib, name)` on one of the modules, with a name that the code does not spell there, and `other = getattr`
+    where `other` may get one of the modules.
+    """
+    for use in _uses_of(context, _FUNCTIONS_TAKING_THE_NAME_OF_A_MEMBER):
+        spells_the_name = (
+            use.call is not None
+            and len(use.call.args) > 1
+            and isinstance(use.call.args[1], ast.Constant)
+        )
+        if not spells_the_name and _gets_one_of_the_modules(context, use, modules):
+            yield use
 
 
-def _call_of(context: AnalyzedWorkspace, file: SourceFile, node: ast.AST) -> ast.AST:
-    parent = context.parents.of(file, node)
-    return parent if isinstance(parent, ast.Call) and parent.func is node else node
+def _gets_one_of_the_modules(
+    context: AnalyzedWorkspace, use: Use, modules: set[str]
+) -> bool:
+    if use.call is None:
+        return not use.is_of_an_unknown_object and any(
+            map(context.bindings.meanings.may_be_passed_on, modules)
+        )
+    return bool(use.call.args) and _may_be_one_of_the_modules(
+        context, use.file, use.call.args[0], modules
+    )
 
 
 _BUILTINS_LISTING_THE_NAMES = {"frozenset", "list", "set", "sorted", "tuple"}
@@ -329,7 +340,7 @@ def _uses_no_member_named(
     to list names, or for a member with another name that the code spells: `sorted(globals())` or `globals()["OTHER"]`.
     That a listing of names changes is a limitation (see docs/limitations.md).
     """
-    if isinstance(namespace, ast.Call) and _is_call_of_a_builtin(
+    if isinstance(namespace, ast.Call) and is_call_of_a_builtin(
         context, file, namespace, {"dir"}
     ):
         return _no_code_looks_for(context, names)
@@ -351,7 +362,7 @@ def _uses_no_member_named(
         return (
             parent.args == [namespace]
             and not parent.keywords
-            and _is_call_of_a_builtin(
+            and is_call_of_a_builtin(
                 context, file, parent, _BUILTINS_LISTING_THE_NAMES | {"len"}
             )
             and _no_code_looks_for(context, names)
@@ -370,7 +381,7 @@ def _uses_no_member_named(
     return False
 
 
-def _is_call_of_a_builtin(
+def is_call_of_a_builtin(
     context: AnalyzedWorkspace, file: SourceFile, call: ast.Call, names: set[str]
 ) -> bool:
     symbol = context.bindings.meanings.of_expression(file, call.func).certain
@@ -538,40 +549,96 @@ def _find_replacements_of_module(
                 f"an assignment of {occurrence.source_name} in {occurrence.file}, which replaces a module,",
                 location,
             )
-    for file in context.workspace.files.values():
+    calls = calls_that_may_be_of(context, _FUNCTIONS_REPLACING_AN_ATTRIBUTE)
+    for file, call in calls:
         module = bindings.module_of_file(file.path)
-        for call in ast.walk(file.tree):
-            if not isinstance(call, ast.Call) or not call.args:
-                continue
-            function = getattr(call.func, "id", getattr(call.func, "attr", None))
-            if function not in _FUNCTIONS_REPLACING_AN_ATTRIBUTE:
-                continue
-            first = call.args[0]
-            replaced: Symbol | None = None
-            if isinstance(first, ast.Constant) and isinstance(first.value, str):
-                replaced = _symbol_at_dotted_path(context, first.value)
-            elif (
-                len(call.args) > 1
-                and isinstance(call.args[1], ast.Constant)
-                and isinstance(call.args[1].value, str)
-            ):
-                for occurrence in module.occurrences_of_node(first):
-                    for origin in bindings.possible_origins_of(occurrence.symbol):
-                        if origin.kind is SymbolKind.MODULE:
-                            replaced = _symbol_at_dotted_path(
-                                context, f"{origin.module}.{call.args[1].value}"
-                            )
-            if replaced is not None and any(
-                _is_module_or_its_package(origin, modules)
-                for origin in bindings.possible_origins_of(replaced)
-            ):
-                yield (
-                    f"a use of {function} in {file.path}, which replaces a module,",
-                    file.location_of_node(call),
-                )
+        if not call.args:
+            continue
+        first = call.args[0]
+        replaced: Symbol | None = None
+        if isinstance(first, ast.Constant) and isinstance(first.value, str):
+            replaced = _symbol_at_dotted_path(context, first.value)
+        elif (
+            len(call.args) > 1
+            and isinstance(call.args[1], ast.Constant)
+            and isinstance(call.args[1].value, str)
+        ):
+            for occurrence in module.occurrences_of_node(first):
+                for origin in bindings.possible_origins_of(occurrence.symbol):
+                    if origin.kind is SymbolKind.MODULE:
+                        replaced = _symbol_at_dotted_path(
+                            context, f"{origin.module}.{call.args[1].value}"
+                        )
+        if replaced is not None and any(
+            _is_module_or_its_package(origin, modules)
+            for origin in bindings.possible_origins_of(replaced)
+        ):
+            yield (
+                f"a use of {file.text_of(call.func)} in {file.path}, which replaces a module,",
+                file.location_of_node(call),
+            )
 
 
-_FUNCTIONS_REPLACING_AN_ATTRIBUTE = {"delattr", "object", "patch", "setattr"}
+def only_leads_to_a_member(context: AnalyzedWorkspace, use: Use) -> bool:
+    """`mock.patch` in `mock.patch.object`, but not in `mock.patch.__call__`."""
+    parent = context.parents.of(use.file, use.node)
+    return isinstance(parent, ast.Attribute) and not is_dunder_name(parent.attr)
+
+
+_FUNCTIONS_REPLACING_AN_ATTRIBUTE = SuspectPaths(
+    "builtins.delattr",
+    "builtins.setattr",
+    "unittest.mock.patch",
+    "unittest.mock.patch.object",
+    "*.delattr",
+    "*.object",
+    "*.patch",
+    "*.setattr",
+)
+
+
+_FUNCTIONS_TAKING_NAMES_OF_ATTRIBUTES = SuspectPaths(
+    *_FUNCTIONS_TAKING_THE_NAME_OF_A_MEMBER.paths,
+    "operator.attrgetter",
+    "operator.methodcaller",
+    "*.attrgetter",
+    "*.methodcaller",
+    *(f"*.{name}" for name in _GETATTR_FAMILY),
+)
+
+
+def attribute_names_in_call(
+    context: AnalyzedWorkspace, node: ast.AST | None
+) -> set[str]:
+    """The names in the strings that `getattr(x, "name")` or `attrgetter("a.name")` gets."""
+    if not isinstance(node, ast.Call):
+        return set()
+    key = "calls-taking-names-of-attributes"
+    if key not in context.cache:
+        calls = calls_that_may_be_of(context, _FUNCTIONS_TAKING_NAMES_OF_ATTRIBUTES)
+        context.cache[key] = {id(call) for _, call in calls}
+    if id(node) not in context.cache[key]:
+        return set()
+    return {
+        name
+        for argument in node.args
+        if isinstance(argument, ast.Constant) and isinstance(argument.value, str)
+        for name in argument.value.split(".")
+    }
+
+
+def calls_that_may_be_of(
+    context: AnalyzedWorkspace, functions: SuspectPaths
+) -> Iterator[tuple[SourceFile, ast.Call]]:
+    """Every call of the workspace, where one of the functions is used in another way than calling it."""
+    uses = list(_uses_of(context, functions))
+    if not any(use.call is None and not use.is_of_an_unknown_object for use in uses):
+        yield from ((use.file, use.call) for use in uses if use.call is not None)
+        return
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if isinstance(node, ast.Call):
+                yield file, node
 
 
 def _symbol_at_dotted_path(context: AnalyzedWorkspace, path: str) -> Symbol | None:
@@ -712,6 +779,13 @@ def _some_module_namespace_may_give(context: AnalyzedWorkspace, name: str) -> bo
     key = ("module-namespace-may-give", name)
     if key not in context.cache:
         context.cache[key] = any(
+            _use_may_give(context, use, name)
+            for suspects in (
+                _BUILTINS_LISTING_A_NAMESPACE,
+                _FUNCTIONS_GIVING_THE_MEMBERS,
+            )
+            for use in _uses_of(context, suspects)
+        ) or any(
             _may_be_a_namespace_giving(context, file, node, name)
             for file in context.workspace.files.values()
             for node in ast.walk(file.tree)
@@ -730,15 +804,16 @@ def _may_be_a_namespace_giving(
         return not _cannot_be_a_module(
             context, file, node.value
         ) and not _uses_no_member_named(context, file, node, {name})
-    function = getattr(node, "id", getattr(node, "attr", None))
-    if function not in _FUNCTIONS_LISTING_A_NAMESPACE:
-        return False
-    call = _call_of(context, file, node)
-    if not isinstance(call, ast.Call):
+    return False
+
+
+def _use_may_give(context: AnalyzedWorkspace, use: Use, name: str) -> bool:
+    call = use.call
+    if call is None:
         return True
-    if call.args and _cannot_be_a_module(context, file, call.args[0]):
+    if call.args and _cannot_be_a_module(context, use.file, call.args[0]):
         return False
-    return not _uses_no_member_named(context, file, call, {name})
+    return not _uses_no_member_named(context, use.file, call, {name})
 
 
 def _cannot_be_a_module(
@@ -748,7 +823,7 @@ def _cannot_be_a_module(
     if isinstance(node, ast.Attribute):
         return node.attr == "__class__"
     if isinstance(node, ast.Call):
-        return _is_call_of_a_builtin(context, file, node, {"type", "super"})
+        return is_call_of_a_builtin(context, file, node, {"type", "super"})
     if not isinstance(node, ast.Name):
         return False
     occurrences = context.bindings.module_of_file(file.path).occurrences_of_node(node)
@@ -763,32 +838,39 @@ def _cannot_be_a_module(
     ):
         return False
     positional = [*method.args.posonlyargs, *method.args.args]
-    is_static = any(
-        getattr(decorator, "id", getattr(decorator, "attr", None)) == "staticmethod"
-        for decorator in method.decorator_list
-    )
-    return positional[:1] == [bindings[0].node] and not is_static
+    return positional[:1] == [bindings[0].node] and not _may_be_static(context, method)
 
 
-def runpy_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
-    """Every read of `runpy.run_path` and `runpy.run_module`: they return the globals of the code that they run, which
-    the program can go through and call without spelling a name.
-    """
-    for function in ("run_path", "run_module"):
-        yield from _reads_of_module_member(context, "runpy", function)
-
-
-def sys_modules_reads(context: AnalyzedWorkspace) -> Iterator[Occurrence]:
-    """Every read of `sys.modules`, however imported: a module object taken from it can reach any global by its name."""
-    return _reads_of_module_member(context, "sys", "modules")
-
-
-def _only_looks_modules_up(
-    context: AnalyzedWorkspace, file: SourceFile, modules: ast.AST
+def _may_be_static(
+    context: AnalyzedWorkspace, method: ast.FunctionDef | ast.AsyncFunctionDef
 ) -> bool:
+    """By a decorator, or because `staticmethod` is used otherwise, as in `total = staticmethod(total)`."""
+    for use in _uses_of(context, _STATIC_METHODS):
+        decorated = context.parents.of(use.file, use.node)
+        if decorated is method or not isinstance(
+            decorated, (ast.FunctionDef, ast.AsyncFunctionDef)
+        ):
+            return True
+    return False
+
+
+def uses_of_runpy(context: AnalyzedWorkspace) -> Iterator[Use]:
+    """`runpy.run_path` and `runpy.run_module` return the globals of the code that they run, which the program can go
+    through and call without spelling a name.
+    """
+    return _uses_of(context, _FUNCTIONS_OF_RUNPY)
+
+
+def uses_of_sys_modules(context: AnalyzedWorkspace) -> Iterator[Use]:
+    """A module object taken from `sys.modules` can reach any global by its name."""
+    return _uses_of(context, _MODULES_BY_NAME)
+
+
+def _only_looks_modules_up(context: AnalyzedWorkspace, use: Use) -> bool:
     """`sys.modules[name]`, `sys.modules.get(name)`, `name in sys.modules`, or deleting an entry. Setting an entry, which
     can put another object in the place of a module, and passing the dict on do not count.
     """
+    file, modules = use.file, use.node
     parent = context.parents.of(file, modules)
     if isinstance(parent, ast.Subscript) and parent.value is modules:
         return not isinstance(parent.ctx, ast.Store)
@@ -804,141 +886,46 @@ def _only_looks_modules_up(
     return False
 
 
-def _module_importing_function_reads(
-    context: AnalyzedWorkspace,
-) -> Iterator[tuple[str, Occurrence]]:
-    """Every read of a function that returns the module named by a string: its globals are then reachable by name."""
-    for module_name, function_name in _FUNCTIONS_RETURNING_A_MODULE:
-        for occurrence in _reads_of_module_member(context, module_name, function_name):
-            yield f"{module_name}.{function_name}", occurrence
-    for occurrence in _reads_of_module_member(context, "builtins", "__import__"):
-        yield "__import__", occurrence
-
-
-def _reads_of_module_member(
-    context: AnalyzedWorkspace, module_name: str, member_name: str
-) -> Iterator[Occurrence]:
-    """Every read of the member, whether as an attribute of the module, imported from it, or as a builtin."""
-    member = context.bindings.meanings.member_outside_the_workspace(
-        module_name, member_name
-    )
-    for occurrence in context.bindings.occurrences:
-        if occurrence.role is OccurrenceRole.READ:
-            if member in context.bindings.possible_origins_of(occurrence.symbol):
-                yield occurrence
-        elif (
-            occurrence.role is OccurrenceRole.ATTRIBUTE_READ
-            and occurrence.source_name == member_name
-        ):
-            if _is_attribute_of_module(context, occurrence, module_name):
-                yield occurrence
-
-
-def _is_attribute_of_module(
-    context: AnalyzedWorkspace, attribute_occurrence: Occurrence, module_name: str
-) -> bool:
-    base = attribute_occurrence.attribute_node.value
-    if not isinstance(base, ast.Name):
-        return False
-    module = context.bindings.module_of_file(attribute_occurrence.file)
-    external_module = Symbol(SymbolKind.EXTERNAL, module_name, (), "")
-    return any(
-        external_module in context.bindings.possible_origins_of(o.symbol)
-        for o in module.occurrences_of_node(base)
-    )
-
-
 def suggestion_to_allow(access: DynamicAccess) -> str:
     return (
         f"To rename anyway, which can change behavior, set the option {access.value}."
     )
 
 
-def access_of_builtin(
-    context: AnalyzedWorkspace, builtin_name: str, occurrence: Occurrence
-) -> DynamicAccess:
-    """The kind of access that a read of eval, exec, compile, globals, locals, vars, or dir is."""
+def access_of_builtin(builtin_name: str, use: Use) -> DynamicAccess:
+    """The kind of access that a use of eval, exec, compile, globals, locals, vars, or dir is."""
     if builtin_name in _SCOPE_BASED_DYNAMIC_BUILTINS:
         return DynamicAccess.EVAL
     if builtin_name == "globals":
         return DynamicAccess.GLOBALS
-    if builtin_name == "vars":
-        parent = context.parents.of(context.file(occurrence.file), occurrence.node)
-        if (
-            isinstance(parent, ast.Call)
-            and parent.func is occurrence.node
-            and parent.args
-        ):
-            return DynamicAccess.NAMESPACE_DICT
+    if builtin_name == "vars" and use.call is not None and use.call.args:
+        return DynamicAccess.NAMESPACE_DICT
     return DynamicAccess.LOCALS
 
 
-def _dynamic_builtin_reads(context: AnalyzedWorkspace) -> list[tuple[str, Occurrence]]:
-    """Every read of eval, exec, compile, globals, locals, vars, or dir (`vars()` and `dir()` without arguments only), however spelled.
-
-    That includes `builtins.eval`, `from builtins import eval`, and an alias: `g = globals`.
+def uses_of_dynamic_builtins(context: AnalyzedWorkspace) -> Iterator[tuple[str, Use]]:
+    """Every use of eval, exec, compile, globals, locals, vars, or dir that sees the names where it runs: `vars(x)` and
+    `dir(x)` do not.
     """
-    cached = context.cache.get("dynamic-builtin-reads")
-    if cached is not None:
-        return cached
-    bindings = context.bindings
-    reads: list[tuple[str, Occurrence]] = []
-    for occurrence in bindings.occurrences:
-        if occurrence.role is OccurrenceRole.READ:
-            for origin in bindings.possible_origins_of(occurrence.symbol):
-                if (
-                    origin.kind is SymbolKind.BUILTIN
-                    and origin.name in _DYNAMIC_BUILTIN_NAMES
-                ):
-                    reads.append((origin.name, occurrence))
-        elif (
-            occurrence.role is OccurrenceRole.ATTRIBUTE_READ
-            and occurrence.source_name in _DYNAMIC_BUILTIN_NAMES
-            and _is_builtins_namespace(context, occurrence)
-        ):
-            reads.append((occurrence.source_name, occurrence))
-    kept = []
-    for name, occurrence in reads:
-        if name == "compile" and _is_called_with_the_result_discarded(
-            context, occurrence
+    for use in _uses_of(context, _DYNAMIC_BUILTINS):
+        name = use.path.rpartition(".")[2]
+        call = use.call
+        if call is not None and (
+            (name == "compile" and _result_is_discarded(context, use.file, call))
+            or (name in ("dir", "vars") and (call.args or call.keywords))
         ):
             continue
-        if name in ("dir", "vars"):
-            file = context.file(occurrence.file)
-            node = occurrence.node
-            parent = context.parents.of(file, node)
-            if (
-                isinstance(parent, ast.Call)
-                and parent.func is node
-                and (parent.args or parent.keywords)
-            ):
-                continue
-        kept.append((name, occurrence))
-    context.cache["dynamic-builtin-reads"] = kept
-    return kept
+        yield name, use
 
 
-def is_called_directly(context: AnalyzedWorkspace, occurrence: Occurrence) -> bool:
-    """False for a builtin used as a value, which code anywhere can call under another name: `e = eval`."""
-    call = context.parents.of(context.file(occurrence.file), occurrence.node)
-    return isinstance(call, ast.Call) and call.func is occurrence.node
-
-
-def uses_of_callers_scope(
-    context: AnalyzedWorkspace,
-) -> Iterator[tuple[str, Occurrence]]:
-    """Every read of a builtin that sees the variables of the function that calls it."""
-    for name, occurrence in _dynamic_builtin_reads(context):
+def uses_of_callers_scope(context: AnalyzedWorkspace) -> Iterator[tuple[str, Use]]:
+    """Every use of a builtin that sees the variables of the function that calls it."""
+    for name, use in uses_of_dynamic_builtins(context):
         if name not in ("globals", "compile"):
-            yield name, occurrence
-    for occurrence in context.bindings.occurrences:
-        is_super = (
-            occurrence.symbol.kind is SymbolKind.BUILTIN
-            and occurrence.symbol.name == "super"
-            and occurrence.role is OccurrenceRole.READ
-        )
-        if is_super and not is_called_directly(context, occurrence):
-            yield "super", occurrence
+            yield name, use
+    for use in _uses_of(context, _SUPER):
+        if use.call is None:
+            yield "super", use
 
 
 def use_of_frame_locals_reached_from(
@@ -978,27 +965,11 @@ def use_of_frame_locals_reached_from(
     return None
 
 
-def _is_called_with_the_result_discarded(
-    context: AnalyzedWorkspace, occurrence: Occurrence
+def _result_is_discarded(
+    context: AnalyzedWorkspace, file: SourceFile, call: ast.Call
 ) -> bool:
     """`compile(...)` as a whole statement: the code object is dropped, so it can never run."""
-    file = context.file(occurrence.file)
-    call = context.parents.of(file, occurrence.node)
-    if not (isinstance(call, ast.Call) and call.func is occurrence.node):
-        return False
     return isinstance(context.parents.of(file, call), ast.Expr)
-
-
-def _is_builtins_namespace(
-    context: AnalyzedWorkspace, attribute_occurrence: Occurrence
-) -> bool:
-    """True for `builtins.x` (the module, however imported) and for `__builtins__.x`."""
-    base = attribute_occurrence.attribute_node.value
-    if not isinstance(base, ast.Name):
-        return False
-    if base.id == "__builtins__":
-        return True
-    return _is_attribute_of_module(context, attribute_occurrence, "builtins")
 
 
 def _frame_introspections(
@@ -1019,25 +990,36 @@ def _frame_introspections(
                     break
 
 
+def _scope_of(context: AnalyzedWorkspace, use: Use) -> Scope:
+    names = context.bindings.module_of_file(use.file.path)
+    return next(
+        (
+            occurrence.scope
+            for node in ast.walk(use.node)
+            for occurrence in names.occurrences_of_node(node)
+        ),
+        names.root_scope,
+    )
+
+
 def _dynamic_builtin_may_use(
     context: AnalyzedWorkspace,
     builtin_name: str,
-    call_site: Occurrence,
+    use: Use,
     symbols: list[Symbol],
     new_name: str | None = None,
 ) -> bool:
-    call_scope_path = call_site.scope.path
-    file = context.file(call_site.file)
+    file = use.file
     if builtin_name in _SCOPE_BASED_DYNAMIC_BUILTINS:
-        words = _words_of_the_literal_code(context, file, call_site.node)
+        words = _words_of_the_literal_code(use)
         if words is not None and _WORDS_OF_CODE_THAT_FINDS_NAMES.isdisjoint(words):
             names = {symbol.name for symbol in symbols} | {new_name}
             if names.isdisjoint(words):
                 return False
-    if builtin_name not in ("compile", "globals") and not is_called_directly(
-        context, call_site
-    ):
-        return True  # `e = eval`: it sees the variables of whatever code calls it, which can be anywhere
+    if use.call is None and builtin_name != "compile":
+        # `e = eval`: it sees the names of whatever code calls it, which can be anywhere
+        return builtin_name != "globals" or any(s.is_module_global for s in symbols)
+    call_scope = _scope_of(context, use)
     for symbol in symbols:
         if builtin_name in _SCOPE_BASED_DYNAMIC_BUILTINS:
             if symbol.is_module_global and _code_run_from(context, file).may_use(
@@ -1046,7 +1028,7 @@ def _dynamic_builtin_may_use(
                 return True
             if (
                 symbol.module == file.module_key
-                and call_scope_path[: len(symbol.scope)] == symbol.scope
+                and call_scope.path[: len(symbol.scope)] == symbol.scope
             ):
                 return True
         elif symbol.module != file.module_key:
@@ -1055,7 +1037,7 @@ def _dynamic_builtin_may_use(
             if symbol.is_module_global:
                 return True
         elif builtin_name in _LOCALS_BUILTINS:
-            if _locals_of_scope_include(context, call_site, symbol):
+            if _locals_of_scope_include(context, call_scope, symbol):
                 return True
     return False
 
@@ -1067,12 +1049,10 @@ _WORDS_OF_CODE_THAT_FINDS_NAMES = {
 }  # fmt: skip
 
 
-def _words_of_the_literal_code(
-    context: AnalyzedWorkspace, file: SourceFile, function: ast.AST
-) -> frozenset[str] | None:
+def _words_of_the_literal_code(use: Use) -> frozenset[str] | None:
     """The words of the code that `exec("...")` gets when it is one string literal."""
-    call = context.parents.of(file, function)
-    if not (isinstance(call, ast.Call) and call.func is function and call.args):
+    call = use.call
+    if call is None or not call.args:
         return None
     code = call.args[0]
     if not (isinstance(code, ast.Constant) and isinstance(code.value, str)):
@@ -1084,8 +1064,8 @@ def code_that_is_run_may_use(context: AnalyzedWorkspace, symbol: Symbol) -> bool
     """Whether code given to `eval` or `exec` may use, or set, the module global."""
     return any(
         name in _SCOPE_BASED_DYNAMIC_BUILTINS
-        and _dynamic_builtin_may_use(context, name, occurrence, [symbol])
-        for name, occurrence in _dynamic_builtin_reads(context)
+        and _dynamic_builtin_may_use(context, name, use, [symbol])
+        for name, use in uses_of_dynamic_builtins(context)
     )
 
 
@@ -1173,13 +1153,12 @@ def _names_that_strings_may_spell(context: AnalyzedWorkspace) -> set[str]:
 
 
 def _locals_of_scope_include(
-    context: AnalyzedWorkspace, call_site: Occurrence, symbol: Symbol
+    context: AnalyzedWorkspace, scope: Scope, symbol: Symbol
 ) -> bool:
     """`locals()` lists the variables of the function that it runs in: its own, those of comprehensions inlined in it,
     and the free variables that it (or a function nested in it) reads from the enclosing function.
     """
-    call_path = call_site.scope.path
-    scope = call_site.scope
+    call_path = scope.path
     while scope.kind is ScopeKind.COMPREHENSION and scope.parent is not None:
         scope = scope.parent
     function_path = scope.path
@@ -1204,40 +1183,22 @@ def _find_name_strings_given_to_the_runtime(
     also_when_only_seen: bool = False,
 ) -> Iterator[tuple[DynamicAccess, str, Location | None]]:
     """`modules` are those that have one of the names, also from a star import."""
-    computed_reads = list(_reads_of_computed_members(context, modules))
+    computed_reads = list(_uses_that_compute_a_member(context, modules))
     if new_name is None:
-        for file, computed_read in computed_reads:
+        for use in computed_reads:
             yield (
                 DynamicAccess.GETATTR,
-                f"{file.text_of(computed_read)} in {file.path}, which computes the name of a member,",
-                file.location_of_node(computed_read),
+                f"{use.file.text_of(use.call or use.node)} in {use.file.path}, which computes the name of a member,",
+                use.file.location_of_node(use.call or use.node),
             )
     a_listing_counts = also_when_only_seen or bool(computed_reads)
     names = {symbol.name for symbol in global_symbols}
     if new_name is not None:
         names.add(new_name)
+    yield from _functions_that_find_a_member(context, modules, names, a_listing_counts)
     for file in context.workspace.files.values():
         module = context.bindings.module_of_file(file.path)
         for node in ast.walk(file.tree):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id in _GETATTR_FAMILY
-            ):
-                for argument in node.args[1:2]:
-                    if (
-                        isinstance(argument, ast.Constant)
-                        and argument.value in names
-                        and not _is_workspace_class_name(context, module, node.args[0])
-                    ):
-                        description = (
-                            f"{node.func.id}(..., {argument.value!r}) in {file.path}"
-                        )
-                        yield (
-                            DynamicAccess.GETATTR,
-                            description,
-                            file.location_of_node(node),
-                        )
             if (
                 isinstance(node, ast.Attribute)
                 and node.attr == "__dict__"
@@ -1252,18 +1213,6 @@ def _find_name_strings_given_to_the_runtime(
                     f"the __dict__ of a module in {file.path}",
                     file.location_of_node(node),
                 )
-            if (
-                isinstance(node, ast.Call)
-                and getattr(node.func, "id", getattr(node.func, "attr", None))
-                in _FUNCTIONS_GIVING_THE_MEMBERS
-                and node.args
-                and _may_be_one_of_the_modules(context, file, node.args[0], modules)
-            ):
-                yield (
-                    DynamicAccess.NAMESPACE_DICT,
-                    f"the members of a module in {file.path}",
-                    file.location_of_node(node),
-                )
             if isinstance(node, ast.ImportFrom):
                 for alias in node.names:
                     if alias.name == "__dir__" and _no_code_looks_for(context, names):
@@ -1274,22 +1223,52 @@ def _find_name_strings_given_to_the_runtime(
                             f"an import of {alias.name} from a module in {file.path}",
                             file.location_of_node(alias),
                         )
+
+
+def _functions_that_find_a_member(
+    context: AnalyzedWorkspace,
+    modules: set[str],
+    names: set[str],
+    a_listing_counts: bool,
+) -> Iterator[tuple[DynamicAccess, str, Location]]:
+    """`getattr(x, "name")`, `inspect.getmembers(lib)`, and `vars(lib)`, or a use of the function that may do so."""
+    for use in _uses_of(context, _FUNCTIONS_TAKING_THE_NAME_OF_A_MEMBER):
+        file, call = use.file, use.call
+        if call is None:
+            if not _no_code_looks_for(context, names):
+                description = f"a use of {use.description} in {file.path}"
+                yield DynamicAccess.GETATTR, description, use.location
+            continue
+        module = context.bindings.module_of_file(file.path)
+        for argument in call.args[1:2]:
             if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id in ("vars", "dir")
-                and len(node.args) == 1
-                and _may_be_one_of_the_modules(context, file, node.args[0], modules)
-                and (
-                    a_listing_counts
-                    or not _uses_no_member_named(context, file, node, names)
-                )
+                isinstance(argument, ast.Constant)
+                and argument.value in names
+                and not _is_workspace_class_name(context, module, call.args[0])
             ):
                 yield (
-                    DynamicAccess.NAMESPACE_DICT,
-                    f"vars() of a module in {file.path}",
-                    file.location_of_node(node),
+                    DynamicAccess.GETATTR,
+                    f"{file.text_of(call.func)}(..., {argument.value!r}) in {file.path}",
+                    file.location_of_node(call),
                 )
+    for use in _uses_of(context, _FUNCTIONS_GIVING_THE_MEMBERS):
+        if _gets_one_of_the_modules(context, use, modules):
+            yield (
+                DynamicAccess.NAMESPACE_DICT,
+                f"the members of a module, by {use.description} in {use.file.path}",
+                use.location,
+            )
+    for use in _uses_of(context, _BUILTINS_LISTING_A_NAMESPACE):
+        if _gets_one_of_the_modules(context, use, modules) and (
+            a_listing_counts
+            or use.call is None
+            or not _uses_no_member_named(context, use.file, use.call, names)
+        ):
+            yield (
+                DynamicAccess.NAMESPACE_DICT,
+                f"{use.description} of a module in {use.file.path}",
+                use.location,
+            )
 
 
 def _imports_the_namespace_of_a_module(
@@ -1411,34 +1390,29 @@ def find_uses_of_the_spelling_outside_the_binding_model(
                         f"the string {node.value!r} in {file.path}",
                         file.location_of_node(node),
                     )
-            elif (
-                isinstance(node, ast.Call)
-                and getattr(node.func, "id", getattr(node.func, "attr", None))
-                in _FUNCTIONS_TAKING_PATHS
+    for file, call in calls_that_may_be_of(context, _FUNCTIONS_TAKING_PATHS):
+        for argument in call.args:
+            if (
+                isinstance(argument, ast.Constant)
+                and name in str(argument.value).split(".")[1:]
             ):
-                for argument in node.args:
-                    if (
-                        isinstance(argument, ast.Constant)
-                        and name in str(argument.value).split(".")[1:]
-                    ):
-                        yield (
-                            f"the string {argument.value!r} in {file.path}",
-                            file.location_of_node(argument),
-                        )
-            elif (
-                isinstance(node, ast.Call)
-                and getattr(node.func, "attr", None) in _FUNCTIONS_REPLACING_KEYWORDS
-            ):
-                for keyword in node.keywords:
-                    if keyword.arg == name:
-                        yield (
-                            f"the keyword {name}= in {file.path}",
-                            file.location_of_node(keyword),
-                        )
+                yield (
+                    f"the string {argument.value!r} in {file.path}",
+                    file.location_of_node(argument),
+                )
+    for file, call in calls_that_may_be_of(context, _FUNCTIONS_REPLACING_KEYWORDS):
+        for keyword in call.keywords:
+            if keyword.arg == name:
+                yield (
+                    f"the keyword {name}= in {file.path}",
+                    file.location_of_node(keyword),
+                )
 
 
-_FUNCTIONS_TAKING_PATHS = {"attrgetter"}
-_FUNCTIONS_REPLACING_KEYWORDS = {"multiple"}
+_FUNCTIONS_TAKING_PATHS = SuspectPaths("operator.attrgetter", "*.attrgetter")
+_FUNCTIONS_REPLACING_KEYWORDS = SuspectPaths(
+    "unittest.mock.patch.multiple", "*.multiple"
+)
 """`mock.patch.multiple(module, describe=...)`"""
 
 

@@ -27,7 +27,7 @@ from riktigrefactor.closed_classes import (
     why_a_class_may_have_unseen_subclasses,
 )
 from riktigrefactor.decorators_of_methods import Made, what_decorators_make
-from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.dynamic_access import AnalyzedWorkspace, attribute_names_in_call
 from riktigrefactor.names_given_to_test_cases import where_test_gets_a_computed_name
 from riktigrefactor.names_in_strings import (
     global_may_be_rebound,
@@ -43,7 +43,6 @@ from riktigrefactor.names_of_standard_bases import (
 )
 from riktigrefactor.protocol import Location
 from riktigrefactor.reflection import (
-    attribute_names_in_call,
     decorates_for_pytest,
     imports_other_packages,
     is_a_file_of_the_workspace_too,
@@ -791,7 +790,7 @@ class ClassFamilies:
                 )
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
-                looked_up = attribute_names_in_call(node)
+                looked_up = attribute_names_in_call(self.context, node)
                 looked_up.update(getattr(node, "kwd_attrs", ()))
                 if looked_up & names:
                     yield (

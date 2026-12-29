@@ -14,7 +14,11 @@ from collections.abc import Iterator
 
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.closed_classes import class_whose_self_is
-from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.dynamic_access import (
+    AnalyzedWorkspace,
+    attribute_names_in_call,
+    only_leads_to_a_member,
+)
 from riktigrefactor.modules_without_reflection import (
     HARMLESS_MODULES,
     HARMLESS_NAMES_OF_MODULES,
@@ -30,6 +34,7 @@ from riktigrefactor.semantics import (
 from riktigrefactor.source_files import without_suffix
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.strings_as_types import is_in_a_type_hint
+from riktigrefactor.uses_of_paths import SuspectPaths, Use
 from riktigrefactor.workspace import SourceFile
 
 _FUNCTION_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -181,11 +186,27 @@ _MODULES_WHOSE_FUNCTIONS_ARE_TRUSTED = {
 }
 """What a call of their functions gives or does is known. Of any other module, only what its classes are is trusted."""
 _BUILTINS_WHOSE_RESULT_IS_NOT_TRUSTED = {"builtins.input", "builtins.open"}
-_FUNCTIONS_THAT_PATCH = {"multiple", "patch", "setattr"}
+_FUNCTIONS_THAT_PATCH = SuspectPaths(
+    "unittest.mock.patch",
+    "unittest.mock.patch.multiple",
+    "*.multiple",
+    "*.patch",
+    "*.setattr",
+)
+_MOCK_PATCH = SuspectPaths(
+    "mock.patch",
+    "mock.patch.multiple",
+    "unittest.mock.patch",
+    "unittest.mock.patch.multiple",
+)
 _WORDS_OF_PATCHING = {"MockerFixture", "mock", "mocker", "monkeypatch"}
 
-_FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME = {"attrgetter", "methodcaller"}
-_BUILTINS_TAKING_AN_ATTRIBUTE_NAME = {"delattr", "getattr", "hasattr", "setattr"}
+_FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME = SuspectPaths(
+    "operator.attrgetter", "operator.methodcaller", "*.attrgetter", "*.methodcaller"
+)
+_REFLECTIVE_BUILTINS = SuspectPaths(
+    "builtins.classmethod", "builtins.dir", "builtins.locals", "builtins.type"
+)
 _TYPES_WITH_INTERNALS_OF_FUNCTIONS = (
     getattr(types, "AsyncGeneratorType", types.GeneratorType),  # new in Python 3.6
     types.CodeType,
@@ -286,16 +307,31 @@ def _why_reflective(
             return DynamicAccess.GETATTR, f"the hook {name}, which gets classes,"
         if _is_reflective_name(name):
             return DynamicAccess.GETATTR, f"the use of {name}"
+    found = None
     if isinstance(node, ast.Call):
-        return _why_patch_replaces_what_is_trusted(context, file, node)
+        found = _why_patch_replaces_what_is_trusted(context, node)
     if isinstance(node, (ast.Name, ast.Attribute)):
-        return (
-            _why_patch_is_a_value(context, file, node)
-            or _why_use_of_module_is_reflective(context, file, node)
-            or _why_attribute_name_is_computed(context, file, node)
-            or _why_use_of_builtin_is_reflective(context, file, node)
-        )
-    return None
+        found = _why_patch_is_a_value(
+            context, node
+        ) or _why_use_of_module_is_reflective(context, file, node)
+    return (
+        found
+        or _why_attribute_name_is_computed(context, node)
+        or _why_use_of_builtin_is_reflective(context, file, node)
+    )
+
+
+def _uses_at(
+    context: AnalyzedWorkspace, node: ast.AST, suspects: SuspectPaths
+) -> list[Use]:
+    """The functions that the node may be."""
+    key = ("uses-by-node", suspects)
+    if key not in context.cache:
+        uses_by_node: dict[int, list[Use]] = {}
+        for use in context.bindings.meanings.uses_of(suspects):
+            uses_by_node.setdefault(id(use.node), []).append(use)
+        context.cache[key] = uses_by_node
+    return context.cache[key].get(id(node), [])
 
 
 def describes_a_class(
@@ -356,30 +392,13 @@ def _reflective_name_in_string(
     dunder_names = re.findall(r"__\w+?__(?!\w)", node.value)
     attributes = re.split(r"[.:]", node.value)
     known = _private_names_of_the_workspace(context)
-    for name in attribute_names_in_call(context.parents.of(file, node)):
+    for name in attribute_names_in_call(context, context.parents.of(file, node)):
         if name in attributes and _is_private_name_of_a_library(name, known):
             return name
     return next(
         (name for name in (*dunder_names, *attributes) if _is_reflective_name(name)),
         None,
     )
-
-
-def attribute_names_in_call(node: ast.AST | None) -> set[str]:
-    """The names in the strings that `getattr(x, "name")` or `attrgetter("a.name")` gets."""
-    if not isinstance(node, ast.Call):
-        return set()
-    function = {getattr(node.func, "id", None), getattr(node.func, "attr", None)}
-    if not function & (
-        _BUILTINS_TAKING_AN_ATTRIBUTE_NAME | _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME
-    ):
-        return set()
-    return {
-        name
-        for argument in node.args
-        if isinstance(argument, ast.Constant) and isinstance(argument.value, str)
-        for name in argument.value.split(".")
-    }
 
 
 # ---- attributes of objects of libraries ----
@@ -625,19 +644,23 @@ def _is_trusted_member(module: str, name: str) -> bool:
 
 
 def _why_patch_replaces_what_is_trusted(
-    context: AnalyzedWorkspace, file: SourceFile, node: ast.Call
+    context: AnalyzedWorkspace, node: ast.Call
 ) -> tuple[DynamicAccess, str] | None:
     """`mock.patch("datetime.date")`, `mock.patch.multiple("datetime", date=fake)`, and `monkeypatch.setattr` with such
     a path. When they get the module itself, it counts as a use of the module as a value.
     """
-    origin = origin_of_expression(context, file, node.func)
-    function = getattr(node.func, "attr", getattr(node.func, "id", ""))
-    if origin is not None and origin.name:
-        function = origin.name.rpartition(".")[2]
-    if function not in _FUNCTIONS_THAT_PATCH or (
-        function == "setattr" and isinstance(node.func, ast.Name)
-    ):
-        return None
+    for use in _uses_at(context, node.func, _FUNCTIONS_THAT_PATCH):
+        found = _why_it_replaces_what_is_trusted(
+            context, use.path.rpartition(".")[2], node
+        )
+        if found is not None:
+            return found
+    return None
+
+
+def _why_it_replaces_what_is_trusted(
+    context: AnalyzedWorkspace, function: str, node: ast.Call
+) -> tuple[DynamicAccess, str] | None:
     given = [*node.args[:1], *(k.value for k in node.keywords if k.arg == "target")]
     if not given:
         return None
@@ -667,17 +690,12 @@ def _why_patch_replaces_what_is_trusted(
 
 
 def _why_patch_is_a_value(
-    context: AnalyzedWorkspace, file: SourceFile, node: ast.Name | ast.Attribute
+    context: AnalyzedWorkspace, node: ast.Name | ast.Attribute
 ) -> tuple[DynamicAccess, str] | None:
     """`replace = mock.patch`, after which `replace("datetime.date")` does not show that it patches."""
-    origin = origin_of_expression(context, file, node)
-    use = context.parents.of(file, node)
-    if (
-        origin is None
-        or origin.name.rpartition(".")[2] not in {"multiple", "patch"}
-        or "mock" not in f"{origin.module}.{origin.name}"
-        or isinstance(use, ast.Attribute)
-        or (isinstance(use, ast.Call) and use.func is node)
+    if all(
+        use.call is not None or only_leads_to_a_member(context, use)
+        for use in _uses_at(context, node, _MOCK_PATCH)
     ):
         return None
     return DynamicAccess.GETATTR, "the use of mock.patch as a value"
@@ -805,51 +823,43 @@ def _may_set_attribute(context: AnalyzedWorkspace, name: str) -> bool:
 
 
 def _why_attribute_name_is_computed(
-    context: AnalyzedWorkspace, file: SourceFile, node: ast.Name | ast.Attribute
+    context: AnalyzedWorkspace, node: ast.AST
 ) -> tuple[DynamicAccess, str] | None:
     """`attrgetter(name)`, which looks up a name that the source does not show."""
-    origin = origin_of_expression(context, file, node)
-    spelled = {getattr(node, "id", None), getattr(node, "attr", None)}
-    if origin is not None:
-        spelled.add(origin.name)
-    functions = _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME & spelled
-    if not functions:
-        return None
-    call = context.parents.of(file, node)
-    if isinstance(call, ast.Call) and call.func is node:
-        names = call.args[:1] if "methodcaller" in functions else call.args
-        if names and all(isinstance(name, ast.Constant) for name in names):
-            return None
-    return (
-        DynamicAccess.GETATTR,
-        f"a use of {min(functions)} with a name that is not a literal",
-    )
+    for use in _uses_at(context, node, _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME):
+        function = use.path.rpartition(".")[2]
+        names: list[ast.expr] = []
+        if use.call is not None:
+            names = use.call.args[: 1 if function == "methodcaller" else None]
+        if not names or not all(isinstance(name, ast.Constant) for name in names):
+            return (
+                DynamicAccess.GETATTR,
+                f"a use of {function} with a name that is not a literal",
+            )
+    return None
 
 
 # ---- builtins ----
 
 
 def _why_use_of_builtin_is_reflective(
-    context: AnalyzedWorkspace, file: SourceFile, node: ast.Name | ast.Attribute
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
 ) -> tuple[DynamicAccess, str] | None:
-    if not isinstance(node, ast.Name) or not any(
-        o.symbol.kind is SymbolKind.BUILTIN and o.role is OccurrenceRole.READ
-        for o in context.bindings.module_of_file(file.path).occurrences_of_node(node)
-    ):
-        return None
-    if node.id == "dir":
-        return DynamicAccess.NAMESPACE_DICT, "a use of dir"
-    if node.id == "locals":
-        return DynamicAccess.LOCALS, "a use of locals"
-    if node.id == "type" and not _only_describes_a_type(context, file, node):
-        return DynamicAccess.GETATTR, "a use of type"
-    if node.id == "classmethod" and not _decorates_a_method(context, file, node):
-        return DynamicAccess.GETATTR, "a use of classmethod other than on a method"
+    for use in _uses_at(context, node, _REFLECTIVE_BUILTINS):
+        if use.path == "builtins.dir":
+            return DynamicAccess.NAMESPACE_DICT, "a use of dir"
+        if use.path == "builtins.locals":
+            return DynamicAccess.LOCALS, "a use of locals"
+        if use.path == "builtins.type":
+            if not _only_describes_a_type(context, file, node):
+                return DynamicAccess.GETATTR, "a use of type"
+        elif not _decorates_a_method(context, file, node):
+            return DynamicAccess.GETATTR, "a use of classmethod other than on a method"
     return None
 
 
 def _decorates_a_method(
-    context: AnalyzedWorkspace, file: SourceFile, name: ast.Name
+    context: AnalyzedWorkspace, file: SourceFile, name: ast.AST
 ) -> bool:
     function = context.parents.of(file, name)
     return (
@@ -860,7 +870,7 @@ def _decorates_a_method(
 
 
 def _only_describes_a_type(
-    context: AnalyzedWorkspace, file: SourceFile, name: ast.Name
+    context: AnalyzedWorkspace, file: SourceFile, name: ast.AST
 ) -> bool:
     """`type(x).__name__`, `type(x) is Order`, `print(type(x))`, and `isinstance(x, type)`, and
     `type(x)()`, but not `type(x).show(other)`, or `type(x) == other`, which gives the class to the other object's `__eq__`.

@@ -2,9 +2,11 @@
 
 ## Remaining work
 
-- Recognize functions under any name: route every lookup of a function or module by name through one API in `name_meanings.py` (`certainly_is`, `may_be`, `uses_of`).
-  The known failures in [tests/test_functions_under_another_name.py](tests/test_functions_under_another_name.py) measure what is left, and the baseline in [tests/test_no_new_spelling_checks.py](tests/test_no_new_spelling_checks.py) lists the places.
-  The hard part is `names_set_by_spelling.py`, which runs while meanings are being computed.
+- Recognize functions under any name: `uses_of` in `name_meanings.py` finds every use, and Rename's checks ask it.
+  Still to route: the checks of the other refactorings, which the known failures in [tests/test_functions_under_another_name.py](tests/test_functions_under_another_name.py) measure and the baseline in [tests/test_no_new_spelling_checks.py](tests/test_no_new_spelling_checks.py) lists.
+  - Where a check allows something because of what a function is, add `certainly_is(file, node, AllowedPaths)`, and replace `dotted_path_of` and `origin_of_expression` with it.
+  - `names_set_by_spelling.py` and `semantics.py` find code that sets globals by its spelling first, and by `uses_of` only where the program may use another name.
+    With `uses_of` alone there would be one way, but it would read every workspace twice.
 - Bug: four changes of behavior are accepted, although the program uses no other name for a function:
   - Inline Function with `traceback.extract_stack()[-1].name` in the body.
   - Inline Function where `mock.patch.multiple("prices", **{computed name: ...})` replaces the function.

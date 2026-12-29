@@ -36,6 +36,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.uses_of_paths import SuspectPaths, Use
 from riktigrefactor.workspace import SourceFile
 
 _Function = Union[ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda]
@@ -57,6 +58,7 @@ _NODES_WITH_THE_VALUE_OF_A_PART = (
     newer_syntax.NamedExpr,
     ast.Await,
 )
+_FIXTURE = SuspectPaths("pytest.fixture", "pytest_asyncio.fixture")
 _READ_ROLES = {OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ}
 _BUILTINS_GIVING_BACK_AN_ARGUMENT_OR_ITS_ITEMS = {
     "dict", "enumerate", "filter", "frozenset", "getattr", "iter", "list", "map", "max", "min", "next", "reversed", "set",
@@ -168,10 +170,46 @@ class _Search:
         for statement in class_node.body:
             if isinstance(
                 statement, (ast.FunctionDef, ast.AsyncFunctionDef)
-            ) and not _is_static(statement):
+            ) and not self.is_static(file, statement):
                 parameters = [*statement.args.posonlyargs, *statement.args.args]
                 if parameters:
                     self.follow_symbol(self.symbol_bound_by(file, parameters[0]))
+
+    def is_static(
+        self, file: SourceFile, function: ast.FunctionDef | ast.AsyncFunctionDef
+    ) -> bool:
+        return any(
+            origin_of_expression(self.context, file, decorator)
+            == Symbol(SymbolKind.BUILTIN, "", (), "staticmethod")
+            for decorator in function.decorator_list
+        )
+
+    def may_make_fixtures(
+        self, function: ast.FunctionDef | ast.AsyncFunctionDef
+    ) -> bool:
+        """`@pytest.fixture`, also with options; `order = pytest.fixture(order)` may make one of any function."""
+        decorators = [
+            decorator.func if isinstance(decorator, ast.Call) else decorator
+            for decorator in function.decorator_list
+        ]
+        if any(
+            "fixture" in name
+            for decorator in decorators
+            for name in syntax_trees.spelled_in(decorator)
+        ):
+            return True
+        return any(
+            any(use.node is decorator for decorator in decorators)
+            or not self.is_a_decorator(use)
+            for use in self.bindings.meanings.uses_of(_FIXTURE)
+        )
+
+    def is_a_decorator(self, use: Use) -> bool:
+        node: ast.AST | None = use.node
+        if use.call is not None:
+            node = use.call
+        decorated = self.context.parents.of(use.file, node)
+        return isinstance(decorated, (ast.FunctionDef, ast.AsyncFunctionDef))
 
     def symbol_bound_by(self, file: SourceFile, node: ast.AST) -> Symbol:
         occurrences = self.bindings.module_of_file(file.path).occurrences_of_node(node)
@@ -194,11 +232,7 @@ class _Search:
                     f"{file.text_of(decorator)}, which decorates a function that returns it,",
                 )
         self.follow_symbol(self.symbol_bound_by(file, function))
-        if any(
-            "fixture" in name
-            for decorator in function.decorator_list
-            for name in syntax_trees.spelled_in(decorator)
-        ):
+        if self.may_make_fixtures(function):
             for occurrence in self.bindings.occurrences:
                 if (
                     occurrence.role is OccurrenceRole.PARAMETER
@@ -513,8 +547,12 @@ class _Search:
             for value in self.values_of_binding(self.context.file(b.file), b)
         ]
         return bool(values) and all(
-            isinstance(v, ast.Call) and _is_re_compile(v.func) for _, v in values
+            isinstance(v, ast.Call) and self.is_re_compile(f, v.func) for f, v in values
         )
+
+    def is_re_compile(self, file: SourceFile, node: ast.expr) -> bool:
+        origin = origin_of_expression(self.context, file, node)
+        return origin is not None and _path_of(origin) == "re.compile"
 
     def has_outside_base(
         self, file: SourceFile, class_node: ast.ClassDef | None
@@ -764,13 +802,6 @@ def _is_in_class(symbol: Symbol) -> bool:
     )
 
 
-def _is_static(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-    return any(
-        isinstance(d, ast.Name) and d.id == "staticmethod"
-        for d in function.decorator_list
-    )
-
-
 def _path_of(origin: Symbol) -> str:
     return f"{origin.module}.{origin.name}" if origin.name else origin.module
 
@@ -785,15 +816,6 @@ def _is_plain(node: ast.expr) -> bool:
 
 def _is_super(node: ast.expr) -> bool:
     return isinstance(node, ast.Name) and node.id == "super"
-
-
-def _is_re_compile(node: ast.expr) -> bool:
-    return (
-        isinstance(node, ast.Attribute)
-        and node.attr == "compile"
-        and isinstance(node.value, ast.Name)
-        and node.value.id == "re"
-    )
 
 
 def _parts(node: ast.expr) -> list[ast.expr]:

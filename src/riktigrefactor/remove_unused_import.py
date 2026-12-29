@@ -19,7 +19,7 @@ from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     module_object_by_name_may_reach,
-    sys_modules_reads,
+    uses_of_sys_modules,
 )
 from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.members_with_a_role import Role, role_of_global
@@ -715,9 +715,9 @@ def _check_sys_modules_cannot_unload(context: AnalyzedWorkspace, module: str) ->
     """An earlier import has loaded the module, but if it is removed from `sys.modules`, this import runs it again."""
     if is_standard_module_without_effects(context.workspace, module):
         return
-    for occurrence in sys_modules_reads(context):
+    for use in uses_of_sys_modules(context):
         raise _effects(
-            f"{occurrence.file} uses sys.modules, which can unload {module} so that this import runs it again"
+            f"{use.file.path} uses sys.modules, which can unload {module} so that this import runs it again"
         )
 
 
@@ -731,9 +731,9 @@ def _check_first_import_has_no_effects(
     reason = why_first_import_may_have_effects(context.workspace, module, file)
     if reason is not None:
         raise _effects(f"{first_time}, and {reason}")
-    for occurrence in sys_modules_reads(context):
+    for use in uses_of_sys_modules(context):
         raise _effects(
-            f"{first_time}, and {occurrence.file} reads sys.modules, which lists the modules that have run"
+            f"{first_time}, and {use.file.path} reads sys.modules, which lists the modules that have run"
         )
     for submodule_name in module.split(".")[1:]:
         _check_no_attribute_relies_on_the_submodule(context.workspace, submodule_name)

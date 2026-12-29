@@ -71,10 +71,13 @@ def _rename_in_the_files_that_the_root_names(workspace, request):
     }
 
 
-def _rename_but_not_on_what_import_module_gives(workspace, request):
-    """What a rename does that takes the module that `import_module` returns for some other object."""
+def _rename_but_not_on_modules_found_by_name(workspace, request):
+    """What a rename does that takes what `import_module("prices")` or `sys.modules["prices"]` gives for another object."""
     changed = REFACTORINGS["rename"].naive(workspace, request)
-    changed["main.py"] = changed["main.py"].replace(").amount()", ").total()")
+    for end in ")]":
+        changed["main.py"] = changed["main.py"].replace(
+            end + ".amount()", end + ".total()"
+        )
     return changed
 
 
@@ -229,7 +232,7 @@ SCENARIOS = {
                 """,
         },
         options=AMOUNT,
-        naive=_rename_but_not_on_what_import_module_gives,
+        naive=_rename_but_not_on_modules_found_by_name,
     ),
     "rename a function that a static method finds in a module": Scenario(
         "builtins",
@@ -407,6 +410,96 @@ SCENARIOS = {
                     universal_newlines=True,
                 )
                 print(pytest_of_the_order.stdout.splitlines()[-1].split(" in ")[0])
+                """,
+        },
+        options=AMOUNT,
+    ),
+    "rename an attribute that getattr finds": Scenario(
+        "builtins",
+        "getattr",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "main.py": """\
+                IMPORT_IT
+                class Order:
+                    def __init__(self):
+                        self.total = 1  # |total
+                    def show(self):
+                        return self.total
+                order = Order()
+                print(order.show(), FUNCTION(order, "to" + "tal"))
+                """
+        },
+        options=dict(AMOUNT, allowOpenClass=True),
+    ),
+    "rename a function that exec calls": Scenario(
+        "builtins",
+        "exec",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "prices.py": PRICES,
+            "main.py": """\
+                import prices
+                IMPORT_IT
+                FUNCTION("print(prices.to" + "tal())")
+                print(prices.total())
+                """,
+        },
+        options=AMOUNT,
+    ),
+    "rename a function of a module in sys.modules": Scenario(
+        "sys",
+        "modules",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "prices.py": PRICES,
+            "main.py": """\
+                import prices
+                IMPORT_IT
+                print(prices.total(), FUNCTION["prices"].total())
+                """,
+        },
+        options=AMOUNT,
+        naive=_rename_but_not_on_modules_found_by_name,
+    ),
+    "rename a function of the module that getmodule gives": Scenario(
+        "inspect",
+        "getmodule",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "prices.py": PRICES,
+            "main.py": """\
+                import prices
+                IMPORT_IT
+                print(prices.total(), FUNCTION(prices.total).total())
+                """,
+        },
+        options=AMOUNT,
+        naive=_rename_but_not_on_modules_found_by_name,
+    ),
+    "rename a function of a module that patch replaces": Scenario(
+        "unittest.mock",
+        "patch",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "pkg/__init__.py": "",
+            "pkg/prices.py": PRICES,
+            "fake.py": """\
+                import types
+                names = {"to" + "tal": lambda: 2}
+                prices = types.SimpleNamespace(**names)
+                """,
+            "main.py": """\
+                import fake
+                import pkg.prices
+                IMPORT_IT
+                with FUNCTION("pkg.prices", fake.prices):
+                    print(pkg.prices.total())
                 """,
         },
         options=AMOUNT,
@@ -596,81 +689,8 @@ SCENARIOS = {
     ),
 }
 
-# Forms that are rightly refused with another code than the plain form of their scenario.
-OTHER_CODES = {
-    # The module is used as a value.
-    (
-        "rename a test that unittest finds by its name",
-        "assigned module",
-    ): "dynamic-access-possible",
-}
-
 # Accepted today, although the refactoring changes what the program does. Delete the line when it is refused.
 KNOWN_FAILURES = {
-    ("rename a function that vars lists", "import as"),
-    ("rename a function that vars lists", "module import as"),
-    ("rename a function that vars lists", "assigned module"),
-    ("rename a function that vars lists", "through a workspace module"),
-    ("rename a function that vars lists", "module through a workspace module"),
-    ("rename a function that vars lists", "conditional import"),
-    ("rename a function that getmembers lists", "import as"),
-    ("rename a function that getmembers lists", "assigned function"),
-    ("rename a function that getmembers lists", "through a workspace module"),
-    ("rename a function found in globals", "assigned module"),
-    ("rename a function found in globals", "module through a workspace module"),
-    ("rename a local that locals lists", "assigned module"),
-    ("rename a local that locals lists", "module through a workspace module"),
-    ("rename a function of a module that is imported by its name", "assigned module"),
-    (
-        "rename a function of a module that is imported by its name",
-        "module through a workspace module",
-    ),
-    ("rename a function that a static method finds in a module", "import as"),
-    ("rename a function that a static method finds in a module", "assigned function"),
-    (
-        "rename a function that a static method finds in a module",
-        "through a workspace module",
-    ),
-    ("rename where sys.path changes", "assigned module"),
-    ("rename where sys.path changes", "conditional import"),
-    ("rename where a site directory is added", "assigned function"),
-    ("rename where a site directory is added", "assigned module"),
-    ("rename where a site directory is added", "through a workspace module"),
-    ("rename where a site directory is added", "module through a workspace module"),
-    ("rename where a site directory is added", "conditional import"),
-    ("rename a variable that getclosurevars names", "assigned module"),
-    ("rename a variable that getclosurevars names", "conditional import"),
-    ("rename a function that timeit calls in a string", "assigned function"),
-    ("rename a test that unittest finds by its name", "assigned function"),
-    ("rename an attribute that a log format names", "assigned function"),
-    ("rename an attribute that a log format names", "assigned module"),
-    ("rename an attribute that a log format names", "conditional import"),
-    ("rename a method that pytest gives to a plugin as a fixture", "import as"),
-    ("rename a method that pytest gives to a plugin as a fixture", "assigned function"),
-    (
-        "rename a method that pytest gives to a plugin as a fixture",
-        "through a workspace module",
-    ),
-    ("reorder parameters of a function called through getattr", "import as"),
-    ("reorder parameters of a function called through getattr", "module import as"),
-    ("reorder parameters of a function called through getattr", "assigned function"),
-    ("reorder parameters of a function called through getattr", "assigned module"),
-    (
-        "reorder parameters of a function called through getattr",
-        "through a workspace module",
-    ),
-    (
-        "reorder parameters of a function called through getattr",
-        "module through a workspace module",
-    ),
-    ("reorder parameters of a function called through getattr", "conditional import"),
-    ("inline a function that setattr replaces", "import as"),
-    ("inline a function that setattr replaces", "module import as"),
-    ("inline a function that setattr replaces", "assigned function"),
-    ("inline a function that setattr replaces", "assigned module"),
-    ("inline a function that setattr replaces", "through a workspace module"),
-    ("inline a function that setattr replaces", "module through a workspace module"),
-    ("inline a function that setattr replaces", "conditional import"),
     ("inline a function that calls sys._getframe", "from import"),
     ("inline a function that calls sys._getframe", "import as"),
     ("inline a function that calls sys._getframe", "assigned function"),
@@ -695,18 +715,11 @@ KNOWN_FAILURES_OF_OTHER_PROGRAMS = {
     "a decorator of the program is called getter",
     "builtins.help",
     "inspect imported from a workspace module under another name",
-    "getattr under another name, for Replace Parameter with Value",
-    "getattr under another name, for Extract Object from Arguments",
-    "vars under another name replaces an inlined function",
     "locals through builtins under another name, in an inlined function",
     "a frame from sys._getframe in a variable, for Introduce Parameter",
     "a moved function logs under another name, which the target also imports",
-    "the program's own sorted changes sys.path",
-    "the program's own object has __getattr__",
     "setattr under another name changes a repeated attribute",
     "vars under another name changes a repeated attribute",
-    "locals through a workspace module, for Extract Variable",
-    "locals through a workspace module, for Extract IIFE",
     "setattr under another name replaces a lock",
     "a subclass of a variable that holds the class replaces its lock",
 }
@@ -804,9 +817,8 @@ MATRIX = [
 @pytest.mark.parametrize("scenario, form", MATRIX)
 def test_refused_however_the_function_is_named(scenario, form, tmp_path):
     program = SCENARIOS[scenario].written_with(form)
-    code = OTHER_CODES.get((scenario, form), SCENARIOS[scenario].code)
 
-    _check_refusal(program, code, tmp_path)
+    _check_refusal(program, SCENARIOS[scenario].code, tmp_path)
 
 
 @pytest.mark.parametrize("scenario, form", [(n, f) for n in SCENARIOS for f in FORMS])
@@ -972,8 +984,30 @@ OTHER_PROGRAMS = {
             },
         ),
     ),
+    "setattr under another name replaces a function that gets a keyword": (
+        "parameter-keyword-use-possible",
+        Program(
+            "rename",
+            {
+                "prices.py": """\
+                    def total(a):  # |a
+                        return a
+
+                    def show():
+                        return total(a=5)
+                    """,
+                "main.py": """\
+                    import prices
+                    from builtins import setattr as other
+                    other(prices, "to" + "tal", lambda **given: given["a"])
+                    print(prices.show())
+                    """,
+            },
+            AMOUNT,
+        ),
+    ),
     "getattr under another name, for Extract Object from Arguments": (
-        "calls-not-traced",
+        "dynamic-access-possible",
         Program(
             "extract-object-from-arguments",
             {
@@ -1292,11 +1326,10 @@ def test_the_naive_change_of_another_program_is_seen(name, tmp_path):
     _check_that_the_naive_change_is_seen(program, tmp_path)
 
 
-def test_every_known_failure_and_other_code_names_a_test():
+def test_every_known_failure_names_a_test():
     matrix = {(name, form) for name in SCENARIOS for form in FORMS}
 
     assert KNOWN_FAILURES - matrix == set()
-    assert set(OTHER_CODES) - matrix == set()
     assert KNOWN_FAILURES_OF_OTHER_PROGRAMS - set(OTHER_PROGRAMS) == set()
 
 

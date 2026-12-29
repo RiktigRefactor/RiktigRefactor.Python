@@ -52,13 +52,13 @@ property_same_0 3: accepted
 property_same_1 1: dynamic-access-possible
 property_same_1 2: attribute-not-supported
 property_same_1 3: accepted
-object_attr_replaced 1: attribute-not-supported
+object_attr_replaced 1: dynamic-access-possible
 object_attr_replaced 2: dynamic-access-possible
-object_attr 1: attribute-not-supported
+object_attr 1: accepted
 object_attr 2: accepted
-object_alias_replaced 1: attribute-not-supported
+object_alias_replaced 1: dynamic-access-possible
 object_alias_replaced 2: dynamic-access-possible
-object_alias 1: attribute-not-supported
+object_alias 1: accepted
 object_alias 2: accepted
 list_alias_generic 1: accepted
 list_alias_generic 2: accepted

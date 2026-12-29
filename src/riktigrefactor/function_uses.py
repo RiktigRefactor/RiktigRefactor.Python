@@ -110,5 +110,5 @@ def _is_builtin_or_standard(
     symbol = context.bindings.meanings.of_expression(file, node).certain
     if symbol is not None and symbol.kind is SymbolKind.BUILTIN:
         return True
-    path = dotted_path_of(context, file, node)  # type: ignore[arg-type]
+    path = dotted_path_of(context, file, node)
     return path is not None and path.partition(".")[0] in STANDARD_LIBRARY_MODULES

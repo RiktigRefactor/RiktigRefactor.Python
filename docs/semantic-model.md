@@ -54,6 +54,34 @@ Code that needs a proof asks for what the name certainly is: `meanings.of_expres
 Code that looks for everything that may use a symbol asks for what names can be: `occurrences_with_origin`, `possible_origins_of`, or `bindings_that_may_give`.
 An attribute of something that may or may not be a workspace module is an `ATTRIBUTE`, and lists the members that it can be in `alternatives`.
 
+## Uses of a function of Python
+
+Never recognize a function, a module, or a list of Python, such as `getattr` or `sys.path`, by how it is spelled.
+A program can name it otherwise, and can have something else with that name.
+
+| Question | Call |
+|---|---|
+| Where may the program use one of these, which makes the change unsafe? | `meanings.uses_of(SuspectPaths("builtins.getattr", "sys.path"))` |
+| What is this name or dotted path for certain, which makes the change safe? | `meanings.of_expression(file, node).certain`, or `origin_of_expression` for a member of a module outside the workspace |
+
+```python
+_LISTING = SuspectPaths("builtins.vars", "inspect.getmembers")
+
+for use in context.bindings.meanings.uses_of(_LISTING):
+    if use.call is None or may_be_the_module(use.call.args):
+        refuse(f"a use of {use.description} in {use.file.path}", use.location)
+```
+
+`uses_of` finds each path however the program reaches it: by any import, through modules of the workspace, by a name that may also be something else, and by `getattr(sys, "path")`, `import_module("sys").path`, and `mock.patch("sys.path")`.
+It does not follow variables.
+So `call` is `None` for every use other than a call of it, such as `other = vars`, a decorator, or a default argument: then any code may do what the function does, so refuse, unless the place itself is harmless.
+
+A module that is used as a value, such as `s = sys`, is a use of `sys.path` only when the workspace spells `path` as an attribute of an object that is not known, or in a string; a name that is computed is a [limitation](limitations.md).
+Tests such as `sys is None`, `hasattr(sys, "x")`, and `print(sys)` do not count, and `monkeypatch.setattr(sys, "argv", x)` counts for `sys.argv` only.
+
+`*.getmembers` is an attribute with that name of any object that is not known, for methods and for what another package gives.
+The code is in `uses_of_paths.py`; it reads the workspace once, and keeps what it found.
+
 ## Verification
 
 `verification.verify_edits(workspace, edits, renamed_symbols=...)` applies the edits to a copy, re-parses and compiles it, analyzes it, and checks that every occurrence binds to the same symbol as before (mapping offsets through the edits, and renaming the symbols in `renamed_symbols`).

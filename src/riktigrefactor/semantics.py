@@ -54,13 +54,16 @@ from riktigrefactor.name_meanings import (
     StarImport,
 )
 from riktigrefactor.names_set_by_spelling import (
+    BUILTINS_SETTING_NAMES,
     modules_set_by_computed_names,
+    modules_whose_names_a_use_computes,
     names_given_to_calls,
     names_that_code_sets_by_name,
 )
 from riktigrefactor.protocol import SemanticModelError
 from riktigrefactor.string_enum import StrEnum
 from riktigrefactor.symtable_check import ScopeSummary, check_against_symtable
+from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.workspace import SourceFile, Workspace
 
 LAZY_ANNOTATIONS_AVAILABLE = sys.version_info >= (3, 14)
@@ -529,6 +532,16 @@ _DYNAMIC_BUILTINS = frozenset(
 # `importlib`; `globals()`, `vars()`, and `locals()` reach the namespace of the module they are in.
 _EVERYWHERE_NAMESPACE_BUILTINS = frozenset(
     {"eval", "exec", "compile", "__import__", "import_module"}
+)
+_BUILTINS_REACHING_EVERY_NAMESPACE = SuspectPaths(
+    "importlib.import_module",
+    *(
+        f"builtins.{name}"
+        for name in _EVERYWHERE_NAMESPACE_BUILTINS - {"import_module"}
+    ),
+)
+_BUILTINS_THAT_SET_NAMES = frozenset(
+    path.rpartition(".")[2] for path in BUILTINS_SETTING_NAMES.paths
 )
 _NAMESPACE_BUILTINS = _EVERYWHERE_NAMESPACE_BUILTINS | {"globals", "vars", "locals"}
 _NAMESPACE_REACHING_ATTRIBUTES = frozenset(
@@ -1315,6 +1328,7 @@ class _WorkspaceAnalyzer:
         self.occurrences_of_symbol: dict[Symbol, list[Occurrence]] = {}
         self.rebound_globals: set[Symbol] = set()
         self.modules_with_unknown_rebinding: set[str] = set()
+        self.uses_a_builtin_as_a_value = False
 
     def analyze(self) -> WorkspaceBindings:
         for file in self.workspace.files.values():
@@ -1364,6 +1378,7 @@ class _WorkspaceAnalyzer:
                 file, functools.partial(self._modules_named_by, path)
             )
         }
+        self._find_names_set_by_builtins_under_other_names()
         self.meanings.forget()
         self._compute_aliases()
         for path, pendings in deferred.items():
@@ -1601,6 +1616,9 @@ class _WorkspaceAnalyzer:
                     and node.attr in attributes_reaching_the_namespace()
                 )
             }
+            callees = {
+                id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)
+            }
             for node in ast.walk(tree):
                 if isinstance(node, ast.Attribute):
                     self._note_attribute_rebinding(path, node)
@@ -1608,6 +1626,12 @@ class _WorkspaceAnalyzer:
                     self.modules_with_unknown_rebinding.add("*")
                 elif isinstance(node, ast.Name):
                     self._note_name_rebinding(path, node, id(node) in attribute_bases)
+                    if (
+                        isinstance(node.ctx, ast.Load)
+                        and node.id in _BUILTINS_THAT_SET_NAMES
+                        and id(node) not in callees
+                    ):
+                        self.uses_a_builtin_as_a_value = True
                 elif isinstance(node, ast.Call):
                     self._note_replaced_keywords(node)
                 elif isinstance(node, (ast.Import, ast.ImportFrom)):
@@ -1619,6 +1643,38 @@ class _WorkspaceAnalyzer:
                     if "__main__" in imported:
                         self.modules_with_unknown_rebinding.add("*")
             self._note_namespace_imports(walker)
+
+    def _find_names_set_by_builtins_under_other_names(self) -> None:
+        """`builtins.setattr(module, name, value)`, and `other = setattr`, which the code above takes for something else.
+
+        Only the word `builtins`, or a use of a bare name other than calling it, leads to another name for a builtin.
+        """
+        if not self.uses_a_builtin_as_a_value and not any(
+            "builtins" in file.text for file in self.workspace.files.values()
+        ):
+            return
+        if any(self.meanings.uses_of(_BUILTINS_REACHING_EVERY_NAMESPACE)):
+            self.modules_with_unknown_rebinding.add("*")
+        modules_used_as_values = {
+            file.module_key
+            for file in self.workspace.files.values()
+            if self.meanings.may_be_passed_on(file.module_key)
+        }
+        for use in self.meanings.uses_of(BUILTINS_SETTING_NAMES):
+            self.meanings.modules_set_by_computed_names |= (
+                modules_whose_names_a_use_computes(
+                    use,
+                    functools.partial(self._modules_named_by, use.file.path),
+                    modules_used_as_values,
+                )
+            )
+            if use.call is not None:
+                self.meanings.names_that_code_sets_by_name |= {
+                    argument.value
+                    for argument in use.call.args[1:2]
+                    if isinstance(argument, ast.Constant)
+                    and isinstance(argument.value, str)
+                }
 
     def _note_replaced_keywords(self, call: ast.Call) -> None:
         """`mock.patch.multiple(target, name=...)` sets the globals of a module that a string, or `__name__`, may name.

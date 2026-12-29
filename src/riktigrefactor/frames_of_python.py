@@ -13,6 +13,7 @@ from collections.abc import Iterable, Iterator
 from typing import TYPE_CHECKING
 
 from riktigrefactor.semantics import SymbolKind, attribute_names_spelled_by
+from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.workspace import SourceFile
 
 if TYPE_CHECKING:
@@ -70,17 +71,15 @@ FUNCTIONS_GIVING_FRAMES = frozenset(
     ]
 )
 """Functions and classes of the standard library, by their dotted paths."""
-_LAST_PARTS = {path.rpartition(".")[2] for path in FUNCTIONS_GIVING_FRAMES}
-
-
-_ATTRIBUTES_READING_VARIABLES = {"__closure__", "f_locals"}
-_FUNCTIONS_READING_VARIABLES = {
+_SUSPECTS_GIVING_FRAMES = SuspectPaths(*FUNCTIONS_GIVING_FRAMES)
+_ATTRIBUTES_READING_VARIABLES = frozenset({"__closure__", "f_locals"})
+_FUNCTIONS_READING_VARIABLES = SuspectPaths(
     "inspect.getargvalues",
     "inspect.getasyncgenlocals",
     "inspect.getclosurevars",
     "inspect.getcoroutinelocals",
     "inspect.getgeneratorlocals",
-}
+)
 _KEYWORD_OF_TRACEBACK_READING_VARIABLES = "capture_locals"
 
 
@@ -91,14 +90,9 @@ def reads_of_variables(
     `capture_locals`, with which traceback reads them. The others only give a frame, a traceback, or other objects, from
     which code of the workspace can get a variable only with one of these.
     """
-    for file, node, written in uses_of_frames(context):
-        if (
-            written in _FUNCTIONS_READING_VARIABLES
-            or not _ATTRIBUTES_READING_VARIABLES.isdisjoint(
-                attribute_names_spelled_by(node)
-            )
-        ):
-            yield file, node, written
+    yield from _uses_of_either(
+        context, _FUNCTIONS_READING_VARIABLES, _ATTRIBUTES_READING_VARIABLES
+    )
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
             if _KEYWORD_OF_TRACEBACK_READING_VARIABLES in (
@@ -122,48 +116,32 @@ def uses_of_cells(
                     yield file, node, attribute
 
 
-def gives_frames(path: str) -> bool:
-    """Whether the dotted path names one of the functions or classes, or a method of one of the classes."""
-    return any(
-        path == known or path.startswith(f"{known}.")
-        for known in FUNCTIONS_GIVING_FRAMES
-    )
-
-
 def uses_of_frames(
     context: AnalyzedWorkspace,
 ) -> Iterator[tuple[SourceFile, ast.AST, str]]:
-    """Each attribute, name, or import in the workspace that can give a frame, a traceback, or the cells of a closure,
-    with how it is written.
+    """Each attribute or name in the workspace that can give a frame, a traceback, or the cells of a closure, with how it
+    is written.
     """
+    yield from _uses_of_either(
+        context, _SUSPECTS_GIVING_FRAMES, ATTRIBUTES_GIVING_FRAMES
+    )
+
+
+def _uses_of_either(
+    context: AnalyzedWorkspace, functions: SuspectPaths, attributes: frozenset[str]
+) -> Iterator[tuple[SourceFile, ast.AST, str]]:
+    for use in context.bindings.meanings.uses_of(functions):
+        yield use.file, use.node, use.description
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            spelled_attributes = [
-                attribute
-                for attribute in attribute_names_spelled_by(node)
-                if attribute in ATTRIBUTES_GIVING_FRAMES
-            ]
-            if spelled_attributes:
-                yield file, node, f".{spelled_attributes[0]}"
-            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                for alias in node.names:
-                    if gives_frames(f"{node.module}.{alias.name}"):
-                        yield file, node, f"{node.module}.{alias.name}"
-            elif (
-                isinstance(node, (ast.Name, ast.Attribute))
-                and _spelled(node) in _LAST_PARTS
-            ):
-                path = dotted_path_of(context, file, node)
-                if path is not None and gives_frames(path):
-                    yield file, node, path
-
-
-def _spelled(node: ast.Name | ast.Attribute) -> str:
-    return node.id if isinstance(node, ast.Name) else node.attr
+            for attribute in attribute_names_spelled_by(node):
+                if attribute in attributes:
+                    yield file, node, f".{attribute}"
+                    break
 
 
 def dotted_path_of(
-    context: AnalyzedWorkspace, file: SourceFile, node: ast.expr
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
 ) -> str | None:
     """The dotted path of what the name or attribute certainly is, in a module outside the workspace."""
     if not isinstance(node, (ast.Name, ast.Attribute)):

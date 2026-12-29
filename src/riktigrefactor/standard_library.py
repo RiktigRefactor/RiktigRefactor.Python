@@ -36,3 +36,5 @@ STANDARD_LIBRARY_MODULES = frozenset(
     if sys.version_info >= (3, 10)
     else _NAMES_BEFORE_PYTHON_3_10.split()
 )
+
+MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED = {"antigravity", "this"}
