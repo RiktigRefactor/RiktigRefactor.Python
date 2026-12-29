@@ -2,6 +2,14 @@
 
 ## Remaining work
 
+- Recognize functions under any name: route every lookup of a function or module by name through one API in `name_meanings.py` (`certainly_is`, `may_be`, `uses_of`).
+  The known failures in [tests/test_functions_under_another_name.py](tests/test_functions_under_another_name.py) measure what is left, and the baseline in [tests/test_no_new_spelling_checks.py](tests/test_no_new_spelling_checks.py) lists the places.
+  The hard part is `names_set_by_spelling.py`, which runs while meanings are being computed.
+- Bug: four changes of behavior are accepted, although the program uses no other name for a function:
+  - Inline Function with `traceback.extract_stack()[-1].name` in the body.
+  - Inline Function where `mock.patch.multiple("prices", **{computed name: ...})` replaces the function.
+  - Remove Unused Import of `from pkg.sub import X` where `hasattr(pkg, "sub")` needs the import.
+  - Move to Module of a function whose body reads a global of its module through `sys._getframe().f_globals`.
 - Check the types with mypy as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
   All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 585 findings that are left, in 70 of the 161 files of `src`.
   Next, one kind of finding or a few at a time, deleting their suppressions.
