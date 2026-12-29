@@ -335,6 +335,7 @@ def _add_to_a_test(decorator: str, above: str = "", files=None) -> str:
         "@pytest.mark.skip('later')",
         "@pytest.mark.skipif(True, reason='later')",
         "@pytest.mark.xfail()",
+        "@pytest.mark.xfail(**{})",
         "@pytest.mark.usefixtures('tmp_path')\n@pytest.mark.filterwarnings('error')",
     ],
 )

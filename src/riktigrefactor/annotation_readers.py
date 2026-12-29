@@ -444,7 +444,7 @@ class AnnotationReaders:
 def _may_mark_its_argument(call: ast.Call) -> bool:
     """`pytest.mark.skip(function)` marks that function and gives it back, so then it is the decorator."""
     has_name = any(keyword.arg is not None for keyword in call.keywords)
-    if has_name or not (call.args or call.keywords):
+    if has_name or not call.args:
         return False
     if any(isinstance(argument, ast.Starred) for argument in call.args):
         return True
