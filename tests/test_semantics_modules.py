@@ -355,3 +355,17 @@ def test_modules_with_the_same_dotted_name_are_ambiguous():
     with pytest.raises(RefusalError) as refusal:
         analyze_files({"src/a.py": "x = 1\n", "a.py": "x = 2\n"})
     assert refusal.value.code == "ambiguous-module-name"
+
+
+def test_a_keyword_of_a_builtin_that_the_program_replaces_names_an_unknown_parameter():
+    bindings = analyze_source(
+        """
+        import builtins
+        def show(amount): ...
+        setattr(builtins, "print", show)
+        print(amount=1)
+        """
+    )
+    [keyword] = occurrences_named(bindings, "amount", Role.KEYWORD_ARGUMENT)
+
+    assert keyword.symbol.kind is SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE

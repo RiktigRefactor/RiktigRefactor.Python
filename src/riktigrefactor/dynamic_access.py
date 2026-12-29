@@ -819,17 +819,12 @@ def _reads_of_module_member(
     context: AnalyzedWorkspace, module_name: str, member_name: str
 ) -> Iterator[Occurrence]:
     """Every read of the member, whether as an attribute of the module, imported from it, or as a builtin."""
+    member = context.bindings.meanings.member_outside_the_workspace(
+        module_name, member_name
+    )
     for occurrence in context.bindings.occurrences:
         if occurrence.role is OccurrenceRole.READ:
-            origins = context.bindings.possible_origins_of(occurrence.symbol)
-            is_builtin_member = (
-                module_name == "builtins"
-                and Symbol(SymbolKind.BUILTIN, "", (), member_name) in origins
-            )
-            if (
-                is_builtin_member
-                or Symbol(SymbolKind.EXTERNAL, module_name, (), member_name) in origins
-            ):
+            if member in context.bindings.possible_origins_of(occurrence.symbol):
                 yield occurrence
         elif (
             occurrence.role is OccurrenceRole.ATTRIBUTE_READ
@@ -891,10 +886,10 @@ def _dynamic_builtin_reads(context: AnalyzedWorkspace) -> list[tuple[str, Occurr
     for occurrence in bindings.occurrences:
         if occurrence.role is OccurrenceRole.READ:
             for origin in bindings.possible_origins_of(occurrence.symbol):
-                is_builtin = origin.kind is SymbolKind.BUILTIN or (
-                    origin.kind is SymbolKind.EXTERNAL and origin.module == "builtins"
-                )
-                if is_builtin and origin.name in _DYNAMIC_BUILTIN_NAMES:
+                if (
+                    origin.kind is SymbolKind.BUILTIN
+                    and origin.name in _DYNAMIC_BUILTIN_NAMES
+                ):
                     reads.append((origin.name, occurrence))
         elif (
             occurrence.role is OccurrenceRole.ATTRIBUTE_READ
@@ -940,6 +935,7 @@ def uses_of_callers_scope(
         is_super = (
             occurrence.symbol.kind is SymbolKind.BUILTIN
             and occurrence.symbol.name == "super"
+            and occurrence.role is OccurrenceRole.READ
         )
         if is_super and not is_called_directly(context, occurrence):
             yield "super", occurrence

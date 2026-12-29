@@ -91,9 +91,6 @@ function_uses _is_inspect_signature signature
 inline_function _check_body _getframe
 inline_function _check_body eval
 inline_function _check_body vars
-instance_attributes find_dynamic_attribute_access eval
-instance_attributes find_dynamic_attribute_access getattr
-instance_attributes find_dynamic_attribute_access vars
 introduce_parameter _IntroduceParameter._check_part _getframe
 introduce_parameter _IntroduceParameter._check_part eval
 introduce_parameter _IntroduceParameter._check_part vars

@@ -11,7 +11,7 @@ It holds every identifier occurrence in the workspace.
   Module-level names have an empty scope path.
   A scope path is a tuple of `ScopeKey(kind, start_offset)`, so symbols stay comparable between the texts before and after edits.
   `Symbol.name` is NFKC-normalized and mangled (`__x` in class `C` is `_C__x`).
-- `SymbolKind`: `BINDING` (a variable, parameter, function, class, or import alias), `BUILTIN`, `MODULE` (a workspace module), `EXTERNAL` (a module or a name imported from outside the workspace), `UNRESOLVED_NAME`, `ATTRIBUTE` (an attribute of anything that is not a workspace module; all attributes with one spelling are one symbol), `KEYWORD_OF_BUILTIN`, and `KEYWORD_OF_UNKNOWN_CALLEE`.
+- `SymbolKind`: `BINDING` (a variable, parameter, function, class, or import alias), `BUILTIN` (see [builtins](#builtins)), `MODULE` (a workspace module), `EXTERNAL` (a module or a name imported from outside the workspace), `UNRESOLVED_NAME`, `ATTRIBUTE` (an attribute of anything that is not a workspace module; all attributes with one spelling are one symbol), `KEYWORD_OF_BUILTIN`, and `KEYWORD_OF_UNKNOWN_CALLEE`.
 - Where a name is looked up in a class namespace first and an outer scope second (class bodies; annotation and type-parameter scopes inside classes), the occurrence binds to the class symbol and lists the fallback in `alternatives`.
   A refactoring must treat such an occurrence as a reference to all of them.
 
@@ -23,6 +23,19 @@ A name that an import [certainly](#what-a-name-can-mean) binds is an alias of wh
 In `from m import x` the span of `x` has two occurrences: `IMPORT_SOURCE_NAME` (a reference to `m.x`) and `IMPORT_BINDING` (the local name).
 With `as`, they have different spans.
 A name with any other binding, or imports of different things, is not an alias.
+
+## Builtins
+
+A builtin is one symbol, `Symbol(BUILTIN, "", (), "getattr")`, whether the program writes `getattr`, imports it from `builtins` under any name, or reads `builtins.getattr` or `__builtins__.getattr`, also through a module of the workspace.
+`member_outside_the_workspace` in `name_meanings.py` decides this.
+The module `builtins` itself is `EXTERNAL`, and so is a member of it that the running Python has no builtin for, such as one that the program adds.
+
+This is about what a name leads to, its origin.
+The occurrence itself keeps its own symbol: an imported name is a `BINDING`, and `getattr` in `builtins.getattr` is an `ATTRIBUTE`.
+So a check for `BUILTIN` on `occurrence.symbol` sees only bare names, and one that compares `node.id` sees only their spelling.
+Ask for the origin instead, and take the name from it.
+
+A copy of a builtin is made when the import runs, which may be after code replaced the builtin.
 
 ## What a name can mean
 

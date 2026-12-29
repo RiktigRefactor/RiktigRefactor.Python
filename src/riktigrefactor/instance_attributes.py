@@ -441,9 +441,9 @@ def find_dynamic_attribute_access(
             id(call.args[1])
             for call in ast.walk(file.tree)
             if isinstance(call, ast.Call)
-            and isinstance(call.func, ast.Name)
-            and call.func.id in _BUILTINS_TAKING_AN_ATTRIBUTE_NAME
             and len(call.args) >= 2
+            and _builtins_that_it_can_be(context, file, call.func)
+            & _BUILTINS_TAKING_AN_ATTRIBUTE_NAME
         }
         for node in ast.walk(file.tree):
             computed_format = why_format_string_is_not_shown(context, file, node)
@@ -497,48 +497,61 @@ def find_dynamic_attribute_access(
                     f"the method object used through .{node.attr}, which may get an object of another type as self,",
                     file.location_of_node(node),
                 )
-            elif isinstance(node, ast.Name):
-                builtin_occurrences = [
-                    o
-                    for o in module.occurrences_of_node(node)
-                    if o.symbol.kind is SymbolKind.BUILTIN
-                ]
-                if not builtin_occurrences:
-                    continue
-                if node.id in _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES:
-                    access = access_of_builtin(context, node.id, builtin_occurrences[0])
-                    yield access, f"a use of {node.id}", file.location_of_node(node)
-                elif (
-                    checks_uses_of_classes
-                    and node.id == "type"
-                    and _may_call_a_method_of_the_type(context, file, node)
-                ):
-                    yield (
-                        DynamicAccess.GETATTR,
-                        "a use of type, whose methods may get an object of another type as self,",
-                        file.location_of_node(node),
+            elif isinstance(node, (ast.Name, ast.Attribute)):
+                for builtin in sorted(_builtins_that_it_can_be(context, file, node)):
+                    found_access = _access_to_attributes_by(
+                        context, file, node, builtin, checks_uses_of_classes
                     )
-                elif node.id in _BUILTINS_TAKING_AN_ATTRIBUTE_NAME:
-                    call = context.parents.of(file, node)
-                    is_called_with_literal_name = (
-                        isinstance(call, ast.Call)
-                        and call.func is node
-                        and len(call.args) >= 2
-                        and isinstance(call.args[1], ast.Constant)
-                    )
-                    if not is_called_with_literal_name:
-                        description = (
-                            f"a use of {node.id} with a name that is not a literal"
-                        )
-                        yield (
-                            DynamicAccess.GETATTR,
-                            description,
-                            file.location_of_node(node),
-                        )
+                    if found_access is not None:
+                        yield (*found_access, file.location_of_node(node))
+
+
+def _builtins_that_it_can_be(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.expr
+) -> set[str]:
+    return {
+        symbol.name
+        for symbol in context.bindings.meanings.of_expression(file, node).possible
+        if symbol.kind is SymbolKind.BUILTIN
+    }
+
+
+def _access_to_attributes_by(
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    node: ast.Name | ast.Attribute,
+    builtin: str,
+    checks_uses_of_classes: bool,
+) -> tuple[DynamicAccess, str] | None:
+    if builtin in _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES:
+        [use, *_] = context.bindings.module_of_file(file.path).occurrences_of_node(node)
+        return access_of_builtin(context, builtin, use), f"a use of {builtin}"
+    if builtin == "type":
+        if checks_uses_of_classes and _may_call_a_method_of_the_type(
+            context, file, node
+        ):
+            return (
+                DynamicAccess.GETATTR,
+                "a use of type, whose methods may get an object of another type as self,",
+            )
+    elif builtin in _BUILTINS_TAKING_AN_ATTRIBUTE_NAME:
+        call = context.parents.of(file, node)
+        is_called_with_literal_name = (
+            isinstance(call, ast.Call)
+            and call.func is node
+            and len(call.args) >= 2
+            and isinstance(call.args[1], ast.Constant)
+        )
+        if not is_called_with_literal_name:
+            return (
+                DynamicAccess.GETATTR,
+                f"a use of {builtin} with a name that is not a literal",
+            )
+    return None
 
 
 def _may_call_a_method_of_the_type(
-    context: AnalyzedWorkspace, file: SourceFile, name: ast.Name
+    context: AnalyzedWorkspace, file: SourceFile, name: ast.Name | ast.Attribute
 ) -> bool:
     """False for `type(x).__name__`, `type(x) is Line`, and `type` as a class; `type(x).method(other)` is the danger."""
     call = context.parents.of(file, name)

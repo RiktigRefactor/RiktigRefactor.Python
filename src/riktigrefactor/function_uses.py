@@ -107,9 +107,8 @@ def _outermost_paths(node: ast.AST) -> Iterator[ast.AST]:
 def _is_builtin_or_standard(
     context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
 ) -> bool:
-    if isinstance(node, ast.Name):
-        symbol = context.bindings.meanings.of_expression(file, node).certain
-        if symbol is not None and symbol.kind is SymbolKind.BUILTIN:
-            return True
+    symbol = context.bindings.meanings.of_expression(file, node).certain
+    if symbol is not None and symbol.kind is SymbolKind.BUILTIN:
+        return True
     path = dotted_path_of(context, file, node)  # type: ignore[arg-type]
     return path is not None and path.partition(".")[0] in STANDARD_LIBRARY_MODULES

@@ -239,12 +239,10 @@ def _check_range_is_the_builtin(
         )
     for occurrence in bindings.occurrences:
         origin = bindings.origin_of(occurrence.symbol)
-        is_builtins_module_or_its_range = (
-            origin.kind is SymbolKind.EXTERNAL
-            and origin.module == "builtins"
-            and origin.name in ("", "range")
+        is_builtins_module_or_its_dict = (
+            origin.kind is SymbolKind.EXTERNAL and origin.module == "builtins"
         )
-        if is_builtins_module_or_its_range or occurrence.source_name == "__builtins__":
+        if is_builtins_module_or_its_dict or occurrence.source_name == "__builtins__":
             raise RefusalError(
                 UnrollLoopCodes.DYNAMIC_ACCESS_POSSIBLE,
                 f"{occurrence.file} uses the builtins module, which could replace range.",

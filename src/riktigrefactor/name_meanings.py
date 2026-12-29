@@ -10,8 +10,10 @@ what it certainly means.
 from __future__ import annotations
 
 import ast
+import builtins
 import functools
 import importlib
+import types
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -171,6 +173,13 @@ class NameMeanings:
         )
         return is_changeable and symbol.name in self.names_that_code_sets_by_name
 
+    def builtin_may_be_replaced(self, name: str) -> bool:
+        """`builtins.print = show`, `setattr(builtins, "print", show)`, or `mock.patch("builtins.print", show)`."""
+        return (
+            name in self.names_that_code_sets_by_name
+            or f"builtins.{name}" in self.names_given_to_calls
+        )
+
     def forget(self) -> None:
         self._cache.clear()
         self._dunder_all_elsewhere = None
@@ -326,6 +335,16 @@ class NameMeanings:
                 file.file.module_key if file is not None else module,
                 name,
             )
+        return self.member_outside_the_workspace(module, name)
+
+    def member_outside_the_workspace(self, module: str, name: str) -> Symbol:
+        """A builtin is the same symbol as its bare name, whatever leads to it.
+
+        A name that the running Python has no builtin for stays a member of the module `builtins`, which nothing trusts:
+        the program may add it, or another version may have it.
+        """
+        if module == "builtins" and _is_name_of_a_builtin(name):
+            return self.make_symbol("builtin", "", name)
         return self.make_symbol("external", module, name)
 
     def of_member(
@@ -355,9 +374,31 @@ class NameMeanings:
                 found |= self.of_member(
                     symbol.module, node.attr, file, file.start_offset(node)
                 )
+            elif self._is_the_builtins_module(symbol) and _is_name_of_a_builtin(
+                node.attr
+            ):
+                found |= Meaning(
+                    frozenset(
+                        {self.member_outside_the_workspace("builtins", node.attr)}
+                    )
+                )
             else:
                 found |= UNKNOWN
         return found
+
+    def _is_the_builtins_module(self, symbol: Symbol) -> bool:
+        """Also `__builtins__`, which is a dict instead in a module that is imported, but then it has no such attributes."""
+        if symbol.kind == "external":
+            return symbol.module == "builtins" and not symbol.name
+        return (
+            symbol.kind == "binding"
+            and symbol.name == "__builtins__"
+            and not symbol.scope
+            and not any(
+                o.role in self.binding_roles
+                for o in self.occurrences_of_symbol.get(symbol, [])
+            )
+        )
 
     def members_read_by(
         self, file: SourceFile, node: ast.Attribute
@@ -465,7 +506,7 @@ class NameMeanings:
             if names is None:
                 return UNKNOWN
             return (
-                Meaning(frozenset({self.make_symbol("external", module, name)}))
+                Meaning(frozenset({self.member_outside_the_workspace(module, name)}))
                 if name in names
                 else NOTHING
             )
@@ -537,6 +578,8 @@ class NameMeanings:
         found = NOTHING
         for symbol in symbols:
             found |= self.of_symbol(symbol)
+            if symbol.kind == "builtin" and occurrence.role == "import-source-name":
+                continue  # it is looked up in the module `builtins`, and not in this one
             if (
                 symbol.kind in ("builtin", "module")
                 and occurrence.file in self.workspace.files
@@ -595,6 +638,11 @@ def _always_binds(statement: ast.stmt, name: str) -> bool:
             for target in statement.targets
         )
     return False
+
+
+def _is_name_of_a_builtin(name: str) -> bool:
+    """Not an attribute that the module has as every module does, such as `__name__`."""
+    return name in vars(builtins) and name not in vars(types.ModuleType("any"))
 
 
 @functools.lru_cache(maxsize=None)

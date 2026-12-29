@@ -1846,7 +1846,7 @@ class _Annotation:
             ).certain
         if owner.kind is SymbolKind.EXTERNAL:
             path = f"{owner.name}.{node.attr}".lstrip(".")
-            return Symbol(SymbolKind.EXTERNAL, owner.module, (), path)
+            return meanings.member_outside_the_workspace(owner.module, path)
         return None
 
     def _origin_of_name_in_string(

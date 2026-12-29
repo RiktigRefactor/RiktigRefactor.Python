@@ -100,7 +100,7 @@ prop_shadowed_later 1: attribute-not-supported
 prop_builtins_patched 1: attribute-not-supported
 prop_alias 1: attribute-not-supported
 prop_subclass 1: attribute-not-supported
-prop_builtins_attr 1: attribute-not-supported
+prop_builtins_attr 1: dynamic-access-possible
 deco_cond_import 1: attribute-not-supported
 deco_cond_import_own 1: attribute-not-supported
 deco_other_module_same_name 1: attribute-not-supported
