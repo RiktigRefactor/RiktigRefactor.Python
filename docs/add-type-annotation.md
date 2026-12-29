@@ -36,7 +36,9 @@ class Order:
 An annotation can be seen in two ways.
 
 **Python evaluates it** when it runs the `def`, before Python 3.14 and without `from __future__ import annotations`.
-Then every name in the type must certainly be a builtin, or a global that is bound before, once and for good.
+Then every name in the type must be a builtin, or a global that the module itself certainly binds before: by one statement that always runs, and is in no `if` or `try`, and without a `del`, an `except ... as` or a `global` that could take it away.
+For a `def` or a variable directly in the body of the module, that statement must be above it: the body runs from the top and stops at the first exception, so what an import cycle or a function runs earlier does not matter.
+Code that deletes or replaces the name in another way, such as `drop.__globals__.pop("Any")`, is not looked for: see the [limitations](limitations.md#add-type-annotation).
 The tool also evaluates the type itself, with the real objects of the standard library, on the project's Python version, so `int | None` is refused on Python 3.9.
 A quoted type is not evaluated.
 
@@ -46,9 +48,15 @@ These are the ways to visibly get the function, and each must be ruled out:
 
 | Way | Accepted |
 | --- | --- |
-| A decorator | Only those of the standard library that are known not to look, such as `@staticmethod`, `@property`, `@lru_cache`, and `@contextmanager` |
+| A decorator | Only those of the standard library that are known not to look, such as `@staticmethod`, `@property`, `@lru_cache`, and `@contextmanager`, and the marks of pytest itself, such as `@pytest.mark.parametrize` |
 | The function is used as a value | Only when the workspace imports nothing but itself and the standard library, and has no code that reads annotations; `sorted(orders, key=price)` only calls it |
 | A method, through its class or an object | The class has only bases, decorators and metaclasses from the workspace and the standard library, and no library is given the class or an object of it |
+
+A mark of pytest only sets the attribute `pytestmark` of the function and gives the function back.
+pytest gets every test, also one without a mark, and looks only at the names, kinds and default values of its parameters (read in the source of pytest 9.2, and the marks also in 5.4 and 7.0).
+A mark is refused where code of the workspace reads annotations, where the name `pytest` can mean something else, and in `@pytest.mark.skip(function)`, which gives back that function.
+Code that replaces a mark, such as `pytest.mark.skip = register`, is not looked for: see the [limitations](limitations.md#add-type-annotation).
+Marks of plugins, such as `@pytest.mark.asyncio`, are refused.
 
 **Code that finds the function by a name that it computes is not looked for**, as with `getattr`, `vars`, `globals`, a frame, `eval` or `exec`.
 The program can behave differently when such code also reads the annotations: see the [limitations](limitations.md#add-type-annotation).
@@ -68,7 +76,7 @@ The [hazards](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/be
 | H-1 Capture, hiding and overloads | Refused when a function or class around it has the name: [name-of-the-class-body](../tests/cases/add-type-annotation/refusals/name-of-the-class-body/). |
 | H-2 Choices made without a name | Refused for `singledispatch` and any other decorator that is not known: [singledispatch](../tests/cases/add-type-annotation/refusals/singledispatch/). |
 | H-7 Order and count | Evaluating the type has no effect: only builtins, standard types, and classes of the workspace without a metaclass of their own. |
-| H-15 Failure | Refused where evaluating the type may fail: [class-defined-later](../tests/cases/add-type-annotation/refusals/class-defined-later/). |
+| H-15 Failure | Refused where the module itself shows that evaluating the type may fail: [class-defined-later](../tests/cases/add-type-annotation/refusals/class-defined-later/). |
 | H-18 Attributes and markers tied to a declaration | The annotations are the only attribute that changes: [read-by-get-type-hints](../tests/cases/add-type-annotation/refusals/read-by-get-type-hints/). |
 | Others | Nothing moves, and the body stays as it is. |
 

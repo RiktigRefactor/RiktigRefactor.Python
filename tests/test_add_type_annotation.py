@@ -252,3 +252,134 @@ def test_a_variable_that_has_a_type():
     assert _add("def f():\n    ^x: int = 1\n", type="int").startswith(
         "already-annotated"
     )
+
+
+_IN_A_CYCLE = {
+    "main.py": "import other\nfrom typing import Any\ndef f(^x): return x\ndef later(): return Any\n",
+    "other.py": "import main\n",
+}
+
+
+def test_a_name_bound_above_in_a_module_that_an_import_cycle_enters_early():
+    found = _add(
+        _IN_A_CYCLE["main.py"], {"other.py": _IN_A_CYCLE["other.py"]}, type="Any"
+    )
+
+    assert "x: Any" in found
+
+
+@_BEFORE_PYTHON_3_14
+@pytest.mark.parametrize(
+    "above",
+    [
+        "",
+        "if later: from typing import Any",
+        "try: from typing import Any\nexcept ImportError: pass",
+        "from typing import Any\ndel Any",
+        "from typing import Any\nAny = 1",
+        "from typing import Any\nfrom unknown import *",
+        "from typing import Any\nfor Any in []: pass",
+        "from typing import Any\nwith open('a') as Any: pass",
+        "from typing import Any\ntry: pass\nexcept OSError as Any: pass",
+        "from typing import Any\ndef forget():\n    global Any\n    del Any\nforget()",
+        "from typing import Any\ndef forget():\n    global Any\n    Any = 1\nforget()",
+    ],
+)
+def test_a_name_that_is_not_certainly_bound_above(above):
+    program = "import other\n" + above + "\ndef f(^x): return x\n"
+
+    found = _add(program, {"other.py": "import main\n"}, type="Any")
+
+    assert found.startswith(("annotation-may-fail", "type-not-supported"))
+
+
+@_BEFORE_PYTHON_3_14
+@pytest.mark.parametrize(
+    "definition",
+    [
+        "def outer():\n    def f(^x): return x\n",
+        "for i in range(2):\n    def f(^x): return x\n",
+        "class A:\n    def f(self, ^x): return x\n",
+    ],
+)
+def test_a_name_bound_above_a_def_that_is_not_directly_in_the_module(definition):
+    program = _IN_A_CYCLE["main.py"].replace("def f(^x): return x\n", definition)
+
+    found = _add(program, {"other.py": _IN_A_CYCLE["other.py"]}, type="Any")
+
+    assert found.startswith("annotation-may-fail")
+
+
+@_BEFORE_PYTHON_3_14
+def test_a_name_that_is_bound_below():
+    program = "import other\ndef f(^x): return x\nfrom typing import Any\n"
+
+    found = _add(program, {"other.py": "import main\n"}, type="Any")
+
+    assert found.startswith("annotation-may-fail")
+
+
+def _add_to_a_test(decorator: str, above: str = "", files=None) -> str:
+    program = (
+        f"import pytest\n{above}\n{decorator}\ndef test_size(^x='abc'): assert len(x)\n"
+    )
+    return _add(program, files, type='"str"')
+
+
+@pytest.mark.parametrize(
+    "decorator",
+    [
+        "@pytest.mark.parametrize('x', ['a', 'b'])",
+        "@pytest.mark.parametrize(argnames='x', argvalues=['a'], ids=str)",
+        "@pytest.mark.skip",
+        "@pytest.mark.skip('later')",
+        "@pytest.mark.skipif(True, reason='later')",
+        "@pytest.mark.xfail()",
+        "@pytest.mark.xfail(**{})",
+        "@pytest.mark.usefixtures('tmp_path')\n@pytest.mark.filterwarnings('error')",
+    ],
+)
+def test_marks_of_pytest_itself(decorator):
+    assert "x: \"str\" = 'abc'" in _add_to_a_test(decorator)
+
+
+@pytest.mark.parametrize(
+    "decorator",
+    [
+        "@pytest.mark.asyncio",
+        "@pytest.fixture",
+        "@pytest.mark.skip(typeguard)",
+        "@pytest.mark.parametrize(*arguments)",
+        "@pytest.mark.parametrize(typeguard, **{})",
+        pytest.param(
+            "@pytest.mark.skip()(typeguard)",
+            marks=pytest.mark.skipif(
+                sys.version_info < (3, 9), reason="new in Python 3.9"
+            ),
+        ),
+    ],
+)
+def test_decorators_that_are_not_certainly_a_mark_of_pytest_itself(decorator):
+    assert _add_to_a_test(decorator).startswith("annotations-may-be-read")
+
+
+def test_another_decorator_under_the_name_of_pytest():
+    found = _add_to_a_test("@pytest.mark.skip", above="pytest = other")
+
+    assert found.startswith("annotations-may-be-read")
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {"pytest.py": "mark = 1\n"},
+        {
+            "conftest.py": "def pytest_generate_tests(metafunc):\n"
+            "    print(metafunc.function.__annotations__)\n"
+        },
+    ],
+)
+def test_a_mark_with_files_that_may_read_annotations(files):
+    found = _add_to_a_test("@pytest.mark.parametrize('x', ['a'])", files=files)
+
+    assert found.startswith("annotations-may-be-read")

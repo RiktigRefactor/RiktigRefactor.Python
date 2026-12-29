@@ -205,20 +205,22 @@ def _may_name_a_global_or_builtin(value: object, name: str) -> bool:
 
 def why_global_may_be_unbound(context: AnalyzedWorkspace, symbol: Symbol) -> str | None:
     """None when a statement that always runs binds the global before any name in its module reads it, for good."""
-    bindings = context.bindings
-    file = bindings.modules[symbol.module].file
-    occurrences = bindings.occurrences_of(symbol)
-    reads = [
-        o.node
-        for o in occurrences
-        if o.file == file.path and isinstance(o.node, ast.Name) and _reads(o.role)
-    ]
+    occurrences = context.bindings.occurrences_of(symbol)
+    reads = _reads_in_its_module(context, symbol)
     if not reads:
         return None
     if any(occurrence.role in _ROLES_THAT_UNBIND for occurrence in occurrences):
         return "it is deleted, by del or at the end of an except clause"
     if global_may_be_rebound(context, symbol):
         return "other code may delete it from the module"
+    return _why_global_may_be_read_early(context, symbol, reads)
+
+
+def _why_global_may_be_read_early(
+    context: AnalyzedWorkspace, symbol: Symbol, reads: list[ast.Name]
+) -> str | None:
+    """None when a statement that always runs binds the global before any of these reads in its module."""
+    file = context.bindings.modules[symbol.module].file
     definition = next(
         (
             statement
@@ -240,6 +242,44 @@ def why_global_may_be_unbound(context: AnalyzedWorkspace, symbol: Symbol) -> str
     if imports_before and file.path in files_imported_by(context.workspace, file):
         return f"an import cycle may run code of {file.path} before line {definition.lineno} binds it"
     return None
+
+
+def module_binds_type_before(
+    context: AnalyzedWorkspace, symbol: Symbol, statement: ast.stmt
+) -> bool:
+    """Whether the module itself shows that the global has the value of its only definition when Python evaluates a type in
+    this statement.
+
+    Code that changes the global in another way, as `function.__globals__.pop(name)` does, is not looked for: see
+    docs/limitations.md. The body of the module runs from the top, and stops when a statement raises. So a statement
+    directly in it runs only after those above have succeeded, also when an import cycle or a function has run other
+    code of the module before.
+    """
+    bindings = context.bindings
+    file = bindings.modules[symbol.module].file
+    if (
+        len(bindings.binding_occurrences_of(symbol)) != 1
+        or any(
+            one.role in _ROLES_THAT_UNBIND for one in bindings.occurrences_of(symbol)
+        )
+        or symbol.name in names_of_submodules(context.workspace, file)
+    ):
+        return False
+    body = file.tree.body
+    if statement in body:
+        above = body[: body.index(statement)]
+        return any(_always_binds(one, symbol.name) for one in above)
+    reads = _reads_in_its_module(context, symbol)
+    return _why_global_may_be_read_early(context, symbol, reads) is None
+
+
+def _reads_in_its_module(context: AnalyzedWorkspace, symbol: Symbol) -> list[ast.Name]:
+    file = context.bindings.modules[symbol.module].file
+    return [
+        o.node
+        for o in context.bindings.occurrences_of(symbol)
+        if o.file == file.path and isinstance(o.node, ast.Name) and _reads(o.role)
+    ]
 
 
 def _reads(role: OccurrenceRole) -> bool:

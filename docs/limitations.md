@@ -412,10 +412,28 @@ This applies to every refactoring that checks for code using a module-level name
 - A variable gets its type only where it is assigned: `x: int` without a value is not added.
 - Whether the type is right is not checked, and no import is added for it.
 - Code outside the workspace that reads annotations is not seen: a documentation generator, or a framework that finds the module or a test by itself, as pytest and its plugins do.
+  Plugins such as pytest-asyncio, anyio, Hypothesis and typeguard get every test, with a mark of pytest or without one, and may read its annotations.
 - `__annotations__`, `inspect.signature`, `help`, and the source text show the type; that is refused only where the workspace may read it.
 - Code that finds a function by a name that it computes, by `eval` or `exec`, or through a frame is not looked for.
   The program can behave differently when that code also reads the annotations, or gives the function to a library that does, as in `inspect.signature(getattr(order, name))`.
   Such a reader can also fail: `typing.get_type_hints` raises a `NameError` for a type that is imported only under `if TYPE_CHECKING:`.
+- Code that deletes or replaces the name of a type is looked for only where the module that gets the type shows it, as `del Any` does.
+  It is not looked for in what other modules do, nor where it goes through the globals of a function, a frame or a module, `setattr`, `delattr`, `exec`, `builtins`, `sys.modules`, `mock.patch`, `reload` or `gc`.
+  The `def` below then fails with a `NameError` when it runs, once `price` has the type `Any`:
+
+  ```python
+  from typing import Any
+
+  def drop(): ...
+
+  drop.__globals__.pop("Any")
+
+  def total(price): ...
+  ```
+
+  That happens only where Python evaluates annotations: before Python 3.14, and without `from __future__ import annotations`.
+- Code that replaces a mark of pytest, as `pytest.mark.skip = register` or `mock.patch("pytest.mark.skip")` does, is not looked for.
+  The program can behave differently when the replacement reads the annotations of the function that it decorates.
 - Code that lists the names of a module, as with `globals()`, can see the `__annotations__` that its first variable with a type adds.
 
 ## Reorder Parameters

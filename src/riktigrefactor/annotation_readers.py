@@ -70,6 +70,11 @@ _DECORATORS_THAT_GIVE_SOMETHING_ELSE = {
     "builtins.property",
     "functools.cached_property",
 }
+_MARKS_OF_PYTEST = {
+    "filterwarnings", "parametrize", "skip", "skipif", "usefixtures", "xfail",
+}  # fmt: skip
+"""Its own ones. Applying a mark only sets the attribute `pytestmark` of the function, and gives the function back. pytest
+gets a test also without a mark, and looks only at the names, kinds and default values of its parameters."""
 _ACCESSORS_OF_A_PROPERTY = {"setter", "getter", "deleter"}
 _METHODS_THAT_SIGNATURE_READS_OF_A_CLASS = {"__call__", "__init__", "__new__"}
 _READING_ROLES = {OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ}
@@ -255,7 +260,21 @@ class AnnotationReaders:
             and isinstance(decorator.value, ast.Name)
         ):
             return True
-        return self._path_of(file, decorator) in _DECORATORS_THAT_DO_NOT_READ
+        return self._path_of(
+            file, decorator
+        ) in _DECORATORS_THAT_DO_NOT_READ or self._is_mark_of_pytest(file, decorator)
+
+    def _is_mark_of_pytest(self, file: SourceFile, decorator: ast.expr) -> bool:
+        path = self._path_of(file, decorator) or ""
+        name = path.rpartition(".")[2]
+        return (
+            name in _MARKS_OF_PYTEST
+            and path == f"pytest.mark.{name}"
+            and not (
+                isinstance(decorator, ast.Call) and _may_mark_its_argument(decorator)
+            )
+            and self.code_that_reads_annotations() is None
+        )
 
     def _path_of(self, file: SourceFile, node: ast.expr) -> str | None:
         """`typing.final`, also for a call such as `typing.final()`, for a name of the standard library."""
@@ -420,6 +439,16 @@ class AnnotationReaders:
             elif definition[1] is wanted:
                 return True
         return False
+
+
+def _may_mark_its_argument(call: ast.Call) -> bool:
+    """`pytest.mark.skip(function)` marks that function and gives it back, so then it is the decorator."""
+    has_name = any(keyword.arg is not None for keyword in call.keywords)
+    if has_name or not call.args:
+        return False
+    if any(isinstance(argument, ast.Starred) for argument in call.args):
+        return True
+    return len(call.args) < 2 and not isinstance(call.args[0], ast.Constant)
 
 
 def _top(module: str) -> str:
