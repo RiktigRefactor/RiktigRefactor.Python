@@ -16,6 +16,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Union
 
+from riktigrefactor.class_families import class_named, classes_below
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.compared_strings import is_only_compared, reads_of
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -457,7 +458,10 @@ class AnnotationReaders:
         """`@dataclass` writes the signature into the docstring of a class that has none."""
         without_docstring = [
             (other, one)
-            for other, one in [(file, class_node), *self._classes_below(class_node)]
+            for other, one in [
+                (file, class_node),
+                *classes_below(self.context, class_node),
+            ]
             if ast.get_docstring(one) is None
         ]
         for use in self.context.bindings.meanings.uses_of(_DATACLASS):
@@ -495,7 +499,7 @@ class AnnotationReaders:
             )
         if not isinstance(self.context.parents.of(file, class_node), ast.Module):
             yield Reader(f"the code around {class_node.name}", where)
-        for other, below in self._classes_below(class_node):
+        for other, below in classes_below(self.context, class_node):
             yield Reader(
                 f"{below.name}, which is or may be a subclass of {class_node.name},",
                 other.location_of_node(below),
@@ -546,7 +550,7 @@ class AnnotationReaders:
             names = {_last_name(base), _last_part(self._path_of(file, base))}
             if not names.isdisjoint(_BASES_THAT_MAKE_FIELDS):
                 return True
-            definition = None if origin is None else self._class_named(origin)
+            definition = None if origin is None else class_named(self.context, origin)
             if definition is not None and definition[1] is not class_node:
                 if self._has_a_base_that_makes_fields(*definition):
                     return True
@@ -656,7 +660,7 @@ class AnnotationReaders:
             if origin is None or is_metaclass:
                 yield Reader(unknown, where)
                 continue
-            definition = self._class_named(origin)
+            definition = class_named(self.context, origin)
             if definition is not None and definition[1] is not class_node:
                 yield from self._unknown_makers_of_class(*definition)
             elif part not in class_node.decorator_list or (
@@ -664,54 +668,6 @@ class AnnotationReaders:
                 or self.module_from_elsewhere() is not None
             ):
                 yield Reader(unknown, where)
-
-    def _class_named(self, origin: Symbol) -> tuple[SourceFile, ast.ClassDef] | None:
-        found = self.context.bindings.binding_occurrences_of(origin)
-        if len(found) == 1 and isinstance(found[0].node, ast.ClassDef):
-            return self.context.file(found[0].file), found[0].node
-        return None
-
-    def _classes_below(
-        self, class_node: ast.ClassDef
-    ) -> list[tuple[SourceFile, ast.ClassDef]]:
-        """Those that are, or may be, subclasses."""
-        others = [
-            (file, node, self._bases_in_workspace(file, node))
-            for file in self.context.workspace.files.values()
-            for node in ast.walk(file.tree)
-            if isinstance(node, ast.ClassDef) and node is not class_node
-        ]
-        below: list[tuple[SourceFile, ast.ClassDef]] = []
-        found = {class_node}
-        while found:
-            above = found
-            new = [
-                (file, node)
-                for file, node, bases in others
-                if bases is None or not above.isdisjoint(bases)
-            ]
-            found = {node for _, node in new}
-            others = [other for other in others if other[1] not in found]
-            below += new
-        return below
-
-    def _bases_in_workspace(
-        self, file: SourceFile, class_node: ast.ClassDef
-    ) -> list[ast.ClassDef] | None:
-        """None when one of them may be any class."""
-        bases: list[ast.ClassDef] = []
-        for base in class_node.bases:
-            value = base.value if isinstance(base, ast.Subscript) else base
-            origin = origin_of_expression(self.context, file, value)
-            if origin is None:
-                return None
-            if origin.kind in (SymbolKind.BUILTIN, SymbolKind.EXTERNAL):
-                continue
-            definition = self._class_named(origin)
-            if definition is None:
-                return None
-            bases.append(definition[1])
-        return bases
 
 
 def _may_mark_its_argument(call: ast.Call) -> bool:

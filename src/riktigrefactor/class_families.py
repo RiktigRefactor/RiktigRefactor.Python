@@ -147,6 +147,59 @@ def without_subscript(node: ast.expr) -> ast.expr:
     return node.value if isinstance(node, ast.Subscript) else node
 
 
+def class_named(
+    context: AnalyzedWorkspace, origin: Symbol
+) -> tuple[SourceFile, ast.ClassDef] | None:
+    found = context.bindings.binding_occurrences_of(origin)
+    if len(found) == 1 and isinstance(found[0].node, ast.ClassDef):
+        return context.file(found[0].file), found[0].node
+    return None
+
+
+def classes_below(
+    context: AnalyzedWorkspace, class_node: ast.ClassDef
+) -> list[tuple[SourceFile, ast.ClassDef]]:
+    """Those that are, or may be, subclasses."""
+    others = [
+        (file, node, _bases_in_workspace(context, file, node))
+        for file in context.workspace.files.values()
+        for node in ast.walk(file.tree)
+        if isinstance(node, ast.ClassDef) and node is not class_node
+    ]
+    below: list[tuple[SourceFile, ast.ClassDef]] = []
+    found = {class_node}
+    while found:
+        above = found
+        new = [
+            (file, node)
+            for file, node, bases in others
+            if bases is None or not above.isdisjoint(bases)
+        ]
+        found = {node for _, node in new}
+        others = [other for other in others if other[1] not in found]
+        below += new
+    return below
+
+
+def _bases_in_workspace(
+    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
+) -> list[ast.ClassDef] | None:
+    """None when one of them may be any class."""
+    bases: list[ast.ClassDef] = []
+    for base in class_node.bases:
+        value = base.value if isinstance(base, ast.Subscript) else base
+        origin = origin_of_expression(context, file, value)
+        if origin is None:
+            return None
+        if origin.kind in (SymbolKind.BUILTIN, SymbolKind.EXTERNAL):
+            continue
+        definition = class_named(context, origin)
+        if definition is None:
+            return None
+        bases.append(definition[1])
+    return bases
+
+
 class ClassFamilies:
     """With `trusts_type_hints`, a class that an annotation names is not open for that, and `type_hints` says what else
     an object is.
