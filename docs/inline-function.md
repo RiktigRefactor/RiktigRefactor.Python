@@ -83,7 +83,7 @@ When the statement would become `word = word`, it goes away.
 See [refusal-codes.md](../refusal-codes.md) for the codes.
 
 - The cursor is not on a call of a function defined once by a module-level `def`, or is on the `def` without `inlineAll` (`not-a-function-call`).
-- The function is async, decorated, generic, takes `*args` or `**kwargs`, has a dunder name, may be rebound or deleted, or may have its code or defaults replaced (`function-not-inlinable`).
+- The function is async, decorated, generic, takes `*args` or `**kwargs`, has a dunder name, may be rebound or deleted (also by `mock.patch.multiple("shop", **fakes)`, where the names are computed), or may have its code or defaults replaced (`function-not-inlinable`).
 - The body returns early, does not end in `return value`, creates a lambda, function, class, or generator expression, uses `yield`, `await`, `global`, or `nonlocal`, or uses `locals`, `vars`, `dir`, `eval`, `exec`, `globals`, `super`, `__class__`, or frames, also through functions such as `traceback.extract_stack` (`body-not-inlinable`).
 - A local of the body might be used before it is assigned, as it could then see a value from an earlier inlined call (`local-may-be-unassigned`).
   A local counts as assigned where every path from the start of the function assigns it, as in every branch of an `if` with an `else`, or raises an error; a `with` block can end early, unless it only opens files, and a loop may not run.

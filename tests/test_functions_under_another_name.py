@@ -576,6 +576,27 @@ SCENARIOS = {
                 """
         },
     ),
+    "inline a function that patch replaces under a computed name": Scenario(
+        "unittest.mock",
+        "patch",
+        "function-not-inlinable",
+        "inline-function",
+        {
+            "prices.py": """\
+                def total(a):
+                    return a
+
+                def show():
+                    return total(5)  # [total(5)]
+                """,
+            "main.py": """\
+                import prices
+                IMPORT_IT
+                with FUNCTION.multiple("prices", **{"to" + "tal": lambda a: 7}):
+                    print(prices.show())
+                """,
+        },
+    ),
     "introduce a parameter for a logging call": Scenario(
         "logging",
         "warning",
