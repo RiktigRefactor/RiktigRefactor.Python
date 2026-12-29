@@ -443,7 +443,12 @@ def test_marks_of_pytest_itself(decorator):
         "@pytest.mark.skip(typeguard)",
         "@pytest.mark.parametrize(*arguments)",
         "@pytest.mark.parametrize(typeguard, **{})",
-        "@pytest.mark.skip()(typeguard)",
+        pytest.param(
+            "@pytest.mark.skip()(typeguard)",
+            marks=pytest.mark.skipif(
+                sys.version_info < (3, 9), reason="new in Python 3.9"
+            ),
+        ),
     ],
 )
 def test_decorators_that_are_not_certainly_a_mark_of_pytest_itself(decorator):
