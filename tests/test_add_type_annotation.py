@@ -383,3 +383,28 @@ def test_a_mark_with_files_that_may_read_annotations(files):
     found = _add_to_a_test("@pytest.mark.parametrize('x', ['a'])", files=files)
 
     assert found.startswith("annotations-may-be-read")
+
+
+@pytest.mark.parametrize(
+    "above",
+    [
+        "print('a' == '__annotations__', 'a' in ('b', '__annotations__'))",
+        "NAMES = frozenset({'__annotations__'})\nprint('a' in NAMES)",
+    ],
+)
+def test_a_string_that_is_only_compared_reads_no_annotations(above):
+    assert "x: \"str\" = 'abc'" in _add_to_a_test("@pytest.mark.skip", above=above)
+
+
+@pytest.mark.parametrize(
+    "above",
+    [
+        "NAMES = {'__annotations__'}\nfor name in NAMES: print(getattr(print, name))",
+        "class A:\n    NAMES = {'__annotations__'}\n    known = 'a' in NAMES",
+        "def frozenset(names): return names\nprint('a' in frozenset(['__annotations__']))",
+    ],
+)
+def test_a_string_that_may_be_used_to_read_annotations(above):
+    found = _add_to_a_test("@pytest.mark.skip", above=above)
+
+    assert found.startswith("annotations-may-be-read")
