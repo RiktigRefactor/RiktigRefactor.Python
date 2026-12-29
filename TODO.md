@@ -113,6 +113,8 @@
 - Change Type Annotation:
   - Run an [adversarial pass](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#5-adversarial-pass) by another model than the one that wrote it, and add its attacks to the [corpus](docs/corpus.md).
   - The random programs of the corpus don't try it, as their functions have no types.
+  - The adversarial pass should also try `allowAnnotationReaders`, for this and for Add Type Annotation.
+  - With `allowAnnotationReaders`, only the first place where a library gets an object of the class has a warning, since the search stops there.
   - Variables of a class are refused for a base class or a subclass that is plain too, and for a value that is a name or a call.
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
   Run adversarial passes on it until one finds nothing, also with stubs, `atexit`, `signal`, pytest plugins and older Pythons than 3.15.

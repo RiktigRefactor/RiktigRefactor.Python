@@ -41,6 +41,7 @@ A type that is only a string does nothing, whatever it says.
 
 **Something read it.**
 What could read the new type could read the old one, so one check covers both.
+With `--allow-annotation-readers` [you vouch for the readers](add-type-annotation.md#readers-that-you-vouch-for), as for a type that is added.
 
 **The function around it changes.**
 A type that names a variable of a function or class around it makes Python keep that variable for the function, also where the type is never evaluated.
@@ -49,6 +50,8 @@ So its names must be those of the module, builtins, or names that nothing binds,
 
 A variable in the body of a class can be a field, as for `@dataclass`.
 It is accepted only in a class directly in a module that has no decorator, base class, metaclass or subclass, whose body runs nothing, and that is only called or used for its members, where no code of the workspace lists the members of an object or calls `dataclass`.
+With `--allow-annotation-readers`, other classes are accepted too, except those whose variables are certainly fields: with `@dataclass`, `NamedTuple` or `TypedDict`.
+Frameworks outside the standard library that make fields, such as attrs and pydantic, only give the warning.
 
 ## Hazards
 

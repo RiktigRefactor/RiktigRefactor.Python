@@ -24,7 +24,7 @@ The other refactorings take a cursor: `MoveToModuleLevelRequest`, `RemoveDeadAss
 `ChainExclusiveIfsRequest` takes a cursor and `allow_custom_equality`, for `riktigrefactor.chain_exclusive_ifs.chain_exclusive_ifs`.
 `IntroduceEmptyConditionalRequest` takes a cursor, the `condition`, `allow_custom_equality`, and `allow_unproven_boolean`, for `riktigrefactor.introduce_empty_conditional.introduce_empty_conditional`.
 `IntroduceParameterRequest` takes a range, `new_name` and `use_default_value`, for `riktigrefactor.introduce_parameter.introduce_parameter`.
-`AddTypeAnnotationRequest` takes a cursor, and `type`, or `types`, a tuple of pairs of a name and a type, for `riktigrefactor.add_type_annotation.add_type_annotation`.
+`AddTypeAnnotationRequest` takes a cursor, `type`, or `types`, a tuple of pairs of a name and a type, and `allow_annotation_readers`, for `riktigrefactor.add_type_annotation.add_type_annotation`.
 `ChangeTypeAnnotationRequest` takes the same, for `riktigrefactor.change_type_annotation.change_type_annotation`.
 `RemoveUnusedReturnedValueRequest` takes a cursor and `allow_earlier_release`, for `riktigrefactor.remove_unused_returned_value.remove_unused_returned_value`.
 `RemoveEmptyConditionalRequest` takes a cursor, `allow_custom_equality`, `allow_unproven_boolean`, and `allow_fewer_evaluations`, for `riktigrefactor.remove_empty_conditional.remove_empty_conditional`.

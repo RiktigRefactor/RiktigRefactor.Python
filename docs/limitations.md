@@ -434,6 +434,9 @@ This applies to every refactoring that checks for code using a module-level name
   That happens only where Python evaluates annotations: before Python 3.14, and without `from __future__ import annotations`.
 - Code that replaces a mark of pytest, as `pytest.mark.skip = register` or `mock.patch("pytest.mark.skip")` does, is not looked for.
   The program can behave differently when the replacement reads the annotations of the function that it decorates.
+- With `allowAnnotationReaders`, a reader that you vouched for can do something else because of the type.
+  A framework outside the standard library that certainly uses the types, such as click, attrs or pydantic, only gives the warning, and so does `singledispatch` that comes from a library, as in `@library.show.register`.
+- With `allowAnnotationReaders`, there is one warning for each place where a function is used as a value, which names one of the things that may read annotations, and one for the first place where a library gets an object of its class: check the others yourself.
 - Code that lists the names of a module, as with `globals()`, can see the `__annotations__` that its first variable with a type adds.
 
 ## Change Type Annotation
