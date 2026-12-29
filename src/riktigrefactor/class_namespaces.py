@@ -23,10 +23,12 @@ from riktigrefactor.semantics import (
     Symbol,
     SymbolKind,
 )
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.standard_library import (
+    MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED,
+    STANDARD_LIBRARY_MODULES,
+)
 from riktigrefactor.workspace import SourceFile
 
-_STANDARD_MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED = {"antigravity", "this"}
 _STANDARD_METACLASSES_WITH_A_MAPPING_THAT_ONLY_WATCHES_ASSIGNMENTS = {
     ("enum", "EnumType"),
     ("enum", "EnumMeta"),
@@ -223,7 +225,7 @@ def standard_object(origin: Symbol) -> object | None:
     top = module.partition(".")[0]
     if (
         top not in STANDARD_LIBRARY_MODULES
-        or top in _STANDARD_MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED
+        or top in MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED
     ):
         return None
     try:

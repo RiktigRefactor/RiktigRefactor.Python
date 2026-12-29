@@ -20,14 +20,16 @@ from typing import TYPE_CHECKING
 
 from riktigrefactor.dunder_all import DunderAllElsewhere
 from riktigrefactor.import_roots import ImportRoots, is_key_without_a_module_name
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.standard_library import (
+    MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED,
+    STANDARD_LIBRARY_MODULES,
+)
 from riktigrefactor.workspace import SourceFile, Workspace
 
 if TYPE_CHECKING:
     from riktigrefactor.protocol import Location
     from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol
 
-_STANDARD_MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED = {"antigravity", "this"}
 _WORDS_OF_CODE_THAT_LOADS_MODULES_BY_NAME = (
     "import_module",
     "__import__",
@@ -650,7 +652,7 @@ def _public_names_of_standard_module(module: str) -> frozenset[str] | None:
     top = module.partition(".")[0]
     if (
         top not in STANDARD_LIBRARY_MODULES
-        or top in _STANDARD_MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED
+        or top in MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED
     ):
         return None
     try:
