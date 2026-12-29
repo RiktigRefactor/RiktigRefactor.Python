@@ -346,13 +346,26 @@ def _run(arguments: argparse.Namespace) -> tuple[Workspace, Workspace, Result]:
     return original, workspace, result
 
 
+def _describe_place(location: Location | None) -> str:
+    if location is None:
+        return ""
+    return f" ({location.file}:{location.start.line}:{location.start.column})"
+
+
+def _print_warnings(result: Success | BatchResult) -> None:
+    for warning in result.warnings:
+        print(
+            f"warning [{warning.code}]{_describe_place(warning.location)}: {warning.message}",
+            file=sys.stderr,
+        )
+
+
 def _describe_refusal(result: Result) -> str:
     lines = []
     for reason in result.reasons:
-        where = ""
-        if reason.location is not None:
-            where = f" ({reason.location.file}:{reason.location.start.line}:{reason.location.start.column})"
-        lines.append(f"refused [{reason.code}]{where}: {reason.message}")
+        lines.append(
+            f"refused [{reason.code}]{_describe_place(reason.location)}: {reason.message}"
+        )
         if reason.suggestion:
             lines.append(f"  suggestion: {reason.suggestion}")
     return "\n".join(lines)
@@ -428,8 +441,7 @@ def _main_batch(arguments: argparse.Namespace) -> int:
             if path in workspace.files
         }
         sys.stdout.write(unified_diff(original_texts, new_texts))
-        for warning in result.warnings:
-            print(f"warning [{warning.code}]: {warning.message}", file=sys.stderr)
+        _print_warnings(result)
     if not arguments.json and result.commit is not None:
         print(result.commit.text, end="")
     if result.status == BatchStatus.SUCCESS:
@@ -689,8 +701,7 @@ def _main(arguments: argparse.Namespace) -> int:
                 _describe_occurrences(result.replaced_occurrences, arguments.command),
                 file=sys.stderr,
             )
-        for warning in result.warnings:
-            print(f"warning [{warning.code}]: {warning.message}", file=sys.stderr)
+        _print_warnings(result)
     return exit_code
 
 
