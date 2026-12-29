@@ -1244,7 +1244,7 @@ def _functions_that_find_a_member(
             if (
                 isinstance(argument, ast.Constant)
                 and argument.value in names
-                and not _is_workspace_class_name(context, module, call.args[0])
+                and not is_workspace_class_name(context, module, call.args[0])
             ):
                 yield (
                     DynamicAccess.GETATTR,
@@ -1306,7 +1306,7 @@ def import_of_the_namespace_of(
     return None
 
 
-def _is_workspace_class_name(
+def is_workspace_class_name(
     context: AnalyzedWorkspace, module: ModuleBindings, node: ast.AST
 ) -> bool:
     """True for a name that is bound only by `class` statements: attributes of a class are not module globals."""

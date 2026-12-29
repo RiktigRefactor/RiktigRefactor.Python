@@ -46,7 +46,7 @@ An import can run a module, which can do anything, so one of these must hold:
   Some of them load a submodule of another package, in some versions of Python: `typing` loads `collections.abc`, and `pathlib` loads `urllib.parse`.
   So the removal is refused when a file reads such a submodule as an attribute, as `collections.abc.Mapping`, without an import of the submodule directly in the module before it.
 - Where the workspace reads `sys.modules`, which can unload a module so that importing it runs it again, the first two hold only for standard library modules from the short list.
-- The module is a workspace module that is free of import effects, and so are the packages that hold it, nothing in the workspace reads `sys.modules`, and nothing reads an attribute named like the module or a package between it and the top (which loading it sets).
+- The module is a workspace module that is free of import effects, and so are the packages that hold it, nothing in the workspace reads `sys.modules`, and nothing reads an attribute named like the module or a package between it and the top (which loading it sets), also with `hasattr(shop, "pricing")` and the like, or as a plain name in the package's `__init__.py`.
   Free of import effects means that each statement directly in the module is one of these, so that running it cannot do anything or raise:
   - a docstring or `pass`;
   - an import of a standard library module from the short list, or of a workspace module that is itself free of import effects, without a cycle back, of names that the module always defines;

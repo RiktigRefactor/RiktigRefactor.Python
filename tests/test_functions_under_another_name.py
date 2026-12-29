@@ -597,6 +597,22 @@ SCENARIOS = {
                 """,
         },
     ),
+    "remove the import of a submodule that hasattr looks for": Scenario(
+        "builtins",
+        "hasattr",
+        "import-may-have-effects",
+        "remove-unused-import",
+        {
+            "shop/__init__.py": "",
+            "shop/prices.py": "RATE = 2\n",
+            "main.py": """\
+                IMPORT_IT
+                import shop
+                from shop.prices import RATE  # |RATE
+                print(FUNCTION(shop, "prices"))
+                """,
+        },
+    ),
     "introduce a parameter for a logging call": Scenario(
         "logging",
         "warning",
