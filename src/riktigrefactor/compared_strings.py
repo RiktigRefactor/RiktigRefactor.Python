@@ -16,7 +16,7 @@ from riktigrefactor.semantics import (
 )
 from riktigrefactor.workspace import SourceFile
 
-READING_ROLES = {OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ}
+_READING_ROLES = {OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ}
 
 
 def is_only_compared(
@@ -54,5 +54,5 @@ def is_only_compared(
 
 def reads_of(context: AnalyzedWorkspace, symbol: Symbol) -> Iterator[Occurrence]:
     for occurrence in context.bindings.occurrences_with_origin(symbol):
-        if occurrence.role in READING_ROLES:
+        if occurrence.role in _READING_ROLES:
             yield occurrence

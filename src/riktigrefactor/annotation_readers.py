@@ -17,12 +17,8 @@ from dataclasses import dataclass
 from typing import Union
 
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
-from riktigrefactor.compared_strings import READING_ROLES, is_only_compared, reads_of
+from riktigrefactor.compared_strings import is_only_compared, reads_of
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
-from riktigrefactor.names_set_from_outside import (
-    attribute_may_be_replaced,
-    code_that_may_change_a_namespace,
-)
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import (
@@ -78,13 +74,6 @@ _MARKS_OF_PYTEST = {
 }  # fmt: skip
 """Its own ones. Applying a mark only sets the attribute `pytestmark` of the function, and gives the function back. pytest
 gets a test also without a mark, and looks only at the names, kinds and default values of its parameters."""
-_NAMES_THAT_MAKE_A_MARK = {
-    "__call__", "__getattr__", "MarkDecorator", "mark", "store_mark", "with_args",
-}  # fmt: skip
-_PYTEST_AND_ITS_MARKS = {
-    Symbol(SymbolKind.EXTERNAL, "pytest", (), ""),
-    Symbol(SymbolKind.EXTERNAL, "pytest", (), "mark"),
-}
 _ACCESSORS_OF_A_PROPERTY = {"setter", "getter", "deleter"}
 _METHODS_THAT_SIGNATURE_READS_OF_A_CLASS = {"__call__", "__init__", "__new__"}
 
@@ -254,51 +243,7 @@ class AnnotationReaders:
             and not (
                 isinstance(decorator, ast.Call) and _may_mark_its_argument(decorator)
             )
-            and not self._marks_of_pytest_may_be_replaced(name)
             and self.code_that_reads_annotations() is None
-        )
-
-    def _marks_of_pytest_may_be_replaced(self, name: str) -> bool:
-        return (
-            any(
-                attribute_may_be_replaced(self.context, one)
-                for one in (name, *_NAMES_THAT_MAKE_A_MARK)
-            )
-            or code_that_may_change_a_namespace(self.context) is not None
-            or self._pytest_is_used_as_a_value()
-        )
-
-    def _pytest_is_used_as_a_value(self) -> bool:
-        """`setattr(pytest, ...)`, `vars(pytest.mark)` or `pytest.__dict__`, and not only `pytest.mark.skip`.
-
-        Every attribute `mark` counts, whatever it belongs to.
-        """
-        key = "pytest-is-used-as-a-value"
-        if key not in self.context.cache:
-            self.context.cache[key] = any(
-                not self._is_owner_of_a_plain_attribute(file, node)
-                for file, node in self._uses_of_pytest()
-            )
-        return bool(self.context.cache[key])
-
-    def _uses_of_pytest(self) -> Iterator[tuple[SourceFile, ast.AST]]:
-        bindings = self.context.bindings
-        for use in bindings.occurrences:
-            if use.role in READING_ROLES and not _PYTEST_AND_ITS_MARKS.isdisjoint(
-                bindings.possible_origins_of(use.symbol)
-            ):
-                yield self.context.file(use.file), use.node
-        for file in self.context.workspace.files.values():
-            for node in ast.walk(file.tree):
-                if isinstance(node, ast.Attribute) and node.attr == "mark":
-                    yield file, node
-
-    def _is_owner_of_a_plain_attribute(self, file: SourceFile, node: ast.AST) -> bool:
-        parent = self.context.parents.of(file, node)
-        return (
-            isinstance(parent, ast.Attribute)
-            and parent.value is node
-            and not parent.attr.startswith("__")
         )
 
     def _path_of(self, file: SourceFile, node: ast.expr) -> str | None:
@@ -586,7 +531,7 @@ class AnnotationReaders:
 def _may_mark_its_argument(call: ast.Call) -> bool:
     """`pytest.mark.skip(function)` marks that function and gives it back, so then it is the decorator."""
     has_name = any(keyword.arg is not None for keyword in call.keywords)
-    if has_name or not (call.args or call.keywords):
+    if has_name or not call.args:
         return False
     if any(isinstance(argument, ast.Starred) for argument in call.args):
         return True

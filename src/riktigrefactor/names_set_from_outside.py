@@ -12,11 +12,8 @@ import builtins
 import re
 from collections.abc import Iterator
 
-from riktigrefactor.class_namespaces import origin_of_expression
-from riktigrefactor.compared_strings import is_only_compared
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
-    _module_importing_function_reads,
     code_in_a_string_may_spell,
     import_of_the_namespace_of,
     sys_modules_reads,
@@ -51,14 +48,6 @@ _FUNCTIONS_THAT_ONLY_READ = {
     "id",
     "isinstance",
 }
-_ATTRIBUTES_WITH_GLOBALS = {"__globals__", "f_globals"}
-_METHODS_THAT_CHANGE_A_DICT = {
-    "__delitem__", "__setitem__", "clear", "pop", "popitem", "setdefault", "update",
-}  # fmt: skip
-_NAMES_THAT_ENCODE_JSON = {
-    "JSONEncoder", "_iterencode", "_make_iterencode", "c_make_encoder", "encode", "iterencode",
-}  # fmt: skip
-_METHODS_THAT_READ_A_DICT = {"copy", "get", "items", "keys", "values"}
 
 
 def may_be_a_builtin(context: AnalyzedWorkspace, name: str) -> bool:
@@ -216,20 +205,22 @@ def _may_name_a_global_or_builtin(value: object, name: str) -> bool:
 
 def why_global_may_be_unbound(context: AnalyzedWorkspace, symbol: Symbol) -> str | None:
     """None when a statement that always runs binds the global before any name in its module reads it, for good."""
-    bindings = context.bindings
-    file = bindings.modules[symbol.module].file
-    occurrences = bindings.occurrences_of(symbol)
-    reads = [
-        o.node
-        for o in occurrences
-        if o.file == file.path and isinstance(o.node, ast.Name) and _reads(o.role)
-    ]
+    occurrences = context.bindings.occurrences_of(symbol)
+    reads = _reads_in_its_module(context, symbol)
     if not reads:
         return None
     if any(occurrence.role in _ROLES_THAT_UNBIND for occurrence in occurrences):
         return "it is deleted, by del or at the end of an except clause"
     if global_may_be_rebound(context, symbol):
         return "other code may delete it from the module"
+    return _why_global_may_be_read_early(context, symbol, reads)
+
+
+def _why_global_may_be_read_early(
+    context: AnalyzedWorkspace, symbol: Symbol, reads: list[ast.Name]
+) -> str | None:
+    """None when a statement that always runs binds the global before any of these reads in its module."""
+    file = context.bindings.modules[symbol.module].file
     definition = next(
         (
             statement
@@ -253,30 +244,42 @@ def why_global_may_be_unbound(context: AnalyzedWorkspace, symbol: Symbol) -> str
     return None
 
 
-def why_global_may_be_unbound_at(
+def module_binds_type_before(
     context: AnalyzedWorkspace, symbol: Symbol, statement: ast.stmt
-) -> str | None:
-    """None when a statement above this one, both directly in the body of the module, binds the global, and nothing
-    unbinds it.
+) -> bool:
+    """Whether the module itself shows that the global has the value of its only definition when Python evaluates a type in
+    this statement.
 
-    The body runs once, from the top, and stops when a statement raises. So this statement runs only after the one that
-    binds the global has succeeded, also when an import cycle or a function has run other code of the module before.
+    Code that changes the global in another way, as `function.__globals__.pop(name)` does, is not looked for: see
+    docs/limitations.md. The body of the module runs from the top, and stops when a statement raises. So a statement
+    directly in it runs only after those above have succeeded, also when an import cycle or a function has run other
+    code of the module before.
     """
-    body = context.bindings.modules[symbol.module].file.tree.body
-    if statement not in body:
-        return "the statement is not directly in the body of the module"
-    if any(
-        occurrence.role in _ROLES_THAT_UNBIND
-        for occurrence in context.bindings.occurrences_of(symbol)
+    bindings = context.bindings
+    file = bindings.modules[symbol.module].file
+    if (
+        len(bindings.binding_occurrences_of(symbol)) != 1
+        or any(
+            one.role in _ROLES_THAT_UNBIND for one in bindings.occurrences_of(symbol)
+        )
+        or symbol.name in names_of_submodules(context.workspace, file)
     ):
-        return "it is deleted, by del or at the end of an except clause"
-    if global_may_be_rebound(context, symbol):
-        return "other code may delete it from the module"
-    if not any(
-        _always_binds(above, symbol.name) for above in body[: body.index(statement)]
-    ):
-        return "no statement above it that always runs binds it"
-    return None
+        return False
+    body = file.tree.body
+    if statement in body:
+        above = body[: body.index(statement)]
+        return any(_always_binds(one, symbol.name) for one in above)
+    reads = _reads_in_its_module(context, symbol)
+    return _why_global_may_be_read_early(context, symbol, reads) is None
+
+
+def _reads_in_its_module(context: AnalyzedWorkspace, symbol: Symbol) -> list[ast.Name]:
+    file = context.bindings.modules[symbol.module].file
+    return [
+        o.node
+        for o in context.bindings.occurrences_of(symbol)
+        if o.file == file.path and isinstance(o.node, ast.Name) and _reads(o.role)
+    ]
 
 
 def _reads(role: OccurrenceRole) -> bool:
@@ -307,17 +310,9 @@ def _always_binds(statement: ast.stmt, name: str) -> bool:
 
 
 def why_global_may_be_set_from_outside(
-    context: AnalyzedWorkspace,
-    file: SourceFile,
-    name: str,
-    *,
-    type_in_a_cast_counts: bool = True,
+    context: AnalyzedWorkspace, file: SourceFile, name: str
 ) -> tuple[str, Location | None] | None:
-    """Code that may set or delete the name on the module object, whether or not the module has such a global itself.
-
-    Any string that is the name counts, since it may be given to `setattr`. The first argument of `typing.cast` never
-    is: `cast` ignores it, and nothing else has the string.
-    """
+    """Code that may set or delete the name on the module object, whether or not the module has such a global itself."""
     bindings = context.bindings
     if bindings.global_is_set_by_name_elsewhere(file.module_key, name):
         return f"other code sets {name} on the module", None
@@ -354,222 +349,13 @@ def why_global_may_be_set_from_outside(
                 if is_on_unknown_object and not is_own_attribute:
                     location = other.location_of_node(node)
             elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if (
-                    may_get_module_by_name
-                    and node.value == name
-                    and (
-                        type_in_a_cast_counts
-                        or not _is_type_in_a_cast(context, other, node)
-                    )
-                ):
+                if may_get_module_by_name and node.value == name:
                     location = other.location_of_node(node)
             elif may_get_module_by_name and _sets_a_computed_name(node):
                 location = other.location_of_node(node)
             if location is not None:
                 return f"this may set {name} on the module", location
     return None
-
-
-def _is_type_in_a_cast(
-    context: AnalyzedWorkspace, file: SourceFile, node: ast.Constant
-) -> bool:
-    call = context.parents.of(file, node)
-    if not (isinstance(call, ast.Call) and call.args and call.args[0] is node):
-        return False
-    origin = origin_of_expression(context, file, call.func)
-    return (
-        origin is not None
-        and origin.kind is SymbolKind.EXTERNAL
-        and (origin.module, origin.name) == ("typing", "cast")
-        and not attribute_may_be_replaced(context, "cast")
-    )
-
-
-def attribute_may_be_replaced(context: AnalyzedWorkspace, name: str) -> bool:
-    """Code of the workspace may set an attribute of this name on some object, such as a module of a library."""
-    key = ("attribute-may-be-replaced", name)
-    if key not in context.cache:
-        context.cache[key] = any(
-            _may_set_an_attribute(node, name)
-            for file in context.workspace.files.values()
-            for node in ast.walk(file.tree)
-        )
-    return bool(context.cache[key])
-
-
-def _may_set_an_attribute(node: ast.AST, name: str) -> bool:
-    if isinstance(node, ast.Attribute):
-        return node.attr == name and not isinstance(node.ctx, ast.Load)
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value == name or node.value.endswith("." + name)
-    return _sets_a_computed_name(node) or (
-        isinstance(node, ast.Call) and _gives_a_computed_name(node)
-    )
-
-
-def code_that_may_change_a_namespace(context: AnalyzedWorkspace) -> Location | None:
-    """The first code that gets the globals of some module as a dict, without naming the module, and does more with them
-    than look one up: `function.__globals__`, `frame.f_globals`, and, where code gets a module by a string,
-    `module.__dict__` and `vars(module)`, or `module.__setattr__`. An attribute whose name is computed counts only when
-    it is changed at once.
-    """
-    key = "code-that-may-change-a-namespace"
-    if key not in context.cache:
-        context.cache[key] = next(_changes_of_a_namespace(context), None)
-    found: Location | None = context.cache[key]
-    return found
-
-
-def _changes_of_a_namespace(context: AnalyzedWorkspace) -> Iterator[Location]:
-    may_get_module_by_name = (
-        next(sys_modules_reads(context), None) is not None
-        or next(_module_importing_function_reads(context), None) is not None
-        or context.bindings.any_module_may_be_changed()
-    )
-    for file in context.workspace.files.values():
-        for node in ast.walk(file.tree):
-            if _is_text_with_globals(node):
-                changes = not is_only_compared(context, file, node)
-            elif (
-                isinstance(node, ast.Attribute)
-                and node.attr in _ATTRIBUTES_WITH_GLOBALS
-            ) or (may_get_module_by_name and _is_dict_of_an_object(node)):
-                changes = not (
-                    _only_looks_one_up(context, file, node)
-                    or _is_given_to_json(context, file, node)
-                )
-            else:
-                changes = _changes_what_a_computed_name_gives(context, file, node) or (
-                    may_get_module_by_name and _sets_through_a_dunder(node)
-                )
-            if changes:
-                yield file.location_of_node(node)
-
-
-def _is_text_with_globals(node: ast.AST) -> bool:
-    """As in `getattr(function, "__globals__")` or `mock.patch.dict("shop.__dict__")`."""
-    return (
-        isinstance(node, ast.Constant)
-        and isinstance(node.value, str)
-        and (node.value in _ATTRIBUTES_WITH_GLOBALS or node.value.endswith(".__dict__"))
-    )
-
-
-def _changes_what_a_computed_name_gives(
-    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
-) -> bool:
-    """`getattr(function, name).clear()`, where the name could be `__globals__`."""
-    if not (
-        isinstance(node, ast.Call)
-        and _is_name(node.func, "getattr")
-        and not (len(node.args) > 1 and isinstance(node.args[1], ast.Constant))
-    ):
-        return False
-    parent = context.parents.of(file, node)
-    if isinstance(parent, ast.Subscript):
-        return parent.value is node and not isinstance(parent.ctx, ast.Load)
-    return isinstance(parent, ast.Attribute) and (
-        parent.attr in _METHODS_THAT_CHANGE_A_DICT
-    )
-
-
-def _is_given_to_json(
-    context: AnalyzedWorkspace, file: SourceFile, namespace: ast.AST
-) -> bool:
-    """`json.dumps(order, default=lambda one: one.__dict__)`, also with `json.dump`.
-
-    The encoder of `json` only iterates over the items of a dict that `default` gives, and keeps it no longer than the
-    call. An encoder given as `cls` could do anything, and so could one that code of the workspace has changed.
-    """
-    function = context.parents.of(file, namespace)
-    if not (isinstance(function, ast.Lambda) and function.body is namespace):
-        return False
-    keyword = context.parents.of(file, function)
-    call = context.parents.of(file, keyword) if keyword is not None else None
-    if not (
-        isinstance(keyword, ast.keyword)
-        and keyword.arg == "default"
-        and isinstance(call, ast.Call)
-        and all(one.arg not in (None, "cls") for one in call.keywords)
-    ):
-        return False
-    origin = origin_of_expression(context, file, call.func)
-    return (
-        origin is not None
-        and origin.kind is SymbolKind.EXTERNAL
-        and origin.module == "json"
-        and origin.name in ("dump", "dumps")
-        and not any(
-            attribute_may_be_replaced(context, name)
-            for name in (origin.name, *_NAMES_THAT_ENCODE_JSON)
-        )
-        and not _uses_the_encoder_of_json(context)
-    )
-
-
-def _uses_the_encoder_of_json(context: AnalyzedWorkspace) -> bool:
-    """Code gets the class, or the module that has it, and so may change how it encodes; to base a class on it is fine."""
-    for file in context.workspace.files.values():
-        for node in ast.walk(file.tree):
-            if isinstance(node, (ast.Name, ast.Attribute)):
-                name = node.id if isinstance(node, ast.Name) else node.attr
-                parent = context.parents.of(file, node)
-                is_base = isinstance(parent, ast.ClassDef) and node in parent.bases
-                if name == "JSONEncoder" and not is_base:
-                    return True
-            elif isinstance(node, (ast.Import, ast.ImportFrom)):
-                module = getattr(node, "module", None)
-                for alias in node.names:
-                    path = f"{module}.{alias.name}" if module else alias.name
-                    renamed = alias.name == "JSONEncoder" and alias.asname
-                    if path.startswith("json.encoder") or renamed:
-                        return True
-            if isinstance(node, ast.Attribute) and node.attr == "encoder":
-                return True
-    return False
-
-
-def _sets_through_a_dunder(node: ast.AST) -> bool:
-    """`module.__setattr__(name, value)` and `object.__setattr__(module, name, value)`, but not those of `self`."""
-    if not (
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr in ("__setattr__", "__delattr__")
-    ):
-        return False
-    owner = node.func.value
-    is_of_super = isinstance(owner, ast.Call) and _is_name(owner.func, "super")
-    changed = [owner, *node.args[:1]]
-    return not (is_of_super or any(_is_name(one, "self", "cls") for one in changed))
-
-
-def _is_dict_of_an_object(node: ast.AST) -> bool:
-    if isinstance(node, ast.Attribute) and node.attr == "__dict__":
-        owner: ast.AST = node.value
-    elif (
-        isinstance(node, ast.Call)
-        and getattr(node.func, "id", getattr(node.func, "attr", None)) == "vars"
-        and node.args
-    ):
-        owner = node.args[0]
-    else:
-        return False
-    return not _is_name(owner, "self", "cls")
-
-
-def _is_name(node: ast.AST, *names: str) -> bool:
-    return isinstance(node, ast.Name) and node.id in names
-
-
-def _only_looks_one_up(
-    context: AnalyzedWorkspace, file: SourceFile, namespace: ast.AST
-) -> bool:
-    parent = context.parents.of(file, namespace)
-    if isinstance(parent, ast.Subscript):
-        return parent.value is namespace and isinstance(parent.ctx, ast.Load)
-    if isinstance(parent, ast.Attribute):
-        return parent.attr in _METHODS_THAT_READ_A_DICT
-    return isinstance(parent, ast.Compare)
 
 
 def why_unspelled_global_may_be_set(

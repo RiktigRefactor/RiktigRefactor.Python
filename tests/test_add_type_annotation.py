@@ -254,86 +254,18 @@ def test_a_variable_that_has_a_type():
     )
 
 
-@_BEFORE_PYTHON_3_14
-@pytest.mark.parametrize(
-    "change",
-    [
-        "(lambda: 0).__globals__.pop('An' + 'y')",
-        "namespace = (lambda: 0).__globals__",
-        "import sys; sys._getframe().f_globals.pop('An' + 'y')",
-        "import sys; getattr(sys._getframe(), 'f_globals').clear()",
-        "import sys; sys.modules['main'].__dict__.pop('An' + 'y')",
-        "import sys; vars(sys.modules['main']).pop('An' + 'y')",
-        "import sys; sys.modules['main'].__delattr__('An' + 'y')",
-        "import sys; object.__delattr__(sys.modules['main'], 'An' + 'y')",
-        "import importlib; importlib.import_module('main').__dict__.clear()",
-        "from unittest import mock; mock.patch.dict('main.__dict__').start()",
-        "getattr(lambda: 0, '__glob' + 'als__').clear()",
-        "NAMES = {'__globals__'}\nfor name in NAMES: print(getattr(print, name))",
-        "class A:\n    NAMES = {'__globals__'}\n    known = 'a' in NAMES",
-        "def frozenset(names): return names\nprint('a' in frozenset(['__globals__']))",
-    ],
-)
-def test_code_that_may_change_the_globals_of_any_module(change):
-    program = "from typing import Any\nimport other\ndef f(^x): return x\n"
-
-    found = _add(program, {"other.py": change + "\n"}, type="Any")
-
-    assert found.startswith("annotation-may-fail")
-
-
-@pytest.mark.parametrize(
-    "use",
-    [
-        "(lambda: 0).__globals__['__name__']",
-        "(lambda: 0).__globals__.get('size')",
-        "'size' in (lambda: 0).__globals__",
-        "print('a' == '__globals__', 'a' in ('b', 'f_globals'))",
-        "NAMES = frozenset({'__globals__'})\nprint('a' in NAMES)",
-        "import sys; sys.modules['main'].__dict__['f']",
-        "import sys; print(sys.modules)\nclass A:\n    def g(self): self.__dict__.clear()",
-    ],
-)
-def test_code_that_only_looks_a_global_up(use):
-    program = "from typing import Any\ndef f(^x): return x\n"
-
-    assert "x: Any" in _add(program, {"other.py": use + "\n"}, type="Any")
-
-
 _IN_A_CYCLE = {
     "main.py": "import other\nfrom typing import Any\ndef f(^x): return x\ndef later(): return Any\n",
     "other.py": "import main\n",
 }
 
 
-def _add_in_a_cycle(change: str = "") -> str:
-    """The module `other` imports the module that gets the type, and runs `change` before its `def` runs."""
-    return _add(
-        _IN_A_CYCLE["main.py"],
-        {"other.py": _IN_A_CYCLE["other.py"] + change + "\n"},
-        type="Any",
+def test_a_name_bound_above_in_a_module_that_an_import_cycle_enters_early():
+    found = _add(
+        _IN_A_CYCLE["main.py"], {"other.py": _IN_A_CYCLE["other.py"]}, type="Any"
     )
 
-
-def test_a_name_bound_above_in_a_module_that_an_import_cycle_enters_early():
-    assert "x: Any" in _add_in_a_cycle()
-
-
-@_BEFORE_PYTHON_3_14
-@pytest.mark.parametrize(
-    "change",
-    [
-        "main.Any = 1",
-        "del main.Any",
-        "delattr(main, 'Any')",
-        "vars(main).clear()",
-        "main.__dict__.pop('An' + 'y')",
-        "import sys; setattr(sys.modules['main'], 'An' + 'y', 1)",
-        "main.later.__globals__.clear()",
-    ],
-)
-def test_a_name_that_an_import_cycle_changes_before_the_def(change):
-    assert _add_in_a_cycle(change).startswith("annotation-may-fail")
+    assert "x: Any" in found
 
 
 @_BEFORE_PYTHON_3_14
@@ -351,9 +283,6 @@ def test_a_name_that_an_import_cycle_changes_before_the_def(change):
         "from typing import Any\ntry: pass\nexcept OSError as Any: pass",
         "from typing import Any\ndef forget():\n    global Any\n    del Any\nforget()",
         "from typing import Any\ndef forget():\n    global Any\n    Any = 1\nforget()",
-        "from typing import Any\nexec('del Any')",
-        "from typing import Any\nglobals().pop('An' + 'y')",
-        "from typing import Any\nlocals().clear()",
     ],
 )
 def test_a_name_that_is_not_certainly_bound_above(above):
@@ -390,34 +319,6 @@ def test_a_name_that_is_bound_below():
     assert found.startswith("annotation-may-fail")
 
 
-_CAST = "import sys\nfrom typing import Any, cast\nprint(sys.modules)\n"
-
-
-def test_the_type_in_a_cast_names_no_global_to_change():
-    program = _CAST + "size = cast('Any', 1)\ndef f(^x): return x\n"
-
-    assert "x: Any" in _add(program, type="Any")
-
-
-@_BEFORE_PYTHON_3_14
-@pytest.mark.parametrize(
-    "use",
-    [
-        "delattr(sys.modules['main'], cast(str, 'Any'))",
-        "delattr(sys.modules['main'], cast(typ=str, val='Any'))",
-        "def cast(name, module): delattr(module, name)\ncast('Any', sys.modules['main'])",
-        "import typing\ntyping.cast = print\ntyping.cast('Any', sys.modules['main'])",
-        "import typing\nsetattr(typing, 'cast', print)\ntyping.cast('Any', sys.modules['main'])",
-        "import typing\nsetattr(typing, 'ca' + 'st', print)\ntyping.cast('Any', sys.modules['main'])",
-        "from unittest import mock\nmock.patch('typing.cast').start()\ncast('Any', sys.modules['main'])",
-    ],
-)
-def test_a_string_that_may_name_a_global_to_change(use):
-    program = _CAST + use + "\ndef f(^x): return x\n"
-
-    assert _add(program, type="Any").startswith("annotation-may-fail")
-
-
 def _add_to_a_test(decorator: str, above: str = "", files=None) -> str:
     program = (
         f"import pytest\n{above}\n{decorator}\ndef test_size(^x='abc'): assert len(x)\n"
@@ -434,6 +335,7 @@ def _add_to_a_test(decorator: str, above: str = "", files=None) -> str:
         "@pytest.mark.skip('later')",
         "@pytest.mark.skipif(True, reason='later')",
         "@pytest.mark.xfail()",
+        "@pytest.mark.xfail(**{})",
         "@pytest.mark.usefixtures('tmp_path')\n@pytest.mark.filterwarnings('error')",
     ],
 )
@@ -461,23 +363,8 @@ def test_decorators_that_are_not_certainly_a_mark_of_pytest_itself(decorator):
     assert _add_to_a_test(decorator).startswith("annotations-may-be-read")
 
 
-@pytest.mark.parametrize(
-    "change",
-    [
-        "pytest = other",
-        "pytest.mark = other",
-        "pytest.mark.parametrize = other",
-        "setattr(pytest.mark, 'parametrize', other)",
-        "setattr(pytest.mark, 'para' + 'metrize', other)",
-        "pytest.mark.__dict__['para' + 'metrize'] = other",
-        "vars(pytest.mark)['para' + 'metrize'] = other",
-        "vars(pytest)['ma' + 'rk'] = other",
-        "type(pytest.mark.skip).__call__ = other",
-        "from unittest import mock\nmock.patch('pytest.mark').start()",
-    ],
-)
-def test_marks_of_pytest_that_the_program_may_replace(change):
-    found = _add_to_a_test("@pytest.mark.parametrize('x', ['a'])", above=change)
+def test_another_decorator_under_the_name_of_pytest():
+    found = _add_to_a_test("@pytest.mark.skip", above="pytest = other")
 
     assert found.startswith("annotations-may-be-read")
 
@@ -498,55 +385,29 @@ def test_a_mark_with_files_that_may_read_annotations(files):
     assert found.startswith("annotations-may-be-read")
 
 
-def _add_beside_json(call: str, above: str = "") -> str:
-    program = (
-        "from typing import Any\nimport json, sys\nprint(sys.modules)\n"
-        f"{above}\ndef write(order, file): {call}\ndef f(^x): return x\n"
-    )
-    return _add(program, type="Any")
+@pytest.mark.parametrize(
+    "above",
+    [
+        "print('a' == '__annotations__', 'a' in ('b', '__annotations__'))",
+        "NAMES = frozenset({'__annotations__'})\nprint('a' in NAMES)",
+    ],
+)
+def test_a_string_that_is_only_compared_reads_no_annotations(above):
+    assert "x: \"str\" = 'abc'" in _add_to_a_test("@pytest.mark.skip", above=above)
 
 
 @pytest.mark.parametrize(
-    "call",
+    "above",
     [
-        "json.dumps(order, default=lambda one: one.__dict__, indent=4)",
-        "json.dump(order, file, default=lambda one: one.__dict__)",
+        "NAMES = {'__annotations__'}\nfor name in NAMES: print(getattr(print, name))",
+        "class A:\n    NAMES = {'__annotations__'}\n    known = 'a' in NAMES",
+        "def frozenset(names): return names\nprint('a' in frozenset(['__annotations__']))",
     ],
 )
-def test_json_only_reads_the_dict_that_it_gets(call):
-    assert "x: Any" in _add_beside_json(call)
+def test_a_string_that_may_be_used_to_read_annotations(above):
+    found = _add_to_a_test("@pytest.mark.skip", above=above)
 
-
-@_BEFORE_PYTHON_3_14
-@pytest.mark.parametrize(
-    "call",
-    [
-        "json.dumps(order, cls=file, default=lambda one: one.__dict__)",
-        "json.dumps(order, default=lambda one: one.__dict__, **file)",
-        "json.dumps(order, default=lambda one: file.append(one.__dict__))",
-        "json.dumps(order, object_hook=lambda one: one.__dict__)",
-        "file.dumps(order, default=lambda one: one.__dict__)",
-    ],
-)
-def test_a_dict_that_something_else_than_json_may_get(call):
-    assert _add_beside_json(call).startswith("annotation-may-fail")
-
-
-@_BEFORE_PYTHON_3_14
-@pytest.mark.parametrize(
-    "change",
-    [
-        "json = other",
-        "json.dumps = other",
-        "json.JSONEncoder.__init__ = other",
-        "json.encoder.c_make_encoder = other",
-        "from json import JSONEncoder as Encoder\nEncoder.encode = other",
-    ],
-)
-def test_json_that_the_program_may_change(change):
-    call = "json.dumps(order, default=lambda one: one.__dict__)"
-
-    assert _add_beside_json(call, above=change).startswith("annotation-may-fail")
+    assert found.startswith("annotations-may-be-read")
 
 
 @pytest.mark.skipif(

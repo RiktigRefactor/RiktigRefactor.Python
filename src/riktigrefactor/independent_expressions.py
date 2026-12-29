@@ -22,7 +22,6 @@ from riktigrefactor.module_import_effects import (
 from riktigrefactor.names_set_from_outside import (
     why_global_may_be_set_from_outside,
     why_global_may_be_unbound,
-    why_global_may_be_unbound_at,
     why_name_may_not_be_the_builtin,
 )
 from riktigrefactor.semantics import (
@@ -165,24 +164,6 @@ class IndependentExpressions:
         return self._is_stable_global[symbol]
 
     def _find_is_bound_once_for_good(self, symbol: Symbol) -> bool:
-        return (
-            self._is_set_only_by_its_definition(symbol)
-            and why_global_may_be_unbound(self.context, symbol) is None
-        )
-
-    def is_bound_at(self, symbol: Symbol, statement: ast.stmt) -> bool:
-        """Whether the statement, when it runs, certainly finds the value that the only definition of the global gave it.
-
-        Unlike `is_bound_once_for_good`, this says nothing of code that reads the name at another time.
-        """
-        return (
-            self._is_set_only_by_its_definition(symbol, type_in_a_cast_counts=False)
-            and why_global_may_be_unbound_at(self.context, symbol, statement) is None
-        )
-
-    def _is_set_only_by_its_definition(
-        self, symbol: Symbol, *, type_in_a_cast_counts: bool = True
-    ) -> bool:
         file = self.bindings.modules[symbol.module].file
         definitions = self.bindings.binding_occurrences_of(symbol)
         if len(definitions) != 1:
@@ -193,12 +174,8 @@ class IndependentExpressions:
             return False
         return (
             symbol.name not in names_of_submodules(self.context.workspace, file)
-            and why_global_may_be_set_from_outside(
-                self.context,
-                file,
-                symbol.name,
-                type_in_a_cast_counts=type_in_a_cast_counts,
-            )
+            and why_global_may_be_unbound(self.context, symbol) is None
+            and why_global_may_be_set_from_outside(self.context, file, symbol.name)
             is None
             and not self._a_module_may_be_reloaded()
         )

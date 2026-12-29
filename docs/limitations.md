@@ -417,12 +417,29 @@ This applies to every refactoring that checks for code using a module-level name
 - Code that finds a function by a name that it computes, by `eval` or `exec`, or through a frame is not looked for.
   The program can behave differently when that code also reads the annotations, or gives the function to a library that does, as in `inspect.signature(getattr(order, name))`.
   Such a reader can also fail: `typing.get_type_hints` raises a `NameError` for a type that is imported only under `if TYPE_CHECKING:`.
-- Code that deletes or replaces a global that the type names, through a module object that it finds with `gc`, or through the globals of a function that it gets by a computed name and keeps in a variable, as in `namespace = getattr(function, name)`, is not looked for; where Python evaluates the type, that can then fail.
+- Code that deletes or replaces the name of a type is looked for only where the module that gets the type shows it, as `del Any` does.
+  It is not looked for in what other modules do, nor where it goes through the globals of a function, a frame or a module, `setattr`, `delattr`, `exec`, `builtins`, `sys.modules`, `mock.patch`, `reload` or `gc`.
+  The `def` below then fails with a `NameError` when it runs, once `price` has the type `Any`:
+
+  ```python
+  from typing import Any
+
+  def drop(): ...
+
+  drop.__globals__.pop("Any")
+
+  def total(price): ...
+  ```
+
+  That happens only where Python evaluates annotations: before Python 3.14, and without `from __future__ import annotations`.
+- Code that replaces a mark of pytest, as `pytest.mark.skip = register` or `mock.patch("pytest.mark.skip")` does, is not looked for.
+  The program can behave differently when the replacement reads the annotations of the function that it decorates.
 - Code that lists the names of a module, as with `globals()`, can see the `__annotations__` that its first variable with a type adds.
 
 ## Change Type Annotation
 
 - The limits of [Add Type Annotation](#add-type-annotation) hold for the new type and for the old one.
+  Where the program deletes the name of the old type dynamically, its `def` fails before the change, and may not after it.
 - For a variable of a class, code that gets the annotations from an object by a computed name is not looked for, as in `getattr(type(order), name)`.
 - A type on several lines becomes one on one line, which changes the line numbers below it.
 
