@@ -408,3 +408,13 @@ def test_a_string_that_may_be_used_to_read_annotations(above):
     found = _add_to_a_test("@pytest.mark.skip", above=above)
 
     assert found.startswith("annotations-may-be-read")
+
+
+@pytest.mark.skipif(
+    not (3, 12) <= sys.version_info < (3, 14), reason="ast.Num warns only there"
+)
+def test_a_deprecated_name_that_warns_when_it_is_read():
+    program = "import ast\ndef f(^x): return x\n"
+
+    assert _add(program, type="ast.Num").startswith("annotation-may-fail")
+    assert "x: ast.Name" in _add(program, type="ast.Name")

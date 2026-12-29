@@ -14,6 +14,7 @@ import sys
 import warnings
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from types import ModuleType
 from typing import TYPE_CHECKING, TypeVar, Union
 
 from riktigrefactor import syntax_trees
@@ -419,8 +420,9 @@ class CheckOfNames:
             return f"{node.attr} is an attribute that is not certainly there by then"
         if standard_object(origin) is None:
             return f"{origin.module}.{origin.name} is not from the standard library"
-        members = vars(importlib.import_module(origin.module))
-        if origin.name.partition(".")[0] not in members:
+        module = importlib.import_module(origin.module)
+        name = origin.name.partition(".")[0]
+        if name not in vars(module) or _warns_when_read(module, name):
             return f"{origin.module} computes {origin.name} when it is read"
         return None
 
@@ -431,6 +433,22 @@ class CheckOfNames:
             self.location,
             _QUOTE_IT,
         )
+
+
+def _warns_when_read(module: ModuleType, name: str) -> bool:
+    """As `ast.Num` does. The module may keep the name among its globals once something has read it, so ask its
+    `__getattr__` itself.
+    """
+    compute = vars(module).get("__getattr__")
+    if compute is None:
+        return False
+    with warnings.catch_warnings(record=True) as warned:
+        warnings.simplefilter("always")
+        try:
+            compute(name)
+        except AttributeError:
+            return False
+    return bool(warned)
 
 
 def _parsed(text: str) -> ast.expr | None:
