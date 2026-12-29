@@ -560,6 +560,22 @@ SCENARIOS = {
         },
         since=(3, 7),
     ),
+    "inline a function that calls traceback.extract_stack": Scenario(
+        "traceback",
+        "extract_stack",
+        "body-not-inlinable",
+        "inline-function",
+        {
+            "main.py": """\
+                IMPORT_IT
+                def where():
+                    return FUNCTION()[-1].name
+                def show():
+                    return where()  # [where()]
+                print(show())
+                """
+        },
+    ),
     "introduce a parameter for a logging call": Scenario(
         "logging",
         "warning",
