@@ -17,12 +17,11 @@ from dataclasses import dataclass
 from typing import Union
 
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
+from riktigrefactor.compared_strings import is_only_compared, reads_of
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import (
-    Occurrence,
-    OccurrenceRole,
     Symbol,
     SymbolKind,
 )
@@ -77,7 +76,6 @@ _MARKS_OF_PYTEST = {
 gets a test also without a mark, and looks only at the names, kinds and default values of its parameters."""
 _ACCESSORS_OF_A_PROPERTY = {"setter", "getter", "deleter"}
 _METHODS_THAT_SIGNATURE_READS_OF_A_CLASS = {"__call__", "__init__", "__new__"}
-_READING_ROLES = {OccurrenceRole.READ, OccurrenceRole.ATTRIBUTE_READ}
 
 
 class AnnotationReaders:
@@ -164,7 +162,7 @@ class AnnotationReaders:
         is_member = value in _WORDS_OF_READERS and isinstance(
             self.context.parents.of(file, node), ast.Call
         )
-        if is_member or (is_dunder and not self._is_only_compared(file, node)):
+        if is_member or (is_dunder and not is_only_compared(self.context, file, node)):
             return f"the string {value!r}"
         return None
 
@@ -175,34 +173,6 @@ class AnnotationReaders:
                 if name in _WORDS_OF_READERS_OF_WHAT_IS_REGISTERED:
                     return Reader(str(name), _location(file, node))
         return None
-
-    def _is_only_compared(self, file: SourceFile, node: ast.AST) -> bool:
-        """The string, or the display that has it, is an operand of `in` or `==`, also by the name of a constant."""
-        parent = self.context.parents.of(file, node)
-        while isinstance(parent, (ast.Tuple, ast.List, ast.Set)) or (
-            isinstance(parent, ast.Call)
-            and isinstance(parent.func, ast.Name)
-            and parent.func.id == "frozenset"
-        ):
-            node, parent = parent, self.context.parents.of(file, parent)
-        if isinstance(parent, ast.Compare):
-            return True
-        if not (
-            isinstance(parent, ast.Assign)
-            and len(parent.targets) == 1
-            and isinstance(parent.targets[0], ast.Name)
-        ):
-            return False
-        occurrences = self.context.bindings.module_of_file(
-            file.path
-        ).occurrences_of_node(parent.targets[0])
-        return len(occurrences) == 1 and all(
-            isinstance(
-                self.context.parents.of(self.context.file(read.file), read.node),
-                ast.Compare,
-            )
-            for read in self._reads_of(occurrences[0].symbol)
-        )
 
     def module_from_elsewhere(self) -> Reader | None:
         """The first import of a module that is neither in the workspace nor in the standard library."""
@@ -301,7 +271,8 @@ class AnnotationReaders:
         ):
             return
         used = [
-            (self.context.file(read.file), read.node) for read in self._reads_of(symbol)
+            (self.context.file(read.file), read.node)
+            for read in reads_of(self.context, symbol)
         ]
         if isinstance(self.context.parents.of(file, function), ast.ClassDef):
             used += [
@@ -332,11 +303,6 @@ class AnnotationReaders:
             and origin.kind is SymbolKind.BUILTIN
             and origin.name in _BUILTINS_THAT_CALL_THEIR_ARGUMENT
         )
-
-    def _reads_of(self, symbol: Symbol) -> Iterator[Occurrence]:
-        for occurrence in self.context.bindings.occurrences_with_origin(symbol):
-            if occurrence.role in _READING_ROLES:
-                yield occurrence
 
     # ---- classes -----------------------------------------------------------------------------------------------
 
