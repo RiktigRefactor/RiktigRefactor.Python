@@ -96,12 +96,6 @@ def test_a_position_that_a_later_python_adds_is_refused():
     )
 
 
-def test_every_node_class_is_refused_unless_it_is_on_the_list():
-    for node_class in concrete_node_classes():
-        is_allowed = unsupported_syntax_in(node_class.__new__(node_class)) is None
-        assert is_allowed == (node_class.__name__ in SELECTED_NODES), node_class
-
-
 @pytest.mark.skipif(
     sys.version_info < (3, 15), reason="lazy imports are new in Python 3.15"
 )

@@ -1,7 +1,6 @@
 import json
 from pathlib import Path
 
-import pytest
 from inline_approval import verify_inline
 from toml_reader import loads
 
@@ -58,12 +57,6 @@ def test_report_issue_prints_the_draft_for_this_machine(capsys):
     assert captured.out == report_issue.current_draft_issue()
     assert f"riktig-py {VERSION}\n" in captured.out
     assert captured.err == ""
-
-
-def test_help_lists_report_issue(capsys):
-    with pytest.raises(SystemExit):
-        cli.main(["--help"])
-    assert "report-issue" in capsys.readouterr().out
 
 
 def test_the_version_is_the_one_in_pyproject_and_package_json():

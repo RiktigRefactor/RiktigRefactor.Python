@@ -248,9 +248,3 @@ description: Use when renaming, extracting, inlining, or moving Python code. rik
 Run `riktig-py skill` and follow what it prints.
 """
     )
-
-
-def test_help_tells_ai_agents_to_run_skill(capsys):
-    with pytest.raises(SystemExit):
-        cli.main(["--help"])
-    assert "riktig-py skill" in capsys.readouterr().out

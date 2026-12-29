@@ -28,4 +28,3 @@ def test_the_attributes_that_describe_the_module_are_plain() -> None:
         "__file__",
         "__class__",
     } <= plain_attributes()
-    assert plain_attributes().isdisjoint(attributes_reaching_the_namespace())

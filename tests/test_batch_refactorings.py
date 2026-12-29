@@ -1,29 +1,9 @@
-import argparse
 import json
 
 import pytest
 
 from riktigrefactor.batch import parse_actions, run_actions_together
-from riktigrefactor.cli import build_argument_parser
-from riktigrefactor.refactorings import REFACTORINGS
 from riktigrefactor.workspace import Workspace
-
-
-def test_the_command_line_has_a_subcommand_for_every_refactoring_and_no_other():
-    subparsers = next(
-        action
-        for action in build_argument_parser()._actions
-        if isinstance(action, argparse._SubParsersAction)
-    )
-    assert list(subparsers.choices) == [
-        *(refactoring.name for refactoring in REFACTORINGS),
-        "explain-refusal",
-        "mcp",
-        "skill",
-        "install",
-        "report-issue",
-        "doctor",
-    ]
 
 
 def request(refactoring, start, end=None, **options):

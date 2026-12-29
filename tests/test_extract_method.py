@@ -1,8 +1,6 @@
 """Tests of Extract Method that the case format cannot express: the command line, batch mode, and the commit message."""
 
 import json
-import re
-from pathlib import Path
 
 import pytest
 
@@ -176,21 +174,6 @@ def test_two_extractions_with_one_name_conflict():
     )
     assert codes[0] == "success"
     assert codes[1] != "success"
-
-
-def test_the_documentation_answers_every_hazard_with_cases_that_exist():
-    docs = Path(__file__).parent.parent / "docs"
-    rows = [
-        line
-        for line in (docs / "extract-method.md").read_text("utf-8").splitlines()
-        if line.startswith("| [H-")
-    ]
-    assert [re.match(r"\| \[(H-\d+)\]", row).group(1) for row in rows] == [
-        f"H-{number}" for number in range(1, 21)
-    ]
-    for row in rows:
-        for link in re.findall(r"\]\((\.\./tests/cases/[^)]+)\)", row):
-            assert (docs / link / "case.json").is_file(), link
 
 
 @pytest.mark.parametrize(

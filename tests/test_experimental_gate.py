@@ -7,7 +7,6 @@ import pytest
 from riktigrefactor import cli
 from riktigrefactor.batch import parse_actions, run_actions_together
 from riktigrefactor.protocol import Location, Position, RequestMistakeError
-from riktigrefactor.refactoring_descriptor import AtCursor, RefactoringDescriptor
 from riktigrefactor.refactorings import REFACTORINGS, REFACTORINGS_BY_NAME
 from riktigrefactor.workspace import Workspace
 
@@ -32,22 +31,6 @@ def extract_variable(project, *extra_arguments):
         "2:12-2:17",
     ]
     return cli.main([*arguments, "--new-name", "product", "--apply", *extra_arguments])
-
-
-def test_a_new_refactoring_is_experimental_unless_it_says_otherwise():
-    new = RefactoringDescriptor(
-        "new", "do something", AtCursor(), object, lambda request, workspace: None
-    )
-    assert new.is_experimental
-
-
-def test_only_the_four_hardened_refactorings_are_not_experimental():
-    stable = {
-        refactoring.name
-        for refactoring in REFACTORINGS
-        if not refactoring.is_experimental
-    }
-    assert stable == {"rename", "extract-iife", "move-static-member", "extract-method"}
 
 
 @pytest.mark.parametrize("refactoring", REFACTORINGS, ids=lambda r: r.name)

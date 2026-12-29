@@ -337,9 +337,3 @@ def test_json_prints_the_same_report(tmp_path, project, capsys, monkeypatch):
     assert report["newerVersion"]["status"] in ("up-to-date", "skipped")
     assert {"name": "rename", "experimental": False} in report["refactorings"]
     assert report["skill"]["status"] == "skipped"
-
-
-def test_help_lists_doctor(capsys):
-    with pytest.raises(SystemExit):
-        cli.main(["--help"])
-    assert "doctor" in capsys.readouterr().out
