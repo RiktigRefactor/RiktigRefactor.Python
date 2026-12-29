@@ -74,7 +74,7 @@ warning [annotation-reader-assumed] (main.py:3:2): the decorator check may read 
 What the workspace visibly gives this very function, class or module, and that exists to use its types, is still refused:
 
 - `functools.singledispatch`, `singledispatchmethod`, and `register` where the workspace uses one of them (not `atexit.register`);
-- `typing.get_type_hints(total)`, `get_annotations(total)`, `total.__annotations__`, and `getattr(total, "__annotations__")`;
+- `typing.get_type_hints(total)`, `get_annotations(total)`, `total.__annotations__`, and `getattr(total, "__annotations__")`, also for a method of the same name on an object that the tool does not know;
 - for [a variable of a class](change-type-annotation.md#why-it-preserves-behavior), `@dataclass`, `NamedTuple` and `TypedDict`.
 
 `inspect.signature(total)` only gives a warning, since most code uses it for the names and default values of the parameters.
