@@ -1,0 +1,1380 @@
+"""A refactoring that is refused for a function is refused however the program names that function."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+from textwrap import dedent
+
+import pytest
+from program_runner import run_program
+from test_cases import (
+    REFACTORINGS,
+    run_input_program,
+    strip_markers_from_files,
+    write_tree,
+)
+
+from riktigrefactor.protocol import Refused
+from riktigrefactor.workspace import Workspace
+
+FORMS = (
+    "plain",
+    "from import",
+    "import as",
+    "module import as",
+    "assigned function",
+    "assigned module",
+    "through a workspace module",
+    "module through a workspace module",
+    "conditional import",
+)
+
+
+def _name_the_function(form, module, function):
+    """The statements that import it, the expression that then means it, and the other files."""
+    if module == "builtins" and form == "plain":
+        return "", function, {}
+    if form == "plain":
+        return "import " + module, module + "." + function, {}
+    if form == "from import":
+        return f"from {module} import {function}", function, {}
+    if form == "import as":
+        return f"from {module} import {function} as other", "other", {}
+    if form == "module import as":
+        return f"import {module} as other", "other." + function, {}
+    if form == "assigned function":
+        if module == "builtins":
+            return "other = " + function, "other", {}
+        return f"import {module}\nother = {module}.{function}", "other", {}
+    if form == "assigned module":
+        return f"import {module}\nother = {module}", "other." + function, {}
+    if form == "through a workspace module":
+        library = f"from {module} import {function} as other\n"
+        return "from lib import other", "other", {"lib.py": library}
+    if form == "module through a workspace module":
+        library = f"import {module}\n"
+        expression = f"lib.{module}.{function}"
+        return "import lib", expression, {"lib.py": library}
+    assert form == "conditional import", form
+    statements = "try:\n    import {0}\nexcept ImportError:\n    {0} = None"
+    return statements.format(module), module + "." + function, {}
+
+
+def _rename_in_the_files_that_the_root_names(workspace, request):
+    """What a rename does that does not see that the program changes `sys.path`."""
+    changed = REFACTORINGS["rename"].naive(workspace, request)
+    return {
+        path: text for path, text in changed.items() if not path.startswith("other/")
+    }
+
+
+def _rename_but_not_on_what_import_module_gives(workspace, request):
+    """What a rename does that takes the module that `import_module` returns for some other object."""
+    changed = REFACTORINGS["rename"].naive(workspace, request)
+    changed["main.py"] = changed["main.py"].replace(").amount()", ").total()")
+    return changed
+
+
+class Program:
+    def __init__(
+        self,
+        refactoring,
+        files,
+        options=None,
+        entry="main.py",
+        since=(3, 5),
+        before=None,
+        naive=None,
+    ) -> None:
+        self.refactoring = refactoring
+        self.files = {path: dedent(text) for path, text in files.items()}
+        self.options = options or {}
+        self.entry = entry
+        self.since = since
+        self.before = before
+        self.naive = naive or REFACTORINGS[refactoring].naive
+
+    def skip_unless_python_fits(self):
+        if sys.version_info < self.since:
+            pytest.skip("the program needs Python {}.{}".format(*self.since))
+        if self.before and sys.version_info >= self.before:
+            pytest.skip("Python {}.{} no longer runs the program".format(*self.before))
+
+
+class Scenario(Program):
+    """A program with `IMPORT_IT` and `FUNCTION` where it imports and uses `module.function`."""
+
+    def __init__(self, module, function, code, refactoring, files, **details) -> None:
+        super().__init__(refactoring, files, **details)
+        self.module = module
+        self.function = function
+        self.code = code
+
+    def written_with(self, form):
+        statements, expression, others = _name_the_function(
+            form, self.module, self.function
+        )
+        files = {
+            path: text.replace("IMPORT_IT", statements).replace("FUNCTION", expression)
+            for path, text in self.files.items()
+        }
+        next_to_the_script = Path(self.entry).parent
+        others = {
+            (next_to_the_script / path).as_posix(): text
+            for path, text in others.items()
+        }
+        assert not set(others) & set(files)
+        return Program(
+            self.refactoring,
+            dict(files, **others),
+            self.options,
+            self.entry,
+            self.since,
+            self.before,
+            self.naive,
+        )
+
+
+AMOUNT = {"newName": "amount"}
+PRICES = """\
+    def total():  # |total
+        return 1
+    """
+PRICES_ON_ANOTHER_PATH = {
+    "prices.py": PRICES,
+    "other/prices.py": """\
+        def total():
+            return 2
+        """,
+}
+
+SCENARIOS = {
+    "rename a function that vars lists": Scenario(
+        "builtins",
+        "vars",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "prices.py": PRICES,
+            "main.py": """\
+                import prices
+                IMPORT_IT
+                print(prices.total(), dict(FUNCTION(prices))["to" + "tal"]())
+                """,
+        },
+        options=AMOUNT,
+    ),
+    "rename a function that getmembers lists": Scenario(
+        "inspect",
+        "getmembers",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "prices.py": PRICES,
+            "main.py": """\
+                import prices
+                IMPORT_IT
+                print(prices.total(), [n for n, v in FUNCTION(prices) if n[0] != "_"])
+                """,
+        },
+        options=AMOUNT,
+    ),
+    "rename a function found in globals": Scenario(
+        "builtins",
+        "globals",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "main.py": """\
+                IMPORT_IT
+                def total():  # |total
+                    return 1
+
+                print(total(), FUNCTION()["to" + "tal"]())
+                """
+        },
+        options=AMOUNT,
+    ),
+    "rename a local that locals lists": Scenario(
+        "builtins",
+        "locals",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "main.py": """\
+                IMPORT_IT
+                def show():
+                    total = 1  # |total
+                    return total, sorted(FUNCTION())
+
+                print(show())
+                """
+        },
+        options=AMOUNT,
+    ),
+    "rename a function of a module that is imported by its name": Scenario(
+        "importlib",
+        "import_module",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "prices.py": PRICES,
+            "main.py": """\
+                import prices
+                IMPORT_IT
+                print(prices.total(), FUNCTION("prices").total())
+                """,
+        },
+        options=AMOUNT,
+        naive=_rename_but_not_on_what_import_module_gives,
+    ),
+    "rename a function that a static method finds in a module": Scenario(
+        "builtins",
+        "staticmethod",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "prices.py": PRICES,
+            "main.py": """\
+                import importlib
+                import prices
+                IMPORT_IT
+                class Tools:
+                    @FUNCTION
+                    def names(module):
+                        return dict(module.__dict__)
+                print(prices.total(), Tools.names(importlib.import_module("prices"))["to" + "tal"]())
+                """,
+        },
+        options=AMOUNT,
+    ),
+    "rename where sys.path changes": Scenario(
+        "sys",
+        "path",
+        "module-may-have-another-name",
+        "rename",
+        dict(
+            PRICES_ON_ANOTHER_PATH,
+            **{
+                "main.py": """\
+                    IMPORT_IT
+                    FUNCTION.insert(0, "other")
+                    import prices
+                    print(prices.total())
+                    """
+            },
+        ),
+        options=AMOUNT,
+        naive=_rename_in_the_files_that_the_root_names,
+    ),
+    "rename where a site directory is added": Scenario(
+        "site",
+        "addsitedir",
+        "module-may-have-another-name",
+        "rename",
+        dict(
+            PRICES_ON_ANOTHER_PATH,
+            **{
+                "app/main.py": """\
+                    IMPORT_IT
+                    FUNCTION("other")
+                    import prices
+                    print(prices.total())
+                    """
+            },
+        ),
+        options=AMOUNT,
+        entry="app/main.py",
+        naive=_rename_in_the_files_that_the_root_names,
+    ),
+    "rename a variable that getclosurevars names": Scenario(
+        "inspect",
+        "getclosurevars",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "main.py": """\
+                IMPORT_IT
+                def values(f):
+                    return sorted(FUNCTION(f).nonlocals)
+                def outer():
+                    total = 1  # |total
+                    def inner():
+                        return total
+                    return inner
+                print(values(outer()))
+                """
+        },
+        options=AMOUNT,
+    ),
+    "rename a function that timeit calls in a string": Scenario(
+        "timeit",
+        "timeit",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "prices.py": PRICES,
+            "main.py": """\
+                IMPORT_IT
+                import prices
+                FUNCTION("p.total()", "import prices as p", number=1)
+                print(prices.total())
+                """,
+        },
+        options=AMOUNT,
+    ),
+    "rename a test that unittest finds by its name": Scenario(
+        "unittest",
+        "main",
+        "attribute-not-supported",
+        "rename",
+        {
+            "main.py": """\
+                import io
+                import unittest
+                IMPORT_IT
+                class OrderTest(unittest.TestCase):
+                    def check_total(self):  # |check_total
+                        print("ran")
+
+                FUNCTION(
+                    argv=["x", "OrderTest.check_" + "total"],
+                    exit=False,
+                    testRunner=unittest.TextTestRunner(stream=io.StringIO()),
+                )
+                """
+        },
+        options={"newName": "check_amount"},
+    ),
+    "rename an attribute that a log format names": Scenario(
+        "logging",
+        "Formatter",
+        "dynamic-access-possible",
+        "rename",
+        {
+            "main.py": """\
+                import logging
+                import sys
+                IMPORT_IT
+                class Order:
+                    def __init__(self):
+                        self.total = 1  # |total
+                    def show(self):
+                        return self.total
+                options = {"style": "{", "fmt": "{order.to" + "tal}"}
+                handler = logging.StreamHandler(sys.stdout)
+                handler.setFormatter(FUNCTION(**options))
+                log = logging.getLogger("a")
+                log.addHandler(handler)
+                order = Order()
+                log.warning("x", extra={"order": order})
+                print(order.show())
+                """
+        },
+        options=AMOUNT,
+    ),
+    "rename a method that pytest gives to a plugin as a fixture": Scenario(
+        "pytest",
+        "fixture",
+        "attribute-not-supported",
+        "rename",
+        {
+            "orders.py": """\
+                class Order:
+                    def total(self):  # |total
+                        return 1
+                """,
+            "test_order.py": """\
+                from _pytest.compat import safe_getattr
+                from orders import Order
+                IMPORT_IT
+
+                @FUNCTION
+                def order():
+                    return Order()
+
+                def test_total(order):
+                    assert safe_getattr(order, "to" + "tal", None)
+                """,
+            "main.py": """\
+                import subprocess, sys
+                pytest_of_the_order = subprocess.run(
+                    [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "test_order.py"],
+                    stdout=subprocess.PIPE,
+                    universal_newlines=True,
+                )
+                print(pytest_of_the_order.stdout.splitlines()[-1].split(" in ")[0])
+                """,
+        },
+        options=AMOUNT,
+    ),
+    "reorder parameters of a function called through getattr": Scenario(
+        "builtins",
+        "getattr",
+        "calls-not-traced",
+        "reorder-parameters",
+        {
+            "prices.py": """\
+                def total(a, b):  # |total
+                    return a - b
+                """,
+            "main.py": """\
+                import prices
+                IMPORT_IT
+                print(prices.total(5, 3), FUNCTION(prices, "to" + "tal")(5, 3))
+                """,
+        },
+        options={"parameters": ["b", "a"]},
+    ),
+    "inline a function that setattr replaces": Scenario(
+        "builtins",
+        "setattr",
+        "function-not-inlinable",
+        "inline-function",
+        {
+            "prices.py": """\
+                def total(a):
+                    return a
+
+                def show():
+                    return total(5)  # [total(5)]
+                """,
+            "main.py": """\
+                import prices
+                IMPORT_IT
+                FUNCTION(prices, "to" + "tal", lambda a: 7)
+                print(prices.show())
+                """,
+        },
+    ),
+    "inline a function that calls sys._getframe": Scenario(
+        "sys",
+        "_getframe",
+        "body-not-inlinable",
+        "inline-function",
+        {
+            "main.py": """\
+                IMPORT_IT
+                def where():
+                    return str(FUNCTION())[-6:]
+                def show():
+                    return where()  # [where()]
+                print(show())
+                """
+        },
+        since=(3, 7),
+    ),
+    "introduce a parameter for a logging call": Scenario(
+        "logging",
+        "warning",
+        "expression-not-extractable",
+        "introduce-parameter",
+        {
+            "main.py": """\
+                import logging
+                import sys
+                IMPORT_IT
+                logging.basicConfig(format="%(funcName)s", stream=sys.stdout)
+                def where():
+                    return FUNCTION("x")  # [FUNCTION("x")]
+                def show():
+                    return where()
+                print(show())
+                """
+        },
+        options={"newName": "logged"},
+    ),
+    "annotate a method that dataclass reads": Scenario(
+        "dataclasses",
+        "dataclass",
+        "annotations-may-be-read",
+        "add-type-annotation",
+        {
+            "main.py": """\
+                IMPORT_IT
+
+                @FUNCTION
+                class Order:
+                    def __init__(self, value):  # |value
+                        self.value = value
+
+                print(Order.__doc__)
+                """
+        },
+        options={"type": "int"},
+        since=(3, 7),
+    ),
+    "annotate a function that singledispatch registers": Scenario(
+        "functools",
+        "singledispatch",
+        "annotations-may-be-read",
+        "add-type-annotation",
+        {
+            "main.py": """\
+                IMPORT_IT
+
+                def on_int(value):  # |value
+                    return "int"
+
+                @FUNCTION
+                def kind(value):
+                    return "other"
+
+                try:
+                    kind.register(on_int)
+                except TypeError:
+                    pass
+                print(kind(1))
+                """
+        },
+        options={"type": "int"},
+        since=(3, 7),
+    ),
+    "annotate a method that singledispatchmethod registers": Scenario(
+        "functools",
+        "singledispatchmethod",
+        "annotations-may-be-read",
+        "add-type-annotation",
+        {
+            "main.py": """\
+                IMPORT_IT
+
+                class Shop:
+                    @FUNCTION
+                    def kind(self, value):
+                        return "other"
+
+                    def on_int(self, value):  # |value
+                        return "int"
+
+                try:
+                    Shop.__dict__["kind"].register(Shop.on_int)
+                except TypeError:
+                    pass
+                print(Shop().kind(1))
+                """
+        },
+        options={"type": "int"},
+        since=(3, 8),
+    ),
+    "annotate a function that inspect.signature reads": Scenario(
+        "inspect",
+        "signature",
+        "annotations-may-be-read",
+        "add-type-annotation",
+        {
+            "main.py": """\
+                IMPORT_IT
+
+                def price(value):  # |value
+                    return value
+
+                print(FUNCTION(price))
+                """
+        },
+        options={"type": "int"},
+    ),
+    "annotate a function that help shows": Scenario(
+        "builtins",
+        "help",
+        "annotations-may-be-read",
+        "add-type-annotation",
+        {
+            "main.py": """\
+                IMPORT_IT
+
+                def price(value):  # |value
+                    return value
+
+                FUNCTION(price)
+                """
+        },
+        options={"type": "int"},
+    ),
+}
+
+# Forms that are rightly refused with another code than the plain form of their scenario.
+OTHER_CODES = {
+    # The module is used as a value.
+    (
+        "rename a test that unittest finds by its name",
+        "assigned module",
+    ): "dynamic-access-possible",
+}
+
+# Accepted today, although the refactoring changes what the program does. Delete the line when it is refused.
+KNOWN_FAILURES = {
+    ("rename a function that vars lists", "import as"),
+    ("rename a function that vars lists", "module import as"),
+    ("rename a function that vars lists", "assigned module"),
+    ("rename a function that vars lists", "through a workspace module"),
+    ("rename a function that vars lists", "module through a workspace module"),
+    ("rename a function that vars lists", "conditional import"),
+    ("rename a function that getmembers lists", "import as"),
+    ("rename a function that getmembers lists", "assigned function"),
+    ("rename a function that getmembers lists", "through a workspace module"),
+    ("rename a function found in globals", "assigned module"),
+    ("rename a function found in globals", "module through a workspace module"),
+    ("rename a local that locals lists", "assigned module"),
+    ("rename a local that locals lists", "module through a workspace module"),
+    ("rename a function of a module that is imported by its name", "assigned module"),
+    (
+        "rename a function of a module that is imported by its name",
+        "module through a workspace module",
+    ),
+    ("rename a function that a static method finds in a module", "import as"),
+    ("rename a function that a static method finds in a module", "assigned function"),
+    (
+        "rename a function that a static method finds in a module",
+        "through a workspace module",
+    ),
+    ("rename where sys.path changes", "assigned module"),
+    ("rename where sys.path changes", "conditional import"),
+    ("rename where a site directory is added", "assigned function"),
+    ("rename where a site directory is added", "assigned module"),
+    ("rename where a site directory is added", "through a workspace module"),
+    ("rename where a site directory is added", "module through a workspace module"),
+    ("rename where a site directory is added", "conditional import"),
+    ("rename a variable that getclosurevars names", "assigned module"),
+    ("rename a variable that getclosurevars names", "conditional import"),
+    ("rename a function that timeit calls in a string", "assigned function"),
+    ("rename a test that unittest finds by its name", "assigned function"),
+    ("rename an attribute that a log format names", "assigned function"),
+    ("rename an attribute that a log format names", "assigned module"),
+    ("rename an attribute that a log format names", "conditional import"),
+    ("rename a method that pytest gives to a plugin as a fixture", "import as"),
+    ("rename a method that pytest gives to a plugin as a fixture", "assigned function"),
+    (
+        "rename a method that pytest gives to a plugin as a fixture",
+        "through a workspace module",
+    ),
+    ("reorder parameters of a function called through getattr", "import as"),
+    ("reorder parameters of a function called through getattr", "module import as"),
+    ("reorder parameters of a function called through getattr", "assigned function"),
+    ("reorder parameters of a function called through getattr", "assigned module"),
+    (
+        "reorder parameters of a function called through getattr",
+        "through a workspace module",
+    ),
+    (
+        "reorder parameters of a function called through getattr",
+        "module through a workspace module",
+    ),
+    ("reorder parameters of a function called through getattr", "conditional import"),
+    ("inline a function that setattr replaces", "import as"),
+    ("inline a function that setattr replaces", "module import as"),
+    ("inline a function that setattr replaces", "assigned function"),
+    ("inline a function that setattr replaces", "assigned module"),
+    ("inline a function that setattr replaces", "through a workspace module"),
+    ("inline a function that setattr replaces", "module through a workspace module"),
+    ("inline a function that setattr replaces", "conditional import"),
+    ("inline a function that calls sys._getframe", "from import"),
+    ("inline a function that calls sys._getframe", "import as"),
+    ("inline a function that calls sys._getframe", "assigned function"),
+    ("inline a function that calls sys._getframe", "through a workspace module"),
+    ("introduce a parameter for a logging call", "assigned function"),
+    ("annotate a method that dataclass reads", "assigned function"),
+    (
+        "annotate a function that inspect.signature reads",
+        "module through a workspace module",
+    ),
+    ("annotate a function that help shows", "from import"),
+    ("annotate a function that help shows", "import as"),
+    ("annotate a function that help shows", "module import as"),
+    ("annotate a function that help shows", "assigned module"),
+    ("annotate a function that help shows", "through a workspace module"),
+    ("annotate a function that help shows", "module through a workspace module"),
+    ("annotate a function that help shows", "conditional import"),
+}
+KNOWN_FAILURES_OF_OTHER_PROGRAMS = {
+    "inspect as an attribute of dataclasses",
+    "a subclass of a variable that holds the class becomes a dataclass",
+    "a decorator of the program is called getter",
+    "builtins.help",
+    "inspect imported from a workspace module under another name",
+    "getattr under another name, for Replace Parameter with Value",
+    "getattr under another name, for Extract Object from Arguments",
+    "vars under another name replaces an inlined function",
+    "locals through builtins under another name, in an inlined function",
+    "a frame from sys._getframe in a variable, for Introduce Parameter",
+    "a moved function logs under another name, which the target also imports",
+    "the program's own sorted changes sys.path",
+    "the program's own object has __getattr__",
+    "setattr under another name changes a repeated attribute",
+    "vars under another name changes a repeated attribute",
+    "locals through a workspace module, for Extract Variable",
+    "locals through a workspace module, for Extract IIFE",
+    "setattr under another name replaces a lock",
+    "a subclass of a variable that holds the class replaces its lock",
+}
+
+
+def _expected_to_fail_if(is_known_failure):
+    return pytest.mark.xfail(
+        is_known_failure,
+        reason="accepted, although it changes what the program does",
+        raises=WronglyAccepted,
+        strict=True,
+    )
+
+
+class WronglyAccepted(AssertionError):
+    pass
+
+
+def _check_refusal(program, code, directory):
+    program.skip_unless_python_fits()
+    write_tree(directory, program.files)
+    files, selection_file, selection = strip_markers_from_files(program.files)
+    _run(program, files, directory)
+    refactoring = REFACTORINGS[program.refactoring]
+    write_tree(directory, files)
+    request = refactoring.make_request(selection_file, selection, program.options)
+
+    result = refactoring.run(request, Workspace.load(directory))
+
+    if not isinstance(result, Refused):
+        raise WronglyAccepted("accepted, expected the refusal " + code)
+    assert result.reasons[0].code == code, result.reasons
+
+
+def _run(program, files, directory):
+    """What the program prints and how it ends; it must end well."""
+    if program.entry == "main.py":
+        outcome = run_input_program(directory, files)
+        return outcome.standard_output, outcome.exit_code
+    write_tree(directory, files)
+    completed = _run_entry(program.entry, directory)
+    assert completed.returncode == 0, completed.stderr
+    return completed.stdout, completed.returncode
+
+
+def _run_entry(entry, directory):
+    """`run_program` runs only `main.py`, and here the script's directory must not be the root."""
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith("PYTHON")
+    }
+    return subprocess.run(
+        [sys.executable, "-s", "-B", entry],
+        cwd=str(directory),
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def _check_that_the_naive_change_is_seen(program, directory):
+    program.skip_unless_python_fits()
+    files, selection_file, selection = strip_markers_from_files(program.files)
+    before = _run(program, files, directory / "before")
+    refactoring = REFACTORINGS[program.refactoring]
+    workspace = Workspace.load(directory / "before")
+    request = refactoring.make_request(selection_file, selection, program.options)
+
+    changed = dict(files, **program.naive(workspace, request))
+
+    write_tree(directory / "after", changed)
+    if program.entry == "main.py":
+        outcome = run_program(directory / "after")
+        after = outcome.standard_output, outcome.exit_code
+    else:
+        completed = _run_entry(program.entry, directory / "after")
+        after = completed.stdout, completed.returncode
+    assert after != before
+
+
+MATRIX = [
+    pytest.param(
+        name,
+        form,
+        marks=_expected_to_fail_if((name, form) in KNOWN_FAILURES),
+        id=name + "-" + form,
+    )
+    for name in SCENARIOS
+    for form in FORMS
+]
+
+
+@pytest.mark.parametrize("scenario, form", MATRIX)
+def test_refused_however_the_function_is_named(scenario, form, tmp_path):
+    program = SCENARIOS[scenario].written_with(form)
+    code = OTHER_CODES.get((scenario, form), SCENARIOS[scenario].code)
+
+    _check_refusal(program, code, tmp_path)
+
+
+@pytest.mark.parametrize("scenario, form", [(n, f) for n in SCENARIOS for f in FORMS])
+def test_every_form_does_what_the_plain_form_does(scenario, form, tmp_path):
+    def output(of_form):
+        program = SCENARIOS[scenario].written_with(of_form)
+        files, _, _ = strip_markers_from_files(program.files)
+        return _run(program, files, tmp_path / of_form)
+
+    SCENARIOS[scenario].skip_unless_python_fits()
+
+    if form != "plain":
+        assert output(form) == output("plain")
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS)
+def test_the_naive_change_is_seen(scenario, tmp_path):
+    program = SCENARIOS[scenario].written_with("plain")
+
+    _check_that_the_naive_change_is_seen(program, tmp_path)
+
+
+# Programs that name a function in other ways, each with the code that a refusal of it should have.
+OTHER_PROGRAMS = {
+    "inspect as an attribute of dataclasses": (
+        "annotations-may-be-read",
+        Program(
+            "add-type-annotation",
+            {
+                "main.py": """\
+                    import dataclasses
+                    def f(x):  # |x
+                        return x
+                    print(dataclasses.inspect.signature(f))
+                    """
+            },
+            {"type": "int"},
+            since=(3, 7),
+            before=(3, 15),
+        ),
+    ),
+    "a subclass of a variable that holds the class becomes a dataclass": (
+        "annotations-may-be-read",
+        Program(
+            "add-type-annotation",
+            {
+                "main.py": """\
+                    import dataclasses
+
+                    class Order:
+                        def __init__(self, value):  # |value
+                            self.value = value
+
+                    Base = Order
+                    @dataclasses.dataclass(init=False)
+                    class Big(Base):
+                        pass
+
+                    print(Big.__doc__)
+                    """
+            },
+            {"type": "int"},
+            since=(3, 7),
+        ),
+    ),
+    "a decorator of the program is called getter": (
+        "annotations-may-be-read",
+        Program(
+            "add-type-annotation",
+            {
+                "main.py": """\
+                    class Registry:
+                        def getter(self, function):
+                            print(function.__annotations__)
+                            return function
+
+                    registry = Registry()
+
+                    @registry.getter
+                    def price(value):  # |value
+                        return value
+                    """
+            },
+            {"type": "int"},
+        ),
+    ),
+    "builtins.help": (
+        "annotations-may-be-read",
+        Program(
+            "add-type-annotation",
+            {
+                "main.py": """\
+                    import builtins
+
+                    def price(value):  # |value
+                        return value
+
+                    builtins.help(price)
+                    """
+            },
+            {"type": "int"},
+        ),
+    ),
+    "inspect imported from a workspace module under another name": (
+        "annotations-may-be-read",
+        Program(
+            "add-type-annotation",
+            {
+                "lib.py": "import inspect\n",
+                "main.py": """\
+                    from lib import inspect as i
+
+                    def price(value):  # |value
+                        return value
+
+                    print(i.signature(price))
+                    """,
+            },
+            {"type": "int"},
+        ),
+    ),
+    "singledispatch imported under another name from a workspace module": (
+        "annotations-may-be-read",
+        Program(
+            "add-type-annotation",
+            {
+                "lib.py": "from functools import singledispatch\n",
+                "main.py": """\
+                    from lib import singledispatch as by_type
+
+                    def on_int(value):  # |value
+                        return "int"
+
+                    @by_type
+                    def kind(value):
+                        return "other"
+
+                    try:
+                        kind.register(on_int)
+                    except TypeError:
+                        pass
+                    print(kind(1))
+                    """,
+            },
+            {"type": "int"},
+            since=(3, 7),
+        ),
+    ),
+    "getattr under another name, for Replace Parameter with Value": (
+        "calls-not-traced",
+        Program(
+            "replace-parameter-with-value",
+            {
+                "prices.py": """\
+                    def total(a, b):  # |b
+                        return a - b
+                    """,
+                "main.py": """\
+                    import prices
+                    from builtins import getattr as g
+                    print(prices.total(5, 3), g(prices, "to" + "tal")(5, 4))
+                    """,
+            },
+        ),
+    ),
+    "getattr under another name, for Extract Object from Arguments": (
+        "calls-not-traced",
+        Program(
+            "extract-object-from-arguments",
+            {
+                "prices.py": """\
+                    def total(a: int, b: int):  # |total
+                        return a - b
+                    """,
+                "main.py": """\
+                    import prices
+                    from builtins import getattr as g
+                    print(prices.total(5, 3), g(prices, "to" + "tal")(5, 4))
+                    """,
+            },
+            {"parameters": ["a", "b"], "typeName": "Pair", "parameterName": "pair"},
+            since=(3, 7),
+        ),
+    ),
+    "vars under another name replaces an inlined function": (
+        "function-not-inlinable",
+        Program(
+            "inline-function",
+            {
+                "prices.py": """\
+                    def total(a):
+                        return a
+
+                    def show():
+                        return total(5)  # [total(5)]
+                    """,
+                "main.py": """\
+                    import prices
+                    from builtins import vars as other
+                    other(prices)["to" + "tal"] = lambda a: 7
+                    print(prices.show())
+                    """,
+            },
+        ),
+    ),
+    "locals through builtins under another name, in an inlined function": (
+        "body-not-inlinable",
+        Program(
+            "inline-function",
+            {
+                "main.py": """\
+                    import builtins as other
+                    def where():
+                        return sorted(other.locals())
+                    def show():
+                        x = 1
+                        return where(), x  # [where()]
+                    print(show())
+                    """
+            },
+        ),
+    ),
+    "a frame from sys._getframe in a variable, for Introduce Parameter": (
+        "expression-not-extractable",
+        Program(
+            "introduce-parameter",
+            {
+                "main.py": """\
+                    import sys
+                    other = sys._getframe
+                    def where():
+                        return str(other())[-9:]  # [other()]
+                    def show():
+                        return where()
+                    print(show())
+                    """
+            },
+            {"newName": "frame"},
+            since=(3, 7),
+        ),
+    ),
+    "a moved function logs under another name, which the target also imports": (
+        "body-depends-on-its-module",
+        Program(
+            "move-to-module",
+            {
+                "other.py": "from logging import warning as report\n",
+                "main.py": """\
+                    import other
+                    import logging
+                    import sys
+                    from logging import warning as report
+                    logging.basicConfig(format="%(module)s", stream=sys.stdout)
+                    def first():  # |first
+                        report("x")
+                    first()
+                    """,
+            },
+            {"target": "other"},
+        ),
+    ),
+    "the program's own sorted changes sys.path": (
+        "module-may-have-another-name",
+        Program(
+            "rename",
+            dict(
+                PRICES_ON_ANOTHER_PATH,
+                **{
+                    "main.py": """\
+                        import sys
+                        def sorted(paths):
+                            paths.insert(0, "other")
+                        sorted(sys.path)
+                        import prices
+                        print(prices.total())
+                        """
+                },
+            ),
+            AMOUNT,
+            naive=_rename_in_the_files_that_the_root_names,
+        ),
+    ),
+    "the program's own object has __getattr__": (
+        "attribute-not-supported",
+        Program(
+            "rename",
+            {
+                "main.py": """\
+                    class object:
+                        def __getattr__(self, name):
+                            return name
+
+                    class Order(object):
+                        def __init__(self, known):
+                            if known:
+                                self.total = 1  # |total
+                        def get(self):
+                            return self.total
+
+                    print(Order(True).get(), Order(False).get())
+                    """
+            },
+            AMOUNT,
+        ),
+    ),
+    "setattr under another name changes a repeated attribute": (
+        "expression-not-stable",
+        Program(
+            "extract-variable",
+            {
+                "main.py": """\
+                    from builtins import setattr as other
+                    class Item:
+                        def __init__(self):
+                            self.name = "a"
+                    def show(item):
+                        first = item.name  # [item.name]
+                        other(item, "name", "b")
+                        return first, item.name
+                    print(show(Item()))
+                    """
+            },
+            {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+        ),
+    ),
+    "vars under another name changes a repeated attribute": (
+        "expression-not-stable",
+        Program(
+            "extract-variable",
+            {
+                "main.py": """\
+                    from builtins import vars as other
+                    class Item:
+                        def __init__(self):
+                            self.name = "a"
+                    def show(item):
+                        first = item.name  # [item.name]
+                        other(item)["name"] = "b"
+                        return first, item.name
+                    print(show(Item()))
+                    """
+            },
+            {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+        ),
+    ),
+    "locals through a workspace module, for Extract Variable": (
+        "dynamic-access-possible",
+        Program(
+            "extract-variable",
+            {
+                "lib.py": "import builtins\n",
+                "main.py": """\
+                    import lib
+                    def show():
+                        y = 1 + 2  # [1 + 2]
+                        return y, sorted(lib.builtins.locals())
+                    print(show())
+                    """,
+            },
+            {"newName": "zz"},
+        ),
+    ),
+    "locals through a workspace module, for Extract IIFE": (
+        "dynamic-scope-access",
+        Program(
+            "extract-iife",
+            {
+                "lib.py": "import builtins\n",
+                "main.py": """\
+                    import lib
+                    def show():
+                        # [
+                        y = 1 + 2
+                        z = y * 2
+                        # ]
+                        return y, z, sorted(lib.builtins.locals())
+                    print(show())
+                    """,
+            },
+        ),
+    ),
+    "setattr under another name replaces a lock": (
+        "returned-value-not-removable",
+        Program(
+            "remove-unused-returned-value",
+            {
+                "main.py": """\
+                    import threading
+                    from builtins import setattr as s
+                    class Swallow:
+                        def __enter__(self):
+                            return self
+                        def __exit__(self, *args):
+                            return True
+
+                    class Owner:
+                        def __init__(self):
+                            self._lock = threading.Lock()
+                            s(self, "_lo" + "ck", Swallow())
+
+                        def get(self, text):
+                            def f():
+                                with self._lock:
+                                    int(text)
+                                    unread = 1
+                                    return unread, 2
+
+                            unread, b = f()  # |unread
+                            return b
+
+                    try:
+                        print(Owner().get("a"))
+                    except Exception as e:
+                        print(type(e).__name__)
+                    """
+            },
+        ),
+    ),
+    "a subclass of a variable that holds the class replaces its lock": (
+        "returned-value-not-removable",
+        Program(
+            "remove-unused-returned-value",
+            {
+                "main.py": """\
+                    import threading
+
+                    class Swallow:
+                        def __enter__(self):
+                            return self
+                        def __exit__(self, *args):
+                            return True
+
+                    class Owner:
+                        def __init__(self):
+                            self._lock = threading.Lock()
+
+                        def get(self, text):
+                            def f():
+                                with self._lock:
+                                    int(text)
+                                    unread = 1
+                                    return unread, 2
+
+                            unread, b = f()  # |unread
+                            return b
+                    Base = Owner
+                    class Child(Base):
+                        def __init__(self):
+                            for name in ["_lo" + "ck"]:
+                                self.__dict__[name] = Swallow()
+
+                    try:
+                        print(Child().get("a"))
+                    except Exception as e:
+                        print(type(e).__name__)
+                    """
+            },
+        ),
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param(
+            name,
+            marks=_expected_to_fail_if(name in KNOWN_FAILURES_OF_OTHER_PROGRAMS),
+        )
+        for name in OTHER_PROGRAMS
+    ],
+)
+def test_refused_although_the_function_is_hard_to_recognize(name, tmp_path):
+    code, program = OTHER_PROGRAMS[name]
+
+    _check_refusal(program, code, tmp_path)
+
+
+@pytest.mark.parametrize("name", OTHER_PROGRAMS)
+def test_the_naive_change_of_another_program_is_seen(name, tmp_path):
+    _, program = OTHER_PROGRAMS[name]
+
+    _check_that_the_naive_change_is_seen(program, tmp_path)
+
+
+def test_every_known_failure_and_other_code_names_a_test():
+    matrix = {(name, form) for name in SCENARIOS for form in FORMS}
+
+    assert KNOWN_FAILURES - matrix == set()
+    assert set(OTHER_CODES) - matrix == set()
+    assert KNOWN_FAILURES_OF_OTHER_PROGRAMS - set(OTHER_PROGRAMS) == set()
+
+
+HARMLESS = {
+    "os.path.join under another name": Program(
+        "rename",
+        {
+            "main.py": """\
+                from os.path import join as other
+                def total():  # |total
+                    return other("a", "b")
+                print(total())
+                """
+        },
+        AMOUNT,
+    ),
+    "str in a variable": Program(
+        "rename",
+        {
+            "main.py": """\
+                s = str
+                def total():  # |total
+                    return s(1)
+                print(total())
+                """
+        },
+        AMOUNT,
+    ),
+    "the program's own function in a variable": Program(
+        "rename",
+        {
+            "main.py": """\
+                def total():  # |total
+                    return 1
+                other = total
+                print(other())
+                """
+        },
+        AMOUNT,
+    ),
+    "max from builtins under another name, in an inlined function": Program(
+        "inline-function",
+        {
+            "main.py": """\
+                from builtins import max as largest
+                def biggest():
+                    return largest(1, 2)
+                def show():
+                    return biggest()  # [biggest()]
+                print(show())
+                """
+        },
+    ),
+    "len in a variable, for Add Type Annotation": Program(
+        "add-type-annotation",
+        {
+            "main.py": """\
+                size = len
+
+                def price(value):  # |value
+                    return value
+
+                print(price(size("ab")))
+                """
+        },
+        {"type": "int"},
+    ),
+}
+
+
+@pytest.mark.parametrize("name", HARMLESS)
+def test_a_harmless_function_under_another_name_is_accepted(name, tmp_path):
+    program = HARMLESS[name]
+    files, selection_file, selection = strip_markers_from_files(program.files)
+    write_tree(tmp_path, files)
+    refactoring = REFACTORINGS[program.refactoring]
+    request = refactoring.make_request(selection_file, selection, program.options)
+
+    result = refactoring.run(request, Workspace.load(tmp_path))
+
+    assert not isinstance(result, Refused), result.reasons
