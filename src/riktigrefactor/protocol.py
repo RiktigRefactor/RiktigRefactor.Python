@@ -378,6 +378,7 @@ class RemoveUnusedReturnedValueRequest(CursorRequest):
 
 TYPE_OPTION = "type"
 TYPES_OPTION = "types"
+ALLOW_ANNOTATION_READERS_OPTION = "allowAnnotationReaders"
 
 
 @dataclass(frozen=True)
@@ -386,6 +387,7 @@ class AnnotationRequest(CursorRequest):
     """The type of the parameter that the cursor is on, or of what the function returns whose name it is on."""
     types: tuple[tuple[str, str], ...] = ()
     """Pairs of a parameter's name, or `return`, and a type, for the function whose name the cursor is on."""
+    allow_annotation_readers: bool = False
 
     def _request_json(self, workspace: str) -> dict[str, Any]:
         result = super()._request_json(workspace)
@@ -394,6 +396,8 @@ class AnnotationRequest(CursorRequest):
             options[TYPE_OPTION] = self.type
         if self.types:
             options[TYPES_OPTION] = dict(self.types)
+        if self.allow_annotation_readers:
+            options[ALLOW_ANNOTATION_READERS_OPTION] = True
         return result
 
 

@@ -1112,6 +1112,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         "Add Type Annotation and Change Type Annotation: a decorator, a library, or code such as `typing.get_type_hints` may get the function, or the class of a variable, read its annotations, and do something else by them.",
         (
             "Look at the place that the message names: it may need the type, or ignore it.",
+            "Where it ignores the type, after asking the user: `allowAnnotationReaders` takes their word for that. It does not help for what exists to use the types, such as `singledispatch`, `typing.get_type_hints` of this very function, or `@dataclass`.",
         ),
     ),
     "not-annotated": Explanation(
@@ -1139,6 +1140,12 @@ EXPLANATIONS: dict[str, Explanation] = {
     "earlier-release": Explanation(
         "Remove Unused Returned Value with `allowEarlierRelease`: the value is freed when the function returns, not when the caller ends, so the program can behave differently if that does something.",
         ("Check that the value is not an object that cleans up when it is freed.",),
+    ),
+    "annotation-reader-assumed": Explanation(
+        "Add Type Annotation and Change Type Annotation with `allowAnnotationReaders`: what the message names may read the type, and it is assumed that it does nothing else because of it; where that is wrong, the program can behave differently.",
+        (
+            "Look at each place that a warning names, and check that nothing there uses the types of the function, class or module, also not what it passes them to.",
+        ),
     ),
     "attribute-reads-assumed": Explanation(
         "Extract Variable with `allowAttributeReads`: reading the attribute is assumed to give the same value at each occurrence and to have no side effects; where that is wrong, the program can behave differently.",

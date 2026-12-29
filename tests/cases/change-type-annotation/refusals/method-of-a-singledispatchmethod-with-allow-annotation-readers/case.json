@@ -1,0 +1,12 @@
+{
+  "options": {
+    "type": "int",
+    "allowAnnotationReaders": true
+  },
+  "refuse": "annotations-may-be-read",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions"
+  ],
+  "minimumPythonVersion": "3.8"
+}

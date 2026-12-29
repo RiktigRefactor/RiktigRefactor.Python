@@ -1,0 +1,12 @@
+{
+  "options": {
+    "type": "int",
+    "allowAnnotationReaders": true
+  },
+  "warnings": [
+    "annotation-reader-assumed"
+  ],
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

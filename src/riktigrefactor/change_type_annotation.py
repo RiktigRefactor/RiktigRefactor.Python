@@ -19,6 +19,7 @@ from riktigrefactor.annotation_writing import (
     AnnotationCodes,
     CheckOfNames,
     WritingAnnotations,
+    add_command_line_option_for_readers,
     request_from_command_line,
     request_from_options,
     write_annotations,
@@ -129,15 +130,12 @@ class _Changing:
                 target, "Outside a function, a name in parentheses is not supported."
             )
         if isinstance(holder, ast.ClassDef) and isinstance(target, ast.Name):
-            found = AnnotationReaders(self.context).why_variable_of_class_may_be_read(
-                self.file, holder, target.id
+            self.writing.check_readers(
+                AnnotationReaders(self.context).readers_of_variable_of_class(
+                    self.file, holder, target.id
+                ),
+                f"may read the type of {target.id} in {holder.name}, as @dataclass does.",
             )
-            if found is not None:
-                raise RefusalError(
-                    AnnotationCodes.ANNOTATIONS_MAY_BE_READ,
-                    f"{found.what} may read the type of {target.id} in {holder.name}, as @dataclass does.",
-                    found.where,
-                )
             return
         why = self.writing.why_not_outside_a_function(holder, target)
         if why is not None:
@@ -289,6 +287,7 @@ def _add_command_line_options(command: argparse.ArgumentParser) -> None:
         help="the new type of what the cursor is on; or, on the name of a function, NAME=TYPE for each parameter, "
         "and return=TYPE; may be repeated",
     )
+    add_command_line_option_for_readers(command)
 
 
 DESCRIPTOR = RefactoringDescriptor(

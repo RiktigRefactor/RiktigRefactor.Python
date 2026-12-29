@@ -13,13 +13,17 @@ import re
 import sys
 import warnings
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import ModuleType
 from typing import TYPE_CHECKING, TypeVar, Union
 
 from riktigrefactor import syntax_trees
-from riktigrefactor.annotation_readers import AnnotationReaders, FunctionNode
-from riktigrefactor.class_namespaces import origin_of_expression, standard_object
+from riktigrefactor.annotation_readers import AnnotationReaders, FunctionNode, Reader
+from riktigrefactor.class_namespaces import (
+    lookup_in_a_class_that_may_not_be_plain,
+    origin_of_expression,
+    standard_object,
+)
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.field_annotations import can_annotate_a_field
 from riktigrefactor.matching_nodes import MatchingNodes
@@ -28,15 +32,18 @@ from riktigrefactor.names_set_from_outside import (
 )
 from riktigrefactor.own_scope import FUNCTIONS
 from riktigrefactor.protocol import (
+    ALLOW_ANNOTATION_READERS_OPTION,
     TYPE_OPTION,
     TYPES_OPTION,
     AnnotationRequest,
     Location,
+    RefactoringWarning,
     RefusalCodes,
     RefusalError,
     Result,
     Success,
     TextEdit,
+    true_or_false_option,
 )
 from riktigrefactor.refactoring_descriptor import UsageError
 from riktigrefactor.reorder_parameters import _parameters_with_defaults
@@ -60,6 +67,9 @@ class AnnotationCodes:
     TYPE_NOT_SUPPORTED = "type-not-supported"
     ANNOTATION_MAY_FAIL = "annotation-may-fail"
     ANNOTATIONS_MAY_BE_READ = "annotations-may-be-read"
+
+
+ANNOTATION_READER_ASSUMED_WARNING = "annotation-reader-assumed"
 
 
 RETURN = "return"
@@ -118,11 +128,47 @@ def write_annotations(
 ) -> Result:
     check_selection_pattern(request, workspace)
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
+    try:
+        return _written(kind, request, context)
+    except RefusalError as refusal:
+        if (
+            refusal.code == AnnotationCodes.ANNOTATIONS_MAY_BE_READ
+            and not request.allow_annotation_readers
+            and _is_accepted(
+                kind, replace(request, allow_annotation_readers=True), context
+            )
+        ):
+            refusal.suggestion = (
+                "If nothing changes what it does because of the type, set the option "
+                f"{ALLOW_ANNOTATION_READERS_OPTION} (--allow-annotation-readers)."
+            )
+        raise
+
+
+def _written(
+    kind: Callable[[WritingAnnotations], KindOfWriting],
+    request: AnnotationRequest,
+    context: AnalyzedWorkspace,
+) -> Success:
+    workspace = context.workspace
     refactoring = WritingAnnotations(context, request, kind)
     edits = refactoring.edits()
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     refactoring.check_result(new_workspace)
-    return Success(workspace.root_text, tuple(edits))
+    warnings_ = tuple(dict.fromkeys(refactoring.warnings))
+    return Success(workspace.root_text, tuple(edits), warnings_)
+
+
+def _is_accepted(
+    kind: Callable[[WritingAnnotations], KindOfWriting],
+    request: AnnotationRequest,
+    context: AnalyzedWorkspace,
+) -> bool:
+    try:
+        _written(kind, request, context)
+    except RefusalError:
+        return False
+    return True
 
 
 class WritingAnnotations:
@@ -137,6 +183,8 @@ class WritingAnnotations:
         self.context = context
         self.file = context.file(request.file)
         self.module = context.bindings.module_of_file(self.file.path)
+        self.allow_readers = request.allow_annotation_readers
+        self.warnings: list[RefactoringWarning] = []
         self.kind = kind(self)
         self.target = self._target_at(self.file.offset_of_position(request.position))
         self.annotations = [
@@ -217,16 +265,33 @@ class WritingAnnotations:
             for occurrence in self.module.occurrences_of_node(function)
             if occurrence.role is OccurrenceRole.DEFINITION
         ]
-        found = AnnotationReaders(self.context).why_function_may_be_read(
-            self.file, function, symbol
+        self.check_readers(
+            AnnotationReaders(self.context).readers_of_function(
+                self.file, function, symbol
+            ),
+            f"may read the annotations of {function.name}, and do something else when it has them.",
         )
-        if found is None:
-            return
-        raise RefusalError(
-            AnnotationCodes.ANNOTATIONS_MAY_BE_READ,
-            f"{found.what} may read the annotations of {function.name}, and do something else when it has them.",
-            found.where,
-        )
+
+    def check_readers(self, readers: Iterator[Reader], what_they_may_do: str) -> None:
+        """Refuses for the first reader, or warns about each that the caller vouches for."""
+        for reader in readers:
+            message = f"{reader.what} {what_they_may_do}"
+            if self.allow_readers and not reader.certainly_uses_the_types:
+                self.warnings.append(
+                    RefactoringWarning(
+                        ANNOTATION_READER_ASSUMED_WARNING, message, reader.where
+                    )
+                )
+                continue
+            suggestion = None
+            if self.allow_readers:
+                suggestion = f"{ALLOW_ANNOTATION_READERS_OPTION} does not help here, since this exists to use the types."
+            raise RefusalError(
+                AnnotationCodes.ANNOTATIONS_MAY_BE_READ,
+                message,
+                reader.where,
+                suggestion,
+            )
 
     def why_not_outside_a_function(
         self, holder: ast.AST, target: ast.expr
@@ -238,14 +303,11 @@ class WritingAnnotations:
                 "In the body of a class, a variable with a type can be a field, as for @dataclass; that is not supported "
                 "yet."
             )
-        found = AnnotationReaders(self.context).code_that_reads_annotations()
-        if found is None:
-            return None
-        raise RefusalError(
-            AnnotationCodes.ANNOTATIONS_MAY_BE_READ,
-            f"{found.what} may see that the module has annotations.",
-            found.where,
+        self.check_readers(
+            AnnotationReaders(self.context).readers_of_module(self.file),
+            "may see that the module has annotations.",
         )
+        return None
 
     def scope_around(self, node: ast.AST) -> ast.AST:
         parent = self.context.parents.of(self.file, node)
@@ -400,6 +462,13 @@ class CheckOfNames:
                     why = f"{node.id} is not certainly bound by then, once and for good"
             elif isinstance(node, ast.Attribute):
                 why = self._why_attribute_may_fail(node)
+            if (
+                why is None
+                and self.refactoring.warnings
+                and isinstance(node, ast.Name)
+                and self._may_be_answered_by_a_metaclass(node)
+            ):
+                why = f"a metaclass may give {node.id} another meaning in the body of its class"
             if why is not None:
                 raise self._may_fail(why)
         if not can_annotate_a_field(self.context, self.file, new):
@@ -407,6 +476,15 @@ class CheckOfNames:
             raise self._may_fail(
                 f"{self.annotation.text} is not known to be a type that Python {version} can evaluate"
             )
+
+    def _may_be_answered_by_a_metaclass(self, name: ast.Name) -> bool:
+        """Without `allowAnnotationReaders`, such a class is refused already for what may read its annotations."""
+        return (
+            lookup_in_a_class_that_may_not_be_plain(
+                self.context, [self._occurrence_of(name)]
+            )
+            is not None
+        )
 
     def _statement_with(self, annotation: ast.expr) -> ast.stmt:
         """The statement that evaluates the annotation when it runs."""
@@ -556,6 +634,18 @@ def request_from_options(
         location.selection_pattern,
         type=_text_option(options, TYPE_OPTION),
         types=_types_option(options),
+        allow_annotation_readers=true_or_false_option(
+            options, ALLOW_ANNOTATION_READERS_OPTION
+        ),
+    )
+
+
+def add_command_line_option_for_readers(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--allow-annotation-readers",
+        action="store_true",
+        help="go on although something may read the type while the program runs, taking your word that nothing changes "
+        "what it does because of it; this can change behavior",
     )
 
 
@@ -581,4 +671,5 @@ def request_from_command_line(
         location.selection_pattern,
         type=unnamed[0] if unnamed else None,
         types=tuple((name, text) for name, text in named),
+        allow_annotation_readers=arguments.allow_annotation_readers,
     )

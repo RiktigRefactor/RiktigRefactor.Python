@@ -20,6 +20,7 @@ from riktigrefactor.class_namespaces import origin_of_expression, standard_objec
 from riktigrefactor.compared_strings import is_only_compared, reads_of
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.objects_given_to_libraries import where_given_to_a_library
+from riktigrefactor.own_scope import FUNCTIONS
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import (
     Symbol,
@@ -36,6 +37,9 @@ class Reader:
     what: str
     """The subject of a sentence."""
     where: Location
+    certainly_uses_the_types: bool = False
+    """The workspace visibly gives it this very function, class, or module, and it exists to use the types, so
+    `allowAnnotationReaders` does not lift its refusal."""
 
 
 _WORDS_OF_READERS = {
@@ -44,6 +48,12 @@ _WORDS_OF_READERS = {
 }  # fmt: skip
 _WORDS_OF_READERS_OF_WHAT_IS_REGISTERED = {"singledispatch", "singledispatchmethod"}
 """They read the annotations only of a function that they are given."""
+_NAMES_OF_THE_ANNOTATIONS = {"__annotate__", "__annotate_func__", "__annotations__"}
+_WHAT_EXISTS_TO_USE_THE_TYPES = {
+    "dataclass", "get_annotations", "get_type_hints", "singledispatch", "singledispatchmethod",
+}  # fmt: skip
+"""`inspect.signature` is not among them: most code uses it for the names and default values of the parameters."""
+_BASES_THAT_MAKE_FIELDS = {"NamedTuple", "TypedDict"}
 _READER_IN_AN_EXAMPLE = re.compile(
     rf">>>.*\b({'|'.join(sorted(_WORDS_OF_READERS))}|signature|help)\b"
 )
@@ -86,12 +96,18 @@ class AnnotationReaders:
 
     def code_that_reads_annotations(self) -> Reader | None:
         """The first code of the workspace that may read the annotations of something that it computes."""
+        return next(self._all_code_that_reads_annotations(), None)
+
+    def _all_code_that_reads_annotations(self) -> Iterator[Reader]:
+        for file, node, what in self._reading_nodes():
+            yield Reader(what, _location(file, node))
+
+    def _reading_nodes(self) -> Iterator[tuple[SourceFile, ast.AST, str]]:
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
                 what = self._why_it_reads(file, node)
                 if what is not None:
-                    return Reader(what, _location(file, node))
-        return None
+                    yield file, node, what
 
     def _why_it_reads(self, file: SourceFile, node: ast.AST) -> str | None:
         if isinstance(node, ast.Constant):
@@ -196,36 +212,118 @@ class AnnotationReaders:
                         )
         return None
 
+    # ---- what certainly uses the types -------------------------------------------------------------------------
+
+    def _exists_to_use_types(self, file: SourceFile, callee: ast.expr) -> bool:
+        while isinstance(callee, ast.Call):  # `dataclass(frozen=True)`
+            callee = callee.func
+        name, path = _last_name(callee), self._path_of(file, callee)
+        if not {name, _last_part(path)}.isdisjoint(_WHAT_EXISTS_TO_USE_THE_TYPES):
+            return True
+        return (
+            name == "register"
+            and path is None
+            and self._dispatch_by_annotation() is not None
+        )
+
+    def _what_uses_the_types_of(self, file: SourceFile, node: ast.AST) -> str | None:
+        """What certainly uses the types of the function or class that the node gives it."""
+        parent = self.context.parents.of(file, node)
+        if isinstance(parent, ast.Attribute):
+            return parent.attr if parent.attr in _NAMES_OF_THE_ANNOTATIONS else None
+        if isinstance(parent, ast.keyword):
+            parent = self.context.parents.of(file, parent)
+        if not isinstance(parent, ast.Call) or parent.func is node:
+            return None
+        gets_them_by_name = any(
+            isinstance(argument, ast.Constant)
+            and argument.value in _NAMES_OF_THE_ANNOTATIONS
+            for argument in parent.args
+        )
+        if gets_them_by_name or self._exists_to_use_types(file, parent.func):
+            return file.text_of(parent.func)
+        return None
+
+    def _reads_those_of_module(
+        self, file: SourceFile, node: ast.AST, module: SourceFile
+    ) -> bool:
+        if isinstance(node, ast.Name) and node.id in _NAMES_OF_THE_ANNOTATIONS:
+            return file is module and self._class_whose_body_runs(file, node) is None
+        parent = self.context.parents.of(file, node)
+        given: list[ast.expr] = []
+        if isinstance(node, ast.Attribute) and node.attr in _NAMES_OF_THE_ANNOTATIONS:
+            given = [node.value]
+        elif isinstance(parent, ast.Call) and parent.func is node:
+            if self._exists_to_use_types(file, parent.func):
+                given = [*parent.args, *(keyword.value for keyword in parent.keywords)]
+        return any(
+            origin is not None
+            and origin.kind is SymbolKind.MODULE
+            and origin.module == module.module_key
+            for origin in (
+                origin_of_expression(self.context, file, one) for one in given
+            )
+        )
+
+    def _class_whose_body_runs(
+        self, file: SourceFile, node: ast.AST
+    ) -> ast.ClassDef | None:
+        """The class whose namespace the node sees, and not only that of the module."""
+        parent = self.context.parents.of(file, node)
+        while parent is not None and not isinstance(parent, (*FUNCTIONS, ast.Lambda)):
+            if isinstance(parent, ast.ClassDef):
+                return parent
+            parent = self.context.parents.of(file, parent)
+        return None
+
+    # ---- modules -----------------------------------------------------------------------------------------------
+
+    def readers_of_module(self, module: SourceFile) -> Iterator[Reader]:
+        """What may look at the annotations of the variables of the module."""
+        for file, node, what in self._reading_nodes():
+            yield Reader(
+                what,
+                _location(file, node),
+                self._reads_those_of_module(file, node, module),
+            )
+
     # ---- functions ---------------------------------------------------------------------------------------------
 
-    def why_function_may_be_read(
+    def readers_of_function(
         self, file: SourceFile, function: FunctionNode, symbol: Symbol
-    ) -> Reader | None:
-        """What visibly gets the function and may look at its annotations, or None."""
+    ) -> Iterator[Reader]:
+        """What visibly gets the function and may look at its annotations.
+
+        For a use of the function as a value, that is one of all that may read annotations. Of the places where a library
+        gets an object of its class, only the first is found.
+        """
         for decorator in function.decorator_list:
             if not self._is_harmless_decorator(file, decorator):
-                return Reader(
+                yield Reader(
                     f"the decorator {file.text_of(decorator)}",
                     file.location_of_node(decorator),
+                    self._exists_to_use_types(file, decorator),
                 )
         class_node = self.context.parents.of(file, function)
         is_method = isinstance(class_node, ast.ClassDef)
         if isinstance(class_node, ast.ClassDef):
-            found = self._why_method_may_be_read(file, class_node, function)
-            if found is not None:
-                return found
-        code = self.code_that_reads_annotations()
-        library = self.module_from_elsewhere()
-        use = next(self._uses_as_a_value(file, function, symbol), None)
-        reader = code or library or self._dispatch_by_annotation()
-        if use is not None and reader is not None:
-            return Reader(
-                f"{reader.what}, which may get the function by its use as a value,", use
-            )
+            yield from self._readers_of_method(file, class_node, function)
+        reader = (
+            self.code_that_reads_annotations()
+            or self.module_from_elsewhere()
+            or self._dispatch_by_annotation()
+        )
+        if reader is not None:
+            for other, use in self._uses_as_a_value(file, function, symbol):
+                user = self._what_uses_the_types_of(other, use)
+                yield Reader(
+                    user
+                    or f"{reader.what}, which may get the function by its use as a value,",
+                    _location(other, use),
+                    user is not None,
+                )
         if is_method and function.name in _METHODS_THAT_SIGNATURE_READS_OF_A_CLASS:
-            if code is not None:
-                return code
-        return None
+            yield from self._all_code_that_reads_annotations()
 
     def _is_harmless_decorator(self, file: SourceFile, decorator: ast.expr) -> bool:
         if isinstance(decorator, ast.Attribute) and (
@@ -265,7 +363,7 @@ class AnnotationReaders:
 
     def _uses_as_a_value(
         self, file: SourceFile, function: FunctionNode, symbol: Symbol
-    ) -> Iterator[Location]:
+    ) -> Iterator[tuple[SourceFile, ast.AST]]:
         """The places where something else than a call may get the function."""
         if any(
             self._path_of(file, decorator) in _DECORATORS_THAT_GIVE_SOMETHING_ELSE
@@ -288,7 +386,7 @@ class AnnotationReaders:
             ]
         for other, node in used:
             if not self._is_only_called(other, node):
-                yield _location(other, node)
+                yield other, node
 
     def _is_only_called(self, file: SourceFile, node: ast.AST) -> bool:
         parent = self.context.parents.of(file, node)
@@ -309,19 +407,17 @@ class AnnotationReaders:
 
     # ---- classes -----------------------------------------------------------------------------------------------
 
-    def _why_method_may_be_read(
+    def _readers_of_method(
         self, file: SourceFile, class_node: ast.ClassDef, function: FunctionNode
-    ) -> Reader | None:
-        found = self._why_class_is_not_known(file, class_node)
-        if found is not None:
-            return found
+    ) -> Iterator[Reader]:
+        yield from self._unknown_makers_of_class(file, class_node)
         if function.name in ("__init__", "__new__"):
             for other, one in [(file, class_node), *self._classes_below(class_node)]:
                 if ast.get_docstring(one) is None and any(
                     self._path_of(other, decorator) == "dataclasses.dataclass"
                     for decorator in one.decorator_list
                 ):
-                    return Reader(
+                    yield Reader(
                         f"@dataclass, which writes the signature into the docstring of {one.name},",
                         other.location_of_node(one),
                     )
@@ -329,49 +425,77 @@ class AnnotationReaders:
             self.context, file, class_node, {function.name}
         )
         if given is not None and self.module_from_elsewhere() is not None:
-            return Reader(*given)
-        return None
+            yield Reader(*given)
 
-    def why_variable_of_class_may_be_read(
+    def readers_of_variable_of_class(
         self, file: SourceFile, class_node: ast.ClassDef, name: str
-    ) -> Reader | None:
-        """What may look at the annotations of the class, or None for a class that only `type` certainly sees.
+    ) -> Iterator[Reader]:
+        """What may look at the annotations of the class: nothing for a class that only `type` certainly sees.
 
         Only a class without decorators, bases and subclasses, directly in a module, is accepted.
         """
         where = file.location_of_node(class_node)
         if class_node.decorator_list or class_node.bases or class_node.keywords:
-            return Reader(
-                f"a decorator, base class, or metaclass of {class_node.name}", where
+            yield Reader(
+                f"a decorator, base class, or metaclass of {class_node.name}",
+                where,
+                self._makes_fields(file, class_node),
             )
         if not isinstance(self.context.parents.of(file, class_node), ast.Module):
-            return Reader(f"the code around {class_node.name}", where)
-        below = next(iter(self._classes_below(class_node)), None)
-        if below is not None:
-            return Reader(
-                f"the subclass {below[1].name}", below[0].location_of_node(below[1])
+            yield Reader(f"the code around {class_node.name}", where)
+        for other, below in self._classes_below(class_node):
+            yield Reader(f"the subclass {below.name}", other.location_of_node(below))
+        for other, node, what in self._reading_nodes():
+            is_of_the_class = (
+                isinstance(node, ast.Name)
+                and node.id in _NAMES_OF_THE_ANNOTATIONS
+                and self._class_whose_body_runs(other, node) is class_node
             )
-        found = self.code_that_reads_annotations() or self._code_that_lists_a_class()
-        if found is not None:
-            return found
+            yield Reader(what, _location(other, node), is_of_the_class)
+        yield from self._code_that_lists_a_class()
         [definition] = self.context.bindings.module_of_file(
             file.path
         ).occurrences_of_node(class_node)
         for use in reads_of(self.context, definition.symbol):
             other = self.context.file(use.file)
             if not self._is_harmless_use_of_a_class(other, use.node):
-                return Reader("what gets the class", _location(other, use.node))
+                user = self._what_uses_the_types_of(other, use.node)
+                yield Reader(
+                    user or "what gets the class",
+                    _location(other, use.node),
+                    user is not None,
+                )
         if self.module_from_elsewhere() is not None:
             given = where_given_to_a_library(self.context, file, class_node, {name})
             if given is not None:
-                return Reader(*given)
+                yield Reader(*given)
         for statement in class_node.body:
             if not self._is_plain_in_a_class(file, statement):
-                return Reader(
+                yield Reader(
                     "what the body of the class runs",
                     file.location_of_node(statement),
                 )
-        return None
+
+    def _makes_fields(self, file: SourceFile, class_node: ast.ClassDef) -> bool:
+        """The variables of the class are certainly fields, as for @dataclass."""
+        return any(
+            self._exists_to_use_types(file, decorator)
+            for decorator in class_node.decorator_list
+        ) or self._has_a_base_that_makes_fields(file, class_node)
+
+    def _has_a_base_that_makes_fields(
+        self, file: SourceFile, class_node: ast.ClassDef
+    ) -> bool:
+        for base in class_node.bases:
+            origin = origin_of_expression(self.context, file, base)
+            names = {_last_name(base), _last_part(self._path_of(file, base))}
+            if not names.isdisjoint(_BASES_THAT_MAKE_FIELDS):
+                return True
+            definition = None if origin is None else self._class_named(origin)
+            if definition is not None and definition[1] is not class_node:
+                if self._has_a_base_that_makes_fields(*definition):
+                    return True
+        return False
 
     def _is_plain_in_a_class(self, file: SourceFile, statement: ast.stmt) -> bool:
         """It runs no code that sees the namespace of the class, and gives the class no object whose `__set_name__`
@@ -395,7 +519,7 @@ class AnnotationReaders:
             and isinstance(statement.value, ast.Constant)
         )
 
-    def _code_that_lists_a_class(self) -> Reader | None:
+    def _code_that_lists_a_class(self) -> Iterator[Reader]:
         """`dataclass(cls)`, and `vars(cls)` or `cls.__dict__`, whatever they are given besides `self`."""
         for file in self.context.workspace.files.values():
             decorators = {
@@ -418,13 +542,12 @@ class AnnotationReaders:
                         and not self._is_of_self(file, node)
                     )
                 ):
-                    return Reader(
+                    yield Reader(
                         "dataclass"
                         if name == "dataclass"
                         else "code that lists the members of an object",
                         _location(file, node),
                     )
-        return None
 
     def _is_of_self(self, file: SourceFile, node: ast.AST) -> bool:
         """`self.__dict__` or `vars(self)`."""
@@ -453,9 +576,9 @@ class AnnotationReaders:
             and parent.returns is node
         )
 
-    def _why_class_is_not_known(
+    def _unknown_makers_of_class(
         self, file: SourceFile, class_node: ast.ClassDef
-    ) -> Reader | None:
+    ) -> Iterator[Reader]:
         """Something that is not from the workspace or the standard library, or a metaclass, sees the class being made."""
         for part in [
             *class_node.decorator_list,
@@ -476,18 +599,16 @@ class AnnotationReaders:
             if isinstance(part, ast.Constant) and not is_metaclass:
                 continue
             if origin is None or is_metaclass:
-                return Reader(unknown, where)
+                yield Reader(unknown, where)
+                continue
             definition = self._class_named(origin)
             if definition is not None and definition[1] is not class_node:
-                found = self._why_class_is_not_known(*definition)
-                if found is not None:
-                    return found
+                yield from self._unknown_makers_of_class(*definition)
             elif part not in class_node.decorator_list or (
                 origin.kind is not SymbolKind.BINDING
                 or self.module_from_elsewhere() is not None
             ):
-                return Reader(unknown, where)
-        return None
+                yield Reader(unknown, where)
 
     def _class_named(self, origin: Symbol) -> tuple[SourceFile, ast.ClassDef] | None:
         found = self.context.bindings.binding_occurrences_of(origin)
@@ -550,6 +671,15 @@ def _is_plain_value(value: ast.expr) -> bool:
     if isinstance(value, (ast.List, ast.Set, ast.Tuple)):
         return all(_is_plain_value(item) for item in value.elts)
     return isinstance(value, ast.Constant)
+
+
+def _last_name(node: ast.AST) -> str | None:
+    """`dataclass` for `dataclasses.dataclass`."""
+    return getattr(node, "attr", getattr(node, "id", None))
+
+
+def _last_part(path: str | None) -> str:
+    return (path or "").rpartition(".")[2]
 
 
 def _top(module: str) -> str:
