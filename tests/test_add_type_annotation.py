@@ -362,62 +362,10 @@ def test_decorators_that_are_not_certainly_a_mark_of_pytest_itself(decorator):
     assert _add_to_a_test(decorator).startswith("annotations-may-be-read")
 
 
-@pytest.mark.parametrize(
-    "change",
-    [
-        "pytest = other",
-        "pytest.mark = other",
-        "pytest.mark.parametrize = other",
-        "setattr(pytest.mark, 'parametrize', other)",
-        "setattr(pytest.mark, 'para' + 'metrize', other)",
-        "pytest.mark.__dict__['para' + 'metrize'] = other",
-        "vars(pytest.mark)['para' + 'metrize'] = other",
-        "vars(pytest)['ma' + 'rk'] = other",
-        "type(pytest.mark.skip).__call__ = other",
-        "from unittest import mock\nmock.patch('pytest.mark').start()",
-    ],
-)
-def test_marks_of_pytest_that_the_program_may_replace(change):
-    found = _add_to_a_test("@pytest.mark.parametrize('x', ['a'])", above=change)
+def test_another_decorator_under_the_name_of_pytest():
+    found = _add_to_a_test("@pytest.mark.skip", above="pytest = other")
 
     assert found.startswith("annotations-may-be-read")
-
-
-@pytest.mark.parametrize(
-    "change",
-    [
-        "(lambda: 0).__globals__.pop('ma' + 'rk')",
-        "namespace = (lambda: 0).__globals__",
-        "import sys; sys._getframe().f_globals.pop('ma' + 'rk')",
-        "import sys; getattr(sys._getframe(), 'f_globals').clear()",
-        "import sys; sys.modules['pytest'].__dict__.pop('ma' + 'rk')",
-        "import sys; vars(sys.modules['pytest']).pop('ma' + 'rk')",
-        "import sys; sys.modules['pytest'].__delattr__('ma' + 'rk')",
-        "import sys; object.__delattr__(sys.modules['pytest'], 'ma' + 'rk')",
-        "import importlib; importlib.import_module('pytest').__dict__.clear()",
-        "from unittest import mock; mock.patch.dict('pytest.__dict__').start()",
-    ],
-)
-def test_code_that_may_change_the_globals_of_pytest(change):
-    found = _add_to_a_test("@pytest.mark.skip", files={"other.py": change + "\n"})
-
-    assert found.startswith("annotations-may-be-read")
-
-
-@pytest.mark.parametrize(
-    "use",
-    [
-        "(lambda: 0).__globals__['__name__']",
-        "(lambda: 0).__globals__.get('size')",
-        "'size' in (lambda: 0).__globals__",
-        "import sys; sys.modules['pytest'].__dict__['raises']",
-        "import sys; print(sys.modules)\nclass A:\n    def g(self): self.__dict__.clear()",
-    ],
-)
-def test_code_that_only_looks_a_global_of_pytest_up(use):
-    found = _add_to_a_test("@pytest.mark.skip", files={"other.py": use + "\n"})
-
-    assert 'x: "str"' in found
 
 
 @pytest.mark.parametrize(

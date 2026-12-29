@@ -54,7 +54,8 @@ These are the ways to visibly get the function, and each must be ruled out:
 
 A mark of pytest only sets the attribute `pytestmark` of the function and gives the function back.
 pytest gets every test, also one without a mark, and looks only at the names, kinds and default values of its parameters (read in the source of pytest 9.2, and the marks also in 5.4 and 7.0).
-A mark is refused where code of the workspace reads annotations, or may replace the marks, also through `function.__globals__`, `frame.f_globals` or `sys.modules[name].__dict__` unless it only looks one up, and in `@pytest.mark.skip(function)`, which gives back that function.
+A mark is refused where code of the workspace reads annotations, where the name `pytest` can mean something else, and in `@pytest.mark.skip(function)`, which gives back that function.
+Code that replaces a mark, such as `pytest.mark.skip = register`, is not looked for: see the [limitations](limitations.md#add-type-annotation).
 Marks of plugins, such as `@pytest.mark.asyncio`, are refused.
 
 **Code that finds the function by a name that it computes is not looked for**, as with `getattr`, `vars`, `globals`, a frame, `eval` or `exec`.

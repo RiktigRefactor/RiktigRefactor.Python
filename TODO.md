@@ -96,8 +96,6 @@
 - Add Type Annotation (its trial on 30 places of our own source, with the types of #96):
   - `typeImports`: 16 or more of them first needed an import, which it does not add yet.
   - A method is refused when another class has a method of the same name that is used as a value.
-  - Decide whether code that replaces the marks of pytest dynamically becomes a limitation too, as it is for the name of a type.
-    `code_that_may_change_a_namespace` looks for it, and refuses the marks for harmless code too: every string `"__globals__"`, also in a set that is only compared, and `default=lambda o: o.__dict__` of `json.dumps`.
   - `__init__` is refused where a string such as `"__annotate__"` is in a set that is used for more than comparing.
   - It takes about 17 seconds for each function of our own source, so 39 functions took 11 minutes; adding the types of several functions in one run would help.
   - Variables in the body of a class that is certainly plain.

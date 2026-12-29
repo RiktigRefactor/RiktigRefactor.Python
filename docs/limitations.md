@@ -432,6 +432,8 @@ This applies to every refactoring that checks for code using a module-level name
   ```
 
   That happens only where Python evaluates annotations: before Python 3.14, and without `from __future__ import annotations`.
+- Code that replaces a mark of pytest, as `pytest.mark.skip = register` or `mock.patch("pytest.mark.skip")` does, is not looked for.
+  The program can behave differently when the replacement reads the annotations of the function that it decorates.
 - Code that lists the names of a module, as with `globals()`, can see the `__annotations__` that its first variable with a type adds.
 
 ## Reorder Parameters
