@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newText": "# x"
+  },
+  "selectionPattern": "(# get the rows)",
+  "refuse": "not-one-whole-comment",
+  "spec": [
+    "Python §2.1.3 Comments"
+  ]
+}

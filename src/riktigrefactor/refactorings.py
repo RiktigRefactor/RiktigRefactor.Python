@@ -9,6 +9,7 @@ from __future__ import annotations
 from riktigrefactor import (
     add_type_annotation,
     chain_exclusive_ifs,
+    change_comment,
     change_type_annotation,
     collapse_else_if,
     consolidate_duplicate_conditional_fragments,
@@ -31,6 +32,7 @@ from riktigrefactor import (
     move_static_member,
     move_to_module,
     move_to_module_level,
+    remove_comment,
     remove_dead_assignment,
     remove_empty_conditional,
     remove_unused_import,
@@ -87,6 +89,8 @@ REFACTORINGS: tuple[RefactoringDescriptor, ...] = (
     extract_variable.DESCRIPTOR,
     make_method_static.DESCRIPTOR,
     move_static_member.DESCRIPTOR,
+    change_comment.DESCRIPTOR,
+    remove_comment.DESCRIPTOR,
 )
 
 REFACTORINGS_BY_NAME: dict[str, RefactoringDescriptor] = {

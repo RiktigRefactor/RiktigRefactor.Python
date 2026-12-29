@@ -22,6 +22,7 @@ from riktigrefactor.extract_method import extract_method
 from riktigrefactor.protocol import (
     AddTypeAnnotationRequest,
     ChainExclusiveIfsRequest,
+    ChangeCommentRequest,
     ChangeTypeAnnotationRequest,
     CollapseElseIfRequest,
     ConsolidateDuplicateConditionalFragmentsRequest,
@@ -46,6 +47,7 @@ from riktigrefactor.protocol import (
     MoveToModuleRequest,
     Position,
     RefusalError,
+    RemoveCommentRequest,
     RemoveDeadAssignmentRequest,
     RemoveEmptyConditionalRequest,
     RemoveUnusedImportRequest,
@@ -1205,6 +1207,27 @@ def naive_extract_object_from_arguments(
     fields = "".join(f"    {name}: object\n" for name in request.parameters)
     declaration = f"from dataclasses import dataclass\n@dataclass\nclass {request.type_name}:\n{fields}"
     return {file.path: declaration + unparse(tree)}
+
+
+def naive_change_comment(
+    workspace: Workspace, request: ChangeCommentRequest
+) -> dict[str, str]:
+    """Writes the new text over the range, whatever either is."""
+    edit = TextEdit(request.file, request.start, request.end, request.new_text)
+    return workspace.apply_edits([edit])
+
+
+def naive_remove_comment(
+    workspace: Workspace, request: RemoveCommentRequest
+) -> dict[str, str]:
+    """Deletes the whole lines of a range that starts with `#`, and otherwise the text of the range."""
+    file = workspace.file(request.file)
+    start = Position(request.start.line, 1)
+    end = Position(request.end.line + 1, 1)
+    first_line = file.text[file.offset_of_position(start) :]
+    if not first_line.lstrip().startswith("#"):
+        start, end = request.start, request.end
+    return workspace.apply_edits([TextEdit(request.file, start, end, "")])
 
 
 def naive_split_and_condition(

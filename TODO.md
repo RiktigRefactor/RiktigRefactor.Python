@@ -130,3 +130,6 @@
   Measure how often it accepts with orders that are valid: not one that puts a parameter without a default after one with a default.
 - Update stub files (`.pyi`): Rename refuses a name that one may declare (`name-in-a-stub`), and could change it there.
   Refactorings that move a definition, remove it, or change its parameters do not look at stubs, and leave them out of date without a warning.
+- Bug: Convert to Instance Method crashes before Python 3.12 when the function has a line with only a backslash at its start, which `tokenize` does not read there (`_names_spelled_in`).
+- Change Comment and Remove Comment: answer the [hazards](docs/hazards.md), and run an [adversarial pass](docs/adversarial-pass.md) by another model than the one that wrote them.
+  The random programs of the corpus don't try them.

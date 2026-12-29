@@ -88,6 +88,9 @@ OPTIONS = {
         "or `@dataclass`, is still refused. This can change behavior: ask the user first."
     ),
     "newName": _string("The new name."),
+    "newText": _string(
+        "The new comment, with its `#` on each line. Give all of it, also the lines that stay."
+    ),
     "allowOpenClass": _boolean(
         "Proceed although a class is used other than by calling it. This gives up a guarantee: ask the user first."
     ),
@@ -520,6 +523,28 @@ TOOL_DESCRIPTIONS = {
             "allowRepeatedTruthTests",
         ),
         ("newName",),
+    ),
+    "change-comment": ToolDescription(
+        "Replaces a comment with another one, and proves that the program stays the same. It makes no claim that the new "
+        "text is true.",
+        "A comment is wrong, or says less than it could.",
+        "A range: exactly one whole comment, which is a comment after code, or all comments on consecutive lines that "
+        "start in the same column. One that a tool reads, such as `# noqa`, is a comment of its own.",
+        "Neither comment is one that Python reads, such as an encoding declaration.",
+        (
+            "not-one-whole-comment",
+            "new-text-not-one-comment",
+            "comment-read-by-language",
+        ),
+        ("newText",),
+        ("newText",),
+    ),
+    "remove-comment": ToolDescription(
+        "Deletes a comment, with the whitespace that it would leave behind, and proves that the program stays the same.",
+        "A comment only says what the code says.",
+        "A range: exactly one whole comment, as for `change_comment`.",
+        "The comment is not one that Python reads, such as a `#!` line.",
+        ("not-one-whole-comment", "comment-read-by-language", "code-would-change"),
     ),
     "make-method-static": ToolDescription(
         "Makes a method of a closed class a `@staticmethod` that takes its receiver as a parameter.",

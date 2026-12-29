@@ -26,6 +26,7 @@ When the user asked only for a fix or a feature, make only the refactorings that
 | Untangle conditions | `split-and-condition`, `join-nested-ifs`, `chain-exclusive-ifs`, `return-from-each-branch`, `collapse-else-if`, `remove-empty-conditional` |
 | Specialize code for one case, then simplify it | `inline-function`, `unroll-loop`, `simplify-constant-condition` |
 | Remove a needless layer | `inline-function` |
+| Correct a comment, or delete one that says what the code says | `change-comment`, `remove-comment` |
 | Give each case of a nested tangle its own branch | `introduce-empty-conditional`, `move-statement-into-branches`, `replace-condition-with-known-value`, `simplify-constant-condition`, `remove-empty-conditional`, `collapse-else-if` |
 
 For when each one helps, and when to leave the code alone, see [When and why to refactor](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/when-and-why.md).
@@ -81,6 +82,8 @@ Review the diff and run the tests after using one.
 | `move-to-module --target MODULE` | cursor on the function | Moves a module-level function to another module, copying the imports it uses; `--create-target` creates the module, and `--allow-import-changes` allows imports that may run code. |
 | `extract-object-from-arguments --parameters NAME,NAME... --type-name NAME [--parameter-name NAME]` | cursor on the function | Groups parameters into a new frozen dataclass and updates the calls. |
 | `inline-function [--inline-all] [--new-local-name OLD=NEW]` | cursor on the call's name | Replaces a call of a module-level function with its body; `--inline-all` inlines every call and deletes the `def`. |
+| `change-comment --new-text TEXT` | range: exactly one whole comment, or all comment lines below each other in the same column | Replaces the comment, and proves that the program stays the same, but not that the new text is true. `TEXT` has the `#` on each line; `--new-text -` reads it from stdin. To drop some lines, give those that stay. |
+| `remove-comment` | range, as for `change-comment` | Deletes the comment and the blank space that it leaves. |
 
 ### All occurrences
 

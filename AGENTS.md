@@ -85,6 +85,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `if_chains.py`: the branches of an `if`/`elif`/`else` chain, and what may move into or out of them, for Consolidate Duplicate Conditional Fragments and Move Statement into Branches (Chain Exclusive Ifs uses `is_elif`).
 - `conditions_on_locals.py`: conditions that run no code and cannot raise, and what one says about another, for Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value; `changes_of_flags.py`: what may assign an attribute that is assumed to be a flag; `tested_locals.py`: what these share with Chain Exclusive Ifs; `selected_expression.py`: the expression that a range selects.
 - `dropped_code.py`: whether code that goes away, although it never ran or did nothing, decided how the rest compiles; `partly_constant_conditions.py`: taking literals out of `and`, `or`, and `not`, for Simplify Constant Condition.
+- `whole_comments.py`: which comments are one whole comment; `comments_that_tools_read.py`: those that Python or another tool reads; `comment_edits.py`: the proof that an edit changes only a comment, for Change Comment and Remove Comment.
 - `batch.py`: batch mode, which runs refactorings together; `batch_switch.py`: the one switch that turns it off for users, for now.
   Tests of it call `run_actions_together`, and tests of the command or the MCP tool use the fixture `batch_switched_on`; do not mention it in the docs for users.
 - `mcp_server.py`: the protocol of `riktig-py mcp`, written without the MCP SDK (see [docs/mcp.md](docs/mcp.md)); `mcp_tools.py`: its tools, which read requests as batch mode does; `tool_descriptions.py`: what they say and which options they take.
@@ -109,7 +110,7 @@ Decisions already made:
 Cases are directories under `tests/cases/<refactoring>/<group>/<case>/`, in the [specification's test format](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/test-case-format.md).
 Each holds a `case.json`, an `input/` directory, and an `expected/` directory unless a refusal is expected.
 The program's entry point is `main.py`; every input and expected file set is a complete program that raises (an `assert`) if its behavior is wrong.
-The selection is marked with a trailing comment: `# [text]` (or `# [text]#2` for the second occurrence), `# |name` for a cursor, or whole lines between `# [` and `# ]` lines.
+The selection is found by `selectionPattern` in `case.json`, or marked with a trailing comment: `# [text]` (or `# [text]#2` for the second occurrence), `# |name` for a cursor, or whole lines between `# [` and `# ]` lines.
 To create the `expected/` directory for a new case, run the tests once with `RIKTIG_WRITE_EXPECTED=1`, then read the output and confirm it is correct and behavior-preserving before keeping it.
 Edge cases set `"naiveShouldFail": true`, so the tests prove the assertion can detect the problem; the naive implementations are in `tests/naive.py`.
 Cases cite the Language Reference in their `spec` field; see [docs/building-and-testing.md](docs/building-and-testing.md).

@@ -8,6 +8,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from riktigrefactor.comment_edits import comment_at
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.protocol import (
     ADDITIONAL_OCCURRENCES_OPTION,
@@ -30,13 +31,15 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
+from riktigrefactor.source_statements import is_trivia, statement_start
 from riktigrefactor.version import VERSION
 from riktigrefactor.warning_kinds import KIND_OF_WARNING, WarningKind
 from riktigrefactor.workspace import Workspace
 
 TOOL_NAME = "riktig-py"
-PROVEN_PREFIX = ". r "
-PREFIX_WHEN_BEHAVIOR_MAY_CHANGE = "! r "
+PROVEN = "."
+BEHAVIOR_MAY_CHANGE = "!"
+REFACTORINGS_OF_COMMENTS = {"change-comment", "remove-comment"}
 
 
 @dataclass(frozen=True)
@@ -84,7 +87,11 @@ def batch_commit_message(
     """One message for all the actions, with a `Refactor:` trailer for each; `edits` are their combined edits."""
     titles = list(dict.fromkeys(title_of(action.refactoring) for action in applied))
     files = {edit.file for edit in edits}
-    prefix = PROVEN_PREFIX
+    risk = PROVEN
+    changes_only_comments = REFACTORINGS_OF_COMMENTS.issuperset(
+        action.refactoring for action in applied
+    )
+    intention = "c" if changes_only_comments else "r"
     body = f"{', '.join(titles)} across {len(files)} file(s) ({len(edits)} edit(s))."
     options = dict.fromkeys(
         option for action in applied for option in action.allow_options_relied_on
@@ -100,8 +107,13 @@ def batch_commit_message(
         for code in codes
         if KIND_OF_WARNING[code] is WarningKind.CODE_OUTSIDE_MAY_BE_AFFECTED
     ]
+    affecting_other_tools = [
+        code
+        for code in codes
+        if KIND_OF_WARNING[code] is WarningKind.OTHER_TOOLS_MAY_BE_AFFECTED
+    ]
     if options or breaking:
-        prefix = PREFIX_WHEN_BEHAVIOR_MAY_CHANGE
+        risk = BEHAVIOR_MAY_CHANGE
         why = []
         if options:
             why.append(f"relied on {', '.join(options)}")
@@ -113,6 +125,10 @@ def batch_commit_message(
         body = f"Behavior-preserving {body}"
         if affecting_outside:
             body += f"\nCode outside the workspace may be affected: warned {', '.join(affecting_outside)}."
+    if affecting_other_tools:
+        body += (
+            f"\nOther tools may be affected: warned {', '.join(affecting_other_tools)}."
+        )
     if len(applied) == 1:
         [action] = applied
         subject = _SUBJECTS[action.refactoring](_Names(workspace, action.request))
@@ -120,7 +136,7 @@ def batch_commit_message(
         subject = f"{len(applied)} refactorings: {', '.join(titles)}"
     trailer_lines = [_trailer_line(action, workspace) for action in applied]
     return CommitMessage(
-        prefix + subject,
+        f"{risk} {intention} {subject}",
         body,
         "\n".join([*trailer_lines, f"Refactor-Tool: {TOOL_NAME} {VERSION}"]),
     )
@@ -285,6 +301,39 @@ class _Names:
     def in_enclosing(self) -> str:
         enclosing = self.enclosing()
         return f" in `{enclosing}`" if enclosing else ""
+
+    def in_commented(self) -> str:
+        """The declaration directly below the comment, or else the innermost one around it, or else the file."""
+        file = self.workspace.file(self.request.file)
+        comment = comment_at(file, self.offset)
+        assert comment is not None  # it was changed
+        code_before = file.text[: comment.start].rstrip(" \t\f;")
+        place = len(code_before) - 1 if comment.is_after_code else comment.start
+        column = file.position_of_offset(comment.start).column
+        names = []
+        for node in ast.walk(file.tree):  # a definition comes before those inside it
+            if not isinstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            ):
+                continue
+            start, end = statement_start(file, node), file.end_offset(node)
+            first = file.position_of_offset(start)
+            is_below = not comment.is_after_code and (first.line, first.column) == (
+                comment.last_line + 1,
+                column,
+            )
+            ends_with_the_comment = (
+                end <= place
+                and first.column < column
+                and is_trivia(file.text[end:place])
+            )
+            if (
+                is_below
+                or start <= place < end
+                or (start < place and ends_with_the_comment)
+            ):
+                names.append(node.name)
+        return f" in `{'.'.join(names) or file.path}`"
 
     def _definition_of_symbol_at_cursor(self) -> Occurrence:
         bindings = analyze_workspace(self.workspace)
@@ -467,6 +516,8 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     "extract-variable": lambda n: (
         f"Extract Variable `{n.request.new_name}`{n.in_enclosing()}"
     ),
+    "change-comment": lambda n: f"Change Comment{n.in_commented()}",
+    "remove-comment": lambda n: f"Remove Comment{n.in_commented()}",
     "make-method-static": lambda n: f"Make Static `{n.symbol()}`",
     "move-static-member": lambda n: (
         f"Move `{n.symbol()}` -> "

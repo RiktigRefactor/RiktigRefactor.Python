@@ -121,6 +121,8 @@ def test_a_good_workspace_in_a_git_repository(tmp_path, project):
       extract-variable [experimental]
       make-method-static [experimental]
       move-static-member
+      change-comment [experimental]
+      remove-comment [experimental]
     Git: git is on the path, and the workspace is in the repository at <tmp>/project
     Skill: not found in .claude/skills/ of the current directory up to the git root, or in the user's Claude Code directory.
       Claude Code may still have the skill from a place doctor cannot see, such as a plugin.

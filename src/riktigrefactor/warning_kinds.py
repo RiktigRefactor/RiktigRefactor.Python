@@ -14,6 +14,8 @@ class WarningKind(Enum):
     """The result is not a provable refactoring: its message starts with `! r` and names the code."""
     CODE_OUTSIDE_MAY_BE_AFFECTED = "code outside the workspace may be affected"
     """Almost every change to a public declaration has it, so alone it keeps `. r`, and the body names the code."""
+    OTHER_TOOLS_MAY_BE_AFFECTED = "other tools may be affected"
+    """The program is the same, so it keeps the prefix, and the body names the code."""
     NOTHING_BREAKS = "nothing breaks"
     """The message does not mention it."""
 
@@ -34,6 +36,7 @@ KIND_OF_WARNING: dict[str, WarningKind] = {
     "import-change": WarningKind.SOMETHING_MAY_BREAK,
     "open-class": WarningKind.SOMETHING_MAY_BREAK,
     "string-matches-name": WarningKind.SOMETHING_MAY_BREAK,  # a lookup by the string fails
+    "tool-may-read-comment": WarningKind.OTHER_TOOLS_MAY_BE_AFFECTED,
     "truth-tested-again": WarningKind.SOMETHING_MAY_BREAK,
     "type-hint-trusted": WarningKind.SOMETHING_MAY_BREAK,
     "visible-outside-workspace": WarningKind.CODE_OUTSIDE_MAY_BE_AFFECTED,

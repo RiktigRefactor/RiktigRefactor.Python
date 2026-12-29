@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newText": "# UTF-8 is used here"
+  },
+  "selectionPattern": "(# coding: .*here)",
+  "spec": [
+    "Python §2.1.4 Encoding declarations"
+  ],
+  "notes": "It declares nothing on line 3."
+}

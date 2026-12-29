@@ -1,0 +1,9 @@
+def widest(rows):
+    # get the rows
+    # and sort them
+
+    ordered = sorted(rows, key=len)
+    return ordered[-1]  # last one
+
+
+assert widest(["a", "abc", "ab"]) == "abc"

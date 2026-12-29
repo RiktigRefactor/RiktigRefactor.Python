@@ -5,7 +5,7 @@ import textwrap
 
 import pytest
 
-from riktigrefactor.protocol import Location, Position, Success
+from riktigrefactor.protocol import Location, Position, RefusalError, Success
 from riktigrefactor.refactorings import REFACTORINGS_BY_NAME
 from riktigrefactor.workspace import Workspace
 
@@ -144,3 +144,38 @@ def test_what_goes_away_loses_its_comments(name, program, at, options, expected,
     files, lost = refactor(name, program, at, **options)
     assert files["app.py"] == expected
     assert lost == lines
+
+
+@pytest.mark.parametrize(
+    ("name", "options"),
+    [
+        ("remove-dead-assignment", {}),
+        ("remove-comment", {}),
+        ("change-comment", {"newText": "# because"}),
+    ],
+)
+def test_a_layout_that_tokenize_may_not_read_never_crashes(name, options):
+    """Before Python 3.12, `tokenize` rejects a backslash at the start of a line before an indented one, and Python 3.9
+    and later run it.
+    """
+    program = "def f(a):\n    unused = 1  # why\n    a += 1\n\\\n    if a:\n        return 1\n    return 2\n"
+    try:
+        workspace = Workspace.from_texts("/project", {"app.py": program})
+    except RefusalError:
+        assert sys.version_info < (3, 9)
+        return
+    start, end = Position(2, 5), Position(2, 5)
+    if name != "remove-dead-assignment":
+        start, end = Position(2, 17), Position(2, 22)
+    refactoring = REFACTORINGS_BY_NAME[name]
+    location = Location("app.py", start, end)
+    request = refactoring.request_from_protocol(
+        location, {**options, "experimental": True}
+    )
+
+    result = refactoring.run(request, workspace)
+
+    if sys.version_info < (3, 12):
+        assert [reason.code for reason in result.reasons] == ["file-not-parseable"]
+    else:
+        assert isinstance(result, Success)
