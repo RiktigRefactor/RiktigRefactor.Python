@@ -329,6 +329,127 @@ class AnnotationReaders:
             return Reader(*given)
         return None
 
+    def why_variable_of_class_may_be_read(
+        self, file: SourceFile, class_node: ast.ClassDef, name: str
+    ) -> Reader | None:
+        """What may look at the annotations of the class, or None for a class that only `type` certainly sees.
+
+        Only a class without decorators, bases and subclasses, directly in a module, is accepted.
+        """
+        where = file.location_of_node(class_node)
+        if class_node.decorator_list or class_node.bases or class_node.keywords:
+            return Reader(
+                f"a decorator, base class, or metaclass of {class_node.name}", where
+            )
+        if not isinstance(self.context.parents.of(file, class_node), ast.Module):
+            return Reader(f"the code around {class_node.name}", where)
+        below = next(iter(self._classes_below(class_node)), None)
+        if below is not None:
+            return Reader(
+                f"the subclass {below[1].name}", below[0].location_of_node(below[1])
+            )
+        found = self.code_that_reads_annotations() or self._code_that_lists_a_class()
+        if found is not None:
+            return found
+        [definition] = self.context.bindings.module_of_file(
+            file.path
+        ).occurrences_of_node(class_node)
+        for use in reads_of(self.context, definition.symbol):
+            other = self.context.file(use.file)
+            if not self._is_harmless_use_of_a_class(other, use.node):
+                return Reader("what gets the class", _location(other, use.node))
+        if self.module_from_elsewhere() is not None:
+            given = where_given_to_a_library(self.context, file, class_node, {name})
+            if given is not None:
+                return Reader(*given)
+        for statement in class_node.body:
+            if not self._is_plain_in_a_class(file, statement):
+                return Reader(
+                    "what the body of the class runs",
+                    file.location_of_node(statement),
+                )
+        return None
+
+    def _is_plain_in_a_class(self, file: SourceFile, statement: ast.stmt) -> bool:
+        """It runs no code that sees the namespace of the class, and gives the class no object whose `__set_name__`
+        gets it.
+        """
+        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            defaults = [*statement.args.defaults, *statement.args.kw_defaults]
+            return all(
+                self._is_harmless_decorator(file, decorator)
+                for decorator in statement.decorator_list
+            ) and all(
+                default is None
+                or isinstance(default, ast.Name)
+                or _is_plain_value(default)
+                for default in defaults
+            )
+        if isinstance(statement, (ast.Assign, ast.AnnAssign)):
+            return statement.value is None or _is_plain_value(statement.value)
+        return isinstance(statement, ast.Pass) or (
+            isinstance(statement, ast.Expr)
+            and isinstance(statement.value, ast.Constant)
+        )
+
+    def _code_that_lists_a_class(self) -> Reader | None:
+        """`dataclass(cls)`, and `vars(cls)` or `cls.__dict__`, whatever they are given besides `self`."""
+        for file in self.context.workspace.files.values():
+            decorators = {
+                id(decorator.func if isinstance(decorator, ast.Call) else decorator)
+                for node in ast.walk(file.tree)
+                if isinstance(node, ast.ClassDef)
+                for decorator in node.decorator_list
+            }
+            for node in ast.walk(file.tree):
+                name = getattr(node, "attr", getattr(node, "id", None))
+                is_text = isinstance(node, ast.Constant) and node.value in (
+                    "dataclass",
+                    "__dict__",
+                )
+                if (
+                    is_text
+                    or (name == "dataclass" and id(node) not in decorators)
+                    or (
+                        name in ("__dict__", "vars")
+                        and not self._is_of_self(file, node)
+                    )
+                ):
+                    return Reader(
+                        "dataclass"
+                        if name == "dataclass"
+                        else "code that lists the members of an object",
+                        _location(file, node),
+                    )
+        return None
+
+    def _is_of_self(self, file: SourceFile, node: ast.AST) -> bool:
+        """`self.__dict__` or `vars(self)`."""
+        owner: ast.AST | None = None
+        if isinstance(node, ast.Attribute):
+            owner = node.value
+        else:
+            call = self.context.parents.of(file, node)
+            if isinstance(call, ast.Call) and call.func is node and call.args:
+                owner = call.args[0]
+        return isinstance(owner, ast.Name) and owner.id == "self"
+
+    def _is_harmless_use_of_a_class(self, file: SourceFile, node: ast.AST) -> bool:
+        parent = self.context.parents.of(file, node)
+        if isinstance(parent, ast.Attribute):
+            return not parent.attr.startswith("__")
+        if isinstance(parent, ast.Call):
+            origin = origin_of_expression(self.context, file, parent.func)
+            return parent.func is node or (
+                origin is not None
+                and origin.kind is SymbolKind.BUILTIN
+                and origin.name in ("isinstance", "issubclass")
+            )
+        return isinstance(parent, (ast.arg, ast.AnnAssign)) or (
+            isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and parent.returns is node
+        )
+
     def _why_class_is_not_known(
         self, file: SourceFile, class_node: ast.ClassDef
     ) -> Reader | None:
@@ -415,6 +536,17 @@ def _may_mark_its_argument(call: ast.Call) -> bool:
     if any(isinstance(argument, ast.Starred) for argument in call.args):
         return True
     return len(call.args) < 2 and not isinstance(call.args[0], ast.Constant)
+
+
+def _is_plain_value(value: ast.expr) -> bool:
+    if isinstance(value, ast.Dict):
+        return all(
+            item is not None and _is_plain_value(item)
+            for item in [*value.keys, *value.values]
+        )
+    if isinstance(value, (ast.List, ast.Set, ast.Tuple)):
+        return all(_is_plain_value(item) for item in value.elts)
+    return isinstance(value, ast.Constant)
 
 
 def _top(module: str) -> str:

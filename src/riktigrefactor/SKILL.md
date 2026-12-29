@@ -22,7 +22,7 @@ When the user asked only for a fix or a feature, make only the refactorings that
 | Put behavior where its data is | `make-method-static`, `move-static-member`, `convert-to-instance-method` |
 | Remove duplication | `replace-duplicate-function`, `consolidate-duplicate-conditional-fragments`, `extract-constant` |
 | Simplify a signature | `extract-object-from-arguments`, `replace-parameter-with-value`, `reorder-parameters`, `introduce-parameter`, `remove-unused-returned-value` |
-| Say what types a function takes and returns | `add-type-annotation` |
+| Say what types a function takes and returns | `add-type-annotation`, or `change-type-annotation` where a type says too little |
 | Untangle conditions | `split-and-condition`, `join-nested-ifs`, `chain-exclusive-ifs`, `return-from-each-branch`, `collapse-else-if`, `remove-empty-conditional` |
 | Specialize code for one case, then simplify it | `inline-function`, `unroll-loop`, `simplify-constant-condition` |
 | Remove a needless layer | `inline-function` |
@@ -57,6 +57,7 @@ Review the diff and run the tests after using one.
 | `introduce-parameter --new-name NAME [--use-default-value]` | range over an expression in a function | Makes the expression a parameter and passes it at every call; with `--use-default-value`, a literal becomes the default value and no call changes, also for a method. |
 | `remove-unused-returned-value [--allow-earlier-release]` | cursor on the value in `return a, b`, or on its variable at a call | Takes a value that no caller reads out of every `return` and every call; one that may be more than a number or a string needs `--allow-earlier-release`, which can change behavior where freeing it does something. |
 | `add-type-annotation [--type TYPE] [--type NAME=TYPE...]` | cursor on the function, a parameter, or the target of an assignment | Adds the types you give, with `return=TYPE` for the returned value, or `-> None` without a type; it proves that nothing changes, except for code that finds the function by a computed name and reads its annotations, and not that the types are right, so run the type checker. |
+| `change-type-annotation --type TYPE` or `--type NAME=TYPE...` | cursor on the function, a parameter, or the variable or attribute in the statement with its type | Gives what has a type another one, such as `dict[str, int]` instead of `dict`, with the same checks as `add-type-annotation`, and proves that nothing misses the old type; run the type checker. |
 | `unroll-loop` | cursor on `for` | Replaces a small `for` over `range(...)` or a tuple of literals with a copy of its body per value. |
 | `simplify-constant-condition` | cursor on `if` or `elif` | Replaces an `if` or `elif` whose condition literals decide, such as `1 == 1` or `False and a`, with the branch that runs; `True and a` becomes `a`. |
 | `convert-to-instance-method --receiver NAME` | cursor on the function | Makes a module-level function a method of the class whose `self` every call passes as `NAME`. |

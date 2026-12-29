@@ -1,0 +1,12 @@
+{
+  "options": {
+    "types": {
+      "price": "float",
+      "*fees": "float",
+      "return": "float"
+    }
+  },
+  "spec": [
+    "Python §8.7 Function definitions"
+  ]
+}

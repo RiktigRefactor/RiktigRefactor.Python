@@ -9,6 +9,7 @@ from __future__ import annotations
 from riktigrefactor import (
     add_type_annotation,
     chain_exclusive_ifs,
+    change_type_annotation,
     collapse_else_if,
     consolidate_duplicate_conditional_fragments,
     convert_to_instance_method,
@@ -60,6 +61,7 @@ REFACTORINGS: tuple[RefactoringDescriptor, ...] = (
     remove_unused_returned_value.DESCRIPTOR,
     reorder_parameters.DESCRIPTOR,
     add_type_annotation.DESCRIPTOR,
+    change_type_annotation.DESCRIPTOR,
     unroll_loop.DESCRIPTOR,
     simplify_constant_condition.DESCRIPTOR,
     remove_unused_import.DESCRIPTOR,

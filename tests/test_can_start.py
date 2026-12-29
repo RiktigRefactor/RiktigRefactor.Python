@@ -10,12 +10,12 @@ def test_the_app_can_start_and_prints_help():
     exit code 0
 
     usage: riktig-py [-h]
-                     {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,introduce-parameter,remove-unused-returned-value,reorder-parameters,add-type-annotation,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,collapse-else-if,expand-else-if,introduce-empty-conditional,remove-empty-conditional,replace-condition-with-known-value,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,explain-refusal,mcp,skill,install,report-issue,doctor} ...
+                     {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,introduce-parameter,remove-unused-returned-value,reorder-parameters,add-type-annotation,change-type-annotation,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,collapse-else-if,expand-else-if,introduce-empty-conditional,remove-empty-conditional,replace-condition-with-known-value,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,explain-refusal,mcp,skill,install,report-issue,doctor} ...
 
     Seriously safe refactorings for Python.
 
     positional arguments:
-      {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,introduce-parameter,remove-unused-returned-value,reorder-parameters,add-type-annotation,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,collapse-else-if,expand-else-if,introduce-empty-conditional,remove-empty-conditional,replace-condition-with-known-value,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,explain-refusal,mcp,skill,install,report-issue,doctor}
+      {rename,move-to-module-level,inline-variable,split-variable,convert-to-instance-method,remove-dead-assignment,return-from-each-branch,replace-parameter-with-value,introduce-parameter,remove-unused-returned-value,reorder-parameters,add-type-annotation,change-type-annotation,unroll-loop,simplify-constant-condition,remove-unused-import,introduce-guard-clause,split-and-condition,join-nested-ifs,consolidate-duplicate-conditional-fragments,move-statement-into-branches,chain-exclusive-ifs,collapse-else-if,expand-else-if,introduce-empty-conditional,remove-empty-conditional,replace-condition-with-known-value,replace-duplicate-function,move-to-module,extract-object-from-arguments,inline-function,extract-iife,extract-method,extract-generator,extract-constant,extract-variable,make-method-static,move-static-member,explain-refusal,mcp,skill,install,report-issue,doctor}
         rename              rename a symbol and its references
         move-to-module-level
                             move a nested function that captures nothing to module
@@ -47,6 +47,10 @@ def test_the_app_can_start_and_prints_help():
         add-type-annotation
                             add the type you give to a parameter, a returned
                             value, a variable, or an attribute, where that changes
+                            nothing [experimental]
+        change-type-annotation
+                            give a parameter, a returned value, a variable, or an
+                            attribute another type than it has, where that changes
                             nothing [experimental]
         unroll-loop         replace a small for loop over literal values with a
                             copy of its body per value [experimental]

@@ -203,9 +203,7 @@ class WritingAnnotations:
 
     def _parsed_type(self, target: ast.AST, text: str) -> ast.expr:
         parsed = _parsed(text)
-        if parsed is None or not all(
-            _can_be_in_a_type(node) for node in _parts(parsed)
-        ):
+        if parsed is None or not _is_made_of_types(parsed):
             raise RefusalError(
                 AnnotationCodes.TYPE_NOT_SUPPORTED,
                 f"{text!r} is not a type of names, attributes, subscripts, `|`, literals, and quoted types, in one line.",
@@ -277,10 +275,10 @@ class WritingAnnotations:
         for annotation, new in zip(self.annotations, added):
             check = CheckOfNames(new_context, new_file, self, annotation)
             check.check_names(new)
-            if self._is_evaluated(annotation.node):
+            if self.is_evaluated(annotation.node):
                 check.check_evaluation(new)
 
-    def _is_evaluated(self, node: Annotated) -> bool:
+    def is_evaluated(self, node: Annotated) -> bool:
         """Python evaluates the annotation when it runs the statement."""
         is_local = isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(
             self.scope_around(node), FUNCTIONS
@@ -336,6 +334,12 @@ class CheckOfNames:
         self.annotation = annotation
         self.location = refactoring.file.location_of_node(annotation.node)
 
+    def check_syntax(self, type_: ast.expr) -> None:
+        if not _is_made_of_types(type_):
+            raise self._not_supported(
+                f"{self.annotation.text} is not a type of names, attributes, subscripts, `|`, literals, and quoted types."
+            )
+
     def check_names(self, new: ast.expr) -> None:
         for node in _parts(new):
             if isinstance(node, ast.Name):
@@ -360,9 +364,7 @@ class CheckOfNames:
 
     def _check_quoted(self, text: str) -> None:
         quoted = _parsed(text)
-        if quoted is None or not all(
-            _can_be_in_a_type(node) for node in _parts(quoted)
-        ):
+        if quoted is None or not _is_made_of_types(quoted):
             raise self._not_supported(f"{text!r} is not a type.")
         names = self.context.bindings.module_of_file(self.file.path).module_level_names
         builtins = vars(importlib.import_module("builtins"))
@@ -463,8 +465,8 @@ def _parsed(text: str) -> ast.expr | None:
     return parsed.body
 
 
-def _can_be_in_a_type(node: ast.AST) -> bool:
-    return isinstance(node, _PARTS_OF_A_TYPE)
+def _is_made_of_types(type_: ast.expr) -> bool:
+    return all(isinstance(node, _PARTS_OF_A_TYPE) for node in _parts(type_))
 
 
 def _parts(node: ast.AST) -> Iterator[ast.AST]:
