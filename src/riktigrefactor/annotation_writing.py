@@ -496,6 +496,10 @@ class CheckOfNames:
 
     def _why_attribute_may_fail(self, node: ast.Attribute) -> str | None:
         origin = origin_of_expression(self.context, self.file, node)
+        if origin is not None and origin.kind is SymbolKind.BUILTIN:
+            if self.context.bindings.meanings.builtin_may_be_replaced(origin.name):
+                return f"code may delete or replace builtins.{origin.name}"
+            return None
         if origin is None or origin.kind is not SymbolKind.EXTERNAL:
             return f"{node.attr} is an attribute that is not certainly there by then"
         if standard_object(origin) is None:

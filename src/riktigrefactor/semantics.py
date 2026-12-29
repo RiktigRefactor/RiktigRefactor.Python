@@ -1699,9 +1699,7 @@ class _WorkspaceAnalyzer:
         for origin in self.meanings.of_name(occurrences[0]).possible:
             if origin.kind is SymbolKind.MODULE and not is_attribute_base:
                 self.modules_with_unknown_rebinding.add(origin.module)
-            is_builtin = origin.kind is SymbolKind.BUILTIN or (
-                origin.kind is SymbolKind.EXTERNAL and origin.module == "builtins"
-            )
+            is_builtin = origin.kind is SymbolKind.BUILTIN
             if is_builtin and origin.name in _EVERYWHERE_NAMESPACE_BUILTINS:
                 self.modules_with_unknown_rebinding.add("*")
             elif is_builtin and origin.name in _NAMESPACE_BUILTINS:

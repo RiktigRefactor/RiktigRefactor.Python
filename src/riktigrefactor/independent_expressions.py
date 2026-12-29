@@ -20,6 +20,7 @@ from riktigrefactor.module_import_effects import (
     workspace_makes_imports_lazy,
 )
 from riktigrefactor.names_set_from_outside import (
+    code_may_set_builtin,
     why_global_may_be_set_from_outside,
     why_global_may_be_unbound,
     why_name_may_not_be_the_builtin,
@@ -60,6 +61,7 @@ class IndependentExpressions:
         self.bindings = context.bindings
         self._is_stable_global: dict[Symbol, bool] = {}
         self._is_stable_builtin: dict[tuple[str, str], bool] = {}
+        self._may_be_replaced: dict[str, bool] = {}
 
     def are_independent(
         self, file: SourceFile, first: ast.expr, second: ast.expr
@@ -144,11 +146,24 @@ class IndependentExpressions:
             return None
         if symbol.kind is SymbolKind.BUILTIN:
             return set() if self._is_certainly_the_builtin(occurrence) else None
+        if self._may_import_what_replaced_a_builtin(symbol):
+            return None
         if symbol.is_module_global:
             return set() if self.is_bound_once_for_good(symbol) else None
         if symbol.kind is SymbolKind.BINDING:
             return self._variables_of_stable_local(file, occurrence)
         return None
+
+    def _may_import_what_replaced_a_builtin(self, symbol: Symbol) -> bool:
+        """`from builtins import len as size`, which may run after `builtins.len = other`."""
+        origin = self.bindings.origin_of(symbol)
+        if origin.kind is not SymbolKind.BUILTIN:
+            return False
+        if origin.name not in self._may_be_replaced:
+            self._may_be_replaced[origin.name] = code_may_set_builtin(
+                self.context, origin.name
+            )
+        return self._may_be_replaced[origin.name]
 
     def _is_certainly_the_builtin(self, occurrence: Occurrence) -> bool:
         key = occurrence.file, occurrence.symbol.name
@@ -344,13 +359,14 @@ class IndependentExpressions:
         if not isinstance(expression, ast.Name):
             return None
         origin = origin_of_expression(self.context, file, expression)
-        is_generic = (
-            origin is not None
-            and origin.kind is SymbolKind.BUILTIN
-            and origin.name in _BUILTIN_GENERICS
-            and self._variables_of_stable(file, expression) is not None
-        )
-        return expression.id if is_generic else None
+        if (
+            origin is None
+            or origin.kind is not SymbolKind.BUILTIN
+            or origin.name not in _BUILTIN_GENERICS
+            or self._variables_of_stable(file, expression) is None
+        ):
+            return None
+        return origin.name
 
     def _is_a_plain_class(self, file: SourceFile, expression: ast.expr) -> bool:
         """A class whose metaclass has no code of the program, by a name whose reading cannot fail."""

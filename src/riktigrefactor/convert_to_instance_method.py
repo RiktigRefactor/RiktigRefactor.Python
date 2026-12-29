@@ -545,11 +545,9 @@ def check_dynamic_access(context: AnalyzedWorkspace, symbol: Symbol, name: str) 
         raise possible(description, where)
     for occurrence in context.bindings.occurrences:
         origin = context.bindings.origin_of(occurrence.symbol)
-        is_builtin = origin.kind is SymbolKind.BUILTIN or (
-            origin.kind is SymbolKind.EXTERNAL and origin.module == "builtins"
-        )
         is_reaching_builtin = (
-            is_builtin and origin.name in _BUILTINS_REACHING_CLASS_OR_ATTRIBUTES
+            origin.kind is SymbolKind.BUILTIN
+            and origin.name in _BUILTINS_REACHING_CLASS_OR_ATTRIBUTES
         )
         is_reaching_attribute = (
             occurrence.role is OccurrenceRole.ATTRIBUTE_READ

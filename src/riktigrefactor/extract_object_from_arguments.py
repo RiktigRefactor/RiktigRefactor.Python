@@ -244,14 +244,12 @@ class _Grouping:
                     where,
                 )
             origin = self.bindings.origin_of(occurrence.symbol)
-            is_builtin = origin.kind is SymbolKind.BUILTIN or (
-                origin.kind is SymbolKind.EXTERNAL and origin.module == "builtins"
-            )
+            is_type = origin == Symbol(SymbolKind.BUILTIN, "", (), "type")
             reaches_builtins = (
                 origin == Symbol(SymbolKind.EXTERNAL, "builtins", (), "")
                 or occurrence.source_name == "__builtins__"
             )
-            if (is_builtin and origin.name == "type") or reaches_builtins:
+            if is_type or reaches_builtins:
                 raise RefusalError(
                     ExtractObjectFromArgumentsCodes.DYNAMIC_ACCESS_POSSIBLE,
                     f"type, or the builtins module that holds it, may give {self.class_node.name}, which code could then "
