@@ -1,0 +1,574 @@
+"""What the refactorings that write annotations share: Add Type Annotation and Change Type Annotation.
+
+The caller gives the types. This module proves that having them does not change what the program does, within
+docs/limitations.md, and makes no claim that they are right.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import importlib
+import re
+import sys
+import warnings
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, TypeVar, Union
+
+from riktigrefactor import syntax_trees
+from riktigrefactor.annotation_readers import AnnotationReaders, FunctionNode
+from riktigrefactor.class_namespaces import origin_of_expression, standard_object
+from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.field_annotations import can_annotate_a_field
+from riktigrefactor.independent_expressions import IndependentExpressions
+from riktigrefactor.matching_nodes import MatchingNodes
+from riktigrefactor.names_set_from_outside import (
+    code_that_may_change_a_namespace,
+    why_name_may_not_be_the_builtin,
+)
+from riktigrefactor.own_scope import FUNCTIONS
+from riktigrefactor.protocol import (
+    TYPE_OPTION,
+    TYPES_OPTION,
+    AnnotationRequest,
+    Location,
+    RefusalCodes,
+    RefusalError,
+    Result,
+    Success,
+    TextEdit,
+)
+from riktigrefactor.refactoring_descriptor import UsageError
+from riktigrefactor.reorder_parameters import _parameters_with_defaults
+from riktigrefactor.selection_pattern import check_selection_pattern
+from riktigrefactor.semantics import (
+    Occurrence,
+    OccurrenceRole,
+    SymbolKind,
+    analyze_workspace,
+)
+from riktigrefactor.verification import verify_edits
+from riktigrefactor.workspace import SourceFile, Workspace
+
+
+class AnnotationCodes:
+    """The refusal codes of the refactorings of annotations (see refusal-codes.md)."""
+
+    NOT_ANNOTATABLE = "not-annotatable"
+    ALREADY_ANNOTATED = "already-annotated"
+    TYPE_NOT_CERTAIN = "type-not-certain"
+    TYPE_NOT_SUPPORTED = "type-not-supported"
+    ANNOTATION_MAY_FAIL = "annotation-may-fail"
+    ANNOTATIONS_MAY_BE_READ = "annotations-may-be-read"
+
+
+RETURN = "return"
+Annotated = Union[
+    ast.arg, ast.FunctionDef, ast.AsyncFunctionDef, ast.Assign, ast.AnnAssign
+]
+_PARTS_OF_A_TYPE = (
+    ast.Name, ast.Attribute, ast.Subscript, ast.BinOp, ast.BitOr, ast.Tuple, ast.List, ast.Constant, ast.UnaryOp,
+    ast.USub, ast.Starred, ast.expr_context,
+)  # fmt: skip
+_ANNOTATIONS_ARE_EVALUATED_LATER = sys.version_info >= (3, 14)
+_QUOTE_IT = (
+    'Quote the type, as in "Order", or add `from __future__ import annotations` to the file first; then it is not '
+    "evaluated."
+)
+THE_TYPE_IS_NOT_CHECKED = (
+    "Whether the type is right is not checked here; a type checker does that."
+)
+
+
+@dataclass(frozen=True)
+class Annotation:
+    """One type to write, at a node of the old tree."""
+
+    node: Annotated
+    text: str
+    type: ast.expr
+
+
+if TYPE_CHECKING:
+    from typing import Protocol
+
+    class KindOfWriting(Protocol):
+        """What the refactorings do differently."""
+
+        def assignment_to(self, node: ast.AST) -> ast.Assign | ast.AnnAssign | None:
+            """The statement whose target the node is, when it can get the type."""
+
+        def wanted_annotations(
+            self, request: AnnotationRequest
+        ) -> Iterator[tuple[Annotated, str]]:
+            """What gets a type, and its text."""
+
+        def check_can_be_annotated(self, node: Annotated) -> None: ...
+
+        def edit_of(self, annotation: Annotation) -> TextEdit: ...
+
+        def put_in(self, copies: MatchingNodes, annotation: Annotation) -> None:
+            """Gives the copy of the node its type, for the comparison with the new tree."""
+
+
+def write_annotations(
+    kind: Callable[[WritingAnnotations], KindOfWriting],
+    request: AnnotationRequest,
+    workspace: Workspace,
+) -> Result:
+    check_selection_pattern(request, workspace)
+    context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
+    refactoring = WritingAnnotations(context, request, kind)
+    edits = refactoring.edits()
+    new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
+    refactoring.check_result(new_workspace)
+    return Success(workspace.root_text, tuple(edits))
+
+
+class WritingAnnotations:
+    """What Add Type Annotation and Change Type Annotation have in common."""
+
+    def __init__(
+        self,
+        context: AnalyzedWorkspace,
+        request: AnnotationRequest,
+        kind: Callable[[WritingAnnotations], KindOfWriting],
+    ) -> None:
+        self.context = context
+        self.file = context.file(request.file)
+        self.module = context.bindings.module_of_file(self.file.path)
+        self.kind = kind(self)
+        self.target = self._target_at(self.file.offset_of_position(request.position))
+        self.annotations = [
+            self._annotation(node, text)
+            for node, text in self.kind.wanted_annotations(request)
+        ]
+        for annotation in self.annotations:
+            self.kind.check_can_be_annotated(annotation.node)
+
+    def location(self, node: ast.AST) -> Location:
+        return self.file.location_of_node(node)
+
+    # ---- what gets a type --------------------------------------------------------------------------------------
+
+    def _target_at(self, offset: int) -> Annotated:
+        for occurrence in self.module.occurrences:
+            if not occurrence.start_offset <= offset <= occurrence.end_offset:
+                continue
+            node = occurrence.node
+            if occurrence.role is OccurrenceRole.PARAMETER and isinstance(
+                node, ast.arg
+            ):
+                return node
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                return node
+            statement = self.kind.assignment_to(node)
+            if statement is not None:
+                return statement
+        raise RefusalError(
+            AnnotationCodes.NOT_ANNOTATABLE,
+            "The cursor is not on something that can get a type: the name of a function in its def, a parameter there, or "
+            "the only target of an assignment, a name or an attribute.",
+            self.file.location_of_offsets(offset, offset),
+        )
+
+    def wanted_annotations_by_name(
+        self, request: AnnotationRequest
+    ) -> Iterator[tuple[Annotated, str]]:
+        target = self.target
+        if not isinstance(target, FUNCTIONS) or request.type is not None:
+            raise RefusalError(
+                AnnotationCodes.NOT_ANNOTATABLE,
+                "Several types are for one function: put the cursor on its name, and give the type of the returned "
+                f"value as {RETURN}.",
+                self.location(target),
+            )
+        parameters: dict[str, Annotated] = {
+            parameter.arg: parameter
+            for parameter, _ in _parameters_with_defaults(target.args)
+        }
+        for name, text in request.types:
+            found = target if name == RETURN else parameters.get(name.lstrip("*"))
+            if found is None:
+                raise RefusalError(
+                    AnnotationCodes.NOT_ANNOTATABLE,
+                    f"{target.name} has no parameter {name}.",
+                    self.location(target),
+                )
+            yield found, text
+
+    def _annotation(self, node: Annotated, text: str) -> Annotation:
+        text = text.strip()
+        return Annotation(node, text, self._parsed_type(node, text))
+
+    def _parsed_type(self, target: ast.AST, text: str) -> ast.expr:
+        parsed = _parsed(text)
+        if parsed is None or not all(
+            _can_be_in_a_type(node) for node in _parts(parsed)
+        ):
+            raise RefusalError(
+                AnnotationCodes.TYPE_NOT_SUPPORTED,
+                f"{text!r} is not a type of names, attributes, subscripts, `|`, literals, and quoted types, in one line.",
+                self.location(target),
+            )
+        return parsed
+
+    def check_nothing_reads_function(self, function: FunctionNode) -> None:
+        [symbol] = [
+            occurrence.symbol
+            for occurrence in self.module.occurrences_of_node(function)
+            if occurrence.role is OccurrenceRole.DEFINITION
+        ]
+        found = AnnotationReaders(self.context).why_function_may_be_read(
+            self.file, function, symbol
+        )
+        if found is None:
+            return
+        raise RefusalError(
+            AnnotationCodes.ANNOTATIONS_MAY_BE_READ,
+            f"{found.what} may read the annotations of {function.name}, and do something else when it has them.",
+            found.where,
+        )
+
+    def why_not_outside_a_function(
+        self, holder: ast.AST, target: ast.expr
+    ) -> str | None:
+        if isinstance(target, ast.Attribute):
+            return "Outside a function, only a name can get a type here."
+        if not isinstance(holder, ast.Module):
+            return (
+                "In the body of a class, a variable with a type can be a field, as for @dataclass; that is not supported "
+                "yet."
+            )
+        found = AnnotationReaders(self.context).code_that_reads_annotations()
+        if found is None:
+            return None
+        raise RefusalError(
+            AnnotationCodes.ANNOTATIONS_MAY_BE_READ,
+            f"{found.what} may see that the module has annotations.",
+            found.where,
+        )
+
+    def scope_around(self, node: ast.AST) -> ast.AST:
+        parent = self.context.parents.of(self.file, node)
+        while parent is not None and not isinstance(
+            parent, (*FUNCTIONS, ast.ClassDef, ast.Module)
+        ):
+            parent = self.context.parents.of(self.file, parent)
+        assert parent is not None
+        return parent
+
+    # ---- the change --------------------------------------------------------------------------------------------
+
+    def edits(self) -> list[TextEdit]:
+        edits = [self.kind.edit_of(annotation) for annotation in self.annotations]
+        return sorted(edits, key=lambda edit: edit.start)
+
+    def edit(self, start: int, end: int, text: str) -> TextEdit:
+        return self.context.workspace.edit(self.file.path, start, end, text)
+
+    # ---- the result --------------------------------------------------------------------------------------------
+
+    def check_result(self, new_workspace: Workspace) -> None:
+        new_file = new_workspace.file(self.file.path)
+        self._check_only_annotations_are_new(new_file)
+        new_context = AnalyzedWorkspace(new_workspace, analyze_workspace(new_workspace))
+        added = self._added_annotations(new_file)
+        for annotation, new in zip(self.annotations, added):
+            check = CheckOfNames(new_context, new_file, self, annotation)
+            check.check_names(new)
+            if self._is_evaluated(annotation.node):
+                check.check_evaluation(new)
+
+    def _is_evaluated(self, node: Annotated) -> bool:
+        """Python evaluates the annotation when it runs the statement."""
+        is_local = isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(
+            self.scope_around(node), FUNCTIONS
+        )
+        return not (
+            _ANNOTATIONS_ARE_EVALUATED_LATER
+            or has_the_future_import(self.file)
+            or is_local
+        )
+
+    def _added_annotations(self, new_file: SourceFile) -> list[ast.expr]:
+        """The new nodes, found by their order, as the trees are equal but for the annotations."""
+        old, new = _annotatable(self.file.tree), _annotatable(new_file.tree)
+        place = {id(node): index for index, node in enumerate(old)}
+        return [
+            _annotation_of(new[place[id(annotation.node)]])
+            for annotation in self.annotations
+        ]
+
+    def _check_only_annotations_are_new(self, new_file: SourceFile) -> None:
+        copies = MatchingNodes()
+        expected = copies.add_copy_of(self.file.tree)
+        for annotation in self.annotations:
+            self.kind.put_in(copies, annotation)
+        if syntax_trees.dump(expected) != syntax_trees.dump(new_file.tree):
+            raise RefusalError(
+                RefusalCodes.INTERNAL_VERIFICATION_FAILED,
+                f"{self.file.path} changed in a way other than adding the types.",
+            )
+
+    def put_in(self, copies: MatchingNodes, annotation: Annotation) -> None:
+        """Gives the copy of the node its type."""
+        node = copies.of(annotation.node)
+        if isinstance(node, (ast.arg, ast.AnnAssign)):
+            node.annotation = annotation.type
+        elif isinstance(node, FUNCTIONS):
+            node.returns = annotation.type
+
+
+class CheckOfNames:
+    """Whether the names in a type, as it is in the new file, are known, and certain to be bound when it is evaluated."""
+
+    def __init__(
+        self,
+        context: AnalyzedWorkspace,
+        file: SourceFile,
+        refactoring: WritingAnnotations,
+        annotation: Annotation,
+    ) -> None:
+        self.context = context
+        self.file = file
+        self.refactoring = refactoring
+        self.annotation = annotation
+        self.location = refactoring.file.location_of_node(annotation.node)
+
+    def check_names(self, new: ast.expr) -> None:
+        for node in _parts(new):
+            if isinstance(node, ast.Name):
+                symbol = self._occurrence_of(node).symbol
+                if symbol.kind is SymbolKind.BUILTIN or symbol.is_module_global:
+                    continue
+                if symbol.kind is SymbolKind.BINDING:
+                    raise self._not_supported(
+                        f"{node.id} is not a name of the module there, but of a function or a class around it."
+                    )
+                raise self._not_supported(f"Nothing in the file binds {node.id}.")
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                self._check_quoted(node.value)
+
+    def _occurrence_of(self, node: ast.Name) -> Occurrence:
+        found = self.context.bindings.module_of_file(
+            self.file.path
+        ).occurrences_of_node(node)
+        if len(found) != 1:
+            raise self._not_supported(f"What {node.id} means there is not certain.")
+        return found[0]
+
+    def _check_quoted(self, text: str) -> None:
+        quoted = _parsed(text)
+        if quoted is None or not all(
+            _can_be_in_a_type(node) for node in _parts(quoted)
+        ):
+            raise self._not_supported(f"{text!r} is not a type.")
+        names = self.context.bindings.module_of_file(self.file.path).module_level_names
+        builtins = vars(importlib.import_module("builtins"))
+        for node in _parts(quoted):
+            if isinstance(node, ast.Name) and not (
+                node.id in names or node.id in builtins
+            ):
+                raise self._not_supported(f"Nothing in the file binds {node.id}.")
+
+    def _not_supported(self, message: str) -> RefusalError:
+        return RefusalError(
+            AnnotationCodes.TYPE_NOT_SUPPORTED,
+            message,
+            self.location,
+            f"Give a type whose names the module has; import them first if they are missing. {THE_TYPE_IS_NOT_CHECKED}",
+        )
+
+    def check_evaluation(self, new: ast.expr) -> None:
+        if isinstance(new, ast.Constant):
+            return
+        changed = code_that_may_change_a_namespace(self.context)
+        if changed is not None:
+            raise self._may_fail(
+                f"line {changed.start.line} of {changed.file} may change the globals of any module before"
+            )
+        expressions = IndependentExpressions(self.context)
+        for node in _evaluated_parts(new):
+            why = None
+            if isinstance(node, ast.Name):
+                occurrence = self._occurrence_of(node)
+                if occurrence.alternatives:
+                    why = f"{node.id} may be one of several things"
+                elif occurrence.symbol.kind is SymbolKind.BUILTIN:
+                    why = why_name_may_not_be_the_builtin(self.context, occurrence)
+                elif not (
+                    expressions.is_bound_once_for_good(occurrence.symbol)
+                    or expressions.is_bound_at(
+                        occurrence.symbol, self._statement_with(new)
+                    )
+                ):
+                    why = f"{node.id} is not certainly bound by then, once and for good"
+            elif isinstance(node, ast.Attribute):
+                why = self._why_attribute_may_fail(node)
+            if why is not None:
+                raise self._may_fail(why)
+        if not can_annotate_a_field(self.context, self.file, new):
+            version = f"{sys.version_info[0]}.{sys.version_info[1]}"
+            raise self._may_fail(
+                f"{self.annotation.text} is not known to be a type that Python {version} can evaluate"
+            )
+
+    def _statement_with(self, annotation: ast.expr) -> ast.stmt:
+        """The statement that evaluates the annotation when it runs."""
+        node: ast.AST | None = annotation
+        while node is not None and not isinstance(node, ast.stmt):
+            node = self.context.parents.of(self.file, node)
+        assert node is not None
+        return node
+
+    def _why_attribute_may_fail(self, node: ast.Attribute) -> str | None:
+        origin = origin_of_expression(self.context, self.file, node)
+        if origin is None or origin.kind is not SymbolKind.EXTERNAL:
+            return f"{node.attr} is an attribute that is not certainly there by then"
+        if standard_object(origin) is None:
+            return f"{origin.module}.{origin.name} is not from the standard library"
+        members = vars(importlib.import_module(origin.module))
+        if origin.name.partition(".")[0] not in members:
+            return f"{origin.module} computes {origin.name} when it is read"
+        return None
+
+    def _may_fail(self, why: str) -> RefusalError:
+        return RefusalError(
+            AnnotationCodes.ANNOTATION_MAY_FAIL,
+            f"Python evaluates the type when it runs the statement, and {why}.",
+            self.location,
+            _QUOTE_IT,
+        )
+
+
+def _parsed(text: str) -> ast.expr | None:
+    if not text.strip() or re.search(r"[\r\n#]", text):
+        return None
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            parsed = syntax_trees.parse(text.strip(), mode="eval")
+    except (SyntaxError, ValueError, SyntaxWarning, DeprecationWarning):
+        return None
+    return parsed.body
+
+
+def _can_be_in_a_type(node: ast.AST) -> bool:
+    return isinstance(node, _PARTS_OF_A_TYPE)
+
+
+def _parts(node: ast.AST) -> Iterator[ast.AST]:
+    """The nodes of a type, without the values of a `Literal` and what `Annotated` says besides the type."""
+    yield node
+    if isinstance(node, ast.Subscript):
+        generic = getattr(node.value, "attr", getattr(node.value, "id", None))
+        if generic == "Literal":
+            yield from _parts(node.value)
+            return
+    for child in ast.iter_child_nodes(node):
+        yield from _parts(child)
+
+
+def _evaluated_parts(node: ast.AST) -> Iterator[ast.AST]:
+    """The outermost dotted paths, and the name that each starts with."""
+    if isinstance(node, ast.Attribute):
+        yield node
+        while isinstance(node, ast.Attribute):
+            node = node.value
+        yield node
+    elif isinstance(node, ast.Name):
+        yield node
+    else:
+        for child in ast.iter_child_nodes(node):
+            yield from _evaluated_parts(child)
+
+
+def has_the_future_import(file: SourceFile) -> bool:
+    return any(
+        isinstance(statement, ast.ImportFrom)
+        and statement.module == "__future__"
+        and any(alias.name == "annotations" for alias in statement.names)
+        for statement in file.tree.body
+    )
+
+
+def _annotatable(tree: ast.AST) -> list[ast.AST]:
+    """In the same order, whether or not they have a type."""
+    found: list[ast.AST] = []
+
+    def visit(node: ast.AST) -> None:
+        if isinstance(node, (ast.arg, ast.Assign, ast.AnnAssign, *FUNCTIONS)):
+            found.append(node)
+        for child in ast.iter_child_nodes(node):
+            visit(child)
+
+    visit(tree)
+    return found
+
+
+def _annotation_of(node: ast.AST) -> ast.expr:
+    found = node.returns if isinstance(node, FUNCTIONS) else None
+    if isinstance(node, (ast.arg, ast.AnnAssign)):
+        found = node.annotation
+    assert found is not None
+    return found
+
+
+def _text_option(options: dict[str, object], name: str) -> str | None:
+    value = options.get(name)
+    if value is not None and not isinstance(value, str):
+        raise ValueError(f'the option "{name}" is a string.')
+    return value
+
+
+def _types_option(options: dict[str, object]) -> tuple[tuple[str, str], ...]:
+    value = options.get(TYPES_OPTION, {})
+    if not isinstance(value, dict) or not all(
+        isinstance(text, str) for text in value.values()
+    ):
+        raise ValueError(
+            f'the option "{TYPES_OPTION}" is an object with a type for each name of a parameter, or "{RETURN}".'
+        )
+    return tuple((str(name), str(text)) for name, text in value.items())
+
+
+_Request = TypeVar("_Request", bound=AnnotationRequest)
+
+
+def request_from_options(
+    request_class: type[_Request], location: Location, options: dict[str, object]
+) -> _Request:
+    return request_class(
+        location.file,
+        location.start,
+        location.selection_pattern,
+        type=_text_option(options, TYPE_OPTION),
+        types=_types_option(options),
+    )
+
+
+_NAMED_TYPE = re.compile(r"^(\*{0,2}\w+)\s*=(?!=)\s*(.*)$", re.DOTALL)
+
+
+def request_from_command_line(
+    request_class: type[_Request], location: Location, arguments: argparse.Namespace
+) -> _Request:
+    unnamed = [text for text in arguments.type if _NAMED_TYPE.match(text) is None]
+    named = [
+        match.groups() for match in map(_NAMED_TYPE.match, arguments.type) if match
+    ]
+    if len(unnamed) > 1 or (unnamed and named):
+        raise UsageError(
+            "Give one --type TYPE, or a --type NAME=TYPE for each parameter, with return=TYPE for the returned value."
+        )
+    if len({name for name, _ in named}) != len(named):
+        raise UsageError("Two --type options are for the same name.")
+    return request_class(
+        location.file,
+        location.start,
+        location.selection_pattern,
+        type=unnamed[0] if unnamed else None,
+        types=tuple((name, text) for name, text in named),
+    )

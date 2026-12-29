@@ -67,6 +67,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `source_statements.py`: where statements are in source text.
 - `matching_nodes.py`: the node at the same place in a copy of a syntax tree, or in the new tree, with the type of the old one; every check of the expected tree finds its nodes with it.
 - `field_annotations.py`: whether a parameter's annotation can become the annotation of a dataclass field.
+- `annotation_writing.py`: what Add Type Annotation shares with other refactorings of annotations.
 - `compared_strings.py`: strings that are only compared, and not used to look something up.
 - `annotation_readers.py`: what may read the annotations of a function at run time, for Add Type Annotation.
 - `independent_expressions.py`: whether two expressions can be evaluated in either order, and `reordered_lists.py`: arguments or parameters written in another order with their comments, both for Reorder Parameters.

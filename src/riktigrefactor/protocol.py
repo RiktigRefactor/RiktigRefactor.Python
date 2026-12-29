@@ -381,12 +381,11 @@ TYPES_OPTION = "types"
 
 
 @dataclass(frozen=True)
-class AddTypeAnnotationRequest(CursorRequest):
+class AnnotationRequest(CursorRequest):
     type: str | None = None
     """The type of the parameter that the cursor is on, or of what the function returns whose name it is on."""
     types: tuple[tuple[str, str], ...] = ()
     """Pairs of a parameter's name, or `return`, and a type, for the function whose name the cursor is on."""
-    refactoring = "add-type-annotation"
 
     def _request_json(self, workspace: str) -> dict[str, Any]:
         result = super()._request_json(workspace)
@@ -396,6 +395,11 @@ class AddTypeAnnotationRequest(CursorRequest):
         if self.types:
             options[TYPES_OPTION] = dict(self.types)
         return result
+
+
+@dataclass(frozen=True)
+class AddTypeAnnotationRequest(AnnotationRequest):
+    refactoring = "add-type-annotation"
 
 
 @dataclass(frozen=True)
