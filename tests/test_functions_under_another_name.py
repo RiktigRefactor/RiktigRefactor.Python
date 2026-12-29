@@ -613,6 +613,23 @@ SCENARIOS = {
                 """,
         },
     ),
+    "move a function that calls sys._getframe": Scenario(
+        "sys",
+        "_getframe",
+        "body-depends-on-its-module",
+        "move-to-module",
+        {
+            "prices.py": "",
+            "main.py": """\
+                IMPORT_IT
+                import prices
+                def where():  # |where
+                    return FUNCTION().f_code.co_filename.endswith("main.py")
+                print(where())
+                """,
+        },
+        options={"target": "prices"},
+    ),
     "introduce a parameter for a logging call": Scenario(
         "logging",
         "warning",
