@@ -4,6 +4,7 @@
 
 - Recognize functions under any name: `uses_of` in `name_meanings.py` finds every use, and Rename's checks ask it.
   Still to route: the checks of the other refactorings, which the known failures in [tests/test_functions_under_another_name.py](tests/test_functions_under_another_name.py) measure and the baseline in [tests/test_no_new_spelling_checks.py](tests/test_no_new_spelling_checks.py) lists.
+  - Add Type Annotation still finds `get_type_hints`, `get_annotations`, `getfullargspec`, `create_autospec` and `singledispatch` by their spelling.
   - Where a check allows something because of what a function is, add `certainly_is(file, node, AllowedPaths)`, and replace `dotted_path_of` and `origin_of_expression` with it.
   - `names_set_by_spelling.py` and `semantics.py` find code that sets globals by its spelling first, and by `uses_of` only where the program may use another name.
     With `uses_of` alone there would be one way, but it would read every workspace twice.

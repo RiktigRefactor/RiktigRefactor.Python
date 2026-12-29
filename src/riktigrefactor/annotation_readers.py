@@ -27,6 +27,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.workspace import SourceFile
 
 FunctionNode = Union[ast.FunctionDef, ast.AsyncFunctionDef]
@@ -68,6 +69,9 @@ _MEMBERS_OF_INSPECT_THAT_DO_NOT_READ = {
     "iscoroutinefunction", "isfunction", "isgenerator", "isgeneratorfunction", "ismethod", "ismodule", "isroutine",
     "stack", "unwrap",
 }  # fmt: skip
+_HELP = SuspectPaths("builtins.help")
+_INSPECT = SuspectPaths("inspect")
+_DATACLASS = SuspectPaths("dataclasses.dataclass")
 _BUILTINS_THAT_CALL_THEIR_ARGUMENT = {"filter", "map", "max", "min", "sorted"}
 _DECORATORS_THAT_DO_NOT_READ = {
     "abc.abstractmethod", "builtins.classmethod", "builtins.property", "builtins.staticmethod",
@@ -103,29 +107,40 @@ class AnnotationReaders:
             yield Reader(what, _location(file, node))
 
     def _reading_nodes(self) -> Iterator[tuple[SourceFile, ast.AST, str]]:
+        readers = self._readers_under_any_name()
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
-                what = self._why_it_reads(file, node)
+                what = readers.get(id(node)) or self._why_it_reads(file, node)
                 if what is not None:
                     yield file, node, what
+
+    def _readers_under_any_name(self) -> dict[int, str]:
+        """What each reads, by the identity of its node."""
+        meanings = self.context.bindings.meanings
+        uses = [
+            *meanings.uses_of(_HELP),
+            *(
+                use
+                for use in meanings.uses_of(_INSPECT)
+                if self._inspect_may_read(use.file, use.node)
+            ),
+        ]
+        return {id(use.node): use.description for use in uses}
 
     def _why_it_reads(self, file: SourceFile, node: ast.AST) -> str | None:
         if isinstance(node, ast.Constant):
             return self._why_the_string_reads(file, node)
         if isinstance(node, ast.Name):
-            if node.id in _WORDS_OF_READERS and isinstance(node.ctx, ast.Load):
-                return node.id
-            is_help = node.id == "help" and self._is_builtin(file, node)
-            return "help" if is_help else None
+            is_read = isinstance(node.ctx, ast.Load)
+            return node.id if is_read and node.id in _WORDS_OF_READERS else None
         if isinstance(node, ast.Attribute):
             return node.attr if node.attr in _WORDS_OF_READERS else None
         if isinstance(node, ast.keyword):
             return node.arg if node.arg in _WORDS_OF_READERS else None
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if _top(alias.name) not in _STANDARD_MODULES_THAT_READ:
-                    continue
-                if alias.name != "inspect" or self._inspect_may_read(file, alias):
+                is_reader = _top(alias.name) in _STANDARD_MODULES_THAT_READ
+                if is_reader and alias.name != "inspect":
                     return alias.name
         if isinstance(node, ast.ImportFrom) and node.level == 0:
             for alias in node.names:
@@ -142,27 +157,14 @@ class AnnotationReaders:
                     return f"{node.module}.{alias.name}"
         return None
 
-    def _is_builtin(self, file: SourceFile, node: ast.Name) -> bool:
-        return any(
-            occurrence.symbol.kind is SymbolKind.BUILTIN
-            for occurrence in self.context.bindings.module_of_file(
-                file.path
-            ).occurrences_of_node(node)
+    def _inspect_may_read(self, file: SourceFile, module: ast.AST) -> bool:
+        """The use of the module is not `inspect.isclass` or another member that is known not to read."""
+        parent = self.context.parents.of(file, module)
+        return not (
+            isinstance(parent, ast.Attribute)
+            and parent.attr in _MEMBERS_OF_INSPECT_THAT_DO_NOT_READ
+            and not self._reads_from_callable(file, parent)
         )
-
-    def _inspect_may_read(self, file: SourceFile, alias: ast.alias) -> bool:
-        """Some use of the module is not `inspect.isclass` or another member that is known not to read."""
-        name = alias.asname or alias.name
-        for node in ast.walk(file.tree):
-            if isinstance(node, ast.Name) and node.id == name:
-                parent = self.context.parents.of(file, node)
-                if not (
-                    isinstance(parent, ast.Attribute)
-                    and parent.attr in _MEMBERS_OF_INSPECT_THAT_DO_NOT_READ
-                    and not self._reads_from_callable(file, parent)
-                ):
-                    return True
-        return False
 
     def _reads_from_callable(self, file: SourceFile, member: ast.Attribute) -> bool:
         parent = self.context.parents.of(file, member)
@@ -318,7 +320,7 @@ class AnnotationReaders:
                 user = self._what_uses_the_types_of(other, use)
                 yield Reader(
                     user
-                    or f"{reader.what}, which may get the function by its use as a value,",
+                    or f"{reader.what.rstrip(',')}, which may get the function by its use as a value,",
                     _location(other, use),
                     user is not None,
                 )
@@ -326,14 +328,44 @@ class AnnotationReaders:
             yield from self._all_code_that_reads_annotations()
 
     def _is_harmless_decorator(self, file: SourceFile, decorator: ast.expr) -> bool:
-        if isinstance(decorator, ast.Attribute) and (
-            decorator.attr in _ACCESSORS_OF_A_PROPERTY
+        return (
+            self._path_of(file, decorator) in _DECORATORS_THAT_DO_NOT_READ
+            or self._is_accessor_of_a_property(file, decorator)
+            or self._is_mark_of_pytest(file, decorator)
+        )
+
+    def _is_accessor_of_a_property(self, file: SourceFile, decorator: ast.expr) -> bool:
+        """`@name.setter`, where every statement that binds `name` certainly makes a property."""
+        if not (
+            isinstance(decorator, ast.Attribute)
+            and decorator.attr in _ACCESSORS_OF_A_PROPERTY
             and isinstance(decorator.value, ast.Name)
         ):
+            return False
+        origin = origin_of_expression(self.context, file, decorator.value)
+        if origin is None:
+            return False
+        bindings = self.context.bindings.binding_occurrences_of(origin)
+        return bool(bindings) and all(
+            self._makes_a_property(
+                self.context.file(binding.file), binding.node, origin
+            )
+            for binding in bindings
+        )
+
+    def _makes_a_property(
+        self, file: SourceFile, function: ast.AST, symbol: Symbol
+    ) -> bool:
+        if not isinstance(function, ast.FunctionDef) or not function.decorator_list:
+            return False
+        outermost = function.decorator_list[0]
+        if self._path_of(file, outermost) == "builtins.property":
             return True
-        return self._path_of(
-            file, decorator
-        ) in _DECORATORS_THAT_DO_NOT_READ or self._is_mark_of_pytest(file, decorator)
+        return (
+            isinstance(outermost, ast.Attribute)
+            and outermost.attr in _ACCESSORS_OF_A_PROPERTY
+            and origin_of_expression(self.context, file, outermost.value) == symbol
+        )
 
     def _is_mark_of_pytest(self, file: SourceFile, decorator: ast.expr) -> bool:
         path = self._path_of(file, decorator) or ""
@@ -367,7 +399,7 @@ class AnnotationReaders:
         """The places where something else than a call may get the function."""
         if any(
             self._path_of(file, decorator) in _DECORATORS_THAT_GIVE_SOMETHING_ELSE
-            or isinstance(decorator, ast.Attribute)
+            or self._is_accessor_of_a_property(file, decorator)
             for decorator in function.decorator_list
         ):
             return
@@ -412,20 +444,40 @@ class AnnotationReaders:
     ) -> Iterator[Reader]:
         yield from self._unknown_makers_of_class(file, class_node)
         if function.name in ("__init__", "__new__"):
-            for other, one in [(file, class_node), *self._classes_below(class_node)]:
-                if ast.get_docstring(one) is None and any(
-                    self._path_of(other, decorator) == "dataclasses.dataclass"
-                    for decorator in one.decorator_list
-                ):
-                    yield Reader(
-                        f"@dataclass, which writes the signature into the docstring of {one.name},",
-                        other.location_of_node(one),
-                    )
+            yield from self._dataclasses_that_show_the_signature(file, class_node)
         given = where_given_to_a_library(
             self.context, file, class_node, {function.name}
         )
         if given is not None and self.module_from_elsewhere() is not None:
             yield Reader(*given)
+
+    def _dataclasses_that_show_the_signature(
+        self, file: SourceFile, class_node: ast.ClassDef
+    ) -> Iterator[Reader]:
+        """`@dataclass` writes the signature into the docstring of a class that has none."""
+        without_docstring = [
+            (other, one)
+            for other, one in [(file, class_node), *self._classes_below(class_node)]
+            if ast.get_docstring(one) is None
+        ]
+        for use in self.context.bindings.meanings.uses_of(_DATACLASS):
+            decorator = use.call or use.node
+            parent = self.context.parents.of(use.file, decorator)
+            is_decorator = (
+                isinstance(parent, ast.ClassDef) and decorator in parent.decorator_list
+            )
+            if not is_decorator and without_docstring:
+                yield Reader(
+                    f"{use.description.rstrip(',')}, which may write the signature into the docstring of "
+                    f"{class_node.name} or a subclass,",
+                    use.location,
+                )
+            for other, one in without_docstring:
+                if parent is one:
+                    yield Reader(
+                        f"@dataclass, which writes the signature into the docstring of {one.name},",
+                        other.location_of_node(one),
+                    )
 
     def readers_of_variable_of_class(
         self, file: SourceFile, class_node: ast.ClassDef, name: str
@@ -444,7 +496,10 @@ class AnnotationReaders:
         if not isinstance(self.context.parents.of(file, class_node), ast.Module):
             yield Reader(f"the code around {class_node.name}", where)
         for other, below in self._classes_below(class_node):
-            yield Reader(f"the subclass {below.name}", other.location_of_node(below))
+            yield Reader(
+                f"{below.name}, which is or may be a subclass of {class_node.name},",
+                other.location_of_node(below),
+            )
         for other, node, what in self._reading_nodes():
             is_of_the_class = (
                 isinstance(node, ast.Name)
@@ -619,37 +674,44 @@ class AnnotationReaders:
     def _classes_below(
         self, class_node: ast.ClassDef
     ) -> list[tuple[SourceFile, ast.ClassDef]]:
-        below: list[tuple[SourceFile, ast.ClassDef]] = []
-        classes = [
-            (file, node)
+        """Those that are, or may be, subclasses."""
+        others = [
+            (file, node, self._bases_in_workspace(file, node))
             for file in self.context.workspace.files.values()
             for node in ast.walk(file.tree)
-            if isinstance(node, ast.ClassDef)
+            if isinstance(node, ast.ClassDef) and node is not class_node
         ]
-        found = [class_node]
+        below: list[tuple[SourceFile, ast.ClassDef]] = []
+        found = {class_node}
         while found:
-            above = found.pop()
-            for file, node in classes:
-                is_new = all(node is not one for _, one in below)
-                if is_new and self._has_base(file, node, above):
-                    below.append((file, node))
-                    found.append(node)
+            above = found
+            new = [
+                (file, node)
+                for file, node, bases in others
+                if bases is None or not above.isdisjoint(bases)
+            ]
+            found = {node for _, node in new}
+            others = [other for other in others if other[1] not in found]
+            below += new
         return below
 
-    def _has_base(
-        self, file: SourceFile, class_node: ast.ClassDef, wanted: ast.ClassDef
-    ) -> bool:
+    def _bases_in_workspace(
+        self, file: SourceFile, class_node: ast.ClassDef
+    ) -> list[ast.ClassDef] | None:
+        """None when one of them may be any class."""
+        bases: list[ast.ClassDef] = []
         for base in class_node.bases:
             value = base.value if isinstance(base, ast.Subscript) else base
             origin = origin_of_expression(self.context, file, value)
-            definition = None if origin is None else self._class_named(origin)
+            if origin is None:
+                return None
+            if origin.kind in (SymbolKind.BUILTIN, SymbolKind.EXTERNAL):
+                continue
+            definition = self._class_named(origin)
             if definition is None:
-                name = getattr(value, "attr", getattr(value, "id", None))
-                if name == wanted.name:
-                    return True
-            elif definition[1] is wanted:
-                return True
-        return False
+                return None
+            bases.append(definition[1])
+        return bases
 
 
 def _may_mark_its_argument(call: ast.Call) -> bool:
