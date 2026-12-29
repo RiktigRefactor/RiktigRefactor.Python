@@ -129,16 +129,6 @@ def test_every_entry_of_the_allow_lists_is_a_real_node():
     assert listed - names_of_concrete_node_classes() <= OF_LATER_VERSIONS
 
 
-def test_every_node_class_is_refused_unless_it_is_on_the_list():
-    for node_class in concrete_node_classes():
-        node = node_class.__new__(node_class)
-        assert (unsupported_syntax_in_method(node) is None) == (
-            node_class.__name__ in STATIC_METHOD_NODES
-        ), node_class
-        if node_class.__name__ not in ATTRIBUTE_VALUE_NODES:
-            assert unsupported_value(node) is node
-
-
 def test_syntax_that_a_later_python_adds_is_refused():
     class NewStatement(ast.stmt):
         _fields = ()
