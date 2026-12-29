@@ -149,11 +149,14 @@ class _Changing:
         )
 
     def _not_annotated(self, node: ast.AST) -> RefusalError:
-        what = "What the function returns" if isinstance(node, FUNCTIONS) else "It"
-        name = f" {node.arg}" if isinstance(node, ast.arg) else ""
+        what = "It"
+        if isinstance(node, FUNCTIONS):
+            what = "What the function returns"
+        elif isinstance(node, ast.arg):
+            what = f"The parameter {node.arg}"
         return RefusalError(
             _Codes.NOT_ANNOTATED,
-            f"{what}{name} has no type yet.",
+            f"{what} has no type yet.",
             self.writing.location(node),
             "Use Add Type Annotation instead.",
         )
