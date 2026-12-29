@@ -21,11 +21,9 @@ from riktigrefactor.annotation_readers import AnnotationReaders, FunctionNode
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.field_annotations import can_annotate_a_field
-from riktigrefactor.independent_expressions import IndependentExpressions
 from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.names_set_from_outside import (
-    code_that_may_change_a_namespace,
-    why_name_may_not_be_the_builtin,
+    module_binds_type_before,
 )
 from riktigrefactor.own_scope import FUNCTIONS, nodes_of_the_scope
 from riktigrefactor.protocol import (
@@ -516,24 +514,16 @@ class _CheckOfNames:
     def check_evaluation(self, new: ast.expr) -> None:
         if isinstance(new, ast.Constant):
             return
-        changed = code_that_may_change_a_namespace(self.context)
-        if changed is not None:
-            raise self._may_fail(
-                f"line {changed.start.line} of {changed.file} may change the globals of any module before"
-            )
-        expressions = IndependentExpressions(self.context)
         for node in _evaluated_parts(new):
             why = None
             if isinstance(node, ast.Name):
                 occurrence = self._occurrence_of(node)
                 if occurrence.alternatives:
                     why = f"{node.id} may be one of several things"
-                elif occurrence.symbol.kind is SymbolKind.BUILTIN:
-                    why = why_name_may_not_be_the_builtin(self.context, occurrence)
-                elif not (
-                    expressions.is_bound_once_for_good(occurrence.symbol)
-                    or expressions.is_bound_at(
-                        occurrence.symbol, self._statement_with(new)
+                elif (
+                    occurrence.symbol.kind is not SymbolKind.BUILTIN
+                    and not module_binds_type_before(
+                        self.context, occurrence.symbol, self._statement_with(new)
                     )
                 ):
                     why = f"{node.id} is not certainly bound by then, once and for good"

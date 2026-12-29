@@ -12,7 +12,6 @@ import builtins
 import re
 from collections.abc import Iterator
 
-from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     _module_importing_function_reads,
@@ -209,20 +208,22 @@ def _may_name_a_global_or_builtin(value: object, name: str) -> bool:
 
 def why_global_may_be_unbound(context: AnalyzedWorkspace, symbol: Symbol) -> str | None:
     """None when a statement that always runs binds the global before any name in its module reads it, for good."""
-    bindings = context.bindings
-    file = bindings.modules[symbol.module].file
-    occurrences = bindings.occurrences_of(symbol)
-    reads = [
-        o.node
-        for o in occurrences
-        if o.file == file.path and isinstance(o.node, ast.Name) and _reads(o.role)
-    ]
+    occurrences = context.bindings.occurrences_of(symbol)
+    reads = _reads_in_its_module(context, symbol)
     if not reads:
         return None
     if any(occurrence.role in _ROLES_THAT_UNBIND for occurrence in occurrences):
         return "it is deleted, by del or at the end of an except clause"
     if global_may_be_rebound(context, symbol):
         return "other code may delete it from the module"
+    return _why_global_may_be_read_early(context, symbol, reads)
+
+
+def _why_global_may_be_read_early(
+    context: AnalyzedWorkspace, symbol: Symbol, reads: list[ast.Name]
+) -> str | None:
+    """None when a statement that always runs binds the global before any of these reads in its module."""
+    file = context.bindings.modules[symbol.module].file
     definition = next(
         (
             statement
@@ -246,30 +247,42 @@ def why_global_may_be_unbound(context: AnalyzedWorkspace, symbol: Symbol) -> str
     return None
 
 
-def why_global_may_be_unbound_at(
+def module_binds_type_before(
     context: AnalyzedWorkspace, symbol: Symbol, statement: ast.stmt
-) -> str | None:
-    """None when a statement above this one, both directly in the body of the module, binds the global, and nothing
-    unbinds it.
+) -> bool:
+    """Whether the module itself shows that the global has the value of its only definition when Python evaluates a type in
+    this statement.
 
-    The body runs once, from the top, and stops when a statement raises. So this statement runs only after the one that
-    binds the global has succeeded, also when an import cycle or a function has run other code of the module before.
+    Code that changes the global in another way, as `function.__globals__.pop(name)` does, is not looked for: see
+    docs/limitations.md. The body of the module runs from the top, and stops when a statement raises. So a statement
+    directly in it runs only after those above have succeeded, also when an import cycle or a function has run other
+    code of the module before.
     """
-    body = context.bindings.modules[symbol.module].file.tree.body
-    if statement not in body:
-        return "the statement is not directly in the body of the module"
-    if any(
-        occurrence.role in _ROLES_THAT_UNBIND
-        for occurrence in context.bindings.occurrences_of(symbol)
+    bindings = context.bindings
+    file = bindings.modules[symbol.module].file
+    if (
+        len(bindings.binding_occurrences_of(symbol)) != 1
+        or any(
+            one.role in _ROLES_THAT_UNBIND for one in bindings.occurrences_of(symbol)
+        )
+        or symbol.name in names_of_submodules(context.workspace, file)
     ):
-        return "it is deleted, by del or at the end of an except clause"
-    if global_may_be_rebound(context, symbol):
-        return "other code may delete it from the module"
-    if not any(
-        _always_binds(above, symbol.name) for above in body[: body.index(statement)]
-    ):
-        return "no statement above it that always runs binds it"
-    return None
+        return False
+    body = file.tree.body
+    if statement in body:
+        above = body[: body.index(statement)]
+        return any(_always_binds(one, symbol.name) for one in above)
+    reads = _reads_in_its_module(context, symbol)
+    return _why_global_may_be_read_early(context, symbol, reads) is None
+
+
+def _reads_in_its_module(context: AnalyzedWorkspace, symbol: Symbol) -> list[ast.Name]:
+    file = context.bindings.modules[symbol.module].file
+    return [
+        o.node
+        for o in context.bindings.occurrences_of(symbol)
+        if o.file == file.path and isinstance(o.node, ast.Name) and _reads(o.role)
+    ]
 
 
 def _reads(role: OccurrenceRole) -> bool:
@@ -300,17 +313,9 @@ def _always_binds(statement: ast.stmt, name: str) -> bool:
 
 
 def why_global_may_be_set_from_outside(
-    context: AnalyzedWorkspace,
-    file: SourceFile,
-    name: str,
-    *,
-    type_in_a_cast_counts: bool = True,
+    context: AnalyzedWorkspace, file: SourceFile, name: str
 ) -> tuple[str, Location | None] | None:
-    """Code that may set or delete the name on the module object, whether or not the module has such a global itself.
-
-    Any string that is the name counts, since it may be given to `setattr`. The first argument of `typing.cast` never
-    is: `cast` ignores it, and nothing else has the string.
-    """
+    """Code that may set or delete the name on the module object, whether or not the module has such a global itself."""
     bindings = context.bindings
     if bindings.global_is_set_by_name_elsewhere(file.module_key, name):
         return f"other code sets {name} on the module", None
@@ -347,35 +352,13 @@ def why_global_may_be_set_from_outside(
                 if is_on_unknown_object and not is_own_attribute:
                     location = other.location_of_node(node)
             elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if (
-                    may_get_module_by_name
-                    and node.value == name
-                    and (
-                        type_in_a_cast_counts
-                        or not _is_type_in_a_cast(context, other, node)
-                    )
-                ):
+                if may_get_module_by_name and node.value == name:
                     location = other.location_of_node(node)
             elif may_get_module_by_name and _sets_a_computed_name(node):
                 location = other.location_of_node(node)
             if location is not None:
                 return f"this may set {name} on the module", location
     return None
-
-
-def _is_type_in_a_cast(
-    context: AnalyzedWorkspace, file: SourceFile, node: ast.Constant
-) -> bool:
-    call = context.parents.of(file, node)
-    if not (isinstance(call, ast.Call) and call.args and call.args[0] is node):
-        return False
-    origin = origin_of_expression(context, file, call.func)
-    return (
-        origin is not None
-        and origin.kind is SymbolKind.EXTERNAL
-        and (origin.module, origin.name) == ("typing", "cast")
-        and not attribute_may_be_replaced(context, "cast")
-    )
 
 
 def attribute_may_be_replaced(context: AnalyzedWorkspace, name: str) -> bool:

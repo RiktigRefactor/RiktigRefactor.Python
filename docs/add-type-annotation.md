@@ -36,11 +36,11 @@ class Order:
 An annotation can be seen in two ways.
 
 **Python evaluates it** when it runs the `def`, before Python 3.14 and without `from __future__ import annotations`.
-Then every name in the type must certainly be a builtin, or a global that is bound before, once and for good.
-For a `def` or a variable directly in the body of the module, it is enough that a statement above it always binds the name, and that nothing changes or deletes it: the body runs from the top and stops at the first exception, so what an import cycle or a function runs earlier does not matter.
+Then every name in the type must be a builtin, or a global that the module itself certainly binds before: by one statement that always runs, and is in no `if` or `try`, and without a `del`, an `except ... as` or a `global` that could take it away.
+For a `def` or a variable directly in the body of the module, that statement must be above it: the body runs from the top and stops at the first exception, so what an import cycle or a function runs earlier does not matter.
+Code that deletes or replaces the name in another way, such as `drop.__globals__.pop("Any")`, is not looked for: see the [limitations](limitations.md#add-type-annotation).
 The tool also evaluates the type itself, with the real objects of the standard library, on the project's Python version, so `int | None` is refused on Python 3.9.
 A quoted type is not evaluated.
-Any code of the workspace that may change the globals of a module without naming it, such as `function.__globals__`, `frame.f_globals` or `sys.modules[name].__dict__`, refuses a type that is evaluated, unless it only looks one up.
 
 **Something reads it**, as `typing.get_type_hints`, `inspect.signature`, `functools.singledispatch`, `@dataclass`, and many frameworks do.
 There is no list of frameworks.
@@ -54,7 +54,7 @@ These are the ways to visibly get the function, and each must be ruled out:
 
 A mark of pytest only sets the attribute `pytestmark` of the function and gives the function back.
 pytest gets every test, also one without a mark, and looks only at the names, kinds and default values of its parameters (read in the source of pytest 9.2, and the marks also in 5.4 and 7.0).
-A mark is refused where code of the workspace reads annotations, or may replace the marks, and in `@pytest.mark.skip(function)`, which gives back that function.
+A mark is refused where code of the workspace reads annotations, or may replace the marks, also through `function.__globals__`, `frame.f_globals` or `sys.modules[name].__dict__` unless it only looks one up, and in `@pytest.mark.skip(function)`, which gives back that function.
 Marks of plugins, such as `@pytest.mark.asyncio`, are refused.
 
 **Code that finds the function by a name that it computes is not looked for**, as with `getattr`, `vars`, `globals`, a frame, `eval` or `exec`.
@@ -75,7 +75,7 @@ The [hazards](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/be
 | H-1 Capture, hiding and overloads | Refused when a function or class around it has the name: [name-of-the-class-body](../tests/cases/add-type-annotation/refusals/name-of-the-class-body/). |
 | H-2 Choices made without a name | Refused for `singledispatch` and any other decorator that is not known: [singledispatch](../tests/cases/add-type-annotation/refusals/singledispatch/). |
 | H-7 Order and count | Evaluating the type has no effect: only builtins, standard types, and classes of the workspace without a metaclass of their own. |
-| H-15 Failure | Refused where evaluating the type may fail: [class-defined-later](../tests/cases/add-type-annotation/refusals/class-defined-later/). |
+| H-15 Failure | Refused where the module itself shows that evaluating the type may fail: [class-defined-later](../tests/cases/add-type-annotation/refusals/class-defined-later/). |
 | H-18 Attributes and markers tied to a declaration | The annotations are the only attribute that changes: [read-by-get-type-hints](../tests/cases/add-type-annotation/refusals/read-by-get-type-hints/). |
 | Others | Nothing moves, and the body stays as it is. |
 

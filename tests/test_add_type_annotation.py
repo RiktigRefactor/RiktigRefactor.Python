@@ -254,80 +254,18 @@ def test_a_variable_that_has_a_type():
     )
 
 
-@_BEFORE_PYTHON_3_14
-@pytest.mark.parametrize(
-    "change",
-    [
-        "(lambda: 0).__globals__.pop('An' + 'y')",
-        "namespace = (lambda: 0).__globals__",
-        "import sys; sys._getframe().f_globals.pop('An' + 'y')",
-        "import sys; getattr(sys._getframe(), 'f_globals').clear()",
-        "import sys; sys.modules['main'].__dict__.pop('An' + 'y')",
-        "import sys; vars(sys.modules['main']).pop('An' + 'y')",
-        "import sys; sys.modules['main'].__delattr__('An' + 'y')",
-        "import sys; object.__delattr__(sys.modules['main'], 'An' + 'y')",
-        "import importlib; importlib.import_module('main').__dict__.clear()",
-        "from unittest import mock; mock.patch.dict('main.__dict__').start()",
-    ],
-)
-def test_code_that_may_change_the_globals_of_any_module(change):
-    program = "from typing import Any\nimport other\ndef f(^x): return x\n"
-
-    found = _add(program, {"other.py": change + "\n"}, type="Any")
-
-    assert found.startswith("annotation-may-fail")
-
-
-@pytest.mark.parametrize(
-    "use",
-    [
-        "(lambda: 0).__globals__['__name__']",
-        "(lambda: 0).__globals__.get('size')",
-        "'size' in (lambda: 0).__globals__",
-        "import sys; sys.modules['main'].__dict__['f']",
-        "import sys; print(sys.modules)\nclass A:\n    def g(self): self.__dict__.clear()",
-    ],
-)
-def test_code_that_only_looks_a_global_up(use):
-    program = "from typing import Any\ndef f(^x): return x\n"
-
-    assert "x: Any" in _add(program, {"other.py": use + "\n"}, type="Any")
-
-
 _IN_A_CYCLE = {
     "main.py": "import other\nfrom typing import Any\ndef f(^x): return x\ndef later(): return Any\n",
     "other.py": "import main\n",
 }
 
 
-def _add_in_a_cycle(change: str = "") -> str:
-    """The module `other` imports the module that gets the type, and runs `change` before its `def` runs."""
-    return _add(
-        _IN_A_CYCLE["main.py"],
-        {"other.py": _IN_A_CYCLE["other.py"] + change + "\n"},
-        type="Any",
+def test_a_name_bound_above_in_a_module_that_an_import_cycle_enters_early():
+    found = _add(
+        _IN_A_CYCLE["main.py"], {"other.py": _IN_A_CYCLE["other.py"]}, type="Any"
     )
 
-
-def test_a_name_bound_above_in_a_module_that_an_import_cycle_enters_early():
-    assert "x: Any" in _add_in_a_cycle()
-
-
-@_BEFORE_PYTHON_3_14
-@pytest.mark.parametrize(
-    "change",
-    [
-        "main.Any = 1",
-        "del main.Any",
-        "delattr(main, 'Any')",
-        "vars(main).clear()",
-        "main.__dict__.pop('An' + 'y')",
-        "import sys; setattr(sys.modules['main'], 'An' + 'y', 1)",
-        "main.later.__globals__.clear()",
-    ],
-)
-def test_a_name_that_an_import_cycle_changes_before_the_def(change):
-    assert _add_in_a_cycle(change).startswith("annotation-may-fail")
+    assert "x: Any" in found
 
 
 @_BEFORE_PYTHON_3_14
@@ -345,9 +283,6 @@ def test_a_name_that_an_import_cycle_changes_before_the_def(change):
         "from typing import Any\ntry: pass\nexcept OSError as Any: pass",
         "from typing import Any\ndef forget():\n    global Any\n    del Any\nforget()",
         "from typing import Any\ndef forget():\n    global Any\n    Any = 1\nforget()",
-        "from typing import Any\nexec('del Any')",
-        "from typing import Any\nglobals().pop('An' + 'y')",
-        "from typing import Any\nlocals().clear()",
     ],
 )
 def test_a_name_that_is_not_certainly_bound_above(above):
@@ -382,34 +317,6 @@ def test_a_name_that_is_bound_below():
     found = _add(program, {"other.py": "import main\n"}, type="Any")
 
     assert found.startswith("annotation-may-fail")
-
-
-_CAST = "import sys\nfrom typing import Any, cast\nprint(sys.modules)\n"
-
-
-def test_the_type_in_a_cast_names_no_global_to_change():
-    program = _CAST + "size = cast('Any', 1)\ndef f(^x): return x\n"
-
-    assert "x: Any" in _add(program, type="Any")
-
-
-@_BEFORE_PYTHON_3_14
-@pytest.mark.parametrize(
-    "use",
-    [
-        "delattr(sys.modules['main'], cast(str, 'Any'))",
-        "delattr(sys.modules['main'], cast(typ=str, val='Any'))",
-        "def cast(name, module): delattr(module, name)\ncast('Any', sys.modules['main'])",
-        "import typing\ntyping.cast = print\ntyping.cast('Any', sys.modules['main'])",
-        "import typing\nsetattr(typing, 'cast', print)\ntyping.cast('Any', sys.modules['main'])",
-        "import typing\nsetattr(typing, 'ca' + 'st', print)\ntyping.cast('Any', sys.modules['main'])",
-        "from unittest import mock\nmock.patch('typing.cast').start()\ncast('Any', sys.modules['main'])",
-    ],
-)
-def test_a_string_that_may_name_a_global_to_change(use):
-    program = _CAST + use + "\ndef f(^x): return x\n"
-
-    assert _add(program, type="Any").startswith("annotation-may-fail")
 
 
 def _add_to_a_test(decorator: str, above: str = "", files=None) -> str:
@@ -474,6 +381,43 @@ def test_marks_of_pytest_that_the_program_may_replace(change):
     found = _add_to_a_test("@pytest.mark.parametrize('x', ['a'])", above=change)
 
     assert found.startswith("annotations-may-be-read")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "(lambda: 0).__globals__.pop('ma' + 'rk')",
+        "namespace = (lambda: 0).__globals__",
+        "import sys; sys._getframe().f_globals.pop('ma' + 'rk')",
+        "import sys; getattr(sys._getframe(), 'f_globals').clear()",
+        "import sys; sys.modules['pytest'].__dict__.pop('ma' + 'rk')",
+        "import sys; vars(sys.modules['pytest']).pop('ma' + 'rk')",
+        "import sys; sys.modules['pytest'].__delattr__('ma' + 'rk')",
+        "import sys; object.__delattr__(sys.modules['pytest'], 'ma' + 'rk')",
+        "import importlib; importlib.import_module('pytest').__dict__.clear()",
+        "from unittest import mock; mock.patch.dict('pytest.__dict__').start()",
+    ],
+)
+def test_code_that_may_change_the_globals_of_pytest(change):
+    found = _add_to_a_test("@pytest.mark.skip", files={"other.py": change + "\n"})
+
+    assert found.startswith("annotations-may-be-read")
+
+
+@pytest.mark.parametrize(
+    "use",
+    [
+        "(lambda: 0).__globals__['__name__']",
+        "(lambda: 0).__globals__.get('size')",
+        "'size' in (lambda: 0).__globals__",
+        "import sys; sys.modules['pytest'].__dict__['raises']",
+        "import sys; print(sys.modules)\nclass A:\n    def g(self): self.__dict__.clear()",
+    ],
+)
+def test_code_that_only_looks_a_global_of_pytest_up(use):
+    found = _add_to_a_test("@pytest.mark.skip", files={"other.py": use + "\n"})
+
+    assert 'x: "str"' in found
 
 
 @pytest.mark.parametrize(
