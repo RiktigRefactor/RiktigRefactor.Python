@@ -547,3 +547,13 @@ def test_json_that_the_program_may_change(change):
     call = "json.dumps(order, default=lambda one: one.__dict__)"
 
     assert _add_beside_json(call, above=change).startswith("annotation-may-fail")
+
+
+@pytest.mark.skipif(
+    not (3, 12) <= sys.version_info < (3, 14), reason="ast.Num warns only there"
+)
+def test_a_deprecated_name_that_warns_when_it_is_read():
+    program = "import ast\ndef f(^x): return x\n"
+
+    assert _add(program, type="ast.Num").startswith("annotation-may-fail")
+    assert "x: ast.Name" in _add(program, type="ast.Name")
