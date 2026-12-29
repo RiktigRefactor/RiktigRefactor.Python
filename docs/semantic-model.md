@@ -76,6 +76,12 @@ for use in context.bindings.meanings.uses_of(_LISTING):
 It does not follow variables.
 So `call` is `None` for every use other than a call of it, such as `other = vars`, a decorator, or a default argument: then any code may do what the function does, so refuse, unless the place itself is harmless.
 
+When only particular code matters, such as the body of a function, ask `suspect_used_by` in `suspect_calls.py` about each node of it.
+It finds the uses in that code, and the calls there of what may hold a function that the workspace stores anywhere, as `other = vars` does.
+A definition cannot hold one, and neither can a function from outside the workspace, or an attribute with a name that the workspace gives no value.
+When the program only calls the variable that holds it, as `other(x)`, no other variable can hold it.
+It does not see a variable that the code only passes on, as in `map(other, items)`.
+
 A module that is used as a value, such as `s = sys`, is a use of `sys.path` only when the workspace spells `path` as an attribute of an object that is not known, or in a string; a name that is computed is a [limitation](limitations.md).
 Tests such as `sys is None`, `hasattr(sys, "x")`, and `print(sys)` do not count, and `monkeypatch.setattr(sys, "argv", x)` counts for `sys.argv` only.
 

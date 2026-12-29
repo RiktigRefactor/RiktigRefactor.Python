@@ -25,7 +25,7 @@ from riktigrefactor.extract_variable import (
 from riktigrefactor.independent_expressions import IndependentExpressions
 from riktigrefactor.inline_function import (
     _FRAME_ATTRIBUTES,
-    _NAMES_THAT_SEE_THE_RUNNING_FRAME,
+    FUNCTIONS_THAT_SEE_THE_RUNNING_FRAME,
 )
 from riktigrefactor.literals import is_immutable_literal
 from riktigrefactor.matching_nodes import MatchingNodes
@@ -83,7 +83,9 @@ from riktigrefactor.source_statements import (
     newline_of,
     statement_fills_its_lines,
 )
+from riktigrefactor.suspect_calls import suspect_used_by
 from riktigrefactor.truth_tests import may_be_tested_by_jumps
+from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -123,13 +125,17 @@ _PARTS_OF_A_MOVABLE_EXPRESSION = (
     ast.UnaryOp, ast.BinOp, ast.BoolOp, ast.Compare, ast.IfExp, ast.Tuple, ast.List, ast.Set, ast.Dict,
     ast.expr_context, ast.operator, ast.unaryop, ast.boolop, ast.cmpop,
 )  # fmt: skip
-_FUNCTIONS_THAT_REPORT_THEIR_FRAME = {
-    "traceback.extract_stack", "traceback.format_stack", "traceback.print_stack", "traceback.walk_stack",
-    "warnings.warn",
-}  # fmt: skip
 _LOGGING_METHODS = {
     "critical", "debug", "error", "exception", "fatal", "info", "log", "warn", "warning",
 }  # fmt: skip
+_FUNCTIONS_THAT_REPORT_THEIR_FRAME = SuspectPaths(
+    "traceback.extract_stack",
+    "traceback.format_stack",
+    "traceback.print_stack",
+    "traceback.walk_stack",
+    "warnings.warn",
+    *(f"logging.{name}" for name in _LOGGING_METHODS),
+)
 _USE_THE_DEFAULT_VALUE = (
     f"The option {USE_DEFAULT_VALUE_OPTION} makes the literal the default value of the parameter, so that no call has "
     "to change."
@@ -361,7 +367,14 @@ class _IntroduceParameter:
             )
         if isinstance(node, ast.Attribute) and node.attr in _FRAME_ATTRIBUTES:
             raise not_extractable(f".{node.attr} may see the function that it runs in.")
-        if isinstance(node, ast.Call) and self._reports_the_frame_it_runs_in(node.func):
+        suspect = suspect_used_by(
+            self.context, self.file, node, FUNCTIONS_THAT_SEE_THE_RUNNING_FRAME
+        )
+        if isinstance(node, ast.Name) and node.id == "__class__":
+            suspect = node.id
+        if suspect is not None:
+            raise not_extractable(f"{suspect} sees the function that it runs in.")
+        if self._reports_the_frame_it_runs_in(node):
             raise not_extractable(
                 "This call reports the function and the line that it runs in, which would be those of the caller."
             )
@@ -369,9 +382,7 @@ class _IntroduceParameter:
             return
         symbol = self._occurrence(node).symbol
         origin = self.context.bindings.origin_of(symbol)
-        if {node.id, origin.name} & (
-            _NAMES_THAT_SEE_THE_RUNNING_FRAME | _FRAME_ATTRIBUTES
-        ):
+        if {node.id, origin.name} & _FRAME_ATTRIBUTES:
             raise not_extractable(f"{node.id} sees the function that it runs in.")
         if self._parameter_read_by(node) is not None:
             self._check_parameter_still_has_its_argument(node, symbol)
@@ -383,17 +394,19 @@ class _IntroduceParameter:
                 "Select an expression that includes how the variable gets its value, or inline the variable first.",
             )
 
-    def _reports_the_frame_it_runs_in(self, function: ast.expr) -> bool:
+    def _reports_the_frame_it_runs_in(self, node: ast.AST) -> bool:
         """`warnings.warn`, which shows a warning once for each line, `logging.info` and `logger.info`, which can log the
         name of the function, and `traceback.print_stack`.
         """
-        origin = origin_of_expression(self.context, self.file, function)
-        if origin is not None and origin.kind is SymbolKind.EXTERNAL:
-            path = f"{origin.module}.{origin.name}"
-            return path in _FUNCTIONS_THAT_REPORT_THEIR_FRAME or (
-                origin.module == "logging" and origin.name in _LOGGING_METHODS
-            )
-        return isinstance(function, ast.Attribute) and function.attr in _LOGGING_METHODS
+        if suspect_used_by(
+            self.context, self.file, node, _FUNCTIONS_THAT_REPORT_THEIR_FRAME
+        ):
+            return True
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            return False
+        origin = origin_of_expression(self.context, self.file, node.func)
+        is_from_outside = origin is not None and origin.kind is SymbolKind.EXTERNAL
+        return not is_from_outside and node.func.attr in _LOGGING_METHODS
 
     def _check_parameter_still_has_its_argument(
         self, name: ast.Name, symbol: Symbol

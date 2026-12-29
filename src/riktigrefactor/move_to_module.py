@@ -80,6 +80,8 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.strings_as_types import check_no_string_names_as_a_type
+from riktigrefactor.suspect_calls import suspect_used_by
+from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace, module_name_for_path
 
@@ -101,18 +103,16 @@ IMPORT_CHANGE_WARNING = "import-change"
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _FunctionNode = Union[ast.FunctionDef, ast.AsyncFunctionDef]
 _ImportToRewrite = Tuple[SourceFile, ast.ImportFrom, ast.alias]
-_NAMES_THAT_SEE_THE_MODULE = frozenset(
-    {
-        "globals",
-        "locals",
-        "vars",
-        "dir",
-        "eval",
-        "exec",
-        "compile",
-        "super",
-        "__import__",
-    }
+_FUNCTIONS_THAT_SEE_THE_MODULE = SuspectPaths(
+    "builtins.globals",
+    "builtins.locals",
+    "builtins.vars",
+    "builtins.dir",
+    "builtins.eval",
+    "builtins.exec",
+    "builtins.compile",
+    "builtins.super",
+    "builtins.__import__",
 )
 _LOGGING_METHOD_NAMES = frozenset(
     {
@@ -126,6 +126,10 @@ _LOGGING_METHOD_NAMES = frozenset(
         "log",
         "findCaller",
     }
+)
+_FUNCTIONS_THAT_RECORD_THE_MODULE = SuspectPaths(
+    "warnings.warn",
+    *(f"logging.{name}" for name in _LOGGING_METHOD_NAMES),
 )
 
 
@@ -334,12 +338,21 @@ class _Move:
                 )
             if isinstance(node, (ast.Global, ast.Import, ast.ImportFrom)):
                 raise depends("has a global declaration or an import")
-            if isinstance(node, ast.Call):
-                if (
-                    getattr(node.func, "attr", getattr(node.func, "id", None))
-                    in _LOGGING_METHOD_NAMES
-                ):
-                    raise depends("may log or warn, which records the module")
+            may_log = isinstance(node, ast.Call) and (
+                getattr(node.func, "attr", getattr(node.func, "id", None))
+                in _LOGGING_METHOD_NAMES
+            )
+            if may_log or suspect_used_by(
+                self.context, self.source, node, _FUNCTIONS_THAT_RECORD_THE_MODULE
+            ):
+                raise depends("may log or warn, which records the module")
+            seen_by = suspect_used_by(
+                self.context, self.source, node, _FUNCTIONS_THAT_SEE_THE_MODULE
+            )
+            if seen_by is not None:
+                raise depends(
+                    f"uses {seen_by.rstrip(',')}, which means something else in the other module"
+                )
         start, end = (
             self.source.start_offset(self.function),
             self.source.end_offset(self.function),
@@ -371,7 +384,7 @@ class _Move:
                     f"uses {name}, which means something else in the other module"
                 )
             if symbol.kind is SymbolKind.BUILTIN:
-                if name in _NAMES_THAT_SEE_THE_MODULE or self._target_binds(name):
+                if self._target_binds(name):
                     raise depends(
                         f"uses {name}, which means something else in the other module"
                     )

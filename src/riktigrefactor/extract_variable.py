@@ -1048,7 +1048,7 @@ def _why_the_value_may_change_unseen(
         return None
     module = stability.bindings.module_of_file(selection.file.path)
     assert isinstance(selection.expression, ast.Attribute)
-    kept = dictionary_that_is_kept(module, selection.expression)
+    kept = dictionary_that_is_kept(stability.context, module, selection.expression)
     if kept is not None:
         return _refuse(
             ExtractVariableCodes.EXPRESSION_NOT_STABLE,
@@ -1164,7 +1164,10 @@ def _visible_changes(
     end, runs_after = _end_of_the_middle(stability, selection, additional)
     assert isinstance(selection.expression, ast.Attribute)
     for node in visible_changes_of_attributes(
-        stability.bindings.module_of_file(file.path), function, selection.expression
+        stability.context,
+        stability.bindings.module_of_file(file.path),
+        function,
+        selection.expression,
     ):
         if _is_in_nested_function(selection.parents, node, function) or (
             id(node) not in runs_after and file.start_offset(node) < end

@@ -75,6 +75,8 @@ class Use:
     node: ast.expr | ast.alias
     call: ast.Call | None
     """The call of it. With None, it is used in another way, and any code may then do what it does."""
+    is_of_its_module: bool = False
+    """The node is the module that holds it, used as a value, and the workspace spells the name of the member."""
 
     @property
     def is_of_an_unknown_object(self) -> bool:
@@ -485,7 +487,7 @@ class UsesOfPaths:
             if module in self._escapes and all(map(self._is_spelled, parts[length:])):
                 for place in self._escapes[module]:
                     if id(place.node) not in places:
-                        yield Use(path, place.file, place.node, None)
+                        yield Use(path, place.file, place.node, None, True)
 
 
 _NOTHING = _Value(frozenset(), frozenset(), False)
@@ -503,7 +505,18 @@ def _names_of_path(path: str) -> frozenset[str]:
     A module in another package that has the name of one of Python, such as `six.moves.builtins`, may be that.
     """
     holder, _, name = path.rpartition(".")
-    if not holder or name.lstrip("_") not in STANDARD_LIBRARY_MODULES:
+    if not holder:
+        return frozenset({path})
+    return frozenset(
+        name_of_member
+        for name_of_holder in _names_of_path(holder)
+        for name_of_member in _names_of_member(f"{name_of_holder}.{name}")
+    )
+
+
+def _names_of_member(path: str) -> frozenset[str]:
+    holder, _, name = path.rpartition(".")
+    if name.lstrip("_") not in STANDARD_LIBRARY_MODULES:
         return frozenset({path})
     if not _is_of_python(path):
         return frozenset({path, name})

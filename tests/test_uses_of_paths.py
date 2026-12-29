@@ -36,6 +36,16 @@ def _uses_of(path, main, lib=""):
         ("sys.path", "import sys\nsys.path = []", ["2: sys.path"]),
         ("sys.path", "import sys\ngetattr(sys, 'path')", ["2: getattr(sys, 'path')"]),
         ("sys.path", "import mock\nmock.patch('sys.path', [])", ["2: 'sys.path'"]),
+        (
+            "builtins.vars",
+            "from six.moves.builtins import vars as v\nv(x)",
+            ["2: v called"],
+        ),
+        (
+            "builtins.vars",
+            "import six.moves.builtins as b\nb.vars(x)",
+            ["2: b.vars called"],
+        ),
         ("sys.path", "from sys import path", []),
         ("sys.path", "import sys\nprint(sys.argv)", []),
         ("sys.path", "import sys\nhasattr(sys, 'path')", []),
