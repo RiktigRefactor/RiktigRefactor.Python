@@ -1,0 +1,2544 @@
+#### vars_default_argument
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+def pick(g=builtins.vars):
+    return g
+print(prices.total(), dict(pick()(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_container
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+table = {'x': [builtins.vars]}
+print(prices.total(), dict(table['x'][0](prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_partial
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import functools
+import builtins
+part = functools.partial(builtins.vars)
+print(prices.total(), dict(part(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_walrus
+: python 3.8
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+print((w := builtins.vars) is None)
+print(prices.total(), dict(w(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_getattr_literal
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+print(prices.total(), dict(getattr(builtins, 'vars')(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_class_attribute
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+class Tools:
+    g = staticmethod(builtins.vars)
+print(prices.total(), dict(Tools.g(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_conditional_expression
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+print(prices.total(), dict((builtins.vars if builtins else None)(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_submodule_as
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import pkg.sub as c
+print(prices.total(), dict(c.builtins.vars(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+--- pkg/__init__.py
+--- pkg/sub.py
+import builtins
+#### vars_relative_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import pkg
+print(prices.total(), dict(pkg.tools.other(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+--- pkg/__init__.py
+from . import tools
+--- pkg/tools.py
+from builtins import vars as other
+#### vars_star_with_all
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+from lib import *
+print(prices.total(), dict(other(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+--- lib.py
+from builtins import vars as other
+__all__ = ['other']
+#### vars_star_of_star
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+from lib import *
+print(prices.total(), dict(other(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+--- lib.py
+from deeper import *
+--- deeper.py
+from builtins import vars as other
+#### vars_module_getattr
+: python 3.7
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import lib
+print(prices.total(), dict(lib.anything(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+--- lib.py
+import builtins
+def __getattr__(name):
+    return builtins.vars
+#### vars_bound_twice
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import os as m
+import builtins as m
+print(prices.total(), dict(m.vars(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_global_statement
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+def setup():
+    global g
+    from builtins import vars as g
+setup()
+print(prices.total(), dict(g(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_class_body_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+class Tools:
+    from builtins import vars as g
+print(prices.total(), dict(Tools.g(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_sys_modules_item
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import sys
+import builtins
+print(prices.total(), dict(sys.modules['builtins'].vars(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_dunder_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+print(prices.total(), dict(__import__('builtins').vars(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_import_module_literal
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import importlib
+print(prices.total(), dict(importlib.import_module('builtins').vars(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_module_in_a_list
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+mods = [builtins]
+print(prices.total(), dict(mods[0].vars(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_module_as_argument
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+def same(m):
+    return m
+print(prices.total(), dict(same(builtins).vars(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_holder_as_class_attribute
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import lib
+class T:
+    tools = lib
+print(prices.total(), dict(T.tools.other(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+--- lib.py
+from builtins import vars as other
+#### vars_holder_in_a_list
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import lib
+tools = [lib]
+print(prices.total(), dict(tools[0].builtins.vars(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+--- lib.py
+import builtins
+#### vars_lambda_giving_the_module
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+print(prices.total(), dict((lambda: builtins)().vars(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_namespace_item
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+print(prices.total(), dict(builtins.__dict__['vars'](prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_vars_item
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+print(prices.total(), dict(vars(builtins)['vars'](prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_attrgetter
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import operator
+import builtins
+print(prices.total(), dict(operator.attrgetter('vars')(builtins)(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_deleted_name
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+g = builtins.vars
+h = g
+del g
+print(prices.total(), dict(h(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_loop_variable
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+for g in [builtins.vars]:
+    pass
+print(prices.total(), dict(g(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_either_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+try:
+    from nowhere_at_all import g
+except ImportError:
+    from builtins import vars as g
+print(prices.total(), dict(g(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_if_else
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+if len('a'):
+    from builtins import vars as g
+else:
+    g = None
+print(prices.total(), dict(g(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_dunder_call
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+print(prices.total(), dict(builtins.vars.__call__(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_star_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+from builtins import *
+print(prices.total(), dict(vars(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_function_holding_it
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+def get():
+    from builtins import vars
+    return vars
+print(prices.total(), dict(get()(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_returned_module
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+def get():
+    import builtins as m
+    return m
+print(prices.total(), dict(get().vars(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_tuple_assignment
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+a, g = 1, builtins.vars
+print(prices.total(), dict(g(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_attribute_of_an_object
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+class T:
+    pass
+t = T()
+t.g = builtins.vars
+print(prices.total(), dict(t.g(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### vars_computed_name
+> rename --file prices.py --at 1:5 --new-name amount
+  limitation: the program computes the name of the function
+--- main.py
+import prices
+import builtins
+print(prices.total(), dict(getattr(builtins, 'va' + 'rs')(prices))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### sys_path_default_argument
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+def pick(g=sys.path):
+    return g
+pick().insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_container
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+table = {'x': [sys.path]}
+table['x'][0].insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_partial
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import functools
+import sys
+part = functools.partial(sys.path)
+part.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_walrus
+: python 3.8
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+print((w := sys.path) is None)
+w.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_getattr_literal
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+getattr(sys, 'path').insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_class_attribute
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+class Tools:
+    g = staticmethod(sys.path)
+Tools.g.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_conditional_expression
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+(sys.path if sys else None).insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_submodule_as
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import pkg.sub as c
+c.sys.path.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+--- pkg/__init__.py
+--- pkg/sub.py
+import sys
+#### sys_path_relative_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import pkg
+pkg.tools.other.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+--- pkg/__init__.py
+from . import tools
+--- pkg/tools.py
+from sys import path as other
+#### sys_path_star_with_all
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+from lib import *
+other.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+--- lib.py
+from sys import path as other
+__all__ = ['other']
+#### sys_path_star_of_star
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+from lib import *
+other.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+--- lib.py
+from deeper import *
+--- deeper.py
+from sys import path as other
+#### sys_path_module_getattr
+: python 3.7
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import lib
+lib.anything.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+--- lib.py
+import sys
+def __getattr__(name):
+    return sys.path
+#### sys_path_bound_twice
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import os as m
+import sys as m
+m.path.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_global_statement
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+def setup():
+    global g
+    from sys import path as g
+setup()
+g.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_class_body_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+class Tools:
+    from sys import path as g
+Tools.g.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_sys_modules_item
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+import sys
+sys.modules['sys'].path.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_dunder_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+__import__('sys').path.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_import_module_literal
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import importlib
+importlib.import_module('sys').path.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_module_in_a_list
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+mods = [sys]
+mods[0].path.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_module_as_argument
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+def same(m):
+    return m
+same(sys).path.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_holder_as_class_attribute
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import lib
+class T:
+    tools = lib
+T.tools.other.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+--- lib.py
+from sys import path as other
+#### sys_path_holder_in_a_list
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import lib
+tools = [lib]
+tools[0].sys.path.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+--- lib.py
+import sys
+#### sys_path_lambda_giving_the_module
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+(lambda: sys)().path.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_namespace_item
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+sys.__dict__['path'].insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_vars_item
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+vars(sys)['path'].insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_attrgetter
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import operator
+import sys
+operator.attrgetter('path')(sys).insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_deleted_name
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+g = sys.path
+h = g
+del g
+h.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_loop_variable
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+for g in [sys.path]:
+    pass
+g.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_either_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+try:
+    from nowhere_at_all import g
+except ImportError:
+    from sys import path as g
+g.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_if_else
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+if len('a'):
+    from sys import path as g
+else:
+    g = None
+g.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_dunder_call
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+sys.path.__call__.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_star_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+from sys import *
+path.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_function_holding_it
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+def get():
+    from sys import path
+    return path
+get().insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_returned_module
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+def get():
+    import sys as m
+    return m
+get().path.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_tuple_assignment
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+a, g = 1, sys.path
+g.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_attribute_of_an_object
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+class T:
+    pass
+t = T()
+t.g = sys.path
+t.g.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### sys_path_computed_name
+> rename --file prices.py --at 1:5 --new-name amount
+  limitation: the program computes the name of the function
+--- main.py
+import sys
+getattr(sys, 'pa' + 'th').insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### getclosurevars_default_argument
+> rename --at 7:5 --new-name amount
+--- main.py
+import inspect
+def pick(g=inspect.getclosurevars):
+    return g
+def values(f):
+    return sorted(pick()(f).nonlocals)
+def outer():
+    total = 1
+    def inner():
+        return total
+    return inner
+print(values(outer()))
+#### getclosurevars_getattr_literal
+> rename --at 5:5 --new-name amount
+--- main.py
+import inspect
+def values(f):
+    return sorted(getattr(inspect, 'getclosurevars')(f).nonlocals)
+def outer():
+    total = 1
+    def inner():
+        return total
+    return inner
+print(values(outer()))
+#### getclosurevars_relative_import
+> rename --at 5:5 --new-name amount
+--- main.py
+import pkg
+def values(f):
+    return sorted(pkg.tools.other(f).nonlocals)
+def outer():
+    total = 1
+    def inner():
+        return total
+    return inner
+print(values(outer()))
+--- pkg/__init__.py
+from . import tools
+--- pkg/tools.py
+from inspect import getclosurevars as other
+#### getclosurevars_bound_twice
+> rename --at 6:5 --new-name amount
+--- main.py
+import os as m
+import inspect as m
+def values(f):
+    return sorted(m.getclosurevars(f).nonlocals)
+def outer():
+    total = 1
+    def inner():
+        return total
+    return inner
+print(values(outer()))
+#### getclosurevars_dunder_import
+> rename --at 4:5 --new-name amount
+--- main.py
+def values(f):
+    return sorted(__import__('inspect').getclosurevars(f).nonlocals)
+def outer():
+    total = 1
+    def inner():
+        return total
+    return inner
+print(values(outer()))
+#### getclosurevars_holder_as_class_attribute
+> rename --at 7:5 --new-name amount
+--- main.py
+import lib
+class T:
+    tools = lib
+def values(f):
+    return sorted(T.tools.other(f).nonlocals)
+def outer():
+    total = 1
+    def inner():
+        return total
+    return inner
+print(values(outer()))
+--- lib.py
+from inspect import getclosurevars as other
+#### getclosurevars_vars_item
+> rename --at 5:5 --new-name amount
+--- main.py
+import inspect
+def values(f):
+    return sorted(vars(inspect)['getclosurevars'](f).nonlocals)
+def outer():
+    total = 1
+    def inner():
+        return total
+    return inner
+print(values(outer()))
+#### getclosurevars_either_import
+> rename --at 8:5 --new-name amount
+--- main.py
+try:
+    from nowhere_at_all import g
+except ImportError:
+    from inspect import getclosurevars as g
+def values(f):
+    return sorted(g(f).nonlocals)
+def outer():
+    total = 1
+    def inner():
+        return total
+    return inner
+print(values(outer()))
+#### getclosurevars_dunder_call
+> rename --at 5:5 --new-name amount
+--- main.py
+import inspect
+def values(f):
+    return sorted(inspect.getclosurevars.__call__(f).nonlocals)
+def outer():
+    total = 1
+    def inner():
+        return total
+    return inner
+print(values(outer()))
+#### getclosurevars_function_holding_it
+> rename --at 7:5 --new-name amount
+--- main.py
+def get():
+    from inspect import getclosurevars
+    return getclosurevars
+def values(f):
+    return sorted(get()(f).nonlocals)
+def outer():
+    total = 1
+    def inner():
+        return total
+    return inner
+print(values(outer()))
+#### globals_partial
+> rename --at 4:5 --new-name amount
+--- main.py
+import functools
+import builtins
+part = functools.partial(builtins.globals)
+def total():
+    return 1
+print(total(), part()["to" + "tal"]())
+#### globals_conditional_expression
+> rename --at 2:5 --new-name amount
+--- main.py
+import builtins
+def total():
+    return 1
+print(total(), (builtins.globals if builtins else None)()["to" + "tal"]())
+#### globals_star_of_star
+> rename --at 2:5 --new-name amount
+--- main.py
+from lib import *
+def total():
+    return 1
+print(total(), other()["to" + "tal"]())
+--- lib.py
+from deeper import *
+--- deeper.py
+from builtins import globals as other
+#### globals_class_body_import
+> rename --at 3:5 --new-name amount
+--- main.py
+class Tools:
+    from builtins import globals as g
+def total():
+    return 1
+print(total(), Tools.g()["to" + "tal"]())
+#### globals_module_in_a_list
+> rename --at 3:5 --new-name amount
+--- main.py
+import builtins
+mods = [builtins]
+def total():
+    return 1
+print(total(), mods[0].globals()["to" + "tal"]())
+#### globals_lambda_giving_the_module
+> rename --at 2:5 --new-name amount
+--- main.py
+import builtins
+def total():
+    return 1
+print(total(), (lambda: builtins)().globals()["to" + "tal"]())
+#### globals_deleted_name
+> rename --at 5:5 --new-name amount
+--- main.py
+import builtins
+g = builtins.globals
+h = g
+del g
+def total():
+    return 1
+print(total(), h()["to" + "tal"]())
+#### globals_dunder_call
+> rename --at 2:5 --new-name amount
+--- main.py
+import builtins
+def total():
+    return 1
+print(total(), builtins.globals.__call__()["to" + "tal"]())
+#### globals_tuple_assignment
+> rename --at 3:5 --new-name amount
+--- main.py
+import builtins
+a, g = 1, builtins.globals
+def total():
+    return 1
+print(total(), g()["to" + "tal"]())
+#### timeit_default_argument
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import timeit
+def pick(g=timeit.timeit):
+    return g
+import prices
+pick()("p.total()", "import prices as p", number=1)
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### timeit_getattr_literal
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import timeit
+import prices
+getattr(timeit, 'timeit')("p.total()", "import prices as p", number=1)
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### timeit_relative_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import pkg
+import prices
+pkg.tools.other("p.total()", "import prices as p", number=1)
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- pkg/__init__.py
+from . import tools
+--- pkg/tools.py
+from timeit import timeit as other
+#### timeit_bound_twice
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import os as m
+import timeit as m
+import prices
+m.timeit("p.total()", "import prices as p", number=1)
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### timeit_dunder_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+__import__('timeit').timeit("p.total()", "import prices as p", number=1)
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### timeit_holder_as_class_attribute
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import lib
+class T:
+    tools = lib
+import prices
+T.tools.other("p.total()", "import prices as p", number=1)
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- lib.py
+from timeit import timeit as other
+#### timeit_vars_item
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import timeit
+import prices
+vars(timeit)['timeit']("p.total()", "import prices as p", number=1)
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### timeit_either_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+try:
+    from nowhere_at_all import g
+except ImportError:
+    from timeit import timeit as g
+import prices
+g("p.total()", "import prices as p", number=1)
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### timeit_dunder_call
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import timeit
+import prices
+timeit.timeit.__call__("p.total()", "import prices as p", number=1)
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### timeit_function_holding_it
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+def get():
+    from timeit import timeit
+    return timeit
+import prices
+get()("p.total()", "import prices as p", number=1)
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### import_module_partial
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import functools
+import importlib
+part = functools.partial(importlib.import_module)
+print(prices.total(), part("prices").total())
+--- prices.py
+def total():
+    return 1
+#### import_module_conditional_expression
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import importlib
+print(prices.total(), (importlib.import_module if importlib else None)("prices").total())
+--- prices.py
+def total():
+    return 1
+#### import_module_star_of_star
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+from lib import *
+print(prices.total(), other("prices").total())
+--- prices.py
+def total():
+    return 1
+--- lib.py
+from deeper import *
+--- deeper.py
+from importlib import import_module as other
+#### import_module_class_body_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+class Tools:
+    from importlib import import_module as g
+print(prices.total(), Tools.g("prices").total())
+--- prices.py
+def total():
+    return 1
+#### import_module_module_in_a_list
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import importlib
+mods = [importlib]
+print(prices.total(), mods[0].import_module("prices").total())
+--- prices.py
+def total():
+    return 1
+#### import_module_lambda_giving_the_module
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import importlib
+print(prices.total(), (lambda: importlib)().import_module("prices").total())
+--- prices.py
+def total():
+    return 1
+#### import_module_deleted_name
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import importlib
+g = importlib.import_module
+h = g
+del g
+print(prices.total(), h("prices").total())
+--- prices.py
+def total():
+    return 1
+#### import_module_dunder_call
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import importlib
+print(prices.total(), importlib.import_module.__call__("prices").total())
+--- prices.py
+def total():
+    return 1
+#### import_module_tuple_assignment
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import importlib
+a, g = 1, importlib.import_module
+print(prices.total(), g("prices").total())
+--- prices.py
+def total():
+    return 1
+#### getmembers_default_argument
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import inspect
+def pick(g=inspect.getmembers):
+    return g
+print(prices.total(), [n for n, v in pick()(prices) if n[0] != "_"])
+--- prices.py
+def total():
+    return 1
+#### getmembers_getattr_literal
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import inspect
+print(prices.total(), [n for n, v in getattr(inspect, 'getmembers')(prices) if n[0] != "_"])
+--- prices.py
+def total():
+    return 1
+#### getmembers_relative_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import pkg
+print(prices.total(), [n for n, v in pkg.tools.other(prices) if n[0] != "_"])
+--- prices.py
+def total():
+    return 1
+--- pkg/__init__.py
+from . import tools
+--- pkg/tools.py
+from inspect import getmembers as other
+#### getmembers_bound_twice
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import os as m
+import inspect as m
+print(prices.total(), [n for n, v in m.getmembers(prices) if n[0] != "_"])
+--- prices.py
+def total():
+    return 1
+#### getmembers_dunder_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+print(prices.total(), [n for n, v in __import__('inspect').getmembers(prices) if n[0] != "_"])
+--- prices.py
+def total():
+    return 1
+#### getmembers_holder_as_class_attribute
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import lib
+class T:
+    tools = lib
+print(prices.total(), [n for n, v in T.tools.other(prices) if n[0] != "_"])
+--- prices.py
+def total():
+    return 1
+--- lib.py
+from inspect import getmembers as other
+#### getmembers_vars_item
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import inspect
+print(prices.total(), [n for n, v in vars(inspect)['getmembers'](prices) if n[0] != "_"])
+--- prices.py
+def total():
+    return 1
+#### getmembers_either_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+try:
+    from nowhere_at_all import g
+except ImportError:
+    from inspect import getmembers as g
+print(prices.total(), [n for n, v in g(prices) if n[0] != "_"])
+--- prices.py
+def total():
+    return 1
+#### getmembers_dunder_call
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import inspect
+print(prices.total(), [n for n, v in inspect.getmembers.__call__(prices) if n[0] != "_"])
+--- prices.py
+def total():
+    return 1
+#### getmembers_function_holding_it
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+def get():
+    from inspect import getmembers
+    return getmembers
+print(prices.total(), [n for n, v in get()(prices) if n[0] != "_"])
+--- prices.py
+def total():
+    return 1
+#### exec_partial
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import functools
+import builtins
+part = functools.partial(builtins.exec)
+part("import prices as p; print(p.total())")
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### exec_conditional_expression
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+(builtins.exec if builtins else None)("import prices as p; print(p.total())")
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### exec_star_of_star
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+from lib import *
+other("import prices as p; print(p.total())")
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- lib.py
+from deeper import *
+--- deeper.py
+from builtins import exec as other
+#### exec_class_body_import
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+class Tools:
+    from builtins import exec as g
+Tools.g("import prices as p; print(p.total())")
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### exec_module_in_a_list
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+mods = [builtins]
+mods[0].exec("import prices as p; print(p.total())")
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### exec_lambda_giving_the_module
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+(lambda: builtins)().exec("import prices as p; print(p.total())")
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### exec_deleted_name
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+g = builtins.exec
+h = g
+del g
+h("import prices as p; print(p.total())")
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### exec_dunder_call
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+builtins.exec.__call__("import prices as p; print(p.total())")
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### exec_tuple_assignment
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+a, g = 1, builtins.exec
+g("import prices as p; print(p.total())")
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+#### patch_package_member_default_argument
+> rename --file pkg/lib.py --at 1:5 --new-name amount
+--- main.py
+import pkg.lib, fake
+import unittest.mock
+def pick(g=unittest.mock.patch):
+    return g
+with pick()("pkg.lib", fake):
+    print(pkg.lib.total())
+print(pkg.lib.total())
+--- pkg/__init__.py
+--- pkg/lib.py
+def total():
+    return 1
+--- fake.py
+def total():
+    return 5
+#### patch_package_member_getattr_literal
+> rename --file pkg/lib.py --at 1:5 --new-name amount
+--- main.py
+import pkg.lib, fake
+import unittest.mock
+with getattr(unittest.mock, 'patch')("pkg.lib", fake):
+    print(pkg.lib.total())
+print(pkg.lib.total())
+--- pkg/__init__.py
+--- pkg/lib.py
+def total():
+    return 1
+--- fake.py
+def total():
+    return 5
+#### patch_package_member_relative_import
+> rename --file pkg/lib.py --at 1:5 --new-name amount
+--- main.py
+import pkg.lib, fake
+import pkg
+with pkg.tools.other("pkg.lib", fake):
+    print(pkg.lib.total())
+print(pkg.lib.total())
+--- pkg/__init__.py
+from . import tools
+--- pkg/lib.py
+def total():
+    return 1
+--- fake.py
+def total():
+    return 5
+--- pkg/tools.py
+from unittest.mock import patch as other
+#### patch_package_member_bound_twice
+> rename --file pkg/lib.py --at 1:5 --new-name amount
+--- main.py
+import pkg.lib, fake
+import os as m
+import unittest.mock as m
+with m.patch("pkg.lib", fake):
+    print(pkg.lib.total())
+print(pkg.lib.total())
+--- pkg/__init__.py
+--- pkg/lib.py
+def total():
+    return 1
+--- fake.py
+def total():
+    return 5
+#### patch_package_member_import_module_literal
+> rename --file pkg/lib.py --at 1:5 --new-name amount
+--- main.py
+import pkg.lib, fake
+import importlib
+with importlib.import_module('unittest.mock').patch("pkg.lib", fake):
+    print(pkg.lib.total())
+print(pkg.lib.total())
+--- pkg/__init__.py
+--- pkg/lib.py
+def total():
+    return 1
+--- fake.py
+def total():
+    return 5
+#### patch_package_member_holder_in_a_list
+> rename --file pkg/lib.py --at 1:5 --new-name amount
+--- main.py
+import pkg.lib, fake
+import lib
+tools = [lib]
+with tools[0].unittest.mock.patch("pkg.lib", fake):
+    print(pkg.lib.total())
+print(pkg.lib.total())
+--- pkg/__init__.py
+--- pkg/lib.py
+def total():
+    return 1
+--- fake.py
+def total():
+    return 5
+--- lib.py
+import unittest.mock
+#### patch_package_member_attrgetter
+> rename --file pkg/lib.py --at 1:5 --new-name amount
+--- main.py
+import pkg.lib, fake
+import operator
+import unittest.mock
+with operator.attrgetter('patch')(unittest.mock)("pkg.lib", fake):
+    print(pkg.lib.total())
+print(pkg.lib.total())
+--- pkg/__init__.py
+--- pkg/lib.py
+def total():
+    return 1
+--- fake.py
+def total():
+    return 5
+#### patch_package_member_if_else
+> rename --file pkg/lib.py --at 1:5 --new-name amount
+--- main.py
+import pkg.lib, fake
+if len('a'):
+    from unittest.mock import patch as g
+else:
+    g = None
+with g("pkg.lib", fake):
+    print(pkg.lib.total())
+print(pkg.lib.total())
+--- pkg/__init__.py
+--- pkg/lib.py
+def total():
+    return 1
+--- fake.py
+def total():
+    return 5
+#### patch_package_member_dunder_call
+> rename --file pkg/lib.py --at 1:5 --new-name amount
+--- main.py
+import pkg.lib, fake
+import unittest.mock
+with unittest.mock.patch.__call__("pkg.lib", fake):
+    print(pkg.lib.total())
+print(pkg.lib.total())
+--- pkg/__init__.py
+--- pkg/lib.py
+def total():
+    return 1
+--- fake.py
+def total():
+    return 5
+#### patch_package_member_returned_module
+> rename --file pkg/lib.py --at 1:5 --new-name amount
+--- main.py
+import pkg.lib, fake
+def get():
+    import unittest.mock as m
+    return m
+with get().patch("pkg.lib", fake):
+    print(pkg.lib.total())
+print(pkg.lib.total())
+--- pkg/__init__.py
+--- pkg/lib.py
+def total():
+    return 1
+--- fake.py
+def total():
+    return 5
+#### unittest_main_default_argument
+> rename --at 6:9 --new-name amount
+--- main.py
+import io, unittest
+import unittest
+def pick(g=unittest.main):
+    return g
+class OrderTest(unittest.TestCase):
+    def price(self):
+        print("ran")
+pick()(argv=["x", "OrderTest.pri" + "ce"], exit=False, testRunner=unittest.TextTestRunner(stream=io.StringIO()))
+#### unittest_main_walrus
+: python 3.8
+> rename --at 5:9 --new-name amount
+--- main.py
+import io, unittest
+import unittest
+print((w := unittest.main) is None)
+class OrderTest(unittest.TestCase):
+    def price(self):
+        print("ran")
+w(argv=["x", "OrderTest.pri" + "ce"], exit=False, testRunner=unittest.TextTestRunner(stream=io.StringIO()))
+#### unittest_main_submodule_as
+> rename --at 4:9 --new-name amount
+--- main.py
+import io, unittest
+import pkg.sub as c
+class OrderTest(unittest.TestCase):
+    def price(self):
+        print("ran")
+c.unittest.main(argv=["x", "OrderTest.pri" + "ce"], exit=False, testRunner=unittest.TextTestRunner(stream=io.StringIO()))
+--- pkg/__init__.py
+--- pkg/sub.py
+import unittest
+#### unittest_main_module_getattr
+: python 3.7
+> rename --at 4:9 --new-name amount
+--- main.py
+import io, unittest
+import lib
+class OrderTest(unittest.TestCase):
+    def price(self):
+        print("ran")
+lib.anything(argv=["x", "OrderTest.pri" + "ce"], exit=False, testRunner=unittest.TextTestRunner(stream=io.StringIO()))
+--- lib.py
+import unittest
+def __getattr__(name):
+    return unittest.main
+#### unittest_main_sys_modules_item
+> rename --at 5:9 --new-name amount
+--- main.py
+import io, unittest
+import sys
+import unittest
+class OrderTest(unittest.TestCase):
+    def price(self):
+        print("ran")
+sys.modules['unittest'].main(argv=["x", "OrderTest.pri" + "ce"], exit=False, testRunner=unittest.TextTestRunner(stream=io.StringIO()))
+#### unittest_main_module_as_argument
+> rename --at 6:9 --new-name amount
+--- main.py
+import io, unittest
+import unittest
+def same(m):
+    return m
+class OrderTest(unittest.TestCase):
+    def price(self):
+        print("ran")
+same(unittest).main(argv=["x", "OrderTest.pri" + "ce"], exit=False, testRunner=unittest.TextTestRunner(stream=io.StringIO()))
+#### unittest_main_namespace_item
+> rename --at 4:9 --new-name amount
+--- main.py
+import io, unittest
+import unittest
+class OrderTest(unittest.TestCase):
+    def price(self):
+        print("ran")
+unittest.__dict__['main'](argv=["x", "OrderTest.pri" + "ce"], exit=False, testRunner=unittest.TextTestRunner(stream=io.StringIO()))
+#### unittest_main_loop_variable
+> rename --at 6:9 --new-name amount
+--- main.py
+import io, unittest
+import unittest
+for g in [unittest.main]:
+    pass
+class OrderTest(unittest.TestCase):
+    def price(self):
+        print("ran")
+g(argv=["x", "OrderTest.pri" + "ce"], exit=False, testRunner=unittest.TextTestRunner(stream=io.StringIO()))
+#### unittest_main_dunder_call
+> rename --at 4:9 --new-name amount
+--- main.py
+import io, unittest
+import unittest
+class OrderTest(unittest.TestCase):
+    def price(self):
+        print("ran")
+unittest.main.__call__(argv=["x", "OrderTest.pri" + "ce"], exit=False, testRunner=unittest.TextTestRunner(stream=io.StringIO()))
+#### unittest_main_star_import
+> rename --at 4:9 --new-name amount
+--- main.py
+import io, unittest
+from unittest import *
+class OrderTest(unittest.TestCase):
+    def price(self):
+        print("ran")
+main(argv=["x", "OrderTest.pri" + "ce"], exit=False, testRunner=unittest.TextTestRunner(stream=io.StringIO()))
+#### unittest_main_attribute_of_an_object
+> rename --at 8:9 --new-name amount
+--- main.py
+import io, unittest
+import unittest
+class T:
+    pass
+t = T()
+t.g = unittest.main
+class OrderTest(unittest.TestCase):
+    def price(self):
+        print("ran")
+t.g(argv=["x", "OrderTest.pri" + "ce"], exit=False, testRunner=unittest.TextTestRunner(stream=io.StringIO()))
+#### formatter_container
+> rename --at 6:14 --new-name amount
+--- main.py
+import logging, sys
+import logging
+table = {'x': [logging.Formatter]}
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+options = {"style": "{", "fmt": "{order.to" + "tal}"}
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(table['x'][0](**options))
+log = logging.getLogger("a")
+log.addHandler(handler)
+log.warning("x", extra={"order": order})
+print(order.show())
+#### formatter_class_attribute
+> rename --at 7:14 --new-name amount
+--- main.py
+import logging, sys
+import logging
+class Tools:
+    g = staticmethod(logging.Formatter)
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+options = {"style": "{", "fmt": "{order.to" + "tal}"}
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(Tools.g(**options))
+log = logging.getLogger("a")
+log.addHandler(handler)
+log.warning("x", extra={"order": order})
+print(order.show())
+#### formatter_star_with_all
+> rename --at 5:14 --new-name amount
+--- main.py
+import logging, sys
+from lib import *
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+options = {"style": "{", "fmt": "{order.to" + "tal}"}
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(other(**options))
+log = logging.getLogger("a")
+log.addHandler(handler)
+log.warning("x", extra={"order": order})
+print(order.show())
+--- lib.py
+from logging import Formatter as other
+__all__ = ['other']
+#### formatter_global_statement
+> rename --at 8:14 --new-name amount
+--- main.py
+import logging, sys
+def setup():
+    global g
+    from logging import Formatter as g
+setup()
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+options = {"style": "{", "fmt": "{order.to" + "tal}"}
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(g(**options))
+log = logging.getLogger("a")
+log.addHandler(handler)
+log.warning("x", extra={"order": order})
+print(order.show())
+#### formatter_import_module_literal
+> rename --at 5:14 --new-name amount
+--- main.py
+import logging, sys
+import importlib
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+options = {"style": "{", "fmt": "{order.to" + "tal}"}
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(importlib.import_module('logging').Formatter(**options))
+log = logging.getLogger("a")
+log.addHandler(handler)
+log.warning("x", extra={"order": order})
+print(order.show())
+#### formatter_holder_in_a_list
+> rename --at 6:14 --new-name amount
+--- main.py
+import logging, sys
+import lib
+tools = [lib]
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+options = {"style": "{", "fmt": "{order.to" + "tal}"}
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(tools[0].logging.Formatter(**options))
+log = logging.getLogger("a")
+log.addHandler(handler)
+log.warning("x", extra={"order": order})
+print(order.show())
+--- lib.py
+import logging
+#### formatter_attrgetter
+> rename --at 6:14 --new-name amount
+--- main.py
+import logging, sys
+import operator
+import logging
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+options = {"style": "{", "fmt": "{order.to" + "tal}"}
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(operator.attrgetter('Formatter')(logging)(**options))
+log = logging.getLogger("a")
+log.addHandler(handler)
+log.warning("x", extra={"order": order})
+print(order.show())
+#### formatter_if_else
+> rename --at 8:14 --new-name amount
+--- main.py
+import logging, sys
+if len('a'):
+    from logging import Formatter as g
+else:
+    g = None
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+options = {"style": "{", "fmt": "{order.to" + "tal}"}
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(g(**options))
+log = logging.getLogger("a")
+log.addHandler(handler)
+log.warning("x", extra={"order": order})
+print(order.show())
+#### formatter_dunder_call
+> rename --at 5:14 --new-name amount
+--- main.py
+import logging, sys
+import logging
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+options = {"style": "{", "fmt": "{order.to" + "tal}"}
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(logging.Formatter.__call__(**options))
+log = logging.getLogger("a")
+log.addHandler(handler)
+log.warning("x", extra={"order": order})
+print(order.show())
+#### formatter_returned_module
+> rename --at 7:14 --new-name amount
+--- main.py
+import logging, sys
+def get():
+    import logging as m
+    return m
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+options = {"style": "{", "fmt": "{order.to" + "tal}"}
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(get().Formatter(**options))
+log = logging.getLogger("a")
+log.addHandler(handler)
+log.warning("x", extra={"order": order})
+print(order.show())
+#### getattr_attribute_default_argument
+> rename --at 6:14 --new-name amount
+--- main.py
+import builtins
+def pick(g=builtins.getattr):
+    return g
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+print(order.show(), pick()(order, "to" + "tal"))
+#### getattr_attribute_walrus
+: python 3.8
+> rename --at 5:14 --new-name amount
+--- main.py
+import builtins
+print((w := builtins.getattr) is None)
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+print(order.show(), w(order, "to" + "tal"))
+#### getattr_attribute_submodule_as
+> rename --at 4:14 --new-name amount
+--- main.py
+import pkg.sub as c
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+print(order.show(), c.builtins.getattr(order, "to" + "tal"))
+--- pkg/__init__.py
+--- pkg/sub.py
+import builtins
+#### getattr_attribute_module_getattr
+: python 3.7
+> rename --at 4:14 --new-name amount
+--- main.py
+import lib
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+print(order.show(), lib.anything(order, "to" + "tal"))
+--- lib.py
+import builtins
+def __getattr__(name):
+    return builtins.getattr
+#### getattr_attribute_sys_modules_item
+> rename --at 5:14 --new-name amount
+--- main.py
+import sys
+import builtins
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+print(order.show(), sys.modules['builtins'].getattr(order, "to" + "tal"))
+#### getattr_attribute_module_as_argument
+> rename --at 6:14 --new-name amount
+--- main.py
+import builtins
+def same(m):
+    return m
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+print(order.show(), same(builtins).getattr(order, "to" + "tal"))
+#### getattr_attribute_namespace_item
+> rename --at 4:14 --new-name amount
+--- main.py
+import builtins
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+print(order.show(), builtins.__dict__['getattr'](order, "to" + "tal"))
+#### getattr_attribute_loop_variable
+> rename --at 6:14 --new-name amount
+--- main.py
+import builtins
+for g in [builtins.getattr]:
+    pass
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+print(order.show(), g(order, "to" + "tal"))
+#### getattr_attribute_dunder_call
+> rename --at 4:14 --new-name amount
+--- main.py
+import builtins
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+print(order.show(), builtins.getattr.__call__(order, "to" + "tal"))
+#### getattr_attribute_star_import
+> rename --at 4:14 --new-name amount
+--- main.py
+from builtins import *
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+print(order.show(), getattr(order, "to" + "tal"))
+#### getattr_attribute_attribute_of_an_object
+> rename --at 8:14 --new-name amount
+--- main.py
+import builtins
+class T:
+    pass
+t = T()
+t.g = builtins.getattr
+class Order:
+    def __init__(self):
+        self.total = 1
+    def show(self):
+        return self.total
+    def price(self):
+        return 2
+order = Order()
+print(order.show(), t.g(order, "to" + "tal"))
+#### isinstance_only_container
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+table = {'x': [builtins.isinstance]}
+print(prices.total(), table['x'][0](prices, int))
+--- prices.py
+def total():
+    return 1
+#### isinstance_only_class_attribute
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+class Tools:
+    g = staticmethod(builtins.isinstance)
+print(prices.total(), Tools.g(prices, int))
+--- prices.py
+def total():
+    return 1
+#### isinstance_only_star_with_all
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+from lib import *
+print(prices.total(), other(prices, int))
+--- prices.py
+def total():
+    return 1
+--- lib.py
+from builtins import isinstance as other
+__all__ = ['other']
+#### isinstance_only_global_statement
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+def setup():
+    global g
+    from builtins import isinstance as g
+setup()
+print(prices.total(), g(prices, int))
+--- prices.py
+def total():
+    return 1
+#### isinstance_only_import_module_literal
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import importlib
+print(prices.total(), importlib.import_module('builtins').isinstance(prices, int))
+--- prices.py
+def total():
+    return 1
+#### isinstance_only_holder_in_a_list
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import lib
+tools = [lib]
+print(prices.total(), tools[0].builtins.isinstance(prices, int))
+--- prices.py
+def total():
+    return 1
+--- lib.py
+import builtins
+#### isinstance_only_attrgetter
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import operator
+import builtins
+print(prices.total(), operator.attrgetter('isinstance')(builtins)(prices, int))
+--- prices.py
+def total():
+    return 1
+#### isinstance_only_if_else
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+if len('a'):
+    from builtins import isinstance as g
+else:
+    g = None
+print(prices.total(), g(prices, int))
+--- prices.py
+def total():
+    return 1
+#### isinstance_only_dunder_call
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+import builtins
+print(prices.total(), builtins.isinstance.__call__(prices, int))
+--- prices.py
+def total():
+    return 1
+#### isinstance_only_returned_module
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices
+def get():
+    import builtins as m
+    return m
+print(prices.total(), get().isinstance(prices, int))
+--- prices.py
+def total():
+    return 1
+#### path_replaced_by_a_string
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+from unittest import mock
+with mock.patch("sys.path", ["other"]):
+    import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### path_replaced_by_patch_object
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+from unittest import mock
+with mock.patch.object(sys, "path", ["other"]):
+    import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### modules_replaced_by_a_string
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import prices, types
+from unittest import mock
+fake = types.SimpleNamespace(**{"to" + "tal": lambda: 5})
+with mock.patch.dict("sys.modules", {"prices": fake}):
+    import prices as p
+print(prices.total(), p.total())
+--- prices.py
+def total():
+    return 1
+#### static_method_made_after_the_def
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import importlib
+import prices
+class Tools:
+    def names(module):
+        return dict(module.__dict__)
+    names = staticmethod(names)
+print(prices.total(), Tools.names(importlib.import_module("prices"))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### a_module_only_tested
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+import prices
+if sys is not None and hasattr(sys, "_getframe"):
+    print(prices.total(), isinstance(sys, int), getattr(sys, "no_such_name", None))
+--- prices.py
+def total():
+    return 1
+#### path_through_another_standard_module
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import os
+os.sys.path.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### path_through_globals
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+globals()["sys"].path.insert(0, "other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### path_as_a_default_argument
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import sys
+def add(directory, module=sys):
+    module.path.insert(0, directory)
+add("other")
+import prices
+print(prices.total())
+--- prices.py
+def total():
+    return 1
+--- other/prices.py
+def total():
+    return 2
+#### parameter_of_a_function_that_setattr_replaces
+> rename --file prices.py --at 1:11 --new-name price
+--- main.py
+import prices
+from builtins import setattr as other
+other(prices, "to" + "tal", lambda a: 7)
+print(prices.show())
+--- prices.py
+def total(a):
+    return a
+def show():
+    return total(a=5)
+#### parameter_of_a_function_that_vars_replaces
+> rename --file prices.py --at 1:11 --new-name price
+--- main.py
+import builtins as b
+import prices
+b.vars(prices)["to" + "tal"] = lambda a: 7
+print(prices.show())
+--- prices.py
+def total(a):
+    return a
+def show():
+    return total(a=5)
+#### parameter_of_a_function_that_exec_replaces
+> rename --file prices.py --at 1:11 --new-name price
+--- main.py
+import builtins as b
+import prices
+b.exec("prices.total = lambda a: 7")
+print(prices.show())
+--- prices.py
+def total(a):
+    return a
+def show():
+    return total(a=5)
+#### parameter_of_a_function_that_a_passed_setattr_replaces
+> rename --file prices.py --at 1:11 --new-name price
+--- main.py
+import prices
+def call(function, *arguments):
+    return function(*arguments)
+call(setattr, prices, "to" + "tal", lambda a: 7)
+print(prices.show())
+--- prices.py
+def total(a):
+    return a
+def show():
+    return total(a=5)
+#### method_of_a_class_that_setattr_replaces
+> rename --file prices.py --at 2:9 --new-name amount
+--- main.py
+import builtins
+import prices
+Fake = type("Fake", (), {"to" + "tal": lambda self: 7})
+builtins.setattr(prices, "Or" + "der", Fake)
+print(prices.show())
+--- prices.py
+class Order:
+    def total(self):
+        return 1
+def show():
+    return Order().total()
+#### global_that_a_module_from_a_loop_lists
+> rename --file prices.py --at 1:5 --new-name amount
+  limitation: the module reaches getmembers in a list, and no code spells the name
+--- main.py
+import inspect
+import prices
+for module in [prices]:
+    print([n for n, v in inspect.getmembers(module) if n[0] != "_"], prices.total())
+--- prices.py
+def total():
+    return 1
+#### a_decorator_that_makes_a_static_method
+> rename --file prices.py --at 1:5 --new-name amount
+--- main.py
+import importlib
+import prices
+def tool(function):
+    return staticmethod(function)
+class Tools:
+    @tool
+    def names(module):
+        return dict(module.__dict__)
+print(prices.total(), Tools.names(importlib.import_module("prices"))["to" + "tal"]())
+--- prices.py
+def total():
+    return 1
+#### keyword_of_a_method_found_by_getattr_under_another_name
+> rename --at 3:21 --new-name price
+--- main.py
+from builtins import getattr as other
+class Order:
+    def total(self, amount):
+        return amount
+print(other(Order(), "to" + "tal")(**{"am" + "ount": 1}))
