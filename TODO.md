@@ -96,6 +96,7 @@
 - Add Type Annotation (its trial on 30 places of our own source, with the types of #96):
   - `typeImports`: 16 or more of them first needed an import, which it does not add yet.
   - A method is refused when another class has a method of the same name that is used as a value.
+  - A type that Python evaluates, and a mark of pytest, are refused where a set with `"__globals__"` is used for more than comparing, as in 9 of the 14 refusals in RiktigRefactor.Python2.
   - `__init__` is refused where a string such as `"__annotate__"` is in a set that is used for more than comparing.
   - It takes about 17 seconds for each function of our own source, so 39 functions took 11 minutes; adding the types of several functions in one run would help.
   - Variables in the body of a class that is certainly plain.
