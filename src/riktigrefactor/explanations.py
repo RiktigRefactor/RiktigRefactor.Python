@@ -1027,6 +1027,38 @@ EXPLANATIONS: dict[str, Explanation] = {
         'Split Variable: a read to rename is in an f-string `=` field or a template string. Rename: a string or template string that the program can observe as source text names the symbol: an f-string `=` field whose text cannot be copied safely, a template string interpolation, a string annotation, or a string that `typing` takes for a type (`Optional["Order"]`), or the string that gives an object its name, by which pickle finds it (`Point = namedtuple("Point", ...)`). Move Static Member, Move to Module, Replace Duplicate Function, Convert to Instance Method, and Inline Function with `inlineAll`: a string that is used as a type names the member or function that would no longer be there.',
         ("Change the string that the message names first.",),
     ),
+    "not-one-whole-comment": Explanation(
+        "Change Comment and Remove Comment: the range does not cover exactly one whole comment: a comment after code, or all comments on consecutive lines that start in the same column. One that Python or another tool reads, such as `# noqa`, is a comment of its own, and so are those that start with `#:`. A docstring is not a comment.",
+        (
+            "Select the whole comment that the message shows, and nothing else.",
+            "To change or drop only some of its lines, use `change-comment` with the whole of it, and give the lines that stay in the new text.",
+        ),
+    ),
+    "new-text-not-one-comment": Explanation(
+        "Change Comment: the new text is empty, has a line that is not a comment, or would not be one whole comment in the file: it would join a comment beside it, its lines would start in different columns, or one of several lines is for a tool, such as `# noqa`.",
+        (
+            "Start each line with `#`, in the same column, without blank lines between them.",
+            "To delete the comment, use `remove-comment`.",
+        ),
+    ),
+    "comment-unchanged": Explanation(
+        "Change Comment: the comment already has the new text.",
+        ("Nothing needs to change, or the range is on another comment than you mean.",),
+    ),
+    "comment-read-by-language": Explanation(
+        "Change Comment and Remove Comment: Python, or what starts or compiles the program, reads the old or the new comment, or another one that the edit would move into or out of its place: a `#!` line, an encoding declaration in the first two lines, script metadata (`# /// script`), or a directive for Cython, Nuitka, or Pythran.",
+        (
+            "Change it by hand if you mean to change how the program is read, and test it.",
+        ),
+    ),
+    "comment-text-recorded": Explanation(
+        "Change Comment and Remove Comment: the comment is in a replacement field of a t-string, or of an f-string that has `=` in a field, so the source text around it can be a part of the value.",
+        ("Leave the comment, or move the expression out of the string first.",),
+    ),
+    "code-would-change": Explanation(
+        "Change Comment and Remove Comment: Python would read other code after the edit, for example because a backslash at the end of the line before the comment would join the next line.",
+        ("Remove the backslash first.",),
+    ),
     "not-a-git-repository": Explanation(
         "`--commit`: the workspace is not in a git repository.",
         ("Run without `--commit`, or run `git init` if the user wants that.",),
@@ -1050,6 +1082,10 @@ EXPLANATIONS: dict[str, Explanation] = {
     "comment-lost": Explanation(
         "A comment in code that the edit replaces is dropped, because the new code has no place for it. The behavior is the same, but what the comment explained is gone.",
         ("Read the diff, and put the comment back where it still applies.",),
+    ),
+    "tool-may-read-comment": Explanation(
+        "Change Comment and Remove Comment: the old or the new comment looks like one that a linter, a type checker, or another tool reads, such as `# noqa`. The program is the same, but the tool may report something else. The tool does not know every such comment.",
+        ("Run the tool that reads the comment.",),
     ),
     "visible-outside-workspace": Explanation(
         "A declaration that is renamed, removed, moved, or given another signature can be used by code outside the workspace, which the tool cannot see or change, so that code may stop working.",

@@ -1,0 +1,7 @@
+{
+  "selectionPattern": "(# cython.*?)$",
+  "refuse": "comment-read-by-language",
+  "spec": [
+    "Python §2.1.3 Comments"
+  ]
+}

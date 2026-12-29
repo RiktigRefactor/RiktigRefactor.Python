@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newText": "# coding: latin-1"
+  },
+  "selectionPattern": "(# two)",
+  "refuse": "comment-read-by-language",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §2.1.4 Encoding declarations"
+  ]
+}

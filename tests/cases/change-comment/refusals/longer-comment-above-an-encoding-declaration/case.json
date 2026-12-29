@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newText": "# 1\n# 2"
+  },
+  "selectionPattern": "(# one)",
+  "refuse": "comment-read-by-language",
+  "spec": [
+    "Python §2.1.4 Encoding declarations"
+  ]
+}

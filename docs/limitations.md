@@ -72,6 +72,7 @@ A star import that makes a private module's name public is not followed.
 
 A refactoring never refuses because it would lose a comment or a docstring: it drops it, and reports the warning `comment-lost` where it was.
 A comment that moves with its code gives no warning.
+Change Comment and Remove Comment give no such warning for the comment that they change or delete.
 Make Method Static still refuses a call with a comment or line break between `self` and the name of the method (`call-not-convertible`).
 
 ## References outside the program
@@ -460,6 +461,13 @@ This applies to every refactoring that checks for code using a module-level name
 - `__init__` is accepted only when nothing in the workspace uses `type`, the `builtins` module, or `.__class__`, even where that could not give the class.
 - A file that calls the function gains the new type's name in its `from` import, so the name must be unused in that file and the file must not be star-imported.
 - Signature introspection and code outside the workspace see the new parameter.
+
+## Change Comment and Remove Comment
+
+- They prove that the program stays the same, not that the new text is true or that the old one was not needed.
+- The warning `tool-may-read-comment` is only for the [comments that the tool knows](change-comment.md#comments-that-other-tools-read).
+- A comment in an f-string that has `=` anywhere in its fields, or in a t-string, is refused, also where the text around it is not recorded.
+- They do not wrap lines, and do not move a comment after code to a line of its own.
 
 ## The semantic model
 

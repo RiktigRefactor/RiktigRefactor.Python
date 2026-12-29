@@ -435,6 +435,48 @@ class IntroduceParameterRequest(_ExperimentalRequest):
         }
 
 
+NEW_TEXT_OPTION = "newText"
+
+
+@dataclass(frozen=True)
+class ChangeCommentRequest(_ExperimentalRequest):
+    file: str
+    start: Position
+    end: Position
+    new_text: str
+    selection_pattern: str | None = None
+    experimental: bool = False
+
+    def _request_json(self, workspace: str) -> dict[str, Any]:
+        return {
+            "refactoring": "change-comment",
+            "workspace": workspace,
+            "location": Location(
+                self.file, self.start, self.end, self.selection_pattern
+            ).to_json(),
+            "options": {NEW_TEXT_OPTION: self.new_text},
+        }
+
+
+@dataclass(frozen=True)
+class RemoveCommentRequest(_ExperimentalRequest):
+    file: str
+    start: Position
+    end: Position
+    selection_pattern: str | None = None
+    experimental: bool = False
+
+    def _request_json(self, workspace: str) -> dict[str, Any]:
+        return {
+            "refactoring": "remove-comment",
+            "workspace": workspace,
+            "location": Location(
+                self.file, self.start, self.end, self.selection_pattern
+            ).to_json(),
+            "options": {},
+        }
+
+
 class UnrollLoopRequest(CursorRequest):
     refactoring = "unroll-loop"
 
@@ -1161,7 +1203,7 @@ def returning_refusals(
     refactoring: Callable[[Any, Any], Result],
 ) -> Callable[[Any, Any], Result]:
     """Decorates `refactoring(request, workspace)` so that a raised `RefusalError` becomes a `Refused` result, and so that
-    a result has the warning `comment-lost` for each comment that it drops.
+    a result has the warning `comment-lost` for each comment that it drops, unless that is what the caller asked for.
 
     So does a `RecursionError`: the analysis recurses for each level of the syntax tree, and an `elif` is one level below
     the clause before it.
@@ -1178,7 +1220,10 @@ def returning_refusals(
         except RecursionError:
             reason = nested_too_deeply("A file of the workspace").to_reason()
             return Refused(workspace.root_text, (reason,))
-        if not isinstance(result, Success):
+        is_about_a_comment = isinstance(
+            request, (ChangeCommentRequest, RemoveCommentRequest)
+        )
+        if not isinstance(result, Success) or is_about_a_comment:
             return result
         lost = warnings_about_lost_comments(workspace, result.edits)
         return replace(result, warnings=(*result.warnings, *lost))

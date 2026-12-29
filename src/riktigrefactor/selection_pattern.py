@@ -11,6 +11,7 @@ from dataclasses import replace
 from typing import Any, Tuple
 
 from riktigrefactor.protocol import (
+    ChangeCommentRequest,
     CursorRequest,
     ExtractIifeRequest,
     ExtractMethodRequest,
@@ -20,6 +21,7 @@ from riktigrefactor.protocol import (
     Location,
     RefusalCodes,
     RefusalError,
+    RemoveCommentRequest,
     RenameRequest,
     ReplaceConditionWithKnownValueRequest,
 )
@@ -39,6 +41,8 @@ def check_selection_pattern(
     | ExtractVariableRequest
     | IntroduceParameterRequest
     | ReplaceConditionWithKnownValueRequest
+    | ChangeCommentRequest
+    | RemoveCommentRequest
     | CursorRequest,
     workspace: Workspace,
 ) -> None:
@@ -51,6 +55,8 @@ def check_selection_pattern(
             ExtractVariableRequest,
             IntroduceParameterRequest,
             ReplaceConditionWithKnownValueRequest,
+            ChangeCommentRequest,
+            RemoveCommentRequest,
         ),
     ):
         start_position, end_position = request.start, request.end

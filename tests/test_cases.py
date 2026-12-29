@@ -23,6 +23,7 @@ from naive import (
     naive_add_type_annotation,
     naive_batch,
     naive_chain_exclusive_ifs,
+    naive_change_comment,
     naive_change_type_annotation,
     naive_collapse_else_if,
     naive_consolidate_duplicate_conditional_fragments,
@@ -45,6 +46,7 @@ from naive import (
     naive_move_static_member,
     naive_move_to_module,
     naive_move_to_module_level,
+    naive_remove_comment,
     naive_remove_dead_assignment,
     naive_remove_empty_conditional,
     naive_remove_unused_import,
@@ -127,6 +129,8 @@ NAIVE_IMPLEMENTATIONS: dict[str, Callable[[Workspace, Any], dict[str, str]]] = {
     "inline-function": naive_inline_function,
     "make-method-static": naive_make_method_static,
     "move-static-member": naive_move_static_member,
+    "change-comment": naive_change_comment,
+    "remove-comment": naive_remove_comment,
 }
 
 

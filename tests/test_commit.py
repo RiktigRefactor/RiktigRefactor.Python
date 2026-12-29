@@ -427,6 +427,8 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     . r Extract Variable `shared` in `pairs`
     . r Make Static `Order.total`
     . r Move `Order.LIMIT` -> `pricing.Pricing.LIMIT`
+    . c Change Comment in `widest`
+    . c Remove Comment in `main.py`
     """
     monkeypatch.setattr(extract_object_from_arguments, "PYTHON_HAS_DATACLASSES", True)
     subjects = [

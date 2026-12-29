@@ -134,6 +134,8 @@ The tool has these refactorings:
 | [Extract Generator](docs/extract-generator.md) | 🟡 |
 | [Move to Module](docs/move-to-module.md) | 🟡 |
 | [Extract Method](docs/extract-method.md) | ✅ |
+| [Change Comment](docs/change-comment.md) | 🟡 |
+| [Remove Comment](docs/change-comment.md) | 🟡 |
 
 ✅ available · 🚧 in development · 🟡 experimental: may change behavior of your program · ❌ not yet
 
@@ -385,6 +387,11 @@ See [docs/extract-method.md](docs/extract-method.md).
 
 Groups some parameters of a function into a new frozen dataclass (Introduce Parameter Object), and updates its calls.
 See [docs/extract-object-from-arguments.md](docs/extract-object-from-arguments.md).
+
+### Change Comment and Remove Comment
+
+Replaces a comment with the one you give, or deletes it, and proves that the program stays the same.
+See [docs/change-comment.md](docs/change-comment.md).
 
 ## Using it
 

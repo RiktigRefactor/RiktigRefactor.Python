@@ -1,0 +1,7 @@
+{
+  "selectionPattern": "(# two)",
+  "minimumPythonVersion": "3.12",
+  "spec": [
+    "Python §2.4.3 f-strings"
+  ]
+}

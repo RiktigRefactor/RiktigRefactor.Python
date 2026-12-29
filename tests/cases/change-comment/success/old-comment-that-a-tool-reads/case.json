@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newText": "# Needed."
+  },
+  "selectionPattern": "(# why  # noqa)",
+  "warnings": [
+    "tool-may-read-comment"
+  ],
+  "spec": [
+    "Python §2.1.3 Comments"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "options": {
+    "newText": "# one\n  # two\n  # three"
+  },
+  "selectionPattern": "(# small,\\n        # which fits in a box)",
+  "spec": [
+    "Python §2.1.3 Comments"
+  ],
+  "notes": "Further lines start in the column of the comment."
+}

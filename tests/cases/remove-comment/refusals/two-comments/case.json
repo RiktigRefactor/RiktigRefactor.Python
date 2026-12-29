@@ -1,0 +1,7 @@
+{
+  "selectionPattern": "(# get the rows.*by length)",
+  "refuse": "not-one-whole-comment",
+  "spec": [
+    "Python §2.1.3 Comments"
+  ]
+}
