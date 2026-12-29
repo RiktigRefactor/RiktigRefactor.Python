@@ -696,25 +696,8 @@ KNOWN_FAILURES = {
     ("inline a function that calls sys._getframe", "assigned function"),
     ("inline a function that calls sys._getframe", "through a workspace module"),
     ("introduce a parameter for a logging call", "assigned function"),
-    ("annotate a method that dataclass reads", "assigned function"),
-    (
-        "annotate a function that inspect.signature reads",
-        "module through a workspace module",
-    ),
-    ("annotate a function that help shows", "from import"),
-    ("annotate a function that help shows", "import as"),
-    ("annotate a function that help shows", "module import as"),
-    ("annotate a function that help shows", "assigned module"),
-    ("annotate a function that help shows", "through a workspace module"),
-    ("annotate a function that help shows", "module through a workspace module"),
-    ("annotate a function that help shows", "conditional import"),
 }
 KNOWN_FAILURES_OF_OTHER_PROGRAMS = {
-    "inspect as an attribute of dataclasses",
-    "a subclass of a variable that holds the class becomes a dataclass",
-    "a decorator of the program is called getter",
-    "builtins.help",
-    "inspect imported from a workspace module under another name",
     "locals through builtins under another name, in an inlined function",
     "a frame from sys._getframe in a variable, for Introduce Parameter",
     "a moved function logs under another name, which the target also imports",
@@ -1397,12 +1380,73 @@ HARMLESS = {
         },
         {"type": "int"},
     ),
+    "len as an attribute of builtins, for Add Type Annotation": Program(
+        "add-type-annotation",
+        {
+            "main.py": """\
+                import builtins
+                def price(value):  # |value
+                    return value
+                print(builtins.len([price]))
+                """
+        },
+        {"type": "int"},
+    ),
+    "inspect that only tells functions apart": Program(
+        "add-type-annotation",
+        {
+            "main.py": """\
+                import inspect as other
+                def price(value):  # |value
+                    return value
+                print(other.isfunction(price))
+                """
+        },
+        {"type": "int"},
+    ),
+    "the setter of a property": Program(
+        "add-type-annotation",
+        {
+            "main.py": """\
+                class Order:
+                    @property
+                    def price(self):
+                        return self._price
+                    @price.setter
+                    def price(self, value):  # |value
+                        self._price = value
+                order = Order()
+                order.price = 1
+                print(order.price)
+                """
+        },
+        {"type": "int"},
+    ),
+    "a dataclass with a base of the standard library": Program(
+        "add-type-annotation",
+        {
+            "main.py": """\
+                import collections
+                import dataclasses
+                class Order:
+                    def __init__(self, value):  # |value
+                        self.value = value
+                @dataclasses.dataclass
+                class Other(collections.OrderedDict):
+                    pass
+                print(Order(1).value, Other.__name__)
+                """
+        },
+        {"type": "int"},
+        since=(3, 7),
+    ),
 }
 
 
 @pytest.mark.parametrize("name", HARMLESS)
 def test_a_harmless_function_under_another_name_is_accepted(name, tmp_path):
     program = HARMLESS[name]
+    program.skip_unless_python_fits()
     files, selection_file, selection = strip_markers_from_files(program.files)
     write_tree(tmp_path, files)
     refactoring = REFACTORINGS[program.refactoring]
