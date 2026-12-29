@@ -1,0 +1,10 @@
+{
+  "options": {
+    "type": "int"
+  },
+  "spec": [
+    "Python §7.2.2 Annotated assignment statements",
+    "Python §8.8 Class definitions"
+  ],
+  "minimumPythonVersion": "3.6"
+}

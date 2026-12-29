@@ -1083,7 +1083,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Run `extract-variable` on the argument first.",),
     ),
     "not-annotatable": Explanation(
-        "Add Type Annotation: what the cursor is on cannot get a type, or a type is given for a name that is no parameter of the function.",
+        "Add Type Annotation and Change Type Annotation: what the cursor is on cannot get a type, or a type is given for a name that is no parameter of the function.",
         (
             "Put the cursor on a parameter of a `def`, on the name of a function in its `def`, or on the only target of an assignment.",
             "Give the types of several parameters by their names, and that of the returned value as `return`.",
@@ -1094,24 +1094,42 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Leave it out.",),
     ),
     "type-not-certain": Explanation(
-        "Add Type Annotation without a type: only `-> None` is added on its own, for a function whose code certainly returns nothing.",
+        "Add Type Annotation without a type: only `-> None` is added on its own, for a function whose code certainly returns nothing. Change Type Annotation without a type.",
         ("Give the type.",),
     ),
     "type-not-supported": Explanation(
-        "Add Type Annotation: the type is not made of names, attributes, subscripts, unions, literals and quoted types, or has a name that the module does not have, or that a function or class around it has.",
+        "Add Type Annotation and Change Type Annotation: the new type is not made of names, attributes, subscripts, unions, literals and quoted types, or has a name that the module does not have, or that a function or class around it has.",
         ("Import the name first.",),
     ),
     "annotation-may-fail": Explanation(
-        "Add Type Annotation: Python evaluates the type when it runs the `def`, and it is not certain that this works on the project's Python version and at that point of the program.",
+        "Add Type Annotation and Change Type Annotation: Python evaluates the new type when it runs the `def`, and it is not certain that this works on the project's Python version and at that point of the program.",
         (
             'Quote the type, as in `"Order"`.',
             "Or add `from __future__ import annotations` to the file first, and check what reads its other annotations.",
         ),
     ),
     "annotations-may-be-read": Explanation(
-        "Add Type Annotation: a decorator, a library, or code such as `typing.get_type_hints` may get the function, read its annotations, and do something else when it has them.",
+        "Add Type Annotation and Change Type Annotation: a decorator, a library, or code such as `typing.get_type_hints` may get the function, or the class of a variable, read its annotations, and do something else by them.",
         (
             "Look at the place that the message names: it may need the type, or ignore it.",
+        ),
+    ),
+    "not-annotated": Explanation(
+        "Change Type Annotation: what the cursor is on, or one of the names that types are given for, has no type yet.",
+        ("Use `add-type-annotation` for it.",),
+    ),
+    "type-not-changed": Explanation(
+        "Change Type Annotation: the new type is the one that is there, apart from its layout.",
+        ("Leave it out.",),
+    ),
+    "comment-in-the-type": Explanation(
+        "Change Type Annotation: there is a comment inside the old type, which would be lost.",
+        ("Move the comment out of the type first.",),
+    ),
+    "old-type-not-certain": Explanation(
+        "Change Type Annotation: Python evaluates the old type, and it is not certain that this does nothing and does not fail; or the old type names a variable of a function or class around it, or has `:=`, `yield` or `await`, which can change that function.",
+        (
+            "Look at what the old type does; if the program does not need it, change the type by hand.",
         ),
     ),
     "default-value-not-immutable": Explanation(

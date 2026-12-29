@@ -95,6 +95,7 @@ def test_a_good_workspace_in_a_git_repository(tmp_path, project):
       remove-unused-returned-value [experimental]
       reorder-parameters [experimental]
       add-type-annotation [experimental]
+      change-type-annotation [experimental]
       unroll-loop [experimental]
       simplify-constant-condition [experimental]
       remove-unused-import [experimental]

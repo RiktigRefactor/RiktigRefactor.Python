@@ -1,0 +1,11 @@
+{
+  "options": {
+    "type": "Order"
+  },
+  "refuse": "annotation-may-fail",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions"
+  ],
+  "maximumPythonVersion": "3.13"
+}

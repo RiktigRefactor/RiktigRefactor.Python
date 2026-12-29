@@ -100,11 +100,8 @@
   - It takes about 17 seconds for each function of our own source, so 39 functions took 11 minutes; adding the types of several functions in one run would help.
   - Variables in the body of a class that is certainly plain.
   - A second trial, on 30 places chosen at random among the 174 that mypy reports, adds these, the most frequent first:
-    - An annotation without its type arguments, such as `options: dict`, is refused (`already-annotated`): 12 of the 30, and 69 of the 174, but 45 of these come from one alias, `Family = frozenset`, which is better corrected by hand.
-      Completing it to `dict[str, object]` could be allowed when the type stays the same but for its arguments.
     - A type that has no name in the file yet, such as `Union[ast.FunctionDef, ast.AsyncFunctionDef]`, needs an alias or an import first.
     - A method of a subclass of `ast.NodeTransformer` is refused, although it only calls its methods.
-  - It cannot replace a type that is too wide, such as `ast.AST` where only a function is possible: the old type has to be removed by hand first, in a commit that mypy rejects.
   - The three methods of `ClassFamilies` that were tried are refused, because an object of the class is kept in the `dict` `AnalyzedWorkspace.cache`, which is said to be from outside the workspace.
   - A trial on 40 random places in our source with a type that has `Any`, after removing that type: 28 were accepted, and the 12 others got `annotations-may-be-read`:
     - 7 because `json.dumps` (5) or `dict.fromkeys` (2) is said to get an object of the class.
@@ -113,6 +110,10 @@
     - 5 for others: `functools.wraps` (2), which copies the annotations, `dataclass(frozen=True)`, `monkeypatch.setitem` in a test, and a class held by a parameter.
   - The search refuses where it cannot tell what a call calls, also when nothing there is visibly from a library.
     A prototype that goes on there accepted 811 of the 1165 methods in `src`, instead of 665; it was not checked for safety.
+- Change Type Annotation:
+  - Run an [adversarial pass](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#5-adversarial-pass) by another model than the one that wrote it, and add its attacks to the [corpus](docs/corpus.md).
+  - The random programs of the corpus don't try it, as their functions have no types.
+  - Variables of a class are refused for a base class or a subclass that is plain too, and for a value that is a name or a call.
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.
   Run adversarial passes on it until one finds nothing, also with stubs, `atexit`, `signal`, pytest plugins and older Pythons than 3.15.
 - Refactorings that must find every call, such as Reorder Parameters and Replace Parameter with Value, still refuse most functions of a project where one place uses `globals()` with a computed name, `exec`, `sys.modules`, or `f_globals`, as in toolz, boltons and flask, or where a doctest names the function.

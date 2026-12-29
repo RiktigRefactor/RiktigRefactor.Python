@@ -420,6 +420,12 @@ This applies to every refactoring that checks for code using a module-level name
 - Code that deletes or replaces a global that the type names, through a module object that it finds with `gc`, or through the globals of a function that it gets by a computed name and keeps in a variable, as in `namespace = getattr(function, name)`, is not looked for; where Python evaluates the type, that can then fail.
 - Code that lists the names of a module, as with `globals()`, can see the `__annotations__` that its first variable with a type adds.
 
+## Change Type Annotation
+
+- The limits of [Add Type Annotation](#add-type-annotation) hold for the new type and for the old one.
+- For a variable of a class, code that gets the annotations from an object by a computed name is not looked for, as in `getattr(type(order), name)`.
+- A type on several lines becomes one on one line, which changes the line numbers below it.
+
 ## Reorder Parameters
 
 - Only functions, not methods or `__init__`, and only when every use of the function is a call that the tool can find.

@@ -22,6 +22,7 @@ from riktigrefactor.extract_method import extract_method
 from riktigrefactor.protocol import (
     AddTypeAnnotationRequest,
     ChainExclusiveIfsRequest,
+    ChangeTypeAnnotationRequest,
     CollapseElseIfRequest,
     ConsolidateDuplicateConditionalFragmentsRequest,
     ConvertToInstanceMethodRequest,
@@ -587,6 +588,29 @@ def naive_add_type_annotation(
                     else one
                     for one in statements
                 ]
+    return {file.path: unparse(tree) + "\n"}
+
+
+def naive_change_type_annotation(
+    workspace: Workspace, request: ChangeTypeAnnotationRequest
+) -> dict[str, str]:
+    """Replaces the types of everything with the name at the cursor, or of the parameters of `types`, checking nothing."""
+    file = workspace.file(request.file)
+    cursor = file.offset_of_position(request.position)
+    name = re.match(r"\w+", file.text[cursor:]).group()
+    types = dict(request.types) or {name: request.type}
+    tree = syntax_trees.parse(file.text)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            text = types.get("return", types.get(name))
+            node.returns = ast.parse(text, mode="eval").body
+        elif isinstance(node, ast.arg) and node.arg in types:
+            node.annotation = ast.parse(types[node.arg], mode="eval").body
+        elif isinstance(node, ast.AnnAssign) and name in (
+            getattr(node.target, "id", None),
+            getattr(node.target, "attr", None),
+        ):
+            node.annotation = ast.parse(request.type, mode="eval").body
     return {file.path: unparse(tree) + "\n"}
 
 

@@ -1,0 +1,13 @@
+{
+  "options": {
+    "type": "int"
+  },
+  "refuse": "old-type-not-certain",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §6.12 Assignment expressions"
+  ],
+  "minimumPythonVersion": "3.8",
+  "maximumPythonVersion": "3.13"
+}

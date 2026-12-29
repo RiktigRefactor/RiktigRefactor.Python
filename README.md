@@ -106,6 +106,7 @@ The tool has these refactorings:
 | [Replace Parameter with Value](docs/replace-parameter-with-value.md) | 🟡 |
 | [Reorder Parameters](docs/reorder-parameters.md) | 🟡 |
 | [Add Type Annotation](docs/add-type-annotation.md) | 🟡 |
+| [Change Type Annotation](docs/change-type-annotation.md) | 🟡 |
 | [Introduce Parameter](docs/introduce-parameter.md) | 🟡 |
 | [Remove Unused Returned Value](docs/remove-unused-returned-value.md) | 🟡 |
 | [Return from Each Branch](docs/return-from-each-branch.md) | 🟡 |
@@ -248,6 +249,11 @@ See [docs/remove-unused-returned-value.md](docs/remove-unused-returned-value.md)
 
 Adds the types that you give to the parameters and the returned value of a function, or to a variable or an attribute, and proves that the program runs the same; a type checker says whether they are right.
 See [docs/add-type-annotation.md](docs/add-type-annotation.md).
+
+### Change Type Annotation
+
+Gives a parameter, a returned value, a variable or an attribute that has a type another one, such as `dict[str, int]` instead of `dict`, and proves that the program runs the same.
+See [docs/change-type-annotation.md](docs/change-type-annotation.md).
 
 ### Reorder Parameters
 

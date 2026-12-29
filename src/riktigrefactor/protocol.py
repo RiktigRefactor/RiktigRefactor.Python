@@ -403,6 +403,11 @@ class AddTypeAnnotationRequest(AnnotationRequest):
 
 
 @dataclass(frozen=True)
+class ChangeTypeAnnotationRequest(AnnotationRequest):
+    refactoring = "change-type-annotation"
+
+
+@dataclass(frozen=True)
 class IntroduceParameterRequest(_ExperimentalRequest):
     file: str
     start: Position

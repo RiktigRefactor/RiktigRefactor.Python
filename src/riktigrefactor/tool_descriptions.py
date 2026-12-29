@@ -292,6 +292,18 @@ TOOL_DESCRIPTIONS = {
         ("annotations-may-be-read", "annotation-may-fail", "type-not-certain"),
         ("type", "types"),
     ),
+    "change-type-annotation": ToolDescription(
+        "Gives a parameter, a returned value, a variable or an attribute that has a type another one, and proves that the "
+        "program runs the same. It does not check that the new type is right: run a type checker afterwards.",
+        "A type is too wide, such as `Any`, or says too little, such as `dict`.",
+        "A cursor on the name of a function, for its returned value or, with `types`, for several types at once; on a "
+        "parameter; or on a variable or attribute in the statement that has its type.",
+        "Nothing that visibly gets the function can read its annotations at run time, the new type is certain to work "
+        "where Python evaluates it, and nothing misses the old one. Code that finds the function by a computed name is "
+        "not looked for.",
+        ("annotations-may-be-read", "old-type-not-certain", "not-annotated"),
+        ("type", "types"),
+    ),
     "unroll-loop": ToolDescription(
         "Replaces a small `for` loop with a copy of its body for each value.",
         "A loop treats some of its few values differently.",
