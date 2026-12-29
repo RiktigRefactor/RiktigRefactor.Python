@@ -16,7 +16,9 @@ from riktigrefactor.workspace import Workspace
 _BEFORE_PYTHON_3_14 = pytest.mark.skipif(
     sys.version_info >= (3, 14), reason="Python evaluates annotations later"
 )
-_VARIABLES = pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
+_SINCE_PYTHON_3_6 = pytest.mark.skipif(
+    sys.version_info < (3, 6), reason="new in Python 3.6"
+)
 
 
 def _change(program: str, type_="int", files=None, **options) -> str:
@@ -98,7 +100,7 @@ def test_without_a_type_the_refusal_suggests_the_other_refactoring(program):
     assert _change(program).startswith("not-annotated")
 
 
-@_VARIABLES
+@_SINCE_PYTHON_3_6
 @pytest.mark.parametrize(
     "program",
     [
@@ -144,7 +146,7 @@ def test_a_request_without_a_type():
         "typing.Missing",
         "str or int",
         "str if print() else int",
-        "f'{print()}'",
+        pytest.param("f'{print()}'", marks=_SINCE_PYTHON_3_6),
         "[print(i) for i in ()]",
     ],
 )
@@ -162,7 +164,7 @@ def test_old_types_that_may_do_something_when_they_are_evaluated(old):
     assert _change(program, files={"shop.py": shop}).startswith("old-type-not-certain")
 
 
-@_VARIABLES
+@_SINCE_PYTHON_3_6
 @pytest.mark.parametrize(
     "old",
     ["missing", "missing()", "'missing'", "print()", "lambda: print", "int[str]"],
@@ -173,7 +175,7 @@ def test_old_types_that_are_never_evaluated(old):
     assert _change(program) == "def f():\n    x: int = 1\n    return x\n"
 
 
-@_VARIABLES
+@_SINCE_PYTHON_3_6
 @pytest.mark.parametrize(
     "old",
     [
@@ -218,7 +220,7 @@ def test_an_old_type_that_is_a_type_parameter(program):
 # ---- what reads it -----------------------------------------------------------------------------------------------------
 
 
-@_VARIABLES
+@_SINCE_PYTHON_3_6
 def test_a_variable_of_a_plain_class():
     program = (
         "class Order:\n    ^limit: object = 3\n    names = ['a', {'b': 1}]\n"
@@ -229,7 +231,7 @@ def test_a_variable_of_a_plain_class():
     assert "limit: int = 3" in _change(program)
 
 
-@_VARIABLES
+@_SINCE_PYTHON_3_6
 @pytest.mark.parametrize(
     "program",
     [
