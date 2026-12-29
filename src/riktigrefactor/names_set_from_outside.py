@@ -12,6 +12,7 @@ import builtins
 import re
 from collections.abc import Iterator
 
+from riktigrefactor.class_namespaces import origin_of_expression
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     _module_importing_function_reads,
@@ -299,9 +300,17 @@ def _always_binds(statement: ast.stmt, name: str) -> bool:
 
 
 def why_global_may_be_set_from_outside(
-    context: AnalyzedWorkspace, file: SourceFile, name: str
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    name: str,
+    *,
+    type_in_a_cast_counts: bool = True,
 ) -> tuple[str, Location | None] | None:
-    """Code that may set or delete the name on the module object, whether or not the module has such a global itself."""
+    """Code that may set or delete the name on the module object, whether or not the module has such a global itself.
+
+    Any string that is the name counts, since it may be given to `setattr`. The first argument of `typing.cast` never
+    is: `cast` ignores it, and nothing else has the string.
+    """
     bindings = context.bindings
     if bindings.global_is_set_by_name_elsewhere(file.module_key, name):
         return f"other code sets {name} on the module", None
@@ -338,13 +347,57 @@ def why_global_may_be_set_from_outside(
                 if is_on_unknown_object and not is_own_attribute:
                     location = other.location_of_node(node)
             elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if may_get_module_by_name and node.value == name:
+                if (
+                    may_get_module_by_name
+                    and node.value == name
+                    and (
+                        type_in_a_cast_counts
+                        or not _is_type_in_a_cast(context, other, node)
+                    )
+                ):
                     location = other.location_of_node(node)
             elif may_get_module_by_name and _sets_a_computed_name(node):
                 location = other.location_of_node(node)
             if location is not None:
                 return f"this may set {name} on the module", location
     return None
+
+
+def _is_type_in_a_cast(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.Constant
+) -> bool:
+    call = context.parents.of(file, node)
+    if not (isinstance(call, ast.Call) and call.args and call.args[0] is node):
+        return False
+    origin = origin_of_expression(context, file, call.func)
+    return (
+        origin is not None
+        and origin.kind is SymbolKind.EXTERNAL
+        and (origin.module, origin.name) == ("typing", "cast")
+        and not attribute_may_be_replaced(context, "cast")
+    )
+
+
+def attribute_may_be_replaced(context: AnalyzedWorkspace, name: str) -> bool:
+    """Code of the workspace may set an attribute of this name on some object, such as a module of a library."""
+    key = ("attribute-may-be-replaced", name)
+    if key not in context.cache:
+        context.cache[key] = any(
+            _may_set_an_attribute(node, name)
+            for file in context.workspace.files.values()
+            for node in ast.walk(file.tree)
+        )
+    return bool(context.cache[key])
+
+
+def _may_set_an_attribute(node: ast.AST, name: str) -> bool:
+    if isinstance(node, ast.Attribute):
+        return node.attr == name and not isinstance(node.ctx, ast.Load)
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value == name or node.value.endswith("." + name)
+    return _sets_a_computed_name(node) or (
+        isinstance(node, ast.Call) and _gives_a_computed_name(node)
+    )
 
 
 def code_that_may_change_a_namespace(context: AnalyzedWorkspace) -> Location | None:

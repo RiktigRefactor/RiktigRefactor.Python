@@ -176,11 +176,13 @@ class IndependentExpressions:
         Unlike `is_bound_once_for_good`, this says nothing of code that reads the name at another time.
         """
         return (
-            self._is_set_only_by_its_definition(symbol)
+            self._is_set_only_by_its_definition(symbol, type_in_a_cast_counts=False)
             and why_global_may_be_unbound_at(self.context, symbol, statement) is None
         )
 
-    def _is_set_only_by_its_definition(self, symbol: Symbol) -> bool:
+    def _is_set_only_by_its_definition(
+        self, symbol: Symbol, *, type_in_a_cast_counts: bool = True
+    ) -> bool:
         file = self.bindings.modules[symbol.module].file
         definitions = self.bindings.binding_occurrences_of(symbol)
         if len(definitions) != 1:
@@ -191,7 +193,12 @@ class IndependentExpressions:
             return False
         return (
             symbol.name not in names_of_submodules(self.context.workspace, file)
-            and why_global_may_be_set_from_outside(self.context, file, symbol.name)
+            and why_global_may_be_set_from_outside(
+                self.context,
+                file,
+                symbol.name,
+                type_in_a_cast_counts=type_in_a_cast_counts,
+            )
             is None
             and not self._a_module_may_be_reloaded()
         )

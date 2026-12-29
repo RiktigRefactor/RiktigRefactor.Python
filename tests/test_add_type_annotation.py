@@ -382,3 +382,31 @@ def test_a_name_that_is_bound_below():
     found = _add(program, {"other.py": "import main\n"}, type="Any")
 
     assert found.startswith("annotation-may-fail")
+
+
+_CAST = "import sys\nfrom typing import Any, cast\nprint(sys.modules)\n"
+
+
+def test_the_type_in_a_cast_names_no_global_to_change():
+    program = _CAST + "size = cast('Any', 1)\ndef f(^x): return x\n"
+
+    assert "x: Any" in _add(program, type="Any")
+
+
+@_BEFORE_PYTHON_3_14
+@pytest.mark.parametrize(
+    "use",
+    [
+        "delattr(sys.modules['main'], cast(str, 'Any'))",
+        "delattr(sys.modules['main'], cast(typ=str, val='Any'))",
+        "def cast(name, module): delattr(module, name)\ncast('Any', sys.modules['main'])",
+        "import typing\ntyping.cast = print\ntyping.cast('Any', sys.modules['main'])",
+        "import typing\nsetattr(typing, 'cast', print)\ntyping.cast('Any', sys.modules['main'])",
+        "import typing\nsetattr(typing, 'ca' + 'st', print)\ntyping.cast('Any', sys.modules['main'])",
+        "from unittest import mock\nmock.patch('typing.cast').start()\ncast('Any', sys.modules['main'])",
+    ],
+)
+def test_a_string_that_may_name_a_global_to_change(use):
+    program = _CAST + use + "\ndef f(^x): return x\n"
+
+    assert _add(program, type="Any").startswith("annotation-may-fail")
