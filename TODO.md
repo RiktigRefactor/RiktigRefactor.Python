@@ -96,6 +96,9 @@
 - Add Type Annotation (its trial on 30 places of our own source, with the types of #96):
   - `typeImports`: 16 or more of them first needed an import, which it does not add yet.
   - A method is refused when another class has a method of the same name that is used as a value.
+  - Decide how to tell more harmless uses in `code_that_may_change_a_namespace`, which refuses types that Python evaluates and the marks of pytest.
+    It counts every string `"__globals__"`, also in a set that is only compared, and `default=lambda o: o.__dict__` of `json.dumps`.
+    Without that check, 33 instead of 24 of 38 annotations in RiktigRefactor.Python2 would be accepted, and 21 instead of 19 of 56 random ones in other projects.
   - `__init__` is refused where a string such as `"__annotate__"` is in a set that is used for more than comparing.
   - It takes about 17 seconds for each function of our own source, so 39 functions took 11 minutes; adding the types of several functions in one run would help.
   - Variables in the body of a class that is certainly plain.
