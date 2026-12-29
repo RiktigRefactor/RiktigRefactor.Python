@@ -7,13 +7,20 @@ and so does a `logging.Formatter` with the style `{`. A literal format string sh
 from __future__ import annotations
 
 import ast
+from collections.abc import Iterator
 
 from riktigrefactor.class_families import class_families
 from riktigrefactor.class_namespaces import origin_of_expression
-from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.dynamic_access import (
+    AnalyzedWorkspace,
+    is_call_of_a_builtin,
+    only_leads_to_a_member,
+)
 from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.semantics import Symbol, SymbolKind
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.strings_as_types import is_in_a_type_hint
+from riktigrefactor.uses_of_paths import SuspectPaths, Use
 from riktigrefactor.workspace import SourceFile
 
 _METHODS_FORMATTING_TEXT = {"format", "format_map"}
@@ -169,11 +176,12 @@ def _makes_an_unknown_log_format(
     """`logging.Formatter(text, style="{")`, also of a class based on it, and `logging.basicConfig(format=text, style="{")`."""
     if not _imports_logging(context):
         return False
-    origin = origin_of_expression(context, file, call.func)
-    is_of_logging = origin is not None and origin.module.partition(".")[0] == "logging"
+    is_of_logging = any(
+        use.call is call for use in context.bindings.meanings.uses_of(_MAKING_FORMATS)
+    )
     named = {keyword.arg: keyword.value for keyword in call.keywords}
     if None in named or any(isinstance(a, ast.Starred) for a in call.args):
-        return is_of_logging and origin is not None and origin.name in _MAKING_FORMATS
+        return is_of_logging
     style = named.get("style", call.args[2] if len(call.args) > 2 else None)
     if style is None:
         return False
@@ -186,7 +194,30 @@ def _makes_an_unknown_log_format(
     return text is not None and not _is_shown(context, file, text)
 
 
-_MAKING_FORMATS = {"Formatter", "basicConfig"}
+_MAKING_FORMATS = SuspectPaths("logging.Formatter", "logging.basicConfig")
+
+
+def log_formats_that_are_not_shown(context: AnalyzedWorkspace) -> Iterator[Use]:
+    """Uses such as `make = logging.Formatter`, after which a call of `make` does not show that it gets a format."""
+    for use in context.bindings.meanings.uses_of(_MAKING_FORMATS):
+        if use.call is None and not _only_names_the_class(context, use):
+            yield use
+
+
+def _only_names_the_class(context: AnalyzedWorkspace, use: Use) -> bool:
+    """As a base class, in a type hint, in `isinstance`, or to get to a member of it."""
+    parent = context.parents.of(use.file, use.node)
+    return (
+        isinstance(parent, ast.ClassDef)
+        or only_leads_to_a_member(context, use)
+        or (
+            isinstance(parent, ast.Call)
+            and is_call_of_a_builtin(
+                context, use.file, parent, {"isinstance", "issubclass"}
+            )
+        )
+        or is_in_a_type_hint(context, use.file, use.node)
+    )
 
 
 def _is_init_of_super(call: ast.Call) -> bool:

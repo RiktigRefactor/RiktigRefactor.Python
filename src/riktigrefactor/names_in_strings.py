@@ -32,6 +32,7 @@ from riktigrefactor.name_locations import (
 from riktigrefactor.protocol import DynamicAccess, Location, Position
 from riktigrefactor.semantics import Symbol, SymbolKind
 from riktigrefactor.star_imports import globals_given_by_star_imports
+from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.workspace import SourceFile
 
 _PATH_IN_TEXT = re.compile(
@@ -51,10 +52,25 @@ _LIBRARIES_RUNNING_STRINGS = {
     "timeit",
     "trace",
 }
-_FUNCTIONS_OF_LIBRARIES_RUNNING_STRINGS = {
-    "Timer", "default_timer", "push", "repeat", "run", "runcode", "runctx", "runeval", "runsource", "timeit",
-}  # fmt: skip
-_BUILTINS_RUNNING_STRINGS = {"compile", "eval", "exec"}
+_FUNCTIONS_RUNNING_STRINGS = SuspectPaths(
+    "builtins.compile",
+    "builtins.eval",
+    "builtins.exec",
+    *(
+        f"{module}.{function}"
+        for module in (*_LIBRARIES_RUNNING_STRINGS, "profiling.tracing")
+        for function in ("Timer", "repeat", "run", "runctx", "runeval", "timeit")
+    ),
+)
+_METHODS_RUNNING_STRINGS = SuspectPaths("*.compile", "*.eval", "*.exec")
+_METHODS_OF_LIBRARIES_RUNNING_STRINGS = SuspectPaths(
+    *(
+        f"*.{name}"
+        for name in (
+            "Timer", "push", "repeat", "run", "runcode", "runctx", "runeval", "runsource", "timeit",
+        )
+    ),
+)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -253,8 +269,9 @@ def _text_of(string: ast.Constant) -> str:
         return string.value.decode("latin-1")
 
 
-def _input_of_a_process(call: ast.Call, function: str | None) -> list[ast.expr]:
+def _input_of_a_process(call: ast.Call) -> list[ast.expr]:
     """`subprocess.run([sys.executable], input=code)` and `process.communicate(code)`."""
+    function = getattr(call.func, "attr", None)
     given = [keyword.value for keyword in call.keywords if keyword.arg == "input"]
     if function == "communicate":
         given += call.args[:1]
@@ -276,35 +293,28 @@ def _find_strings_run_as_code(
     """Doctests in a workspace that imports doctest, what timeit, cProfile, exec, and the like get, `python -c "..."`, and
     what a process reads from its standard input, which can be a Python.
     """
-    uses_doctest, uses_a_library = (
-        _uses(context, {"doctest"}),
-        _uses(context, _LIBRARIES_RUNNING_STRINGS),
-    )
+    uses_doctest = _uses(context, {"doctest"})
+    calls, any_string_may_be_code = _calls_running_strings(context)
     for node in ast.walk(file.tree):
         if (
-            uses_doctest
-            and isinstance(node, ast.Constant)
-            and isinstance(node.value, str)
-            and ">>> " in node.value
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, (str, bytes))
+            and (
+                (uses_doctest and ">>> " in _text_of(node))
+                or (
+                    any_string_may_be_code
+                    and not isinstance(context.parents.of(file, node), ast.Expr)
+                )
+            )
         ):
             yield node
         elif isinstance(node, ast.Call):
-            function = getattr(node.func, "id", getattr(node.func, "attr", None))
-            if function in _BUILTINS_RUNNING_STRINGS or (
-                uses_a_library
-                and (
-                    function in _FUNCTIONS_OF_LIBRARIES_RUNNING_STRINGS
-                    or _is_imported_function(context, file, node.func)
-                )
-            ):
-                for argument in [
-                    *node.args,
-                    *(keyword.value for keyword in node.keywords),
-                ]:
-                    yield from _strings_that_it_can_be(context, file, argument)
+            if id(node) in calls:
+                given = [*node.args, *(keyword.value for keyword in node.keywords)]
             else:
-                for argument in _input_of_a_process(node, function):
-                    yield from _strings_that_it_can_be(context, file, argument)
+                given = _input_of_a_process(node)
+            for argument in given:
+                yield from _strings_that_it_can_be(context, file, argument)
         elif isinstance(node, (ast.List, ast.Tuple)) and any(
             _text_of(e) == "-c" for e in _strings_and_bytes(node.elts)
         ):
@@ -312,18 +322,19 @@ def _find_strings_run_as_code(
                 yield from _strings_that_it_can_be(context, file, element)
 
 
-def _is_imported_function(
-    context: AnalyzedWorkspace, file: SourceFile, function: ast.expr
-) -> bool:
-    """`from cProfile import run as profile`"""
-    return any(
-        origin.kind is SymbolKind.EXTERNAL
-        and origin.module.partition(".")[0] in _LIBRARIES_RUNNING_STRINGS
-        for occurrence in context.bindings.module_of_file(
-            file.path
-        ).occurrences_of_node(function)
-        for origin in context.bindings.possible_origins_of(occurrence.symbol)
-    )
+def _calls_running_strings(context: AnalyzedWorkspace) -> tuple[set[int], bool]:
+    """The calls of a function that runs code in a string, and whether another use of one hides what it gets."""
+    if "calls-running-strings" not in context.cache:
+        uses_of = context.bindings.meanings.uses_of
+        functions = list(uses_of(_FUNCTIONS_RUNNING_STRINGS))
+        methods = list(uses_of(_METHODS_RUNNING_STRINGS))
+        if _uses(context, _LIBRARIES_RUNNING_STRINGS):
+            methods += uses_of(_METHODS_OF_LIBRARIES_RUNNING_STRINGS)
+        context.cache["calls-running-strings"] = (
+            {id(use.call) for use in (*functions, *methods)},
+            any(use.call is None for use in functions),
+        )
+    return context.cache["calls-running-strings"]
 
 
 def _strings_that_it_can_be(

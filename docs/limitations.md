@@ -170,6 +170,8 @@ Files under other hidden directories, hidden files, and files under directories 
   A namespace counts where code takes values from it: not where only names are listed (`sorted(globals())`), unless code also computes the name of a member of the module, or where the code spells another name (`globals()["OTHER"]`).
 - `eval`, `exec`, and `compile` count for a module-level name in the files that see the name or its module, and everywhere when a string of the workspace has the name as a word, or a file uses it without binding it.
   When the code is one string literal, only its words count, unless it finds names itself, as with `getattr` or `globals()`.
+- These functions count under every name that the program has for them, such as `from builtins import vars as other`, and also where the program uses them other than by calling them (`other = vars`), since any code may then call them.
+  A module that holds one and is used as a value, as in `tools = inspect`, counts where the workspace spells the name of the function as an attribute of an unknown object or in a string.
 - The namespace of a module of the standard library, such as `vars(operator)`, does not count, and neither does `vars(x)` for an object that is not known to be a module.
 - A name that Python does not have is taken for a builtin only where code adds it by spelling it, as `builtins.trace = ...` or in a string.
   Code that they get from outside the Python files, or that the program puts together from parts of the name, is a limitation.

@@ -105,15 +105,12 @@ class DunderAllElsewhere:
                 if self._is_only_read(file, user, parents):
                     return set()
                 return {file.module_key}
-        if (
-            isinstance(user, ast.Call)
-            and len(user.args) > 1
-            and user.args[1] is string
-            and isinstance(user.func, ast.Name)
-        ):
-            if user.func.id == "hasattr":
+        if isinstance(user, ast.Call) and len(user.args) > 1 and user.args[1] is string:
+            if self._is_builtin(file, user.func, {"hasattr"}):
                 return set()
-            if user.func.id == "getattr" and self._is_only_read(file, user, parents):
+            if self._is_builtin(file, user.func, {"getattr"}) and self._is_only_read(
+                file, user, parents
+            ):
                 return set()
         return {_ANY_MODULE}
 
@@ -148,13 +145,14 @@ class DunderAllElsewhere:
         if isinstance(user, (ast.Compare, ast.Starred, ast.Expr)):
             return True
         if isinstance(user, ast.Call) and node in user.args:
-            callee = self._meanings.of_expression(file, user.func).certain
-            return (
-                callee is not None
-                and callee.kind == "builtin"
-                and callee.name in _BUILTINS_THAT_KEEP_NO_LIST
-            )
+            return self._is_builtin(file, user.func, _BUILTINS_THAT_KEEP_NO_LIST)
         return False
+
+    def _is_builtin(self, file: SourceFile, node: ast.AST, names: set[str]) -> bool:
+        certain = self._meanings.of_expression(file, node).certain
+        return certain is not None and (
+            certain.kind == "builtin" and certain.name in names
+        )
 
 
 def _is_a_string_with_the_name(node: ast.AST, parents: dict[int, ast.AST]) -> bool:

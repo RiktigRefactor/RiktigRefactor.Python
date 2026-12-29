@@ -29,8 +29,8 @@ from riktigrefactor.closed_classes import symbol_of_class
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_dynamic_access,
-    runpy_reads,
     suggestion_to_allow,
+    uses_of_runpy,
 )
 from riktigrefactor.function_uses import only_describes_the_function
 from riktigrefactor.imports_of_another_file import ambiguous_imports, files_led_through
@@ -117,6 +117,7 @@ from riktigrefactor.strings_as_types import (
     string_annotation_naming,
     string_used_as_a_type_naming,
 )
+from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import (
     warnings_about_attribute,
@@ -1465,14 +1466,14 @@ def _is_only_called_by_its_own_name(context: AnalyzedWorkspace, name: str) -> bo
                 and node.asname is not None
             ) or (isinstance(node, ast.Constant) and node.value == name):
                 return False
-            elif (
-                isinstance(node, ast.Call)
-                and getattr(node.func, "id", None) == "getattr"
-                and len(node.args) > 1
-            ):
-                if not isinstance(node.args[1], ast.Constant):
-                    return False
-    return True
+    return all(
+        use.call is not None
+        and (len(use.call.args) < 2 or isinstance(use.call.args[1], ast.Constant))
+        for use in context.bindings.meanings.uses_of(_GETATTR)
+    )
+
+
+_GETATTR = SuspectPaths("builtins.getattr")
 
 
 def _library_may_unpack_a_dict_into_a_call(
@@ -1597,10 +1598,10 @@ def _all_calls_of_function_if_known(
                 "this import may reach it by another module name",
                 other.location_of_node(statement),
             )
-        for occurrence in runpy_reads(context):
+        for use in uses_of_runpy(context):
             return why(
                 "runpy returns the globals of a module, which may be called without their names",
-                _location_of(bindings, occurrence),
+                use.location,
             )
     if global_may_be_rebound(context, function_symbol):
         return why("its name may be rebound from elsewhere")

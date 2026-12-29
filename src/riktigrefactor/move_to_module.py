@@ -20,7 +20,7 @@ from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_uses_of_the_spelling_outside_the_binding_model,
-    sys_modules_reads,
+    uses_of_sys_modules,
 )
 from riktigrefactor.imported_files import files_imported_by, modules_named_by
 from riktigrefactor.imports_of_another_file import why_a_new_import_may_fail
@@ -541,8 +541,8 @@ class _Move:
         """The file gains the import, which may be the first import of its modules."""
         reason = why_import_may_have_effects(self.workspace, file, statement)
         if reason is None:
-            for occurrence in sys_modules_reads(self.context):
-                reason = f"{occurrence.file} reads sys.modules, which lists the modules that have run"
+            for use in uses_of_sys_modules(self.context):
+                reason = f"{use.file.path} reads sys.modules, which lists the modules that have run"
                 break
         if reason is not None:
             self._allow_or_refuse_import_change(
@@ -561,8 +561,8 @@ class _Move:
                 new_workspace, module, new_workspace.file(path)
             )
             if reason is None:
-                for occurrence in sys_modules_reads(self.context):
-                    reason = f"{occurrence.file} reads sys.modules, which lists the modules that have run"
+                for use in uses_of_sys_modules(self.context):
+                    reason = f"{use.file.path} reads sys.modules, which lists the modules that have run"
                     break
             if reason is None:
                 reason = self._why_a_package_attribute_may_be_read(module)

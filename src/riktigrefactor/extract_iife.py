@@ -34,7 +34,6 @@ from riktigrefactor.definite_assignment import (
 )
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
-    is_called_directly,
     use_of_frame_locals_reached_from,
     uses_of_callers_scope,
 )
@@ -823,15 +822,15 @@ class Extraction:
                 Codes.DYNAMIC_SCOPE_ACCESS,
                 "The selection can call code that reads f_locals, which could see the variables of the new function instead.",
             )
-        for name, occurrence in uses_of_callers_scope(context):
+        for name, use in uses_of_callers_scope(context):
             is_called_here = (
-                occurrence.file == self.file.path
-                and region[0] <= occurrence.start_offset < region[1]
+                use.file is self.file
+                and region[0] <= use.file.start_offset(use.node) < region[1]
             )
-            if is_called_here or not is_called_directly(context, occurrence):
+            if is_called_here or use.call is None:
                 raise self.refuse(
                     Codes.DYNAMIC_SCOPE_ACCESS,
-                    f"{name} is used in {occurrence.file}, and could see the variables of the new function instead.",
+                    f"{name} is used in {use.file.path}, and could see the variables of the new function instead.",
                 )
 
     def _scan(self, node: ast.AST, nested: bool, loop_depth: int) -> None:

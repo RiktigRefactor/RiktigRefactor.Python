@@ -26,6 +26,7 @@ from riktigrefactor.class_namespaces import (
     standard_object,
 )
 from riktigrefactor.closed_classes import METHODS_RECEIVING_THE_CLASS, symbol_of_class
+from riktigrefactor.dynamic_access import calls_that_may_be_of
 from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import (
@@ -36,6 +37,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.workspace import SourceFile
 
 if TYPE_CHECKING:
@@ -124,14 +126,21 @@ _BUILTINS_COPYING_ITEMS = {
 _METHODS_THAT_CONTROL_ATTRIBUTES = {
     "__delattr__", "__getattr__", "__getattribute__", "__setattr__", "__slots__"
 }  # fmt: skip
-_FUNCTIONS_SETTING_ATTRIBUTES_BY_NAME = {
-    "__setattr__",
-    "delattr",
-    "multiple",
-    "object",
-    "patch",
-    "setattr",
-}
+_FUNCTIONS_SETTING_ATTRIBUTES_BY_NAME = SuspectPaths(
+    "builtins.delattr",
+    "builtins.object.__setattr__",
+    "builtins.setattr",
+    "builtins.type.__setattr__",
+    "unittest.mock.patch",
+    "unittest.mock.patch.multiple",
+    "unittest.mock.patch.object",
+    "*.__setattr__",
+    "*.delattr",
+    "*.multiple",
+    "*.object",
+    "*.patch",
+    "*.setattr",
+)
 
 
 @dataclass(frozen=True)
@@ -1103,22 +1112,15 @@ class TypeHints:
 
     def _find_names_set_by_spelling(self) -> set[str]:
         names: set[str] = set()
-        for file in self.context.workspace.files.values():
-            for node in ast.walk(file.tree):
-                if not isinstance(node, ast.Call):
-                    continue
-                spelled = {
-                    getattr(node.func, "id", None),
-                    getattr(node.func, "attr", None),
-                }
-                if spelled.isdisjoint(_FUNCTIONS_SETTING_ATTRIBUTES_BY_NAME):
-                    continue
-                names.update(keyword.arg for keyword in node.keywords if keyword.arg)
-                for argument in node.args:
-                    if isinstance(argument, ast.Constant) and isinstance(
-                        argument.value, str
-                    ):
-                        names.add(argument.value.rpartition(".")[2])
+        for _, call in calls_that_may_be_of(
+            self.context, _FUNCTIONS_SETTING_ATTRIBUTES_BY_NAME
+        ):
+            names.update(keyword.arg for keyword in call.keywords if keyword.arg)
+            for argument in call.args:
+                if isinstance(argument, ast.Constant) and isinstance(
+                    argument.value, str
+                ):
+                    names.add(argument.value.rpartition(".")[2])
         return names
 
     def _is_descriptor(self, choice: OneOf) -> bool:

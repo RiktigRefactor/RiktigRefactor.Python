@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Callable, Iterable
 
+from riktigrefactor.uses_of_paths import SuspectPaths, Use
 from riktigrefactor.workspace import SourceFile
 
 _WORDS_OF_NAMESPACES = ("globals", "vars", "locals", "__dict__", "setattr", "delattr")
@@ -116,6 +117,56 @@ def modules_set_by_computed_names(
         if modules and not _spells_what_it_sets(node, parents):
             found |= modules
     return found
+
+
+BUILTINS_SETTING_NAMES = SuspectPaths(
+    "builtins.delattr",
+    "builtins.globals",
+    "builtins.locals",
+    "builtins.setattr",
+    "builtins.vars",
+)
+
+
+def modules_whose_names_a_use_computes(
+    use: Use,
+    modules_named_by: Callable[[ast.AST], set[str]],
+    modules_used_as_values: set[str],
+) -> set[str]:
+    """As modules_set_by_computed_names, for a use of one of the builtins above by any name."""
+    own_module = {use.file.module_key}
+    sets_an_attribute = use.path in ("builtins.delattr", "builtins.setattr")
+    if use.call is None:
+        if sets_an_attribute or _is_an_argument(use):
+            return modules_used_as_values
+        return modules_used_as_values | own_module
+    arguments = use.call.args
+    if sets_an_attribute:
+        is_computed = len(arguments) < 2 or not isinstance(arguments[1], ast.Constant)
+        return modules_named_by(arguments[0]) if is_computed and arguments else set()
+    parents = {
+        id(child): parent
+        for parent in ast.walk(use.file.tree)
+        for child in ast.iter_child_nodes(parent)
+    }
+    if _spells_what_it_sets(use.call, parents):
+        return set()
+    if arguments:
+        return modules_named_by(arguments[0])
+    gives_the_globals = use.path == "builtins.globals"
+    if gives_the_globals or _runs_in_the_module(use.call, parents):
+        return own_module
+    return set()
+
+
+def _is_an_argument(use: Use) -> bool:
+    """`json.dumps(order, default=vars)`: a function that gets it sees its own variables with it, and no global."""
+    return use.path != "builtins.globals" and any(
+        use.node is argument
+        for call in ast.walk(use.file.tree)
+        if isinstance(call, ast.Call)
+        for argument in (*call.args, *(keyword.value for keyword in call.keywords))
+    )
 
 
 def _modules_whose_namespace_it_is(

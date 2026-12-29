@@ -7,14 +7,22 @@ from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 from riktigrefactor.class_namespaces import origin_of_expression
+from riktigrefactor.dynamic_access import only_leads_to_a_member
 from riktigrefactor.own_scope import FUNCTIONS
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import Symbol, SymbolKind
+from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.workspace import SourceFile
 
 if TYPE_CHECKING:
     from riktigrefactor.class_families import ClassFamilies
 
+_MAIN = SuspectPaths(
+    "unittest.TestProgram",
+    "unittest.main",
+    "unittest.main.TestProgram",
+    "unittest.main.main",
+)
 _ARGUMENTS_OF_MAIN_WITH_NAMES = {"argv", "defaultTest"}
 _POSITIONS_OF_MAIN_WITH_NAMES = slice(1, 3)
 
@@ -23,6 +31,10 @@ def where_test_gets_a_computed_name(
     families: ClassFamilies, family: frozenset[Symbol]
 ) -> Location | None:
     """Where the name is not a literal, which would show it."""
+    context = families.context
+    for use in context.bindings.meanings.uses_of(_MAIN):
+        if use.call is None and not only_leads_to_a_member(context, use):
+            return use.location
     for file in families.context.workspace.files.values():
         for call in ast.walk(file.tree):
             if isinstance(call, ast.Call) and any(
@@ -36,12 +48,8 @@ def where_test_gets_a_computed_name(
 def _names_given(
     families: ClassFamilies, family: frozenset[Symbol], file: SourceFile, call: ast.Call
 ) -> Iterator[ast.expr]:
-    origin = origin_of_expression(families.context, file, call.func)
-    if (
-        origin is not None
-        and origin.kind is SymbolKind.EXTERNAL
-        and origin.module.partition(".")[0] == "unittest"
-        and origin.name in ("main", "TestProgram", "main.TestProgram")
+    if any(
+        use.call is call for use in families.context.bindings.meanings.uses_of(_MAIN)
     ):
         yield from call.args[_POSITIONS_OF_MAIN_WITH_NAMES]
         yield from (

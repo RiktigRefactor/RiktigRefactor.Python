@@ -29,6 +29,8 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `standard_modules.py`: the modules that Python finds before any file, so a workspace file with such a name is not what an import means.
 - `name_meanings.py`: the one place that decides what a name or dotted path certainly is, and what it can be; `names_set_by_spelling.py` finds code that sets globals by their spelling.
   Never follow an import or a path to a module, function, or class in any other way.
+  Ask `uses_of` there for every use of a function of Python that makes a change unsafe, such as `getattr`, never for its spelling; [docs/semantic-model.md](docs/semantic-model.md#uses-of-a-function-of-python) says which question needs which call.
+- `uses_of_paths.py`: how `uses_of` finds them.
 - `selection_pattern.py`: checking a location against its `selectionPattern`; `SKILL.md`: what `riktig-py skill` prints.
 - `verification.py`: re-parse, compile, and the re-binding check that every refactoring runs before returning edits.
 - `definite_assignment.py`: which variables of a scope are certainly assigned at each point; the two extractions of statements and Inline Function ask it.

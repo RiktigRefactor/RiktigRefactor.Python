@@ -9,14 +9,17 @@ Any other change may put any directory first, so every module name that more tha
 from __future__ import annotations
 
 import ast
+import inspect
+import site
 from dataclasses import dataclass
 
-from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.dynamic_access import AnalyzedWorkspace, is_call_of_a_builtin
 from riktigrefactor.frames_of_python import dotted_path_of
 from riktigrefactor.import_roots import DirectoriesOnThePath
 from riktigrefactor.module_import_effects import names_the_file_may_be_imported_as
 from riktigrefactor.semantics import WorkspaceBindings
 from riktigrefactor.source_files import Parts, parts_of
+from riktigrefactor.uses_of_paths import SuspectPaths, Use
 from riktigrefactor.workspace import SourceFile, Workspace
 
 LISTS_OF_THE_IMPORT_SYSTEM = {
@@ -35,6 +38,14 @@ FUNCTIONS_OF_SITE_THAT_ONLY_READ = {
     "makepath",
 }
 """Any other function of `site` may add directories to `sys.path`, or run `sitecustomize`, which may."""
+_WHAT_CHANGES_THE_PATH = SuspectPaths(
+    *LISTS_OF_THE_IMPORT_SYSTEM,
+    *(
+        f"site.{name}"
+        for name, member in vars(site).items()
+        if inspect.isfunction(member) and name not in FUNCTIONS_OF_SITE_THAT_ONLY_READ
+    ),
+)
 _METHODS_THAT_ONLY_READ = {
     "count",
     "index",
@@ -105,13 +116,12 @@ def changes_to_the_import_path(context: AnalyzedWorkspace) -> list[ImportPathCha
             )
             for path, directory in context.workspace.directories_given_to_pytest
         ]
-        for file in context.workspace.files.values():
-            changes += [
-                change
-                for node in ast.walk(file.tree)
-                for change in [_change_by(context, file, node)]
-                if change is not None
-            ]
+        changes += [
+            _change_by(context, use)
+            for use in context.bindings.meanings.uses_of(_WHAT_CHANGES_THE_PATH)
+            if use.path not in LISTS_OF_THE_IMPORT_SYSTEM
+            or not _only_reads(context, use.file, use.node)
+        ]
         context.cache["import-path-changes"] = changes
     return context.cache["import-path-changes"]
 
@@ -142,26 +152,18 @@ def _names_after(change: ImportPathChange, file: SourceFile) -> set[str]:
     return set()
 
 
-def _change_by(
-    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST
-) -> ImportPathChange | None:
-    if isinstance(node, ast.Call):
-        path = dotted_path_of(context, file, node.func)
-        module, _, function = (path or "").rpartition(".")
-        if module == "site" and function not in FUNCTIONS_OF_SITE_THAT_ONLY_READ:
-            return ImportPathChange(f"{file.path} calls {path}", None)
-        return None
-    if not isinstance(node, (ast.Name, ast.Attribute)):
-        return None
-    path = dotted_path_of(context, file, node)
-    if path not in LISTS_OF_THE_IMPORT_SYSTEM or _only_reads(context, file, node):
-        return None
+def _change_by(context: AnalyzedWorkspace, use: Use) -> ImportPathChange:
+    if use.path not in LISTS_OF_THE_IMPORT_SYSTEM:
+        return ImportPathChange(f"{use.file.path} uses {use.description}", None)
     return ImportPathChange(
-        f"{file.path} changes {path}", _directory_put_on_the_path(context, file, node)
+        f"{use.file.path} changes {use.description}",
+        _directory_put_on_the_path(context, use.file, use.node),
     )
 
 
-def _only_reads(context: AnalyzedWorkspace, file: SourceFile, node: ast.expr) -> bool:
+def _only_reads(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.expr | ast.alias
+) -> bool:
     parent = context.parents.of(file, node)
     if isinstance(parent, ast.Subscript):
         return parent.value is node and isinstance(parent.ctx, ast.Load)
@@ -173,14 +175,13 @@ def _only_reads(context: AnalyzedWorkspace, file: SourceFile, node: ast.expr) ->
         return parent.attr in _METHODS_THAT_ONLY_READ
     return (
         isinstance(parent, ast.Call)
-        and isinstance(parent.func, ast.Name)
-        and parent.func.id in _FUNCTIONS_THAT_ONLY_READ
+        and is_call_of_a_builtin(context, file, parent, _FUNCTIONS_THAT_ONLY_READ)
         and node in parent.args
     )
 
 
 def _directory_put_on_the_path(
-    context: AnalyzedWorkspace, file: SourceFile, node: ast.expr
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.expr | ast.alias
 ) -> Parts | None:
     """The directory of `sys.path.insert(i, d)` or `sys.path.append(d)`, when it is known exactly."""
     method = context.parents.of(file, node)

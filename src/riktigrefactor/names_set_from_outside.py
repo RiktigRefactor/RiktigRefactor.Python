@@ -16,7 +16,7 @@ from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     code_in_a_string_may_spell,
     import_of_the_namespace_of,
-    sys_modules_reads,
+    uses_of_sys_modules,
 )
 from riktigrefactor.imported_files import files_imported_by
 from riktigrefactor.imports_of_another_file import file_that_a_new_import_may_mean
@@ -327,7 +327,7 @@ def why_global_may_be_set_from_outside(
     if named is not None:
         return f"{named.description} may set {name} on the module", named.location
     may_get_module_by_name = (
-        next(sys_modules_reads(context), None) is not None
+        next(uses_of_sys_modules(context), None) is not None
         or bindings.any_module_may_be_changed()
     )
     for other in context.workspace.files.values():

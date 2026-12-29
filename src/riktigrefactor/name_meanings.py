@@ -14,7 +14,7 @@ import builtins
 import functools
 import importlib
 import types
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -24,6 +24,7 @@ from riktigrefactor.standard_library import (
     MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED,
     STANDARD_LIBRARY_MODULES,
 )
+from riktigrefactor.uses_of_paths import SuspectPaths, Use, UsesOfPaths
 from riktigrefactor.workspace import SourceFile, Workspace
 
 if TYPE_CHECKING:
@@ -125,6 +126,7 @@ class NameMeanings:
         self.names_given_to_calls: set[str] = set()
         self.modules_set_by_computed_names: set[str] = set()
         self._cache: dict[Symbol, Meaning] = {}
+        self._uses_of_paths: UsesOfPaths | None = None
         self._dunder_all_elsewhere: DunderAllElsewhere | None = None
         self._is_finding_dunder_all = False
         self._loaded_cache: dict[str, dict[str, int]] = {}
@@ -184,7 +186,43 @@ class NameMeanings:
 
     def forget(self) -> None:
         self._cache.clear()
+        self._uses_of_paths = None
         self._dunder_all_elsewhere = None
+
+    def uses_of(self, suspects: SuspectPaths) -> Iterator[Use]:
+        """Every place in the workspace that is, or may be, one of the functions, classes, or objects, however the
+        program names it: also through another module, or as an attribute of a module that is used as a value.
+
+        A use without a call, such as `other = vars`, may do anything that the function does, so refuse it.
+        An import that nothing reads is no use.
+        """
+        return iter(self._known_uses().of(suspects))
+
+    def may_be_passed_on(self, module: str) -> bool:
+        """Whether the module of the workspace, or a package that holds it, is used as a value, as in `show(lib)`, so
+        that a function which code does not name there may get it.
+        """
+        return self._known_uses().may_be_passed_on(module)
+
+    def _known_uses(self) -> UsesOfPaths:
+        if self._uses_of_paths is None:
+            self._uses_of_paths = UsesOfPaths(self)
+        return self._uses_of_paths
+
+    def names_in_module(self, module: str, other_names: Iterable[str]) -> set[str]:
+        """The names that the module of the workspace has, and all the others when a star import may give it some."""
+        prefix = f"{module}."
+        names = {
+            known[len(prefix) :].partition(".")[0]
+            for known in self.known_module_names
+            if known.startswith(prefix)
+        }
+        file = self._module_file(module)
+        if file is not None:
+            names |= file.module_level_names
+            if file.star_imports:
+                names.update(other_names)
+        return names
 
     def why_dunder_all_may_be_set_elsewhere(
         self, module: str
@@ -376,7 +414,7 @@ class NameMeanings:
                 found |= self.of_member(
                     symbol.module, node.attr, file, file.start_offset(node)
                 )
-            elif self._is_the_builtins_module(symbol) and _is_name_of_a_builtin(
+            elif self.is_the_builtins_module(symbol) and _is_name_of_a_builtin(
                 node.attr
             ):
                 found |= Meaning(
@@ -388,7 +426,7 @@ class NameMeanings:
                 found |= UNKNOWN
         return found
 
-    def _is_the_builtins_module(self, symbol: Symbol) -> bool:
+    def is_the_builtins_module(self, symbol: Symbol) -> bool:
         """Also `__builtins__`, which is a dict instead in a module that is imported, but then it has no such attributes."""
         if symbol.kind == "external":
             return symbol.module == "builtins" and not symbol.name

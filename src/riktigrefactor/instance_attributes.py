@@ -18,7 +18,10 @@ from dataclasses import dataclass
 from riktigrefactor import newer_syntax
 from riktigrefactor.class_families import ClassFamilies, Family, class_families
 from riktigrefactor.closed_classes import uses_of_class_other_than_calls
-from riktigrefactor.computed_format_strings import why_format_string_is_not_shown
+from riktigrefactor.computed_format_strings import (
+    log_formats_that_are_not_shown,
+    why_format_string_is_not_shown,
+)
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     access_of_builtin,
@@ -50,6 +53,7 @@ from riktigrefactor.type_hint_warnings import (
     what_is_missing,
 )
 from riktigrefactor.type_hints import Hint, IsAnotherObject, IsOfFamily, NotKnown
+from riktigrefactor.uses_of_paths import SuspectPaths, Use
 from riktigrefactor.workspace import SourceFile
 
 _NAME = re.compile(r"\w+")
@@ -79,6 +83,14 @@ _ATTRIBUTES_REACHING_ATTRIBUTE_NAMES = {
 _ATTRIBUTES_REACHING_METHODS = {"__func__", "__self__"}
 _BUILTINS_TAKING_AN_ATTRIBUTE_NAME = {"getattr", "setattr", "hasattr", "delattr"}
 _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES = {"eval", "exec", "compile", "vars"}
+_BUILTINS_REACHING_ATTRIBUTES = SuspectPaths(
+    "builtins.type",
+    *(
+        f"builtins.{name}"
+        for name in _BUILTINS_TAKING_AN_ATTRIBUTE_NAME
+        | _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES
+    ),
+)
 ATTRIBUTE_ROLES = {
     OccurrenceRole.ATTRIBUTE_READ,
     OccurrenceRole.ATTRIBUTE_WRITE,
@@ -244,7 +256,7 @@ def uses_of_instance_attribute(
             (
                 allow_open_class
                 and occurrence.symbol.name == old_name
-                and not _has_base(class_of_self)
+                and not _has_base(context, file, class_of_self)
             )
             or other_objects.are_those_of(file, class_of_self)
         ):
@@ -323,9 +335,12 @@ def _refuse_name_in_the_body_of_a_subclass(
                 )
 
 
-def _has_base(class_node: ast.ClassDef) -> bool:
+def _has_base(
+    context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
+) -> bool:
     has_base_other_than_object = any(
-        not (isinstance(base, ast.Name) and base.id == "object")
+        context.bindings.meanings.of_expression(file, base).certain
+        != Symbol(SymbolKind.BUILTIN, "", (), "object")
         for base in class_node.bases
     )
     return has_base_other_than_object or bool(class_node.keywords)
@@ -392,7 +407,7 @@ def _check_class_definition_is_closed(
     names: set[str],
 ) -> None:
     location = file.location_of_node(class_node)
-    if _has_base(class_node) or class_node.decorator_list:
+    if _has_base(context, file, class_node) or class_node.decorator_list:
         raise _unsupported(
             f"{class_node.name} has a base class, class keyword or decorator.", location
         )
@@ -434,17 +449,16 @@ def find_dynamic_attribute_access(
 ) -> Iterator[tuple[DynamicAccess, str, Location]]:
     for found in find_code_in_strings_naming(context, names):
         yield DynamicAccess.MATCHING_STRINGS, found.description, found.location
+    uses = list(context.bindings.meanings.uses_of(_BUILTINS_REACHING_ATTRIBUTES))
+    names_given_to_getattr_and_relatives = {
+        id(use.call.args[1])
+        for use in uses
+        if _name_of_builtin(use) in _BUILTINS_TAKING_AN_ATTRIBUTE_NAME
+        and use.call is not None
+        and len(use.call.args) >= 2
+    }
     for file in context.workspace.files.values():
-        module = context.bindings.module_of_file(file.path)
         docstrings = docstrings_in(file.tree)
-        names_given_to_getattr_and_relatives = {
-            id(call.args[1])
-            for call in ast.walk(file.tree)
-            if isinstance(call, ast.Call)
-            and len(call.args) >= 2
-            and _builtins_that_it_can_be(context, file, call.func)
-            & _BUILTINS_TAKING_AN_ATTRIBUTE_NAME
-        }
         for node in ast.walk(file.tree):
             computed_format = why_format_string_is_not_shown(context, file, node)
             if computed_format is not None:
@@ -497,70 +511,52 @@ def find_dynamic_attribute_access(
                     f"the method object used through .{node.attr}, which may get an object of another type as self,",
                     file.location_of_node(node),
                 )
-            elif isinstance(node, (ast.Name, ast.Attribute)):
-                for builtin in sorted(_builtins_that_it_can_be(context, file, node)):
-                    found_access = _access_to_attributes_by(
-                        context, file, node, builtin, checks_uses_of_classes
-                    )
-                    if found_access is not None:
-                        yield (*found_access, file.location_of_node(node))
+    for use in log_formats_that_are_not_shown(context):
+        yield (
+            DynamicAccess.GETATTR,
+            f"a use of {use.description} that may get a log format",
+            use.location,
+        )
+    for use in uses:
+        found_access = _access_to_attributes_by(context, use, checks_uses_of_classes)
+        if found_access is not None:
+            yield (*found_access, use.location)
 
 
-def _builtins_that_it_can_be(
-    context: AnalyzedWorkspace, file: SourceFile, node: ast.expr
-) -> set[str]:
-    return {
-        symbol.name
-        for symbol in context.bindings.meanings.of_expression(file, node).possible
-        if symbol.kind is SymbolKind.BUILTIN
-    }
+def _name_of_builtin(use: Use) -> str:
+    return use.path.rpartition(".")[2]
 
 
 def _access_to_attributes_by(
-    context: AnalyzedWorkspace,
-    file: SourceFile,
-    node: ast.Name | ast.Attribute,
-    builtin: str,
-    checks_uses_of_classes: bool,
+    context: AnalyzedWorkspace, use: Use, checks_uses_of_classes: bool
 ) -> tuple[DynamicAccess, str] | None:
+    builtin = _name_of_builtin(use)
     if builtin in _BUILTINS_RUNNING_CODE_OR_LISTING_ATTRIBUTES:
-        [use, *_] = context.bindings.module_of_file(file.path).occurrences_of_node(node)
-        return access_of_builtin(context, builtin, use), f"a use of {builtin}"
+        return access_of_builtin(builtin, use), f"a use of {use.description}"
     if builtin == "type":
-        if checks_uses_of_classes and _may_call_a_method_of_the_type(
-            context, file, node
-        ):
+        if checks_uses_of_classes and _may_call_a_method_of_the_type(context, use):
             return (
                 DynamicAccess.GETATTR,
                 "a use of type, whose methods may get an object of another type as self,",
             )
-    elif builtin in _BUILTINS_TAKING_AN_ATTRIBUTE_NAME:
-        call = context.parents.of(file, node)
-        is_called_with_literal_name = (
-            isinstance(call, ast.Call)
-            and call.func is node
-            and len(call.args) >= 2
-            and isinstance(call.args[1], ast.Constant)
+    elif use.call is None or not (
+        len(use.call.args) >= 2 and isinstance(use.call.args[1], ast.Constant)
+    ):
+        return (
+            DynamicAccess.GETATTR,
+            f"a use of {use.description} with a name that is not a literal",
         )
-        if not is_called_with_literal_name:
-            return (
-                DynamicAccess.GETATTR,
-                f"a use of {builtin} with a name that is not a literal",
-            )
     return None
 
 
-def _may_call_a_method_of_the_type(
-    context: AnalyzedWorkspace, file: SourceFile, name: ast.Name | ast.Attribute
-) -> bool:
+def _may_call_a_method_of_the_type(context: AnalyzedWorkspace, use: Use) -> bool:
     """False for `type(x).__name__`, `type(x) is Line`, and `type` as a class; `type(x).method(other)` is the danger."""
-    call = context.parents.of(file, name)
-    if not (isinstance(call, ast.Call) and call.func is name):
-        return isinstance(call, ast.Call)
-    use = context.parents.of(file, call)
-    if isinstance(use, ast.Attribute):
-        return not (use.attr.startswith("__") and use.attr.endswith("__"))
-    return not isinstance(use, (ast.Compare, ast.FormattedValue, ast.Expr))
+    if use.call is None:
+        return isinstance(context.parents.of(use.file, use.node), ast.Call)
+    around = context.parents.of(use.file, use.call)
+    if isinstance(around, ast.Attribute):
+        return not (around.attr.startswith("__") and around.attr.endswith("__"))
+    return not isinstance(around, (ast.Compare, ast.FormattedValue, ast.Expr))
 
 
 def check_dynamic_attribute_access(

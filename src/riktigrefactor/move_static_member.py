@@ -25,7 +25,7 @@ from riktigrefactor.closed_classes import (
     why_the_class_cannot_be_named_at,
 )
 from riktigrefactor.convert_to_instance_method import check_dynamic_access
-from riktigrefactor.dynamic_access import AnalyzedWorkspace, sys_modules_reads
+from riktigrefactor.dynamic_access import AnalyzedWorkspace, uses_of_sys_modules
 from riktigrefactor.imported_files import files_imported_by
 from riktigrefactor.imports_of_another_file import (
     ambiguous_imports,
@@ -1315,8 +1315,8 @@ class _Move:
                 new_workspace, self.target_module_name, new_workspace.file(path)
             )
             if reason is None:
-                for occurrence in sys_modules_reads(self.context):
-                    reason = f"{occurrence.file} reads sys.modules, which lists the modules that have run"
+                for use in uses_of_sys_modules(self.context):
+                    reason = f"{use.file.path} reads sys.modules, which lists the modules that have run"
                     break
             if reason is None:
                 for submodule_name in self.target_module_name.split(".")[1:]:
