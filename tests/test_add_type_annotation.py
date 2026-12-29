@@ -97,6 +97,15 @@ def test_a_library_that_gets_the_function():
     assert _add(program, type="int").startswith("annotations-may-be-read")
 
 
+def test_singledispatch_under_another_name():
+    program = (
+        "from functools import singledispatch as by_type\n"
+        "@by_type\ndef show(value): pass\ndef f(^x): return x\nshow.register(f)\n"
+    )
+
+    assert _add(program, type="int").startswith("annotations-may-be-read")
+
+
 def test_a_library_that_does_not_get_the_function():
     program = "import click\ndef f(^x): return x\nclick.echo(f(1))\n"
 

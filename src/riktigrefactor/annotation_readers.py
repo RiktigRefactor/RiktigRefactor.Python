@@ -169,9 +169,12 @@ class AnnotationReaders:
     def _dispatch_by_annotation(self) -> Reader | None:
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
-                name = getattr(node, "attr", getattr(node, "id", None))
-                if name in _WORDS_OF_READERS_OF_WHAT_IS_REGISTERED:
-                    return Reader(str(name), _location(file, node))
+                names = [getattr(node, "attr", getattr(node, "id", None))]
+                if isinstance(node, ast.ImportFrom):
+                    names = [alias.name for alias in node.names]
+                for name in names:
+                    if name in _WORDS_OF_READERS_OF_WHAT_IS_REGISTERED:
+                        return Reader(str(name), _location(file, node))
         return None
 
     def module_from_elsewhere(self) -> Reader | None:
