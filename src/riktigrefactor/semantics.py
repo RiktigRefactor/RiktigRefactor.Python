@@ -1780,6 +1780,8 @@ class _WorkspaceAnalyzer:
         if origin is None:
             return unknown
         if origin.kind is SymbolKind.BUILTIN:
+            if self.meanings.builtin_may_be_replaced(origin.name):
+                return unknown
             return Symbol(SymbolKind.KEYWORD_OF_BUILTIN, "", (), pending.name)
         if origin.kind is not SymbolKind.BINDING:
             return unknown

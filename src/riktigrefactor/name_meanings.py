@@ -171,6 +171,13 @@ class NameMeanings:
         )
         return is_changeable and symbol.name in self.names_that_code_sets_by_name
 
+    def builtin_may_be_replaced(self, name: str) -> bool:
+        """`builtins.print = show`, `setattr(builtins, "print", show)`, or `mock.patch("builtins.print", show)`."""
+        return (
+            name in self.names_that_code_sets_by_name
+            or f"builtins.{name}" in self.names_given_to_calls
+        )
+
     def forget(self) -> None:
         self._cache.clear()
         self._dunder_all_elsewhere = None
