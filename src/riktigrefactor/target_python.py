@@ -68,6 +68,15 @@ class Target:
         """`if a and b:` and `if a or b:` may make a value of the condition and test it, instead of jumping on each operand."""
         return self.version < (3, 7)
 
+    @property
+    def has_annotated_variables(self) -> bool:
+        return self.version >= (3, 6)
+
+    @property
+    def needs_parentheses_around_annotated_values(self) -> bool:
+        """`x: tuple = (1, 2)` compiles, and `x: tuple = 1, 2` does not; the same holds for `yield`."""
+        return self.version < (3, 8)
+
     def check_compiles(self, path: str, text: str) -> None:
         """Raises `DoesNotCompileError`, or `RecursionError`."""
         _compiled(path, text)

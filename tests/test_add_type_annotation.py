@@ -9,6 +9,7 @@ import pytest
 
 from riktigrefactor.add_type_annotation import add_type_annotation
 from riktigrefactor.protocol import AddTypeAnnotationRequest, Position, Success
+from riktigrefactor.target_python import RUNNING_PYTHON, Target
 from riktigrefactor.workspace import Workspace
 
 _BEFORE_PYTHON_3_14 = pytest.mark.skipif(
@@ -16,13 +17,19 @@ _BEFORE_PYTHON_3_14 = pytest.mark.skipif(
 )
 
 
-def _add(program: str, files: dict[str, str] | None = None, **options) -> str:
+def _add(
+    program: str,
+    files: dict[str, str] | None = None,
+    target: Target = RUNNING_PYTHON,
+    **options,
+) -> str:
     """The program with the types, or the code and message of the refusal. The cursor is before the `^`'s place."""
     offset = program.index("^")
     text = program.replace("^", "")
     line_start = text.rfind("\n", 0, offset) + 1
     position = Position(text.count("\n", 0, offset) + 1, offset - line_start + 1)
     workspace = Workspace.from_texts("/workspace", {"main.py": text, **(files or {})})
+    workspace.target = target
     result = add_type_annotation(
         AddTypeAnnotationRequest("main.py", position, experimental=True, **options),
         workspace,
@@ -308,14 +315,20 @@ def test_values_without_parentheses():
     assert "self.x: tuple = 1, 2\n" in _add(program, type="tuple")
 
 
-@pytest.mark.skipif(sys.version_info >= (3, 8), reason="Python 3.8 accepts them")
 def test_values_without_parentheses_before_python_3_8():
-    assert _add("def f():\n    ^x = 1, 2\n", type="tuple").startswith("not-annotatable")
+    program = "def f():\n    ^x = 1, 2\n"
+
+    found = _add(program, target=Target((3, 7)), type="tuple")
+
+    assert found.startswith("not-annotatable: Before Python 3.8")
 
 
-@pytest.mark.skipif(sys.version_info >= (3, 6), reason="Python 3.6 accepts them")
 def test_a_variable_before_python_3_6():
-    assert _add("def f():\n    ^x = 1\n", type="int").startswith("not-annotatable")
+    program = "def f():\n    ^x = 1\n"
+
+    found = _add(program, target=Target((3, 5)), type="int")
+
+    assert found.startswith("not-annotatable: Before Python 3.6")
 
 
 @pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
