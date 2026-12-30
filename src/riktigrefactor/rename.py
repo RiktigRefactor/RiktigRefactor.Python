@@ -1066,7 +1066,7 @@ def _is_main_guard(node: ast.AST) -> bool:
 
 
 def workspace_imports_main(context: AnalyzedWorkspace) -> bool:
-    cached = context.cache.get("imports-main")
+    cached: bool | None = context.cache.get("imports-main")
     if cached is not None:
         return cached
     found = False
