@@ -35,6 +35,7 @@ ABOUT_THE_RUNNING_PYTHON = {
     ("import_positions", "version_info"),
     ("names_in_build_files", "version_info"),
     ("newer_syntax", "version_info"),
+    ("older_python", "inspect"),  # it cleans docstrings for `get_docstring`
     ("older_python", "version_info"),
     ("python_version", "version_info"),
     ("source_files", "version_info"),
