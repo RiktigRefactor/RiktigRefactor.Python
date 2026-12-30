@@ -24,6 +24,9 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `python_version.py`: which version of Python a workspace is checked against, from the option, a setting, or an exact version in the project's files (`version_specifiers.py` reads specifiers, `toml_values.py` TOML without `tomllib`, and `setup_script.py` finds the call of `setup` in a `setup.py`); `other_python.py` finds that Python and runs the tool with it.
   Only the command line and the MCP server choose a version; the library and most tests check against the running Python.
   A test of what users get has the marker `projects_name_their_python`, or a `riktig.toml` when it starts a process.
+- `target_python.py`: `Target`, the Python that a workspace is checked against, which `Workspace.target` holds: whether a text compiles, its scopes and code, and what this version does differently.
+  Its answers are plain data, so that a process of another Python can give them later; for now the running Python does.
+  Never compare `sys.version_info`, or call `compile` or `symtable`, elsewhere to learn about the checked code; only what this code itself needs, such as the shape of `ast` nodes, may ask the running Python.
 - `semantics.py`: the binding model; every name occurrence and the symbol it binds to.
   See [docs/semantic-model.md](docs/semantic-model.md).
 - `standard_modules.py`: the modules that Python finds before any file, so a workspace file with such a name is not what an import means.
