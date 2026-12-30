@@ -9,15 +9,15 @@ program.
 from __future__ import annotations
 
 import ast
-import typing
 import warnings
-from typing import Any
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.semantics import Symbol, SymbolKind
+from riktigrefactor.standard_object import OBJECT, TYPE, Expression, StandardObject
+from riktigrefactor.target_python import Target
 from riktigrefactor.workspace import SourceFile
 
 _NAMES_WITH_A_MEANING_TO_DATACLASS = {"ClassVar", "InitVar", "KW_ONLY"}
@@ -40,26 +40,20 @@ class _NotKnownToBePlainError(Exception):
     pass
 
 
-class _ClassOfTheProgram:
-    """Stands for a class of the workspace in an annotation that is evaluated here."""
-
-
 def can_annotate_a_field(
     context: AnalyzedWorkspace, file: SourceFile, annotation: ast.expr
 ) -> bool:
     evaluation = _Evaluation(context)
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            if isinstance(annotation, ast.Constant) and isinstance(
-                annotation.value, str
-            ):
+        if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
                 evaluation.check_string(file, annotation.value)
-            elif isinstance(evaluation.value_of(file, annotation, True), str):
-                return False
-    except Exception:  # the evaluation of a wrong annotation, such as `List[int, int]`, can raise anything
+            return True
+        expression = evaluation.expression_for(file, annotation, True)
+    except Exception:  # also from a string that does not parse
         return False
-    return True
+    return context.workspace.target.gives_an_annotation(expression)
 
 
 class _Evaluation:
@@ -84,46 +78,53 @@ class _Evaluation:
         ).dynamic_name_uses or global_may_be_rebound(self.context, module_global):
             raise _NotKnownToBePlainError
 
-    def value_of(self, file: SourceFile, node: ast.expr, is_alone: bool = False) -> Any:
-        """The object that the annotation gives, with `_ClassOfTheProgram` for a class of the workspace. When it
-        `is_alone`, not a part of another annotation, evaluating it calls no method of it.
+    def expression_for(
+        self, file: SourceFile, node: ast.expr, is_alone: bool = False
+    ) -> Expression:
+        """The annotation as `Target.gives_an_annotation` takes it, without names of the workspace. When it `is_alone`,
+        not a part of another annotation, evaluating it calls no method of it.
         """
         if isinstance(node, ast.Constant):
-            return node.value
+            return "constant", node.value
         if isinstance(node, (ast.Name, ast.Attribute)):
             origin = origin_of_expression(self.context, file, node)
             return self._object_of(origin, is_alone)
         if isinstance(node, ast.Subscript):
-            generic = self.value_of(file, node.value)
-            if generic is _ClassOfTheProgram:
-                raise _NotKnownToBePlainError  # it may have a `__class_getitem__`
-            return generic[self.value_of(file, node.slice)]
+            return (
+                "subscript",
+                self.expression_for(file, node.value),
+                self.expression_for(file, node.slice),
+            )
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
-            return self.value_of(file, node.left) | self.value_of(file, node.right)
+            return (
+                "or",
+                self.expression_for(file, node.left),
+                self.expression_for(file, node.right),
+            )
         if isinstance(node, ast.Tuple):
-            return tuple(self.value_of(file, item) for item in node.elts)
+            return ("tuple", *(self.expression_for(file, item) for item in node.elts))
         if isinstance(node, ast.List):
-            return [self.value_of(file, item) for item in node.elts]
+            return ("list", *(self.expression_for(file, item) for item in node.elts))
         raise _NotKnownToBePlainError
 
-    def _object_of(self, origin: Symbol | None, is_alone: bool) -> Any:
+    def _object_of(self, origin: Symbol | None, is_alone: bool) -> Expression:
         if origin is None:
             raise _NotKnownToBePlainError
         if origin.kind is not SymbolKind.BINDING:
-            found = standard_object(origin)
+            found = standard_object(self.context, origin)
             is_special = (
                 origin.name.rpartition(".")[2] in _NAMES_WITH_A_MEANING_TO_DATACLASS
             )
             if found is None or is_special:
                 raise _NotKnownToBePlainError
-            return found
+            return "standard object", found.module, found.path
         file, node = self._only_binding_of(origin)
         if isinstance(node, ast.ClassDef):
             if not self._is_given_by_its_decorators(file, node):
                 raise _NotKnownToBePlainError
             if not is_alone and not self._has_a_plain_metaclass(file, node):
                 raise _NotKnownToBePlainError
-            return _ClassOfTheProgram
+            return ("class of the program",)
         return self._value_of_alias(file, node, is_alone)
 
     def _only_binding_of(self, origin: Symbol) -> tuple[SourceFile, ast.AST]:
@@ -166,11 +167,15 @@ class _Evaluation:
                     base_node, ast.ClassDef
                 ) or not self._has_a_plain_metaclass(base_file, base_node):
                     return False
-            elif not _is_class_with_a_plain_metaclass(standard_object(origin)):
+            elif not _is_class_with_a_plain_metaclass(
+                self.context.workspace.target, standard_object(self.context, origin)
+            ):
                 return False
         return True
 
-    def _value_of_alias(self, file: SourceFile, name: ast.AST, is_alone: bool) -> Any:
+    def _value_of_alias(
+        self, file: SourceFile, name: ast.AST, is_alone: bool
+    ) -> Expression:
         """The value of `name` in `name = value`, or `name: TypeAlias = value`."""
         assignment = self.context.parents.of(file, name)
         value: ast.expr | None = None
@@ -185,19 +190,23 @@ class _Evaluation:
             origin = origin_of_expression(self.context, file, value.func)
             made_by = None if origin is None else (origin.module, origin.name)
             if made_by == ("typing", "TypeVar"):
-                return typing.TypeVar("T")
+                return ("TypeVar",)
             if made_by == ("typing", "NewType"):
-                return typing.NewType("N", int)
+                return ("NewType",)
             raise _NotKnownToBePlainError
-        return self.value_of(file, value, is_alone)
+        return self.expression_for(file, value, is_alone)
 
 
-def _is_class_with_a_plain_metaclass(found: object) -> bool:
-    if found is typing.Generic:
+def _is_class_with_a_plain_metaclass(
+    target: Target, found: StandardObject | None
+) -> bool:
+    if found is None or not found.is_class:
+        return False
+    if (found.module, found.path) == ("typing", "Generic"):
         return True
-    return isinstance(found, type) and not any(
-        name in vars(metaclass)
-        for metaclass in type(found).__mro__
-        if metaclass not in (type, object)
+    return not any(
+        name in target.names_in_class_body(metaclass)
+        for metaclass in target.mro_of(target.metaclass_of(found))
+        if metaclass not in (TYPE, OBJECT)
         for name in _METHODS_OF_A_METACLASS_THAT_AN_ANNOTATION_MAY_CALL
     )

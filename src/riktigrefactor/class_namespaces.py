@@ -7,9 +7,6 @@ by its spelling, also one that would otherwise be found outside the class.
 from __future__ import annotations
 
 import ast
-import importlib
-import types
-import typing
 from collections.abc import Iterable
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -23,10 +20,8 @@ from riktigrefactor.semantics import (
     Symbol,
     SymbolKind,
 )
-from riktigrefactor.standard_library import (
-    MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED,
-    STANDARD_LIBRARY_MODULES,
-)
+from riktigrefactor.standard_object import TYPE, StandardObject
+from riktigrefactor.target_python import Target
 from riktigrefactor.workspace import SourceFile
 
 _STANDARD_METACLASSES_WITH_A_MAPPING_THAT_ONLY_WATCHES_ASSIGNMENTS = {
@@ -132,8 +127,13 @@ def _is_plain_base(
     definition = _definition_of(context, origin)
     if definition is not None:
         return _has_plain_namespace(context, *definition, seen)
-    found = standard_object(origin)
-    return isinstance(found, type) and _is_plain_standard_metaclass(type(found))
+    found = standard_object(context, origin)
+    target = context.workspace.target
+    return (
+        found is not None
+        and found.is_class
+        and _is_plain_standard_metaclass(target, target.metaclass_of(found))
+    )
 
 
 def _is_plain_metaclass(
@@ -144,11 +144,13 @@ def _is_plain_metaclass(
         return False
     definition = _definition_of(context, origin)
     if definition is None:
-        found = standard_object(origin)
+        found = standard_object(context, origin)
+        target = context.workspace.target
         return (
-            isinstance(found, type)
-            and issubclass(found, type)
-            and _is_plain_standard_metaclass(found)
+            found is not None
+            and found.is_class
+            and target.is_subclass(found, TYPE)
+            and _is_plain_standard_metaclass(target, found)
         )
     metaclass_file, metaclass = definition
     if id(metaclass) in seen:
@@ -167,16 +169,16 @@ def _is_plain_metaclass(
     )
 
 
-def _is_plain_standard_metaclass(metaclass: type) -> bool:
+def _is_plain_standard_metaclass(target: Target, metaclass: StandardObject) -> bool:
     if (
-        metaclass.__module__,
-        metaclass.__name__,
+        metaclass.module,
+        metaclass.name,
     ) in _STANDARD_METACLASSES_WITH_A_MAPPING_THAT_ONLY_WATCHES_ASSIGNMENTS:
         return True
     return all(
-        "__prepare__" not in vars(parent)
-        for parent in metaclass.__mro__
-        if parent is not type
+        "__prepare__" not in target.names_in_class_body(parent)
+        for parent in target.mro_of(metaclass)
+        if parent != TYPE
     )
 
 
@@ -217,34 +219,11 @@ def _definition_of(
     return context.file(bindings[0].file), bindings[0].node
 
 
-def standard_object(origin: Symbol) -> object | None:
+def standard_object(
+    context: AnalyzedWorkspace, origin: Symbol
+) -> StandardObject | None:
     """The builtin, or the object of the standard library, that the symbol names."""
-    module = "builtins" if origin.kind is SymbolKind.BUILTIN else origin.module
     if origin.kind not in (SymbolKind.BUILTIN, SymbolKind.EXTERNAL) or not origin.name:
         return None
-    top = module.partition(".")[0]
-    if (
-        top not in STANDARD_LIBRARY_MODULES
-        or top in MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED
-    ):
-        return None
-    try:
-        found: object = importlib.import_module(module)
-        for name in origin.name.split("."):
-            found = getattr(found, name)
-    except (ImportError, AttributeError):
-        return None
-    return found
-
-
-def classes_it_stands_for(found: object) -> list[type] | None:
-    """The classes that a base class of the standard library makes the class inherit from, as NamedTuple does."""
-    if isinstance(found, type) and found is not typing.NamedTuple:
-        return [found]
-    try:
-        derived = types.new_class(
-            "Derived", (found,), exec_body=lambda body: body.update(__module__=__name__)
-        )
-        return list(derived.__mro__[1:])
-    except Exception:
-        return None
+    module = "builtins" if origin.kind is SymbolKind.BUILTIN else origin.module
+    return context.workspace.target.standard_object(module, origin.name)

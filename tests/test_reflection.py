@@ -20,6 +20,7 @@ from riktigrefactor.reflection import (
 )
 from riktigrefactor.rename import rename
 from riktigrefactor.semantics import analyze_workspace
+from riktigrefactor.target_python import RUNNING_PYTHON
 from riktigrefactor.workspace import Workspace
 
 _REFLECTIVE_FUNCTIONS = [
@@ -49,7 +50,7 @@ def test_harmless_modules_do_not_give_reflective_functions():
             f"{name}.{member}"
             for member, value in members.items()
             if any(value is function for function in _REFLECTIVE_FUNCTIONS)
-            and not _is_reflective_member(name, member)
+            and not _is_reflective_member(RUNNING_PYTHON, name, member)
         ]
 
     assert given == []

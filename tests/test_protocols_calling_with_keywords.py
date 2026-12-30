@@ -15,12 +15,10 @@ import types
 import pytest
 
 from riktigrefactor.outside_callers import (
-    FUNCTIONS_CREATING_A_CLASS_WITH_KEYWORDS,
-    METHODS_CALLED_WITH_THE_KEYWORDS_OF_THEIR_CALLER,
     METHODS_GETTING_THE_KEYWORDS_OF_A_CLASS_CREATION,
     METHODS_GIVING_KEYWORDS_FOR_NEW,
-    NAMES_GIVING_KEYWORDS_FOR_NEW,
 )
+from riktigrefactor.target_python import RUNNING_PYTHON
 
 
 @pytest.mark.skipif(sys.version_info < (3, 6), reason="new in Python 3.6")
@@ -30,7 +28,7 @@ def test_the_functions_creating_a_class_with_keywords_pass_them_to_init_subclass
     assert {
         "types.new_class",
         "types.prepare_class",
-    } == FUNCTIONS_CREATING_A_CLASS_WITH_KEYWORDS
+    } == RUNNING_PYTHON.functions_creating_a_class_with_keywords()
     got = []
 
     class Base:
@@ -89,7 +87,7 @@ def test_pickle_passes_the_keywords_of_getnewargs_ex_to_new() -> None:
     pickle.loads(pickle.dumps(Pickled(), protocol))
 
     assert Pickled.got == [{}, {"x": 1}]
-    assert "__newobj_ex__" in NAMES_GIVING_KEYWORDS_FOR_NEW
+    assert "__newobj_ex__" in RUNNING_PYTHON.names_giving_keywords_for_new()
 
 
 @pytest.mark.skipif(
@@ -106,4 +104,4 @@ def test_copy_replace_passes_the_keywords_of_its_caller() -> None:
     copy.replace(Made(), x=1)
 
     assert got == [{"x": 1}]
-    assert {"__replace__"} == METHODS_CALLED_WITH_THE_KEYWORDS_OF_THEIR_CALLER
+    assert RUNNING_PYTHON.has_copy_replace

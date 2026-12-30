@@ -4,7 +4,6 @@ Run with RIKTIG_WRITE_EXPECTED=1 to add what a new version has. For versions and
 in CI says what to add. A name stays when a newer version no longer has it.
 """
 
-import abc
 import ast
 import builtins
 import collections
@@ -18,7 +17,6 @@ import pkgutil
 import re
 import sys
 import textwrap
-import threading
 import typing
 import unittest
 from pathlib import Path
@@ -33,6 +31,15 @@ from riktigrefactor.names_of_standard_bases import (
     may_be_used_by_standard_base,
     names_of_standard_base,
 )
+from riktigrefactor.target_python import RUNNING_PYTHON
+
+
+def _described(path):
+    module, _, name = path.rpartition(".")
+    found = RUNNING_PYTHON.standard_object(module, name)
+    assert found is not None
+    return found
+
 
 _IDENTIFIER = re.compile(r"[^\W\d]\w*\Z")
 _BASES = {
@@ -91,17 +98,20 @@ def _names_of_modules_of_unittest():
 def _known(path):
     """In Python 3.5 and 3.6, also what a class has there and in no later version, which Rename refuses there."""
     names = set(NAMES_OF_STANDARD_BASES.get(path, "").split())
-    module, _, name = path.rpartition(".")
-    if sys.version_info < (3, 7) and module:
-        base = getattr(importlib.import_module(module), name)
-        names |= names_of_standard_base(base) or set()
+    if sys.version_info < (3, 7) and "." in path:
+        names |= names_of_standard_base(RUNNING_PYTHON, _described(path)) or set()
     return names
 
 
 def _derived():
     found = {
         EXCEPTIONS: set().union(
-            *(dir(e) for e in vars(builtins).values() if is_exception(e))
+            *(
+                dir(value)
+                for name, value in vars(builtins).items()
+                if value is not None
+                and is_exception(RUNNING_PYTHON, _described(f"builtins.{name}"))
+            )
         )
     }
     for module, names in _BASES.items():
@@ -158,29 +168,39 @@ def _write(table, derived):
     )
 
 
-@pytest.mark.parametrize("base", [ast.NodeVisitor, object, print, abc, []])
+@pytest.mark.parametrize(
+    "base",
+    [
+        "ast.NodeVisitor",
+        "builtins.object",
+        "builtins.print",
+        "collections.abc",
+        "sys.path",
+    ],
+)
 def test_what_is_not_in_the_table_is_not_known(base):
-    assert names_of_standard_base(base) is None
+    assert names_of_standard_base(RUNNING_PYTHON, _described(base)) is None
 
 
 @pytest.mark.parametrize(
     ("base", "name", "is_used"),
     [
-        (Exception, "total", False),
-        (Exception, "add_note", True),  # new in Python 3.11
-        (ValueError, "errno", True),
-        (dict, "total", False),
-        (dict, "get", True),
-        (enum.Enum, "total", False),
-        (enum.Enum, "value", True),
-        (enum.Enum, "_total_", True),
-        (threading.Thread, "_target", True),
-        (collections.abc.MutableMapping, "setdefault", True),
-        (unittest.TestCase, "check_total", False),
-        (unittest.TestCase, "test_total", True),
-        (unittest.TestCase, "runTest", True),
-        (typing.Generic, "total", False),
+        ("builtins.Exception", "total", False),
+        ("builtins.Exception", "add_note", True),  # new in Python 3.11
+        ("builtins.ValueError", "errno", True),
+        ("builtins.dict", "total", False),
+        ("builtins.dict", "get", True),
+        ("enum.Enum", "total", False),
+        ("enum.Enum", "value", True),
+        ("enum.Enum", "_total_", True),
+        ("threading.Thread", "_target", True),
+        ("collections.abc.MutableMapping", "setdefault", True),
+        ("unittest.TestCase", "check_total", False),
+        ("unittest.TestCase", "test_total", True),
+        ("unittest.TestCase", "runTest", True),
+        ("typing.Generic", "total", False),
     ],
 )
 def test_names_that_a_base_may_use(base, name, is_used):
-    assert may_be_used_by_standard_base(base, name) == is_used
+    found = _described(base)
+    assert may_be_used_by_standard_base(RUNNING_PYTHON, found, name) == is_used

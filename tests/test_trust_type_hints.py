@@ -1,5 +1,6 @@
 """Rename of a method or an attribute with `trustTypeHints`: what a hint settles, and what goes on being refused."""
 
+import importlib
 import json
 import sys
 import textwrap
@@ -8,11 +9,12 @@ import typing
 import pytest
 
 from riktigrefactor.batch import BatchStatus, parse_actions, run_actions_together
-from riktigrefactor.class_namespaces import classes_it_stands_for
 from riktigrefactor.cli import main
-from riktigrefactor.names_of_standard_bases import _names_by_base
+from riktigrefactor.library_of_the_running_python import _described
+from riktigrefactor.names_of_standard_bases import NAMES_OF_STANDARD_BASES
 from riktigrefactor.protocol import Position, Refused, RenameRequest, Success
 from riktigrefactor.rename import rename
+from riktigrefactor.target_python import RUNNING_PYTHON
 from riktigrefactor.workspace import Workspace
 
 pytestmark = pytest.mark.skipif(
@@ -398,8 +400,12 @@ def test_another_class_with_the_name_that_is_based_on_what_the_hint_names(base, 
 
 
 def _standard_classes_that_can_be_a_base():
-    public = [thing for name, thing in vars(typing).items() if name[0] != "_"]
-    for base in [*public, *_names_by_base()]:
+    public = [f"typing.{name}" for name in vars(typing) if name[0] != "_"]
+    for path in [*public, *NAMES_OF_STANDARD_BASES]:
+        module, _, name = path.rpartition(".")
+        base = getattr(importlib.import_module(module or "builtins"), name, None)
+        if base is None:
+            continue
         try:
 
             class Made(base):
@@ -408,16 +414,24 @@ def _standard_classes_that_can_be_a_base():
         except Exception:  # not a class, or a final one
             continue
         if isinstance(Made, type):
-            yield base, Made
+            yield path, Made
 
 
 def test_every_class_that_a_standard_base_class_gives_is_known():
-    not_known = [
-        (base, given)
-        for base, made in _standard_classes_that_can_be_a_base()
-        for given in made.__mro__[1:]
-        if not any(given in c.__mro__ for c in classes_it_stands_for(base) or [])
-    ]
+    not_known = []
+    for path, made in _standard_classes_that_can_be_a_base():
+        module, _, name = path.rpartition(".")
+        base = RUNNING_PYTHON.standard_object(module, name)
+        known = {
+            ancestor
+            for found in RUNNING_PYTHON.classes_it_stands_for(base) or []
+            for ancestor in RUNNING_PYTHON.mro_of(found)
+        }
+        not_known += [
+            (path, given)
+            for given in made.__mro__[1:]
+            if _described(given, module, f"{name}.{given.__name__}") not in known
+        ]
 
     assert not_known == []
 

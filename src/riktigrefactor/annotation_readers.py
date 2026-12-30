@@ -699,7 +699,7 @@ class AnnotationReaders:
                 keyword.value is part and keyword.arg in (None, "metaclass")
                 for keyword in class_node.keywords
             )
-            if origin is not None and standard_object(origin) is not None:
+            if origin is not None and standard_object(self.context, origin) is not None:
                 continue
             if isinstance(part, ast.Constant) and not is_metaclass:
                 continue

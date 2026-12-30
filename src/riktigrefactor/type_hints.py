@@ -9,22 +9,13 @@ item of a collection. Everything else is `NotKnown`, with the reason and the pla
 
 from __future__ import annotations
 
-import abc
 import ast
-import collections
-import contextlib
-import enum
-import types
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Union
 
 from riktigrefactor import newer_syntax, syntax_trees
-from riktigrefactor.class_namespaces import (
-    classes_it_stands_for,
-    origin_of_expression,
-    standard_object,
-)
+from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.closed_classes import METHODS_RECEIVING_THE_CLASS, symbol_of_class
 from riktigrefactor.dynamic_access import calls_that_may_be_of
 from riktigrefactor.names_in_strings import global_may_be_rebound
@@ -37,6 +28,13 @@ from riktigrefactor.semantics import (
     SymbolKind,
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.standard_object import (
+    CLASS,
+    OBJECT,
+    TYPE,
+    StandardObject,
+    builtin_class,
+)
 from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.workspace import SourceFile
 
@@ -52,23 +50,48 @@ _TYPING_MODULES = {"typing", "typing_extensions"}
 _WRAPPERS_AROUND_A_TYPE = {
     "Annotated", "ClassVar", "Final", "NotRequired", "ReadOnly", "Required"
 }  # fmt: skip
+_DICT = builtin_class("dict")
+_FLOAT = builtin_class("float")
+_FROZENSET = builtin_class("frozenset")
+_INT = builtin_class("int")
+_LIST = builtin_class("list")
+_SET = builtin_class("set")
+_STR = builtin_class("str")
+_TUPLE = builtin_class("tuple")
+_ABC_META = StandardObject("abc", "ABCMeta", "ABCMeta", CLASS)
+_ENUM = StandardObject("enum", "Enum", "Enum", CLASS)
+_COROUTINE = StandardObject("types", "CoroutineType", "coroutine", CLASS)
+_NONE_TYPE = StandardObject("types", "NoneType", "NoneType", CLASS)
+_ELLIPSIS_TYPE = StandardObject("types", "EllipsisType", "ellipsis", CLASS)
+
+
+def _of_collections(name: str) -> StandardObject:
+    return StandardObject("collections", name, name, CLASS)
+
+
+def _abstract_collection(name: str) -> StandardObject:
+    return StandardObject("collections.abc", name, name, CLASS)
+
+
+_COUNTER = _of_collections("Counter")
+_DEQUE = _of_collections("deque")
 _CLASSES_THAT_TYPING_NAMES = {
-    "ChainMap": collections.ChainMap,
-    "Counter": collections.Counter,
-    "DefaultDict": collections.defaultdict,
-    "Deque": collections.deque,
-    "Dict": dict,
-    "FrozenSet": frozenset,
-    "List": list,
-    "OrderedDict": collections.OrderedDict,
-    "Set": set,
-    "Text": str,
-    "Tuple": tuple,
+    "ChainMap": _of_collections("ChainMap"),
+    "Counter": _COUNTER,
+    "DefaultDict": _of_collections("defaultdict"),
+    "Deque": _DEQUE,
+    "Dict": _DICT,
+    "FrozenSet": _FROZENSET,
+    "List": _LIST,
+    "OrderedDict": _of_collections("OrderedDict"),
+    "Set": _SET,
+    "Text": _STR,
+    "Tuple": _TUPLE,
 }
-_ALSO_ACCEPTED_FOR: dict[type, tuple[type, ...]] = {
-    bytes: (bytearray, memoryview),
-    complex: (float, int),
-    float: (int,),
+_ALSO_ACCEPTED_FOR = {
+    builtin_class("bytes"): (builtin_class("bytearray"), builtin_class("memoryview")),
+    builtin_class("complex"): (_FLOAT, _INT),
+    _FLOAT: (_INT,),
 }
 """What type checkers let code pass for a hint, although it is of no subclass (PEP 484, "The numeric tower"). A type test
 such as `isinstance(x, float)` means only the class itself."""
@@ -94,6 +117,13 @@ _ABSTRACT_COLLECTIONS = {
     "ValuesView": "ValuesView",
 }
 """The names in `typing` of those of `collections.abc`."""
+_CLASSES_WHOSE_FIRST_TYPE_IS_THAT_OF_THE_ITEMS = {
+    _abstract_collection("AsyncGenerator"),
+    _abstract_collection("Generator"),
+    StandardObject(
+        "contextlib", "AbstractContextManager", "AbstractContextManager", CLASS
+    ),
+}
 _DECORATORS_KEEPING_THE_RESULT = {
     ("abc", "abstractmethod"),
     ("functools", "cache"),
@@ -115,13 +145,13 @@ _DECORATORS_MAKING_A_CONTEXT_MANAGER = {
     ("contextlib", "contextmanager"),
 }
 _BUILTINS_COPYING_ITEMS = {
-    "frozenset": frozenset,
-    "iter": list,
-    "list": list,
-    "reversed": list,
-    "set": set,
-    "sorted": list,
-    "tuple": list,  # its length is not known, so it counts as a list
+    "frozenset": _FROZENSET,
+    "iter": _LIST,
+    "list": _LIST,
+    "reversed": _LIST,
+    "set": _SET,
+    "sorted": _LIST,
+    "tuple": _LIST,  # its length is not known, so it counts as a list
 }
 _METHODS_THAT_CONTROL_ATTRIBUTES = {
     "__delattr__", "__getattr__", "__getattribute__", "__setattr__", "__slots__"
@@ -161,7 +191,7 @@ class OneOf:
     """An object of the class, or of a subclass of it; with `is_the_class`, the class or a subclass itself."""
 
     of_workspace: Symbol | None = None
-    of_library: Any = None
+    of_library: StandardObject | None = None
     is_the_class: bool = False
     items: tuple[Type, ...] = ()
     """Of a collection: what its items are; for a mapping, its keys and its values."""
@@ -185,10 +215,16 @@ class Known:
 Type = Union[Known, NotKnown]
 
 _NOTHING_YET = Known(frozenset())
-_NONE = OneOf(of_library=type(None))
+_NONE = OneOf(of_library=_NONE_TYPE)
 
 
-def _library(found: type, *items: Type) -> Known:
+def _class_of_constant(value: object) -> StandardObject:
+    if value is None:
+        return _NONE_TYPE
+    return _ELLIPSIS_TYPE if value is ... else builtin_class(type(value).__name__)
+
+
+def _library(found: StandardObject, *items: Type) -> Known:
     return Known(frozenset({OneOf(of_library=found, items=items)}))
 
 
@@ -203,7 +239,7 @@ def _union(types: Iterable[Type]) -> Type:
     return Known(choices, hints)
 
 
-def _new_collection(found: type, *items: Type) -> Known:
+def _new_collection(found: StandardObject, *items: Type) -> Known:
     return Known(
         frozenset(
             {OneOf(of_library=found, items=items, is_a_new_collection=True)},
@@ -247,6 +283,7 @@ class TypeHints:
         self.families = families
         self.context = families.context
         self.bindings = families.bindings
+        self.target = self.context.workspace.target
         self._answers: dict[object, Type] = {}
         self._assumed: dict[object, Type] = {}
         """The questions that are being answered, with what is assumed about each when it depends on itself."""
@@ -357,8 +394,10 @@ class TypeHints:
         """Of a class outside the family: whether an object of the family can count as one of it all the same."""
         if choice.of_workspace is None:
             found = choice.of_library
-            if found in (object, type) or isinstance(found, abc.ABCMeta):
-                return f"{found.__name__} can be an object of any class"
+            if found in (OBJECT, TYPE) or self.target.is_subclass(
+                self.target.metaclass_of(found), _ABC_META
+            ):
+                return f"{found.name} can be an object of any class"
             return None
         name = choice.of_workspace.name
         for ancestor in self._ancestors(choice.of_workspace):
@@ -376,14 +415,14 @@ class TypeHints:
         self, choice: OneOf, family: Family
     ) -> str | None:
         """An object of `class Order(dict)` is a `dict` too."""
-        if not isinstance(choice.of_library, type):
+        if choice.of_library is None:
             return None
         for member, base in self.families.standard_bases(family):
-            classes = classes_it_stands_for(base)
+            classes = self.target.classes_it_stands_for(base)
             if classes is None or any(
-                issubclass(c, choice.of_library) for c in classes
+                self.target.is_subclass(c, choice.of_library) for c in classes
             ):
-                return f"an object of {choice.of_library.__name__} can be an object of {member.node.name}"
+                return f"an object of {choice.of_library.name} can be an object of {member.node.name}"
         return None
 
     def _may_be_another_class(self, class_symbol: Symbol) -> bool:
@@ -422,7 +461,7 @@ class TypeHints:
     def _may_have(self, choice: OneOf, name: str, family: Family) -> bool:
         """Whether an object that is not of the family may have an attribute with the name."""
         if choice.of_workspace is None:
-            if hasattr(choice.of_library, name):
+            if self.target.has_attribute(choice.of_library, name):
                 return True
         else:
             its_family = self.families.family_of(choice.of_workspace)
@@ -447,7 +486,9 @@ class TypeHints:
     def _attributes_named(self, name: str) -> list[Occurrence]:
         return self.bindings.occurrences_of(Symbol(SymbolKind.ATTRIBUTE, "", (), name))
 
-    def _bases(self, class_symbol: Symbol) -> Iterator[Symbol | type | str | None]:
+    def _bases(
+        self, class_symbol: Symbol
+    ) -> Iterator[Symbol | StandardObject | str | None]:
         """Classes of the workspace, of the standard library, the names of others, and None for what is not known."""
         for definition in self.families.definitions[class_symbol]:
             for base in definition.node.bases:
@@ -462,15 +503,22 @@ class TypeHints:
                 ):
                     yield None
                 else:
-                    classes = classes_it_stands_for(standard_object(origin))
+                    base_class = standard_object(self.context, origin)
+                    classes = (
+                        None
+                        if base_class is None
+                        else self.target.classes_it_stands_for(base_class)
+                    )
                     if classes is None:
                         yield origin.name
                     else:
                         yield from classes
 
-    def _ancestors(self, class_symbol: Symbol) -> list[Symbol | type | str | None]:
+    def _ancestors(
+        self, class_symbol: Symbol
+    ) -> list[Symbol | StandardObject | str | None]:
         """The class itself first, then its bases, those of the nearest classes first."""
-        found: list[Symbol | type | str | None] = [class_symbol]
+        found: list[Symbol | StandardObject | str | None] = [class_symbol]
         for ancestor in found:
             if isinstance(ancestor, Symbol):
                 found.extend(b for b in self._bases(ancestor) if b not in found)
@@ -481,9 +529,9 @@ class TypeHints:
         return any(
             ancestor == wanted
             or (
-                isinstance(ancestor, type)
-                and isinstance(wanted, type)
-                and issubclass(ancestor, wanted)
+                isinstance(ancestor, StandardObject)
+                and isinstance(wanted, StandardObject)
+                and self.target.is_subclass(ancestor, wanted)
             )
             for ancestor in self._ancestors(class_symbol)
         )
@@ -513,7 +561,7 @@ class TypeHints:
         if choice == _NONE:
             return "None"
         name = (
-            choice.of_library.__name__
+            choice.of_library.name
             if choice.of_workspace is None
             else choice.of_workspace.name
         )
@@ -539,9 +587,9 @@ class TypeHints:
 
     def _type_of_expression(self, file: SourceFile, node: ast.expr) -> Type:
         if isinstance(node, ast.Constant):
-            return _library(type(node.value))
+            return _library(_class_of_constant(node.value))
         if isinstance(node, ast.JoinedStr):
-            return _library(str)
+            return _library(_STR)
         if isinstance(node, ast.Name):
             return self._type_of_name(file, node)
         if isinstance(node, ast.Attribute):
@@ -559,7 +607,10 @@ class TypeHints:
                 self.type_of(file, node.value),
                 lambda choice: (
                     choice.items[-1]
-                    if choice.items and _is_awaitable(choice.of_library)
+                    if choice.items
+                    and self._is_any(
+                        choice.of_library, _abstract_collection("Awaitable")
+                    )
                     else NotKnown("what `await` gives is not declared")
                 ),
             )
@@ -575,27 +626,27 @@ class TypeHints:
             ):
                 return Known(
                     frozenset(
-                        {OneOf(None, tuple, False, tuple(items), True)},
+                        {OneOf(None, _TUPLE, False, tuple(items), True)},
                     )
                 )
-            collection = set if isinstance(node, ast.Set) else list
+            collection = _SET if isinstance(node, ast.Set) else _LIST
             return _new_collection(collection, *([_union(items)] if items else []))
         if isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp)):
-            collection = set if isinstance(node, ast.SetComp) else list
+            collection = _SET if isinstance(node, ast.SetComp) else _LIST
             return _new_collection(collection, self.type_of(file, node.elt))
         if isinstance(node, ast.Dict):
             if None in node.keys or not node.keys:
-                return _library(dict)
+                return _library(_DICT)
             return _new_collection(
-                dict,
+                _DICT,
                 _union([self.type_of(file, key) for key in node.keys if key]),
                 _union([self.type_of(file, value) for value in node.values]),
             )
         if isinstance(node, ast.DictComp):
             if node.value is None:  # `{**each for each in all}`
-                return _library(dict)
+                return _library(_DICT)
             return _new_collection(
-                dict, self.type_of(file, node.key), self.type_of(file, node.value)
+                _DICT, self.type_of(file, node.key), self.type_of(file, node.value)
             )
         return NotKnown(
             f"nothing says what `{_shortened(file.text_of(node))}` is",
@@ -636,8 +687,8 @@ class TypeHints:
             return Known(frozenset({OneOf(origin, is_the_class=True)}))
         if origin.kind is SymbolKind.BINDING:
             return self._answer(origin, lambda: self._type_of_variable(origin))
-        found = standard_object(origin)
-        if isinstance(found, type):
+        found = standard_object(self.context, origin)
+        if found is not None and found.is_class:
             return Known(frozenset({OneOf(of_library=found, is_the_class=True)}))
         return NotKnown(
             f"nothing says what `{_shortened(file.text_of(node))}` is",
@@ -713,9 +764,9 @@ class TypeHints:
                     found, f"the type hint `{file.text_of(node)}`", _place(file, node)
                 )
                 if node is function.args.vararg:
-                    return _library(tuple, found)
+                    return _library(_TUPLE, found)
                 if node is function.args.kwarg:
-                    return _library(dict, _library(str), found)
+                    return _library(_DICT, _library(_STR), found)
                 return found
             return self._type_of_receiver_parameter(file, binding) or NotKnown(
                 f"{node.arg} has no type hint", file.location_of_node(node)
@@ -890,7 +941,7 @@ class TypeHints:
         results = _union(
             [
                 choice.items[-1]
-                if choice.of_library is types.CoroutineType
+                if choice.of_library == _COROUTINE
                 else Known(frozenset({choice}))
                 for choice in found.choices
             ]
@@ -907,11 +958,15 @@ class TypeHints:
             return NotKnown("the items of a class are not declared")
         if choice.of_workspace is not None:
             return self._each(self._result_of_method(choice, method), self._item_of)
-        if choice.of_library is str:
-            return _library(str)
+        if choice.of_library == _STR:
+            return _library(_STR)
         if choice.has_one_type_for_each_item:
             return _union(choice.items)
-        if choice.items and _is_iterable(choice.of_library):
+        if choice.items and self._is_any(
+            choice.of_library,
+            _abstract_collection("Iterable"),
+            _abstract_collection("AsyncIterable"),
+        ):
             return choice.items[0]
         return NotKnown(f"nothing says what the items of {self._describe(choice)} are")
 
@@ -924,7 +979,7 @@ class TypeHints:
             if choice.has_one_type_for_each_item:
                 return NotKnown("a part of a tuple is not followed")
             return Known(frozenset({replace(choice, is_a_new_collection=True)}))
-        if _is_mapping(choice.of_library):
+        if self._is_mapping(choice.of_library):
             if len(choice.items) == 2:
                 return choice.items[1]
         elif choice.has_one_type_for_each_item:
@@ -935,7 +990,9 @@ class TypeHints:
             ):
                 return choice.items[index.value]
             return _union(choice.items)
-        elif choice.items and _is_sequence(choice.of_library):
+        elif choice.items and self._is_any(
+            choice.of_library, _abstract_collection("Sequence"), _DEQUE
+        ):
             return choice.items[0]
         return self._item_of(replace(choice, items=()))
 
@@ -1082,7 +1139,8 @@ class TypeHints:
 
     def _is_member_of_an_enumeration(self, owner: Symbol, binding: Occurrence) -> bool:
         return binding.role is OccurrenceRole.WRITE and any(
-            isinstance(ancestor, type) and issubclass(ancestor, enum.Enum)
+            isinstance(ancestor, StandardObject)
+            and self.target.is_subclass(ancestor, _ENUM)
             for ancestor in self._ancestors(owner)
         )
 
@@ -1091,7 +1149,7 @@ class TypeHints:
     ) -> str | None:
         """Why an attribute without a hint may hold something else than what the code of the workspace assigns."""
         for symbol in self._classes_sharing_attributes(class_symbol):
-            if any(b is not object for b in self._bases(symbol) if not isinstance(b, Symbol)):  # fmt: skip
+            if any(b != OBJECT for b in self._bases(symbol) if not isinstance(b, Symbol)):  # fmt: skip
                 return f"{symbol.name} has a base class from outside the workspace"
             for definition in self.families.definitions[symbol]:
                 scope = self.bindings.module_of_file(
@@ -1125,7 +1183,9 @@ class TypeHints:
 
     def _is_descriptor(self, choice: OneOf) -> bool:
         if choice.of_workspace is None:
-            return hasattr(choice.of_library, "__get__")
+            return choice.of_library is not None and self.target.has_attribute(
+                choice.of_library, "__get__"
+            )
         return any(
             self.families.bindings_in_class(definition, "__get__")
             for ancestor in self._ancestors(choice.of_workspace)
@@ -1194,7 +1254,7 @@ class TypeHints:
         if not choice.is_the_class:
             return NotKnown(f"nothing says what calling {self._describe(choice)} gives")
         if choice.of_workspace is None:
-            if choice.of_library in (type, object, super):
+            if choice.of_library in (TYPE, OBJECT, builtin_class("super")):
                 return NotKnown("nothing says what class it is")
             return Known(frozenset({OneOf(of_library=choice.of_library)}))
         replaced = self._where_replaced(choice.of_workspace, "__new__")
@@ -1225,7 +1285,7 @@ class TypeHints:
             or any(
                 keyword.arg in (None, "metaclass")
                 and not self._is_library_object(
-                    definition.file, keyword.value, abc.ABCMeta
+                    definition.file, keyword.value, _ABC_META
                 )
                 for keyword in node.keywords
             )
@@ -1238,10 +1298,10 @@ class TypeHints:
         )
 
     def _is_library_object(
-        self, file: SourceFile, node: ast.expr, wanted: object
+        self, file: SourceFile, node: ast.expr, wanted: StandardObject
     ) -> bool:
         origin = origin_of_expression(self.context, file, node)
-        return origin is not None and standard_object(origin) is wanted
+        return origin is not None and standard_object(self.context, origin) == wanted
 
     def _is_of_the_standard_library(self, file: SourceFile, node: ast.expr) -> bool:
         origin = origin_of_expression(self.context, file, node)
@@ -1281,12 +1341,12 @@ class TypeHints:
                 return make(_BUILTINS_COPYING_ITEMS[origin.name], items)
             if origin.name == "enumerate":
                 items = self._each(self.type_of(file, first), self._item_of)
-                pair = OneOf(None, tuple, False, (_library(int), items), True)
-                return _library(list, Known(frozenset({pair})))
+                pair = OneOf(None, _TUPLE, False, (_library(_INT), items), True)
+                return _library(_LIST, Known(frozenset({pair})))
             if origin.name == "next" and len(call.args) == 1:
                 return self._each(self.type_of(file, first), self._item_of)
-        found = standard_object(origin)
-        if isinstance(found, type):
+        found = standard_object(self.context, origin)
+        if found is not None and found.is_class:
             made = self._made_by(OneOf(of_library=found, is_the_class=True))
             return replace(made, location=file.location_of_node(call)) if isinstance(made, NotKnown) else made  # fmt: skip
         return unknown
@@ -1329,7 +1389,7 @@ class TypeHints:
                 f"{choice.of_workspace.name} does not define {name} in the workspace"
             )
         ancestors = self._ancestors(choice.of_workspace)
-        if any(b not in (object, None) for b in ancestors if not isinstance(b, Symbol)) and not any(definition.symbol in ancestors for definition, _ in found):  # fmt: skip
+        if any(b not in (OBJECT, None) for b in ancestors if not isinstance(b, Symbol)) and not any(definition.symbol in ancestors for definition, _ in found):  # fmt: skip
             return NotKnown(
                 f"{name} of {choice.of_workspace.name} may be that of a base class from outside the workspace"
             )
@@ -1354,22 +1414,20 @@ class TypeHints:
             return unknown
         if name == "copy" and not call.args:
             return Known(frozenset({replace(choice, is_a_new_collection=True)}))
-        if _is_mapping(choice.of_library) and len(choice.items) == 2:
+        if self._is_mapping(choice.of_library) and len(choice.items) == 2:
             key, value = choice.items
             if name == "values":
-                return _library(list, value)
+                return _library(_LIST, value)
             if name == "keys":
-                return _library(list, key)
+                return _library(_LIST, key)
             if name == "items":
-                pair = OneOf(None, tuple, False, choice.items, True)
-                return _library(list, Known(frozenset({pair})))
+                pair = OneOf(None, _TUPLE, False, choice.items, True)
+                return _library(_LIST, Known(frozenset({pair})))
             if name in ("get", "pop", "setdefault"):
                 others = [self.type_of(file, argument) for argument in call.args[1:]]
                 return _union([value, Known(frozenset({_NONE})), *others])
             return unknown
-        if name == "pop" and issubclass(
-            choice.of_library, (list, set, collections.deque)
-        ):
+        if name == "pop" and self._is_any(choice.of_library, _LIST, _SET, _DEQUE):
             return choice.items[0]
         return unknown
 
@@ -1423,7 +1481,7 @@ class TypeHints:
                         file.location_of_node(returned),
                     )
             if isinstance(function, ast.AsyncFunctionDef):
-                return _library(types.CoroutineType, found)
+                return _library(_COROUTINE, found)
         return found
 
     def _keeps_the_result(self, file: SourceFile, decorator: ast.expr) -> bool:
@@ -1554,9 +1612,18 @@ class TypeHints:
             return False
         if choice.of_workspace is not None:
             return self._is_subclass(choice.of_workspace, tested)
-        return tested.of_library is not None and issubclass(
+        return tested.of_library is not None and self._is_any(
             choice.of_library, tested.of_library
         )
+
+    def _is_any(self, found: StandardObject | None, *of: StandardObject) -> bool:
+        """Whether the class is, or is based on, one of these."""
+        return found is not None and any(
+            self.target.is_subclass(found, one) for one in of
+        )
+
+    def _is_mapping(self, found: StandardObject | None) -> bool:
+        return self._is_any(found, _abstract_collection("Mapping"))
 
     def _tests_before(
         self, file: SourceFile, node: ast.AST
@@ -1658,7 +1725,7 @@ class TypeHints:
         """Whether a metaclass of the workspace may have `__instancecheck__`."""
         return choice.of_workspace is not None and any(
             keyword.arg in (None, "metaclass")
-            and not self._is_library_object(definition.file, keyword.value, abc.ABCMeta)
+            and not self._is_library_object(definition.file, keyword.value, _ABC_META)
             for ancestor in self._ancestors(choice.of_workspace)
             if isinstance(ancestor, Symbol)
             for definition in self.families.definitions[ancestor]
@@ -1737,7 +1804,9 @@ class _Annotation:
                 return self._type(arguments[0], string)
             if name == "Literal":
                 if all(isinstance(a, ast.Constant) for a in arguments):
-                    return _union([_library(type(a.value)) for a in arguments])
+                    return _union(
+                        [_library(_class_of_constant(a.value)) for a in arguments]
+                    )
                 return self._unknown(
                     node, string, "is not one that the tool understands"
                 )
@@ -1752,11 +1821,11 @@ class _Annotation:
         if found is None:
             return self._unknown(node, string, self._why_it_says_nothing(origin))
         items = [self._type(a, string) for a in arguments if not _is_ellipsis(a)]
-        is_fixed = found is tuple and not any(_is_ellipsis(a) for a in arguments)
-        if _is_generator_type(found):
+        is_fixed = found == _TUPLE and not any(_is_ellipsis(a) for a in arguments)
+        if found in _CLASSES_WHOSE_FIRST_TYPE_IS_THAT_OF_THE_ITEMS:
             items = items[:1]
-        elif found is collections.Counter:
-            items = [*items[:1], _library(int)]
+        elif found == _COUNTER:
+            items = [*items[:1], _library(_INT)]
         return Known(
             frozenset({OneOf(None, found, False, tuple(items), is_fixed)}),
         )
@@ -1790,19 +1859,19 @@ class _Annotation:
             return "does not say of which class the object is"
         return "is from a package that the tool does not look into"
 
-    def _library_class(self, origin: Symbol) -> Any:
+    def _library_class(self, origin: Symbol) -> StandardObject | None:
         if origin.kind is SymbolKind.EXTERNAL and origin.module in _TYPING_MODULES:
             if origin.name in _ABSTRACT_COLLECTIONS:
-                return getattr(
-                    collections.abc, _ABSTRACT_COLLECTIONS[origin.name], None
+                return self.hints.target.standard_object(
+                    "collections.abc", _ABSTRACT_COLLECTIONS[origin.name]
                 )
             if origin.name in _CLASSES_THAT_TYPING_NAMES:
                 return _CLASSES_THAT_TYPING_NAMES[origin.name]
             if origin.name not in ("BinaryIO", "IO", "TextIO"):
                 return None
             origin = Symbol(SymbolKind.EXTERNAL, "typing", (), origin.name)
-        found = standard_object(origin)
-        return found if isinstance(found, type) else None
+        found = standard_object(self.context, origin)
+        return found if found is not None and found.is_class else None
 
     def _alias(
         self, node: ast.expr, string: ast.Constant | None, alias: Symbol
@@ -1869,7 +1938,7 @@ class _Annotation:
             symbol = Symbol(SymbolKind.BINDING, self.file.module_key, (), name)
             return meanings.of_symbol(symbol).certain
         builtin = Symbol(SymbolKind.BUILTIN, "", (), name)
-        return builtin if standard_object(builtin) is not None else None
+        return builtin if standard_object(self.context, builtin) is not None else None
 
 
 # ---- syntax ----
@@ -1941,26 +2010,3 @@ def _statements_of(function: ast.AST, *kinds: type) -> Iterator[Any]:
 
 def _is_generator(function: ast.AST) -> bool:
     return any(True for _ in _statements_of(function, ast.Yield, ast.YieldFrom))
-
-
-def _is_iterable(found: type) -> bool:
-    return issubclass(found, (collections.abc.Iterable, collections.abc.AsyncIterable))
-
-
-def _is_mapping(found: type) -> bool:
-    return issubclass(found, collections.abc.Mapping)
-
-
-def _is_sequence(found: type) -> bool:
-    return issubclass(found, (collections.abc.Sequence, collections.deque))
-
-
-def _is_awaitable(found: Any) -> bool:
-    return isinstance(found, type) and issubclass(found, collections.abc.Awaitable)
-
-
-def _is_generator_type(found: type) -> bool:
-    return found is collections.abc.Generator or found in (
-        getattr(collections.abc, "AsyncGenerator", None),  # new in Python 3.6
-        getattr(contextlib, "AbstractContextManager", None),  # new in Python 3.6
-    )
