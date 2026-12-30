@@ -7,11 +7,11 @@ Comprehension scopes are not compared: since Python 3.12 they are inlined into t
 
 from __future__ import annotations
 
-import symtable
 from dataclasses import dataclass
 
 from riktigrefactor.protocol import SemanticModelError
 from riktigrefactor.strict_zip import zip_strict
+from riktigrefactor.target_python import CompiledScope, DoesNotCompileError, Target
 
 _COMPREHENSION_TABLE_NAMES = {"listcomp", "setcomp", "dictcomp", "genexp"}
 _INTERNAL_NAME_PREFIXES = (".",)
@@ -39,45 +39,33 @@ class ScopeSummary:
     classifications: dict[str, str]
 
 
-def _flatten(table: symtable.SymbolTable) -> list[symtable.SymbolTable]:
+def _flatten(table: CompiledScope) -> list[CompiledScope]:
     flattened = []
-    for child in table.get_children():
+    for child in table.children:
         flattened.append(child)
         flattened.extend(_flatten(child))
     return flattened
 
 
-def _classification_of(symbol: symtable.Symbol) -> str:
-    """Uses is_declared_global and is_local instead of is_global, which treats every function named "top" as the module."""
-    if symbol.is_free():
-        return "free"
-    if symbol.is_declared_global():
-        return "global"
-    if symbol.is_local():
-        return "local"
-    return "global"
-
-
-def check_against_symtable(path: str, text: str, summaries: list[ScopeSummary]) -> None:
+def check_against_symtable(
+    target: Target, path: str, text: str, summaries: list[ScopeSummary]
+) -> None:
     try:
-        root = symtable.symtable(text, path, "exec")
-    except SyntaxError as error:
+        root = target.module_scope(path, text)
+    except DoesNotCompileError as error:
         raise SemanticModelError(
             f"{path}: the symbol table cannot be built: {error}"
         ) from error
-    tables_by_key: dict[tuple[str, str, int], list[symtable.SymbolTable]] = {}
+    tables_by_key: dict[tuple[str, str, int], list[CompiledScope]] = {}
     for table in _flatten(root):
-        table_type = table.get_type()
-        if table_type not in ("function", "class"):
+        if table.kind not in ("function", "class"):
             continue
-        name = table.get_name()
-        if table_type == "function" and name in _COMPREHENSION_TABLE_NAMES:
+        name = table.name
+        if table.kind == "function" and name in _COMPREHENSION_TABLE_NAMES:
             continue
         if name == "lambda":
             name = "<lambda>"
-        tables_by_key.setdefault((table_type, name, table.get_lineno()), []).append(
-            table
-        )
+        tables_by_key.setdefault((table.kind, name, table.line), []).append(table)
     summaries_by_key: dict[tuple[str, str, int], list[ScopeSummary]] = {}
     for summary in summaries:
         summaries_by_key.setdefault(
@@ -91,15 +79,14 @@ def check_against_symtable(path: str, text: str, summaries: list[ScopeSummary]) 
             _compare(path, summary, table)
 
 
-def _compare(path: str, summary: ScopeSummary, table: symtable.SymbolTable) -> None:
+def _compare(path: str, summary: ScopeSummary, table: CompiledScope) -> None:
     for name, ours in summary.classifications.items():
         if name in _IMPLICIT_NAMES or name.startswith(_INTERNAL_NAME_PREFIXES):
             continue
-        try:
-            symbol = table.lookup(name)
-        except KeyError:
+        if name not in table.names:
             continue
-        theirs = _classification_of(symbol)
+        how = table.names[name]
+        theirs = "global" if how in ("declared global", "implicit global") else how
         if ours != theirs:
             raise SemanticModelError(
                 f"{path}: line {summary.line}: we classify {name} in {summary.name} as {ours}, "

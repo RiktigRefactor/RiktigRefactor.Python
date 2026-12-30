@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 
 from riktigrefactor.join_nested_ifs import join_nested_ifs
@@ -15,14 +13,16 @@ from riktigrefactor.protocol import (
     Success,
 )
 from riktigrefactor.split_and_condition import split_and_condition
+from riktigrefactor.target_python import RUNNING_PYTHON, Target
 from riktigrefactor.workspace import Workspace
 
 
 @pytest.fixture
 def refactor(tmp_path):
-    def run(refactoring, request_class, program: str):
+    def run(refactoring, request_class, program: str, target: Target):
         (tmp_path / "main.py").write_bytes(program.encode())
         workspace = Workspace.load(tmp_path)
+        workspace.target = target
         result = refactoring(
             request_class("main.py", Position(1, 1), experimental=True), workspace
         )
@@ -36,14 +36,16 @@ def refactor(tmp_path):
 
 @pytest.fixture
 def split(refactor):
-    return lambda program: refactor(
-        split_and_condition, SplitAndConditionRequest, program
+    return lambda program, target=RUNNING_PYTHON: refactor(
+        split_and_condition, SplitAndConditionRequest, program, target
     )
 
 
 @pytest.fixture
 def join(refactor):
-    return lambda program: refactor(join_nested_ifs, JoinNestedIfsRequest, program)
+    return lambda program, target=RUNNING_PYTHON: refactor(
+        join_nested_ifs, JoinNestedIfsRequest, program, target
+    )
 
 
 AND_CONDITION = "if 1 and 2:\n    a = 1\n    b = 2\n"
@@ -83,12 +85,6 @@ def test_a_continuation_line_indented_less_than_the_body_stays(join):
     )
 
 
-needs_python_3_5_or_3_6 = pytest.mark.skipif(
-    sys.version_info >= (3, 7), reason="later versions test each operand once"
-)
-
-
-@needs_python_3_5_or_3_6
 @pytest.mark.parametrize(
     "condition",
     [
@@ -100,8 +96,18 @@ needs_python_3_5_or_3_6 = pytest.mark.skipif(
         "not (a and b) and c",
     ],
 )
-def test_operands_that_may_be_tested_twice_are_refused(split, condition):
-    assert split("if " + condition + ": pass\n") == "truth-test-count-changes"
+def test_operands_that_may_be_tested_twice_before_python_3_7(split, condition):
+    program = "if " + condition + ": pass\n"
+
+    assert split(program, Target((3, 6))) == "truth-test-count-changes"
+    assert split(program, Target((3, 7))).startswith("if ")
+
+
+def test_joined_conditions_that_may_be_tested_twice_before_python_3_7(join):
+    program = "if a:\n    if b: pass\n"
+
+    assert join(program, Target((3, 6))) == "truth-test-count-changes"
+    assert join(program, Target((3, 7))) == "if a and b: pass\n"
 
 
 @pytest.mark.parametrize("first", ["a is b", "not a", "a in b", "(a is b or not c)"])

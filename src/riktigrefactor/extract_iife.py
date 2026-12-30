@@ -17,8 +17,6 @@ import ast
 import bisect
 import builtins
 import re
-import symtable
-import sys
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
@@ -75,7 +73,6 @@ from riktigrefactor.repeated_truth_tests import (
 )
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
-    LAZY_ANNOTATIONS_AVAILABLE,
     ModuleBindings,
     Occurrence,
     OccurrenceRole,
@@ -98,6 +95,7 @@ from riktigrefactor.source_statements import (
     string_continuation_lines,
 )
 from riktigrefactor.strict_zip import zip_strict
+from riktigrefactor.target_python import DoesNotCompileError
 from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import OffsetShifter, symbols_after_edits, verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -2169,7 +2167,8 @@ class Extraction:
             return False
 
         annotations_are_evaluated = (
-            not LAZY_ANNOTATIONS_AVAILABLE and self.scope.kind is not ScopeKind.FUNCTION
+            not self.workspace.target.evaluates_annotations_lazily
+            and self.scope.kind is not ScopeKind.FUNCTION
         )
         if isinstance(statement, ast.Assign):
             for target in statement.targets:
@@ -2713,34 +2712,30 @@ class Extraction:
             text = f"{text[:after_keyword]} {marker}{comma}{text[after_keyword:]}"
             parameters = (marker, *parameters)
         try:
-            table = symtable.symtable(text, new_file.path, "exec")
-        except SyntaxError as error:
+            module = self.workspace.target.module_scope(new_file.path, text)
+        except DoesNotCompileError as error:
             raise failed(
                 f"The symbol table of the edited file cannot be built: {error}"
             ) from error
         found = False
-        stack = list(table.get_children())
+        stack = list(module.children)
         while stack:
             current = stack.pop()
-            stack.extend(current.get_children())
+            stack.extend(current.children)
             names = ("lambda", "<lambda>") if kind == "lambda" else (name,)
-            if current.get_type() != "function" or current.get_name() not in names:
+            if current.kind != "function" or current.name not in names:
                 continue
-            if (
-                current.get_lineno() != generated.lineno
-                or _parameters_of(current) != parameters
-            ):
+            if current.line != generated.lineno or current.parameters != parameters:
                 continue
             found = True
-            if current.get_frees():
+            free = [n for n, how in current.names.items() if how == "free"]
+            if free:
                 raise failed(
-                    f"The generated function has free variables: {', '.join(current.get_frees())}."
+                    f"The generated function has free variables: {', '.join(free)}."
                 )
-            for symbol in current.get_symbols():
-                if symbol.is_declared_global():
-                    raise failed(
-                        f"The generated function declares {symbol.get_name()} global."
-                    )
+            for variable, how in current.names.items():
+                if how == "declared global":
+                    raise failed(f"The generated function declares {variable} global.")
         if not found:
             raise failed(
                 "The generated function is missing from the symbol table of the edited file."
@@ -3026,11 +3021,3 @@ def _nodes_that_run_in_the_same_function(node: ast.AST) -> Iterable[ast.AST]:
     for child in ast.iter_child_nodes(node):
         if not any(child is statement for statement in body):
             yield from _nodes_that_run_in_the_same_function(child)
-
-
-def _parameters_of(function: symtable.Function) -> tuple[str, ...]:
-    if sys.version_info < (3, 6):  # get_parameters has another order
-        return tuple(
-            name for name in function._table.varnames[: len(function.get_parameters())]
-        )
-    return tuple(function.get_parameters())

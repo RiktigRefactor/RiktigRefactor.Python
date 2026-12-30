@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import sys
 from collections.abc import Iterator
 
 from riktigrefactor.annotation_readers import FunctionNode
@@ -139,6 +138,7 @@ class _Adding:
                 file.text, file.end_offset(target), file.start_offset(statement.value)
             )
         )
+        python = self.context.workspace.target
         why = None
         if (
             not isinstance(target, (ast.Name, ast.Attribute))
@@ -146,9 +146,11 @@ class _Adding:
             or file.text[after] != "="
         ):
             why = "Only a name or an attribute without parentheses can get a type in an assignment."
-        elif sys.version_info < (3, 6):
+        elif not python.has_annotated_variables:
             why = "Before Python 3.6, a variable or attribute cannot have a type."
-        elif sys.version_info < (3, 8) and _needs_parentheses(file, statement.value):
+        elif python.needs_parentheses_around_annotated_values and _needs_parentheses(
+            file, statement.value
+        ):
             why = "Before Python 3.8, the value has to be in parentheses when the variable has a type."
         holder = self.writing.scope_around(statement)
         if why is None and not isinstance(holder, FUNCTIONS):

@@ -5,12 +5,15 @@ Condition and Remove Empty Conditional.
 from __future__ import annotations
 
 import ast
-import symtable
-import types
-import warnings
 from collections.abc import Iterator, Sequence
 
 from riktigrefactor.protocol import RefusalCodes, RefusalError
+from riktigrefactor.target_python import (
+    CompiledCode,
+    CompiledScope,
+    DoesNotCompileError,
+    Target,
+)
 from riktigrefactor.workspace import SourceFile
 
 
@@ -22,10 +25,6 @@ class DroppedCodeCodes:
     CLASS_CELL_WOULD_CHANGE = "class-cell-would-change"
     DROPPED_ANNOTATION = "dropped-annotation"
     DOCSTRING_WOULD_CHANGE = "docstring-would-change"
-
-
-_GENERATOR_AND_COROUTINE_FLAGS = 0x20 | 0x80 | 0x100 | 0x200
-"""CO_GENERATOR, CO_COROUTINE, CO_ITERABLE_COROUTINE, and CO_ASYNC_GENERATOR (see the `inspect` module)."""
 
 
 def check_docstring_stays(
@@ -90,17 +89,6 @@ def check_no_annotation_is_dropped(
             )
 
 
-def _scope_classification(symbol: symtable.Symbol) -> str:
-    """How the compiler looks the name up; `is_global` is avoided, as it is wrong in functions named "top"."""
-    if symbol.is_free():
-        return "free"
-    if symbol.is_declared_global():
-        return "declared global"
-    if symbol.is_local():
-        return "local"
-    return "implicit global"
-
-
 def _same_lookup(is_module: bool, before: str, after: str) -> bool:
     """At module level a local and an implicit global are both looked up by name in the module's namespace."""
     module_level_names = {"local", "implicit global"}
@@ -110,7 +98,7 @@ def _same_lookup(is_module: bool, before: str, after: str) -> bool:
 
 
 def check_scopes_stay(
-    file: SourceFile, new_text: str, dropped: Sequence[ast.AST]
+    target: Target, file: SourceFile, new_text: str, dropped: Sequence[ast.AST]
 ) -> None:
     """Every name that is left is local, global, or free in the same scopes as before.
 
@@ -121,9 +109,9 @@ def check_scopes_stay(
     for node in dropped:
         dropped_lines.update(range(node.lineno, node.end_lineno + 1))
     try:
-        before = symtable.symtable(file.text, file.path, "exec")
-        after = symtable.symtable(new_text, file.path, "exec")
-    except SyntaxError as error:
+        before = target.module_scope(file.path, file.text)
+        after = target.module_scope(file.path, new_text)
+    except DoesNotCompileError as error:
         raise RefusalError(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             f"The symbol table cannot be built: {error}",
@@ -132,36 +120,29 @@ def check_scopes_stay(
     def refuse(message: str) -> RefusalError:
         return RefusalError(DroppedCodeCodes.DROPPED_CODE_CHANGES_SCOPES, message)
 
-    def compare(old: symtable.SymbolTable, new: symtable.SymbolTable) -> None:
-        if (old.get_type(), old.get_name()) != (new.get_type(), new.get_name()):
+    def compare(old: CompiledScope, new: CompiledScope) -> None:
+        if (old.kind, old.name) != (new.kind, new.name):
             raise refuse(
-                f"The scope {old.get_name()} does not match {new.get_name()} after the change."
+                f"The scope {old.name} does not match {new.name} after the change."
             )
-        scope = f"the {old.get_type()} {old.get_name()}"
-        if old.get_type() == "module":
+        scope = f"the {old.kind} {old.name}"
+        if old.kind == "module":
             scope = "the module"
-        for name in new.get_identifiers():
-            try:
-                old_symbol = old.lookup(name)
-            except KeyError:
-                raise refuse(
-                    f"{name} appears in {scope} only after the change."
-                ) from None
-            old_classification = _scope_classification(old_symbol)
-            new_classification = _scope_classification(new.lookup(name))
+        for name, new_classification in new.names.items():
+            if name not in old.names:
+                raise refuse(f"{name} appears in {scope} only after the change.")
+            old_classification = old.names[name]
             if not _same_lookup(
-                old.get_type() == "module", old_classification, new_classification
+                old.kind == "module", old_classification, new_classification
             ):
                 raise refuse(
                     f"{name} in {scope} is {old_classification} only because of the dropped code; "
                     f"without it, it would be {new_classification}."
                 )
         old_children = [
-            child
-            for child in old.get_children()
-            if child.get_lineno() not in dropped_lines
+            child for child in old.children if child.line not in dropped_lines
         ]
-        new_children = new.get_children()
+        new_children = new.children
         if len(old_children) != len(new_children):
             raise refuse(f"The scopes inside {scope} differ after the change.")
         for old_child, new_child in zip(old_children, new_children):
@@ -171,7 +152,11 @@ def check_scopes_stay(
 
 
 def check_enclosing_code_stays(
-    file: SourceFile, parents: dict[int, ast.AST], statement: ast.If, new_text: str
+    target: Target,
+    file: SourceFile,
+    parents: dict[int, ast.AST],
+    statement: ast.If,
+    new_text: str,
 ) -> None:
     """Dropped code can decide what kind of code an enclosing function or class body compiles to.
 
@@ -179,27 +164,25 @@ def check_enclosing_code_stays(
     class body create `__class__` (passed to the metaclass as `__classcell__`), and an annotation scope makes it
     create `__classdict__` (`__classdictcell__`).
     """
-    old_codes = list(_code_objects(_compiled(file, file.text)))
-    new_codes = list(_code_objects(_compiled(file, new_text)))
+    old_codes = target.compiled_codes(file.path, file.text)
+    new_codes = target.compiled_codes(file.path, new_text)
     node = parents.get(id(statement))
     while node is not None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             old_code = _code_of(old_codes, node)
             new_code = _code_of(new_codes, node)
-            if isinstance(node, ast.ClassDef) and set(old_code.co_cellvars) != set(
-                new_code.co_cellvars
-            ):
+            if isinstance(node, ast.ClassDef) and old_code.cells != new_code.cells:
                 raise RefusalError(
                     DroppedCodeCodes.CLASS_CELL_WOULD_CHANGE,
                     f"The dropped code is what makes the class {node.name} create "
-                    f"{', '.join(sorted(set(old_code.co_cellvars) - set(new_code.co_cellvars)))}, which its metaclass "
+                    f"{', '.join(sorted(old_code.cells - new_code.cells))}, which its metaclass "
                     "receives.",
                     file.location_of_node(node),
                 )
-            old_kind = old_code.co_flags & _GENERATOR_AND_COROUTINE_FLAGS
             if (
                 not isinstance(node, ast.ClassDef)
-                and old_kind != new_code.co_flags & _GENERATOR_AND_COROUTINE_FLAGS
+                and old_code.generator_and_coroutine_flags
+                != new_code.generator_and_coroutine_flags
             ):
                 raise RefusalError(
                     DroppedCodeCodes.FUNCTION_KIND_WOULD_CHANGE,
@@ -209,16 +192,10 @@ def check_enclosing_code_stays(
         node = parents.get(id(node))
 
 
-def _compiled(file: SourceFile, text: str) -> types.CodeType:
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        return compile(text, file.path, "exec", dont_inherit=True)
-
-
 def _code_of(
-    codes: list[types.CodeType],
+    codes: Sequence[CompiledCode],
     definition: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef,
-) -> types.CodeType:
+) -> CompiledCode:
     """The code of a definition that starts before the edit, so its first line is the same before and after it."""
     first_line = min(
         [
@@ -229,7 +206,7 @@ def _code_of(
     found = [
         code
         for code in codes
-        if code.co_name == definition.name and code.co_firstlineno == first_line
+        if code.name == definition.name and code.first_line == first_line
     ]
     if len(found) != 1:
         raise RefusalError(
@@ -237,10 +214,3 @@ def _code_of(
             f"The code of {definition.name} was not found exactly once.",
         )
     return found[0]
-
-
-def _code_objects(code: types.CodeType) -> Iterator[types.CodeType]:
-    yield code
-    for constant in code.co_consts:
-        if isinstance(constant, types.CodeType):
-            yield from _code_objects(constant)

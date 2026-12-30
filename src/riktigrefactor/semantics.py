@@ -36,7 +36,6 @@ from __future__ import annotations
 import ast
 import builtins
 import functools
-import sys
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -63,10 +62,9 @@ from riktigrefactor.names_set_by_spelling import (
 from riktigrefactor.protocol import SemanticModelError
 from riktigrefactor.string_enum import StrEnum
 from riktigrefactor.symtable_check import ScopeSummary, check_against_symtable
+from riktigrefactor.target_python import Target
 from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.workspace import SourceFile, Workspace
-
-LAZY_ANNOTATIONS_AVAILABLE = sys.version_info >= (3, 14)
 
 
 class ScopeKind(StrEnum):
@@ -627,7 +625,7 @@ class _ImportAliasSpec:
 class _FileScopeWalker(ast.NodeVisitor):
     """Builds the scope tree and collects every identifier occurrence, without resolving anything yet."""
 
-    def __init__(self, file: SourceFile) -> None:
+    def __init__(self, file: SourceFile, target: Target) -> None:
         self.file = file
         self.scopes: list[Scope] = []
         self.pending: list[_Pending] = []
@@ -635,7 +633,8 @@ class _FileScopeWalker(ast.NodeVisitor):
         self.scope_by_node_id: dict[int, Scope] = {}
         self.dynamic_name_uses: list[DynamicNameUse] = []
         self.lazy_annotations = (
-            LAZY_ANNOTATIONS_AVAILABLE and not self._imports_future_annotations()
+            target.evaluates_annotations_lazily
+            and not self._imports_future_annotations()
         )
         self.root = self._new_scope(ScopeKind.MODULE, file.tree, None, "<module>", None)
         self.scope = self.root
@@ -1332,7 +1331,7 @@ class _WorkspaceAnalyzer:
 
     def analyze(self) -> WorkspaceBindings:
         for file in self.workspace.files.values():
-            walker = _FileScopeWalker(file)
+            walker = _FileScopeWalker(file, self.workspace.target)
             walker.walk()
             self.walkers[file.path] = walker
             self.resolvers[file.path] = _FileResolver(
@@ -1475,7 +1474,7 @@ class _WorkspaceAnalyzer:
                         scope.classifications,
                     )
                 )
-        check_against_symtable(file.path, file.text, summaries)
+        check_against_symtable(self.workspace.target, file.path, file.text, summaries)
 
     def _dynamic_uses_from_occurrences(
         self, path: str, occurrences: list[Occurrence]

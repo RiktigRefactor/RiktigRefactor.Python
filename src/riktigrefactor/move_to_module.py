@@ -12,7 +12,6 @@ import ast
 import builtins
 import importlib.util
 import keyword
-import warnings as python_warnings
 from collections.abc import Callable
 from typing import Tuple, Union
 
@@ -83,6 +82,7 @@ from riktigrefactor.source_statements import (
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.strings_as_types import check_no_string_names_as_a_type
 from riktigrefactor.suspect_calls import suspect_used_by
+from riktigrefactor.target_python import DoesNotCompileError
 from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace, module_name_for_path
@@ -862,12 +862,10 @@ class _Move:
         new_texts = self.workspace.apply_edits(edits)
         new_workspace = self.workspace.with_texts(new_texts)
         for path, text in new_texts.items():
-            with python_warnings.catch_warnings():
-                python_warnings.simplefilter("ignore")
-                try:
-                    compile(text, path, "exec", dont_inherit=True)
-                except SyntaxError as error:
-                    raise failed(f"{path} does not compile: {error}") from error
+            try:
+                self.workspace.target.check_compiles(path, text)
+            except DoesNotCompileError as error:
+                raise failed(f"{path} does not compile: {error}") from error
         new_bindings = analyze_workspace(new_workspace)
         moved = new_workspace.file(self.target.path).tree.body[-1]
         if syntax_trees.dump(moved) != syntax_trees.dump(self.function):

@@ -2,6 +2,19 @@
 
 ## Remaining work
 
+- Run on the last 4 minor versions of Python only (3.12 to 3.15 now, 3.13 to 3.16 once 3.16 is released), so that the code can use newer Python.
+  For an older target, the engine then runs on the newest installed version of these, and a small probe on the target's Python.
+  `Target` in [target_python.py](src/riktigrefactor/target_python.py) is the first step; next:
+  1. Move the rest of what depends on the target's version behind `Target`:
+     - Facts about the standard library, which are read from the running Python: `standard_object` in `class_namespaces.py`, and the about 34 modules that use it, import modules of the standard library by name, or read `builtins`, `keyword`, or `sys.stdlib_module_names`.
+     - The tables in `names_looked_up.py` and `implicit_submodules.py`, which are constants of the module with more entries for Python 3.5 and 3.6.
+     - Which code parses: `syntax_trees.parse` is also given pieces of code, such as types in strings, which a newer Python may accept and the target not.
+     - `simplify_constant_condition.py` evaluates conditions made of literals with the running Python, where a warning counts as an error.
+       Decide whether that needs the target, as only the warnings differ between versions.
+  1. Let `Workspace.load` take the target: it uses the running Python.
+  1. Write the probe, which shares its code with the answers that `Target` gives in the same process, and passes a `RecursionError` on.
+  1. Compare the verdicts with and without the probe, on the same version, for all test cases and the corpus.
+  1. Raise the minimum to the last 4 versions, and delete `npm/older_python*.py` and what only repairs the syntax trees of older versions, such as `syntax_trees_before_python_3_8.py`.
 - Recognize functions under any name: `uses_of` in `name_meanings.py` finds every use, and Rename's checks ask it.
   Still to route: the checks of the other refactorings, which the baseline in [tests/test_no_new_spelling_checks.py](tests/test_no_new_spelling_checks.py) lists.
   - Add Type Annotation still finds `get_type_hints`, `get_annotations`, `getfullargspec`, `create_autospec` and `singledispatch` by their spelling.
