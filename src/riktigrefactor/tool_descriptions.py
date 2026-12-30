@@ -82,6 +82,10 @@ OPTIONS = {
         "additionalProperties": {"type": "string"},
         "description": "Instead of `type`: the types of parameters by name, and of the returned value as `return`.",
     },
+    "typeImports": _names(
+        "Import statements that the types need, such as `from shop import Order`, one in each string. They are written "
+        "under `if TYPE_CHECKING:`, where they never run, so Python before 3.14 needs the type in quotes."
+    ),
     "allowAnnotationReaders": _boolean(
         "Go on although something may read the type while the program runs, taking the user's word that nothing changes what "
         "it does because of it, with a warning at each such reader. What exists to use the types, such as `singledispatch` "
@@ -298,7 +302,7 @@ TOOL_DESCRIPTIONS = {
         "Nothing that visibly gets the function can read its annotations at run time, and a type that Python evaluates is "
         "certain to work. Code that finds the function by a computed name is not looked for.",
         ("annotations-may-be-read", "annotation-may-fail", "type-not-certain"),
-        ("type", "types", "allowAnnotationReaders"),
+        ("type", "types", "typeImports", "allowAnnotationReaders"),
     ),
     "change-type-annotation": ToolDescription(
         "Gives a parameter, a returned value, a variable or an attribute that has a type another one, and proves that the "
@@ -310,7 +314,7 @@ TOOL_DESCRIPTIONS = {
         "where Python evaluates it, and nothing misses the old one. Code that finds the function by a computed name is "
         "not looked for.",
         ("annotations-may-be-read", "old-type-not-certain", "not-annotated"),
-        ("type", "types", "allowAnnotationReaders"),
+        ("type", "types", "typeImports", "allowAnnotationReaders"),
     ),
     "unroll-loop": ToolDescription(
         "Replaces a small `for` loop with a copy of its body for each value.",

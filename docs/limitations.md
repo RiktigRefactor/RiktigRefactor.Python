@@ -413,7 +413,11 @@ This applies to every refactoring that checks for code using a module-level name
 
 - Variables in the body of a class are refused, and so is an attribute that is assigned outside a function.
 - A variable gets its type only where it is assigned: `x: int` without a value is not added.
-- Whether the type is right is not checked, and no import is added for it.
+- Whether the type is right is not checked, nor whether an import of `typeImports` finds something.
+- With `typeImports`, the names of the types exist only for type checkers, so code outside the workspace that evaluates the type fails with a `NameError`.
+- `typeImports` needs a name that is new in the file: a function that imports `Order` itself is enough for a refusal (`type-import-name-taken`).
+- Where the file does not import `TYPE_CHECKING` yet, `typeImports` adds it, and runs `typing` if nothing did before.
+  Code that lists the names of the module sees it, as `dir(settings)` does, and so does code that finds it by a name or in a string that it computes.
 - Code outside the workspace that reads annotations is not seen: a documentation generator, or a framework that finds the module or a test by itself, as pytest and its plugins do.
   Plugins such as pytest-asyncio, anyio, Hypothesis and typeguard get every test, with a mark of pytest or without one, and may read its annotations.
 - `__annotations__`, `inspect.signature`, `help`, and the source text show the type; that is refused only where the workspace may read it.

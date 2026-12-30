@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import importlib
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
@@ -695,19 +696,35 @@ def _is_type_checking(test: ast.expr, names: _ModuleNames) -> bool:
     )
 
 
+_PATH_TO_TYPE_CHECKING = re.compile(r"(?:[\w:]*\.)*TYPE_CHECKING")
+
+
 def type_checking_may_be_set(workspace: Workspace) -> bool:
-    """Something in the workspace may assign `typing.TYPE_CHECKING`, as `typing.TYPE_CHECKING = True` or with setattr."""
+    return any(True for _ in places_that_may_set_type_checking(workspace))
+
+
+def places_that_may_set_type_checking(
+    workspace: Workspace,
+) -> Iterator[tuple[SourceFile, ast.AST]]:
+    """What in the workspace may assign `typing.TYPE_CHECKING`, as `typing.TYPE_CHECKING = True`, setattr,
+    `mock.patch("typing.TYPE_CHECKING", True)`, or `mock.patch.multiple("typing", TYPE_CHECKING=True)` do.
+    """
     for file in workspace.files.values():
         for node in ast.walk(file.tree):
-            if (
+            is_set_as_attribute = (
                 isinstance(node, ast.Attribute)
                 and node.attr == "TYPE_CHECKING"
                 and not isinstance(node.ctx, ast.Load)
-            ):
-                return True
-            if isinstance(node, ast.Constant) and node.value == "TYPE_CHECKING":
-                return True
-    return False
+            )
+            is_spelled_in_a_string = (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and _PATH_TO_TYPE_CHECKING.fullmatch(node.value) is not None
+            )
+            if is_set_as_attribute or is_spelled_in_a_string:
+                yield file, node
+            elif isinstance(node, ast.keyword) and node.arg == "TYPE_CHECKING":
+                yield file, node.value  # a keyword has no position before Python 3.9
 
 
 def _attribute_is_read_anywhere(workspace: Workspace, name: str) -> bool:

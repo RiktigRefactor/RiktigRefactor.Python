@@ -74,13 +74,21 @@ def test_a_module_that_imports_itself_through_another_has_import_effects() -> No
     )
 
 
-def test_type_checking_set_anywhere_gives_import_effects() -> None:
+@pytest.mark.parametrize(
+    "code_that_sets_it",
+    [
+        "import typing\n\ntyping.TYPE_CHECKING = True\n",
+        "from unittest import mock\n\nmock.patch('typing.TYPE_CHECKING', True).start()\n",
+        "from unittest import mock\n\nmock.patch.multiple('typing', TYPE_CHECKING=True).start()\n",
+    ],
+)
+def test_type_checking_set_anywhere_gives_import_effects(
+    code_that_sets_it: str,
+) -> None:
     lib = (
         "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    print('loading')\n"
     )
-    assert first_import_has_effects(
-        lib=lib, other="import typing\n\ntyping.TYPE_CHECKING = True\n"
-    )
+    assert first_import_has_effects(lib=lib, other=code_that_sets_it)
 
 
 def test_a_package_that_may_do_something_gives_its_modules_import_effects() -> None:

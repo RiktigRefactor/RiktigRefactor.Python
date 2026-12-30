@@ -8,7 +8,7 @@ import bisect
 import re
 from collections.abc import Iterator
 from dataclasses import replace
-from typing import Any, Tuple
+from typing import TYPE_CHECKING, Any, Tuple
 
 from riktigrefactor.protocol import (
     ChangeCommentRequest,
@@ -27,6 +27,21 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.workspace import SourceFile, Workspace
 
+if TYPE_CHECKING:
+    from riktigrefactor.protocol import (
+        ChainExclusiveIfsRequest,
+        ConvertToInstanceMethodRequest,
+        ExtractObjectFromArgumentsRequest,
+        InlineFunctionRequest,
+        IntroduceEmptyConditionalRequest,
+        MakeMethodStaticRequest,
+        MoveStaticMemberRequest,
+        MoveToModuleRequest,
+        RemoveEmptyConditionalRequest,
+        ReorderParametersRequest,
+        SplitVariableRequest,
+    )
+
 _LINE_BREAK = re.compile(r"\r\n|\r")
 _MOST_PLACES_LISTED = 10
 _LONGEST_SELECTION_QUOTED = 200
@@ -43,7 +58,18 @@ def check_selection_pattern(
     | ReplaceConditionWithKnownValueRequest
     | ChangeCommentRequest
     | RemoveCommentRequest
-    | CursorRequest,
+    | CursorRequest
+    | ChainExclusiveIfsRequest
+    | ConvertToInstanceMethodRequest
+    | ExtractObjectFromArgumentsRequest
+    | InlineFunctionRequest
+    | IntroduceEmptyConditionalRequest
+    | MakeMethodStaticRequest
+    | MoveStaticMemberRequest
+    | MoveToModuleRequest
+    | RemoveEmptyConditionalRequest
+    | ReorderParametersRequest
+    | SplitVariableRequest,
     workspace: Workspace,
 ) -> None:
     """Raises `RefusalError` unless the request has no pattern or the pattern describes the code at its location."""

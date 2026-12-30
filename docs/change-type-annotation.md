@@ -24,7 +24,8 @@ class Order:
 ```
 
 - The cursor and `--type` are those of [Add Type Annotation](add-type-annotation.md), but a type is always needed, and what gets one must have one.
-- Only the text of the type changes: parentheses around it, and comments outside it, stay.
+- [`--type-import`](add-type-annotation.md#imports-for-the-types) adds an import that the new type needs.
+- Otherwise only the text of the type changes: parentheses around it, and comments outside it, stay.
 - An import that only the old type needed stays; [Remove Unused Import](remove-unused-import.md) can remove it.
 - The new type must differ in more than its layout.
   `dict[str,int]` and `dict[str, int]` are one type here, while `int` and `"int"` are two, since Python evaluates only the first.

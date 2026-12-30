@@ -29,7 +29,8 @@ class Order:
 - Without `--type`, a function that certainly returns nothing gets `-> None`.
   It has no `yield`, returns no value, and does more than `pass` or `raise`.
   No other type is ever guessed.
-- No import is added, and never `from __future__ import annotations`, which would change the other annotations of the file.
+- With `--type-import 'from shop import Order'`, an [import that a type needs](#imports-for-the-types) is added.
+  `from __future__ import annotations` never is, since it would change the other annotations of the file.
 
 ## Why it preserves behavior
 
@@ -87,6 +88,36 @@ So does `typing.get_type_hints` that may get the function through a parameter or
 - A type that Python evaluates is still refused in a class whose metaclass may give its names another meaning (`annotation-may-fail`), as that of any class from a library may.
   Quote the type there.
 
+## Imports for the types
+
+A type can need a name that the file does not import.
+Give the import with `--type-import` (`typeImports`, a list), once for each statement; the tool guesses none.
+With `--type 'price="Money"'` and `--type-import 'from shop import Money'`:
+
+```python
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from shop import Money
+
+
+def total(price: "Money"):
+    return price
+```
+
+`TYPE_CHECKING` is false while the program runs, so the import never runs, and cannot fail, do something, or make an import cycle.
+A block `if TYPE_CHECKING:` that is directly in the module gets the import instead, unless it is on one line.
+
+- **Before Python 3.14, quote the type**, unless Python never evaluates it: in a function, or with `from __future__ import annotations`.
+  Otherwise the `def` would fail with a `NameError` (`annotation-may-fail`).
+- With `--allow-annotation-readers`, the warning says that evaluating the type fails at the reader.
+  Since Python 3.14, reading the annotations evaluates a type that is not quoted, so even `inspect.signature` would fail, and the type is refused.
+- An import that the file already has, from the same place, is left out.
+- An import must be one statement on one line that binds only names that the types use, and not `import *` (`type-import-not-supported`).
+- Its names must be new in the file (`type-import-name-taken`).
+- `TYPE_CHECKING` must certainly be that of `typing`, and nothing in the workspace may set it (`type-checking-not-certain`).
+  Where the file does not have it, it becomes a new global of the module, so that is refused where a star import, code that gets the module as a value, or code that spells the name could see it.
+
 ## Types in a function, a module or a class
 
 **In a function**, Python neither evaluates nor keeps the annotation of a variable or an attribute, so any type whose names are known is accepted there.
@@ -101,10 +132,10 @@ The [hazards](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/be
 
 | Hazard | Answer |
 | --- | --- |
-| H-1 Capture, hiding and overloads | Refused when a function or class around it has the name: [name-of-the-class-body](../tests/cases/add-type-annotation/refusals/name-of-the-class-body/). |
+| H-1 Capture, hiding and overloads | Refused when a function or class around it has the name: [name-of-the-class-body](../tests/cases/add-type-annotation/refusals/name-of-the-class-body/), and when an import for the type would add a name that another file sees: [type-checking-that-a-star-import-takes](../tests/cases/add-type-annotation/refusals/type-checking-that-a-star-import-takes/). |
 | H-2 Choices made without a name | Refused for `singledispatch` and any other decorator that is not known: [singledispatch](../tests/cases/add-type-annotation/refusals/singledispatch/). |
 | H-7 Order and count | Evaluating the type has no effect: only builtins, standard types, and classes of the workspace without a metaclass of their own. |
-| H-15 Failure | Refused where the module itself shows that evaluating the type may fail: [class-defined-later](../tests/cases/add-type-annotation/refusals/class-defined-later/). |
+| H-15 Failure | Refused where the module itself shows that evaluating the type may fail: [class-defined-later](../tests/cases/add-type-annotation/refusals/class-defined-later/), [type-import-that-python-evaluates](../tests/cases/add-type-annotation/refusals/type-import-that-python-evaluates/). |
 | H-18 Attributes and markers tied to a declaration | The annotations are the only attribute that changes: [read-by-get-type-hints](../tests/cases/add-type-annotation/refusals/read-by-get-type-hints/). |
 | Others | Nothing moves, and the body stays as it is. |
 
@@ -115,8 +146,9 @@ See [refusal-codes.md](../refusal-codes.md) for the codes.
 - The cursor is on something else, such as one of several targets, a variable of a loop, a `global` name, or a variable in the body of a class, or a type is given for a parameter that is not there, or for a variable or an attribute before Python 3.6 (`not-annotatable`).
 - There is an annotation already (`already-annotated`).
 - No type is given, and `-> None` is not certain (`type-not-certain`).
-- The type has something else than names, attributes, subscripts, `|`, literals and quoted types, or a name that the module does not have (`type-not-supported`).
+- The type has something else than names, attributes, subscripts, `|`, literals and quoted types, or a name that the module does not have (`type-not-supported`); [give its import](#imports-for-the-types).
 - Evaluating it may fail (`annotation-may-fail`).
+- An [import for a type](#imports-for-the-types) cannot be added (`type-import-not-supported`, `type-import-name-taken`, `type-checking-not-certain`).
 - Something may read it (`annotations-may-be-read`), unless [you vouch for it](#readers-that-you-vouch-for).
 
 See the [limitations](limitations.md#add-type-annotation).

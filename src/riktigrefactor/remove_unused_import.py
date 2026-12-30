@@ -33,7 +33,6 @@ from riktigrefactor.module_import_effects import (
     is_standard_module_without_effects,
     module_imported_from,
     names_the_file_may_be_imported_as,
-    type_checking_may_be_set,
     why_first_import_may_have_effects,
     why_standard_module_may_have_effects,
 )
@@ -70,6 +69,7 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.suspect_calls import stored_suspect_that_it_may_call, uses_at
+from riktigrefactor.type_checking_constant import is_type_checking
 from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import warnings_about
@@ -272,7 +272,7 @@ def _import_at(
             block_owner is module_statement
             and isinstance(block_owner, ast.If)
             and block is block_owner.body
-            and _is_type_checking(context, file, block_owner.test)
+            and is_type_checking(context, file, block_owner.test)
         ):
             placement = _Placement.TYPE_CHECKING_BLOCK
         elif isinstance(scope_node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -303,42 +303,6 @@ def _innermost_scope(parents: dict[int, ast.AST], node: ast.AST) -> ast.AST:
             node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module)
         ):
             return node
-
-
-def _is_type_checking(
-    context: AnalyzedWorkspace, file: SourceFile, test: ast.expr
-) -> bool:
-    """`TYPE_CHECKING` or `typing.TYPE_CHECKING`, from the `typing` module, when nothing can set it to true."""
-    if type_checking_may_be_set(context.workspace):
-        return False
-    module = context.bindings.module_of_file(file.path)
-    if isinstance(test, ast.Name):
-        origins = [
-            context.bindings.origin_of(occurrence.symbol)
-            for occurrence in module.occurrences_of_node(test)
-        ]
-        return bool(origins) and all(
-            origin.kind is SymbolKind.EXTERNAL
-            and origin.module == "typing"
-            and origin.name == "TYPE_CHECKING"
-            for origin in origins
-        )
-    if (
-        isinstance(test, ast.Attribute)
-        and test.attr == "TYPE_CHECKING"
-        and isinstance(test.value, ast.Name)
-    ):
-        origins = [
-            context.bindings.origin_of(occurrence.symbol)
-            for occurrence in module.occurrences_of_node(test.value)
-        ]
-        return bool(origins) and all(
-            origin.kind is SymbolKind.EXTERNAL
-            and origin.module == "typing"
-            and origin.name == ""
-            for origin in origins
-        )
-    return False
 
 
 def _check_nothing_uses_the_name(
