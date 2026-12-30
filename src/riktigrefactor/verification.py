@@ -10,7 +10,6 @@ A failure raises `RefusalError` with the code `internal-verification-failed` (a 
 
 from __future__ import annotations
 
-import warnings
 from bisect import bisect_left, bisect_right
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -32,6 +31,7 @@ from riktigrefactor.semantics import (
     WorkspaceBindings,
     analyze_workspace,
 )
+from riktigrefactor.target_python import DoesNotCompileError
 from riktigrefactor.workspace import EditSpan, SourceFile, Workspace
 
 
@@ -302,10 +302,8 @@ def _reparse_and_compile(
         ) from error
     for path, text in new_texts.items():
         try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                compile(text, path, "exec", dont_inherit=True)
-        except (SyntaxError, ValueError) as error:
+            workspace.target.check_compiles(path, text)
+        except DoesNotCompileError as error:
             raise _verification_failed(
                 f"{path} does not compile after the edits: {error}"
             ) from error

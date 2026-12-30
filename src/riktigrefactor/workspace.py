@@ -13,7 +13,6 @@ import io
 import os
 import re
 import tokenize
-import warnings
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -49,6 +48,7 @@ from riktigrefactor.source_files import (
     without_suffix,
 )
 from riktigrefactor.standard_modules import MODULES_FOUND_BEFORE_ANY_FILE
+from riktigrefactor.target_python import RUNNING_PYTHON, DoesNotCompileError, Target
 
 _LINE_BREAK = re.compile(r"\r\n|\r|\n")
 _UTF8_BYTE_ORDER_MARK = "﻿"
@@ -107,15 +107,13 @@ class SourceFile:
         except RecursionError as error:
             raise nested_too_deeply(self.path) from error
 
-    def check_compiles(self) -> None:
+    def check_compiles(self, target: Target) -> None:
         """The parser takes some programs that only the compiler refuses, such as a type parameter without a default
         after one with a default.
         """
         try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                compile(self.text, self.path, "exec", dont_inherit=True)
-        except (SyntaxError, ValueError) as error:
+            target.check_compiles(self.path, self.text)
+        except DoesNotCompileError as error:
             raise self._not_parseable("does not compile", error) from error
         except RecursionError as error:
             raise nested_too_deeply(self.path) from error
@@ -282,8 +280,10 @@ class Workspace:
         files: Iterable[SourceFile],
         src_is_package: bool = False,
         scripts: Mapping[str, str] | None = None,
+        target: Target = RUNNING_PYTHON,
     ) -> None:
         self.root = root
+        self.target = target
         self.scripts = dict(scripts or {})
         """The texts of Python scripts without a suffix, and the code of the doctests of text files, which are read but
         never changed."""
@@ -336,7 +336,7 @@ class Workspace:
             file = SourceFile(
                 relative, *_decode_source(relative, contents_read[relative])
             )
-            file.check_compiles()
+            file.check_compiles(RUNNING_PYTHON)
             return file
 
         source, held_back = python_files(root_path)
@@ -440,7 +440,9 @@ class Workspace:
 
     def with_files(self, files: Iterable[SourceFile]) -> Workspace:
         """A workspace of these files, with the same other files, such as build files."""
-        workspace = Workspace(self.root, files, self.src_is_package, self.scripts)
+        workspace = Workspace(
+            self.root, files, self.src_is_package, self.scripts, self.target
+        )
         workspace.directory_links = self.directory_links
         workspace.files_changing_the_import_path = self.files_changing_the_import_path
         workspace.directories_given_to_pytest = self.directories_given_to_pytest
