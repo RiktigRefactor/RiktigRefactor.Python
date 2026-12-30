@@ -472,6 +472,7 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     "reorder-parameters": lambda n: (
         f"Reorder Parameters of `{n.symbol_where_it_is_defined()}`"
     ),
+    "add-override-marker": lambda n: f"Add Override Marker to `{n.symbol()}`",
     "add-type-annotation": lambda n: f"Add Type Annotation to {n.annotated()}",
     "change-type-annotation": lambda n: f"Change Type Annotations of {n.annotated()}",
     "unroll-loop": lambda n: f"Unroll Loop{n.in_enclosing()}",

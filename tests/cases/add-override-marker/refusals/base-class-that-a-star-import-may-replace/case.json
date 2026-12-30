@@ -1,0 +1,11 @@
+{
+  "refuse": "base-not-known",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.8 Class definitions"
+  ],
+  "minimumPythonVersion": "3.12",
+  "pythonPath": [
+    "packages"
+  ]
+}

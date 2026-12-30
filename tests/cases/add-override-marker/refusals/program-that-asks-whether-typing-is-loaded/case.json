@@ -1,0 +1,9 @@
+{
+  "refuse": "marker-not-certain",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.11 The import statement"
+  ],
+  "notes": "The import loads typing.",
+  "minimumPythonVersion": "3.12"
+}

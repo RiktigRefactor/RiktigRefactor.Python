@@ -1,0 +1,6 @@
+{
+  "spec": [
+    "Python §8.8 Class definitions"
+  ],
+  "notes": "OrderedDict has copy, and object has __repr__; dict has no __missing__."
+}

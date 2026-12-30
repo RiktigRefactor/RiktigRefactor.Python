@@ -20,6 +20,7 @@ from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.extract_method import extract_method
 from riktigrefactor.protocol import (
+    AddOverrideMarkerRequest,
     AddTypeAnnotationRequest,
     AnnotationRequest,
     ChainExclusiveIfsRequest,
@@ -554,6 +555,28 @@ def naive_remove_unused_returned_value(
             node.value = without_the_element(node.value)
         elif isinstance(node, ast.Assign):
             node.targets = [without_the_element(target) for target in node.targets]
+    return {file.path: unparse(tree) + "\n"}
+
+
+def naive_add_override_marker(
+    workspace: Workspace, request: AddOverrideMarkerRequest
+) -> dict[str, str]:
+    """Writes `@override` above the method at the cursor, or above each of the class, on top of its other decorators, and the
+    import at the start of the file, unless the file has the word already.
+    """
+    file = workspace.file(request.file)
+    cursor = file.offset_of_position(request.position)
+    name = re.match(r"\w+", file.text[cursor:]).group()
+    tree = syntax_trees.parse(file.text)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef):
+            for method in node.body:
+                if name in (node.name, getattr(method, "name", None)) and hasattr(
+                    method, "decorator_list"
+                ):
+                    method.decorator_list.insert(0, ast.Name("override", ast.Load()))
+    if "from _override import override\n\n\nclass" not in file.text:
+        tree.body[:0] = ast.parse("from typing import override").body
     return {file.path: unparse(tree) + "\n"}
 
 

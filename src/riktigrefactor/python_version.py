@@ -155,6 +155,25 @@ def directories_around(directory: Path, root: Path) -> list[Path]:
     ]
 
 
+def versions_declared(
+    workspace_root: str | Path, file: str
+) -> tuple[tuple[int, int], ...] | None:
+    """Every version that the nearest project files accept for a file of the workspace, by what they declare for installers:
+    None when they declare nothing, and empty when that cannot be read.
+    """
+    root = Path(workspace_root).resolve()
+    declarations = (
+        _statements_in(place).declarations
+        for place in directories_around((root / file).parent, root)
+    )
+    nearest = next(filter(None, declarations), None)
+    if nearest is None:
+        return None
+    if not all(statement.allowed for statement in nearest):
+        return ()
+    return tuple(sorted({one for statement in nearest for one in statement.allowed}))
+
+
 def _one_version(statements: tuple[_Statement, ...]) -> tuple[int, int] | None:
     versions = {statement.exact for statement in statements}
     return versions.pop() if len(versions) == 1 else None

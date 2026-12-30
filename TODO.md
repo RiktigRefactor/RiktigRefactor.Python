@@ -37,8 +37,7 @@
   Nothing reports a suppression that no finding needs any more, so look for those by hand each time: run mypy without the suppressions and compare.
   1. Null checks and wrong types: `attr-defined` (102), `arg-type` (117), `union-attr` (54) and `assignment` (12).
      Many have a few causes, such as a call whose `func` is certainly an `ast.Attribute`, which an earlier function checked.
-  2. `explicit-override` (54), like `override` in C#.
-     `typing.override` is new in Python 3.12, so older versions need a replacement for it.
+  2. `explicit-override` (54), like `override` in C#: once the oldest Python that we run on is 3.12, mark them with [Add Override Marker](docs/add-override-marker.md), which then adds the import from `typing`, and delete the suppressions.
   3. `Any`, which is like `dynamic` in C#: `explicit-any` (173) and `no-any-return` (29).
      Give a type that says more: `object` instead of `Any` lowers the count and helps nobody.
      Next: the `request` of `commit_message`, `batch`, `selection_pattern` and the descriptors, then a `TypedDict` for the report of `doctor`.
@@ -140,6 +139,10 @@
     - 5 for others: `functools.wraps` (2), which copies the annotations, `dataclass(frozen=True)`, `monkeypatch.setitem` in a test, and a class held by a parameter.
   - The search refuses where it cannot tell what a call calls, also when nothing there is visibly from a library.
     A prototype that goes on there accepted 811 of the 1165 methods in `src`, instead of 665; it was not checked for safety.
+- Add Override Marker:
+  - Run an [adversarial pass](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#5-adversarial-pass) by another model than the one that wrote it, and add its attacks to the [corpus](docs/corpus.md).
+  - The random programs of the corpus don't try it, and neither does FuzzTesting: add places to `find_refactoring_sites.py` there.
+  - The dependencies of Poetry, `setup.cfg` and `setup.py` are not read, so `typing_extensions` counts only from `[project]`.
 - Change Type Annotation:
   - Run an [adversarial pass](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#5-adversarial-pass) by another model than the one that wrote it, and add its attacks to the [corpus](docs/corpus.md).
   - The random programs of the corpus don't try it, as their functions have no types.
