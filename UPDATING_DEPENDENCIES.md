@@ -1,6 +1,6 @@
 # Updating dependencies
 
-Dependabot updates the .NET tools in `.config/dotnet-tools.json` and the GitHub Actions, and [a workflow](.github/workflows/dependabot-auto-merge.yml) merges its pull requests once every check has passed.
+Dependabot updates the .NET tools in `.config/dotnet-tools.json`, the .NET SDK in `global.json` and the GitHub Actions, and [a workflow](.github/workflows/dependabot-auto-merge.yml) merges its pull requests once every check has passed.
 Everything else is updated by hand.
 
 - The tools in `.mise.toml`: change the version, run `mise lock <tool>`, and commit both files.
