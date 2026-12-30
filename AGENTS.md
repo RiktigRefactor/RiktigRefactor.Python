@@ -24,9 +24,13 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `python_version.py`: which version of Python a workspace is checked against, from the option, a setting, or an exact version in the project's files (`version_specifiers.py` reads specifiers, `toml_values.py` TOML without `tomllib`, and `setup_script.py` finds the call of `setup` in a `setup.py`); `other_python.py` finds that Python and runs the tool with it.
   Only the command line and the MCP server choose a version; the library and most tests check against the running Python.
   A test of what users get has the marker `projects_name_their_python`, or a `riktig.toml` when it starts a process.
-- `target_python.py`: `Target`, the Python that a workspace is checked against, which `Workspace.target` holds: whether a text compiles, its scopes and code, and what this version does differently.
+- `target_python.py`: `Target`, the Python that a workspace is checked against, which `Workspace.target` holds: whether a text compiles, its scopes and code, what this version does differently, and what its standard library and builtins have.
   Its answers are plain data, so that a process of another Python can give them later; for now the running Python does.
-  Never compare `sys.version_info`, or call `compile` or `symtable`, elsewhere to learn about the checked code; only what this code itself needs, such as the shape of `ast` nodes, may ask the running Python.
+  Never compare `sys.version_info`, call `compile` or `symtable`, or read `builtins` or a module of the standard library elsewhere to learn about the checked code; only what this code itself needs, such as the shape of `ast` nodes, may ask the running Python.
+- `standard_object.py`: how `Target` describes a class, module, or other object of the standard library; two descriptions are equal exactly when the objects are the same.
+  Ask `Target` a question with a name of its own about one, such as `is_subclass` or `mro_of`, and never handle the live object.
+  `library_of_the_running_python.py` answers these questions; only `Target` uses it, and it knows nothing of the workspace.
+  `tests/test_standard_objects.py` compares the answers with the live objects of the whole standard library.
 - `semantics.py`: the binding model; every name occurrence and the symbol it binds to.
   See [docs/semantic-model.md](docs/semantic-model.md).
 - `standard_modules.py`: the modules that Python finds before any file, so a workspace file with such a name is not what an import means.
@@ -66,7 +70,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
   `tests/test_names_looked_up.py` derives them from the running Python; when a new version makes it fail, run it with `RIKTIG_WRITE_EXPECTED=1` and read the difference.
   Never trust a library call that the tests do not derive.
 - `names_checked_by_types.py`: whether `isinstance`, a class pattern, or a mapping pattern of the workspace may look for a member by name.
-- `module_attributes.py`: which attributes of a module object reach its namespace, derived from the running Python.
+- `module_attributes.py`: which attributes of a module object reach its namespace, derived from the running Python; only `Target` asks it.
 - `frames_of_python.py`: what of Python can give a frame, a traceback, or the cells of a closure (derived by `tests/derived_frames.py`).
 - `names_set_from_outside.py`: whether a global is always bound when it is read, and what else may set it or a builtin; every refactoring that moves code to another module, or adds a global, asks it.
 - `source_statements.py`: where statements are in source text.
