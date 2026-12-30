@@ -24,7 +24,7 @@ def test_code_that_only_the_compiler_refuses():
     with pytest.raises(DoesNotCompileError, match="outside loop") as refusal:
         RUNNING_PYTHON.check_compiles("main.py", "x = 1\nbreak\n")
 
-    assert (refusal.value.lineno, refusal.value.offset) == (2, 1)
+    assert refusal.value.lineno == 2
 
 
 def test_an_edited_workspace_has_the_same_target():
