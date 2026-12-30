@@ -1,6 +1,11 @@
+[settings]
+# Mise installs the .NET SDK that global.json asks for, so only that file sets its version.
+idiomatic_version_file_enable_tools = ["dotnet"]
+# Otherwise mise.lock has the SDK too, and CI's `mise install --locked` fails on Dependabot's updates of global.json.
+lockfile_idiomatic_version_files = false
+
 [tools]
 python = "latest"
-dotnet = "11.0.101"
 ruff = "0.17.8"
 node = "26.15.1"
 "npm:markdownlint-cli2" = "0.25.0"
