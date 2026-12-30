@@ -7,6 +7,7 @@ class Price:
 
 
 class Rounded(Price):
+    unit = 1
     \
 @override
     def total(self):

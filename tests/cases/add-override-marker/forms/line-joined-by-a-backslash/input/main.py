@@ -7,6 +7,7 @@ class Price:
 
 
 class Rounded(Price):
+    unit = 1
     \
 def total(self):  # |total
         return 2
