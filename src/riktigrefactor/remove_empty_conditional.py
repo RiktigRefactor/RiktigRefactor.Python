@@ -100,7 +100,9 @@ def remove_empty_conditional(
             new_file_text,
             [dropped.test for dropped in dropped_clauses],
         )
-        check_enclosing_code_stays(file, parents, dropped_clauses[0], new_file_text)
+        check_enclosing_code_stays(
+            workspace.target, file, parents, dropped_clauses[0], new_file_text
+        )
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     if syntax_trees.dump(expected) != syntax_trees.dump(
         new_workspace.file(file.path).tree

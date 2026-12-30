@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import symtable
 import sys
+import types
 import warnings
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor.python_version import RUNNING_VERSION
@@ -40,17 +42,37 @@ class CompiledScope:
 
 
 @dataclass(frozen=True)
+class CompiledCode:
+    """The code object of a module, function, class, or other scope."""
+
+    name: str
+    first_line: int
+    """Of a definition, that of its first decorator."""
+    cells: frozenset[str]
+    """The variables that inner scopes use, which include `__class__` for a class whose methods use `super()`."""
+    generator_and_coroutine_flags: int
+    """Tell a plain function, a generator, a coroutine, and an asynchronous generator apart."""
+
+
+@dataclass(frozen=True)
 class Target:
     version: tuple[int, int]
 
     def check_compiles(self, path: str, text: str) -> None:
         """Raises `DoesNotCompileError`, or `RecursionError`."""
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                compile(text, path, "exec", dont_inherit=True)
-        except (SyntaxError, ValueError) as error:
-            raise _does_not_compile(error) from error
+        _compiled(path, text)
+
+    def compiled_codes(self, path: str, text: str) -> tuple[CompiledCode, ...]:
+        """The code of the module and of every scope in it; raises `DoesNotCompileError`, or `RecursionError`."""
+        return tuple(
+            CompiledCode(
+                code.co_name,
+                code.co_firstlineno,
+                frozenset(code.co_cellvars),
+                code.co_flags & _GENERATOR_AND_COROUTINE_FLAGS,
+            )
+            for code in _code_objects(_compiled(path, text))
+        )
 
     def module_scope(self, path: str, text: str) -> CompiledScope:
         """Raises `DoesNotCompileError`, or `RecursionError`."""
@@ -62,6 +84,25 @@ class Target:
 
 
 RUNNING_PYTHON = Target(RUNNING_VERSION)
+
+_GENERATOR_AND_COROUTINE_FLAGS = 0x20 | 0x80 | 0x100 | 0x200
+"""CO_GENERATOR, CO_COROUTINE, CO_ITERABLE_COROUTINE, and CO_ASYNC_GENERATOR (see the `inspect` module)."""
+
+
+def _compiled(path: str, text: str) -> types.CodeType:
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return compile(text, path, "exec", dont_inherit=True)
+    except (SyntaxError, ValueError) as error:
+        raise _does_not_compile(error) from error
+
+
+def _code_objects(code: types.CodeType) -> Iterator[types.CodeType]:
+    yield code
+    for constant in code.co_consts:
+        if isinstance(constant, types.CodeType):
+            yield from _code_objects(constant)
 
 
 def _does_not_compile(error: SyntaxError | ValueError) -> DoesNotCompileError:

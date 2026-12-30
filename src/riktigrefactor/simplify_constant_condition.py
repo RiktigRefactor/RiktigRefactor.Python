@@ -121,7 +121,7 @@ def simplify_constant_condition(
     )
     new_text = workspace.apply_edits(edits)[file.path]
     check_scopes_stay(workspace.target, file, new_text, dropped)
-    check_enclosing_code_stays(file, parents, statement, new_text)
+    check_enclosing_code_stays(workspace.target, file, parents, statement, new_text)
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     if syntax_trees.dump(new_workspace.file(file.path).tree) != syntax_trees.dump(
         expected_tree
@@ -153,7 +153,7 @@ def _with_shorter_condition(
     edits = (workspace.edit(file.path, start, end, text),)
     new_text = workspace.apply_edits(edits)[file.path]
     check_scopes_stay(workspace.target, file, new_text, dropped)
-    check_enclosing_code_stays(file, parents, statement, new_text)
+    check_enclosing_code_stays(workspace.target, file, parents, statement, new_text)
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)
     copies = MatchingNodes()
     expected = copies.add_copy_of(file.tree)

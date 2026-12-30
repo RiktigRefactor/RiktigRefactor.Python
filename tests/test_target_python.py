@@ -73,3 +73,24 @@ def test_how_the_names_of_a_scope_are_looked_up():
 def test_scopes_of_code_that_does_not_compile():
     with pytest.raises(DoesNotCompileError, match="nonlocal"):
         RUNNING_PYTHON.module_scope("main.py", "nonlocal x\n")
+
+
+def test_what_the_code_of_each_definition_is():
+    program = textwrap.dedent("""\
+        class Order:
+            def total(self):
+                return super().total()
+        def numbers():
+            yield 1
+        """)
+
+    codes = {
+        code.name: code for code in RUNNING_PYTHON.compiled_codes("main.py", program)
+    }
+
+    assert "__class__" in codes["Order"].cells
+    assert codes["numbers"].first_line == 4
+    assert (
+        codes["numbers"].generator_and_coroutine_flags
+        != codes["total"].generator_and_coroutine_flags
+    )

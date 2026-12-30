@@ -5,12 +5,15 @@ Condition and Remove Empty Conditional.
 from __future__ import annotations
 
 import ast
-import types
-import warnings
 from collections.abc import Iterator, Sequence
 
 from riktigrefactor.protocol import RefusalCodes, RefusalError
-from riktigrefactor.target_python import CompiledScope, DoesNotCompileError, Target
+from riktigrefactor.target_python import (
+    CompiledCode,
+    CompiledScope,
+    DoesNotCompileError,
+    Target,
+)
 from riktigrefactor.workspace import SourceFile
 
 
@@ -22,10 +25,6 @@ class DroppedCodeCodes:
     CLASS_CELL_WOULD_CHANGE = "class-cell-would-change"
     DROPPED_ANNOTATION = "dropped-annotation"
     DOCSTRING_WOULD_CHANGE = "docstring-would-change"
-
-
-_GENERATOR_AND_COROUTINE_FLAGS = 0x20 | 0x80 | 0x100 | 0x200
-"""CO_GENERATOR, CO_COROUTINE, CO_ITERABLE_COROUTINE, and CO_ASYNC_GENERATOR (see the `inspect` module)."""
 
 
 def check_docstring_stays(
@@ -153,7 +152,11 @@ def check_scopes_stay(
 
 
 def check_enclosing_code_stays(
-    file: SourceFile, parents: dict[int, ast.AST], statement: ast.If, new_text: str
+    target: Target,
+    file: SourceFile,
+    parents: dict[int, ast.AST],
+    statement: ast.If,
+    new_text: str,
 ) -> None:
     """Dropped code can decide what kind of code an enclosing function or class body compiles to.
 
@@ -161,27 +164,25 @@ def check_enclosing_code_stays(
     class body create `__class__` (passed to the metaclass as `__classcell__`), and an annotation scope makes it
     create `__classdict__` (`__classdictcell__`).
     """
-    old_codes = list(_code_objects(_compiled(file, file.text)))
-    new_codes = list(_code_objects(_compiled(file, new_text)))
+    old_codes = target.compiled_codes(file.path, file.text)
+    new_codes = target.compiled_codes(file.path, new_text)
     node = parents.get(id(statement))
     while node is not None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             old_code = _code_of(old_codes, node)
             new_code = _code_of(new_codes, node)
-            if isinstance(node, ast.ClassDef) and set(old_code.co_cellvars) != set(
-                new_code.co_cellvars
-            ):
+            if isinstance(node, ast.ClassDef) and old_code.cells != new_code.cells:
                 raise RefusalError(
                     DroppedCodeCodes.CLASS_CELL_WOULD_CHANGE,
                     f"The dropped code is what makes the class {node.name} create "
-                    f"{', '.join(sorted(set(old_code.co_cellvars) - set(new_code.co_cellvars)))}, which its metaclass "
+                    f"{', '.join(sorted(old_code.cells - new_code.cells))}, which its metaclass "
                     "receives.",
                     file.location_of_node(node),
                 )
-            old_kind = old_code.co_flags & _GENERATOR_AND_COROUTINE_FLAGS
             if (
                 not isinstance(node, ast.ClassDef)
-                and old_kind != new_code.co_flags & _GENERATOR_AND_COROUTINE_FLAGS
+                and old_code.generator_and_coroutine_flags
+                != new_code.generator_and_coroutine_flags
             ):
                 raise RefusalError(
                     DroppedCodeCodes.FUNCTION_KIND_WOULD_CHANGE,
@@ -191,16 +192,10 @@ def check_enclosing_code_stays(
         node = parents.get(id(node))
 
 
-def _compiled(file: SourceFile, text: str) -> types.CodeType:
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        return compile(text, file.path, "exec", dont_inherit=True)
-
-
 def _code_of(
-    codes: list[types.CodeType],
+    codes: Sequence[CompiledCode],
     definition: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef,
-) -> types.CodeType:
+) -> CompiledCode:
     """The code of a definition that starts before the edit, so its first line is the same before and after it."""
     first_line = min(
         [
@@ -211,7 +206,7 @@ def _code_of(
     found = [
         code
         for code in codes
-        if code.co_name == definition.name and code.co_firstlineno == first_line
+        if code.name == definition.name and code.first_line == first_line
     ]
     if len(found) != 1:
         raise RefusalError(
@@ -219,10 +214,3 @@ def _code_of(
             f"The code of {definition.name} was not found exactly once.",
         )
     return found[0]
-
-
-def _code_objects(code: types.CodeType) -> Iterator[types.CodeType]:
-    yield code
-    for constant in code.co_consts:
-        if isinstance(constant, types.CodeType):
-            yield from _code_objects(constant)
