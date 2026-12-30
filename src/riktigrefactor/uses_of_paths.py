@@ -11,18 +11,13 @@ from __future__ import annotations
 
 import ast
 import functools
-import importlib
-import types
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from riktigrefactor.module_attributes import attributes_reaching_the_namespace
 from riktigrefactor.name_locations import words_in_text
-from riktigrefactor.standard_library import (
-    MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED,
-    STANDARD_LIBRARY_MODULES,
-)
+from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.target_python import Target
 from riktigrefactor.workspace import SourceFile
 
 if TYPE_CHECKING:
@@ -125,6 +120,7 @@ class _Place:
 class UsesOfPaths:
     def __init__(self, meanings: NameMeanings) -> None:
         self._meanings = meanings
+        self._target = meanings.workspace.target
         self._places: dict[str, dict[int, _Place]] = {}
         """By the path; those of a place are by the identity of its node."""
         self._escapes: dict[str, list[_Place]] = {}
@@ -241,7 +237,9 @@ class UsesOfPaths:
             if symbol.kind == "builtin":
                 paths.add(f"builtins.{symbol.name}")
             elif symbol.kind == "external":
-                paths |= _names_of_path(f"{symbol.module}.{symbol.name}".rstrip("."))
+                paths |= _names_of_path(
+                    self._target, f"{symbol.module}.{symbol.name}".rstrip(".")
+                )
             elif symbol.kind == "module":
                 modules.add(symbol.module)
             elif self._meanings.is_the_builtins_module(symbol):
@@ -304,7 +302,7 @@ class UsesOfPaths:
         paths = {
             longer
             for path in value.paths
-            for longer in _names_of_path(f"{path}.{name}")
+            for longer in _names_of_path(self._target, f"{path}.{name}")
         }
         modules: set[str] = set()
         can_be_another = value.can_be_another
@@ -339,7 +337,7 @@ class UsesOfPaths:
         if attribute is not None:
             return not (
                 isinstance(attribute.ctx, ast.Load)
-                and attribute.attr in attributes_reaching_the_namespace()
+                and attribute.attr in self._target.attributes_reaching_the_namespace()
             )
         if (
             id(place.node) in self._only_looked_at
@@ -386,7 +384,9 @@ class UsesOfPaths:
         if path.endswith(".__import__"):
             names.add(name.value.partition(".")[0])
         known = names & self._meanings.known_module_names
-        outside = {longer for n in names - known for longer in _names_of_path(n)}
+        outside = {
+            longer for n in names - known for longer in _names_of_path(self._target, n)
+        }
         self._follow(found_place, _Value(frozenset(outside), frozenset(known), True))
 
     # ---- modules used as values ----
@@ -499,7 +499,7 @@ def _is_of_python(path: str) -> bool:
 
 
 @functools.lru_cache(maxsize=None)
-def _names_of_path(path: str) -> frozenset[str]:
+def _names_of_path(target: Target, path: str) -> frozenset[str]:
     """The path, and that of the module of Python which it is: `dataclasses.inspect` is `inspect`.
 
     A module in another package that has the name of one of Python, such as `six.moves.builtins`, may be that.
@@ -509,23 +509,16 @@ def _names_of_path(path: str) -> frozenset[str]:
         return frozenset({path})
     return frozenset(
         name_of_member
-        for name_of_holder in _names_of_path(holder)
-        for name_of_member in _names_of_member(f"{name_of_holder}.{name}")
+        for name_of_holder in _names_of_path(target, holder)
+        for name_of_member in _names_of_member(target, f"{name_of_holder}.{name}")
     )
 
 
-def _names_of_member(path: str) -> frozenset[str]:
+def _names_of_member(target: Target, path: str) -> frozenset[str]:
     holder, _, name = path.rpartition(".")
     if name.lstrip("_") not in STANDARD_LIBRARY_MODULES:
         return frozenset({path})
     if not _is_of_python(path):
         return frozenset({path, name})
-    if path.partition(".")[0] in MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED:
-        return frozenset({path})
-    try:
-        found: object = getattr(importlib.import_module(holder), name)
-    except (ImportError, AttributeError):
-        return frozenset({path})
-    return frozenset(
-        {path, found.__name__} if isinstance(found, types.ModuleType) else {path}
-    )
+    found = target.standard_object(holder, name)
+    return frozenset({path, *([found.name] if found and found.is_module else [])})

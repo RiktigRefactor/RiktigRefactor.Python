@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import builtins
 import keyword
 import re
 import unicodedata
@@ -735,11 +734,13 @@ def _star_imports_can_be_followed(
         len(names) != 1
         or not all(_is_name_of_a_module(symbol) for symbol in symbols)
         or not is_spelled_nowhere(context.workspace, new_name)
-        or hasattr(builtins, new_name)
+        or context.workspace.target.builtins_has(new_name)
     ):
         return False
     [name] = names
-    if name.startswith("_") != new_name.startswith("_") or hasattr(builtins, name):
+    if name.startswith("_") != new_name.startswith(
+        "_"
+    ) or context.workspace.target.builtins_has(name):
         return False
     given = [
         one

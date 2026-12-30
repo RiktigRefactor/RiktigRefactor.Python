@@ -10,20 +10,12 @@ what it certainly means.
 from __future__ import annotations
 
 import ast
-import builtins
-import functools
-import importlib
-import types
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from riktigrefactor.dunder_all import DunderAllElsewhere
 from riktigrefactor.import_roots import ImportRoots, is_key_without_a_module_name
-from riktigrefactor.standard_library import (
-    MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED,
-    STANDARD_LIBRARY_MODULES,
-)
 from riktigrefactor.uses_of_paths import SuspectPaths, Use, UsesOfPaths
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -384,7 +376,7 @@ class NameMeanings:
         A name that the running Python has no builtin for stays a member of the module `builtins`, which nothing trusts:
         the program may add it, or another version may have it.
         """
-        if module == "builtins" and _is_name_of_a_builtin(name):
+        if module == "builtins" and self.workspace.target.is_name_of_a_builtin(name):
             return self.make_symbol("builtin", "", name)
         return self.make_symbol("external", module, name)
 
@@ -415,9 +407,9 @@ class NameMeanings:
                 found |= self.of_member(
                     symbol.module, node.attr, file, file.start_offset(node)
                 )
-            elif self.is_the_builtins_module(symbol) and _is_name_of_a_builtin(
-                node.attr
-            ):
+            elif self.is_the_builtins_module(
+                symbol
+            ) and self.workspace.target.is_name_of_a_builtin(node.attr):
                 found |= Meaning(
                     frozenset(
                         {self.member_outside_the_workspace("builtins", node.attr)}
@@ -543,7 +535,7 @@ class NameMeanings:
         self, module: str, name: str, reader: SourceFile, seen: frozenset[Symbol]
     ) -> Meaning:
         if not self._is_of_the_workspace(module):
-            names = _public_names_of_standard_module(module)
+            names = self.workspace.target.names_a_star_import_binds(module)
             if names is None:
                 return UNKNOWN
             return (
@@ -679,27 +671,3 @@ def _always_binds(statement: ast.stmt, name: str) -> bool:
             for target in statement.targets
         )
     return False
-
-
-def _is_name_of_a_builtin(name: str) -> bool:
-    """Not an attribute that the module has as every module does, such as `__name__`."""
-    return name in vars(builtins) and name not in vars(types.ModuleType("any"))
-
-
-@functools.lru_cache(maxsize=None)
-def _public_names_of_standard_module(module: str) -> frozenset[str] | None:
-    top = module.partition(".")[0]
-    if (
-        top not in STANDARD_LIBRARY_MODULES
-        or top in MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED
-    ):
-        return None
-    try:
-        found = importlib.import_module(module)
-    except ImportError:
-        return None
-    return frozenset(
-        getattr(
-            found, "__all__", [name for name in vars(found) if not name.startswith("_")]
-        )
-    )

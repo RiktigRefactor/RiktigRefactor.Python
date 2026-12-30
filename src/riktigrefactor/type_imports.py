@@ -7,7 +7,6 @@ runs is only that `if`, and `from typing import TYPE_CHECKING` where the file do
 from __future__ import annotations
 
 import ast
-import builtins
 import re
 from collections.abc import Iterable, Iterator
 from typing import Union
@@ -156,7 +155,7 @@ class TypeImports:
     def _check_is_new(self, name: str) -> None:
         if name.startswith("__"):
             raise self._name_taken(name, "it starts with two underscores")
-        if hasattr(builtins, name):
+        if self.context.workspace.target.builtins_has(name):
             raise self._name_taken(name, "it is a builtin")
         if self._uses_name(self.file, name):
             raise self._name_taken(name, f"{self.file.path} uses it already")

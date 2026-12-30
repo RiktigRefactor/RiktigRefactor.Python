@@ -34,7 +34,6 @@ Known limits (also in docs/limitations.md)
 from __future__ import annotations
 
 import ast
-import builtins
 import functools
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
@@ -42,10 +41,6 @@ from dataclasses import dataclass, field
 
 from riktigrefactor import name_locations, newer_syntax
 from riktigrefactor.import_roots import ImportRoots
-from riktigrefactor.module_attributes import (
-    attributes_reaching_the_namespace,
-    reading_it_lets_the_module_escape,
-)
 from riktigrefactor.name_meanings import (
     ImportedName,
     NameMeanings,
@@ -627,6 +622,7 @@ class _FileScopeWalker(ast.NodeVisitor):
 
     def __init__(self, file: SourceFile, target: Target) -> None:
         self.file = file
+        self.target = target
         self.scopes: list[Scope] = []
         self.pending: list[_Pending] = []
         self.import_aliases: list[_ImportAliasSpec] = []
@@ -1192,6 +1188,7 @@ class _FileResolver:
     def __init__(
         self, file: SourceFile, walker: _FileScopeWalker, submodules: frozenset[str]
     ) -> None:
+        self.target = walker.target
         self.file = file
         self.walker = walker
         self.submodules = submodules
@@ -1208,7 +1205,7 @@ class _FileResolver:
             return Symbol(SymbolKind.BINDING, self.file.module_key, (), name)
         if name in self.submodules:
             return Symbol(SymbolKind.MODULE, f"{self.file.module_name}.{name}", (), "")
-        if hasattr(builtins, name):
+        if self.target.builtins_has(name):
             return Symbol(SymbolKind.BUILTIN, "", (), name)
         return Symbol(SymbolKind.UNRESOLVED_NAME, self.file.module_key, (), name)
 
@@ -1612,7 +1609,8 @@ class _WorkspaceAnalyzer:
                 if isinstance(node, ast.Attribute)
                 and not (
                     isinstance(node.ctx, ast.Load)
-                    and node.attr in attributes_reaching_the_namespace()
+                    and node.attr
+                    in self.workspace.target.attributes_reaching_the_namespace()
                 )
             }
             callees = {
@@ -1703,7 +1701,7 @@ class _WorkspaceAnalyzer:
             member = self.member_of_module(spec.module, spec.member)
             if member.kind not in (SymbolKind.BINDING, SymbolKind.UNRESOLVED_NAME):
                 continue
-            if reading_it_lets_the_module_escape(
+            if self.workspace.target.reading_it_lets_the_module_escape(
                 spec.member, member.kind is SymbolKind.BINDING
             ):
                 self.modules_with_unknown_rebinding.add(member.module)
