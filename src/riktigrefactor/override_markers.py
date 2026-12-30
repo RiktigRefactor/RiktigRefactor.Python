@@ -19,7 +19,7 @@ from riktigrefactor.names_set_from_outside import (
 )
 from riktigrefactor.overridden_members import what_the_source_says
 from riktigrefactor.protocol import Location, Position
-from riktigrefactor.python_version import RUNNING_VERSION, versions_declared
+from riktigrefactor.python_version import versions_declared
 from riktigrefactor.semantics import (
     Occurrence,
     OccurrenceRole,
@@ -197,7 +197,7 @@ def typing_has_it_on_every_version(
     checked, which alone counts for a project that declares none.
     """
     declared = versions_declared(context.workspace.root, file.path)
-    accepted = [RUNNING_VERSION] if declared is None else [*declared, RUNNING_VERSION]
+    accepted = [*(declared or ()), context.workspace.target.version]
     return declared != () and min(accepted) >= _FIRST_VERSION_WITH_IT
 
 
