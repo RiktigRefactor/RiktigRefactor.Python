@@ -7,10 +7,10 @@ conditional expression around either.
 """
 
 import ast
-import sys
 from typing import Callable, Union
 
 from riktigrefactor import newer_syntax
+from riktigrefactor.target_python import Target
 
 ParentOf = Callable[[ast.AST], Union[ast.AST, None]]
 
@@ -65,14 +65,16 @@ def truth_tests_would_change(
     )
 
 
-def nesting_would_change_truth_tests(operands: "list[ast.expr]") -> bool:
+def nesting_would_change_truth_tests(
+    target: Target, operands: "list[ast.expr]"
+) -> bool:
     """Whether `if a and b:` and `if a:` with `if b:` inside it may test an operand a different number of times.
 
     Since Python 3.7, the compiler jumps on each operand in both. Before that, it makes a value of `a and b` and tests
     it again, unless an optimization of the bytecode finds that it can jump, which depends on how long the code is. To
     test a bool or a constant again has no effect.
     """
-    if sys.version_info < (3, 7):
+    if target.may_test_operands_again:
         *others, last = operands
         return not (
             all(_is_bool_or_constant(operand) for operand in others)
@@ -81,15 +83,15 @@ def nesting_would_change_truth_tests(operands: "list[ast.expr]") -> bool:
     return False
 
 
-def negating_would_change_truth_tests(condition: ast.expr) -> bool:
+def negating_would_change_truth_tests(target: Target, condition: ast.expr) -> bool:
     """Whether `if condition:` and `if not condition:` may test an operand a different number of times.
 
     Before Python 3.7, `not` keeps the compiler from jumping on the operands of `and` and `or`, also in a branch of a
     conditional expression: it tests the value that they give once more.
     """
-    if sys.version_info < (3, 7):
+    if target.may_test_operands_again:
         if isinstance(condition, ast.BoolOp):
-            return nesting_would_change_truth_tests(condition.values)
+            return nesting_would_change_truth_tests(target, condition.values)
         if isinstance(condition, ast.Compare):
             return False
         return _has_a_value_tested_again(

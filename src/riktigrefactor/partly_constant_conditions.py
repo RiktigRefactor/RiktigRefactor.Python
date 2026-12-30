@@ -16,6 +16,7 @@ from riktigrefactor.parentheses import has_line_break
 from riktigrefactor.protocol import RefusalError
 from riktigrefactor.reindentation import end_of_lines, tokens_with_layout
 from riktigrefactor.source_statements import is_fully_parenthesized
+from riktigrefactor.target_python import Target
 from riktigrefactor.truth_tests import nesting_would_change_truth_tests
 from riktigrefactor.workspace import SourceFile
 
@@ -50,6 +51,7 @@ class SimplerCondition:
 
 @dataclass
 class ConditionSimplifier:
+    target: Target
     file: SourceFile
     constant_truth: Callable[[ast.expr], bool | None]
     """The truth of an expression that is made only of literals; None for any other."""
@@ -104,7 +106,9 @@ class ConditionSimplifier:
             return not decisive
         if [operand.tree for _, operand in kept] == node.values:
             return self._unchanged(node)
-        if drops_after_a_kept_operand and nesting_would_change_truth_tests(node.values):
+        if drops_after_a_kept_operand and nesting_would_change_truth_tests(
+            self.target, node.values
+        ):
             raise RefusalError(
                 PartlyConstantConditionCodes.TRUTH_TEST_COUNT_CHANGES,
                 "Python before 3.7 may test an operand for truth a different number of times.",

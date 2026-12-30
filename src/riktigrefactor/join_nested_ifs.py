@@ -74,7 +74,7 @@ def join_nested_ifs(request: JoinNestedIfsRequest, workspace: Workspace) -> Resu
         ) from None
     edit = workspace.edit(file.path, outer_header.keyword_offset, end_offset, new_text)
     if nesting_would_change_truth_tests(
-        [*and_operands(outer.test), *and_operands(inner.test)]
+        workspace.target, [*and_operands(outer.test), *and_operands(inner.test)]
     ):
         raise RefusalError(
             JoinNestedIfsCodes.TRUTH_TEST_COUNT_CHANGES,

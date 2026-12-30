@@ -29,6 +29,7 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
     string_continuation_lines,
 )
+from riktigrefactor.target_python import Target
 from riktigrefactor.truth_tests import negating_would_change_truth_tests
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -61,7 +62,7 @@ def introduce_guard_clause(
     check_selection_pattern(request, workspace)
     file = workspace.file(request.file)
     statement = _if_statement_at(file, file.offset_of_position(request.position))
-    rewrite = _IfRewrite(file, statement)
+    rewrite = _IfRewrite(workspace.target, file, statement)
     parents = parent_map(file.tree)
     if statement.orelse and isinstance(statement.body[-1], _JUMPS):
         new_text, replacements = rewrite.without_else()
@@ -160,7 +161,8 @@ def _statement_after(parent: ast.AST, statement: ast.stmt) -> ast.stmt | None:
 
 
 class _IfRewrite:
-    def __init__(self, file: SourceFile, statement: ast.If) -> None:
+    def __init__(self, target: Target, file: SourceFile, statement: ast.If) -> None:
+        self.target = target
         self.file = file
         self.statement = statement
         self.newline = newline_of(file.text)
@@ -276,7 +278,7 @@ class _IfRewrite:
             test.op, ast.Not
         )
         negated = test.operand if is_negated_already else test
-        if negating_would_change_truth_tests(negated):
+        if negating_would_change_truth_tests(self.target, negated):
             raise RefusalError(
                 IntroduceGuardClauseCodes.TRUTH_TEST_COUNT_CHANGES,
                 "Python before 3.7 may test an operand of the negated condition for truth a different number of times.",

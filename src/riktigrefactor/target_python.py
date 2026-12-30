@@ -63,6 +63,11 @@ class Target:
         """Only when something reads them, also without `from __future__ import annotations`."""
         return self.version >= (3, 14)
 
+    @property
+    def may_test_operands_again(self) -> bool:
+        """`if a and b:` and `if a or b:` may make a value of the condition and test it, instead of jumping on each operand."""
+        return self.version < (3, 7)
+
     def check_compiles(self, path: str, text: str) -> None:
         """Raises `DoesNotCompileError`, or `RecursionError`."""
         _compiled(path, text)

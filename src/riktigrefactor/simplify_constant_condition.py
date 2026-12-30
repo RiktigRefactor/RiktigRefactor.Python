@@ -90,7 +90,9 @@ def simplify_constant_condition(
     parent = parents[id(statement)]
     is_elif = _is_elif(file, statement, parent)
     simplifier = ConditionSimplifier(
-        file, lambda expression: _constant_truth_value(file, expression)
+        workspace.target,
+        file,
+        lambda expression: _constant_truth_value(file, expression),
     )
     condition = simplifier.simplified(statement.test)
     if not isinstance(condition, bool):

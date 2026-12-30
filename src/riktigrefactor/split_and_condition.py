@@ -76,7 +76,7 @@ def split_and_condition(
             file.location_of_node(statement),
         ) from None
     edit = workspace.edit(file.path, header.keyword_offset, end_offset, new_text)
-    if nesting_would_change_truth_tests(and_operands(statement.test)):
+    if nesting_would_change_truth_tests(workspace.target, and_operands(statement.test)):
         raise RefusalError(
             SplitAndConditionCodes.TRUTH_TEST_COUNT_CHANGES,
             "Python before 3.7 may test an operand for truth a different number of times.",

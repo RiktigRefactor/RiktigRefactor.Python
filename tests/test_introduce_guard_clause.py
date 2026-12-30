@@ -15,6 +15,7 @@ from riktigrefactor.protocol import (
     Refused,
     Success,
 )
+from riktigrefactor.target_python import RUNNING_PYTHON, Target
 from riktigrefactor.workspace import Workspace
 
 
@@ -87,11 +88,12 @@ for a in (True, False):
 """
 
 
-def guard_in(condition: str) -> tuple[str, str]:
+def guard_in(condition: str, target: Target = RUNNING_PYTHON) -> tuple[str, str]:
     """The program with the condition, and what Introduce Guard Clause makes of it: a refusal code or a program."""
     program = COUNTS_TRUTH_TESTS.replace("CONDITION", condition)
     line = program[: program.index("    if " + condition)].count("\n") + 1
     workspace = Workspace.from_texts(".", {"main.py": program})
+    workspace.target = target
     result = introduce_guard_clause(
         IntroduceGuardClauseRequest("main.py", Position(line, 5), experimental=True),
         workspace,
@@ -117,12 +119,9 @@ CONDITIONS_THAT_MAY_BE_TESTED_TWICE = [
 ]
 
 
-@pytest.mark.skipif(
-    sys.version_info >= (3, 7), reason="later versions test each operand once"
-)
 @pytest.mark.parametrize("condition", CONDITIONS_THAT_MAY_BE_TESTED_TWICE)
-def test_a_condition_that_may_be_tested_twice_is_refused(condition):
-    assert guard_in(condition)[1] == "truth-test-count-changes"
+def test_a_condition_that_may_be_tested_twice_before_python_3_7_is_refused(condition):
+    assert guard_in(condition, Target((3, 6)))[1] == "truth-test-count-changes"
 
 
 @pytest.mark.skipif(
