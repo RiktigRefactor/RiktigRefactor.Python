@@ -7,12 +7,10 @@ from __future__ import annotations
 
 import argparse
 import ast
-import importlib
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import Enum
-from types import ModuleType
 from typing import Union
 
 from riktigrefactor import syntax_trees
@@ -68,6 +66,7 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.standard_object import MODULE
 from riktigrefactor.suspect_calls import stored_suspect_that_it_may_call, uses_at
 from riktigrefactor.type_checking_constant import is_type_checking
 from riktigrefactor.uses_of_paths import SuspectPaths
@@ -672,12 +671,12 @@ def _check_not_importing_is_unobservable(
         raise _effects(why_standard_module_may_have_effects(workspace, module))
     if module in PLATFORM_DEPENDENT_MODULES:
         raise _effects(f"whether {module} has {alias.name} can depend on the platform")
-    imported = importlib.import_module(module)
-    if not hasattr(imported, alias.name):
+    kind = workspace.target.kind_of_member(module, alias.name)
+    if kind is None:
         raise _effects(
             f"{module} may not define {alias.name}, so the import may raise ImportError"
         )
-    if isinstance(getattr(imported, alias.name), ModuleType):
+    if kind == MODULE:
         if f"{module}.{alias.name}" not in STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS:
             raise _effects(
                 f"{alias.name} is a module that may run only because of this import"

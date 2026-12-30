@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 import ast
-import importlib
 import re
 from collections.abc import Iterator
 from pathlib import Path
-from types import ModuleType
 from typing import Union
 
 from riktigrefactor.implicit_submodules import submodule_that_the_program_may_miss
 from riktigrefactor.semantics import is_dunder_name, mangled_name
 from riktigrefactor.source_files import names_the_path_may_be_imported_as, parts_of
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.standard_object import MODULE
+from riktigrefactor.target_python import Target
 from riktigrefactor.workspace import SourceFile, Workspace
 
 ImportStatement = Union[ast.Import, ast.ImportFrom]
@@ -159,14 +159,16 @@ def is_always_defined_by(module_file: SourceFile, name: str) -> bool:
     return False
 
 
-def standard_member_import_problem(module: str, name: str) -> str | None:
+def standard_member_import_problem(
+    target: Target, module: str, name: str
+) -> str | None:
     """Why `from module import name` of a standard module without import effects might fail or load a submodule."""
     if module in PLATFORM_DEPENDENT_MODULES:
         return f"whether {module} has {name} can depend on the platform"
-    imported = importlib.import_module(module)
-    if not hasattr(imported, name):
+    kind = target.kind_of_member(module, name)
+    if kind is None:
         return f"{module} may not define {name}, so the import may raise ImportError"
-    if isinstance(getattr(imported, name), ModuleType):
+    if kind == MODULE:
         return f"{name} is a module that may run only because of this import"
     return None
 
@@ -368,7 +370,9 @@ class _FirstImportAnalysis:
             return f"importing {module} sets it as an attribute of its package, which other code may rely on"
         if is_standard_module_without_effects(self.workspace, module):
             for alias in statement.names:
-                reason = standard_member_import_problem(module, alias.name)
+                reason = standard_member_import_problem(
+                    self.workspace.target, module, alias.name
+                )
                 if reason is not None:
                     return reason
         elif module in self.workspace.modules:

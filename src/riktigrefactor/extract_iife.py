@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import ast
 import bisect
-import builtins
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -94,6 +93,7 @@ from riktigrefactor.source_statements import (
     statement_start,
     string_continuation_lines,
 )
+from riktigrefactor.standard_object import CLASS
 from riktigrefactor.strict_zip import zip_strict
 from riktigrefactor.target_python import DoesNotCompileError
 from riktigrefactor.truth_tests import truth_tests_would_change
@@ -2317,7 +2317,8 @@ class Extraction:
                 return False
             symbol = occurrences[0].symbol
             if symbol.kind is SymbolKind.BUILTIN:
-                if not isinstance(getattr(builtins, symbol.name, None), type):
+                kind = self.workspace.target.kind_of_member("builtins", symbol.name)
+                if kind != CLASS:
                     return False
             elif (
                 symbol.kind is SymbolKind.BINDING
