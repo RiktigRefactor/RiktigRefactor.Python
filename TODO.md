@@ -13,6 +13,11 @@
   - Remove Unused Import of `from pkg.sub import X` where `vars(pkg)`, `dir(pkg)`, `pkg.__dict__.get("sub")`, or `"sub" in globals()` in the package's `__init__.py` needs the import.
   - Inline Function where `setattr` or a patch replaces the function through a variable, a parameter or a loop variable that holds its module.
   - Move to Module of a function whose body reads `tb_frame.f_code.co_filename`, or creates a class with `namedtuple(...)` or `Enum(...)`, which records its module.
+- Rewrite the programs of the corpus so that they reach each builtin by `from builtins import len as Len` and by `builtins.len`, and run the attacks again.
+  Before `uses_of` was there, 21 and 17 attacks changed behavior, mostly on Extract Variable and Remove Unused Returned Value; check which are left, and add those to the corpus.
+- Add a script to `scripts/` that runs a refactoring on random places of real code with two versions of the tool, and lists each verdict that differs.
+  Every change that makes a check stricter needs it, and it was written anew each time.
+- Find out why refactorings stall for minutes on the package `asyncio` of the standard library, which was left out of these comparisons.
 - Check the types with mypy as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
   All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 585 findings that are left, in 70 of the 161 files of `src`.
   Next, one kind of finding or a few at a time, deleting their suppressions.
@@ -105,6 +110,7 @@
   RiktigRefactor.Python2 had to move its Python 3 code into a directory of its own for this.
 - A workspace that has a `__main__.py` is refused as only a part of a project when a file of the repository outside it says `import __main__`, although that means the program that runs, which is rarely this file.
 - Add Type Annotation (its trial on 30 places of our own source, with the types of #96):
+  - A function with `@x.setter` is refused where `x = property(f)` made the property, although it certainly is one.
   - `typeImports`: 16 or more of them first needed an import, which it does not add yet.
   - A method is refused when another class has a method of the same name that is used as a value.
   - `__init__` is refused where a string such as `"__annotate__"` is in a set that is used for more than comparing.
