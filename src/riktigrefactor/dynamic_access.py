@@ -918,6 +918,33 @@ def uses_of_dynamic_builtins(context: AnalyzedWorkspace) -> Iterator[tuple[str, 
         yield name, use
 
 
+def code_that_may_see_a_new_global(
+    context: AnalyzedWorkspace, symbol: Symbol
+) -> tuple[str, Location] | None:
+    """Code that can tell that a module has the global, by its spelling, although it has no such global yet. Listings of
+    names, and code that is computed in another file, are a limitation (see docs/limitations.md).
+    """
+    for builtin_name, use in uses_of_dynamic_builtins(context):
+        is_in_the_module = use.file.module_key == symbol.module
+        if builtin_name in _SCOPE_BASED_DYNAMIC_BUILTINS:
+            words = _words_of_the_literal_code(use)
+            may_see = is_in_the_module if words is None else symbol.name in words
+        else:
+            may_see = (
+                is_in_the_module
+                and _dynamic_builtin_may_use(context, builtin_name, use, [symbol])
+                and (
+                    use.call is None
+                    or not _uses_no_member_named(
+                        context, use.file, use.call, {symbol.name}
+                    )
+                )
+            )
+        if may_see:
+            return f"a use of {use.description} in {use.file.path}", use.location
+    return None
+
+
 def uses_of_callers_scope(context: AnalyzedWorkspace) -> Iterator[tuple[str, Use]]:
     """Every use of a builtin that sees the variables of the function that calls it."""
     for name, use in uses_of_dynamic_builtins(context):

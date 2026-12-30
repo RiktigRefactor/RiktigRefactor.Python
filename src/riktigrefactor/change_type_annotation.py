@@ -19,7 +19,7 @@ from riktigrefactor.annotation_writing import (
     AnnotationCodes,
     CheckOfNames,
     WritingAnnotations,
-    add_command_line_option_for_readers,
+    add_command_line_options_of_both,
     request_from_command_line,
     request_from_options,
     write_annotations,
@@ -287,7 +287,7 @@ def _add_command_line_options(command: argparse.ArgumentParser) -> None:
         help="the new type of what the cursor is on; or, on the name of a function, NAME=TYPE for each parameter, "
         "and return=TYPE; may be repeated",
     )
-    add_command_line_option_for_readers(command)
+    add_command_line_options_of_both(command)
 
 
 DESCRIPTOR = RefactoringDescriptor(

@@ -1135,10 +1135,12 @@ EXPLANATIONS: dict[str, Explanation] = {
     ),
     "type-not-supported": Explanation(
         "Add Type Annotation and Change Type Annotation: the new type is not made of names, attributes, subscripts, unions, literals and quoted types, or has a name that the module does not have, or that a function or class around it has.",
-        ("Import the name first.",),
+        (
+            "Where only the import is missing, give it with `typeImports`, such as `from shop import Order`.",
+        ),
     ),
     "annotation-may-fail": Explanation(
-        "Add Type Annotation and Change Type Annotation: Python evaluates the new type when it runs the `def`, and it is not certain that this works on the project's Python version and at that point of the program.",
+        "Add Type Annotation and Change Type Annotation: Python evaluates the new type when it runs the `def`, and it is not certain that this works on the project's Python version and at that point of the program. Or, since Python 3.14, it evaluates the type when something reads it, which `allowAnnotationReaders` vouches for, but only type checkers import a name in it.",
         (
             'Quote the type, as in `"Order"`.',
             "Or add `from __future__ import annotations` to the file first, and check what reads its other annotations.",
@@ -1149,6 +1151,25 @@ EXPLANATIONS: dict[str, Explanation] = {
         (
             "Look at the place that the message names: it may need the type, or ignore it.",
             "Where it ignores the type, after asking the user: `allowAnnotationReaders` takes their word for that. It does not help for what exists to use the types, such as `singledispatch`, `typing.get_type_hints` of this very function, or `@dataclass`.",
+        ),
+    ),
+    "type-import-not-supported": Explanation(
+        "Add Type Annotation and Change Type Annotation with `typeImports`: what is given is not one import statement on one line, does not say which names it binds (`import *`), changes how the file compiles (`from __future__`), is lazy, or binds a name that no given type uses.",
+        (
+            "Give one import statement in each string, only of names that the types use.",
+        ),
+    ),
+    "type-import-name-taken": Explanation(
+        "Add Type Annotation and Change Type Annotation with `typeImports`: the import binds a name that is not new in the file: the file uses it, a star import may bind it, it is a builtin or the name of a submodule, or another file uses it on the module.",
+        (
+            "If the file already has the right name, leave the import out.",
+            "Otherwise import it by another name, as in `from shop import Order as ShopOrder`, and use that in the type.",
+        ),
+    ),
+    "type-checking-not-certain": Explanation(
+        "Add Type Annotation and Change Type Annotation with `typeImports`: the import goes under `if TYPE_CHECKING:`, and it is not certain that it never runs there, because code may set `typing.TYPE_CHECKING` or the file uses the name for something else; or the file does not import `TYPE_CHECKING` yet, and adding that may be seen, such as by `from module import *` or by code that gets the module as a value.",
+        (
+            "Look at the place that the message names. If nothing there matters, add `from typing import TYPE_CHECKING` and the `if` with the import by hand.",
         ),
     ),
     "not-annotated": Explanation(
@@ -1178,7 +1199,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Check that the value is not an object that cleans up when it is freed.",),
     ),
     "annotation-reader-assumed": Explanation(
-        "Add Type Annotation and Change Type Annotation with `allowAnnotationReaders`: what the message names may read the type, and it is assumed that it does nothing else because of it; where that is wrong, the program can behave differently.",
+        "Add Type Annotation and Change Type Annotation with `allowAnnotationReaders`: what the message names may read the type, and it is assumed that it does nothing else because of it; where that is wrong, the program can behave differently. Where only type checkers import a name in the type, the warning says so: what evaluates the type there fails with a `NameError`.",
         (
             "Look at each place that a warning names, and check that nothing there uses the types of the function, class or module, also not what it passes them to.",
         ),

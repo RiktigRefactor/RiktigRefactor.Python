@@ -1,0 +1,17 @@
+{
+  "options": {
+    "types": {
+      "order": "Order",
+      "return": "list[Line]"
+    },
+    "typeImports": [
+      "from shop import Order, Line"
+    ]
+  },
+  "spec": [
+    "Python \u00a78.7 Function definitions",
+    "Python \u00a77.11 The import statement",
+    "Python \u00a77.11.1 Future statements"
+  ],
+  "minimumPythonVersion": "3.7"
+}

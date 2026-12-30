@@ -113,7 +113,6 @@
 - Bug: Add Type Annotation and Change Type Annotation accept a property that a library gets as a value, as in `show(Order.total)`, although the library could read the annotations through `fget`.
 - Add Type Annotation (its trial on 30 places of our own source, with the types of #96):
   - A function with `@x.setter` is refused where `x = property(f)` made the property, although it certainly is one.
-  - `typeImports`: 16 or more of them first needed an import, which it does not add yet.
   - A method is refused when another class has a method of the same name that is used as a value.
   - `__init__`, and a variable of a module, are refused where a string such as `"__annotate__"` is in a set that is used for more than comparing, as in our `annotation_readers.py`.
   - On this repository itself, both annotation refactorings give `file-not-parseable` for the cases in `tests/cases` that don't compile; run them on a copy without `tests/cases`, and copy the edited files back.
@@ -133,7 +132,7 @@
 - Change Type Annotation:
   - Run an [adversarial pass](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#5-adversarial-pass) by another model than the one that wrote it, and add its attacks to the [corpus](docs/corpus.md).
   - The random programs of the corpus don't try it, as their functions have no types.
-  - The adversarial pass should also try `allowAnnotationReaders`, for this and for Add Type Annotation.
+  - The adversarial pass should also try `allowAnnotationReaders` and `typeImports`, for this and for Add Type Annotation.
   - With `allowAnnotationReaders`, only the first place where a library gets an object of the class has a warning, since the search stops there.
   - Variables of a class are refused for a base class or a subclass that is plain too, and for a value that is a name or a call.
 - Reorder Parameters refuses methods and `__init__`; the checks of Extract Object from Arguments for closed classes could allow some.

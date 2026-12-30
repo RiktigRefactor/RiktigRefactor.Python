@@ -1,0 +1,16 @@
+{
+  "options": {
+    "type": "Order",
+    "typeImports": [
+      "from shop import Order"
+    ],
+    "allowAnnotationReaders": true
+  },
+  "refuse": "annotation-may-fail",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python \u00a78.7 Function definitions",
+    "Python \u00a74.2.2 Resolution of names"
+  ],
+  "minimumPythonVersion": "3.14"
+}

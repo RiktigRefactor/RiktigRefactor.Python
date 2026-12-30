@@ -21,6 +21,7 @@ from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.extract_method import extract_method
 from riktigrefactor.protocol import (
     AddTypeAnnotationRequest,
+    AnnotationRequest,
     ChainExclusiveIfsRequest,
     ChangeCommentRequest,
     ChangeTypeAnnotationRequest,
@@ -590,7 +591,17 @@ def naive_add_type_annotation(
                     else one
                     for one in statements
                 ]
+    _naive_add_type_imports(tree, request)
     return {file.path: unparse(tree) + "\n"}
+
+
+def _naive_add_type_imports(tree: ast.Module, request: AnnotationRequest) -> None:
+    """Adds them at the top, under a new `if TYPE_CHECKING:`."""
+    if request.type_imports:
+        source = "from typing import TYPE_CHECKING\nif TYPE_CHECKING: pass"
+        added = ast.parse(source).body
+        added[1].body = [ast.parse(text).body[0] for text in request.type_imports]
+        tree.body[:0] = added
 
 
 def naive_change_type_annotation(
@@ -613,6 +624,7 @@ def naive_change_type_annotation(
             getattr(node.target, "attr", None),
         ):
             node.annotation = ast.parse(request.type, mode="eval").body
+    _naive_add_type_imports(tree, request)
     return {file.path: unparse(tree) + "\n"}
 
 

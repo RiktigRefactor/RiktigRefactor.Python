@@ -33,6 +33,7 @@ from riktigrefactor.names_set_from_outside import (
 from riktigrefactor.own_scope import FUNCTIONS
 from riktigrefactor.protocol import (
     ALLOW_ANNOTATION_READERS_OPTION,
+    TYPE_IMPORTS_OPTION,
     TYPE_OPTION,
     TYPES_OPTION,
     AnnotationRequest,
@@ -54,6 +55,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
+from riktigrefactor.type_imports import TypeImports, is_only_for_type_checkers
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -84,6 +86,10 @@ _ANNOTATIONS_ARE_EVALUATED_LATER = sys.version_info >= (3, 14)
 _QUOTE_IT = (
     'Quote the type, as in "Order", or add `from __future__ import annotations` to the file first; then it is not '
     "evaluated."
+)
+_GIVE_THE_IMPORT = (
+    f"Give the import that binds it in {TYPE_IMPORTS_OPTION}, as in --type-import 'from shop import Order'; it is written "
+    "where it never runs."
 )
 THE_TYPE_IS_NOT_CHECKED = (
     "Whether the type is right is not checked here; a type checker does that."
@@ -193,6 +199,13 @@ class WritingAnnotations:
         ]
         for annotation in self.annotations:
             self.kind.check_can_be_annotated(annotation.node)
+        self.type_imports = TypeImports(
+            context,
+            self.file,
+            request.type_imports,
+            {name for one in self.annotations for name in _names_in(one.type)},
+            self.location(self.target),
+        )
 
     def location(self, node: ast.AST) -> Location:
         return self.file.location_of_node(node)
@@ -322,6 +335,7 @@ class WritingAnnotations:
 
     def edits(self) -> list[TextEdit]:
         edits = [self.kind.edit_of(annotation) for annotation in self.annotations]
+        edits += self.type_imports.edits()
         return sorted(edits, key=lambda edit: edit.start)
 
     def edit(self, start: int, end: int, text: str) -> TextEdit:
@@ -333,23 +347,48 @@ class WritingAnnotations:
         new_file = new_workspace.file(self.file.path)
         self._check_only_annotations_are_new(new_file)
         new_context = AnalyzedWorkspace(new_workspace, analyze_workspace(new_workspace))
+        self.type_imports.check_never_run(new_context, new_file)
         added = self._added_annotations(new_file)
         for annotation, new in zip(self.annotations, added):
             check = CheckOfNames(new_context, new_file, self, annotation)
             check.check_names(new)
             if self.is_evaluated(annotation.node):
                 check.check_evaluation(new)
+            elif self.warnings and self._is_evaluated_when_it_is_read(annotation.node):
+                check.check_reader_can_evaluate(new)
+        self._warn_that_evaluating_fails(new_context, new_file)
+
+    def _warn_that_evaluating_fails(
+        self, new_context: AnalyzedWorkspace, new_file: SourceFile
+    ) -> None:
+        names = sorted(
+            {
+                name
+                for annotation in self.annotations
+                for name in _names_in(annotation.type)
+                if is_only_for_type_checkers(new_context, new_file, name)
+            }
+        )
+        if names:
+            why = f" Evaluating the type fails there, as typing.get_type_hints does, since only type checkers import {', '.join(names)}."
+            self.warnings = [
+                replace(warning, message=warning.message + why)
+                for warning in self.warnings
+            ]
 
     def is_evaluated(self, node: Annotated) -> bool:
         """Python evaluates the annotation when it runs the statement."""
+        return not _ANNOTATIONS_ARE_EVALUATED_LATER and self._is_code(node)
+
+    def _is_evaluated_when_it_is_read(self, node: Annotated) -> bool:
+        return _ANNOTATIONS_ARE_EVALUATED_LATER and self._is_code(node)
+
+    def _is_code(self, node: Annotated) -> bool:
+        """Python neither ignores the annotation nor keeps it as a string."""
         is_local = isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(
             self.scope_around(node), FUNCTIONS
         )
-        return not (
-            _ANNOTATIONS_ARE_EVALUATED_LATER
-            or has_the_future_import(self.file)
-            or is_local
-        )
+        return not (has_the_future_import(self.file) or is_local)
 
     def _added_annotations(self, new_file: SourceFile) -> list[ast.expr]:
         """The new nodes, found by their order, as the trees are equal but for the annotations."""
@@ -365,10 +404,11 @@ class WritingAnnotations:
         expected = copies.add_copy_of(self.file.tree)
         for annotation in self.annotations:
             self.kind.put_in(copies, annotation)
+        self.type_imports.put_in(copies, expected)
         if syntax_trees.dump(expected) != syntax_trees.dump(new_file.tree):
             raise RefusalError(
                 RefusalCodes.INTERNAL_VERIFICATION_FAILED,
-                f"{self.file.path} changed in a way other than adding the types.",
+                f"{self.file.path} changed in a way other than adding the types and their imports.",
             )
 
     def put_in(self, copies: MatchingNodes, annotation: Annotation) -> None:
@@ -412,7 +452,7 @@ class CheckOfNames:
                     raise self._not_supported(
                         f"{node.id} is not a name of the module there, but of a function or a class around it."
                     )
-                raise self._not_supported(f"Nothing in the file binds {node.id}.")
+                raise self._nothing_binds(node.id)
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 self._check_quoted(node.value)
 
@@ -434,14 +474,21 @@ class CheckOfNames:
             if isinstance(node, ast.Name) and not (
                 node.id in names or node.id in builtins
             ):
-                raise self._not_supported(f"Nothing in the file binds {node.id}.")
+                raise self._nothing_binds(node.id)
 
-    def _not_supported(self, message: str) -> RefusalError:
+    def _nothing_binds(self, name: str) -> RefusalError:
+        return self._not_supported(
+            f"Nothing in the file binds {name}.", _GIVE_THE_IMPORT
+        )
+
+    def _not_supported(
+        self, message: str, suggestion: str = "Give a type whose names the module has."
+    ) -> RefusalError:
         return RefusalError(
             AnnotationCodes.TYPE_NOT_SUPPORTED,
             message,
             self.location,
-            f"Give a type whose names the module has; import them first if they are missing. {THE_TYPE_IS_NOT_CHECKED}",
+            f"{suggestion} {THE_TYPE_IS_NOT_CHECKED}",
         )
 
     def check_evaluation(self, new: ast.expr) -> None:
@@ -453,6 +500,8 @@ class CheckOfNames:
                 occurrence = self._occurrence_of(node)
                 if occurrence.alternatives:
                     why = f"{node.id} may be one of several things"
+                elif is_only_for_type_checkers(self.context, self.file, node.id):
+                    why = f"only type checkers import {node.id}"
                 elif (
                     occurrence.symbol.kind is not SymbolKind.BUILTIN
                     and not module_binds_type_before(
@@ -476,6 +525,20 @@ class CheckOfNames:
             raise self._may_fail(
                 f"{self.annotation.text} is not known to be a type that Python {version} can evaluate"
             )
+
+    def check_reader_can_evaluate(self, new: ast.expr) -> None:
+        """Since Python 3.14, also a reader that ignores the type fails when the names in it are not there."""
+        for node in _evaluated_parts(new):
+            if isinstance(node, ast.Name) and is_only_for_type_checkers(
+                self.context, self.file, node.id
+            ):
+                raise RefusalError(
+                    AnnotationCodes.ANNOTATION_MAY_FAIL,
+                    f"Python evaluates the type when something reads the annotations, as {self.refactoring.warnings[0].message.partition(' may ')[0]} "
+                    f"may, and only type checkers import {node.id}.",
+                    self.location,
+                    _QUOTE_IT,
+                )
 
     def _may_be_answered_by_a_metaclass(self, name: ast.Name) -> bool:
         """Without `allowAnnotationReaders`, such a class is refused already for what may read its annotations."""
@@ -563,6 +626,17 @@ def _parts(node: ast.AST) -> Iterator[ast.AST]:
         yield from _parts(child)
 
 
+def _names_in(type_: ast.expr) -> Iterator[str]:
+    """Also those in quoted types."""
+    for node in _parts(type_):
+        if isinstance(node, ast.Name):
+            yield node.id
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            quoted = _parsed(node.value)
+            if quoted is not None:
+                yield from _names_in(quoted)
+
+
 def _evaluated_parts(node: ast.AST) -> Iterator[ast.AST]:
     """The outermost dotted paths, and the name that each starts with."""
     if isinstance(node, ast.Attribute):
@@ -615,6 +689,15 @@ def _text_option(options: dict[str, object], name: str) -> str | None:
     return value
 
 
+def _type_imports_option(options: dict[str, object]) -> tuple[str, ...]:
+    value = options.get(TYPE_IMPORTS_OPTION, [])
+    if not isinstance(value, list) or not all(isinstance(text, str) for text in value):
+        raise ValueError(
+            f'the option "{TYPE_IMPORTS_OPTION}" is a list of import statements.'
+        )
+    return tuple(value)
+
+
 def _types_option(options: dict[str, object]) -> tuple[tuple[str, str], ...]:
     value = options.get(TYPES_OPTION, {})
     if not isinstance(value, dict) or not all(
@@ -641,10 +724,19 @@ def request_from_options(
         allow_annotation_readers=true_or_false_option(
             options, ALLOW_ANNOTATION_READERS_OPTION
         ),
+        type_imports=_type_imports_option(options),
     )
 
 
-def add_command_line_option_for_readers(command: argparse.ArgumentParser) -> None:
+def add_command_line_options_of_both(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--type-import",
+        action="append",
+        default=[],
+        metavar="IMPORT",
+        help="an import statement that the types need, such as 'from shop import Order', to write where it never runs: "
+        "under `if TYPE_CHECKING:`; may be repeated",
+    )
     command.add_argument(
         "--allow-annotation-readers",
         action="store_true",
@@ -676,4 +768,5 @@ def request_from_command_line(
         type=unnamed[0] if unnamed else None,
         types=tuple((name, text) for name, text in named),
         allow_annotation_readers=arguments.allow_annotation_readers,
+        type_imports=tuple(arguments.type_import),
     )
