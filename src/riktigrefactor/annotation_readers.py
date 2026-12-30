@@ -80,16 +80,17 @@ _DECORATORS_THAT_DO_NOT_READ = {
     "functools.lru_cache", "typing.final", "typing.no_type_check", "typing.overload", "typing.override",
     "warnings.deprecated",
 }  # fmt: skip
-_DECORATORS_THAT_GIVE_SOMETHING_ELSE = {
-    "builtins.property",
-    "functools.cached_property",
+_ATTRIBUTE_OF_A_PROPERTY_WITH_ITS_FUNCTION = {
+    "builtins.property": "fget",
+    "functools.cached_property": "func",
 }
 _MARKS_OF_PYTEST = {
     "filterwarnings", "parametrize", "skip", "skipif", "usefixtures", "xfail",
 }  # fmt: skip
 """Its own ones. Applying a mark only sets the attribute `pytestmark` of the function, and gives the function back. pytest
 gets a test also without a mark, and looks only at the names, kinds and default values of its parameters."""
-_ACCESSORS_OF_A_PROPERTY = {"setter", "getter", "deleter"}
+_ACCESSORS_OF_A_PROPERTY = {"setter": "fset", "getter": "fget", "deleter": "fdel"}
+"""With the attribute of the property that holds the function that each is given."""
 _METHODS_THAT_SIGNATURE_READS_OF_A_CLASS = {"__call__", "__init__", "__new__"}
 
 
@@ -318,7 +319,9 @@ class AnnotationReaders:
         )
         if reader is not None:
             for other, use in self._uses_as_a_value(file, function, symbol):
-                user = self._what_uses_the_types_of(other, use)
+                user = None
+                if not self._is_of_another_property(file, function, use):
+                    user = self._what_uses_the_types_of(other, use)
                 yield Reader(
                     user
                     or f"{reader.what.rstrip(',')}, which may get the function by its use as a value,",
@@ -398,11 +401,9 @@ class AnnotationReaders:
         self, file: SourceFile, function: FunctionNode, symbol: Symbol
     ) -> Iterator[tuple[SourceFile, ast.AST]]:
         """The places where something else than a call may get the function."""
-        if any(
-            self._path_of(file, decorator) in _DECORATORS_THAT_GIVE_SOMETHING_ELSE
-            or self._is_accessor_of_a_property(file, decorator)
-            for decorator in function.decorator_list
-        ):
+        attributes = self._attributes_of_properties_with(file, function)
+        if attributes:
+            yield from self._reads_of_functions_of_properties(attributes)
             return
         used = [
             (self.context.file(read.file), read.node)
@@ -420,6 +421,51 @@ class AnnotationReaders:
         for other, node in used:
             if not self._is_only_called(other, node):
                 yield other, node
+
+    def _attributes_of_properties_with(
+        self, file: SourceFile, function: FunctionNode
+    ) -> set[str]:
+        """`fget`, `fset`, `fdel` or `func`, by which a property gives the function; none when it is in no property."""
+        attributes = set()
+        for decorator in function.decorator_list:
+            path = self._path_of(file, decorator) or ""
+            if path in _ATTRIBUTE_OF_A_PROPERTY_WITH_ITS_FUNCTION:
+                attributes.add(_ATTRIBUTE_OF_A_PROPERTY_WITH_ITS_FUNCTION[path])
+            elif isinstance(
+                decorator, ast.Attribute
+            ) and self._is_accessor_of_a_property(file, decorator):
+                attributes.add(_ACCESSORS_OF_A_PROPERTY[decorator.attr])
+        return attributes
+
+    def _reads_of_functions_of_properties(
+        self, attributes: set[str]
+    ) -> Iterator[tuple[SourceFile, ast.AST]]:
+        """`Order.total.fget` and `getattr(Order.total, "fget")`, of any object, as a variable may hold the property."""
+        for file in self.context.workspace.files.values():
+            for node in ast.walk(file.tree):
+                is_read = (
+                    isinstance(node, ast.Attribute)
+                    and node.attr in attributes
+                    and isinstance(node.ctx, ast.Load)
+                    and not self._is_only_called(file, node)
+                )
+                is_name_of_it = (
+                    isinstance(node, ast.Constant)
+                    and node.value in attributes
+                    and isinstance(self.context.parents.of(file, node), ast.Call)
+                )
+                if is_read or is_name_of_it:
+                    yield file, node
+
+    def _is_of_another_property(
+        self, file: SourceFile, function: FunctionNode, use: ast.AST
+    ) -> bool:
+        """`Order.price.fget` may give the function `total` only where `price` is another name for it."""
+        return (
+            isinstance(use, ast.Attribute)
+            and use.attr in self._attributes_of_properties_with(file, function)
+            and _last_name(use.value) != function.name
+        )
 
     def _is_only_called(self, file: SourceFile, node: ast.AST) -> bool:
         parent = self.context.parents.of(file, node)

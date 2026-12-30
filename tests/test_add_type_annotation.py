@@ -178,6 +178,68 @@ def test_code_that_reads_the_annotations_of_the_module():
     assert _add(program, type="int").startswith("annotations-may-be-read")
 
 
+_PROPERTY = """
+import functools
+import inspect
+import typing
+class A:
+    @property
+    def size(self, ^x=1): return x
+    @size.setter
+    def size(self, value): pass
+"""
+_SETTER = _PROPERTY.replace("^", "").replace("value", "^x")
+_CACHED_PROPERTY = """
+import functools
+import inspect
+import typing
+class A:
+    @functools.cached_property
+    def size(self, ^x=1): return x
+"""
+
+
+@pytest.mark.parametrize(
+    ("program", "use"),
+    [
+        (_PROPERTY, "print(inspect.signature(A.size.fget))"),
+        (_PROPERTY, "print(A.size.fget.__annotations__)"),
+        (_PROPERTY, "size = A.size\nprint(inspect.signature(size.fget))"),
+        (_PROPERTY, "print(inspect.signature(getattr(A.size, 'fget')))"),
+        (_SETTER, "print(inspect.signature(A.size.fset))"),
+        (_CACHED_PROPERTY, "print(inspect.signature(A.size.func))"),
+    ],
+)
+def test_the_function_of_a_property_that_code_reads(program, use):
+    found = _add(program + use + "\n", type="int")
+
+    assert found.startswith("annotations-may-be-read")
+
+
+@pytest.mark.parametrize(
+    ("program", "use"),
+    [
+        (_PROPERTY, "print(A().size, inspect.signature(print))"),
+        (_PROPERTY, "print(inspect.signature(A.size.fset))"),
+        (_PROPERTY, "print(A.size.fget(A()), inspect.signature(print))"),
+        (_SETTER, "print(inspect.signature(A.size.fget))"),
+        (_CACHED_PROPERTY, "print(A().size, inspect.signature(print))"),
+    ],
+)
+def test_the_function_of_a_property_that_nothing_reads(program, use):
+    assert "x: int" in _add(program + use + "\n", type="int")
+
+
+def test_the_types_of_a_property_that_code_certainly_uses():
+    of_this_one = _PROPERTY + "print(typing.get_type_hints(A.size.fget))\n"
+    of_another = _PROPERTY + "print(typing.get_type_hints(A.price.fget))\n"
+
+    assert _add(of_this_one, type="int", allow_annotation_readers=True).startswith(
+        "annotations-may-be-read"
+    )
+    assert "x: int" in _add(of_another, type="int", allow_annotation_readers=True)
+
+
 def test_types_for_a_name_that_is_no_parameter():
     assert _add("def ^f(x): return x\n", types=(("y", "int"),)).startswith(
         "not-annotatable"
