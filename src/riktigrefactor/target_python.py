@@ -127,6 +127,11 @@ class Target:
         return library.metaclass_of(found)
 
     @functools.lru_cache(maxsize=None)
+    def is_abstract(self, found: StandardObject) -> bool:
+        """Whether its metaclass is `ABCMeta`, so that any class can count as a subclass of it."""
+        return library.is_abstract(found)
+
+    @functools.lru_cache(maxsize=None)
     def mro_of(self, found: StandardObject) -> tuple[StandardObject, ...]:
         return library.mro_of(found)
 

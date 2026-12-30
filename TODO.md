@@ -34,6 +34,8 @@
   - Remove Unused Import of `from pkg.sub import X` where `vars(pkg)`, `dir(pkg)`, `pkg.__dict__.get("sub")`, or `"sub" in globals()` in the package's `__init__.py` needs the import.
   - Inline Function where `setattr` or a patch replaces the function through a variable, a parameter or a loop variable that holds its module.
   - Move to Module of a function whose body reads `tb_frame.f_code.co_filename`, or creates a class with `namedtuple(...)` or `Enum(...)`, which records its module.
+- Bug: Rename of a method crashes with a `TypeError` with Python 3.9 and 3.10 when a hint, a base class or an `isinstance` names a type with arguments of the standard library, which counts as a class there but not for `issubclass`.
+  The only one known is `distutils.dist._OptionsList` of setuptools; it should refuse.
 - Rewrite the programs of the corpus so that they reach each builtin by `from builtins import len as Len` and by `builtins.len`, and run the attacks again.
   Before `uses_of` was there, 21 and 17 attacks changed behavior, mostly on Extract Variable and Remove Unused Returned Value; check which are left, and add those to the corpus.
 - Add a script to `scripts/` that runs a refactoring on random places of real code with two versions of the tool, and lists each verdict that differs.

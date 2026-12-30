@@ -394,9 +394,7 @@ class TypeHints:
         """Of a class outside the family: whether an object of the family can count as one of it all the same."""
         if choice.of_workspace is None:
             found = choice.of_library
-            if found in (OBJECT, TYPE) or self.target.is_subclass(
-                self.target.metaclass_of(found), _ABC_META
-            ):
+            if found in (OBJECT, TYPE) or self.target.is_abstract(found):
                 return f"{found.name} can be an object of any class"
             return None
         name = choice.of_workspace.name

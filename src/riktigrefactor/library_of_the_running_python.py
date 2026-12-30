@@ -5,6 +5,7 @@ Only `Target` asks this module, which has no knowledge of the workspace, so that
 
 from __future__ import annotations
 
+import abc
 import builtins
 import copyreg
 import importlib
@@ -148,6 +149,13 @@ def _object_at(module: str, path: str) -> object:
 
 def metaclass_of(described: StandardObject) -> StandardObject:
     return _described_class(type(_object_of(described)), described, "__class__")
+
+
+def is_abstract(described: StandardObject) -> bool:
+    """Before Python 3.11, `Mapping[str, int]` counts as a class, and as an abstract one, although `type` says
+    `GenericAlias`.
+    """
+    return isinstance(_object_of(described), abc.ABCMeta)
 
 
 def mro_of(described: StandardObject) -> tuple[StandardObject, ...]:

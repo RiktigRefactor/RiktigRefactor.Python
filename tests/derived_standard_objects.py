@@ -16,7 +16,7 @@ import types
 import typing
 import unittest
 import warnings
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 from derived_type_checks import modules
 
@@ -138,6 +138,12 @@ class _Comparison:
             )
         self.check(path, "bases", len(live.__mro__), len(target.mro_of(found)))
         self.check_identity(path, type(live), target.metaclass_of(found))
+        self.check(
+            path,
+            "is abstract",
+            isinstance(live, abc.ABCMeta),
+            target.is_abstract(found),
+        )
         for name in _NAMES_TO_LOOK_FOR:
             self.check(
                 path,
@@ -152,8 +158,8 @@ class _Comparison:
             self.check(
                 path,
                 f"is a {other_path}",
-                issubclass(live, other),
-                target.is_subclass(found, described_other),
+                _answer_of(issubclass, live, other),
+                _answer_of(target.is_subclass, found, described_other),
             )
         self.check(
             path,
@@ -161,6 +167,16 @@ class _Comparison:
             issubclass(live, BaseException) and live.__module__ == "builtins",
             names_of_standard_bases.is_exception(target, found),
         )
+
+
+def _answer_of(ask: Callable[..., bool], *arguments: object) -> object:
+    """In Python 3.9 and 3.10, `list[int]` counts as a class, and `issubclass` raises for it and an abstract class.
+    setuptools has one in its `distutils`. What raises stops the refactoring, so the answers must raise alike.
+    """
+    try:
+        return ask(*arguments)
+    except TypeError as error:
+        return str(error)
 
 
 def _names(classes: list[type] | None) -> list[str] | None:
