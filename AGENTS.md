@@ -74,6 +74,7 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `field_annotations.py`: whether a parameter's annotation can become the annotation of a dataclass field.
 - `annotation_writing.py`: what Add Type Annotation shares with Change Type Annotation.
 - `type_checking_constant.py`: what is certainly `typing.TYPE_CHECKING`, and what may set it.
+- `adding_imports.py`: what adding an import statement at the top of a file needs: whether its name is new, and where it goes.
 - `type_imports.py`: the imports that a new type needs, under `if TYPE_CHECKING:`, and whether adding that can be seen, for the option `typeImports` of both.
 - `compared_strings.py`: strings that are only compared, and not used to look something up.
 - `annotation_readers.py`: what may read the annotations of a function at run time, for Add Type Annotation and Change Type Annotation.
