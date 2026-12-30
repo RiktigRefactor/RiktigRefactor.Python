@@ -255,22 +255,33 @@ def module_binds_type_before(
     directly in it runs only after those above have succeeded, also when an import cycle or a function has run other
     code of the module before.
     """
-    bindings = context.bindings
-    file = bindings.modules[symbol.module].file
-    if (
-        len(bindings.binding_occurrences_of(symbol)) != 1
-        or any(
-            one.role in _ROLES_THAT_UNBIND for one in bindings.occurrences_of(symbol)
-        )
-        or symbol.name in names_of_submodules(context.workspace, file)
-    ):
+    file = context.bindings.modules[symbol.module].file
+    if not _is_bound_once_for_good(
+        context, symbol
+    ) or symbol.name in names_of_submodules(context.workspace, file):
         return False
-    body = file.tree.body
-    if statement in body:
-        above = body[: body.index(statement)]
-        return any(_always_binds(one, symbol.name) for one in above)
+    if statement in file.tree.body:
+        return is_bound_above(context, symbol, statement)
     reads = _reads_in_its_module(context, symbol)
     return _why_global_may_be_read_early(context, symbol, reads) is None
+
+
+def is_bound_above(
+    context: AnalyzedWorkspace, symbol: Symbol, statement: ast.stmt
+) -> bool:
+    """Whether a statement directly in the module, above this one, is the only one that binds the global, for good."""
+    body = context.bindings.modules[symbol.module].file.tree.body
+    above = body[: body.index(statement)]
+    return _is_bound_once_for_good(context, symbol) and any(
+        _always_binds(one, symbol.name) for one in above
+    )
+
+
+def _is_bound_once_for_good(context: AnalyzedWorkspace, symbol: Symbol) -> bool:
+    bindings = context.bindings
+    return len(bindings.binding_occurrences_of(symbol)) == 1 and not any(
+        one.role in _ROLES_THAT_UNBIND for one in bindings.occurrences_of(symbol)
+    )
 
 
 def _reads_in_its_module(context: AnalyzedWorkspace, symbol: Symbol) -> list[ast.Name]:
