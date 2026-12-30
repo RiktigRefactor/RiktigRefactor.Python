@@ -240,7 +240,7 @@ def _other_files_with_the_name(
             yield other, parts_of(other.path)[:-length]
 
 
-def _may_lead_to(statement: ImportStatement, module: str) -> bool:
+def _may_lead_to(statement: ImportStatement, module: str | None) -> bool:
     if isinstance(statement, ast.Import):
         return any(
             f"{module}.".startswith(f"{a.name}.") or a.name.startswith(f"{module}.")

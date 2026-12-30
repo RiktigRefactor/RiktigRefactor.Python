@@ -19,14 +19,15 @@
   Every change that makes a check stricter needs it, and it was written anew each time.
 - Find out why refactorings stall for minutes on the package `asyncio` of the standard library, which was left out of these comparisons.
 - Check the types with mypy as strictly as it can: beyond `--strict`, every setting that makes Python more like C#.
-  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 585 findings that are left, in 70 of the 161 files of `src`.
+  All of these settings are on, except the two `disallow_any` settings below, and `mypy.ini` suppresses the 570 findings that are left, in 67 of the 171 files of `src`.
   Next, one kind of finding or a few at a time, deleting their suppressions.
   Nothing reports a suppression that no finding needs any more, so look for those by hand each time: run mypy without the suppressions and compare.
-  1. Null checks and wrong types: `attr-defined` (109), `arg-type` (131), `union-attr` (54) and `assignment` (19).
+  1. Null checks and wrong types: `attr-defined` (102), `arg-type` (128), `union-attr` (54) and `assignment` (12).
      Many have a few causes, such as a call whose `func` is certainly an `ast.Attribute`, which an earlier function checked.
+     11 `arg-type` are calls of `check_selection_pattern` with a request class that `selection_pattern.py` does not import.
   2. `explicit-override` (54), like `override` in C#.
      `typing.override` is new in Python 3.12, so older versions need a replacement for it.
-  3. `Any`, which is like `dynamic` in C#: `explicit-any` (171) and `no-any-return` (29).
+  3. `Any`, which is like `dynamic` in C#: `explicit-any` (173) and `no-any-return` (29).
      Give a type that says more: `object` instead of `Any` lowers the count and helps nobody.
      Next: the `request` of `commit_message`, `batch`, `selection_pattern` and the descriptors, then a `TypedDict` for the report of `doctor`.
      Then turn on `disallow_any_decorated` (38 more), most of which come from one decorator of the refactorings.
@@ -114,7 +115,8 @@
   - A function with `@x.setter` is refused where `x = property(f)` made the property, although it certainly is one.
   - `typeImports`: 16 or more of them first needed an import, which it does not add yet.
   - A method is refused when another class has a method of the same name that is used as a value.
-  - `__init__` is refused where a string such as `"__annotate__"` is in a set that is used for more than comparing.
+  - `__init__`, and a variable of a module, are refused where a string such as `"__annotate__"` is in a set that is used for more than comparing, as in our `annotation_readers.py`.
+  - On this repository itself, both annotation refactorings give `file-not-parseable` for the cases in `tests/cases` that don't compile; run them on a copy without `tests/cases`, and copy the edited files back.
   - It takes about 17 seconds for each function of our own source, so 39 functions took 11 minutes; adding the types of several functions in one run would help.
   - Variables in the body of a class that is certainly plain.
   - A second trial, on 30 places chosen at random among the 174 that mypy reports, adds these, the most frequent first:

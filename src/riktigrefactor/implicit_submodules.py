@@ -158,7 +158,7 @@ def _is_imported_before(file: SourceFile, submodule: str, node: ast.expr) -> boo
         if file.end_offset(statement) > file.start_offset(node):
             return False
         if isinstance(statement, ast.Import):
-            names = {alias.name for alias in statement.names}
+            names: set[str | None] = {alias.name for alias in statement.names}
         elif isinstance(statement, ast.ImportFrom) and statement.level == 0:
             names = {statement.module}
             if statement.module == package:

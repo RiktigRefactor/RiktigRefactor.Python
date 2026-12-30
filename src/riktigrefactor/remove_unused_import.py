@@ -122,7 +122,7 @@ def remove_unused_import(
     _verify_only_the_alias_is_gone(
         file, new_workspace.file(file.path), found, removes_the_block
     )
-    warnings = ()
+    warnings: tuple[RefactoringWarning, ...] = ()
     if found.placement is _Placement.MODULE:
         warnings = (
             *warnings_about(context, found.symbol, "would not find it"),

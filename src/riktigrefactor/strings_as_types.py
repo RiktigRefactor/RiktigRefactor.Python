@@ -95,7 +95,7 @@ def _strings_in_type_hints(
 ) -> Iterator[tuple[SourceFile, ast.Constant]]:
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            annotations: list[ast.expr | None] = []
+            annotations: list[ast.expr] | list[ast.expr | None] = []
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 arguments = node.args
                 every_argument = [
