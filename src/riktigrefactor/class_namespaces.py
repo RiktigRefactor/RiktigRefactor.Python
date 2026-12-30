@@ -133,7 +133,7 @@ def _is_plain_base(
     if definition is not None:
         return _has_plain_namespace(context, *definition, seen)
     found = standard_object(origin)
-    return isinstance(found, type) and _is_plain_standard_metaclass(type(found))
+    return isinstance(found, type) and is_plain_standard_metaclass(type(found))
 
 
 def _is_plain_metaclass(
@@ -148,7 +148,7 @@ def _is_plain_metaclass(
         return (
             isinstance(found, type)
             and issubclass(found, type)
-            and _is_plain_standard_metaclass(found)
+            and is_plain_standard_metaclass(found)
         )
     metaclass_file, metaclass = definition
     if id(metaclass) in seen:
@@ -167,7 +167,7 @@ def _is_plain_metaclass(
     )
 
 
-def _is_plain_standard_metaclass(metaclass: type) -> bool:
+def is_plain_standard_metaclass(metaclass: type) -> bool:
     if (
         metaclass.__module__,
         metaclass.__name__,

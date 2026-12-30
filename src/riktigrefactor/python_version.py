@@ -136,7 +136,15 @@ def _deciding_statements(
     directory: Path, root: Path, statements_in: Callable[[Path], _Statements]
 ) -> tuple[_Statement, ...]:
     """The nearest settings for the directory, or without any, the nearest declarations; none when there are neither."""
-    around = [
+    around = directories_around(directory, root)
+    settings = (statements_in(place).settings for place in around)
+    declarations = (statements_in(place).declarations for place in around)
+    return next(filter(None, itertools.chain(settings, declarations)), ())
+
+
+def directories_around(directory: Path, root: Path) -> list[Path]:
+    """From the directory to the git repository of the workspace, the nearest first."""
+    return [
         directory,
         *(
             parent
@@ -145,9 +153,6 @@ def _deciding_statements(
         ),
         *directories_up_to_the_repository(root),
     ]
-    settings = (statements_in(place).settings for place in around)
-    declarations = (statements_in(place).declarations for place in around)
-    return next(filter(None, itertools.chain(settings, declarations)), ())
 
 
 def _one_version(statements: tuple[_Statement, ...]) -> tuple[int, int] | None:
