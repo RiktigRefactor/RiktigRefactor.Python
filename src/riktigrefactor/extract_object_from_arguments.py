@@ -1047,7 +1047,9 @@ class _Grouping:
                     if _name_at(positional, i) in wanted
                 ]
                 inner_keywords = [k for k in node.keywords if k.arg in wanted]
-                type_reference: ast.Name | ast.Attribute = ast.Name(grouping.type_name, ast.Load())
+                type_reference: ast.Name | ast.Attribute = ast.Name(
+                    grouping.type_name, ast.Load()
+                )
                 if call.module_qualifier is not None:
                     type_reference = ast.Attribute(
                         node.func.value, grouping.type_name, ast.Load()

@@ -595,7 +595,9 @@ def _why_class_definition(
 
 def _assignment_targets(statement: ast.Assign | ast.AnnAssign) -> list[str]:
     if isinstance(statement, ast.AnnAssign):
-        targets: list[ast.expr] = [statement.target] if statement.value is not None else []
+        targets: list[ast.expr] = (
+            [statement.target] if statement.value is not None else []
+        )
     else:
         targets = statement.targets
     return [target.id for target in targets if isinstance(target, ast.Name)]
