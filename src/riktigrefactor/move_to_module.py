@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import builtins
-import importlib.util
 import keyword
 from collections.abc import Callable
 from typing import Tuple, Union
@@ -628,7 +626,7 @@ class _Move:
             or self._target_binds(name)
             or self.bindings.occurrences_of(self.new_symbol)
             or why_new_global_is_used_elsewhere(self.context, self.target, name)
-            or hasattr(builtins, name)
+            or self.workspace.target.builtins_has(name)
             or f"{self.target.module_name}.{name}" in self.workspace.modules
             or name in names_of_submodules(self.workspace, self.target)
         ):
@@ -1017,7 +1015,8 @@ def path_of_new_module(workspace: Workspace, source: SourceFile, name: str) -> s
         )
     for other_name in names_the_path_may_be_imported_as(path):
         if "." not in other_name and (
-            other_name in STANDARD_LIBRARY_MODULES or _is_installed(other_name)
+            other_name in STANDARD_LIBRARY_MODULES
+            or workspace.target.has_module(other_name)
         ):
             raise unusable(
                 f"it may be imported as {other_name}, which would hide the module of that name"
@@ -1045,13 +1044,6 @@ def path_of_new_module(workspace: Workspace, source: SourceFile, name: str) -> s
                 f"{initializer.path} uses the name {last}, which importing the new module would set"
             )
     return path
-
-
-def _is_installed(top_level_module: str) -> bool:
-    try:
-        return importlib.util.find_spec(top_level_module) is not None
-    except (ImportError, ValueError):
-        return True
 
 
 def is_docstring(statement: ast.stmt) -> bool:

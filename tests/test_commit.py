@@ -12,11 +12,12 @@ import test_cases
 from inline_approval import verify_inline
 from running_python import NAME_OF_RUNNING_VERSION
 
-from riktigrefactor import cli, extract_object_from_arguments
+from riktigrefactor import cli
 from riktigrefactor.batch import parse_actions, run_actions_together
 from riktigrefactor.commit_message import commit_message, title_of
 from riktigrefactor.protocol import Success
 from riktigrefactor.refactorings import REFACTORINGS
+from riktigrefactor.target_python import Target
 from riktigrefactor.version import VERSION
 from riktigrefactor.workspace import Workspace
 
@@ -430,7 +431,7 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     . c Change Comment in `widest`
     . c Remove Comment in `main.py`
     """
-    monkeypatch.setattr(extract_object_from_arguments, "PYTHON_HAS_DATACLASSES", True)
+    monkeypatch.setattr(Target, "has_dataclasses", True)
     subjects = [
         subject_of_first_case(refactoring.name, tmp_path / refactoring.name)
         for refactoring in REFACTORINGS
