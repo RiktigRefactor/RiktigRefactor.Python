@@ -635,7 +635,7 @@ class _MethodExtraction(Extraction):
                 raise moved_code_changed("the new function has fewer statements.")
             for old_root, new_root in zip(old_roots, generated.body):
                 check.compare(old_root, new_root)
-            call = self.verify_names_passed_back(
+            call: ast.AST = self.verify_names_passed_back(
                 check, call_site, generated.body[len(old_roots) :], plan, inner
             )
         else:

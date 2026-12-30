@@ -64,7 +64,7 @@ def parse(
     text: str | bytes, *, filename: str = "<unknown>", mode: str = "exec"
 ) -> ast.AST:
     """Raises SyntaxError or ValueError. Bytes are only for looking at names: their positions are those of Python."""
-    tree = ast.parse(text, filename=filename, mode=mode)
+    tree: ast.AST = ast.parse(text, filename=filename, mode=mode)
     source = text if isinstance(text, str) else None
     if IS_BEFORE_PYTHON_3_8:
         tree = as_in_python_3_8(tree, source, mode)
