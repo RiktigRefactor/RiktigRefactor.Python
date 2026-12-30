@@ -10,7 +10,6 @@ import argparse
 import ast
 import importlib
 import re
-import sys
 import warnings
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
@@ -46,6 +45,7 @@ from riktigrefactor.protocol import (
     TextEdit,
     true_or_false_option,
 )
+from riktigrefactor.python_version import name_of
 from riktigrefactor.refactoring_descriptor import UsageError
 from riktigrefactor.reorder_parameters import _parameters_with_defaults
 from riktigrefactor.selection_pattern import check_selection_pattern
@@ -82,7 +82,6 @@ _PARTS_OF_A_TYPE = (
     ast.Name, ast.Attribute, ast.Subscript, ast.BinOp, ast.BitOr, ast.Tuple, ast.List, ast.Constant, ast.UnaryOp,
     ast.USub, ast.Starred, ast.expr_context,
 )  # fmt: skip
-_ANNOTATIONS_ARE_EVALUATED_LATER = sys.version_info >= (3, 14)
 _QUOTE_IT = (
     'Quote the type, as in "Order", or add `from __future__ import annotations` to the file first; then it is not '
     "evaluated."
@@ -378,10 +377,16 @@ class WritingAnnotations:
 
     def is_evaluated(self, node: Annotated) -> bool:
         """Python evaluates the annotation when it runs the statement."""
-        return not _ANNOTATIONS_ARE_EVALUATED_LATER and self._is_code(node)
+        return (
+            not self.context.workspace.target.evaluates_annotations_lazily
+            and self._is_code(node)
+        )
 
     def _is_evaluated_when_it_is_read(self, node: Annotated) -> bool:
-        return _ANNOTATIONS_ARE_EVALUATED_LATER and self._is_code(node)
+        return (
+            self.context.workspace.target.evaluates_annotations_lazily
+            and self._is_code(node)
+        )
 
     def _is_code(self, node: Annotated) -> bool:
         """Python neither ignores the annotation nor keeps it as a string."""
@@ -521,7 +526,7 @@ class CheckOfNames:
             if why is not None:
                 raise self._may_fail(why)
         if not can_annotate_a_field(self.context, self.file, new):
-            version = f"{sys.version_info[0]}.{sys.version_info[1]}"
+            version = name_of(self.context.workspace.target.version)
             raise self._may_fail(
                 f"{self.annotation.text} is not known to be a type that Python {version} can evaluate"
             )

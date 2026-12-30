@@ -52,7 +52,6 @@ from riktigrefactor.repeated_truth_tests import operand_whose_test_may_be_seen
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
     BINDING_ROLES,
-    LAZY_ANNOTATIONS_AVAILABLE,
     Occurrence,
     OccurrenceRole,
     Scope,
@@ -1016,7 +1015,7 @@ def _is_inert(context: AnalyzedWorkspace, statement: ast.stmt) -> bool:
             *arguments.defaults,
             *(d for d in arguments.kw_defaults if d is not None),
         ]
-        if not LAZY_ANNOTATIONS_AVAILABLE:
+        if not context.workspace.target.evaluates_annotations_lazily:
             every = [
                 *arguments.posonlyargs,
                 *arguments.args,
@@ -1504,7 +1503,7 @@ def _edit_removing_definition(
     has_annotations = node.returns is not None or any(
         a.annotation is not None for a in every
     )
-    annotations_are_lazy = LAZY_ANNOTATIONS_AVAILABLE or any(
+    annotations_are_lazy = context.workspace.target.evaluates_annotations_lazily or any(
         isinstance(s, ast.ImportFrom)
         and s.module == "__future__"
         and any(a.name == "annotations" for a in s.names)

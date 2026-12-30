@@ -58,6 +58,11 @@ class CompiledCode:
 class Target:
     version: tuple[int, int]
 
+    @property
+    def evaluates_annotations_lazily(self) -> bool:
+        """Only when something reads them, also without `from __future__ import annotations`."""
+        return self.version >= (3, 14)
+
     def check_compiles(self, path: str, text: str) -> None:
         """Raises `DoesNotCompileError`, or `RecursionError`."""
         _compiled(path, text)

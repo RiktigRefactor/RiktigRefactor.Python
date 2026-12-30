@@ -73,7 +73,6 @@ from riktigrefactor.repeated_truth_tests import (
 )
 from riktigrefactor.selection_pattern import check_selection_pattern
 from riktigrefactor.semantics import (
-    LAZY_ANNOTATIONS_AVAILABLE,
     ModuleBindings,
     Occurrence,
     OccurrenceRole,
@@ -2168,7 +2167,8 @@ class Extraction:
             return False
 
         annotations_are_evaluated = (
-            not LAZY_ANNOTATIONS_AVAILABLE and self.scope.kind is not ScopeKind.FUNCTION
+            not self.workspace.target.evaluates_annotations_lazily
+            and self.scope.kind is not ScopeKind.FUNCTION
         )
         if isinstance(statement, ast.Assign):
             for target in statement.targets:
