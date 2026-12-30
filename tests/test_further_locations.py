@@ -163,4 +163,4 @@ def test_the_same_occurrence_given_twice_is_refused():
 
 def test_the_commit_message_names_the_function_to_keep(tmp_path, capsys):
     replace_size(tmp_path, "--keep-at", "1:5", "--commit-message")
-    assert "Replace `size` with `area`" in capsys.readouterr().out
+    assert "Replace Duplicate `size` with `area`" in capsys.readouterr().out

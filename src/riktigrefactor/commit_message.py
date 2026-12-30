@@ -499,7 +499,7 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
         f"Replace Condition with Known Value{n.in_enclosing()}"
     ),
     "replace-duplicate-function": lambda n: (
-        f"Replace `{n.symbol()}` with "
+        f"Replace Duplicate `{n.symbol()}` with "
         f"`{n.qualified_in(n.qualifier_of_symbol(), n.kept_name())}`"
     ),
     "move-to-module": lambda n: f"Move `{n.symbol()}` to Module `{n.request.target}`",
