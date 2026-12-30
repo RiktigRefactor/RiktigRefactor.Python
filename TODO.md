@@ -109,6 +109,7 @@
 - One Python 2 file, such as a test fixture, stops every refactoring in the workspace (`file-not-parseable`), and only Remove Unused Import has `--exclude`.
   RiktigRefactor.Python2 had to move its Python 3 code into a directory of its own for this.
 - A workspace that has a `__main__.py` is refused as only a part of a project when a file of the repository outside it says `import __main__`, although that means the program that runs, which is rarely this file.
+- Bug: Add Type Annotation and Change Type Annotation accept a property that a library gets as a value, as in `show(Order.total)`, although the library could read the annotations through `fget`.
 - Add Type Annotation (its trial on 30 places of our own source, with the types of #96):
   - A function with `@x.setter` is refused where `x = property(f)` made the property, although it certainly is one.
   - `typeImports`: 16 or more of them first needed an import, which it does not add yet.
