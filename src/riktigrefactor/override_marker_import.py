@@ -7,24 +7,29 @@ it does nothing else, and that no code takes the new name for something else.
 from __future__ import annotations
 
 import ast
+from collections.abc import Iterator
 
 from riktigrefactor.adding_imports import (
     edit_adding_lines,
+    is_loaded_above,
     length_of_header,
     why_name_is_not_new,
 )
 from riktigrefactor.declared_dependencies import is_always_installed
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
-    code_that_may_see_a_new_global,
+    uses_of_dynamic_builtins,
 )
-from riktigrefactor.implicit_submodules import submodule_that_the_program_may_miss
+from riktigrefactor.implicit_submodules import submodules_that_the_program_may_miss
 from riktigrefactor.module_import_effects import (
-    is_standard_module_without_effects,
     names_of_submodules,
-    why_standard_module_may_have_effects,
 )
-from riktigrefactor.names_in_strings import path_naming_global
+from riktigrefactor.name_locations import words_in_text
+from riktigrefactor.names_in_strings import (
+    NameInText,
+    find_code_in_strings_naming,
+    path_naming_global,
+)
 from riktigrefactor.overridden_members import what_the_source_says
 from riktigrefactor.override_markers import SPELLING, typing_has_it_on_every_version
 from riktigrefactor.protocol import Location, TextEdit
@@ -80,28 +85,25 @@ class MarkerImport:
         why = self._why_it_may_do_something()
         if why is not None:
             raise ImportNotCertainError(why)
-        asking = self._where_code_asks_what_is_loaded()
-        if asking is not None:
-            raise ImportNotCertainError(
-                f"{asking[0].path} looks in sys.modules, where importing {module} may add modules",
-                asking[0].location_of_node(asking[1]),
-            )
 
     def _why_it_may_do_something(self) -> str | None:
         workspace = self.context.workspace
-        if self.module == "typing":
-            if is_standard_module_without_effects(workspace, "typing"):
-                return None
-            return why_standard_module_may_have_effects(workspace, "typing")
-        if any(
-            parts_of(path)[-1:] == (_TYPING_EXTENSIONS,) for path in workspace.files
+        if any(parts_of(path)[-1:] == (self.module,) for path in workspace.files):
+            return f"{self.module} may be a file of the workspace"
+        if is_loaded_above(self.context, self.file, self.module, self.index):
+            return None
+        loads_the_same = {_TYPING_EXTENSIONS: _LOADS_THE_SAME_SUBMODULES}
+        for missed in submodules_that_the_program_may_miss(
+            workspace, loads_the_same.get(self.module, self.module)
         ):
-            return f"{_TYPING_EXTENSIONS} may be a file of the workspace"
-        missed = submodule_that_the_program_may_miss(
-            workspace, _LOADS_THE_SAME_SUBMODULES
-        )
-        if missed is not None:
-            return f"importing {_TYPING_EXTENSIONS} can load {missed}, which code reads without importing it"
+            if not is_loaded_above(self.context, self.file, missed, self.index):
+                return f"importing {self.module} can load {missed}, which code reads without importing it"
+        asking = self._where_code_asks_what_is_loaded()
+        if asking is not None:
+            raise ImportNotCertainError(
+                f"{asking[0].path} looks in sys.modules, where importing {self.module} may add modules",
+                asking[0].location_of_node(asking[1]),
+            )
         return None
 
     def _where_code_asks_what_is_loaded(self) -> tuple[SourceFile, ast.AST] | None:
@@ -161,12 +163,17 @@ class MarkerImport:
         a name that is computed, which is a limitation.
         """
         symbol = Symbol(SymbolKind.BINDING, self.file.module_key, (), SPELLING)
-        seen = code_that_may_see_a_new_global(self.context, symbol)
-        if seen is not None:
-            return f"{seen[0]} may look for it", seen[1]
-        path = path_naming_global(self.context, symbol)
-        if path is not None:
-            return f"{path.description} may name it", path.location
+        text = path_naming_global(self.context, symbol) or next(
+            self._code_in_strings_that_names_the_module_and_it(), None
+        )
+        if text is not None:
+            return f"{text.description} may name it", text.location
+        for _, use in uses_of_dynamic_builtins(self.context):
+            code = use.call.args[0] if use.call and use.call.args else None
+            if isinstance(code, ast.Constant) and SPELLING in words_in_text(
+                str(code.value)
+            ):
+                return f"the code for {use.description} may name it", use.location
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
                 if self._looks_for_it(file, node):
@@ -175,6 +182,13 @@ class MarkerImport:
                         file.location_of_node(node),
                     )
         return None
+
+    def _code_in_strings_that_names_the_module_and_it(self) -> Iterator[NameInText]:
+        """The word alone says nothing, as in the argument `--override-channels` of a command."""
+        module = parts_of(self.file.path)[-1:]
+        for text in find_code_in_strings_naming(self.context, {SPELLING}):
+            if text.words.issuperset(module):
+                yield text
 
     def _looks_for_it(self, file: SourceFile, node: ast.AST) -> bool:
         if isinstance(node, ast.Constant) and node.value == SPELLING:

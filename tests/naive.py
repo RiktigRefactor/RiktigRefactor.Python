@@ -19,6 +19,7 @@ from riktigrefactor import syntax_trees
 from riktigrefactor.batch import BatchAction
 from riktigrefactor.extract_iife import extract_iife, locate_selection
 from riktigrefactor.extract_method import extract_method
+from riktigrefactor.override_markers import SPELLING
 from riktigrefactor.protocol import (
     AddOverrideMarkerRequest,
     AddTypeAnnotationRequest,
@@ -574,7 +575,7 @@ def naive_add_override_marker(
                 if name in (node.name, getattr(method, "name", None)) and hasattr(
                     method, "decorator_list"
                 ):
-                    method.decorator_list.insert(0, ast.Name("override", ast.Load()))
+                    method.decorator_list.insert(0, ast.Name(SPELLING, ast.Load()))
     if "from _override import override\n\n\nclass" not in file.text:
         tree.body[:0] = ast.parse("from typing import override").body
     return {file.path: unparse(tree) + "\n"}

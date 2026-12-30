@@ -57,6 +57,41 @@ def uses_name(context: AnalyzedWorkspace, file: SourceFile, name: str) -> bool:
     )
 
 
+# ---- the module ------------------------------------------------------------------------------------------------------
+
+
+def is_loaded_above(
+    context: AnalyzedWorkspace, file: SourceFile, module: str, index: int
+) -> bool:
+    """An import among the statements of the file before the one at the index has loaded the module already."""
+    return not _imports_may_be_lazy(context, file) and any(
+        (isinstance(statement, ast.ImportFrom) and statement.module == module)
+        or (
+            isinstance(statement, ast.Import)
+            and any(alias.name == module for alias in statement.names)
+        )
+        for statement in file.tree.body[:index]
+        if not getattr(statement, "is_lazy", False)
+        and not getattr(statement, "level", 0)
+    )
+
+
+def _imports_may_be_lazy(context: AnalyzedWorkspace, file: SourceFile) -> bool:
+    """The file has `__lazy_modules__`, or code of the workspace may call `sys.set_lazy_imports`."""
+    if uses_name(context, file, "__lazy_modules__"):
+        return True
+    for other in context.workspace.files.values():
+        for node in ast.walk(other.tree):
+            spelling = getattr(node, "attr", getattr(node, "name", None))
+            if isinstance(node, ast.Constant) and isinstance(
+                context.parents.of(other, node), ast.Call
+            ):
+                spelling = node.value
+            if spelling == "set_lazy_imports":
+                return True
+    return False
+
+
 # ---- the place -------------------------------------------------------------------------------------------------------
 
 

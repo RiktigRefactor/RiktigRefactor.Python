@@ -422,6 +422,8 @@ This applies to every refactoring that checks for code using a module-level name
 - What importing `typing_extensions` does is known from its source, and not checked for the version that the project gets.
 - Whether a type checker accepts the marker is not checked.
   Type checkers also ask for it on methods that only their declarations of the standard library have, which are refused.
+- Which members the standard library has depends on the Python that is checked: `visit_Num` of an `ast.NodeVisitor` gets the marker with 3.12, but `ast.Num` is gone in 3.14, and a type checker that is set to that version rejects the marker.
+  Check against the version that the type checker is set to.
 - Stub files (`.pyi`) are not changed.
 
 ## Add Type Annotation

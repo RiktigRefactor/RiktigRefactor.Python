@@ -274,6 +274,54 @@ def test_an_import_that_shares_its_line_is_refused():
     )
 
 
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="typing has no marker")
+@pytest.mark.parametrize(
+    ("code", "is_accepted"),
+    [
+        ('subprocess.run(["conda", "create", "--override-channels"])', True),
+        ('subprocess.run([sys.executable, "-c", "from main import override"])', False),
+        ('exec("override")', False),
+        ("eval(code)", True),
+        ('getattr(module, "override", None)', False),
+        ('names = ["override"]', True),
+        ('"re" in sys.modules', False),
+        ('sys.modules["main"]', True),
+    ],
+)
+def test_code_that_may_look_for_the_import(code, is_accepted):
+    result, _ = _run(
+        f"import subprocess, sys\n\n{_ERROR}\n\ndef later(module, code):\n    {code}\n"
+    )
+
+    assert isinstance(result, Success) == is_accepted, result
+
+
+def _may_miss_collections_abc(first_import: str) -> str:
+    """The code of a file that finds `collections.abc` only when something has loaded it."""
+    workspace = Workspace.from_texts(
+        "/workspace",
+        {
+            "main.py": f"{first_import}\n\n" + _ERROR.replace("^", ""),
+            "third.py": "import collections\n\nprint(hasattr(collections, 'abc'))\n",
+        },
+    )
+    file = workspace.file("main.py")
+    position = file.position_of_offset(file.text.index("__str__"))
+    result = add_override_marker(
+        AddOverrideMarkerRequest("main.py", position, experimental=True), workspace
+    )
+    return "accepted" if isinstance(result, Success) else result.reasons[0].message
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="typing has no marker")
+def test_a_submodule_that_the_import_may_load_first():
+    refusal = "The marker is not certain: importing typing can load collections.abc, which code reads without importing it."
+
+    assert _may_miss_collections_abc("import typing") == "accepted"
+    assert _may_miss_collections_abc("import collections.abc") == "accepted"
+    assert _may_miss_collections_abc("import os") == refusal
+
+
 # ---- what a project declares ---------------------------------------------------------------------------------------
 
 

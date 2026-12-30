@@ -16,6 +16,7 @@ from riktigrefactor.adding_imports import (
     edit_adding_lines,
     edit_after,
     ends_its_line,
+    is_loaded_above,
     length_of_header,
     uses_name,
     why_name_is_not_new,
@@ -277,39 +278,12 @@ class TypeImports:
     def _check_loading_typing_does_nothing(self) -> None:
         workspace = self.context.workspace
         if not is_standard_module_without_effects(workspace, "typing") and not (
-            is_listed_standard_module(workspace, "typing") and self._typing_is_loaded()
+            is_listed_standard_module(workspace, "typing")
+            and is_loaded_above(self.context, self.file, "typing", self.index)
         ):
             raise self._not_certain(
                 why_standard_module_may_have_effects(workspace, "typing")
             )
-
-    def _typing_is_loaded(self) -> bool:
-        """An import above has loaded it already."""
-        return not self._imports_may_be_lazy() and any(
-            (isinstance(statement, ast.ImportFrom) and statement.module == "typing")
-            or (
-                isinstance(statement, ast.Import)
-                and any(alias.name == "typing" for alias in statement.names)
-            )
-            for statement in self.file.tree.body[: self.index]
-            if not getattr(statement, "is_lazy", False)
-            and not getattr(statement, "level", 0)
-        )
-
-    def _imports_may_be_lazy(self) -> bool:
-        """The file has `__lazy_modules__`, or code of the workspace may call `sys.set_lazy_imports`."""
-        if uses_name(self.context, self.file, "__lazy_modules__"):
-            return True
-        for file in self.context.workspace.files.values():
-            for node in ast.walk(file.tree):
-                spelling = getattr(node, "attr", getattr(node, "name", None))
-                if isinstance(node, ast.Constant) and isinstance(
-                    self.context.parents.of(file, node), ast.Call
-                ):
-                    spelling = node.value
-                if spelling == "set_lazy_imports":
-                    return True
-        return False
 
     def _read_of_an_unknown_object(self) -> tuple[str, Location] | None:
         for file in self.context.workspace.files.values():

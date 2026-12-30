@@ -38,6 +38,8 @@
   1. Null checks and wrong types: `attr-defined` (102), `arg-type` (117), `union-attr` (54) and `assignment` (12).
      Many have a few causes, such as a call whose `func` is certainly an `ast.Attribute`, which an earlier function checked.
   2. `explicit-override` (54), like `override` in C#: once the oldest Python that we run on is 3.12, mark them with [Add Override Marker](docs/add-override-marker.md), which then adds the import from `typing`, and delete the suppressions.
+     A trial on a copy with `requires-python = ">=3.12"` marked all 54, but give it the `python_version` of `mypy.ini`: with `--python 3.12` it also marks 5 methods such as `visit_Num`, which mypy rejects for 3.15.
+     Leave out `tests/cases` and `tests/enumeration` there, and first change the string `"abc"` in `tests/test_offset_shifter.py`, which is taken for a use of `collections.abc` and refuses 5 of the 54.
   3. `Any`, which is like `dynamic` in C#: `explicit-any` (173) and `no-any-return` (29).
      Give a type that says more: `object` instead of `Any` lowers the count and helps nobody.
      Next: the `request` of `commit_message`, `batch`, `selection_pattern` and the descriptors, then a `TypedDict` for the report of `doctor`.
