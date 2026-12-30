@@ -185,7 +185,7 @@ def _if_statement_at(file: SourceFile, offset: int) -> ast.If:
     return found
 
 
-def _is_elif(file: SourceFile, statement: ast.If, parent: ast.AST | None) -> bool:
+def _is_elif(file: SourceFile, statement: ast.stmt, parent: ast.AST | None) -> bool:
     """Whether the statement is written `elif`, rather than as the only statement of an `else` block."""
     if not (isinstance(parent, ast.If) and parent.orelse == [statement]):
         return False
@@ -437,7 +437,7 @@ def _if_replacement(
         text = _dedented(
             file, clauses.body_start, clauses.body_end, inner, outer, statement
         )
-        removed = (
+        removed: tuple[tuple[int, int], ...] = (
             (clauses.header_start, clauses.body_start),
             (clauses.body_end, clauses.end),
         )
