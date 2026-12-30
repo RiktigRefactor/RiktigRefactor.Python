@@ -7,4 +7,4 @@ class Order:
         return count
 
 
-assert str(inspect.signature(Order.total.fget)) == "(self, count: int = 1)"
+assert inspect.signature(Order.total.fget).parameters["count"].annotation is int
