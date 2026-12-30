@@ -7,6 +7,8 @@ the running Python answers.
 
 from __future__ import annotations
 
+import symtable
+import sys
 import warnings
 from dataclasses import dataclass
 
@@ -23,6 +25,21 @@ class DoesNotCompileError(Exception):
 
 
 @dataclass(frozen=True)
+class CompiledScope:
+    """What the compiler decided for a scope, as `symtable` says."""
+
+    kind: str
+    """Such as "module", "function", or "class"."""
+    name: str
+    line: int
+    parameters: tuple[str, ...]
+    """Of a function or lambda, in order; those of a comprehension too, such as `.0`."""
+    names: dict[str, str]
+    """How each name is looked up: "free", "declared global", "local", or "implicit global"."""
+    children: tuple[CompiledScope, ...]
+
+
+@dataclass(frozen=True)
 class Target:
     version: tuple[int, int]
 
@@ -35,6 +52,14 @@ class Target:
         except (SyntaxError, ValueError) as error:
             raise _does_not_compile(error) from error
 
+    def module_scope(self, path: str, text: str) -> CompiledScope:
+        """Raises `DoesNotCompileError`, or `RecursionError`."""
+        try:
+            table = symtable.symtable(text, path, "exec")
+        except (SyntaxError, ValueError) as error:
+            raise _does_not_compile(error) from error
+        return _scope_of(table)
+
 
 RUNNING_PYTHON = Target(RUNNING_VERSION)
 
@@ -43,3 +68,34 @@ def _does_not_compile(error: SyntaxError | ValueError) -> DoesNotCompileError:
     return DoesNotCompileError(
         str(error), getattr(error, "lineno", None), getattr(error, "offset", None)
     )
+
+
+def _scope_of(table: symtable.SymbolTable) -> CompiledScope:
+    return CompiledScope(
+        str(table.get_type()),
+        table.get_name(),
+        table.get_lineno(),
+        _parameters_of(table) if isinstance(table, symtable.Function) else (),
+        {name: _how_it_is_looked_up(table, name) for name in table.get_identifiers()},
+        tuple(_scope_of(child) for child in table.get_children()),
+    )
+
+
+def _parameters_of(function: symtable.Function) -> tuple[str, ...]:
+    if sys.version_info < (3, 6):  # get_parameters has another order
+        return tuple(
+            name for name in function._table.varnames[: len(function.get_parameters())]
+        )
+    return tuple(function.get_parameters())
+
+
+def _how_it_is_looked_up(table: symtable.SymbolTable, name: str) -> str:
+    """`is_global` is avoided, as it takes every function named "top" for the module."""
+    symbol = table.lookup(name)
+    if symbol.is_free():
+        return "free"
+    if symbol.is_declared_global():
+        return "declared global"
+    if symbol.is_local():
+        return "local"
+    return "implicit global"

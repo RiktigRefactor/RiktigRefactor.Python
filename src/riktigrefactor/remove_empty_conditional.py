@@ -95,7 +95,10 @@ def remove_empty_conditional(
     expected = _expected_tree(file, parents, owner, clause)
     if dropped_clauses:
         check_scopes_stay(
-            file, new_file_text, [dropped.test for dropped in dropped_clauses]
+            workspace.target,
+            file,
+            new_file_text,
+            [dropped.test for dropped in dropped_clauses],
         )
         check_enclosing_code_stays(file, parents, dropped_clauses[0], new_file_text)
     new_workspace = verify_edits(workspace, edits, edited_regions_are_rewritten=True)

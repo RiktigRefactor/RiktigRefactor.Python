@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import textwrap
 from pathlib import Path
 
 import pytest
 
-from riktigrefactor.target_python import RUNNING_PYTHON, DoesNotCompileError, Target
+from riktigrefactor.target_python import (
+    RUNNING_PYTHON,
+    CompiledScope,
+    DoesNotCompileError,
+    Target,
+)
 from riktigrefactor.workspace import SourceFile, Workspace
 
 
@@ -28,3 +34,42 @@ def test_an_edited_workspace_has_the_same_target():
     )
 
     assert workspace.with_texts({"main.py": "x = 2\n"}).target is python_3_6
+
+
+def scope_in(scope: CompiledScope, name: str) -> CompiledScope:
+    """Python 3.14 has a scope for annotations beside it, of another kind."""
+    [found] = [
+        child
+        for child in scope.children
+        if child.kind == "function" and child.name == name
+    ]
+    return found
+
+
+def test_how_the_names_of_a_scope_are_looked_up():
+    program = textwrap.dedent("""\
+        def outer(first, second):
+            global counter
+            counter = print(first)
+            def inner():
+                return first
+        """)
+
+    outer = scope_in(RUNNING_PYTHON.module_scope("main.py", program), "outer")
+    inner = scope_in(outer, "inner")
+
+    assert outer.line == 1
+    assert outer.parameters == ("first", "second")
+    assert outer.names == {
+        "first": "local",
+        "second": "local",
+        "counter": "declared global",
+        "print": "implicit global",
+        "inner": "local",
+    }
+    assert inner.names == {"first": "free"}
+
+
+def test_scopes_of_code_that_does_not_compile():
+    with pytest.raises(DoesNotCompileError, match="nonlocal"):
+        RUNNING_PYTHON.module_scope("main.py", "nonlocal x\n")

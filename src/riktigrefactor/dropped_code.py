@@ -5,12 +5,12 @@ Condition and Remove Empty Conditional.
 from __future__ import annotations
 
 import ast
-import symtable
 import types
 import warnings
 from collections.abc import Iterator, Sequence
 
 from riktigrefactor.protocol import RefusalCodes, RefusalError
+from riktigrefactor.target_python import CompiledScope, DoesNotCompileError, Target
 from riktigrefactor.workspace import SourceFile
 
 
@@ -90,17 +90,6 @@ def check_no_annotation_is_dropped(
             )
 
 
-def _scope_classification(symbol: symtable.Symbol) -> str:
-    """How the compiler looks the name up; `is_global` is avoided, as it is wrong in functions named "top"."""
-    if symbol.is_free():
-        return "free"
-    if symbol.is_declared_global():
-        return "declared global"
-    if symbol.is_local():
-        return "local"
-    return "implicit global"
-
-
 def _same_lookup(is_module: bool, before: str, after: str) -> bool:
     """At module level a local and an implicit global are both looked up by name in the module's namespace."""
     module_level_names = {"local", "implicit global"}
@@ -110,7 +99,7 @@ def _same_lookup(is_module: bool, before: str, after: str) -> bool:
 
 
 def check_scopes_stay(
-    file: SourceFile, new_text: str, dropped: Sequence[ast.AST]
+    target: Target, file: SourceFile, new_text: str, dropped: Sequence[ast.AST]
 ) -> None:
     """Every name that is left is local, global, or free in the same scopes as before.
 
@@ -121,9 +110,9 @@ def check_scopes_stay(
     for node in dropped:
         dropped_lines.update(range(node.lineno, node.end_lineno + 1))
     try:
-        before = symtable.symtable(file.text, file.path, "exec")
-        after = symtable.symtable(new_text, file.path, "exec")
-    except SyntaxError as error:
+        before = target.module_scope(file.path, file.text)
+        after = target.module_scope(file.path, new_text)
+    except DoesNotCompileError as error:
         raise RefusalError(
             RefusalCodes.INTERNAL_VERIFICATION_FAILED,
             f"The symbol table cannot be built: {error}",
@@ -132,36 +121,29 @@ def check_scopes_stay(
     def refuse(message: str) -> RefusalError:
         return RefusalError(DroppedCodeCodes.DROPPED_CODE_CHANGES_SCOPES, message)
 
-    def compare(old: symtable.SymbolTable, new: symtable.SymbolTable) -> None:
-        if (old.get_type(), old.get_name()) != (new.get_type(), new.get_name()):
+    def compare(old: CompiledScope, new: CompiledScope) -> None:
+        if (old.kind, old.name) != (new.kind, new.name):
             raise refuse(
-                f"The scope {old.get_name()} does not match {new.get_name()} after the change."
+                f"The scope {old.name} does not match {new.name} after the change."
             )
-        scope = f"the {old.get_type()} {old.get_name()}"
-        if old.get_type() == "module":
+        scope = f"the {old.kind} {old.name}"
+        if old.kind == "module":
             scope = "the module"
-        for name in new.get_identifiers():
-            try:
-                old_symbol = old.lookup(name)
-            except KeyError:
-                raise refuse(
-                    f"{name} appears in {scope} only after the change."
-                ) from None
-            old_classification = _scope_classification(old_symbol)
-            new_classification = _scope_classification(new.lookup(name))
+        for name, new_classification in new.names.items():
+            if name not in old.names:
+                raise refuse(f"{name} appears in {scope} only after the change.")
+            old_classification = old.names[name]
             if not _same_lookup(
-                old.get_type() == "module", old_classification, new_classification
+                old.kind == "module", old_classification, new_classification
             ):
                 raise refuse(
                     f"{name} in {scope} is {old_classification} only because of the dropped code; "
                     f"without it, it would be {new_classification}."
                 )
         old_children = [
-            child
-            for child in old.get_children()
-            if child.get_lineno() not in dropped_lines
+            child for child in old.children if child.line not in dropped_lines
         ]
-        new_children = new.get_children()
+        new_children = new.children
         if len(old_children) != len(new_children):
             raise refuse(f"The scopes inside {scope} differ after the change.")
         for old_child, new_child in zip(old_children, new_children):

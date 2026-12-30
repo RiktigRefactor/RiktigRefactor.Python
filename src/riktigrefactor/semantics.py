@@ -1475,7 +1475,7 @@ class _WorkspaceAnalyzer:
                         scope.classifications,
                     )
                 )
-        check_against_symtable(file.path, file.text, summaries)
+        check_against_symtable(self.workspace.target, file.path, file.text, summaries)
 
     def _dynamic_uses_from_occurrences(
         self, path: str, occurrences: list[Occurrence]
