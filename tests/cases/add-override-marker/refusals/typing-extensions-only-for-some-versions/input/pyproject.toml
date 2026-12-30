@@ -1,0 +1,5 @@
+[project]
+name = "shop"
+version = "1"
+requires-python = ">=3.11"
+dependencies = ['typing-extensions>=4.13.0; python_version < "3.13"']

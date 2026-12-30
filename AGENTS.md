@@ -74,7 +74,10 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `field_annotations.py`: whether a parameter's annotation can become the annotation of a dataclass field.
 - `annotation_writing.py`: what Add Type Annotation shares with Change Type Annotation.
 - `type_checking_constant.py`: what is certainly `typing.TYPE_CHECKING`, and what may set it.
+- `adding_imports.py`: what adding an import statement at the top of a file needs: whether its name is new, and where it goes.
 - `type_imports.py`: the imports that a new type needs, under `if TYPE_CHECKING:`, and whether adding that can be seen, for the option `typeImports` of both.
+- `overridden_members.py`: whether a method certainly overrides one of a base class, by what the source says, and not by what the program could do to it; `override_markers.py`: what is certainly a marker such as `typing.override`; `override_marker_import.py`: which import of one the tool may add, for Add Override Marker.
+- `declared_dependencies.py`: whether a project declares that it always has a package, and not whether one is installed.
 - `compared_strings.py`: strings that are only compared, and not used to look something up.
 - `annotation_readers.py`: what may read the annotations of a function at run time, for Add Type Annotation and Change Type Annotation.
 - `independent_expressions.py`: whether two expressions can be evaluated in either order, and `reordered_lists.py`: arguments or parameters written in another order with their comments, both for Reorder Parameters.

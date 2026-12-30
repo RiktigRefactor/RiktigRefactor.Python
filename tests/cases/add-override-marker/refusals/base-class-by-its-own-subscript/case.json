@@ -1,0 +1,8 @@
+{
+  "refuse": "base-not-known",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.5 Emulating generic types"
+  ],
+  "minimumPythonVersion": "3.12"
+}

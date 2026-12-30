@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §2.1.5 Explicit line joining",
+    "Python §2.1.8 Indentation"
+  ],
+  "notes": "The indentation of the joined line is that of its first line. A statement with the same indentation comes first, since Python 3.9 misreads such a line where the indentation changes."
+}

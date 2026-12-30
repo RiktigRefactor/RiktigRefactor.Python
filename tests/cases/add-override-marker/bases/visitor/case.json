@@ -1,0 +1,6 @@
+{
+  "spec": [
+    "Python §8.8 Class definitions"
+  ],
+  "notes": "ast.NodeVisitor calls visit_Name, and never visit_Nmae or visit_expr."
+}

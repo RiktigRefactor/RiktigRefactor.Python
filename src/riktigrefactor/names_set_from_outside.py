@@ -225,7 +225,7 @@ def _why_global_may_be_read_early(
         (
             statement
             for statement in file.tree.body
-            if _always_binds(statement, symbol.name)
+            if always_binds(statement, symbol.name)
         ),
         None,
     )
@@ -273,7 +273,7 @@ def is_bound_above(
     body = context.bindings.modules[symbol.module].file.tree.body
     above = body[: body.index(statement)]
     return _is_bound_once_for_good(context, symbol) and any(
-        _always_binds(one, symbol.name) for one in above
+        always_binds(one, symbol.name) for one in above
     )
 
 
@@ -297,7 +297,7 @@ def _reads(role: OccurrenceRole) -> bool:
     return role in (OccurrenceRole.READ, OccurrenceRole.AUGMENTED_WRITE)
 
 
-def _always_binds(statement: ast.stmt, name: str) -> bool:
+def always_binds(statement: ast.stmt, name: str) -> bool:
     if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
         return statement.name == name
     if isinstance(statement, (ast.Import, ast.ImportFrom)):

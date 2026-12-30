@@ -7,12 +7,20 @@ runs is only that `if`, and `from typing import TYPE_CHECKING` where the file do
 from __future__ import annotations
 
 import ast
-import builtins
 import re
 from collections.abc import Iterable, Iterator
 from typing import Union
 
 from riktigrefactor import syntax_trees
+from riktigrefactor.adding_imports import (
+    edit_adding_lines,
+    edit_after,
+    ends_its_line,
+    is_loaded_above,
+    length_of_header,
+    uses_name,
+    why_name_is_not_new,
+)
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     code_that_may_see_a_new_global,
@@ -26,7 +34,6 @@ from riktigrefactor.module_import_effects import (
 )
 from riktigrefactor.names_set_from_outside import (
     is_bound_above,
-    star_import_that_may_bind,
     why_new_global_is_used_elsewhere,
 )
 from riktigrefactor.protocol import (
@@ -37,9 +44,6 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.semantics import Symbol, SymbolKind
 from riktigrefactor.source_statements import (
-    is_trivia,
-    newline_of,
-    start_including_comments_above,
     statement_start,
 )
 from riktigrefactor.star_imports import globals_given_by_star_imports
@@ -154,35 +158,11 @@ class TypeImports:
         return Symbol(SymbolKind.BINDING, self.file.module_key, (), name)
 
     def _check_is_new(self, name: str) -> None:
-        if name.startswith("__"):
-            raise self._name_taken(name, "it starts with two underscores")
-        if hasattr(builtins, name):
-            raise self._name_taken(name, "it is a builtin")
-        if self._uses_name(self.file, name):
-            raise self._name_taken(name, f"{self.file.path} uses it already")
+        why = why_name_is_not_new(self.context, self.file, name)
+        if why is not None:
+            raise self._name_taken(name, *why)
         if self._is_name_of_a_submodule(name):
             raise self._name_taken(name, "it is, or may be, the name of a submodule")
-        star_import = star_import_that_may_bind(self.context, self.file, name)
-        if star_import is not None:
-            raise self._name_taken(name, "a star import may bind it", star_import)
-        used = why_new_global_is_used_elsewhere(self.context, self.file, name)
-        if used is not None:
-            raise self._name_taken(name, *used)
-        for other in globals_given_by_star_imports(
-            self.context.bindings, self._global(name)
-        ):
-            importer = self.context.bindings.modules[other.module].file
-            if self._uses_name(importer, name):
-                why = f"{importer.path} uses it, and has a star import of the module"
-                raise self._name_taken(name, why)
-
-    def _uses_name(self, file: SourceFile, name: str) -> bool:
-        return any(
-            name in (occurrence.symbol.name, occurrence.source_name)
-            and occurrence.symbol.kind
-            not in (SymbolKind.ATTRIBUTE, SymbolKind.KEYWORD_OF_UNKNOWN_CALLEE)
-            for occurrence in self.context.bindings.occurrences_in_file(file.path)
-        )
 
     def _is_name_of_a_submodule(self, name: str) -> bool:
         """Code that makes a plain module a package, with `__path__`, does not matter: nothing reads the new name."""
@@ -221,7 +201,7 @@ class TypeImports:
         if self.block is not None:
             return
         body = self.file.tree.body
-        self.index = _length_of_header(body)
+        self.index = length_of_header(body)
         imported = next(self._imports_of_type_checking(), None)
         if imported is None:
             self.adds_type_checking = True
@@ -237,7 +217,7 @@ class TypeImports:
                 isinstance(statement, ast.If)
                 and is_type_checking(self.context, self.file, statement.test)
                 and self._text_before(statement.body[0]).strip(" \t") == ""
-                and self._ends_its_line(statement.body[-1])
+                and ends_its_line(self.file, statement.body[-1])
             ):
                 yield statement
 
@@ -246,13 +226,6 @@ class TypeImports:
         start = statement_start(self.file, statement)
         line = self.file.position_of_offset(start).line
         return self.file.text[self.file.line_start_offset(line) : start]
-
-    def _ends_its_line(self, statement: ast.stmt) -> bool:
-        file = self.file
-        end = file.end_offset(statement)
-        line = file.position_of_offset(end).line
-        rest = file.text[end : file.line_text_end_offset(line)]
-        return is_trivia(re.sub(r"^[ \t\f]*;", "", rest))
 
     def _imports_of_type_checking(self) -> Iterator[tuple[ast.stmt, str]]:
         """Statements of the module that import it, or `typing`, with the expression that it is after them."""
@@ -279,7 +252,7 @@ class TypeImports:
         """The import of it runs, and the module has one more global then."""
         workspace, bindings = self.context.workspace, self.context.bindings
         symbol = self._global(_TYPE_CHECKING)
-        if self._uses_name(self.file, _TYPE_CHECKING):
+        if uses_name(self.context, self.file, _TYPE_CHECKING):
             raise self._not_certain(
                 f"{self.file.path} uses the name {_TYPE_CHECKING} for something that is not certainly that of typing"
             )
@@ -305,39 +278,12 @@ class TypeImports:
     def _check_loading_typing_does_nothing(self) -> None:
         workspace = self.context.workspace
         if not is_standard_module_without_effects(workspace, "typing") and not (
-            is_listed_standard_module(workspace, "typing") and self._typing_is_loaded()
+            is_listed_standard_module(workspace, "typing")
+            and is_loaded_above(self.context, self.file, "typing", self.index)
         ):
             raise self._not_certain(
                 why_standard_module_may_have_effects(workspace, "typing")
             )
-
-    def _typing_is_loaded(self) -> bool:
-        """An import above has loaded it already."""
-        return not self._imports_may_be_lazy() and any(
-            (isinstance(statement, ast.ImportFrom) and statement.module == "typing")
-            or (
-                isinstance(statement, ast.Import)
-                and any(alias.name == "typing" for alias in statement.names)
-            )
-            for statement in self.file.tree.body[: self.index]
-            if not getattr(statement, "is_lazy", False)
-            and not getattr(statement, "level", 0)
-        )
-
-    def _imports_may_be_lazy(self) -> bool:
-        """The file has `__lazy_modules__`, or code of the workspace may call `sys.set_lazy_imports`."""
-        if self._uses_name(self.file, "__lazy_modules__"):
-            return True
-        for file in self.context.workspace.files.values():
-            for node in ast.walk(file.tree):
-                spelling = getattr(node, "attr", getattr(node, "name", None))
-                if isinstance(node, ast.Constant) and isinstance(
-                    self.context.parents.of(file, node), ast.Call
-                ):
-                    spelling = node.value
-                if spelling == "set_lazy_imports":
-                    return True
-        return False
 
     def _read_of_an_unknown_object(self) -> tuple[str, Location] | None:
         for file in self.context.workspace.files.values():
@@ -383,57 +329,28 @@ class TypeImports:
 
     def _edit_in_block(self, block: ast.If) -> TextEdit:
         indentation = self._text_before(block.body[0])
-        return self._edit_after(block.body[-1], self._lines_of_imports(indentation))
+        return edit_after(
+            self.context,
+            self.file,
+            block.body[-1],
+            self._lines_of_imports(indentation),
+        )
 
     def _edit_with_new_block(self) -> TextEdit:
         lines = [f"if {self.test}:", *self._lines_of_imports(_INDENTATION)]
         if self.adds_type_checking:
             lines = [_IMPORT_OF_TYPE_CHECKING, "", *lines]
-        file, body = self.file, self.file.tree.body
-        if self.index == 0:
-            start = file.position_of_offset(
-                start_including_comments_above(file, body[0])
-            ).line
-            if start == 1:  # comments at the start may be about the whole file
-                start = file.position_of_offset(statement_start(file, body[0])).line
-            lines += [""] * _blank_lines_before(body[0])
-            offset = file.line_start_offset(start)
-            return self._edit(offset, lines)
-        before = body[self.index - 1]
-        if not self._ends_its_line(before):
+        edit = edit_adding_lines(self.context, self.file, self.index, lines)
+        if edit is None:
+            before = self.file.tree.body[self.index - 1]
             raise self._not_certain(
                 "the last import at the top shares its line with other code",
-                file.location_of_node(before),
+                self.file.location_of_node(before),
             )
-        if not self.adds_type_checking or not _is_plain_import(before):
-            lines = ["", *lines]
-        after = file.position_of_offset(file.end_offset(before)).line + 1
-        if self.index < len(body) and after <= file.line_count:
-            next_line = file.text[
-                file.line_start_offset(after) : file.line_text_end_offset(after)
-            ]
-            if next_line.strip():
-                lines += [""] * _blank_lines_before(body[self.index])
-        return self._edit_after(before, lines)
+        return edit
 
     def _lines_of_imports(self, indentation: str) -> list[str]:
         return [indentation + _text_of(statement) for statement in self.imports]
-
-    def _edit_after(self, statement: ast.stmt, lines: list[str]) -> TextEdit:
-        file = self.file
-        line = file.position_of_offset(file.end_offset(statement)).line
-        if line < file.line_count:
-            return self._edit(file.line_start_offset(line + 1), lines)
-        end = len(file.text)
-        newline = newline_of(file.text)
-        return self.context.workspace.edit(
-            file.path, end, end, "".join(newline + text for text in lines)
-        )
-
-    def _edit(self, offset: int, lines: list[str]) -> TextEdit:
-        newline = newline_of(self.file.text)
-        text = "".join(line + newline for line in lines)
-        return self.context.workspace.edit(self.file.path, offset, offset, text)
 
     # ---- the result --------------------------------------------------------------------------------------------
 
@@ -523,27 +440,3 @@ def _text_of(statement: ImportStatement) -> str:
     if isinstance(statement, ast.Import):
         return f"import {names}"
     return f"from {'.' * statement.level}{statement.module or ''} import {names}"
-
-
-def _length_of_header(body: list[ast.stmt]) -> int:
-    """How many statements the docstring and the imports at the top are."""
-    first_after_docstring = int(
-        isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
-    )
-    length = first_after_docstring
-    while length < len(body) and isinstance(body[length], (ast.Import, ast.ImportFrom)):
-        length += 1
-    return length
-
-
-def _is_plain_import(statement: ast.stmt) -> bool:
-    return isinstance(statement, ast.Import) or (
-        isinstance(statement, ast.ImportFrom) and statement.module != "__future__"
-    )
-
-
-def _blank_lines_before(statement: ast.stmt) -> int:
-    is_definition = isinstance(
-        statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-    )
-    return 2 if is_definition else 1

@@ -1,0 +1,7 @@
+{
+  "refuse": "marker-not-certain",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.3.4 Preparing the class namespace"
+  ]
+}
