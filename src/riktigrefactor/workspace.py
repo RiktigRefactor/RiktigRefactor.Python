@@ -114,12 +114,7 @@ class SourceFile:
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                compile(
-                    syntax_trees.compilable(self.tree),
-                    self.path,
-                    "exec",
-                    dont_inherit=True,
-                )
+                compile(self.text, self.path, "exec", dont_inherit=True)
         except (SyntaxError, ValueError) as error:
             raise self._not_parseable("does not compile", error) from error
         except RecursionError as error:
