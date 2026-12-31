@@ -1,0 +1,9 @@
+{
+  "refuse": "marker-not-certain",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.11 The import statement"
+  ],
+  "notes": "typing imports collections, and that imports reprlib, which is this file when the program runs from here.",
+  "minimumPythonVersion": "3.12"
+}

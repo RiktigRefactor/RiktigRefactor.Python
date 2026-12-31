@@ -1,0 +1,8 @@
+{
+  "refuse": "marker-not-available",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §5.4 The import system"
+  ],
+  "notes": "With another directory first in __path__, the import finds another module there than the one that was read."
+}

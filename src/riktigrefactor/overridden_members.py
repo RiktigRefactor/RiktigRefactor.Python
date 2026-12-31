@@ -12,7 +12,11 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from riktigrefactor.class_families import class_named, without_subscript
-from riktigrefactor.class_namespaces import is_plain_standard_metaclass, standard_object
+from riktigrefactor.class_namespaces import (
+    is_plain_standard_metaclass,
+    sets_prepare_from_outside,
+    standard_object,
+)
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_set_from_outside import always_binds
 from riktigrefactor.protocol import Location
@@ -287,6 +291,8 @@ def _why_it_may_have_prepare(
             return f"the metaclass is not known: {above.not_known[0].why}"
         in_workspace = [meant, *above.in_workspace]
         standard = above.standard
+        if sets_prepare_from_outside(context):
+            return "code may give the metaclass a __prepare__ from outside its body"
     if any("__prepare__" in _names_bound_in(context, one) for one in in_workspace):
         return "the metaclass has __prepare__"
     if not all(

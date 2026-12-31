@@ -832,7 +832,7 @@ def names_of_submodules(workspace: Workspace, file: SourceFile) -> SubmoduleName
                     for prefix in prefixes
                     if module.startswith(prefix)
                 }
-    return SubmoduleNames(names, _workspace_mentions_the_path_of_a_package(workspace))
+    return SubmoduleNames(names, workspace_mentions_the_path_of_a_package(workspace))
 
 
 def _names_of_entries(directory: Path) -> set[str]:
@@ -842,7 +842,7 @@ def _names_of_entries(directory: Path) -> set[str]:
     return {entry.name.partition(".")[0] for entry in directory.iterdir()}
 
 
-def _workspace_mentions_the_path_of_a_package(workspace: Workspace) -> bool:
+def workspace_mentions_the_path_of_a_package(workspace: Workspace) -> bool:
     cached = workspace.analysis_cache.get("mentions __path__")
     if cached is None:
         texts = [file.text for file in workspace.files.values()]

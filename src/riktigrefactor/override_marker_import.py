@@ -31,6 +31,8 @@ from riktigrefactor.dynamic_access import (
     uses_of_dynamic_builtins,
 )
 from riktigrefactor.implicit_submodules import submodules_that_the_program_may_miss
+from riktigrefactor.import_path_changes import changes_to_the_import_path
+from riktigrefactor.import_roots import files_run_from
 from riktigrefactor.marker_modules import (
     ModuleMayDoMoreError,
     modules_loaded_by_the_module_of_a_marker,
@@ -39,7 +41,9 @@ from riktigrefactor.module_import_effects import (
     may_read_attribute,
     module_imported_from,
     names_of_submodules,
+    workspace_mentions_the_path_of_a_package,
 )
+from riktigrefactor.modules_loaded_with_typing import MODULES_LOADED_BY
 from riktigrefactor.name_locations import words_in_text
 from riktigrefactor.names_in_strings import (
     NameInText,
@@ -140,6 +144,11 @@ def _from_the_workspace(
     context: AnalyzedWorkspace, file: SourceFile, agreed: AgreedMarker
 ) -> MarkerSource:
     workspace = context.workspace
+    if workspace_mentions_the_path_of_a_package(workspace):
+        raise ImportMayFailError(
+            "code names __path__, which decides where the modules of a package are found, so the import may find "
+            "another file"
+        )
     header = file.tree.body[: length_of_header(file.tree.body)]
     text = ImportFromModuleOfTheWorkspace(context, file, header, agreed).text()
     module_file = workspace.modules[agreed.module]
@@ -204,6 +213,9 @@ class MarkerImport:
             return f"{module} may be a file of the workspace"
         if is_loaded_above(self.context, self.file, module, self.index):
             return None
+        hiding = self._file_that_may_hide_a_module_loaded_by(module)
+        if hiding is not None:
+            return f"importing {module} loads {parts_of(hiding)[-1]}, which may be {hiding} of the workspace"
         loads_the_same = {_TYPING_EXTENSIONS: _LOADS_THE_SAME_SUBMODULES}
         for missed in submodules_that_the_program_may_miss(
             workspace, loads_the_same.get(module, module)
@@ -216,6 +228,27 @@ class MarkerImport:
                 f"{asking[0].path} looks in sys.modules, where importing {module} may add modules",
                 asking[0].location_of_node(asking[1]),
             )
+        return None
+
+    def _file_that_may_hide_a_module_loaded_by(self, module: str) -> str | None:
+        """A file with the name of a module of Python that the import loads, in a directory that comes first on the import
+        path when the file runs: the root, `src`, one that code puts there, or that of a script that runs the file. A
+        change to the path that names no directory exactly is not taken to hide a module of Python (see
+        docs/limitations.md).
+        """
+        workspace = self.context.workspace
+        loaded = MODULES_LOADED_BY.get(module, frozenset())
+        on_the_path = {
+            change.directory for change in changes_to_the_import_path(self.context)
+        }
+        for path in sorted(workspace.files):
+            *directory, name = parts_of(path)
+            if name in loaded and (
+                tuple(directory) in ((), ("src",))
+                or tuple(directory) in on_the_path
+                or self.file.path in files_run_from(workspace, tuple(directory))
+            ):
+                return path
         return None
 
     def _check_nothing_sees_the_module_loaded(self, module_file: SourceFile) -> None:
@@ -282,6 +315,34 @@ class MarkerImport:
                     for one in asked
                 ):
                     return file, node
+        return self._where_code_may_ask_by_another_name()
+
+    def _where_code_may_ask_by_another_name(self) -> tuple[SourceFile, ast.AST] | None:
+        """`loaded = sys.modules`, and then `"typing" in loaded`, or `"typing" in sys.modules.keys()`: the name of a module
+        that the import loads, anywhere in a file that uses `sys.modules`.
+        """
+        loaded = {
+            name
+            for module in self.source.loaded_modules
+            for name in (module, *MODULES_LOADED_BY.get(module, ()))
+        }
+        for file in self.context.workspace.files.values():
+            if "modules" not in file.text:
+                continue
+            nodes = list(ast.walk(file.tree))
+            named = [
+                node
+                for node in nodes
+                if isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and node.value.partition(".")[0] in loaded
+            ]
+            if named and any(
+                isinstance(node, (ast.Name, ast.Attribute))
+                and what_the_source_says(self.context, file, node) == _SYS_MODULES
+                for node in nodes
+            ):
+                return file, named[0]
         return None
 
     # ---- the name ----------------------------------------------------------------------------------------------

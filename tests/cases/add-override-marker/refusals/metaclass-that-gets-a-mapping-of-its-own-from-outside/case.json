@@ -1,0 +1,9 @@
+{
+  "refuse": "marker-not-certain",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.3.4 Preparing the class namespace"
+  ],
+  "notes": "The assignment gives the metaclass a __prepare__, whose mapping answers the name of the marker.",
+  "minimumPythonVersion": "3.12"
+}

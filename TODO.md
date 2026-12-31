@@ -152,10 +152,19 @@
   - The search refuses where it cannot tell what a call calls, also when nothing there is visibly from a library.
     A prototype that goes on there accepted 811 of the 1165 methods in `src`, instead of 665; it was not checked for safety.
 - Add Override Marker:
-  - Run an [adversarial pass](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#5-adversarial-pass) by another model than the one that wrote it, and add its attacks to the [corpus](docs/corpus.md).
   - The random programs of the corpus don't try it, and neither does FuzzTesting: add places to `find_refactoring_sites.py` there.
   - `why_a_new_import_may_fail` in `imports_of_another_file.py`, which Move to Module and Move Static Member ask, accepts an import of the package in a module that a script imports by its short name, where it fails; `_why_not_only_a_part_of_its_package` in `agreed_marker.py` finds that.
   - The dependencies of Poetry, `setup.cfg` and `setup.py` are not read, so `typing_extensions` counts only from `[project]`.
+  - Bug: a finder in `sys.meta_path`, or a replaced `builtins.__import__`, sees the new import and what it loads; decide whether a workspace that sets one is refused, or this is a limitation.
+  - Bug: `shop.base.Price` is taken for the class of the module `shop/base.py` where `shop/__init__.py` binds `base` to something else after importing the module, so a method can get a marker though the base class that the program uses lacks the member.
+    [name_meanings.py](src/riktigrefactor/name_meanings.py) decides that, for every refactoring.
+  - Decide whether `del Price.total` or `delattr(Price, "total")` in the workspace makes the member uncertain, as `del total` in the body of the class does; now only the body counts.
+  - Decide whether classifiers such as `Programming Language :: Python :: 3.8` count as a declared version; now a project with only these gets `from typing import override` when it is checked against 3.12 or later.
+  - Run the next pass after these, since [the first one](docs/hazards.md#adversarial-passes) was not clean.
+- Bug: Add Type Annotation with `typeImports` and Extract Object from Arguments add an import of `typing` or `dataclasses` where a file of the workspace hides a module that these load, such as a `reprlib.py` next to the program, which then runs or fails.
+  Add Override Marker refuses that with [modules_loaded_with_typing.py](src/riktigrefactor/modules_loaded_with_typing.py); `dataclasses` needs its own list.
+- Bug: [standard_modules.py](src/riktigrefactor/standard_modules.py) lists what any supported Python has loaded at its start, so with a newer Python a file `types.py`, `collections.py`, `functools.py`, `keyword.py`, `operator.py` or `reprlib.py` at the root gets no module name, and `import types` is taken for the module of Python, though Python loads the file.
+  Every refactoring that follows an import is affected; the list should depend on the version that is checked.
 - Change Type Annotation:
   - Run an [adversarial pass](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#5-adversarial-pass) by another model than the one that wrote it, and add its attacks to the [corpus](docs/corpus.md).
   - The random programs of the corpus don't try it, as their functions have no types.

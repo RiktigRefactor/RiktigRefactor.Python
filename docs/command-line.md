@@ -58,7 +58,7 @@ What names the version, in this order:
 1. The option `--python 3.8`; in a protocol request and in the MCP tools, `"python": "3.8"` in `options`.
    It is a string, since the number 3.10 is 3.1.
 1. The setting `python = "3.8"`, in the table `[tool.riktig]` of `pyproject.toml`, or alone in a file `riktig.toml`.
-1. The project, if it allows exactly one minor version, such as `==3.8`, `==3.8.*`, `==3.8.5`, `~=3.8.0`, or `>=3.8,<3.9`: `requires-python` in `[project]` or `python` in `[tool.poetry.dependencies]` of `pyproject.toml`, or `python_requires` in `setup.cfg`, or in the one call of the `setup` of setuptools or distutils in `setup.py`, which is read and never run.
+1. The project, if it allows exactly one minor version, such as `==3.8`, `==3.8.*`, `==3.8.5`, `~=3.8.0`, or `>=3.8,<3.9`: `requires-python` in `[project]` or `python` in `[tool.poetry.dependencies]` of `pyproject.toml`, or `python_requires` (also written `python-requires`) in `setup.cfg`, or in the one call of the `setup` of setuptools or distutils in `setup.py`, which is read and never run.
 
 Otherwise the refactoring is refused (`python-version-needed`), before the code is read; the message says what the project declares, and the suggestion has the option to add and the setting that saves it.
 So it is for a range, for a value that cannot be read, such as one that `setup.py` computes or may set in another way, as `setup(**settings)` does, and when two of these files disagree.

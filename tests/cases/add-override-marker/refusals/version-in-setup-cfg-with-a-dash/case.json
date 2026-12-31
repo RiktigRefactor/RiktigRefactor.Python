@@ -1,0 +1,7 @@
+{
+  "refuse": "marker-not-available",
+  "spec": [
+    "Python §8.8 Class definitions"
+  ],
+  "notes": "setuptools reads python-requires as python_requires."
+}
