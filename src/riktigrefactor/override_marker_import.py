@@ -315,6 +315,34 @@ class MarkerImport:
                     for one in asked
                 ):
                     return file, node
+        return self._where_code_may_ask_by_another_name()
+
+    def _where_code_may_ask_by_another_name(self) -> tuple[SourceFile, ast.AST] | None:
+        """`loaded = sys.modules`, and then `"typing" in loaded`, or `"typing" in sys.modules.keys()`: the name of a module
+        that the import loads, anywhere in a file that uses `sys.modules`.
+        """
+        loaded = {
+            name
+            for module in self.source.loaded_modules
+            for name in (module, *MODULES_LOADED_BY.get(module, ()))
+        }
+        for file in self.context.workspace.files.values():
+            if "modules" not in file.text:
+                continue
+            nodes = list(ast.walk(file.tree))
+            named = [
+                node
+                for node in nodes
+                if isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and node.value.partition(".")[0] in loaded
+            ]
+            if named and any(
+                isinstance(node, (ast.Name, ast.Attribute))
+                and what_the_source_says(self.context, file, node) == _SYS_MODULES
+                for node in nodes
+            ):
+                return file, named[0]
         return None
 
     # ---- the name ----------------------------------------------------------------------------------------------
