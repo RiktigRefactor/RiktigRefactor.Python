@@ -1,0 +1,11 @@
+{
+  "options": {},
+  "refuse": "module-variable-visible-elsewhere",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.6 Function definitions",
+    "Python feature: PEP 563 postponed evaluation of annotations"
+  ],
+  "notes": "typing.get_type_hints looks Decimal up in the module while the statements run, where the new function has not assigned it yet.",
+  "minimumPythonVersion": "3.7"
+}

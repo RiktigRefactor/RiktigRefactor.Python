@@ -97,6 +97,11 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.standard_object import CLASS
 from riktigrefactor.strict_zip import zip_strict
+from riktigrefactor.strings_as_types import (
+    names_in_annotations_kept_as_text,
+    string_annotation_naming,
+    string_used_as_a_type_naming,
+)
 from riktigrefactor.target_python import DoesNotCompileError
 from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import OffsetShifter, symbols_after_edits, verify_edits
@@ -2434,6 +2439,7 @@ class Extraction:
                 Codes.DYNAMIC_SCOPE_ACCESS,
                 f"The statements assign module variables, which {description} could read while they run.",
             )
+        self.check_nothing_finds_by_name([symbol.name for symbol in module_globals])
         if module_globals and workspace_imports_main(context):
             raise self.refuse(
                 Codes.MODULE_VARIABLE_VISIBLE_ELSEWHERE,
@@ -2456,6 +2462,26 @@ class Extraction:
                         Codes.MODULE_VARIABLE_VISIBLE_ELSEWHERE,
                         f"{symbol.name} is also used by functions or other modules, which would see it change in a different order.",
                     )
+
+    def check_nothing_finds_by_name(self, names: list[str]) -> None:
+        """Code that the statements run could look for a module variable that they assign by its name in an annotation
+        that is a string, as `typing.get_type_hints` does.
+        """
+        context = self.context
+        found = string_annotation_naming(
+            context, set(names)
+        ) or string_used_as_a_type_naming(context, set(names))
+        where = found[2] if found is not None else None
+        for file, name in names_in_annotations_kept_as_text(context):
+            if where is None and name.id in names:
+                where = file.location_of_node(name)
+        why = "an annotation that is evaluated by name later"
+        if where is not None:
+            raise RefusalError(
+                Codes.MODULE_VARIABLE_VISIBLE_ELSEWHERE,
+                f"The statements assign module variables, which {why} could read while they run.",
+                where,
+            )
 
     def runs_only_after_the_selection(self, location: Location) -> bool:
         """Whether the location is in a later statement of the module itself, outside every function and loop."""
