@@ -22,7 +22,7 @@ Put the useful behavior in a CSharp file and make an entry point CMD script that
 @call dotnet run {path/tool/tool.cs} --verbosity quiet --nologo -- %*
 ```
 
-(Requires dotnet 10).
+(Requires dotnet on the machine).
 
 ## Mise tasks
 
