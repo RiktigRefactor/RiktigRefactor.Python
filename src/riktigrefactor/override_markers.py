@@ -28,7 +28,7 @@ from riktigrefactor.semantics import (
 )
 from riktigrefactor.workspace import SourceFile
 
-_FIRST_VERSION_WITH_IT = (3, 12)
+FIRST_VERSION_WITH_IT = (3, 12)
 _MARKER_OF_TYPING = "typing.override"
 _REAL_MARKERS = {_MARKER_OF_TYPING, "typing_extensions.override"}
 SPELLING = _MARKER_OF_TYPING.partition(".")[2]
@@ -69,7 +69,7 @@ def _kinds_given_by(
     context: AnalyzedWorkspace, binding: Occurrence, seen: frozenset[Symbol]
 ) -> set[_Kind]:
     if isinstance(binding.node, ast.FunctionDef):
-        is_fallback = _only_returns_its_argument(binding.node)
+        is_fallback = only_returns_its_argument(binding.node)
         return {_Kind.FALLBACK if is_fallback else _Kind.ANOTHER}
     module = context.bindings.module_of_file(binding.file)
     imported = [
@@ -82,7 +82,7 @@ def _kinds_given_by(
     return _kinds_of(context, imported[0].symbol, seen)
 
 
-def _only_returns_its_argument(function: ast.FunctionDef) -> bool:
+def only_returns_its_argument(function: ast.FunctionDef) -> bool:
     arguments = function.args
     parameters = [*getattr(arguments, "posonlyargs", []), *arguments.args]
     has_others = arguments.vararg or arguments.kwonlyargs or arguments.kwarg
@@ -168,7 +168,10 @@ def _global_or_variable(
 
 
 def markers_above(
-    context: AnalyzedWorkspace, file: SourceFile, statement: ast.stmt
+    context: AnalyzedWorkspace,
+    file: SourceFile,
+    statement: ast.stmt,
+    typing_has_it: bool,
 ) -> Iterator[str]:
     """How code below the statements above this one of the module can write a marker."""
     module = context.bindings.module_of_file(file.path)
@@ -180,7 +183,7 @@ def markers_above(
             context, symbol, statement
         ):
             yield name
-    if not typing_has_it_on_every_version(context, file):
+    if not typing_has_it:
         return
     for name in sorted(module.module_level_names):
         symbol = Symbol(SymbolKind.BINDING, file.module_key, (), name)
@@ -198,7 +201,7 @@ def typing_has_it_on_every_version(
     """
     declared = versions_declared(context.workspace.root, file.path)
     accepted = [*(declared or ()), context.workspace.target.version]
-    return declared != () and min(accepted) >= _FIRST_VERSION_WITH_IT
+    return declared != () and min(accepted) >= FIRST_VERSION_WITH_IT
 
 
 # ---- readers ---------------------------------------------------------------------------------------------------------

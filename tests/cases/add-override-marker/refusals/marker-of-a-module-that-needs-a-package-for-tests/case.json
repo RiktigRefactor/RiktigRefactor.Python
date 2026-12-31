@@ -1,0 +1,7 @@
+{
+  "refuse": "marker-not-available",
+  "spec": [
+    "Python \u00a77.11 The import statement"
+  ],
+  "minimumPythonVersion": "3.12"
+}

@@ -46,11 +46,13 @@ What the source says decides, and not what a program could do to a class while i
 In this order:
 
 1. A marker that the file has above the class, by any name, such as from a module of the project, or `typing.override` where the file has `import typing`.
+1. The import that all other files of the project with a marker have, such as `from shop._override import override`, where it [certainly works in this file too](#the-import-that-the-other-files-have).
 1. `from typing import override`, where every Python that the project accepts is 3.12 or later, by what it declares, such as with `requires-python`.
-   For a project that declares nothing, the Python that is checked counts.
+   For a project that declares nothing, the Python that is checked counts, unless another file has a marker that is not from `typing`: then older versions seem to matter.
 1. `from typing_extensions import override`, where `dependencies` of `[project]` in `pyproject.toml` has `typing_extensions` with 4.4 or later as its lowest version, and without a condition that some Python of the project does not meet.
    That it is installed is not enough, since mypy installs it too.
-1. Otherwise the tool refuses, and shows what to add by hand: one module for the project, such as `shop/_override.py`, and its import in the file.
+1. Otherwise the tool refuses, says why, and shows what to add by hand: one module for the project, such as `shop/_override.py`, and its import in one file.
+   From then on, the tool adds that import to the other files.
 
 ```python
 from typing import TYPE_CHECKING
@@ -68,6 +70,22 @@ Branches with `try` and `except ImportError:`, or for `sys.version_info`, are re
 
 mypy asks for markers from version 1.5 on, and only with `explicit-override` turned on, which `--strict` does not do.
 
+### The import that the other files have
+
+The other files show what the project prefers; that it works here is proven apart from them.
+
+- They all have to import the same name from the same module, under the same name; a relative import and a full name can mean the same.
+  Imports under `if TYPE_CHECKING:`, in a `try` or in a function don't count.
+  When the files differ, the next rules decide.
+- `typing` and `typing_extensions` count only by the next two rules.
+  So where the files import `typing_extensions` and only a file of requirements, or an extra for tests, asks for it, the tool refuses.
+- A module of the project must only define the marker, on every version of Python that the project accepts: no other imports, and no other code.
+- The package that holds it must also hold the file, or be imported at the top of the file already.
+  So the package never gets the marker of its tests.
+- The file must find it, however it is run.
+  A file that may run as a script, because it has a main guard or nothing imports it, gets the import only when its imports at the top need the same package already.
+- The tool writes a relative import where every file of the package does so, and otherwise the full name; where only the other form certainly works, that one.
+
 ## Why it preserves behavior
 
 **The decorator gives the same function back.**
@@ -78,7 +96,9 @@ The tool refuses where the workspace spells the name of that attribute.
 It is certainly bound above the class, no class or function around the method binds it, and no metaclass that the source shows can answer it.
 
 **The import does nothing else.**
-`typing` and `typing_extensions` only define things; the project says that they have the marker; and its name is new in the file, and not looked for elsewhere.
+`typing` and `typing_extensions` only define things, and the project says that they have the marker.
+A module of the project is read, and only defines the marker; nothing else of the project runs earlier or in another order because of it, and no import cycle can come of it.
+The name is new in the file, and not looked for elsewhere, and neither is the module.
 
 ## Hazards
 
@@ -91,8 +111,8 @@ The [hazards](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/be
 | H-4 Names looked up by convention | Python makes `__init_subclass__` a class method only when it is a function, which it stays. |
 | H-5 Binding at run time | Refused for a metaclass with `__prepare__`: [metaclass-with-a-mapping-of-its-own](../tests/cases/add-override-marker/refusals/metaclass-with-a-mapping-of-its-own/). |
 | H-6 Names in strings | Refused where code looks for the new name on a module: [name-that-code-looks-for-on-the-module](../tests/cases/add-override-marker/refusals/name-that-code-looks-for-on-the-module/). |
-| H-14 Initialization of modules | Refused when loading the module gives code a submodule that it had to do without before: [submodule-that-the-import-of-typing-extensions-loads](../tests/cases/add-override-marker/refusals/submodule-that-the-import-of-typing-extensions-loads/). |
-| H-15 Failure | The marker never gets an object other than a function: [decorator-whose-result-accepts-no-attribute](../tests/cases/add-override-marker/forms/decorator-whose-result-accepts-no-attribute/). Refused when the import may fail: [no-marker-and-python-3-11](../tests/cases/add-override-marker/refusals/no-marker-and-python-3-11/), [typing-extensions-that-may-be-too-old](../tests/cases/add-override-marker/refusals/typing-extensions-that-may-be-too-old/). |
+| H-14 Initialization of modules | Refused when loading the module gives code a submodule that it had to do without before: [submodule-that-the-import-of-typing-extensions-loads](../tests/cases/add-override-marker/refusals/submodule-that-the-import-of-typing-extensions-loads/). Refused when the module of the marker does anything else, or code may see that it is loaded: [marker-of-a-module-that-does-something](../tests/cases/add-override-marker/refusals/marker-of-a-module-that-does-something/), [marker-of-a-module-that-imports-the-file](../tests/cases/add-override-marker/refusals/marker-of-a-module-that-imports-the-file/), [program-that-looks-for-the-module-of-the-marker-on-its-package](../tests/cases/add-override-marker/refusals/program-that-looks-for-the-module-of-the-marker-on-its-package/). |
+| H-15 Failure | The marker never gets an object other than a function: [decorator-whose-result-accepts-no-attribute](../tests/cases/add-override-marker/forms/decorator-whose-result-accepts-no-attribute/). Refused when the import may fail: [no-marker-and-python-3-11](../tests/cases/add-override-marker/refusals/no-marker-and-python-3-11/), [typing-extensions-that-may-be-too-old](../tests/cases/add-override-marker/refusals/typing-extensions-that-may-be-too-old/), [marker-of-the-tests-in-the-package](../tests/cases/add-override-marker/refusals/marker-of-the-tests-in-the-package/), [marker-of-the-package-in-a-module-of-a-script](../tests/cases/add-override-marker/refusals/marker-of-the-package-in-a-module-of-a-script/). |
 | H-18 Attributes and markers tied to a declaration | Refused when the workspace may read the marker: [marker-that-is-read](../tests/cases/add-override-marker/refusals/marker-that-is-read/). |
 | Others | Nothing moves, no expression of the program is evaluated at another time, and the bodies stay as they are. |
 

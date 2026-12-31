@@ -20,6 +20,7 @@ from riktigrefactor.override_markers import where_a_marker_may_be_read
 from riktigrefactor.protocol import AddOverrideMarkerRequest, Success
 from riktigrefactor.python_version import versions_declared
 from riktigrefactor.semantics import analyze_workspace
+from riktigrefactor.type_checking_constant import where_type_checking_may_be_set
 from riktigrefactor.workspace import Workspace
 
 _IMPORT = "from _override import override\n\n"
@@ -242,10 +243,328 @@ def test_a_refusal_without_a_marker_shows_what_to_add(tmp_path):
     assert reason.code == "marker-not-available"
     first_line, _, module = reason.suggestion.partition("\n")
     assert first_line == (
-        "Add `from shop._override import override` to the file. Where the project has no module with a marker yet, add "
-        "shop._override, once:"
+        "Add `from shop._override import override` to the file. From then on, the tool adds the same import to the other "
+        "files where it certainly works, as long as every file that imports a marker has the same one. Where the project "
+        "has no module with a marker yet, add shop._override, once:"
     )
     assert dedent(module) == _MARKER
+
+
+def test_a_project_needs_its_import_by_hand_in_one_file_only(tmp_path):
+    """As the refusal says."""
+    for path, text in {
+        "pyproject.toml": '[project]\nrequires-python = ">=3.7"\n',
+        "shop/__init__.py": "from . import price, rate\n",
+        "shop/price.py": _ERROR.replace("^", ""),
+        "shop/rate.py": _ERROR.replace("^", ""),
+    }.items():
+        (tmp_path / path).parent.mkdir(exist_ok=True)
+        (tmp_path / path).write_text(text)
+
+    def result_for(path):
+        workspace = Workspace.load(tmp_path)
+        position = workspace.file(path).position_of_offset(6)
+        request = AddOverrideMarkerRequest(path, position, experimental=True)
+        return add_override_marker(request, workspace), workspace
+
+    refused, _ = result_for("shop/price.py")
+    first_line, _, module = refused.reasons[0].suggestion.partition("\n")
+    statement = first_line.split("`")[1]
+    (tmp_path / "shop" / "_override.py").write_text(dedent(module))
+    (tmp_path / "shop" / "price.py").write_text(
+        f"{statement}\n\n\n" + _ERROR.replace("^", "")
+    )
+
+    result, workspace = result_for("shop/rate.py")
+
+    assert isinstance(result, Success), result
+    changed = workspace.apply_edits(result.edits)["shop/rate.py"]
+    assert changed.startswith(f"{statement}\n\n\nclass Rounded")
+
+
+# ---- the import that the other files have ----------------------------------------------------------------------------
+
+_OLDEST_ACCEPTED = "{}.{}".format(*min((3, 7), sys.version_info[:2]))
+_PROJECT_FOR_3_7 = '[project]\nrequires-python = ">=3.7"\n'
+_SHOP = {
+    "pyproject.toml": _PROJECT_FOR_3_7,
+    "shop/__init__.py": "",
+    "shop/_override.py": _MARKER,
+    "shop/price.py": "from shop._override import override\n",
+    "main.py": "import shop.price\n\n" + _ERROR,
+}
+
+
+def _import_added(directory: Path, files: dict[str, str]) -> str:
+    """The added line, in the file with the cursor at the `^`, or why the tool refuses."""
+    for path, text in files.items():
+        (directory / path).parent.mkdir(parents=True, exist_ok=True)
+        (directory / path).write_text(text.replace("^", ""))
+    [target] = [path for path, text in files.items() if "^" in text]
+    workspace = Workspace.load(directory)
+    position = workspace.file(target).position_of_offset(files[target].index("^"))
+    result = add_override_marker(
+        AddOverrideMarkerRequest(target, position, experimental=True), workspace
+    )
+    if not isinstance(result, Success):
+        message = result.reasons[0].message
+        return message.partition("typing_extensions 4.4 or later, and ")[2] or message
+    [line] = [
+        line
+        for line in workspace.apply_edits(result.edits)[target].splitlines()
+        if " import overrid" in line
+    ]
+    return line
+
+
+def test_the_import_that_another_file_has(tmp_path):
+    assert _import_added(tmp_path, _SHOP) == "from shop._override import override"
+
+
+@pytest.mark.parametrize(
+    "module",
+    [
+        "from typing import TYPE_CHECKING as T\nif T:\n    from typing_extensions import override\n"
+        "else:\n    def override(method): return method\n",
+        "import typing\nif typing.TYPE_CHECKING:\n    from typing_extensions import override\n"
+        "else:\n    def override(method): return method\n",
+        pytest.param(
+            "from __future__ import annotations\nimport sys\nif sys.version_info >= (3, 12):\n"
+            "    from typing import override\nelse:\n    def override(method): return method\n",
+            marks=pytest.mark.skipif(
+                sys.version_info < (3, 7), reason="does not compile"
+            ),
+        ),
+        "import sys\nif sys.version_info < (3, 12):\n    def override(method): return method\n"
+        "else:\n    from typing import override\n",
+        "try:\n    from typing import override\nexcept ImportError:\n    def override(method): return method\n",
+        "try:\n    from typing_extensions import override\nexcept ImportError:\n"
+        "    def override(method): return method\n",
+        '"""Marks."""\nfrom typing import TYPE_CHECKING, Any, Callable, TypeVar\n\n__all__ = ["override"]\n'
+        'F = TypeVar("F", bound=Callable[..., Any])\nif TYPE_CHECKING:\n    from typing_extensions import override\n'
+        "else:\n    def override(method: F) -> F:\n        return method\n",
+    ],
+)
+def test_a_module_with_a_marker_that_does_nothing_else(module, tmp_path):
+    files = {**_SHOP, "shop/_override.py": module}
+
+    assert _import_added(tmp_path, files) == "from shop._override import override"
+
+
+_FALLBACK = "    def override(method): return method\n"
+_UNLESS_CHECKING = (
+    "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from typing_extensions import override\nelse:\n"
+    + _FALLBACK
+)
+
+
+@pytest.mark.parametrize(
+    ("module", "why"),
+    [
+        (
+            "from typing import override\n",
+            f"shop/_override.py fails on Python {_OLDEST_ACCEPTED}, which has no typing.override",
+        ),
+        (
+            "from typing_extensions import override\n",
+            f"shop/_override.py needs typing_extensions on Python {_OLDEST_ACCEPTED}, and the project does not declare that it always has 4.4 "
+            "or later there",
+        ),
+        (
+            "import sys\nif sys.version_info >= (3, 11):\n    from typing import override\nelse:\n"
+            + _FALLBACK,
+            "shop/_override.py fails on Python 3.11, which has no typing.override",
+        ),
+        (
+            "try:\n    from typing import override\nexcept (ImportError, KeyError):\n"
+            + _FALLBACK,
+            "line 3 of shop/_override.py is not known to do nothing else",
+        ),
+        (
+            "import logging\n" + _UNLESS_CHECKING,
+            "line 1 of shop/_override.py is not known to do nothing else",
+        ),
+        (
+            "from shop import price\n" + _UNLESS_CHECKING,
+            "line 1 of shop/_override.py is not known to do nothing else",
+        ),
+        (
+            _UNLESS_CHECKING + "print()\n",
+            "line 6 of shop/_override.py is not known to do nothing else",
+        ),
+        (
+            _UNLESS_CHECKING + "def __getattr__(name): return name\n",
+            "line 6 of shop/_override.py is not known to do nothing else",
+        ),
+        (
+            _UNLESS_CHECKING.replace("(method)", "(method: Method)"),
+            "line 5 of shop/_override.py is not known to do nothing else",
+        ),
+        (
+            "from typing import TypeVar\nF = TypeVar('F', str)\n" + _UNLESS_CHECKING,
+            "line 2 of shop/_override.py is not known to do nothing else",
+        ),
+    ],
+)
+def test_a_module_with_a_marker_that_may_fail_or_do_more(module, why, tmp_path):
+    files = {**_SHOP, "shop/_override.py": module}
+
+    assert _import_added(tmp_path, files) == (
+        f"the import that the other files have may not work here: {why}."
+    )
+
+
+@pytest.mark.skipif(sys.version_info < (3, 8), reason="does not parse")
+def test_a_module_with_a_marker_that_an_older_python_cannot_compile(tmp_path):
+    module = _UNLESS_CHECKING.replace("(method)", "(method, /)")
+
+    assert "line 5 of shop/_override.py" in _import_added(
+        tmp_path, {**_SHOP, "shop/_override.py": module}
+    )
+
+
+_ALONE = "class Rounded(Exception):\n    def ^__str__(self): return '2'\n"
+_WITHOUT_MAIN = {path: text for path, text in _SHOP.items() if path != "main.py"}
+
+
+@pytest.mark.parametrize(
+    ("others", "expected"),
+    [
+        # What imports the file shows that it is a part of the package.
+        ({"main.py": "import shop.rate\n"}, "from shop._override import override"),
+        (
+            {"shop/__init__.py": "from . import rate\n"},
+            "from shop._override import override",
+        ),
+        ({}, "shop/rate.py may run as a script"),
+        (
+            {"shop/run.py": "import rate\n"},
+            "shop/run.py may import shop.rate by the name rate",
+        ),
+        (
+            {
+                "main.py": "import shop.rate\n",
+                "tool.py": "import importlib\nimportlib.import_module('rate')\n",
+            },
+            "tool.py may import shop.rate by the name rate",
+        ),
+    ],
+)
+def test_how_a_file_of_the_package_is_run(others, expected, tmp_path):
+    files = {**_WITHOUT_MAIN, "shop/rate.py": _ALONE, **others}
+
+    assert expected in _import_added(tmp_path, files)
+
+
+@pytest.mark.parametrize("start", ["#!/usr/bin/env python3\n", "__package__ = None\n"])
+def test_a_file_of_the_package_that_looks_like_a_script(start, tmp_path):
+    files = {
+        **_WITHOUT_MAIN,
+        "shop/rate.py": start + _ALONE,
+        "main.py": "import shop.rate\n",
+    }
+
+    assert "shop/rate.py may run as a script" in _import_added(tmp_path, files)
+
+
+def test_a_package_with_the_name_of_a_module_of_python(tmp_path):
+    files = {
+        path.replace("shop", "queue"): text.replace("shop", "queue")
+        for path, text in _SHOP.items()
+    }
+
+    assert not _import_added(tmp_path, files).startswith("from")
+
+
+def test_a_script_that_no_module_of_its_directory_is_known_to_be_next_to(tmp_path):
+    files = {"_override.py": _MARKER, "price.py": _IMPORT, "tool.py": _ALONE}
+
+    assert "tool.py imports no other module of its directory" in _import_added(
+        tmp_path, files
+    )
+    assert (
+        _import_added(tmp_path, {**files, "main.py": "import tool\n"})
+        == "from _override import override"
+    )
+
+
+@pytest.mark.skipif(sys.version_info < (3, 11), reason="Python has no tomllib")
+@pytest.mark.parametrize(
+    ("requirement", "expected"),
+    [
+        (
+            '"typing_extensions>=4.4"',
+            "from typing_extensions import override as overrides",
+        ),
+        ("", "the other files import a marker from typing_extensions."),
+    ],
+)
+def test_the_marker_of_typing_extensions_counts_only_where_the_project_always_has_it(
+    requirement, expected, tmp_path
+):
+    """What the other files have says nothing, since they may be tests, or run on fewer versions."""
+    files = {
+        **_SHOP,
+        "pyproject.toml": f"{_PROJECT_FOR_3_7}dependencies = [{requirement}]\n",
+        "shop/price.py": "from typing_extensions import override as overrides\n",
+    }
+
+    assert _import_added(tmp_path, files) == expected
+
+
+def test_a_requirements_file_does_not_say_what_users_have(tmp_path):
+    """As in ApprovalTests.Python."""
+    files = {
+        **_SHOP,
+        "requirements.txt": "typing_extensions>=4.4\n",
+        "setup.py": "setup(python_requires='>=3.8', install_requires=required())\n",
+        "shop/price.py": "from typing_extensions import override\n",
+    }
+    del files["pyproject.toml"]
+
+    assert _import_added(tmp_path, files) == (
+        "the other files import a marker from typing_extensions."
+    )
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "[m for m in ('shop._override',) if m in sys.modules]",
+        "sys.modules.get('shop._override')",
+        "getattr(shop, '_override', None)",
+        "shop._override",
+    ],
+)
+def test_code_that_may_notice_that_the_module_is_loaded(code, tmp_path):
+    files = {**_SHOP, "other.py": f"import sys, shop\n\n\ndef later():\n    {code}\n"}
+
+    assert _import_added(tmp_path, files).startswith("The marker is not certain")
+
+
+@pytest.mark.parametrize("start", ["", "import typing\n\n"])
+@pytest.mark.parametrize("module", ["typing_extensions", "shop._override"])
+def test_other_files_that_show_that_older_versions_matter(start, module, tmp_path):
+    """The project declares no versions where the tool looks, as ApprovalTests.Python, which needs 3.11."""
+    files = {
+        **_SHOP,
+        "setup/versions.py": "PYTHON = '>=3.11'\n",
+        "shop/price.py": f"from {module} import override\n",
+        "main.py": start + _ERROR,
+    }
+    del files["pyproject.toml"]
+
+    assert _import_added(tmp_path, files).startswith("the ")
+
+
+def test_a_module_that_gives_the_marker_on_is_no_other_place(tmp_path):
+    files = {
+        **_SHOP,
+        "shop/marks.py": "from shop._override import override as override\n",
+        "shop/price.py": "from shop.marks import override\n",
+    }
+
+    assert "line 1 of shop/marks.py" in _import_added(tmp_path, files)
 
 
 # ---- the text ------------------------------------------------------------------------------------------------------
@@ -502,13 +821,11 @@ def test_a_batch_with_a_rename_of_the_base_method():
 
 
 def test_the_source_of_the_tool_can_get_markers_itself():
-    """Nothing there may look like code that reads the marker, not even in a string."""
+    """Nothing there may look like code that reads the marker, or sets `TYPE_CHECKING`, not even in a string."""
     source = Path(cli.__file__).parent
     files = {path.name: path.read_text("utf-8") for path in source.glob("*.py")}
     workspace = Workspace.from_texts("/workspace", files)
+    context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
 
-    found = where_a_marker_may_be_read(
-        AnalyzedWorkspace(workspace, analyze_workspace(workspace))
-    )
-
-    assert found is None
+    assert where_a_marker_may_be_read(context) is None
+    assert where_type_checking_may_be_set(context) is None

@@ -419,6 +419,10 @@ This applies to every refactoring that checks for code using a module-level name
 - A method under an `if` in the body of a class gets a marker only with the cursor on it, and not with the cursor on the class.
 - `typing_extensions` counts only where `[project]` in `pyproject.toml` lists it in `dependencies`, and not from Poetry's table, `setup.cfg`, `setup.py` or a file of requirements.
   Before Python 3.11, the tool does not read that list, so it never adds that import.
+- The import that the other files have is not added to a file that may run as a script, unless its imports at the top need the same package, and not from a module that defines more than the marker.
+  A module in no package gives its marker only to files next to it, and not where the project has a `pyproject.toml`, `setup.py` or `setup.cfg` that says what is installed.
+- A build that leaves out a single module of a package, a program outside the workspace that runs a file of a package by its path, and code that lists the attributes of a package or computes a name to look up in `sys.modules`, are not seen: the new import of a module of the project could fail there, or be noticed.
+  The module is taken to work on Python 3.5.0 and 3.5.1 too, which have no `typing.TYPE_CHECKING`.
 - What importing `typing_extensions` does is known from its source, and not checked for the version that the project gets.
 - Whether a type checker accepts the marker is not checked.
   Type checkers also ask for it on methods that only their declarations of the standard library have, which are refused.

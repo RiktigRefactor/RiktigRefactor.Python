@@ -298,9 +298,10 @@ TOOL_DESCRIPTIONS = {
         "A type checker reports a missing marker, as mypy does with `explicit-override`, or a renamed base method should "
         "not leave its overrides behind.",
         "A cursor on the name of a method, or of a class for all its methods, where it is defined.",
-        "The base class is in the workspace or the standard library and has the member. The file has a marker, every "
-        "Python that the project accepts has `typing.override`, or the project declares `typing_extensions>=4.4`; the refusal "
-        "`marker-not-available` shows what to add by hand otherwise.",
+        "The base class is in the workspace or the standard library and has the member. The file has a marker, the other "
+        "files of the project all import the same one, every Python that the project accepts has `typing.override`, or the "
+        "project declares `typing_extensions>=4.4`; otherwise the refusal `marker-not-available` shows what to add by hand, "
+        "once in a project.",
         ("marker-not-available", "base-not-known", "overrides-nothing"),
     ),
     "add-type-annotation": ToolDescription(

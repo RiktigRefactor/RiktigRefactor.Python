@@ -11,6 +11,7 @@ import textwrap
 from typing import Union
 
 from riktigrefactor import syntax_trees
+from riktigrefactor.agreed_marker import typing_certainly_has_it
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, uses_of_callers_scope
 from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.overridden_members import (
@@ -23,7 +24,8 @@ from riktigrefactor.overridden_members import (
 from riktigrefactor.override_marker_import import (
     ImportNotCertainError,
     MarkerImport,
-    module_that_has_a_marker,
+    NoMarkerToImportError,
+    marker_to_import,
 )
 from riktigrefactor.override_markers import (
     SPELLING,
@@ -320,7 +322,8 @@ class _AddOverrideMarker:
         """How the code of the class writes it."""
         statement = self._statement_of_the_module()
         shadowed = None
-        for marker in markers_above(self.context, self.file, statement):
+        typing_has_it = typing_certainly_has_it(self.context, self.file)
+        for marker in markers_above(self.context, self.file, statement, typing_has_it):
             shadowed = self._where_it_means_something_else(marker)
             if shadowed is None:
                 return marker
@@ -333,25 +336,28 @@ class _AddOverrideMarker:
             raise self._not_certain(
                 f"{SPELLING} in {self.file.path} is not certainly a marker, or not certainly bound above the class"
             )
-        module_with_it = module_that_has_a_marker(self.context, self.file)
-        if module_with_it is None:
-            raise self._not_available()
         try:
-            self.marker_import = MarkerImport(self.context, self.file, module_with_it)
+            source = marker_to_import(self.context, self.file)
+            self.marker_import = MarkerImport(self.context, self.file, source)
+        except NoMarkerToImportError as error:
+            raise self._not_available(str(error)) from None
         except ImportNotCertainError as error:
             raise self._not_certain(str(error), error.where) from None
-        return SPELLING
+        return source.bound_name
 
-    def _not_available(self) -> RefusalError:
+    def _not_available(self, why_not_as_in_other_files: str) -> RefusalError:
         package = (self.file.module_name or "").rpartition(".")[0].partition(".")[0]
         module = f"{package}._override" if package else "_override"
         return RefusalError(
             OverrideCodes.MARKER_NOT_AVAILABLE,
-            f"{self.file.path} has no marker above the class, not every Python that the project accepts has typing.override, "
-            "and the project does not declare that it always needs typing_extensions 4.4 or later.",
+            f"{self.file.path} has no marker above the class, not every Python that the project accepts certainly has typing.override, "
+            "the project does not declare that it always needs typing_extensions 4.4 or later, and "
+            f"{why_not_as_in_other_files}.",
             self.file.location_of_node(self.class_node),
-            f"Add `from {module} import {SPELLING}` to the file. Where the project has no module with a marker yet, add "
-            f"{module}, once:\n{textwrap.indent(_MODULE_OF_A_MARKER, '    ')}",
+            f"Add `from {module} import {SPELLING}` to the file. From then on, the tool adds the same import to the other "
+            "files where it certainly works, as long as every file that imports a marker has the same one. Where the "
+            f"project has no module with a marker yet, add {module}, once:\n"
+            f"{textwrap.indent(_MODULE_OF_A_MARKER, '    ')}",
         )
 
     def _statement_of_the_module(self) -> ast.stmt:
