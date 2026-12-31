@@ -86,3 +86,19 @@ def test_a_hint_with_an_abstract_type_with_arguments_does_not_say_what_the_objec
     )
 
     assert isinstance(result, Refused)
+
+
+def test_a_method_of_a_class_based_on_what_is_no_class_is_refused() -> None:
+    """In Python 3.6, `call` answers `__mro__` as if it were a class."""
+    program = (
+        "from unittest.mock import call\n"
+        "class Order(call):\n"
+        "    def save(self, amount): ...\n"
+    )
+
+    result = rename(
+        RenameRequest("main.py", Position(3, 20), "price"),
+        Workspace.from_texts(".", {"main.py": program}),
+    )
+
+    assert isinstance(result, Refused)

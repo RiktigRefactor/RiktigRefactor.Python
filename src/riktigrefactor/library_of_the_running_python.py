@@ -202,9 +202,11 @@ def classes_it_stands_for(
     if isinstance(found, type) and found is not typing.NamedTuple:
         return (described,)
     try:
-        derived = types.new_class(
+        derived: object = types.new_class(
             "Derived", (found,), exec_body=lambda body: body.update(__module__=__name__)
         )
+        if not isinstance(derived, type):
+            return None  # `_Call`, for `unittest.mock.call`, which answers `__mro__` with anything before Python 3.7
         return tuple(
             _described_class(ancestor, described, f"<derived>.__mro__[{number}]")
             for number, ancestor in enumerate(derived.__mro__)

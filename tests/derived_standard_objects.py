@@ -194,6 +194,9 @@ def _classes_it_stands_for(found: object) -> list[type] | None:
         derived = types.new_class(
             "Derived", (found,), exec_body=lambda body: body.update(__module__=__name__)
         )
+        if not isinstance(derived, type):
+            # For `unittest.mock.call`, Python 3.6 gives `[(), {}]` below, for which the refactorings crashed.
+            return None
         return list(derived.__mro__[1:])
     except Exception:
         return None
