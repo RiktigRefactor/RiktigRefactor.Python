@@ -66,6 +66,29 @@ def lookup_in_a_class_that_may_not_be_plain(
     return None
 
 
+NAMES_THAT_AN_ENUM_BODY_HAS = frozenset({"_generate_next_value_"})
+"""What the mapping of an `Enum` body holds before the body runs, so a read of it there does not reach a global."""
+
+
+def lookup_in_a_class_that_may_be_an_enum(
+    context: AnalyzedWorkspace, occurrences: Iterable[Occurrence]
+) -> Location | None:
+    """The first of the names that the body of a class with a base class looks up; any base class may be an `Enum`."""
+    for occurrence in occurrences:
+        scope: Scope | None = occurrence.scope
+        while (
+            scope is not None and scope.kind in _SCOPES_THAT_SEE_THE_CLASS_AROUND_THEM
+        ):
+            scope = scope.parent
+        if scope is None or scope.kind is not ScopeKind.CLASS:
+            continue
+        if scope.class_node.bases or scope.class_node.keywords:
+            return context.file(occurrence.file).location_of_offsets(
+                occurrence.start_offset, occurrence.end_offset
+            )
+    return None
+
+
 def has_plain_namespace(
     context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
 ) -> bool:

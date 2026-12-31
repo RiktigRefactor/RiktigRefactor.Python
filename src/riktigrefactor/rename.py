@@ -23,7 +23,11 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from riktigrefactor.class_families import Family, class_families
-from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain
+from riktigrefactor.class_namespaces import (
+    NAMES_THAT_AN_ENUM_BODY_HAS,
+    lookup_in_a_class_that_may_be_an_enum,
+    lookup_in_a_class_that_may_not_be_plain,
+)
 from riktigrefactor.closed_classes import symbol_of_class
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -291,6 +295,7 @@ def _plan(
 
     _refuse_ambiguous_class_lookups(context, symbols)
     _refuse_lookups_by_a_metaclass(context, occurrences)
+    _refuse_names_that_a_class_has_without_binding_them(context, occurrences, new_name)
     _refuse_falling_back_to_a_builtin(context, symbols, new_name)
     allowed = request.allowed_dynamic_accesses
     for symbol in symbols:
@@ -874,6 +879,21 @@ def _refuse_lookups_by_a_metaclass(
             RenameRefusalCodes.BINDING_WOULD_CHANGE,
             "This class body looks the name up, and the metaclass of the class may have __prepare__, which can answer a name "
             "by its spelling.",
+            where,
+        )
+
+
+def _refuse_names_that_a_class_has_without_binding_them(
+    context: AnalyzedWorkspace, occurrences: list[Occurrence], new_name: str
+) -> None:
+    names = {new_name, *(occurrence.symbol.name for occurrence in occurrences)}
+    if not names & NAMES_THAT_AN_ENUM_BODY_HAS:
+        return
+    where = lookup_in_a_class_that_may_be_an_enum(context, occurrences)
+    if where is not None:
+        raise _refuse(
+            RenameRefusalCodes.BINDING_WOULD_CHANGE,
+            f"This class body looks the name up, and the body of an Enum already has {min(names & NAMES_THAT_AN_ENUM_BODY_HAS)}.",
             where,
         )
 

@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "_generate_next_value_"
+  },
+  "refuse": "binding-would-change",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.3.4 Preparing the class namespace",
+    "Python §4.2.2 Resolution of names"
+  ],
+  "notes": "The mapping of an Enum body holds _generate_next_value_ before the body runs, so the read would find that function.",
+  "minimumPythonVersion": "3.6"
+}
