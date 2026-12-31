@@ -6,13 +6,21 @@
   For an older target, the engine then runs on the newest installed version of these, and a small probe on the target's Python.
   `Target` in [target_python.py](src/riktigrefactor/target_python.py) is the first step; next:
   1. Move the rest of what depends on the target's version behind `Target`:
-     - Facts about the standard library, which are read from the running Python: `standard_object` in `class_namespaces.py`, and the about 34 modules that use it, import modules of the standard library by name, or read `builtins`, `keyword`, or `sys.stdlib_module_names`.
+     - Which modules the standard library has: `STANDARD_LIBRARY_MODULES` in `standard_library.py`, a constant that 18 other modules read.
+       `source_files.py` and `enclosing_project.py` do so before there is a `Workspace`, so they need the target first.
+       Decide what a module that only the target has, or only the running Python, means there.
+     - Keywords, for the check of a new name: `keyword.iskeyword` in the 10 modules that `NOT_MOVED_YET` in [test_only_the_target_knows_its_version.py](tests/test_only_the_target_knows_its_version.py) lists, and `soft_keywords.py`.
+       Most of them check the name in a function that does not get the workspace.
      - The tables in `names_looked_up.py` and `implicit_submodules.py`, which are constants of the module with more entries for Python 3.5 and 3.6.
      - Which code parses: `syntax_trees.parse` is also given pieces of code, such as types in strings, which a newer Python may accept and the target not.
      - `simplify_constant_condition.py` evaluates conditions made of literals with the running Python, where a warning counts as an error.
        Decide whether that needs the target, as only the warnings differ between versions.
   1. Let `Workspace.load` take the target: it uses the running Python.
   1. Write the probe, which shares its code with the answers that `Target` gives in the same process, and passes a `RecursionError` on.
+     The answers about the standard library are in `library_of_the_running_python.py` and `module_attributes.py`.
+     The process must live as long as the `Target`: a class that no name leads to, such as a base class written in C, gets a description that only this process can look up.
+     `is_subclass` passes the `TypeError` of `issubclass` on, which it raises for some protocols; an annotation holds constants that JSON lacks, such as `bytes`; and `has_module` is about what is installed for the target, not only its standard library.
+     Many questions are about one object or one name, so measure how long asking another process takes, and ask for several at once if that is slow.
   1. Compare the verdicts with and without the probe, on the same version, for all test cases and the corpus.
   1. Raise the minimum to the last 4 versions, and delete `npm/older_python*.py` and what only repairs the syntax trees of older versions, such as `syntax_trees_before_python_3_8.py`.
 - Recognize functions under any name: `uses_of` in `name_meanings.py` finds every use, and Rename's checks ask it.
@@ -26,6 +34,8 @@
   - Remove Unused Import of `from pkg.sub import X` where `vars(pkg)`, `dir(pkg)`, `pkg.__dict__.get("sub")`, or `"sub" in globals()` in the package's `__init__.py` needs the import.
   - Inline Function where `setattr` or a patch replaces the function through a variable, a parameter or a loop variable that holds its module.
   - Move to Module of a function whose body reads `tb_frame.f_code.co_filename`, or creates a class with `namedtuple(...)` or `Enum(...)`, which records its module.
+- Bug: Rename of a method crashes with a `TypeError` with Python 3.9 and 3.10 when a hint, a base class or an `isinstance` names a type with arguments of the standard library, which counts as a class there but not for `issubclass`.
+  The only one known is `distutils.dist._OptionsList` of setuptools; it should refuse.
 - Rewrite the programs of the corpus so that they reach each builtin by `from builtins import len as Len` and by `builtins.len`, and run the attacks again.
   Before `uses_of` was there, 21 and 17 attacks changed behavior, mostly on Extract Variable and Remove Unused Returned Value; check which are left, and add those to the corpus.
 - Add a script to `scripts/` that runs a refactoring on random places of real code with two versions of the tool, and lists each verdict that differs.

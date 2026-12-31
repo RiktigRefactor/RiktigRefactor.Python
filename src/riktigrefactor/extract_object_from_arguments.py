@@ -7,9 +7,7 @@ from __future__ import annotations
 
 import argparse
 import ast
-import builtins
 import copy
-import importlib.util
 import inspect
 import keyword
 import re
@@ -90,7 +88,6 @@ class ExtractObjectFromArgumentsCodes:
     DYNAMIC_ACCESS_POSSIBLE = "dynamic-access-possible"
 
 
-PYTHON_HAS_DATACLASSES = importlib.util.find_spec("dataclasses") is not None
 """Python 3.6 has them only when the package `dataclasses` is installed."""
 
 _OPAQUE_STRING_NODES = tuple(
@@ -436,7 +433,7 @@ class _Grouping:
                 raise used(f"{name!r} is not a usable identifier.")
         if self.type_name == self.parameter_name:
             raise used("The type and the parameter need different names.")
-        if hasattr(builtins, self.type_name) or any(
+        if self.workspace.target.builtins_has(self.type_name) or any(
             o.source_name == self.type_name
             for o in self.bindings.occurrences_in_file(self.file.path)
         ):
@@ -880,7 +877,7 @@ class _Grouping:
         )
 
     def _check_python_has_dataclasses(self) -> None:
-        if not PYTHON_HAS_DATACLASSES:
+        if not self.workspace.target.has_dataclasses:
             raise self.refuse(
                 ExtractObjectFromArgumentsCodes.PARAMETERS_NOT_GROUPABLE,
                 "The new type is a dataclass, which this Python does not have: dataclasses are new in Python 3.7.",

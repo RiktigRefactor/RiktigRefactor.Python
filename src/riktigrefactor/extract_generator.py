@@ -6,7 +6,6 @@ It is Extract Non-capturing Lambda / IIFE for statements, which also accepts `yi
 from __future__ import annotations
 
 import ast
-import builtins
 from collections.abc import Iterator, Sequence
 
 from riktigrefactor.extract_iife import Extraction, Plan
@@ -120,8 +119,7 @@ class _GeneratorExtraction(Extraction):
         occurrences = self.module.occurrences_of_node(caught)
         if not occurrences or occurrences[0].symbol.kind is not SymbolKind.BUILTIN:
             return False
-        value = getattr(builtins, caught.id, None)
-        return isinstance(value, type) and issubclass(value, Exception)
+        return self.workspace.target.is_builtin_exception(caught.id)
 
 
 def _nodes_of_the_same_scope(node: ast.AST) -> Iterator[ast.AST]:

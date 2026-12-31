@@ -1,10 +1,10 @@
 from test_batch_refactorings import request, run_and_execute
 
-from riktigrefactor import extract_object_from_arguments
+from riktigrefactor.target_python import Target
 
 
 def test_it_refuses_with_a_python_that_has_no_dataclasses(monkeypatch):
-    monkeypatch.setattr(extract_object_from_arguments, "PYTHON_HAS_DATACLASSES", False)
+    monkeypatch.setattr(Target, "has_dataclasses", False)
     program = "def area(width, height):\n    return width * height\n\n\nassert area(2, 3) == 6\n"
 
     result, new_program = run_and_execute(

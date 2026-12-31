@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ast
-import builtins
 import re
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
@@ -29,7 +28,7 @@ def why_name_is_not_new(
     """Whether the name is a submodule of the file's package is for the caller to check."""
     if name.startswith("__"):
         return "it starts with two underscores", None
-    if hasattr(builtins, name):
+    if context.workspace.target.builtins_has(name):
         return "it is a builtin", None
     if uses_name(context, file, name):
         return f"{file.path} uses it already", None

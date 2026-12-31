@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import builtins
 import keyword
 import unicodedata
 from dataclasses import replace
@@ -266,7 +265,7 @@ def _check_name_is_free(
             suggestion="Choose another name.",
         )
 
-    if hasattr(builtins, name):
+    if context.workspace.target.builtins_has(name):
         raise taken("it is a builtin")
     if context.bindings.occurrences_of(constant):
         raise taken("the module already has it, or other code uses it")

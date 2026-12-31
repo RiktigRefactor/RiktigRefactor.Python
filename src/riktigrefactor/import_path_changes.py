@@ -9,8 +9,7 @@ Any other change may put any directory first, so every module name that more tha
 from __future__ import annotations
 
 import ast
-import inspect
-import site
+import functools
 from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, is_call_of_a_builtin
@@ -19,6 +18,7 @@ from riktigrefactor.import_roots import DirectoriesOnThePath
 from riktigrefactor.module_import_effects import names_the_file_may_be_imported_as
 from riktigrefactor.semantics import WorkspaceBindings
 from riktigrefactor.source_files import Parts, parts_of
+from riktigrefactor.target_python import Target
 from riktigrefactor.uses_of_paths import SuspectPaths, Use
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -38,14 +38,6 @@ FUNCTIONS_OF_SITE_THAT_ONLY_READ = {
     "makepath",
 }
 """Any other function of `site` may add directories to `sys.path`, or run `sitecustomize`, which may."""
-_WHAT_CHANGES_THE_PATH = SuspectPaths(
-    *LISTS_OF_THE_IMPORT_SYSTEM,
-    *(
-        f"site.{name}"
-        for name, member in vars(site).items()
-        if inspect.isfunction(member) and name not in FUNCTIONS_OF_SITE_THAT_ONLY_READ
-    ),
-)
 _METHODS_THAT_ONLY_READ = {
     "count",
     "index",
@@ -75,6 +67,17 @@ _FUNCTIONS_THAT_ONLY_READ = {
     "all",
 }
 _MODULES_OF_PATHS = {"os.path", "posixpath", "ntpath"}
+
+
+@functools.lru_cache(maxsize=None)
+def _what_changes_the_path(target: Target) -> SuspectPaths:
+    return SuspectPaths(
+        *LISTS_OF_THE_IMPORT_SYSTEM,
+        *(
+            f"site.{name}"
+            for name in target.functions_of_site() - FUNCTIONS_OF_SITE_THAT_ONLY_READ
+        ),
+    )
 
 
 @dataclass(frozen=True)
@@ -118,7 +121,9 @@ def changes_to_the_import_path(context: AnalyzedWorkspace) -> list[ImportPathCha
         ]
         changes += [
             _change_by(context, use)
-            for use in context.bindings.meanings.uses_of(_WHAT_CHANGES_THE_PATH)
+            for use in context.bindings.meanings.uses_of(
+                _what_changes_the_path(context.workspace.target)
+            )
             if use.path not in LISTS_OF_THE_IMPORT_SYSTEM
             or not _only_reads(context, use.file, use.node)
         ]

@@ -6,7 +6,6 @@ See docs/move-to-module-level.md.
 from __future__ import annotations
 
 import ast
-import builtins
 import io
 import re
 from typing import Union
@@ -287,7 +286,9 @@ def _check_module_name_is_free(
             location,
         )
 
-    if hasattr(builtins, name) or (name.startswith("__") and name.endswith("__")):
+    if context.workspace.target.builtins_has(name) or (
+        name.startswith("__") and name.endswith("__")
+    ):
         raise taken("it is a builtin or dunder name")
     role = role_of_global(context, file, name)
     if role is not None:

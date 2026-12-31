@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import ast
 import re
-import types
 from collections.abc import Iterator
 
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
@@ -33,8 +32,10 @@ from riktigrefactor.semantics import (
 )
 from riktigrefactor.source_files import without_suffix
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.standard_object import CLASS, MODULE
 from riktigrefactor.strings_as_types import is_in_a_type_hint
 from riktigrefactor.suspect_calls import uses_at
+from riktigrefactor.target_python import Target
 from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.workspace import SourceFile
 
@@ -208,21 +209,6 @@ _FUNCTIONS_TAKING_AN_ATTRIBUTE_NAME = SuspectPaths(
 _REFLECTIVE_BUILTINS = SuspectPaths(
     "builtins.classmethod", "builtins.dir", "builtins.locals", "builtins.type"
 )
-_TYPES_WITH_INTERNALS_OF_FUNCTIONS = (
-    getattr(types, "AsyncGeneratorType", types.GeneratorType),  # new in Python 3.6
-    types.CodeType,
-    types.CoroutineType,
-    types.FrameType,
-    types.GeneratorType,
-    types.TracebackType,
-)
-_ATTRIBUTES_WITH_INTERNALS_OF_FUNCTIONS = {
-    name
-    for internal_type in _TYPES_WITH_INTERNALS_OF_FUNCTIONS
-    for name in dir(internal_type)
-    if re.match(r"(ag|co|cr|f|gi|tb)_", name)
-} | {"cell_contents"}
-"""Such as `f_code`, `co_consts` and `gi_frame`."""
 _BUILTINS_WRITING_TEXT = {"format", "print", "repr", "str"}
 
 
@@ -306,7 +292,7 @@ def _why_reflective(
             continue
         if name == "pytest_pycollect_makeitem":
             return DynamicAccess.GETATTR, f"the hook {name}, which gets classes,"
-        if _is_reflective_name(name):
+        if _is_reflective_name(context.workspace.target, name):
             return DynamicAccess.GETATTR, f"the use of {name}"
     found = None
     if isinstance(node, ast.Call):
@@ -345,11 +331,11 @@ def docstrings_in(tree: ast.Module) -> set[int]:
     }
 
 
-def _is_reflective_name(name: str) -> bool:
+def _is_reflective_name(target: Target, name: str) -> bool:
     return (
         (is_dunder_name(name) and name not in HARMLESS_DUNDER_NAMES)
         or name in _REFLECTIVE_NAMES_OF_ANY_MODULE
-        or name in _ATTRIBUTES_WITH_INTERNALS_OF_FUNCTIONS
+        or name in target.attributes_with_internals_of_functions()
     )
 
 
@@ -384,7 +370,11 @@ def _reflective_name_in_string(
         if name in attributes and _is_private_name_of_a_library(name, known):
             return name
     return next(
-        (name for name in (*dunder_names, *attributes) if _is_reflective_name(name)),
+        (
+            name
+            for name in (*dunder_names, *attributes)
+            if _is_reflective_name(context.workspace.target, name)
+        ),
         None,
     )
 
@@ -514,7 +504,9 @@ def _why_import_is_reflective(
                 module in _HARMLESS_NAMES_OF_MODULES
                 or module in _REFLECTIVE_NAMES_OF_MODULES
             )
-            if is_whole_module or _is_reflective_member(module, alias.name):
+            if is_whole_module or _is_reflective_member(
+                context.workspace.target, module, alias.name
+            ):
                 found = f"{module}.{alias.name}"
     if found is None:
         return None
@@ -575,7 +567,7 @@ def _is_reflective_module(name: str) -> bool:
     ] in _REFLECTIVE_NAMES_OF_MODULES.get(top, ())
 
 
-def _is_reflective_member(module: str, name: str) -> bool:
+def _is_reflective_member(target: Target, module: str, name: str) -> bool:
     if module in _HARMLESS_NAMES_OF_MODULES:
         return name not in _HARMLESS_NAMES_OF_MODULES[module]
     if name in _REFLECTIVE_NAMES_OF_MODULES.get(module, ()):
@@ -584,9 +576,9 @@ def _is_reflective_member(module: str, name: str) -> bool:
         return False
     if name.startswith("_") and not is_dunder_name(name):
         return True
-    member = standard_object(Symbol(SymbolKind.EXTERNAL, module, (), name))
-    return isinstance(member, types.ModuleType) and _is_reflective_module(
-        member.__name__
+    member = target.standard_object(module, name)
+    return (
+        member is not None and member.is_module and _is_reflective_module(member.name)
     )
 
 
@@ -603,12 +595,12 @@ def _why_use_of_module_is_reflective(
         if (
             module is not None
             and not isinstance(node.ctx, ast.Load)
-            and _is_trusted_member(module, node.attr)
+            and _is_trusted_member(context.workspace.target, module, node.attr)
         ):
             return DynamicAccess.IMPORT_MODULE, f"the change of {module}.{node.attr}"
         if (
             module is not None
-            and _is_reflective_member(module, node.attr)
+            and _is_reflective_member(context.workspace.target, module, node.attr)
             and not (
                 module == "types"
                 and node.attr in TYPES_THAT_ARE_HARMLESS_IN_A_TEST
@@ -619,16 +611,16 @@ def _why_use_of_module_is_reflective(
     return None
 
 
-def _is_trusted_member(module: str, name: str) -> bool:
+def _is_trusted_member(target: Target, module: str, name: str) -> bool:
     """Whether Rename may rely on what it is, so that code which replaces it, as in `datetime.date = fake`, may turn an
     object of the standard library into any other.
     """
     if module in _MODULES_WHOSE_FUNCTIONS_ARE_TRUSTED:
         return True
-    member = standard_object(Symbol(SymbolKind.EXTERNAL, module, (), name))
+    member = target.standard_object(module, name)
     if member is None:  # only in another version or on another system, or None
         return module != "sys"
-    return isinstance(member, (type, types.ModuleType))
+    return member.is_class or member.is_module
 
 
 def _why_patch_replaces_what_is_trusted(
@@ -692,15 +684,13 @@ def _why_patch_is_a_value(
 def _is_path_of_a_trusted_object(context: AnalyzedWorkspace, path: str) -> bool:
     if path in _BUILTINS_WHOSE_RESULT_IS_NOT_TRUSTED:
         return False
-    member = _standard_member_of_path(path)
+    target = context.workspace.target
+    member = _standard_member_of_path(target, path)
     if member is not None:
-        return _is_trusted_member(*member)
+        return _is_trusted_member(target, *member)
     name = path.rpartition(".")[2]  # `main.date`, after `from datetime import date`
     return any(
-        isinstance(
-            standard_object(Symbol(SymbolKind.EXTERNAL, module, (), name)),
-            (type, types.ModuleType),
-        )
+        target.kind_of_member(module, name) in (CLASS, MODULE)
         for file in context.workspace.files.values()
         for node in ast.walk(file.tree)
         if isinstance(node, (ast.Import, ast.ImportFrom))
@@ -716,23 +706,18 @@ def _may_patch(context: AnalyzedWorkspace) -> bool:
     )
 
 
-def _standard_member_of_path(path: str) -> tuple[str, str] | None:
+def _standard_member_of_path(target: Target, path: str) -> tuple[str, str] | None:
     """The module and the rest of `datetime.date.today`; None when it does not start with a standard module."""
     parts = path.split(".")
     for end in range(len(parts) - 1, 0, -1):
         module = ".".join(parts[:end])
         if parts[0] in STANDARD_LIBRARY_MODULES and (
-            end == 1 or _is_standard_submodule(parts[:end])
+            end == 1
+            or target.kind_of_member(".".join(parts[: end - 1]), parts[end - 1])
+            == MODULE
         ):
             return module, ".".join(parts[end:])
     return None
-
-
-def _is_standard_submodule(parts: list[str]) -> bool:
-    found = standard_object(
-        Symbol(SymbolKind.EXTERNAL, ".".join(parts[:-1]), (), parts[-1])
-    )
-    return isinstance(found, types.ModuleType)
 
 
 def _is_only_tested_for(
@@ -767,9 +752,9 @@ def _standard_module_named_by(
             if symbol.module.partition(".")[0] in STANDARD_LIBRARY_MODULES:
                 return symbol.module
             continue
-        found = standard_object(symbol)
-        if isinstance(found, types.ModuleType):
-            return found.__name__
+        found = standard_object(context, symbol)
+        if found is not None and found.is_module:
+            return found.name
     return None
 
 
@@ -788,9 +773,10 @@ def is_standard_module(
     if not origin.name:
         return True
     name = origin.name.rpartition(".")[2]
-    return isinstance(
-        standard_object(origin), types.ModuleType
-    ) and not _may_set_attribute(context, name)
+    found = standard_object(context, origin)
+    return (
+        found is not None and found.is_module and not _may_set_attribute(context, name)
+    )
 
 
 def _may_set_attribute(context: AnalyzedWorkspace, name: str) -> bool:

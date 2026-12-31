@@ -9,10 +9,10 @@ with `RIKTIG_WRITE_EXPECTED=1` and read the difference.
 
 from __future__ import annotations
 
-import enum
 import functools
-import importlib
-import unittest
+
+from riktigrefactor.standard_object import CLASS, StandardObject, builtin_class
+from riktigrefactor.target_python import Target
 
 EXCEPTIONS = "exceptions"
 """Every builtin exception: what one has, a handler may look for on another."""
@@ -536,43 +536,53 @@ NAMES_OF_STANDARD_BASES: dict[str, str] = {
 }
 
 
-def is_exception(base: object) -> bool:
+_BASE_EXCEPTION = builtin_class("BaseException")
+_ENUM = StandardObject("enum", "Enum", "Enum", CLASS)
+_TEST_CASE = StandardObject("unittest.case", "TestCase", "TestCase", CLASS)
+
+
+def is_exception(target: Target, base: StandardObject) -> bool:
     return (
-        isinstance(base, type)
-        and issubclass(base, BaseException)
-        and base.__module__ == "builtins"
+        base.is_class
+        and target.is_subclass(base, _BASE_EXCEPTION)
+        and base.module == "builtins"
     )
 
 
-def is_enumeration(base: object) -> bool:
-    return isinstance(base, type) and issubclass(base, enum.Enum)
+def is_enumeration(target: Target, base: StandardObject) -> bool:
+    return base.is_class and target.is_subclass(base, _ENUM)
 
 
 @functools.lru_cache(maxsize=None)
-def _names_by_base() -> dict[object, str]:
+def _names_by_base(target: Target) -> dict[StandardObject, str]:
     """The names, by the class itself, which can have several names, as `typing.Mapping` and `collections.abc.Mapping`."""
     found = {}
     for path, names in NAMES_OF_STANDARD_BASES.items():
         module, _, name = path.rpartition(".")
         if path != EXCEPTIONS:
-            base = getattr(importlib.import_module(module), name, None)
+            base = target.standard_object(module, name)
             if base is not None:
                 found[base] = names
     return found
 
 
-def names_of_standard_base(base: object) -> frozenset[str] | None:
+def names_of_standard_base(
+    target: Target, base: StandardObject | None
+) -> frozenset[str] | None:
     """None when the class is not known to look for no other names."""
+    if base is None:
+        return None
     names: str | None
-    if is_exception(base):
+    if is_exception(target, base):
         names = NAMES_OF_STANDARD_BASES[EXCEPTIONS]
     else:
-        try:
-            origin = getattr(base, "__origin__", None)  # of `typing.Dict`
-            names = _names_by_base().get(base if origin is None else origin)
-        except TypeError:  # not hashable
-            return None
-    return None if names is None else frozenset(names.split()).union(dir(base))
+        origin = target.generic_origin_of(base)  # of `typing.Dict`
+        names = _names_by_base(target).get(origin or base)
+    return (
+        None
+        if names is None
+        else frozenset(names.split()).union(target.listed_names(base))
+    )
 
 
 WORDS_THAT_CHANGE_WHAT_UNITTEST_FINDS = (
@@ -583,15 +593,19 @@ WORDS_THAT_CHANGE_WHAT_UNITTEST_FINDS = (
 )
 
 
-def is_test_case(base: object) -> bool:
-    return isinstance(base, type) and issubclass(base, unittest.TestCase)
+def is_test_case(target: Target, base: StandardObject) -> bool:
+    return base.is_class and target.is_subclass(base, _TEST_CASE)
 
 
-def may_be_used_by_standard_base(base: object, name: str) -> bool:
-    names = names_of_standard_base(base)
+def may_be_used_by_standard_base(
+    target: Target, base: StandardObject, name: str
+) -> bool:
+    names = names_of_standard_base(target, base)
     return (
         names is None
         or name in names
-        or (is_enumeration(base) and name.startswith("_") and name.endswith("_"))
-        or (is_test_case(base) and name.startswith("test"))
+        or (
+            is_enumeration(target, base) and name.startswith("_") and name.endswith("_")
+        )
+        or (is_test_case(target, base) and name.startswith("test"))
     )

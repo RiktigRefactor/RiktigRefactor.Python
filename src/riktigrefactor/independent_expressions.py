@@ -7,9 +7,7 @@ may raise `NameError`, and an attribute, an operator, or a subscript may run any
 
 from __future__ import annotations
 
-import abc
 import ast
-import enum
 import keyword
 from collections.abc import Iterable, Iterator
 
@@ -52,7 +50,12 @@ _TYPING_NAMES = {
     "Union",
 }
 _TYPING_NAMES_THAT_NEED_ARGUMENTS = {"Optional", "Union"}
-_PLAIN_METACLASSES = (type, abc.ABCMeta, enum.EnumMeta)
+_PLAIN_METACLASSES = {
+    ("abc", "ABCMeta"),
+    ("builtins", "type"),
+    ("enum", "EnumMeta"),
+    ("enum", "EnumType"),
+}
 
 
 class IndependentExpressions:
@@ -378,7 +381,7 @@ class IndependentExpressions:
         origin = origin_of_expression(self.context, file, expression)
         if origin is None:
             return False
-        if _is_a_standard_class(origin):
+        if _is_a_standard_class(self.context, origin):
             return True
         definitions = self.bindings.binding_occurrences_of(origin)
         if len(definitions) != 1 or not isinstance(definitions[0].node, ast.ClassDef):
@@ -396,7 +399,8 @@ class IndependentExpressions:
                 for decorator in definition.decorator_list
             )
             and all(
-                base is not None and _is_a_standard_class(base) for base in base_origins
+                base is not None and _is_a_standard_class(self.context, base)
+                for base in base_origins
             )
         )
 
@@ -407,9 +411,12 @@ class IndependentExpressions:
         return origin == Symbol(SymbolKind.EXTERNAL, "dataclasses", (), "dataclass")
 
 
-def _is_a_standard_class(origin: Symbol) -> bool:
-    found = standard_object(origin)
-    return isinstance(found, type) and type(found) in _PLAIN_METACLASSES
+def _is_a_standard_class(context: AnalyzedWorkspace, origin: Symbol) -> bool:
+    found = standard_object(context, origin)
+    if found is None or not found.is_class:
+        return False
+    metaclass = context.workspace.target.metaclass_of(found)
+    return (metaclass.module, metaclass.path) in _PLAIN_METACLASSES
 
 
 def _is_ellipsis(expression: ast.expr) -> bool:

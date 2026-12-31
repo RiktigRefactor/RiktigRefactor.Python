@@ -8,12 +8,10 @@ from __future__ import annotations
 
 import argparse
 import ast
-import importlib
 import re
 import warnings
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
-from types import ModuleType
 from typing import TYPE_CHECKING, TypeVar, Union
 
 from riktigrefactor import syntax_trees
@@ -474,7 +472,7 @@ class CheckOfNames:
         if quoted is None or not _is_made_of_types(quoted):
             raise self._not_supported(f"{text!r} is not a type.")
         names = self.context.bindings.module_of_file(self.file.path).module_level_names
-        builtins = vars(importlib.import_module("builtins"))
+        builtins = self.context.workspace.target.global_names("builtins")
         for node in _parts(quoted):
             if isinstance(node, ast.Name) and not (
                 node.id in names or node.id in builtins
@@ -570,11 +568,13 @@ class CheckOfNames:
             return None
         if origin is None or origin.kind is not SymbolKind.EXTERNAL:
             return f"{node.attr} is an attribute that is not certainly there by then"
-        if standard_object(origin) is None:
+        if standard_object(self.context, origin) is None:
             return f"{origin.module}.{origin.name} is not from the standard library"
-        module = importlib.import_module(origin.module)
+        target = self.context.workspace.target
         name = origin.name.partition(".")[0]
-        if name not in vars(module) or _warns_when_read(module, name):
+        if name not in target.global_names(origin.module) or target.reading_it_warns(
+            origin.module, name
+        ):
             return f"{origin.module} computes {origin.name} when it is read"
         return None
 
@@ -585,22 +585,6 @@ class CheckOfNames:
             self.location,
             _QUOTE_IT,
         )
-
-
-def _warns_when_read(module: ModuleType, name: str) -> bool:
-    """As `ast.Num` does. The module may keep the name among its globals once something has read it, so ask its
-    `__getattr__` itself.
-    """
-    compute = vars(module).get("__getattr__")
-    if compute is None:
-        return False
-    with warnings.catch_warnings(record=True) as warned:
-        warnings.simplefilter("always")
-        try:
-            compute(name)
-        except AttributeError:
-            return False
-    return bool(warned)
 
 
 def _parsed(text: str) -> ast.expr | None:

@@ -322,9 +322,8 @@ class _Middle:
                     and all(one.arg in ("sep", "end") for one in call.keywords)
                     and self.words.isdisjoint(_NAMES_THAT_REPLACE_THE_OUTPUT)
                 )
-            value = getattr(__import__("builtins"), origin.name, None)
-            is_an_exception = isinstance(value, type) and issubclass(value, Exception)
-            return are_plain and is_an_exception
+            target = self.context.workspace.target
+            return are_plain and target.is_builtin_exception(origin.name)
         return (
             are_plain
             and not self.may_only_calculate

@@ -58,6 +58,7 @@ from riktigrefactor.semantics import (
     is_dunder_name,
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.standard_object import StandardObject
 from riktigrefactor.strings_as_types import (
     is_in_a_type_hint,
     places_of_strings_in_type_hints,
@@ -227,7 +228,9 @@ class ClassFamilies:
                     self._related[symbol].add(base)
                     self._related[base].add(symbol)
         self._why_open: dict[Family, list[tuple[str, Location]]] = {}
-        self._standard_bases: dict[Family, list[tuple[ClassDefinition, object]]] = {}
+        self._standard_bases: dict[
+            Family, list[tuple[ClassDefinition, StandardObject]]
+        ] = {}
         self._why_not_understood: dict[Family, tuple[str, Location] | None] = {}
         self.type_hints = TypeHints(self) if trusts_type_hints else None
 
@@ -327,17 +330,24 @@ class ClassFamilies:
         origin = origin_of_expression(self.context, file, base)
         if origin is None or is_a_file_of_the_workspace_too(self.context, origin):
             return None
-        return names_of_standard_base(standard_object(origin))
+        return names_of_standard_base(
+            self.context.workspace.target, standard_object(self.context, origin)
+        )
 
-    def standard_bases(self, family: Family) -> list[tuple[ClassDefinition, object]]:
+    def standard_bases(
+        self, family: Family
+    ) -> list[tuple[ClassDefinition, StandardObject]]:
         """The classes from the standard library that classes of the family are based on, other than `object`."""
         if family not in self._standard_bases:
             self._standard_bases[family] = [
-                (member, standard_object(origin))
+                (member, found)
                 for member in self.members(family)
                 for base in map(without_subscript, member.node.bases)
                 if self._names_of_standard_base(member.file, base) is not None
                 for origin in [origin_of_expression(self.context, member.file, base)]
+                if origin is not None
+                for found in [standard_object(self.context, origin)]
+                if found is not None
             ]
         return self._standard_bases[family]
 
@@ -345,30 +355,35 @@ class ClassFamilies:
         self, family: Family, names: set[str]
     ) -> tuple[str, Location] | None:
         """Why a base class from the standard library may have one of the names, or find a method by it."""
+        target = self.context.workspace.target
         for member, base in self.standard_bases(family):
             name = next(
-                (n for n in sorted(names) if may_be_used_by_standard_base(base, n)),
+                (
+                    n
+                    for n in sorted(names)
+                    if may_be_used_by_standard_base(target, base, n)
+                ),
                 None,
             )
             if name is not None:
                 return (
-                    f"{member.node.name} has the base class {_name_of(base)}, which may have {name} or look it up",
+                    f"{member.node.name} has the base class {base.name}, which may have {name} or look it up",
                     member.location,
                 )
         for member, base in self.standard_bases(family):
-            if is_test_case(base) and self._chooses_tests_by_another_prefix():
+            if is_test_case(target, base) and self._chooses_tests_by_another_prefix():
                 return (
                     f"the workspace changes by which names unittest finds the methods of {member.node.name}",
                     member.location,
                 )
-            if is_test_case(base):
+            if is_test_case(target, base):
                 where = where_test_gets_a_computed_name(self, family)
                 if where is not None:
                     return (
                         f"{member.node.name} is a unittest.TestCase, which may get the name of a method here, computed",
                         where,
                     )
-        if any(is_exception(base) for _, base in self.standard_bases(family)):
+        if any(is_exception(target, base) for _, base in self.standard_bases(family)):
             return self._class_that_may_have_a_caught_class_as_its_base(names)
         return None
 
@@ -522,7 +537,7 @@ class ClassFamilies:
             call.keywords or isinstance(call.args[0], ast.Starred)
         )
         return not gets_one_value and any(
-            is_enumeration(base)
+            is_enumeration(self.context.workspace.target, base)
             for _, base in self.standard_bases(self.family_of(called))
         )
 
@@ -1126,10 +1141,3 @@ def class_families(
     if key not in context.cache:
         context.cache[key] = ClassFamilies(context, trusts_type_hints=trusts_type_hints)
     return context.cache[key]
-
-
-def _name_of(standard_base: object) -> str:
-    """Before Python 3.10, `typing.List` has no `__name__`."""
-    return getattr(
-        standard_base, "__name__", getattr(standard_base, "_name", None)
-    ) or str(standard_base)

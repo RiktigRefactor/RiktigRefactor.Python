@@ -16,18 +16,10 @@ with `action(option_strings=..., dest=...)`. So a parameter cannot be renamed wh
 from __future__ import annotations
 
 import ast
-import copy
-import copyreg
-import inspect
-import types
 from typing import Union
 
 from riktigrefactor import newer_syntax
-from riktigrefactor.class_namespaces import (
-    classes_it_stands_for,
-    origin_of_expression,
-    standard_object,
-)
+from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_looked_up import METHODS_PUTTING_AN_ARGUMENT_INTO_A_CONTAINER
 from riktigrefactor.objects_given_to_libraries import (
@@ -53,24 +45,8 @@ STANDARD_DECORATORS_THAT_ADD_NO_CALLER = {
 _METHODS_OF_PROPERTY = ("getter", "setter", "deleter")
 METHODS_GETTING_THE_KEYWORDS_OF_A_CLASS_CREATION = {"__init_subclass__"}
 """Of the base classes; a metaclass's `__new__`, `__init__` and `__prepare__` are those of `type`, which is from outside."""
-FUNCTIONS_CREATING_A_CLASS_WITH_KEYWORDS = {
-    f"types.{name}"
-    for name, function in vars(types).items()
-    if inspect.isfunction(function) and "kwds" in inspect.signature(function).parameters
-}
-"""Such as `types.new_class(name, bases, kwds)`, derived from their signatures."""
 METHODS_GIVING_KEYWORDS_FOR_NEW = {"__getnewargs_ex__", "__reduce__", "__reduce_ex__"}
 """`copy` and `pickle` call `cls.__new__(cls, *args, **kwargs)` with what they give (see tests/test_outside_callers.py)."""
-NAMES_GIVING_KEYWORDS_FOR_NEW = {
-    name
-    for name in vars(copyreg)
-    if name.endswith("_ex__") and callable(getattr(copyreg, name))
-}
-"""`copyreg.__newobj_ex__`, which `__reduce__` can give with any class and keywords."""
-METHODS_CALLED_WITH_THE_KEYWORDS_OF_THEIR_CALLER = (
-    {"__replace__"} if hasattr(copy, "replace") else set()
-)
-"""`copy.replace(obj, x=1)` calls `obj.__replace__(x=1)`."""
 
 
 def why_outside_code_may_call(
@@ -109,7 +85,8 @@ def _protocol_calling_with_keywords(
     context: AnalyzedWorkspace, method: str, where: Location
 ) -> tuple[str, Location] | None:
     """What of Python may call the method with keywords that the program spells elsewhere; anything not followed counts."""
-    if method in METHODS_CALLED_WITH_THE_KEYWORDS_OF_THEIR_CALLER:
+    target = context.workspace.target
+    if method == "__replace__" and target.has_copy_replace:
         return f"copy.replace calls {method} with the keywords of its caller", where
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
@@ -136,7 +113,7 @@ def _protocol_calling_with_keywords(
                 )
                 if (
                     isinstance(spelled, str)
-                    and spelled in NAMES_GIVING_KEYWORDS_FOR_NEW
+                    and spelled in target.names_giving_keywords_for_new()
                 ):
                     return (
                         f"{spelled} passes keywords to __new__",
@@ -158,7 +135,8 @@ def _creates_a_class_with_keywords(
         return bool(call.keywords)
     if origin.kind is SymbolKind.EXTERNAL:
         return (
-            f"{origin.module}.{origin.name}" in FUNCTIONS_CREATING_A_CLASS_WITH_KEYWORDS
+            f"{origin.module}.{origin.name}"
+            in context.workspace.target.functions_creating_a_class_with_keywords()
             and (
                 len(call.args) > 2
                 or any(k.arg in ("kwds", None) for k in call.keywords)
@@ -195,11 +173,17 @@ def _base_from_outside_with(
             if found is not None:
                 return found
             continue
-        classes = classes_it_stands_for(
-            standard_object(origin) if origin is not None else None
+        target = context.workspace.target
+        found_object = standard_object(context, origin) if origin is not None else None
+        classes = (
+            target.classes_it_stands_for(found_object)
+            if found_object is not None
+            else None
         )
         if classes is None or any(
-            name in vars(kind) for c in classes for kind in c.__mro__
+            name in target.names_in_class_body(kind)
+            for c in classes
+            for kind in target.mro_of(c)
         ):
             return file.text_of(base)
     return None

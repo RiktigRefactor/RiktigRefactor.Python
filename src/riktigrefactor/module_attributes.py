@@ -5,11 +5,11 @@ spelling, as `getattr(lib, "f")` does. Each attribute of a module object is trie
 namespace when it is the namespace, or when calling it with a name reads, lists or changes a global. Python also calls
 the module's own `__getattr__` and `__dir__` with names or for listings (PEP 562), which a fresh module that defines
 them shows. The other attributes of a module, of `types.ModuleType` and of `object` are plain.
+Only `Target` asks this module.
 """
 
 from __future__ import annotations
 
-import functools
 import types
 
 _PROBE_GLOBAL = "probe_global_name"
@@ -81,7 +81,6 @@ def _functions_python_calls_on_a_module() -> set[str]:
     return called
 
 
-@functools.lru_cache(maxsize=None)
 def attributes_reaching_the_namespace() -> frozenset[str]:
     names = (
         set(dir(_fresh_module()))
@@ -94,7 +93,6 @@ def attributes_reaching_the_namespace() -> frozenset[str]:
     )
 
 
-@functools.lru_cache(maxsize=None)
 def plain_attributes() -> frozenset[str]:
     names = (
         set(dir(_fresh_module()))
@@ -103,12 +101,3 @@ def plain_attributes() -> frozenset[str]:
         | set(_ATTRIBUTES_A_MODULE_MAY_HAVE)
     )
     return frozenset(names - attributes_reaching_the_namespace() - {_PROBE_GLOBAL})
-
-
-def reading_it_lets_the_module_escape(name: str, is_bound_by_the_module: bool) -> bool:
-    """Reading `module.name` hands out the module's namespace, unless it is a name the module binds or a plain
-    attribute of every module.
-    """
-    if name in attributes_reaching_the_namespace():
-        return True
-    return not is_bound_by_the_module and name not in plain_attributes()

@@ -10,7 +10,6 @@ from typing import Any
 
 from riktigrefactor import newer_syntax
 from riktigrefactor.frames_of_python import reads_of_variables, uses_of_frames
-from riktigrefactor.module_attributes import reading_it_lets_the_module_escape
 from riktigrefactor.name_locations import words_in_text
 from riktigrefactor.names_checked_by_types import type_or_pattern_looking_for
 from riktigrefactor.protocol import DynamicAccess, Location
@@ -31,6 +30,7 @@ from riktigrefactor.star_imports import (
     globals_given_by_star_imports,
     is_of_one_module_of_the_workspace,
 )
+from riktigrefactor.target_python import Target
 from riktigrefactor.uses_of_paths import SuspectPaths, Use
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -524,7 +524,9 @@ def _attribute_lets_the_module_escape(
     is_bound = any(
         symbol.kind in (SymbolKind.BINDING, SymbolKind.MODULE) for symbol in symbols
     )
-    return reading_it_lets_the_module_escape(attribute.attr, is_bound)
+    return context.workspace.target.reading_it_lets_the_module_escape(
+        attribute.attr, is_bound
+    )
 
 
 def _find_replacements_of_module(
@@ -1244,7 +1246,9 @@ def _find_name_strings_given_to_the_runtime(
                 for alias in node.names:
                     if alias.name == "__dir__" and _no_code_looks_for(context, names):
                         continue
-                    if _imports_the_namespace_of_a_module(module, alias):
+                    if _imports_the_namespace_of_a_module(
+                        context.workspace.target, module, alias
+                    ):
                         yield (
                             DynamicAccess.NAMESPACE_DICT,
                             f"an import of {alias.name} from a module in {file.path}",
@@ -1299,7 +1303,7 @@ def _functions_that_find_a_member(
 
 
 def _imports_the_namespace_of_a_module(
-    module: ModuleBindings, alias: ast.alias
+    target: Target, module: ModuleBindings, alias: ast.alias
 ) -> bool:
     """`from lib import __dict__`, `__setattr__`, and the like, as `lib.__dict__` is."""
     if not is_dunder_name(alias.name):
@@ -1307,7 +1311,7 @@ def _imports_the_namespace_of_a_module(
     return any(
         occurrence.role is OccurrenceRole.IMPORT_SOURCE_NAME
         and occurrence.symbol.kind in (SymbolKind.BINDING, SymbolKind.UNRESOLVED_NAME)
-        and reading_it_lets_the_module_escape(
+        and target.reading_it_lets_the_module_escape(
             alias.name, occurrence.symbol.kind is SymbolKind.BINDING
         )
         for occurrence in module.occurrences_of_node(alias)
@@ -1325,7 +1329,9 @@ def import_of_the_namespace_of(
         for node in ast.walk(file.tree):
             if not isinstance(node, ast.alias) or node.name == "__dir__":
                 continue
-            if _imports_the_namespace_of_a_module(names, node) and any(
+            if _imports_the_namespace_of_a_module(
+                context.workspace.target, names, node
+            ) and any(
                 occurrence.symbol.module == module
                 for occurrence in names.occurrences_of_node(node)
             ):

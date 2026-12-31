@@ -8,16 +8,11 @@ program runs asks class_families.py instead.
 from __future__ import annotations
 
 import ast
-import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from riktigrefactor.class_families import class_named, without_subscript
-from riktigrefactor.class_namespaces import (
-    classes_it_stands_for,
-    is_plain_standard_metaclass,
-    standard_object,
-)
+from riktigrefactor.class_namespaces import is_plain_standard_metaclass, standard_object
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_set_from_outside import always_binds
 from riktigrefactor.protocol import Location
@@ -29,9 +24,11 @@ from riktigrefactor.semantics import (
     SymbolKind,
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.standard_object import CLASS, OBJECT, TYPE, StandardObject
 from riktigrefactor.workspace import SourceFile
 
 _VISIT = "visit_"
+_NODE_VISITOR = StandardObject("ast", "NodeVisitor", "NodeVisitor", CLASS)
 _DECORATORS_KEEPING_THE_MEMBERS = {
     "dataclasses.dataclass",
     "enum.unique",
@@ -61,8 +58,8 @@ class Ancestors:
     """The base classes of a class, direct or not, that the source shows."""
 
     in_workspace: list[_WorkspaceClass] = field(default_factory=list)
-    standard: list[type] = field(default_factory=lambda: [object])
-    """With their own base classes, as they are in the Python that runs this."""
+    standard: list[StandardObject] = field(default_factory=lambda: [OBJECT])
+    """With their own base classes, as they are in the target."""
     not_known: list[NotKnown] = field(default_factory=list)
 
 
@@ -100,6 +97,7 @@ def _star_import_of_an_unknown_module_may_bind(
 def ancestors_of(
     context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
 ) -> Ancestors:
+    target = context.workspace.target
     found = Ancestors()
     pending = [_WorkspaceClass(file, class_node)]
     seen = {id(class_node)}
@@ -109,8 +107,8 @@ def ancestors_of(
             meant = _class_that_it_names(context, current.file, base)
             if isinstance(meant, NotKnown):
                 found.not_known.append(meant)
-            elif isinstance(meant, list):
-                found.standard += [one for each in meant for one in each.__mro__]
+            elif isinstance(meant, tuple):
+                found.standard += [one for each in meant for one in target.mro_of(each)]
             elif id(meant.node) not in seen:
                 seen.add(id(meant.node))
                 found.in_workspace.append(meant)
@@ -120,7 +118,7 @@ def ancestors_of(
 
 def _class_that_it_names(
     context: AnalyzedWorkspace, file: SourceFile, base: ast.expr
-) -> _WorkspaceClass | list[type] | NotKnown:
+) -> _WorkspaceClass | tuple[StandardObject, ...] | NotKnown:
     text, where = file.text_of(base), file.location_of_node(base)
     symbol = what_the_source_says(context, file, without_subscript(base))
     if symbol is None:
@@ -139,13 +137,14 @@ def _class_that_it_names(
         return meant
     if symbol.kind not in (SymbolKind.EXTERNAL, SymbolKind.BUILTIN):
         return NotKnown(f"{text} is not certainly a class", where)
-    found = standard_object(symbol)
+    found = standard_object(context, symbol)
     if found is None:
         return NotKnown(
             f"the base class {text} is from outside the workspace and the standard library",
             where,
         )
-    classes = classes_it_stands_for(getattr(found, "__origin__", None) or found)
+    target = context.workspace.target
+    classes = target.classes_it_stands_for(target.generic_origin_of(found) or found)
     if classes is None:
         return NotKnown(f"{text} is not certainly a class", where)
     return classes
@@ -189,10 +188,13 @@ def certainly_has(
     context: AnalyzedWorkspace, ancestors: Ancestors, name: str
 ) -> bool | NotKnown:
     """Whether a base class has a member of that name."""
-    if any(name in vars(one) for one in ancestors.standard):
+    target = context.workspace.target
+    if any(name in target.names_in_class_body(one) for one in ancestors.standard):
         return True
-    if any(issubclass(one, ast.NodeVisitor) for one in ancestors.standard) and (
-        _is_called_by_a_visitor(name)
+    if (
+        name.startswith(_VISIT)
+        and any(target.is_subclass(one, _NODE_VISITOR) for one in ancestors.standard)
+        and target.is_kind_of_a_node(name[len(_VISIT) :])
     ):
         return True
     sometimes = None
@@ -203,19 +205,6 @@ def certainly_has(
         if isinstance(found, NotKnown):
             sometimes = found
     return sometimes or next(iter(ancestors.not_known), False)
-
-
-def _is_called_by_a_visitor(method: str) -> bool:
-    """`ast.NodeVisitor` calls `visit_Name` for an `ast.Name`; nothing is only an `ast.expr`."""
-    if not method.startswith(_VISIT):
-        return False
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")  # for a class of nodes that is deprecated
-        node = getattr(ast, method[len(_VISIT) :], None)
-    if not (isinstance(node, type) and issubclass(node, ast.AST)):
-        return False
-    is_a_kind_of_nodes = ast.AST in node.__bases__ and bool(node.__subclasses__())
-    return node is not ast.AST and not is_a_kind_of_nodes
 
 
 def _binds(
@@ -269,7 +258,11 @@ def why_a_metaclass_may_answer(
                 why = _why_it_may_have_prepare(context, one.file, keyword.value)
                 if why is not None:
                     return NotKnown(why, one.file.location_of_node(keyword.value))
-    if not all(is_plain_standard_metaclass(type(one)) for one in ancestors.standard):
+    target = context.workspace.target
+    if not all(
+        is_plain_standard_metaclass(target, target.metaclass_of(one))
+        for one in ancestors.standard
+    ):
         return NotKnown(
             f"a base class of {class_node.name} has a metaclass with __prepare__",
             file.location_of_node(class_node),
@@ -285,7 +278,8 @@ def _why_it_may_have_prepare(
     meant = _class_that_it_names(context, file, metaclass)
     if isinstance(meant, NotKnown):
         return f"the metaclass is not known: {meant.why}"
-    standard = meant if isinstance(meant, list) else []
+    target = context.workspace.target
+    standard = list(meant) if isinstance(meant, tuple) else []
     in_workspace = []
     if isinstance(meant, _WorkspaceClass):
         above = ancestors_of(context, meant.file, meant.node)
@@ -296,7 +290,9 @@ def _why_it_may_have_prepare(
     if any("__prepare__" in _names_bound_in(context, one) for one in in_workspace):
         return "the metaclass has __prepare__"
     if not all(
-        is_plain_standard_metaclass(one) for one in standard if issubclass(one, type)
+        is_plain_standard_metaclass(target, one)
+        for one in standard
+        if target.is_subclass(one, TYPE)
     ):
         return "the metaclass has __prepare__"
     return None

@@ -8,6 +8,7 @@ import types
 import pytest
 
 from riktigrefactor.semantics import analyze_workspace
+from riktigrefactor.target_python import RUNNING_PYTHON
 from riktigrefactor.uses_of_paths import SuspectPaths, _names_of_path
 from riktigrefactor.workspace import Workspace
 
@@ -144,4 +145,6 @@ def test_a_module_is_known_by_every_name_that_another_module_of_python_has_for_i
     ]
 
     assert held
-    assert [path for path, name in held if name not in _names_of_path(path)] == []
+    assert [
+        path for path, name in held if name not in _names_of_path(RUNNING_PYTHON, path)
+    ] == []

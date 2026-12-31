@@ -8,7 +8,6 @@ code adds it to builtins.
 from __future__ import annotations
 
 import ast
-import builtins
 import re
 from collections.abc import Iterator
 
@@ -53,7 +52,7 @@ _FUNCTIONS_THAT_ONLY_READ = {
 def may_be_a_builtin(context: AnalyzedWorkspace, name: str) -> bool:
     """Python or site defines it, or code of the workspace may add it to builtins."""
     return (
-        hasattr(builtins, name)
+        context.workspace.target.builtins_has(name)
         or name in _BUILTINS_THAT_SITE_ADDS
         or code_may_set_builtin(context, name)
     )
@@ -65,7 +64,7 @@ def code_may_set_builtin(context: AnalyzedWorkspace, name: str) -> bool:
     A name that Python does not have must be spelled by the code that adds it: as `builtins.name`, or in a string.
     """
     if (
-        not hasattr(builtins, name)
+        not context.workspace.target.builtins_has(name)
         and name not in _BUILTINS_THAT_SITE_ADDS | _BUILTINS_THAT_GETTEXT_INSTALLS
         and not code_in_a_string_may_spell(context, name)
     ):
@@ -158,7 +157,10 @@ def why_name_may_not_be_the_builtin(
     """
     symbol = occurrence.symbol
     name = symbol.name
-    if symbol.kind is not SymbolKind.BUILTIN or not hasattr(builtins, name):
+    if (
+        symbol.kind is not SymbolKind.BUILTIN
+        or not context.workspace.target.builtins_has(name)
+    ):
         return f"{name} is not a builtin of Python itself"
     if not context.bindings.is_certainly(occurrence, symbol):
         return f"{name} may be bound in the module, or by a star import"
