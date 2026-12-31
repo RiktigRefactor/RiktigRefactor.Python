@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "plug.newmod.Target",
+    "createTarget": true
+  },
+  "refuse": "runtime-protocol-name",
+  "spec": [
+    "Python \u00a75.4 The import system"
+  ],
+  "notes": "The program imports every module that pkgutil lists in the package, and reads NAME of each; the new module would be one of them, without NAME."
+}

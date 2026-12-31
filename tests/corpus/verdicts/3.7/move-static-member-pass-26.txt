@@ -1,0 +1,6 @@
+new_basic 17: target-module-not-usable
+new_basic 22: new-import-needed
+new_basic 23: new-import-needed
+new_basic 24: new-import-needed
+body_name_imp_22 1: member-not-movable
+body_name_noimp_22 1: member-not-movable

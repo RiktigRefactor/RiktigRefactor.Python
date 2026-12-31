@@ -1,0 +1,12 @@
+{
+  "options": {
+    "target": "Target"
+  },
+  "refuse": "class-not-closed",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.8 Class definitions",
+    "Python §4.3 Exceptions"
+  ],
+  "notes": "SystemExit has the attribute code, which Python reads when the exception ends the program; the mixin Target would hide it."
+}

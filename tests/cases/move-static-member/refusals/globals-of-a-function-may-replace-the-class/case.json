@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "b.Target"
+  },
+  "refuse": "class-not-closed",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "The __globals__ of a function are the namespace of its module, through which the program replaces Source."
+}

@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "b.Target"
+  },
+  "refuse": "member-not-movable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.6 Function definitions"
+  ],
+  "notes": "doctest runs the example with the globals of the module that the function is in, and only a.py has helper."
+}

@@ -15,6 +15,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor.callers_module import call_that_asks_which_module_calls
 from riktigrefactor.class_namespaces import (
     lookup_in_a_class_that_may_not_be_plain,
     origin_of_expression,
@@ -33,6 +34,7 @@ from riktigrefactor.imports_of_another_file import (
     files_led_through,
     why_a_new_import_may_fail,
 )
+from riktigrefactor.listed_files import check_nothing_lists_files
 from riktigrefactor.make_method_static import check_staticmethod_is_the_builtin
 from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.module_import_effects import (
@@ -192,6 +194,7 @@ class _Move:
         source = workspace.file(request.file)
         module_part, _, self.target_class_name = request.target.rpartition(".")
         self.creates_target = False
+        path = ""
         if module_part == "" or module_part == source.module_name:
             target_module_name = source.module_name
         elif module_part in workspace.modules:
@@ -212,6 +215,7 @@ class _Move:
         self.context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
         self.source = workspace.file(request.file)
         if self.creates_target:
+            check_nothing_lists_files(self.context, path)
             self.target_module_name = module_part
             self.target = workspace.modules[module_part]
         elif (
@@ -821,25 +825,16 @@ class _Move:
     def _check_source_module_runs_once(
         self, references: list[tuple[SourceFile, ast.Name]]
     ) -> None:
-        """A module that is both the script and imported has two classes, each with its own value of the attribute."""
+        """A module that is both the script and imported has two classes, each with its own member."""
         module_key = self.source.module_key
         runs_twice = module_may_run_as_main(
             self.context, module_key
         ) and module_key in imported_module_keys(self.context)
-        if not runs_twice or not isinstance(self.member, ast.Assign):
-            return
-        is_rebound = any(
-            isinstance(attribute, ast.Attribute)
-            and not isinstance(attribute.ctx, ast.Load)
-            for attribute in (
-                self.context.parents.of(file, receiver) for file, receiver in references
-            )
-        )
-        if is_rebound:
+        if runs_twice:
             raise self.refuse(
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
-                f"{self.source.path} may run both as the script and as an imported module, so {self.name} can have two values "
-                "that change apart from each other.",
+                f"{self.source.path} may run both as the script and as an imported module, so there are two of {self.name}, "
+                "each with its own value and state; in the target there would be one.",
             )
 
     def _check_classes_are_closed(self, target_class: ast.ClassDef | None) -> None:
@@ -875,6 +870,14 @@ class _Move:
                         f"{message}; the move can change that.",
                         given[1],
                     )
+                )
+            computed = _computed_list_of_member_names(class_node)
+            if computed is not None:
+                raise self.refuse(
+                    MoveStaticMemberCodes.CLASS_NOT_CLOSED,
+                    f"{class_node.name} computes its __slots__ or __match_args__, so they are not known to leave out "
+                    f"{self.name}.",
+                    file.location_of_node(computed),
                 )
             unsupported: ast.AST | None = unsupported_class_body_statement(class_node)
             if getattr(class_node, "type_params", None):
@@ -1011,6 +1014,22 @@ class _Move:
     def _check_member_needs_nothing_from_its_module(self) -> None:
         if isinstance(self.member, ast.Assign):
             return
+        asking = call_that_asks_which_module_calls(
+            self.context, self.source, ast.walk(self.member)
+        )
+        if asking is not None:
+            raise self.refuse(
+                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
+                f"{self.name} calls {asking[0]}, which asks which module calls it, as for the module of a class that it "
+                "makes, by which pickle finds the class.",
+                self.source.location_of_node(asking[1]),
+            )
+        if ">>>" in (ast.get_docstring(self.member, clean=False) or ""):
+            raise self.refuse(
+                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
+                f"The docstring of {self.name} has an example that doctest runs with the globals of the module that the "
+                "function is in.",
+            )
         start, end = (
             self.source.start_offset(self.member),
             self.source.end_offset(self.member),
@@ -1552,6 +1571,29 @@ class _Move:
             )
         for path, new_import in imports.items():
             check_is_target(path, new_nodes_of_copies.of(new_import.statement.names[0]))
+
+
+def _computed_list_of_member_names(class_node: ast.ClassDef) -> ast.AST | None:
+    """An assignment in the body to `__slots__` or `__match_args__` whose names are not all written as strings there, as
+    in `__slots__ = "limit rate".split()`; a string that is written out is found as a string.
+    """
+    for statement in class_node.body:
+        targets = [
+            name.id
+            for node in ast.walk(statement)
+            if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load)
+            for name in [node]
+        ]
+        if not {"__slots__", "__match_args__"} & set(targets):
+            continue
+        value = getattr(statement, "value", None)
+        items = value.elts if isinstance(value, (ast.Tuple, ast.List)) else [value]
+        if not all(
+            isinstance(item, ast.Constant) and isinstance(item.value, str)
+            for item in items
+        ):
+            return statement
+    return None
 
 
 def _is_same_symbol(old: Symbol, new: Symbol) -> bool:

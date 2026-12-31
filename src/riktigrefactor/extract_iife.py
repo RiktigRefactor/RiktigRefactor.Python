@@ -20,6 +20,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from riktigrefactor import newer_syntax
+from riktigrefactor.callers_module import call_that_asks_which_module_calls
 from riktigrefactor.definite_assignment import (
     READ_ROLES,
     WRITE_ROLES,
@@ -31,6 +32,7 @@ from riktigrefactor.definite_assignment import (
 )
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
+    calls_of_super_without_arguments,
     use_of_frame_locals_reached_from,
     uses_of_callers_scope,
 )
@@ -45,7 +47,12 @@ from riktigrefactor.module_import_effects import (
     workspace_makes_imports_lazy,
 )
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
+from riktigrefactor.names_given_to_factories import string_naming_a_saved_object
+from riktigrefactor.names_given_to_test_cases import (
+    places_that_collect_the_tests_of_a_module,
+)
 from riktigrefactor.names_in_strings import find_access_by_spelling
+from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.plain_values import holds_only_plain_values
 from riktigrefactor.protocol import (
     ALL_OCCURRENCES_OPTION,
@@ -95,6 +102,11 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.standard_object import CLASS
 from riktigrefactor.strict_zip import zip_strict
+from riktigrefactor.strings_as_types import (
+    names_in_annotations_kept_as_text,
+    string_annotation_naming,
+    string_used_as_a_type_naming,
+)
 from riktigrefactor.target_python import DoesNotCompileError
 from riktigrefactor.truth_tests import truth_tests_would_change
 from riktigrefactor.verification import OffsetShifter, symbols_after_edits, verify_edits
@@ -751,6 +763,15 @@ class Extraction:
                     Codes.SYNTAX_NOT_SUPPORTED,
                     f"The selection contains {type(unsupported).__name__}, which is not known to mean the same in a function.",
                 )
+        asking = call_that_asks_which_module_calls(
+            self.context, self.file, (node for root in roots for node in ast.walk(root))
+        )
+        if asking is not None:
+            raise self.refuse(
+                Codes.DYNAMIC_SCOPE_ACCESS,
+                f"The selection calls {asking[0]}, which asks which function calls it for the name of its module; the "
+                "new function can have another one.",
+            )
         selected = self.index.within(self.start, self.end)
         for occurrence in selected:
             symbol = occurrence.symbol
@@ -829,6 +850,16 @@ class Extraction:
                 raise self.refuse(
                     Codes.DYNAMIC_SCOPE_ACCESS,
                     f"{name} is used in {use.file.path}, and could see the variables of the new function instead.",
+                )
+
+        for use in calls_of_super_without_arguments(context):
+            if (
+                use.file is self.file
+                and self.start <= use.file.start_offset(use.node) < self.end
+            ):
+                raise self.refuse(
+                    Codes.SUPER_OR_CLASS_CELL,
+                    "The selection uses zero-argument super(), which depends on its function.",
                 )
 
     def _scan(self, node: ast.AST, nested: bool, loop_depth: int) -> None:
@@ -1480,7 +1511,9 @@ class Extraction:
                 or self.is_carried_by_a_loop(symbol)
                 or symbol in self.kept
             )
-            if not is_used_again and not (
+            # A read of a module variable before the selection assigns it finds a builtin, or raises a NameError.
+            falls_through = module_global and occurrence.role in READ_ROLES
+            if not (is_used_again or falls_through) and not (
                 (is_attribute or owner_path != scope_path)
                 and occurrence.role in WRITE_ROLES
             ):
@@ -1861,6 +1894,17 @@ class Extraction:
     def check_parameters_capture_nothing(self, parameters: list[Symbol]) -> None:
         """A function in a class body skips the class's variables: with one as a parameter, it would find that."""
         parameter_of_name = {symbol.name: symbol for symbol in parameters}
+        for symbol in parameters:
+            if (
+                self.scope.kind is ScopeKind.CLASS
+                and symbol.scope != self.scope.path
+                and symbol.name in self.scope.bound_names
+            ):
+                raise self.refuse(
+                    Codes.PARAMETER_WOULD_CAPTURE,
+                    f"{symbol.name} is a variable of an enclosing function here, but the call, which is in the body of "
+                    "the class, would pass the variable of the class.",
+                )
         for occurrence in self.index.within(self.start, self.end):
             symbol = occurrence.symbol
             captor = parameter_of_name.get(symbol.name)
@@ -2400,6 +2444,13 @@ class Extraction:
                 Codes.DYNAMIC_SCOPE_ACCESS,
                 f"The statements assign module variables, which {description} could read while they run.",
             )
+        self.check_nothing_finds_by_name([symbol.name for symbol in module_globals])
+        for location in places_that_collect_the_tests_of_a_module(context):
+            if module_globals and not self.runs_only_after_the_selection(location):
+                raise self.refuse(
+                    Codes.DYNAMIC_SCOPE_ACCESS,
+                    "The statements assign module variables, which unittest.main could read while they run.",
+                )
         if module_globals and workspace_imports_main(context):
             raise self.refuse(
                 Codes.MODULE_VARIABLE_VISIBLE_ELSEWHERE,
@@ -2422,6 +2473,37 @@ class Extraction:
                         Codes.MODULE_VARIABLE_VISIBLE_ELSEWHERE,
                         f"{symbol.name} is also used by functions or other modules, which would see it change in a different order.",
                     )
+
+    def check_nothing_finds_by_name(self, names: list[str]) -> None:
+        """Code that the statements run could look for a module variable that they assign by its name: in an annotation
+        that is a string, as `typing.get_type_hints` does, in the string that names an object for pickle, or as unittest
+        does for `load_tests`.
+        """
+        context = self.context
+        found = string_annotation_naming(
+            context, set(names)
+        ) or string_used_as_a_type_naming(context, set(names))
+        where = found[2] if found is not None else None
+        for file, name in names_in_annotations_kept_as_text(context):
+            if where is None and name.id in names:
+                where = file.location_of_node(name)
+        why = "an annotation that is evaluated by name later"
+        if where is None:
+            string = string_naming_a_saved_object(context, self.file, set(names))
+            if string is not None:
+                where = self.file.location_of_node(string)
+                why = "a string by which pickle looks an object up in the module"
+        for name in names:
+            role = role_of_a_module_global(name)
+            if where is None and role is not None:
+                where = self.file.location_of_offsets(self.start, self.end)
+                why = f"code that looks for {name} by its name: {role}"
+        if where is not None:
+            raise RefusalError(
+                Codes.MODULE_VARIABLE_VISIBLE_ELSEWHERE,
+                f"The statements assign module variables, which {why} could read while they run.",
+                where,
+            )
 
     def runs_only_after_the_selection(self, location: Location) -> bool:
         """Whether the location is in a later statement of the module itself, outside every function and loop."""

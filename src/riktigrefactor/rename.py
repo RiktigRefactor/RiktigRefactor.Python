@@ -23,7 +23,12 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from riktigrefactor.class_families import Family, class_families
-from riktigrefactor.class_namespaces import lookup_in_a_class_that_may_not_be_plain
+from riktigrefactor.class_namespaces import (
+    NAMES_THAT_AN_ENUM_BODY_HAS,
+    attribute_set_later_that_an_annotation_may_find,
+    lookup_in_a_class_that_may_be_an_enum,
+    lookup_in_a_class_that_may_not_be_plain,
+)
 from riktigrefactor.closed_classes import symbol_of_class
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
@@ -113,6 +118,7 @@ from riktigrefactor.star_imports import (
     modules_that_star_imports_mean,
 )
 from riktigrefactor.strings_as_types import (
+    names_in_annotations_kept_as_text,
     string_annotation_naming,
     string_used_as_a_type_naming,
 )
@@ -290,6 +296,7 @@ def _plan(
 
     _refuse_ambiguous_class_lookups(context, symbols)
     _refuse_lookups_by_a_metaclass(context, occurrences)
+    _refuse_names_that_a_class_has_without_binding_them(context, occurrences, new_name)
     _refuse_falling_back_to_a_builtin(context, symbols, new_name)
     allowed = request.allowed_dynamic_accesses
     for symbol in symbols:
@@ -875,6 +882,52 @@ def _refuse_lookups_by_a_metaclass(
             "by its spelling.",
             where,
         )
+
+
+def _refuse_names_that_a_class_has_without_binding_them(
+    context: AnalyzedWorkspace, occurrences: list[Occurrence], new_name: str
+) -> None:
+    names = {new_name, *(occurrence.symbol.name for occurrence in occurrences)}
+    set_later = attribute_set_later_that_an_annotation_may_find(
+        context, occurrences, names
+    )
+    if set_later is not None:
+        raise _refuse(
+            RenameRefusalCodes.BINDING_WOULD_CHANGE,
+            "An annotation in a class reads the name, and looks in the class first when it is evaluated; this sets an "
+            "attribute with the old or the new name, which may be on that class.",
+            set_later,
+        )
+    replaced = _where_an_object_gets_another_class(context)
+    if replaced is not None and any(o.symbol.is_module_global for o in occurrences):
+        raise _refuse(
+            RenameRefusalCodes.BINDING_WOULD_CHANGE,
+            "This gives an object another class, and the object may be a module, whose class then answers the names that "
+            "it has, such as a property, before the globals of the module.",
+            replaced,
+        )
+    if not names & NAMES_THAT_AN_ENUM_BODY_HAS:
+        return
+    where = lookup_in_a_class_that_may_be_an_enum(context, occurrences)
+    if where is not None:
+        raise _refuse(
+            RenameRefusalCodes.BINDING_WOULD_CHANGE,
+            f"This class body looks the name up, and the body of an Enum already has {min(names & NAMES_THAT_AN_ENUM_BODY_HAS)}.",
+            where,
+        )
+
+
+def _where_an_object_gets_another_class(context: AnalyzedWorkspace) -> Location | None:
+    """`sys.modules[__name__].__class__ = Settings`; which object it is, is not worked out."""
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr == "__class__"
+                and not isinstance(node.ctx, ast.Load)
+            ):
+                return file.location_of_node(node)
+    return None
 
 
 def _refuse_ambiguous_class_lookups(
@@ -1830,9 +1883,49 @@ def _refuse_string_annotations(
     """Renaming a global would leave the old spelling in the string (a `NameError` later), or make the string find
     another global that has the new name.
     """
-    global_names = {symbol.name for symbol in symbols if symbol.is_module_global}
-    if global_names:
-        _refuse_annotations_naming(context, global_names | {new_name})
+    names = {symbol.name for symbol in symbols if _is_found_by_its_name(symbol)}
+    if names:
+        _refuse_annotations_naming(context, names | {new_name})
+    _refuse_annotations_kept_as_text(context, symbols, new_name)
+
+
+def _is_found_by_its_name(symbol: Symbol) -> bool:
+    """A string that is evaluated as a type finds the globals of its module, and the type parameters of its function or
+    class, which `typing.get_type_hints` adds by their names.
+    """
+    return symbol.is_module_global or symbol.is_type_parameter
+
+
+def _refuse_annotations_kept_as_text(
+    context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str
+) -> None:
+    """With `from __future__ import annotations`, an annotation is a string that is evaluated in the globals of the
+    module, whatever its names mean where they are written.
+    """
+    renamed = {
+        (occurrence.file, occurrence.start_offset)
+        for symbol in symbols
+        for occurrence in context.bindings.occurrences_of(symbol)
+    }
+    names_of_globals = {s.name for s in symbols if s.is_module_global}
+    only_where_written = {s.name for s in symbols if not _is_found_by_its_name(s)}
+    for file, name in names_in_annotations_kept_as_text(context):
+        is_renamed = (file.path, file.start_offset(name)) in renamed
+        if is_renamed and name.id in only_where_written:
+            why = "its text changes, but it is evaluated in the globals of the module, where the name means something else"
+        elif (
+            not is_renamed
+            and names_of_globals
+            and name.id in names_of_globals | {new_name}
+        ):
+            why = f"{name.id} means something else where it is written, but it is evaluated in the globals of the module"
+        else:
+            continue
+        raise _refuse(
+            RenameRefusalCodes.STRING_NAMES_SYMBOL,
+            f"With `from __future__ import annotations`, this annotation is a string: {why}.",
+            file.location_of_node(name),
+        )
 
 
 def _refuse_annotations_naming(context: AnalyzedWorkspace, names: set[str]) -> None:
@@ -1853,9 +1946,9 @@ def _refuse_strings_that_may_be_types(
     new_name: str,
     updated_spans: set[tuple[str, int]],
 ) -> None:
-    global_names = {symbol.name for symbol in symbols if symbol.is_module_global}
-    if global_names:
-        _refuse_types_naming(context, global_names | {new_name}, updated_spans)
+    names = {symbol.name for symbol in symbols if _is_found_by_its_name(symbol)}
+    if names:
+        _refuse_types_naming(context, names | {new_name}, updated_spans)
 
 
 def _refuse_types_naming(

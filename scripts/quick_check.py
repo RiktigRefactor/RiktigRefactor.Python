@@ -1,4 +1,5 @@
-"""What to run before every push: the mistakes that would cost a round of CI, found in seconds, without running tests.
+"""What to run before every push: the mistakes that would cost a round of CI, found in seconds, without running tests
+other than the test cases that are new or changed, with Python 3.7 and 3.5.
 
 It checks the types, and imports the tool and its tests with the running Python, with Python 3.7, and, as the copy that
 npm/older_python.py makes, with Python 3.5, where a warning is an error. The first run also gets these two versions,
@@ -42,10 +43,47 @@ def main() -> int:
             ),
             "tests with Python 3.5": ([older_python("3.5"), *COLLECT_THE_TESTS], copy),
         }
+        cases = new_or_changed_cases()
+        if cases:
+            run_them = ["-m", "pytest", "-q", *cases]
+            checks["new cases with Python 3.7"] = (
+                [older_python("3.7"), *run_them],
+                ROOT,
+            )
+            checks["new cases with Python 3.5"] = (
+                [older_python("3.5"), *run_them],
+                copy,
+            )
         with ThreadPoolExecutor() as pool:
             outcomes = pool.map(lambda check: run(*check), checks.values())
             failed = [report(*named) for named in zip(checks, outcomes)]
     return 1 if any(failed) else 0
+
+
+def new_or_changed_cases() -> list[str]:
+    """The test cases that differ from `origin/main` and are still there, as pytest names them: a program that a case asserts something
+    about may behave otherwise with an older Python, which only CI showed.
+    """
+    changed = subprocess.run(
+        [
+            shutil.which("git") or "git",
+            "diff",
+            "--name-only",
+            "origin/main",
+            "--",
+            "tests/cases",
+        ],
+        cwd=ROOT,
+        stdout=subprocess.PIPE,
+        text=True,
+        check=False,
+    ).stdout.split()
+    names = {"/".join(path.split("/")[2:5]) for path in changed}
+    return [
+        f"tests/test_cases.py::test_case[{name}]"
+        for name in sorted(names)
+        if Path(ROOT, "tests", "cases", name, "case.json").exists()
+    ]
 
 
 IMPORT_EVERY_MODULE = """\

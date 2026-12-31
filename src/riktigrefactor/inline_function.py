@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import TypeVar
 
 from riktigrefactor import newer_syntax, parentheses, syntax_trees
+from riktigrefactor.callers_module import FUNCTIONS_THAT_ASK_WHICH_MODULE_CALLS
 from riktigrefactor.definite_assignment import AssignmentFlow, OccurrenceIndex
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
@@ -109,6 +110,7 @@ _STRING_WITH_SOURCE_TEXT_NODES = tuple(
     getattr(ast, name) for name in ("JoinedStr", "TemplateStr") if hasattr(ast, name)
 )
 FUNCTIONS_THAT_SEE_THE_RUNNING_FRAME = SuspectPaths(
+    *FUNCTIONS_THAT_ASK_WHICH_MODULE_CALLS.paths,
     "builtins.dir",
     "builtins.eval",
     "builtins.exec",

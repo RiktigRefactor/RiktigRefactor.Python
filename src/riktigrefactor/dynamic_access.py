@@ -957,6 +957,15 @@ def uses_of_callers_scope(context: AnalyzedWorkspace) -> Iterator[tuple[str, Use
             yield "super", use
 
 
+def calls_of_super_without_arguments(context: AnalyzedWorkspace) -> Iterator[Use]:
+    """Every call that reads the first argument and the class of the function that makes it, under whatever name the
+    program reaches `super`, as in `builtins.super()`.
+    """
+    for use in _uses_of(context, _SUPER):
+        if use.call is not None and not (use.call.args or use.call.keywords):
+            yield use
+
+
 def use_of_frame_locals_reached_from(
     context: AnalyzedWorkspace, file: SourceFile, start: int, end: int
 ) -> Occurrence | None:

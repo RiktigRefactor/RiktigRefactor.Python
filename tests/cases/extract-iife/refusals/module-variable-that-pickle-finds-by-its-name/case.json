@@ -1,0 +1,8 @@
+{
+  "options": {},
+  "refuse": "module-variable-visible-elsewhere",
+  "spec": [
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "pickle looks the class up as P in the module while the statements run, where the new function has not assigned it yet."
+}

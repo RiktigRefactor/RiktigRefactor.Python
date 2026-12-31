@@ -1,0 +1,10 @@
+{
+  "options": {},
+  "refuse": "dynamic-scope-access",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "namedtuple takes the module of the class from the __module__ of the function that calls it, which a decorator changed; the new function has its own.",
+  "minimumPythonVersion": "3.12"
+}

@@ -77,6 +77,50 @@ def string_annotation_naming(
     return None
 
 
+def names_in_annotations_kept_as_text(
+    context: AnalyzedWorkspace,
+) -> Iterator[tuple[SourceFile, ast.Name]]:
+    """The names in the annotations of the files with `from __future__ import annotations`, where each annotation is a
+    string that is evaluated by name later, in the globals of a module.
+    """
+    for file in context.workspace.files.values():
+        if not has_the_future_import(file):
+            continue
+        for node in ast.walk(file.tree):
+            for annotation in _annotations_of(node):
+                for inner in ast.walk(annotation):
+                    if isinstance(inner, ast.Name):
+                        yield file, inner
+
+
+def has_the_future_import(file: SourceFile) -> bool:
+    return any(
+        isinstance(statement, ast.ImportFrom)
+        and statement.module == "__future__"
+        and any(alias.name == "annotations" for alias in statement.names)
+        for statement in file.tree.body
+    )
+
+
+def _annotations_of(node: ast.AST) -> list[ast.expr]:
+    """The annotations of a function's parameters and result, or of an annotated assignment."""
+    annotations: list[ast.expr | None] = []
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        arguments = node.args
+        every_argument = [
+            *arguments.posonlyargs,
+            *arguments.args,
+            *arguments.kwonlyargs,
+        ]
+        every_argument += [
+            a for a in (arguments.vararg, arguments.kwarg) if a is not None
+        ]
+        annotations = [a.annotation for a in every_argument] + [node.returns]
+    elif isinstance(node, ast.AnnAssign):
+        annotations = [node.annotation]
+    return [annotation for annotation in annotations if annotation is not None]
+
+
 def places_of_strings_in_type_hints(
     context: AnalyzedWorkspace,
 ) -> frozenset[tuple[str, int]]:
@@ -95,21 +139,8 @@ def _strings_in_type_hints(
 ) -> Iterator[tuple[SourceFile, ast.Constant]]:
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):
-            annotations: list[ast.expr] | list[ast.expr | None] = []
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                arguments = node.args
-                every_argument = [
-                    *arguments.posonlyargs,
-                    *arguments.args,
-                    *arguments.kwonlyargs,
-                ]
-                every_argument += [
-                    a for a in (arguments.vararg, arguments.kwarg) if a is not None
-                ]
-                annotations = [a.annotation for a in every_argument] + [node.returns]
-            elif isinstance(node, ast.AnnAssign):
-                annotations = [node.annotation]
-            elif isinstance(node, (ast.Subscript, ast.Call)):
+            annotations: list[ast.expr] | list[ast.expr | None] = _annotations_of(node)
+            if isinstance(node, (ast.Subscript, ast.Call)):
                 annotations = _forward_reference_places(context, file, node)
             for annotation in annotations:
                 if annotation is None:

@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 from riktigrefactor.class_namespaces import origin_of_expression
-from riktigrefactor.dynamic_access import only_leads_to_a_member
+from riktigrefactor.dynamic_access import AnalyzedWorkspace, only_leads_to_a_member
 from riktigrefactor.own_scope import FUNCTIONS
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import Symbol, SymbolKind
@@ -25,6 +25,14 @@ _MAIN = SuspectPaths(
 )
 _ARGUMENTS_OF_MAIN_WITH_NAMES = {"argv", "defaultTest"}
 _POSITIONS_OF_MAIN_WITH_NAMES = slice(1, 3)
+
+
+def places_that_collect_the_tests_of_a_module(
+    context: AnalyzedWorkspace,
+) -> Iterator[Location]:
+    """Every use of `unittest.main`, which looks through the globals of the program for tests and for `load_tests`."""
+    for use in context.bindings.meanings.uses_of(_MAIN):
+        yield use.location
 
 
 def where_test_gets_a_computed_name(

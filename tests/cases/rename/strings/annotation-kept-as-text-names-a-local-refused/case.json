@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "refuse": "string-names-symbol",
+  "spec": [
+    "Python §7.6 Function definitions",
+    "Python feature: PEP 563 postponed evaluation of annotations"
+  ],
+  "notes": "With the future import the annotation is the string 'CV[int]', which dataclasses looks up in the globals of the module, not in the function that the name is written in.",
+  "minimumPythonVersion": "3.7"
+}

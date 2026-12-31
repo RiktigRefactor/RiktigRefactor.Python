@@ -1,0 +1,9 @@
+{
+  "options": {},
+  "refuse": "super-or-class-cell",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.3.6 Creating the class object"
+  ],
+  "notes": "builtins.super() reads the first argument and the class of the function that calls it, as super() does."
+}

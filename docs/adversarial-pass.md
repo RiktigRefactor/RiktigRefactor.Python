@@ -8,8 +8,12 @@ Each pass is recorded in [hazards.md](hazards.md#adversarial-passes).
 1. The brief runs the tool from the repo's `.venv`, an editable install, so don't change `src/` while the pass runs.
 2. Fill in the placeholders in the brief below: `ROUND` is the round, `SCRATCH` a directory outside the repo.
 3. Update "Already well covered" from the "What held" of the latest rows in [hazards.md](hazards.md#adversarial-passes), and the ideas from what they tried least; the agent must not read this repo, so the brief carries that summary.
+   Add the rows of the table in [effects.md](effects.md#the-effects) that the refactoring has, with their observers, and what that page says is left: an attacker who knows the assumptions attacks them, instead of finding them again.
 4. Give the brief to a fresh agent on another model than the one that wrote the checks (Fable so far), with no other context.
-5. Reproduce each finding, fix it with a case, check whether other refactorings share the gap, and add a row to [hazards.md](hazards.md#adversarial-passes) with what was found and what held.
+5. Reproduce each finding, and name its [effect](effects.md): what the refactoring did to the program that something could see.
+   Fix it in the checker of that effect, with a case, so that every refactoring with the effect has the fix; a check for the one program that was found is not a fix.
+   Where "nothing else can see this" has no proof, refuse.
+   Add a row to [hazards.md](hazards.md#adversarial-passes) with what was found, by effect, and what held.
    The pass is for accepted refactorings that change behavior, which must be refused or done differently; needless refusals matter much less, so note any it reports in [TODO.md](../TODO.md) but do not spend the round on them.
 6. Add its attacks to the [corpus](corpus.md#adding-the-attacks-of-a-pass), including those that found nothing.
    A pass is not finished until they are there.

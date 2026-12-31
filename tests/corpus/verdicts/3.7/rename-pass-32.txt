@@ -1,0 +1,12 @@
+def_order_capture 1: accepted
+def_order_capture2 1: accepted
+defcls_method 1: accepted
+defcls_old 1: accepted
+defcls_deco 1: accepted
+defcls_deco_dc 1: accepted
+defcls_clsmethod 1: accepted
+defcls_aug 1: accepted
+defcls_other_module 1: accepted
+defcls_import_from_other 1: accepted
+defcls_dispatch 1: accepted
+defcls_setname 1: accepted

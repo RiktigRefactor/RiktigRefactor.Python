@@ -53,6 +53,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
+from riktigrefactor.strings_as_types import has_the_future_import
 from riktigrefactor.type_imports import TypeImports, is_only_for_type_checkers
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -638,15 +639,6 @@ def _evaluated_parts(node: ast.AST) -> Iterator[ast.AST]:
     else:
         for child in ast.iter_child_nodes(node):
             yield from _evaluated_parts(child)
-
-
-def has_the_future_import(file: SourceFile) -> bool:
-    return any(
-        isinstance(statement, ast.ImportFrom)
-        and statement.module == "__future__"
-        and any(alias.name == "annotations" for alias in statement.names)
-        for statement in file.tree.body
-    )
 
 
 def _annotatable(tree: ast.AST) -> list[ast.AST]:

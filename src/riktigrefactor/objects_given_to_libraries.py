@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterator
 from typing import Union
 
 from riktigrefactor import newer_syntax, syntax_trees
-from riktigrefactor.class_namespaces import origin_of_expression
+from riktigrefactor.class_namespaces import origin_of_expression, standard_object
 from riktigrefactor.closed_classes import symbol_of_class
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.names_looked_up import (
@@ -27,6 +27,7 @@ from riktigrefactor.names_looked_up import (
     call_may_look_up,
     method_may_look_up,
 )
+from riktigrefactor.names_of_standard_bases import may_be_used_by_standard_base
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import (
     Occurrence,
@@ -36,6 +37,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.standard_object import builtin_class
 from riktigrefactor.uses_of_paths import SuspectPaths, Use
 from riktigrefactor.workspace import SourceFile
 
@@ -257,7 +259,7 @@ class _Search:
             if isinstance(holder, ast.Call):
                 self.follow_argument(file, holder, parent)
             elif isinstance(holder, ast.ClassDef) and any(
-                self.is_outside(file, base) for base in holder.bases
+                self.is_base_that_may_look_up(file, base) for base in holder.bases
             ):
                 raise self.found(file, parent, f"the class statement of {holder.name}")
         elif isinstance(parent, ast.Attribute):
@@ -323,7 +325,7 @@ class _Search:
             if node in parent.decorator_list:
                 self.follow_symbol(self.symbol_bound_by(file, parent))
         elif isinstance(parent, ast.ClassDef) and node in parent.bases:
-            if any(self.is_outside(file, base) for base in parent.bases):
+            if any(self.is_base_that_may_look_up(file, base) for base in parent.bases):
                 raise self.found(file, node, f"the other base class of {parent.name}")
             self.follow_class(file, parent)
 
@@ -558,7 +560,25 @@ class _Search:
         self, file: SourceFile, class_node: ast.ClassDef | None
     ) -> bool:
         return class_node is not None and any(
-            self.is_outside(file, base) for base in class_node.bases
+            self.is_base_that_may_look_up(file, base) for base in class_node.bases
+        )
+
+    def is_base_that_may_look_up(self, file: SourceFile, base: ast.expr) -> bool:
+        """Whether the base class is from outside and may look up one of the names on `self`.
+
+        A class of Python looks up the names that names_of_standard_bases.py derives for it, also a builtin one such as
+        `dict` or `SystemExit`, and any name when it is not in that table. What a call of the class looks up on its
+        arguments, which `is_outside` asks, says nothing about that.
+        """
+        origin = origin_of_expression(self.context, file, base)
+        standard = None if origin is None else standard_object(self.context, origin)
+        if standard is None or not self.names:
+            return self.is_outside(file, base)
+        if standard == builtin_class("object"):
+            return False
+        target = self.context.workspace.target
+        return any(
+            may_be_used_by_standard_base(target, standard, name) for name in self.names
         )
 
     def follow_into(

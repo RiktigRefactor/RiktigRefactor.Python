@@ -1,0 +1,12 @@
+{
+  "options": {
+    "target": "Target"
+  },
+  "refuse": "class-not-closed",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.2 Customizing attribute access",
+    "Python §8.8 Class definitions"
+  ],
+  "notes": "json.JSONEncoder reads item_separator on self, so the mixin's value counts for Enc as long as the mixin has it."
+}

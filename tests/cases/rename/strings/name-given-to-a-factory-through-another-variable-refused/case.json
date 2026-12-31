@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "Spot"
+  },
+  "refuse": "string-names-symbol",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "The class gets the name Point as a string in another assignment than the one that binds Point, and pickle looks that name up."
+}

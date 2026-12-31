@@ -22,6 +22,7 @@ from riktigrefactor.dynamic_access import (
 from riktigrefactor.imported_files import files_imported_by, modules_named_by
 from riktigrefactor.imports_of_another_file import why_a_new_import_may_fail
 from riktigrefactor.inline_function import FUNCTIONS_THAT_SEE_THE_RUNNING_FRAME
+from riktigrefactor.listed_files import check_nothing_lists_files
 from riktigrefactor.members_with_a_role import role_of_global
 from riktigrefactor.module_import_effects import (
     from_import_calls_getattr_of,
@@ -138,6 +139,7 @@ class _Move:
         self.creates_target = (
             request.create_target and request.target not in workspace.modules
         )
+        path = ""
         if self.creates_target:
             path = path_of_new_module(
                 workspace, workspace.file(request.file), request.target
@@ -145,6 +147,8 @@ class _Move:
             workspace = workspace.with_texts({path: ""})
         self.workspace = workspace
         self.context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
+        if self.creates_target:
+            check_nothing_lists_files(self.context, path)
         self.bindings: WorkspaceBindings = self.context.bindings
         self.source = workspace.file(request.file)
         self.function, self.symbol = self._function_at(

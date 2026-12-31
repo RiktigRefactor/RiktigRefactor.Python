@@ -364,6 +364,9 @@ def why_global_may_be_set_from_outside(
             elif isinstance(node, ast.Constant) and isinstance(node.value, str):
                 if may_get_module_by_name and node.value == name:
                     location = other.location_of_node(node)
+            elif isinstance(node, ast.keyword):  # `namespace.update(name=value)`
+                if may_get_module_by_name and node.arg == name:
+                    location = other.location_of_node(node.value)
             elif may_get_module_by_name and _sets_a_computed_name(node):
                 location = other.location_of_node(node)
             if location is not None:
