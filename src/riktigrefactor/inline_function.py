@@ -80,7 +80,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class InlineFunctionCodes:
-    """The refusal codes of Inline Function (see refusal-codes.md)."""
+    """The refusal codes of Inline Function."""
 
     NOT_A_FUNCTION_CALL = "not-a-function-call"
     FUNCTION_NOT_INLINABLE = "function-not-inlinable"

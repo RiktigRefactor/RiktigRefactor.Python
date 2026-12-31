@@ -48,7 +48,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class SimplifyConstantConditionCodes:
-    """The refusal codes of Simplify Constant Condition (see refusal-codes.md)."""
+    """The refusal codes of Simplify Constant Condition."""
 
     NOT_AN_IF_STATEMENT = "not-an-if-statement"
     CONDITION_NOT_CONSTANT = "condition-not-constant"

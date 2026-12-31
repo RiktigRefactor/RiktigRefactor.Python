@@ -53,7 +53,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class MoveStatementIntoBranchesCodes:
-    """The refusal codes of Move Statement into Branches (see refusal-codes.md)."""
+    """The refusal codes of Move Statement into Branches."""
 
     NOT_AFTER_AN_IF = "not-after-an-if"
     NO_BRANCH_REACHES_THE_STATEMENT = "no-branch-reaches-the-statement"

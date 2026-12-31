@@ -1,4 +1,4 @@
-"""The refusal and warning codes of Rename; refusal-codes.md is the source of truth."""
+"""The refusal and warning codes of Rename."""
 
 
 class RenameRefusalCodes:

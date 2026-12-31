@@ -46,7 +46,7 @@ from riktigrefactor.workspace import Workspace
 
 
 class ChangeTypeAnnotationCodes:
-    """The refusal codes that Add Type Annotation does not have (see refusal-codes.md)."""
+    """The refusal codes that Add Type Annotation does not have."""
 
     NOT_ANNOTATED = "not-annotated"
     TYPE_NOT_CHANGED = "type-not-changed"

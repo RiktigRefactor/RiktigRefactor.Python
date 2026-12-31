@@ -54,7 +54,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class RemoveEmptyConditionalCodes:
-    """The refusal codes of Remove Empty Conditional (see refusal-codes.md)."""
+    """The refusal codes of Remove Empty Conditional."""
 
     NOT_AN_IF_STATEMENT = "not-an-if-statement"
     BRANCH_NOT_EMPTY = "branch-not-empty"

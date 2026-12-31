@@ -45,7 +45,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ConsolidateDuplicateConditionalFragmentsCodes:
-    """The refusal codes of Consolidate Duplicate Conditional Fragments (see refusal-codes.md)."""
+    """The refusal codes of Consolidate Duplicate Conditional Fragments."""
 
     NOT_AN_IF_STATEMENT = "not-an-if-statement"
     BRANCHES_END_DIFFERENTLY = "branches-end-differently"

@@ -68,7 +68,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ReplaceDuplicateFunctionCodes:
-    """The refusal codes of Replace Duplicate Function (see refusal-codes.md)."""
+    """The refusal codes of Replace Duplicate Function."""
 
     NOT_A_MODULE_FUNCTION = "not-a-module-function"
     FUNCTIONS_NOT_EQUIVALENT = "functions-not-equivalent"

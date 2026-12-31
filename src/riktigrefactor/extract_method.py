@@ -90,7 +90,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ExtractMethodCodes:
-    """The refusal codes of Extract Method, besides those of Extract Non-capturing Lambda / IIFE (see refusal-codes.md)."""
+    """The refusal codes of Extract Method, besides those of Extract Non-capturing Lambda / IIFE."""
 
     NO_ENCLOSING_FUNCTION = "no-enclosing-function"
     INVALID_FUNCTION_NAME = "invalid-function-name"

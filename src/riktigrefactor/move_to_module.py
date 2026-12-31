@@ -88,7 +88,7 @@ from riktigrefactor.workspace import SourceFile, Workspace, module_name_for_path
 
 
 class MoveToModuleCodes:
-    """The refusal codes of Move to Module (see refusal-codes.md)."""
+    """The refusal codes of Move to Module."""
 
     NOT_A_MODULE_FUNCTION = "not-a-module-function"
     TARGET_NOT_USABLE = "target-module-not-usable"

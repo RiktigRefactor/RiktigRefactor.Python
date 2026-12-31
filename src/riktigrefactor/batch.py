@@ -74,7 +74,7 @@ from riktigrefactor.workspace import EditSpan, Workspace, apply_spans
 
 
 class BatchRefusalCodes:
-    """The refusal codes of batch mode (see refusal-codes.md)."""
+    """The refusal codes of batch mode."""
 
     EDITS_OVERLAP = "batch-edits-overlap"
     SEMANTIC_CONFLICT = "batch-semantic-conflict"

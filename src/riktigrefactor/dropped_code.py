@@ -18,7 +18,7 @@ from riktigrefactor.workspace import SourceFile
 
 
 class DroppedCodeCodes:
-    """The refusal codes for code that cannot be dropped (see refusal-codes.md)."""
+    """The refusal codes for code that cannot be dropped."""
 
     DROPPED_CODE_CHANGES_SCOPES = "dropped-code-changes-scopes"
     FUNCTION_KIND_WOULD_CHANGE = "function-kind-would-change"

@@ -77,7 +77,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ExtractObjectFromArgumentsCodes:
-    """The refusal codes of Extract Object from Arguments (see refusal-codes.md)."""
+    """The refusal codes of Extract Object from Arguments."""
 
     NOT_A_MODULE_FUNCTION = "not-a-module-function"
     CLASS_NOT_CLOSED = "class-not-closed"

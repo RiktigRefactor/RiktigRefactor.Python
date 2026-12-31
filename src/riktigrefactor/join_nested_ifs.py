@@ -36,7 +36,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class JoinNestedIfsCodes:
-    """The refusal codes of Join Nested Ifs (see refusal-codes.md)."""
+    """The refusal codes of Join Nested Ifs."""
 
     NOT_NESTED_IFS = "not-nested-ifs"
     IF_HAS_ELSE = "if-has-else"

@@ -37,7 +37,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class CollapseElseIfCodes:
-    """The refusal codes of Collapse Else-If (see refusal-codes.md)."""
+    """The refusal codes of Collapse Else-If."""
 
     NOT_AN_ELSE = "not-an-else-with-an-if"
     LAYOUT_NOT_SUPPORTED = "if-layout-not-supported"

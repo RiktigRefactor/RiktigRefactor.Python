@@ -33,7 +33,7 @@ from riktigrefactor.workspace import Workspace
 
 
 class InlineVariableCodes:
-    """The refusal codes of Inline Variable (see refusal-codes.md)."""
+    """The refusal codes of Inline Variable."""
 
     NOT_ASSIGNED_ONCE = "not-assigned-once"
     VALUE_NOT_INLINABLE = "value-not-inlinable"

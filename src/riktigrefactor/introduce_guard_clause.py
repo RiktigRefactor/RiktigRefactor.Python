@@ -36,7 +36,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class IntroduceGuardClauseCodes:
-    """The refusal codes of Introduce Guard Clause (see refusal-codes.md)."""
+    """The refusal codes of Introduce Guard Clause."""
 
     NOT_AN_IF_STATEMENT = "not-an-if-statement"
     NOTHING_TO_LEAVE_EARLY = "no-early-exit-possible"

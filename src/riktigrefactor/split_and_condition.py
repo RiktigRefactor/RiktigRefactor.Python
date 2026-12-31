@@ -37,7 +37,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class SplitAndConditionCodes:
-    """The refusal codes of Split And-Condition (see refusal-codes.md)."""
+    """The refusal codes of Split And-Condition."""
 
     NOT_AN_AND_CONDITION = "not-an-and-condition"
     IF_HAS_ELSE = "if-has-else"
