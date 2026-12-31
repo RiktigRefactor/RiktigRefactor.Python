@@ -105,6 +105,7 @@ The tool has these refactorings:
 | [Replace Duplicate Method (Python: function)](docs/replace-duplicate-function.md) | 🟡 |
 | [Replace Parameter with Value](docs/replace-parameter-with-value.md) | 🟡 |
 | [Reorder Parameters](docs/reorder-parameters.md) | 🟡 |
+| [Add Override Marker](docs/add-override-marker.md) | 🟡 |
 | [Add Type Annotation](docs/add-type-annotation.md) | 🟡 |
 | [Change Type Annotation](docs/change-type-annotation.md) | 🟡 |
 | [Introduce Parameter](docs/introduce-parameter.md) | 🟡 |
@@ -246,6 +247,11 @@ See [docs/introduce-parameter.md](docs/introduce-parameter.md).
 
 Takes a value that no caller reads out of every `return` of a function, and out of every call.
 See [docs/remove-unused-returned-value.md](docs/remove-unused-returned-value.md).
+
+### Add Override Marker
+
+Puts `@override` on a method that certainly overrides one of a base class, or on each such method of a class, and adds the import of the marker.
+See [docs/add-override-marker.md](docs/add-override-marker.md).
 
 ### Add Type Annotation
 

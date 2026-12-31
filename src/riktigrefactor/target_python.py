@@ -162,6 +162,11 @@ class Target:
         """The classes that a base class of the standard library makes the class inherit from, as NamedTuple does."""
         return library.classes_it_stands_for(found)
 
+    @functools.lru_cache(maxsize=None)
+    def is_kind_of_a_node(self, name: str) -> bool:
+        """Whether `ast.NodeVisitor` calls `visit_` and the name, as for `Name`, and not `expr`."""
+        return library.is_kind_of_a_node(name)
+
     def is_builtin_exception(self, name: str) -> bool:
         """Not `BaseException`, `GeneratorExit` and the like."""
         found = self.standard_object("builtins", name)

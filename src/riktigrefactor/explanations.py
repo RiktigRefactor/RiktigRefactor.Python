@@ -1118,6 +1118,52 @@ EXPLANATIONS: dict[str, Explanation] = {
         "Introduce Parameter: the selection reads a parameter, so the call's argument for it would be evaluated twice, and it is not a literal or a variable that keeps its value.",
         ("Run `extract-variable` on the argument first.",),
     ),
+    "not-a-method": Explanation(
+        "Add Override Marker: the cursor is not on the name of a method or a class where it is defined. A function inside a method is no method, and neither is one that its class binds with `global`.",
+        ("Put the cursor on the name after `def` or `class`.",),
+    ),
+    "already-marked": Explanation(
+        "Add Override Marker: the method has the marker, or, for a class, each of its methods that overrides something has it.",
+        ("There is nothing to do.",),
+    ),
+    "overrides-nothing": Explanation(
+        "Add Override Marker: every base class is known, and none has the member; or no method of the class overrides anything. A base class that only annotates it, as in `total: int`, does not have it, and neither does one that only a type checker's declarations give it, such as `read` of `io.IOBase`.",
+        (
+            "Look for a misspelled name, or a base method that was renamed.",
+            "If a type checker still asks for the marker, add it by hand.",
+        ),
+    ),
+    "base-not-known": Explanation(
+        "Add Override Marker: what a base class is, or whether it has the member, is not certain: it is from outside the workspace and the standard library, computed, defined more than once, or changed by a decorator, or it binds the member only under a condition. For a class, that holds for one of its methods.",
+        (
+            "For a class, put the cursor on each method that overrides one of a known base class instead.",
+            "For a base class of an installed package, add the marker by hand; a type checker verifies it.",
+        ),
+    ),
+    "override-not-supported": Explanation(
+        "Add Override Marker: a constructor (`__init__`, `__new__`), a private name (`__name`), a property with a setter or deleter, a declaration with `@overload`, or a method that the body of its class deletes again.",
+        (
+            "For `@overload`, put the cursor on the implementation.",
+            "For a property with a setter, no place of the marker suits every type checker: suppress the finding there.",
+        ),
+    ),
+    "marker-not-available": Explanation(
+        "Add Override Marker: the file has no marker above the class, and the tool can add no import that certainly works: the project accepts a Python before 3.12, which has no `typing.override`, and does not declare that it always needs `typing_extensions` 4.4 or later.",
+        (
+            "Add a module with a marker to the project, once, and its import to the file, as the suggestion shows.",
+            "Or declare `typing_extensions>=4.4` in the `dependencies` of `pyproject.toml`, if the project may depend on it.",
+        ),
+    ),
+    "marker-not-certain": Explanation(
+        "Add Override Marker: the name of the marker may mean something else there, because a class or function around the method binds it, a metaclass has `__prepare__`, or the file binds `override` to something that is not certainly a marker; or an import of it is not certain to do nothing else, or would bind a name that is not new in the file.",
+        ("Read the message: it says what is not certain, and where.",),
+    ),
+    "marker-may-be-read": Explanation(
+        "Add Override Marker: the workspace spells the name of the attribute that `typing.override` sets on a method, `override` between double underscores, so code may do something else for a method that has it.",
+        (
+            "Look at the place that the message names. If it does not matter there, add the marker by hand.",
+        ),
+    ),
     "not-annotatable": Explanation(
         "Add Type Annotation and Change Type Annotation: what the cursor is on cannot get a type, or a type is given for a name that is no parameter of the function.",
         (

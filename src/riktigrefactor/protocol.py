@@ -416,6 +416,10 @@ class ChangeTypeAnnotationRequest(AnnotationRequest):
     refactoring = "change-type-annotation"
 
 
+class AddOverrideMarkerRequest(CursorRequest):
+    refactoring = "add-override-marker"
+
+
 @dataclass(frozen=True)
 class IntroduceParameterRequest(_ExperimentalRequest):
     file: str

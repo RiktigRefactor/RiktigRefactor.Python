@@ -1,0 +1,8 @@
+{
+  "refuse": "marker-not-certain",
+  "spec": [
+    "Python §8.8 Class definitions"
+  ],
+  "notes": "Before Python 3.12, it is another decorator.",
+  "minimumPythonVersion": "3.12"
+}

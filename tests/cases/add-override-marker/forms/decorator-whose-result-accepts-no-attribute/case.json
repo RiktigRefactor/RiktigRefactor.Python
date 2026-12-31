@@ -1,0 +1,9 @@
+{
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.7 Function definitions",
+    "Python §3.3.2 Customizing attribute access"
+  ],
+  "notes": "Above @Frozen, typing.override would set an attribute of the Frozen object, which raises.",
+  "minimumPythonVersion": "3.12"
+}

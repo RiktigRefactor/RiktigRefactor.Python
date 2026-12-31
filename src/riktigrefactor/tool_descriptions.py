@@ -292,6 +292,17 @@ TOOL_DESCRIPTIONS = {
         ("parameters", "allowEvaluationOrderChanges"),
         ("parameters",),
     ),
+    "add-override-marker": ToolDescription(
+        "Puts `@override` directly above the `def` of a method that certainly overrides one of a base class, or above each such "
+        "method of a class, with the import of the marker, and proves that the program runs the same.",
+        "A type checker reports a missing marker, as mypy does with `explicit-override`, or a renamed base method should "
+        "not leave its overrides behind.",
+        "A cursor on the name of a method, or of a class for all its methods, where it is defined.",
+        "The base class is in the workspace or the standard library and has the member. The file has a marker, every "
+        "Python that the project accepts has `typing.override`, or the project declares `typing_extensions>=4.4`; the refusal "
+        "`marker-not-available` shows what to add by hand otherwise.",
+        ("marker-not-available", "base-not-known", "overrides-nothing"),
+    ),
     "add-type-annotation": ToolDescription(
         "Adds the types that you give to the parameters and the returned value of a function, or to a variable or an attribute, and proves "
         "that the program runs the same. It does not check that a type is right: run a type "

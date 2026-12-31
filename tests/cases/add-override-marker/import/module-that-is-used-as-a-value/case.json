@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §7.11 The import statement"
+  ],
+  "notes": "Code that gets the module could only list one more name, which is a limitation.",
+  "minimumPythonVersion": "3.12"
+}

@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "Python §7.11 The import statement"
+  ],
+  "notes": "The workspace reads __path__, which does not make every name one of a submodule.",
+  "minimumPythonVersion": "3.12"
+}

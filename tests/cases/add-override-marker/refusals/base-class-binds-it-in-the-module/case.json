@@ -1,0 +1,8 @@
+{
+  "refuse": "overrides-nothing",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.12 The global statement"
+  ],
+  "minimumPythonVersion": "3.12"
+}

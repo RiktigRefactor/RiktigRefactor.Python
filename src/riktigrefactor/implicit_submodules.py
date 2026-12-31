@@ -79,7 +79,13 @@ if sys.version_info < (3, 7):
 def submodule_that_the_program_may_miss(
     workspace: Workspace, module: str
 ) -> str | None:
-    """A submodule that the program may read as an attribute and have only because something imports `module`."""
+    return next(submodules_that_the_program_may_miss(workspace, module), None)
+
+
+def submodules_that_the_program_may_miss(
+    workspace: Workspace, module: str
+) -> Iterator[str]:
+    """Each that the program may read as an attribute and have only because something imports `module`."""
     for submodule in sorted(SUBMODULES_LOADED_IN_OTHER_PACKAGES.get(module, ())):
         key = ("reads without importing", submodule)
         if key not in workspace.analysis_cache:
@@ -87,8 +93,7 @@ def submodule_that_the_program_may_miss(
                 workspace, submodule
             )
         if workspace.analysis_cache[key]:
-            return submodule
-    return None
+            yield submodule
 
 
 def _reads_without_importing(workspace: Workspace, submodule: str) -> bool:

@@ -6,6 +6,7 @@ Only `Target` asks this module, which has no knowledge of the workspace, so that
 from __future__ import annotations
 
 import abc
+import ast
 import builtins
 import copyreg
 import importlib
@@ -214,6 +215,17 @@ def classes_it_stands_for(
         )
     except Exception:
         return None
+
+
+def is_kind_of_a_node(name: str) -> bool:
+    """Whether `ast.NodeVisitor` calls `visit_` and the name for some node; nothing is only an `ast.expr`."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # for a class of nodes that is deprecated
+        node = getattr(ast, name, None)
+    if not (isinstance(node, type) and issubclass(node, ast.AST)):
+        return False
+    is_a_kind_of_nodes = ast.AST in node.__bases__ and bool(node.__subclasses__())
+    return node is not ast.AST and not is_a_kind_of_nodes
 
 
 def names_that_builtins_has() -> frozenset[str]:

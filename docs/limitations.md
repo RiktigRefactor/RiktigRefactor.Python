@@ -409,6 +409,23 @@ This applies to every refactoring that checks for code using a module-level name
 - With `allowImportChanges`, a module's code can run earlier, later, or not at all.
 - `__module__`, tracebacks, and code outside the workspace that imports the function from its old module see the change.
 
+## Add Override Marker
+
+- What a base class is, the source says: code that replaces a class, a metaclass or the marker while the program runs is not looked for, and neither is a metaclass that leaves out a member or a base class, or `_ignore_` of an `Enum`.
+- A base class from outside the workspace and the standard library is not known, although type checkers may know it.
+  Its metaclass is not known either: one with a `__prepare__` that answers the name of the marker could give the method another decorator.
+- Code outside the workspace that reads the attribute that `typing.override` sets on a method is not seen, nor code that copies or lists all attributes of a function.
+- Code that lists the names of a module, or looks for a name that it computes, can find the import of the marker.
+- A method under an `if` in the body of a class gets a marker only with the cursor on it, and not with the cursor on the class.
+- `typing_extensions` counts only where `[project]` in `pyproject.toml` lists it in `dependencies`, and not from Poetry's table, `setup.cfg`, `setup.py` or a file of requirements.
+  Before Python 3.11, the tool does not read that list, so it never adds that import.
+- What importing `typing_extensions` does is known from its source, and not checked for the version that the project gets.
+- Whether a type checker accepts the marker is not checked.
+  Type checkers also ask for it on methods that only their declarations of the standard library have, which are refused.
+- Which members the standard library has depends on the Python that is checked: `visit_Num` of an `ast.NodeVisitor` gets the marker with 3.12, but `ast.Num` is gone in 3.14, and a type checker that is set to that version rejects the marker.
+  Check against the version that the type checker is set to.
+- Stub files (`.pyi`) are not changed.
+
 ## Add Type Annotation
 
 - Variables in the body of a class are refused, and so is an attribute that is assigned outside a function.

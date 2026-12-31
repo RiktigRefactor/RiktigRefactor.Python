@@ -16,6 +16,7 @@ This is aspirational; there will always be reasons it's not perfectly achievable
 
 ## Additional notes:
 
+- Mise is pretty close, providing both tasks and tools. Be sure to use `idiomatic_version_file_enable_tools` so tool versions can be updated by Dependabot or controlled by a CI matrix.
 - CI should run the same script as local development, ensuring consistency between local and CI environments.
   See the continuous-integration skill.
 - Two repos on the same machine should not interfere with each other's build or test processes.

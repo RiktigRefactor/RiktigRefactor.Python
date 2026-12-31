@@ -1,0 +1,6 @@
+{
+  "spec": [
+    "Python §8.8 Class definitions"
+  ],
+  "notes": "Constructors, private names, and methods that override nothing have no marker."
+}

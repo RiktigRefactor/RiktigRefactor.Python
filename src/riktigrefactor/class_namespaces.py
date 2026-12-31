@@ -132,7 +132,7 @@ def _is_plain_base(
     return (
         found is not None
         and found.is_class
-        and _is_plain_standard_metaclass(target, target.metaclass_of(found))
+        and is_plain_standard_metaclass(target, target.metaclass_of(found))
     )
 
 
@@ -150,7 +150,7 @@ def _is_plain_metaclass(
             found is not None
             and found.is_class
             and target.is_subclass(found, TYPE)
-            and _is_plain_standard_metaclass(target, found)
+            and is_plain_standard_metaclass(target, found)
         )
     metaclass_file, metaclass = definition
     if id(metaclass) in seen:
@@ -169,7 +169,7 @@ def _is_plain_metaclass(
     )
 
 
-def _is_plain_standard_metaclass(target: Target, metaclass: StandardObject) -> bool:
+def is_plain_standard_metaclass(target: Target, metaclass: StandardObject) -> bool:
     if (
         metaclass.module,
         metaclass.name,

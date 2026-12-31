@@ -7,6 +7,7 @@ The answers to compare with are the expressions that the refactorings used befor
 from __future__ import annotations
 
 import abc
+import ast
 import builtins
 import collections.abc
 import enum
@@ -202,6 +203,14 @@ def _classes_it_stands_for(found: object) -> list[type] | None:
         return None
 
 
+def _is_kind_of_a_node(name: str) -> bool:
+    node = getattr(ast, name, None)
+    if not (isinstance(node, type) and issubclass(node, ast.AST)):
+        return False
+    is_a_kind_of_nodes = ast.AST in node.__bases__ and bool(node.__subclasses__())
+    return node is not ast.AST and not is_a_kind_of_nodes
+
+
 def _live_bases() -> dict[object, str]:
     found = {}
     for path, names in names_of_standard_bases.NAMES_OF_STANDARD_BASES.items():
@@ -264,6 +273,13 @@ def main() -> None:
         )
     for name in ("__annotations__", "__annotate__"):  # `hasattr` made them
         vars(builtins).pop(name, None)
+    for name in [*dir(ast), "missing"]:
+        comparison.check(
+            name,
+            "is a kind of a node",
+            _is_kind_of_a_node(name),
+            RUNNING_PYTHON.is_kind_of_a_node(name),
+        )
     _LIVE_BASES.update(_live_bases())
     for module in list(modules()):
         # `_pydatetime` says that its name is `datetime`, and setuptools may be what `distutils` is.

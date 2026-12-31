@@ -1,0 +1,9 @@
+{
+  "refuse": "overrides-nothing",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §8.8 Class definitions"
+  ],
+  "notes": "typeshed declares read for io.IOBase, which does not have it.",
+  "minimumPythonVersion": "3.12"
+}

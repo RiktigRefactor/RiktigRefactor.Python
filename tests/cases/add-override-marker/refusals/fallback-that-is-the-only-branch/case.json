@@ -1,0 +1,7 @@
+{
+  "refuse": "marker-not-certain",
+  "spec": [
+    "Python §8.8 Class definitions"
+  ],
+  "notes": "Type checkers do not know it."
+}
