@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "Registry"
+  },
+  "refuse": "string-names-symbol",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "pickle finds the class by its module and the qualified name in the string, which names the renamed class."
+}
