@@ -1,0 +1,7 @@
+[project]
+name = "shop"
+version = "1"
+requires-python = ">=3.7"
+
+[tool.setuptools]
+py-modules = ["main", "price"]

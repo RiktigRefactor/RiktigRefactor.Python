@@ -1148,9 +1148,10 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "marker-not-available": Explanation(
-        "Add Override Marker: the file has no marker above the class, and the tool can add no import that certainly works: the project accepts a Python before 3.12, which has no `typing.override`, and does not declare that it always needs `typing_extensions` 4.4 or later.",
+        "Add Override Marker: the file has no marker above the class, and the tool can add no import that certainly works: the other files that import a marker don't all have the same import, or it may not work in this one; and the project accepts a Python before 3.12, which has no `typing.override`, and does not declare that it always needs `typing_extensions` 4.4 or later.",
         (
-            "Add a module with a marker to the project, once, and its import to the file, as the suggestion shows.",
+            "Add a module with a marker to the project, once, and its import to one file, as the suggestion shows. From then on, the tool adds that import to the other files where it certainly works, as long as every file that imports a marker has the same one.",
+            "Where other files have an import of a marker already, the message says why the tool does not add it to this one.",
             "Or declare `typing_extensions>=4.4` in the `dependencies` of `pyproject.toml`, if the project may depend on it.",
         ),
     ),

@@ -493,11 +493,11 @@ def imports_of(path: str, tree: ast.Module) -> ImportsOfFile:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             found.absolute |= {
-                name for alias in node.names for name in _with_parents(alias.name)
+                name for alias in node.names for name in with_parents(alias.name)
             }
         elif isinstance(node, ast.ImportFrom) and node.level == 0:
             found.absolute |= {
-                *_with_parents(node.module),
+                *with_parents(node.module),
                 *(f"{node.module}.{alias.name}" for alias in node.names),
             }
         elif isinstance(node, ast.ImportFrom) and node.level <= len(directory) + 1:
@@ -517,7 +517,7 @@ def imports_of(path: str, tree: ast.Module) -> ImportsOfFile:
             if function in _FUNCTIONS_IMPORTING_BY_NAME and isinstance(
                 node.args[0].value, str
             ):
-                found.absolute |= _with_parents(node.args[0].value)
+                found.absolute |= with_parents(node.args[0].value)
         elif (
             isinstance(node, ast.Constant)
             and isinstance(node.value, str)
@@ -528,7 +528,7 @@ def imports_of(path: str, tree: ast.Module) -> ImportsOfFile:
     return found
 
 
-def _with_parents(name: str) -> set[str]:
+def with_parents(name: str) -> set[str]:
     parts = name.split(".")
     return {".".join(parts[:length]) for length in range(1, len(parts) + 1)}
 

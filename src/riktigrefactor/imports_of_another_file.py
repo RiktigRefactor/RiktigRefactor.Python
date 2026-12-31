@@ -79,7 +79,7 @@ def why_a_new_import_may_fail(
     )
     if has_such_an_import or ("." not in (name or "") and is_in_the_same_directory):
         return None
-    if not _is_shown_to_be_importable(context, target):
+    if not is_shown_to_be_importable(context, target):
         return (
             f"{importer.path} would import {name}, but no file shows that {target.path} can be imported by that name; "
             "its import root may be another directory."
@@ -92,7 +92,7 @@ def why_a_new_import_may_fail(
     return None
 
 
-def _is_shown_to_be_importable(context: AnalyzedWorkspace, target: SourceFile) -> bool:
+def is_shown_to_be_importable(context: AnalyzedWorkspace, target: SourceFile) -> bool:
     def root_and_package(file: SourceFile) -> tuple[Parts, str]:
         name = file.module_name or ""
         length = len(parts_of(file.path)) - name.count(".") - 1

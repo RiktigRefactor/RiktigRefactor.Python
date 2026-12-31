@@ -563,7 +563,7 @@ def naive_add_override_marker(
     workspace: Workspace, request: AddOverrideMarkerRequest
 ) -> dict[str, str]:
     """Writes `@override` above the method at the cursor, or above each of the class, on top of its other decorators, and the
-    import at the start of the file, unless the file has the word already.
+    import at the start of the file, as another file has it or else from `typing`, unless the file has the word already.
     """
     file = workspace.file(request.file)
     cursor = file.offset_of_position(request.position)
@@ -577,7 +577,13 @@ def naive_add_override_marker(
                 ):
                     method.decorator_list.insert(0, ast.Name(SPELLING, ast.Load()))
     if "from _override import override\n\n\nclass" not in file.text:
-        tree.body[:0] = ast.parse("from typing import override").body
+        imports = [
+            line
+            for path, other in sorted(workspace.files.items())
+            for line in other.text.splitlines()
+            if path != file.path and re.match(r"from \S+ import override\b", line)
+        ]
+        tree.body[:0] = ast.parse([*imports, "from typing import override"][0]).body
     return {file.path: unparse(tree) + "\n"}
 
 

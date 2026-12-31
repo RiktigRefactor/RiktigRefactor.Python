@@ -154,6 +154,7 @@
 - Add Override Marker:
   - Run an [adversarial pass](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#5-adversarial-pass) by another model than the one that wrote it, and add its attacks to the [corpus](docs/corpus.md).
   - The random programs of the corpus don't try it, and neither does FuzzTesting: add places to `find_refactoring_sites.py` there.
+  - `why_a_new_import_may_fail` in `imports_of_another_file.py`, which Move to Module and Move Static Member ask, accepts an import of the package in a module that a script imports by its short name, where it fails; `_why_not_only_a_part_of_its_package` in `agreed_marker.py` finds that.
   - The dependencies of Poetry, `setup.cfg` and `setup.py` are not read, so `typing_extensions` counts only from `[project]`.
 - Change Type Annotation:
   - Run an [adversarial pass](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#5-adversarial-pass) by another model than the one that wrote it, and add its attacks to the [corpus](docs/corpus.md).

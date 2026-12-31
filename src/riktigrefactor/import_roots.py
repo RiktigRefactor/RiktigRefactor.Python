@@ -155,7 +155,7 @@ def _find_files_run_from(workspace: Workspace, directory: Parts) -> set[str]:
     reached = {file.path for file in pending}
     if not pending:
         return reached
-    imports = _imports_of_files(workspace)
+    imports = imports_of_files(workspace)
     while pending:
         found = imports[pending.pop().path]
         for file in files.values():
@@ -168,7 +168,7 @@ def _find_files_run_from(workspace: Workspace, directory: Parts) -> set[str]:
     return reached
 
 
-def _imports_of_files(workspace: Workspace) -> dict[str, ImportsOfFile]:
+def imports_of_files(workspace: Workspace) -> dict[str, ImportsOfFile]:
     if "imports of files" not in workspace.analysis_cache:
         workspace.analysis_cache["imports of files"] = {
             path: imports_of(path, file.tree) for path, file in workspace.files.items()
@@ -190,7 +190,7 @@ def may_be_a_script(workspace: Workspace, file: SourceFile) -> bool:
         return True
     if any(_is_main_guard(node) for node in file.tree.body):
         return True
-    imports = _imports_of_files(workspace).values()
+    imports = imports_of_files(workspace).values()
     names = _names_of(file)
     place = parts_of(file.path)
     return not any(

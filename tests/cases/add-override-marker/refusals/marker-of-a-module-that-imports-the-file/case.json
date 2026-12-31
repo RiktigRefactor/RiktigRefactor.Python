@@ -1,0 +1,7 @@
+{
+  "refuse": "marker-not-available",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python \u00a75.3.1 The module cache"
+  ]
+}

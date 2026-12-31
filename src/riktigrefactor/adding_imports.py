@@ -63,7 +63,7 @@ def is_loaded_above(
     context: AnalyzedWorkspace, file: SourceFile, module: str, index: int
 ) -> bool:
     """An import among the statements of the file before the one at the index has loaded the module already."""
-    return not _imports_may_be_lazy(context, file) and any(
+    return not imports_may_be_lazy(context, file) and any(
         (isinstance(statement, ast.ImportFrom) and statement.module == module)
         or (
             isinstance(statement, ast.Import)
@@ -75,10 +75,16 @@ def is_loaded_above(
     )
 
 
-def _imports_may_be_lazy(context: AnalyzedWorkspace, file: SourceFile) -> bool:
+def imports_may_be_lazy(context: AnalyzedWorkspace, file: SourceFile) -> bool:
     """The file has `__lazy_modules__`, or code of the workspace may call `sys.set_lazy_imports`."""
     if uses_name(context, file, "__lazy_modules__"):
         return True
+    if "may make imports lazy" not in context.cache:
+        context.cache["may make imports lazy"] = _may_make_imports_lazy(context)
+    return bool(context.cache["may make imports lazy"])
+
+
+def _may_make_imports_lazy(context: AnalyzedWorkspace) -> bool:
     for other in context.workspace.files.values():
         for node in ast.walk(other.tree):
             spelling = getattr(node, "attr", getattr(node, "name", None))
