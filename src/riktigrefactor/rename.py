@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import keyword
 import re
 import unicodedata
 from collections.abc import Callable, Container, Iterable, Iterator, Mapping, Sequence
@@ -104,7 +103,7 @@ from riktigrefactor.semantics import (
     WorkspaceBindings,
     analyze_workspace,
 )
-from riktigrefactor.soft_keywords import SOFT_KEYWORDS
+from riktigrefactor.soft_keywords import SOFT_KEYWORDS, is_keyword
 from riktigrefactor.source_files import without_suffix
 from riktigrefactor.spelled_names import is_spelled_nowhere
 from riktigrefactor.star_imports import (
@@ -829,7 +828,7 @@ def _occurrences_to_rename(
 
 
 def _check_new_name(new_name: str) -> None:
-    if not new_name.isidentifier() or keyword.iskeyword(new_name):
+    if not new_name.isidentifier() or is_keyword(new_name):
         raise _refuse(
             RenameRefusalCodes.INVALID_IDENTIFIER,
             f"{new_name!r} is not a valid identifier.",

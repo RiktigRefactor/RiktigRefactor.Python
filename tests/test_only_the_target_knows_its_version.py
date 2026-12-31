@@ -13,8 +13,15 @@ import riktigrefactor
 
 PACKAGE = Path(riktigrefactor.__file__).parent
 TARGET = "target_python"
-LIBRARY_ANSWERS = {"library_of_the_running_python", "module_attributes"}
-"""The modules whose answers `Target` gives."""
+LIBRARY_ANSWERS = {
+    "compiler_of_the_running_python",
+    "library_of_the_running_python",
+    "module_attributes",
+    "names_of_the_running_python",
+    "probe",
+    "probe_client",
+}
+"""The modules that give the answers of `Target`, or ask the probe for them."""
 MODULES_THAT_TELL_ABOUT_THE_RUNNING_PYTHON = {
     "builtins",
     "copyreg",
@@ -46,22 +53,7 @@ ABOUT_THE_RUNNING_PYTHON = {
 }
 # About the target, and still to move; see TODO.md. This list may only shrink.
 NOT_MOVED_YET = {
-    ("extract_constant", "keyword"),
-    ("extract_method", "keyword"),
-    ("extract_object_from_arguments", "keyword"),
-    ("implicit_submodules", "version_info"),
-    ("independent_expressions", "keyword"),
-    ("inline_function", "keyword"),
-    ("make_method_static", "keyword"),
-    ("move_to_module", "keyword"),
-    ("names_looked_up", "version_info"),
-    ("new_local_name", "keyword"),
-    ("rename", "keyword"),
-    ("reorder_parameters", "keyword"),
     ("simplify_constant_condition", "compile"),
-    ("soft_keywords", "keyword"),
-    ("standard_library", "stdlib_module_names"),
-    ("standard_library", "version_info"),
 }
 
 

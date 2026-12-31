@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import ast
-import keyword
 import unicodedata
 
 from riktigrefactor import newer_syntax
 from riktigrefactor.protocol import RefusalError
 from riktigrefactor.rename_codes import RenameRefusalCodes
+from riktigrefactor.soft_keywords import is_keyword
 from riktigrefactor.workspace import SourceFile
 
 
@@ -18,7 +18,7 @@ class NewLocalNameCodes:
 
 
 def check_new_local_name(new_name: str) -> None:
-    if not new_name.isidentifier() or keyword.iskeyword(new_name):
+    if not new_name.isidentifier() or is_keyword(new_name):
         raise RefusalError(
             NewLocalNameCodes.INVALID_IDENTIFIER,
             f"{new_name!r} is not a valid identifier.",

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import keyword
 import re
 import warnings
 from collections.abc import Iterable, Iterator, Sequence
@@ -81,6 +80,7 @@ from riktigrefactor.semantics import (
     analyze_workspace,
     is_dunder_name,
 )
+from riktigrefactor.soft_keywords import is_keyword
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import warnings_about
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -781,7 +781,7 @@ def _why_not_nameable(names: Iterable[str], signature: _Signature) -> str | None
             return f"*{signature.var_positional} collects an argument, so those before it cannot be passed by keyword"
         if _would_be_mangled(name):
             return f"{name} is a private name, so it cannot be passed by keyword in a class"
-        if keyword.iskeyword(name):
+        if is_keyword(name):
             return f"{name} is a keyword of Python, so it cannot be passed by keyword"
     return None
 

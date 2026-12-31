@@ -1,3 +1,4 @@
+# ruff: noqa
 """Which attributes of a module object reach its namespace, derived from the running Python.
 
 `lib.__getattribute__("f")`, `lib.__setattr__("f", g)` and `lib.__dict__` read or change a global of `lib` by its
@@ -7,8 +8,6 @@ the module's own `__getattr__` and `__dir__` with names or for listings (PEP 562
 them shows. The other attributes of a module, of `types.ModuleType` and of `object` are plain.
 Only `Target` asks this module.
 """
-
-from __future__ import annotations
 
 import types
 
@@ -22,13 +21,15 @@ _ATTRIBUTES_A_MODULE_MAY_HAVE = (
 )
 
 
-def _fresh_module() -> types.ModuleType:
+def _fresh_module():
+    # type: () -> types.ModuleType
     module = types.ModuleType("probe")
     setattr(module, _PROBE_GLOBAL, 1)
     return module
 
 
-def _reaches_the_namespace(name: str) -> bool:
+def _reaches_the_namespace(name):
+    # type: (str) -> bool
     module = _fresh_module()
     value = getattr(module, name, None)
     if value is module.__dict__:
@@ -55,12 +56,15 @@ def _reaches_the_namespace(name: str) -> bool:
     return False
 
 
-def _functions_python_calls_on_a_module() -> set[str]:
+def _functions_python_calls_on_a_module():
+    # type: () -> set[str]
     module = _fresh_module()
-    called: set[str] = set()
+    called = set()  # type: set[str]
 
-    def recorder(name: str) -> object:
-        def record(*arguments: object) -> list[str]:
+    def recorder(name):
+        # type: (str) -> object
+        def record(*arguments):
+            # type: (*object) -> list[str]
             called.add(name)
             if name == "__getattr__":
                 raise AttributeError(arguments[0] if arguments else "")
@@ -81,7 +85,8 @@ def _functions_python_calls_on_a_module() -> set[str]:
     return called
 
 
-def attributes_reaching_the_namespace() -> frozenset[str]:
+def attributes_reaching_the_namespace():
+    # type: () -> frozenset[str]
     names = (
         set(dir(_fresh_module()))
         | set(dir(types.ModuleType))
@@ -93,7 +98,8 @@ def attributes_reaching_the_namespace() -> frozenset[str]:
     )
 
 
-def plain_attributes() -> frozenset[str]:
+def plain_attributes():
+    # type: () -> frozenset[str]
     names = (
         set(dir(_fresh_module()))
         | set(dir(types.ModuleType))

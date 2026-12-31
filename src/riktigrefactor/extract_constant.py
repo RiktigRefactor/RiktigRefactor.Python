@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import keyword
 import unicodedata
 from dataclasses import replace
 
@@ -62,6 +61,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
+from riktigrefactor.soft_keywords import is_keyword
 from riktigrefactor.source_statements import (
     expressions_by_span,
     is_fully_parenthesized,
@@ -237,7 +237,7 @@ def _check_dynamic_access(context: AnalyzedWorkspace, constant: Symbol) -> None:
 
 
 def _check_constant_name(name: object) -> None:
-    if not isinstance(name, str) or not name.isidentifier() or keyword.iskeyword(name):
+    if not isinstance(name, str) or not name.isidentifier() or is_keyword(name):
         raise RefusalError(
             ExtractConstantCodes.INVALID_CONSTANT_NAME,
             f"{name!r} is not a valid identifier.",

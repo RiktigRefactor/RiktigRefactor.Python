@@ -1,9 +1,9 @@
+# ruff: noqa
 """What the standard library and the builtins of the running Python are, in plain data.
 
-Only `Target` asks this module, which has no knowledge of the workspace, so that a process of another Python can run it.
+Only `Target` asks this module, which has no knowledge of the workspace, so that the probe can run it.
+It must run on every Python that a project can have, without npm/older_python.py.
 """
-
-from __future__ import annotations
 
 import abc
 import ast
@@ -19,7 +19,7 @@ import types
 import typing
 import warnings
 
-from riktigrefactor.standard_library import (
+from riktigrefactor.names_of_the_running_python import (
     MODULES_THAT_DO_SOMETHING_WHEN_IMPORTED,
     STANDARD_LIBRARY_MODULES,
 )
@@ -27,7 +27,6 @@ from riktigrefactor.standard_object import (
     CLASS,
     MODULE,
     OTHER_OBJECT,
-    Expression,
     StandardObject,
 )
 
@@ -36,10 +35,10 @@ class _MissingError(Exception):
     pass
 
 
-_DESCRIPTIONS: dict[int, tuple[StandardObject, object]] = {}
+_DESCRIPTIONS = {}  # type: dict[int, tuple[StandardObject, object]]
 """By the identity of the object, which is kept, so that no other object can get its identity."""
-_OBJECTS: dict[tuple[str, str], object] = {}
-_TYPES: dict[str, type] = {
+_OBJECTS = {}  # type: dict[tuple[str, str], object]
+_TYPES = {  # type: dict[str, type]
     "EllipsisType": type(...),  # new in `types` in Python 3.10, as is `NoneType`
     "NoneType": type(None),
     **{name: found for name, found in vars(types).items() if isinstance(found, type)},
@@ -50,7 +49,8 @@ _NAMES_OF_TYPES = {
 }
 
 
-def standard_object(module: str, path: str) -> StandardObject | None:
+def standard_object(module, path):
+    # type: (str, str) -> StandardObject | None
     """None also for `None`, which is what some names have on other systems."""
     try:
         found = _find(module, path) if path else None
@@ -59,7 +59,8 @@ def standard_object(module: str, path: str) -> StandardObject | None:
     return None if found is None else _described(found, module, path)
 
 
-def kind_of_member(module: str, name: str) -> str | None:
+def kind_of_member(module, name):
+    # type: (str, str) -> str | None
     """None when the module does not have it."""
     if not name:
         return None
@@ -69,7 +70,8 @@ def kind_of_member(module: str, name: str) -> str | None:
         return None
 
 
-def _find(module: str, path: str) -> object:
+def _find(module, path):
+    # type: (str, str) -> object
     top = module.partition(".")[0]
     if (
         top not in STANDARD_LIBRARY_MODULES
@@ -77,7 +79,7 @@ def _find(module: str, path: str) -> object:
     ):
         raise _MissingError
     try:
-        found: object = importlib.import_module(module)
+        found = importlib.import_module(module)  # type: object
         for name in path.split(".") if path else ():
             found = getattr(found, name)
     except (ImportError, AttributeError) as error:
@@ -85,13 +87,15 @@ def _find(module: str, path: str) -> object:
     return found
 
 
-def _kind_of(found: object) -> str:
+def _kind_of(found):
+    # type: (object) -> str
     if isinstance(found, type):
         return CLASS
     return MODULE if isinstance(found, types.ModuleType) else OTHER_OBJECT
 
 
-def _described(found: object, module: str, path: str) -> StandardObject:
+def _described(found, module, path):
+    # type: (object, str, str) -> StandardObject
     """Of the object that the path leads to."""
     if id(found) not in _DESCRIPTIONS:
         kind = _kind_of(found)
@@ -107,14 +111,15 @@ def _described(found: object, module: str, path: str) -> StandardObject:
     return _DESCRIPTIONS[id(found)][0]
 
 
-def _own_path(found: object) -> tuple[str, str] | None:
+def _own_path(found):
+    # type: (object) -> tuple[str, str] | None
     """The name that the object has itself, unless that leads to nothing or to another object, as for a class of
     `_pydatetime`.
     """
     if id(found) in _NAMES_OF_TYPES:
         return "types", _NAMES_OF_TYPES[id(found)]
-    module: object = getattr(found, "__module__", None)
-    path: object = getattr(found, "__qualname__", None)
+    module = getattr(found, "__module__", None)  # type: object
+    path = getattr(found, "__qualname__", None)  # type: object
     if isinstance(found, types.ModuleType):
         module, path = found.__name__, ""
     if not isinstance(module, str) or not isinstance(path, str):
@@ -125,22 +130,26 @@ def _own_path(found: object) -> tuple[str, str] | None:
         return None
 
 
-def _described_class(found: type, owner: StandardObject, how: str) -> StandardObject:
+def _described_class(found, owner, how):
+    # type: (type, StandardObject, str) -> StandardObject
     """Of a class that is reached from the owner, and may have no name in any module."""
-    return _described(found, owner.module, f"{owner.path}.{how}".lstrip("."))
+    return _described(found, owner.module, (owner.path + "." + how).lstrip("."))
 
 
-def _object_of(described: StandardObject) -> object:
+def _object_of(described):
+    # type: (StandardObject) -> object
     return _object_at(described.module, described.path)
 
 
-def _class_of(described: StandardObject) -> type:
+def _class_of(described):
+    # type: (StandardObject) -> type
     found = _object_of(described)
     assert isinstance(found, type)
     return found
 
 
-def _object_at(module: str, path: str) -> object:
+def _object_at(module, path):
+    # type: (str, str) -> object
     if (module, path) in _OBJECTS:
         return _OBJECTS[module, path]
     if module == "types" and path in _TYPES:
@@ -148,68 +157,75 @@ def _object_at(module: str, path: str) -> object:
     return _find(module, path)
 
 
-def metaclass_of(described: StandardObject) -> StandardObject:
+def metaclass_of(described):
+    # type: (StandardObject) -> StandardObject
     return _described_class(type(_object_of(described)), described, "__class__")
 
 
-def is_abstract(described: StandardObject) -> bool:
+def is_abstract(described):
+    # type: (StandardObject) -> bool
     """Before Python 3.11, `Mapping[str, int]` counts as a class, and as an abstract one, although `type` says
     `GenericAlias`.
     """
     return isinstance(_object_of(described), abc.ABCMeta)
 
 
-def mro_of(described: StandardObject) -> tuple[StandardObject, ...]:
+def mro_of(described):
+    # type: (StandardObject) -> tuple[StandardObject, ...]
     return tuple(
-        _described_class(ancestor, described, f"__mro__[{number}]")
+        _described_class(ancestor, described, "__mro__[%d]" % number)
         for number, ancestor in enumerate(_class_of(described).__mro__)
     )
 
 
-def is_subclass(described: StandardObject, of: StandardObject) -> bool:
+def is_subclass(described, of):
+    # type: (StandardObject, StandardObject) -> bool
     """As `issubclass` says, which also counts what an abstract class recognizes by its methods; it raises `TypeError`
     for some protocols.
     """
     return issubclass(_class_of(described), _class_of(of))
 
 
-def has_attribute(described: StandardObject, name: str) -> bool:
+def has_attribute(described, name):
+    # type: (StandardObject, str) -> bool
     return hasattr(_object_of(described), name)
 
 
-def names_in_class_body(described: StandardObject) -> frozenset[str]:
+def names_in_class_body(described):
+    # type: (StandardObject) -> frozenset[str]
     """What the class defines itself, without what it inherits."""
     return frozenset(vars(_object_of(described)))
 
 
-def listed_names(described: StandardObject) -> frozenset[str]:
+def listed_names(described):
+    # type: (StandardObject) -> frozenset[str]
     """What `dir` gives."""
     return frozenset(dir(_object_of(described)))
 
 
-def generic_origin_of(described: StandardObject) -> StandardObject | None:
+def generic_origin_of(described):
+    # type: (StandardObject) -> StandardObject | None
     """`dict` for `typing.Dict`."""
     origin = getattr(_object_of(described), "__origin__", None)
     if origin is None:
         return None
-    return _described(origin, described.module, f"{described.path}.__origin__")
+    return _described(origin, described.module, described.path + ".__origin__")
 
 
-def classes_it_stands_for(
-    described: StandardObject,
-) -> tuple[StandardObject, ...] | None:
+def classes_it_stands_for(described):
+    # type: (StandardObject) -> tuple[StandardObject, ...] | None
     """The classes that a base class of the standard library makes the class inherit from, as NamedTuple does."""
     found = _object_of(described)
     if isinstance(found, type) and found is not typing.NamedTuple:
         return (described,)
     try:
-        derived: object = types.new_class(
+        derived = types.new_class(  # type: object
             "Derived", (found,), exec_body=lambda body: body.update(__module__=__name__)
         )
         if not isinstance(derived, type):
             return None  # `_Call`, for `unittest.mock.call`, which answers `__mro__` with anything before Python 3.7
         return tuple(
-            _described_class(ancestor, described, f"<derived>.__mro__[{number}]")
+            _described_class(ancestor, described, "<derived>.__mro__[%d]" % number)
             for number, ancestor in enumerate(derived.__mro__)
             if number > 0
         )
@@ -217,7 +233,8 @@ def classes_it_stands_for(
         return None
 
 
-def is_kind_of_a_node(name: str) -> bool:
+def is_kind_of_a_node(name):
+    # type: (str) -> bool
     """Whether `ast.NodeVisitor` calls `visit_` and the name for some node; nothing is only an `ast.expr`."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # for a class of nodes that is deprecated
@@ -228,12 +245,14 @@ def is_kind_of_a_node(name: str) -> bool:
     return node is not ast.AST and not is_a_kind_of_nodes
 
 
-def names_that_builtins_has() -> frozenset[str]:
+def names_that_builtins_has():
+    # type: () -> frozenset[str]
     """What `hasattr(builtins, name)` holds for, which includes `__class__`."""
     return frozenset([*dir(builtins), *dir(types.ModuleType)])
 
 
-def global_names(module: str) -> frozenset[str]:
+def global_names(module):
+    # type: (str) -> frozenset[str]
     """Without those that the module computes when they are read."""
     try:
         return frozenset(vars(_find(module, "")))
@@ -241,12 +260,14 @@ def global_names(module: str) -> frozenset[str]:
         return frozenset()
 
 
-def global_names_of_every_module() -> frozenset[str]:
+def global_names_of_every_module():
+    # type: () -> frozenset[str]
     """Such as `__name__`."""
     return frozenset(vars(types.ModuleType("any")))
 
 
-def names_a_star_import_binds(module: str) -> frozenset[str] | None:
+def names_a_star_import_binds(module):
+    # type: (str) -> frozenset[str] | None
     try:
         found = _find(module, "")
     except _MissingError:
@@ -258,7 +279,8 @@ def names_a_star_import_binds(module: str) -> frozenset[str] | None:
     )
 
 
-def reading_it_warns(module: str, name: str) -> bool:
+def reading_it_warns(module, name):
+    # type: (str, str) -> bool
     """As `ast.Num` does. The module may keep the name among its globals once something has read it, so ask its
     `__getattr__` itself.
     """
@@ -274,7 +296,8 @@ def reading_it_warns(module: str, name: str) -> bool:
     return bool(warned)
 
 
-def has_module(top_level_module: str) -> bool:
+def has_module(top_level_module):
+    # type: (str) -> bool
     """Also one that is installed; True when that is not certain."""
     try:
         return importlib.util.find_spec(top_level_module) is not None
@@ -282,7 +305,8 @@ def has_module(top_level_module: str) -> bool:
         return True
 
 
-def attributes_with_internals_of_functions() -> frozenset[str]:
+def attributes_with_internals_of_functions():
+    # type: () -> frozenset[str]
     """Such as `f_code`, `co_consts` and `gi_frame`."""
     types_with_internals = (
         getattr(types, "AsyncGeneratorType", types.GeneratorType),  # new in Python 3.6
@@ -303,17 +327,19 @@ def attributes_with_internals_of_functions() -> frozenset[str]:
     )
 
 
-def functions_creating_a_class_with_keywords() -> frozenset[str]:
+def functions_creating_a_class_with_keywords():
+    # type: () -> frozenset[str]
     """Such as `types.new_class(name, bases, kwds)`, derived from their signatures."""
     return frozenset(
-        f"types.{name}"
+        "types." + name
         for name, function in vars(types).items()
         if inspect.isfunction(function)
         and "kwds" in inspect.signature(function).parameters
     )
 
 
-def names_giving_keywords_for_new() -> frozenset[str]:
+def names_giving_keywords_for_new():
+    # type: () -> frozenset[str]
     """`copyreg.__newobj_ex__`, which `__reduce__` can give with any class and keywords."""
     return frozenset(
         name
@@ -322,7 +348,8 @@ def names_giving_keywords_for_new() -> frozenset[str]:
     )
 
 
-def functions_of_site() -> frozenset[str]:
+def functions_of_site():
+    # type: () -> frozenset[str]
     return frozenset(
         name for name, member in vars(site).items() if inspect.isfunction(member)
     )
@@ -335,7 +362,8 @@ class _ClassOfTheProgram:
     """Stands for a class of the workspace in an annotation that is evaluated here."""
 
 
-def gives_an_annotation(expression: Expression) -> bool:
+def gives_an_annotation(expression):
+    # type: (Expression) -> bool
     """Whether evaluating it, with objects of the standard library, gives something other than a string or an error.
 
     It is one of `("constant", value)`, `("standard object", module, path)`, `("class of the program",)`,
@@ -352,7 +380,8 @@ def gives_an_annotation(expression: Expression) -> bool:
         return False
 
 
-def _evaluated(expression: Expression) -> object:
+def _evaluated(expression):
+    # type: (Expression) -> object
     kind, *parts = expression
     if kind == "constant":
         return parts[0]

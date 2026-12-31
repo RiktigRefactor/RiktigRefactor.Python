@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import keyword
 import re
 import unicodedata
 from collections.abc import Callable
@@ -51,6 +50,7 @@ from riktigrefactor.semantics import (
     analyze_workspace,
     mangled_name,
 )
+from riktigrefactor.soft_keywords import is_keyword
 from riktigrefactor.source_statements import newline_of
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.visible_outside import warnings_about
@@ -332,7 +332,7 @@ def _new_receiver_name(
             location,
         )
 
-    if not name.isidentifier() or keyword.iskeyword(name) or name.startswith("__"):
+    if not name.isidentifier() or is_keyword(name) or name.startswith("__"):
         raise taken("it is not a plain identifier")
     for node in ast.walk(method):
         used = []

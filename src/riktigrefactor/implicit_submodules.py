@@ -7,9 +7,9 @@
 from __future__ import annotations
 
 import ast
-import sys
 from collections.abc import Iterator
 
+from riktigrefactor.probe_client import version_that_decides
 from riktigrefactor.semantics import Symbol, SymbolKind, analyze_workspace
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -49,7 +49,7 @@ SUBMODULES_LOADED_IN_OTHER_PACKAGES = {
 the package of the submodule alone does not (derived by a test).
 """
 
-if sys.version_info < (3, 7):
+if version_that_decides("submodules") < (3, 7):
     # There `types`, which these import, loads it too.
     SUBMODULES_LOADED_IN_OTHER_PACKAGES.update(
         {

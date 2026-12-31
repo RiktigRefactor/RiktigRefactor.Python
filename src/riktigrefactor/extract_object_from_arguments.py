@@ -9,7 +9,6 @@ import argparse
 import ast
 import copy
 import inspect
-import keyword
 import re
 import unicodedata
 from collections.abc import Container, Iterator
@@ -68,6 +67,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
+from riktigrefactor.soft_keywords import is_keyword
 from riktigrefactor.source_files import parts_of
 from riktigrefactor.source_statements import newline_of, statement_fills_its_lines
 from riktigrefactor.spelled_names import is_spelled_nowhere
@@ -426,7 +426,7 @@ class _Grouping:
         for name in (self.type_name, self.parameter_name):
             if (
                 not name.isidentifier()
-                or keyword.iskeyword(name)
+                or is_keyword(name)
                 or name.startswith("__")
                 or unicodedata.normalize("NFKC", name) != name
             ):

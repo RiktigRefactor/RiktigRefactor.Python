@@ -22,6 +22,7 @@ from riktigrefactor.enclosing_project import (
     check_is_a_whole_project,
     directories_up_to_the_repository,
 )
+from riktigrefactor.probe_client import PROBE
 from riktigrefactor.protocol import (
     PYTHON_OPTION,
     RefusalCodes,
@@ -34,7 +35,9 @@ from riktigrefactor.toml_values import TomlError, read_toml
 from riktigrefactor.version_specifiers import SpecifierError, minor_versions_allowed
 
 OLDEST_VERSION = (3, 5)
-RUNNING_VERSION = (sys.version_info[0], sys.version_info[1])
+RUNNING_VERSION = (
+    (sys.version_info[0], sys.version_info[1]) if PROBE is None else PROBE.version
+)
 SETTINGS_FILE = "riktig.toml"
 _PYPROJECT = "pyproject.toml"
 _VERSION = re.compile(r"([0-9]{1,4})\.([0-9]{1,4})(?:\.[0-9]{1,4})?")

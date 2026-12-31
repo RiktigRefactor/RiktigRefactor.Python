@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import keyword
 from collections.abc import Callable
 from typing import Tuple, Union
 
@@ -66,6 +65,7 @@ from riktigrefactor.semantics import (
     analyze_workspace,
     attribute_names_spelled_by,
 )
+from riktigrefactor.soft_keywords import is_keyword
 from riktigrefactor.source_files import (
     names_the_path_may_be_imported_as,
     without_suffix,
@@ -992,7 +992,7 @@ def path_of_new_module(workspace: Workspace, source: SourceFile, name: str) -> s
 
     package, _, last = name.rpartition(".")
     if not all(
-        part.isidentifier() and not keyword.iskeyword(part) for part in name.split(".")
+        part.isidentifier() and not is_keyword(part) for part in name.split(".")
     ):
         raise unusable("it is not a dotted name of identifiers")
     if source.module_name is None or package != source.containing_package_name:

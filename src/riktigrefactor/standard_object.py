@@ -1,38 +1,44 @@
-"""How `Target` describes a builtin or an object of the standard library, in plain data that any Python can read."""
+# ruff: noqa
+"""How `Target` describes a builtin or an object of the standard library, in plain data that any Python can read.
 
-from __future__ import annotations
+The probe imports this module, so it must run on every Python that a project can have.
+"""
 
-from dataclasses import dataclass
-from typing import Tuple
+from typing import NamedTuple, Tuple
 
 CLASS = "class"
 MODULE = "module"
 OTHER_OBJECT = "other"
 
 
-@dataclass(frozen=True)
-class StandardObject:
-    """An object of the standard library or a builtin. Two are equal exactly when they are the same object."""
+class StandardObject(
+    NamedTuple(
+        "StandardObject",
+        [("module", str), ("path", str), ("name", str), ("kind", str)],
+    )
+):
+    """An object of the standard library or a builtin. Two are equal exactly when they are the same object.
 
-    module: str
-    path: str
-    """By which the object is found in the module, whatever name led to it: `collections.abc` and `Mapping` also for
-    `typing.Mapping.__origin__`. Empty for a module."""
-    name: str
-    """Its `__name__`: `coroutine` for `types.CoroutineType`."""
-    kind: str
-    """`CLASS`, `MODULE`, or `OTHER_OBJECT`."""
+    `path` is that by which the object is found in the module, whatever name led to it: `collections.abc` and `Mapping`
+    also for `typing.Mapping.__origin__`. It is empty for a module. `name` is its `__name__`: `coroutine` for
+    `types.CoroutineType`. `kind` is `CLASS`, `MODULE`, or `OTHER_OBJECT`.
+    """
+
+    __slots__ = ()
 
     @property
-    def is_class(self) -> bool:
+    def is_class(self):
+        # type: () -> bool
         return self.kind == CLASS
 
     @property
-    def is_module(self) -> bool:
+    def is_module(self):
+        # type: () -> bool
         return self.kind == MODULE
 
 
-def builtin_class(name: str) -> StandardObject:
+def builtin_class(name):
+    # type: (str) -> StandardObject
     return StandardObject("builtins", name, name, CLASS)
 
 

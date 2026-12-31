@@ -10,7 +10,6 @@ import argparse
 import ast
 import copy
 import io
-import keyword
 import unicodedata
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -61,6 +60,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
+from riktigrefactor.soft_keywords import is_keyword
 from riktigrefactor.source_statements import (
     is_fully_parenthesized,
     lines_of_statement,
@@ -391,7 +391,7 @@ def _check_new_local_names(
             )
         if (
             not new.isidentifier()
-            or keyword.iskeyword(new)
+            or is_keyword(new)
             or unicodedata.normalize("NFKC", new) != new
         ):
             raise _refuse(

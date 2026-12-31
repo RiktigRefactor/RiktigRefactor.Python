@@ -27,6 +27,7 @@ from riktigrefactor.partly_constant_conditions import (
     SimplerCondition,
     span_with_parentheses,
 )
+from riktigrefactor.probe_client import PROBE, is_moved
 from riktigrefactor.protocol import (
     RefusalCodes,
     RefusalError,
@@ -248,6 +249,17 @@ def _constant_truth_value(file: SourceFile, test: ast.expr) -> bool | None:
     """The truth of an expression made only of literals; None for any other."""
     if _first_part_that_is_not_constant(test) is not None:
         return None
+    if PROBE is not None and is_moved("constants"):
+        truth, name, message = PROBE.ask(
+            "compiler_of_the_running_python", "truth_of_literals", ast.unparse(test)
+        )
+        if name:
+            raise RefusalError(
+                SimplifyConstantConditionCodes.CONDITION_RAISES,
+                f"Evaluating the condition raises {name}: {message}",
+                file.location_of_node(test),
+            )
+        return bool(truth)
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error")

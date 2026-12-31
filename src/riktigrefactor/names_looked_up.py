@@ -6,8 +6,11 @@ with an object that records what is looked up on it.
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Iterable
+
+from riktigrefactor.probe_client import version_that_decides
+
+_VERSION = version_that_decides("names")
 
 NAMES_THE_LANGUAGE_LOOKS_UP = frozenset(
     [
@@ -24,7 +27,7 @@ NAMES_THE_LANGUAGE_LOOKS_UP = frozenset(
         "tell",
         "throw",
         "write",
-        *(["items"] if sys.version_info < (3, 6) else []),
+        *(["items"] if _VERSION < (3, 6) else []),
     ]
 )
 """What the syntax, the builtins, and the methods of builtin types look up: those of mappings in `**x`, `{**x}`, and
@@ -225,7 +228,7 @@ NAMES_LOOKED_UP_BY_CALLS: dict[str, str] = {
     "weakref.WeakKeyDictionary": "items",
     "weakref.WeakValueDictionary": "items",
 }
-if sys.version_info < (3, 6):
+if _VERSION < (3, 6):
     # Later versions look up much less, so these would only make the tool refuse more there.
     NAMES_LOOKED_UP_BY_CALLS.update(
         {

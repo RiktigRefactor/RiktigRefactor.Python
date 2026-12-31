@@ -13,7 +13,7 @@ import io
 import os
 import re
 import tokenize
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,7 @@ from riktigrefactor import syntax_trees
 from riktigrefactor.enclosing_project import check_is_a_whole_project
 from riktigrefactor.names_in_build_files import BuildFile, build_files_in
 from riktigrefactor.names_in_stubs import StubFile, stub_files_in
+from riktigrefactor.probe_client import ASKS_IN_BATCHES, PROBE
 from riktigrefactor.protocol import (
     Location,
     Position,
@@ -271,6 +272,21 @@ def _decode_source(path: str, data: bytes) -> tuple[str, bool]:
     return text, has_byte_order_mark
 
 
+def _questions_about_files(
+    root: Path, paths: Iterable[Path]
+) -> Iterator[tuple[str, str, tuple[str, ...]]]:
+    for path in paths:
+        relative = path.relative_to(root).as_posix()
+        try:
+            text, _ = _decode_source(relative, path.read_bytes())
+        except RefusalError:
+            continue
+        compiler = "compiler_of_the_running_python"
+        yield compiler, "tree_digest", (relative, text, "exec")
+        yield compiler, "check_compiles", (relative, text)
+        yield compiler, "module_scope", (relative, text)
+
+
 class Workspace:
     """A project root directory and the parsed Python files under it (see source_files.py)."""
 
@@ -340,6 +356,8 @@ class Workspace:
             return file
 
         source, held_back = python_files(root_path)
+        if PROBE is not None and ASKS_IN_BATCHES:
+            PROBE.ask_soon(_questions_about_files(root_path, source))
         files = [read(path) for path in source]
         candidates: dict[str, SourceFile] = {}
         holders: dict[str, str] = {}
@@ -347,7 +365,10 @@ class Workspace:
             try:
                 candidate = read(path)
             except RefusalError as refusal:
-                if refusal.code == RefusalCodes.NESTED_TOO_DEEPLY:
+                if refusal.code in (
+                    RefusalCodes.NESTED_TOO_DEEPLY,
+                    RefusalCodes.PYTHON_NOT_AVAILABLE,
+                ):
                     raise  # the program can import it
                 continue  # it is not for this version of Python, so the program cannot import it
             candidates[candidate.path] = candidate

@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import ast
 import copy
-import keyword
 import re
 import unicodedata
 from collections.abc import Iterator
@@ -73,7 +72,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     analyze_workspace,
 )
-from riktigrefactor.soft_keywords import SOFT_KEYWORDS
+from riktigrefactor.soft_keywords import SOFT_KEYWORDS, is_keyword
 from riktigrefactor.source_statements import (
     continues_the_line_before,
     is_fully_parenthesized,
@@ -117,7 +116,7 @@ def _check_function_name(name: object) -> None:
 
     if not isinstance(name, str) or not name.isidentifier():
         raise invalid("is not a valid identifier")
-    if keyword.iskeyword(name) or name in SOFT_KEYWORDS:
+    if is_keyword(name) or name in SOFT_KEYWORDS:
         raise invalid("is a keyword")
     if unicodedata.normalize("NFKC", name) != name:
         raise invalid(

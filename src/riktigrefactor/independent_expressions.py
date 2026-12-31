@@ -8,7 +8,6 @@ may raise `NameError`, and an attribute, an operator, or a subscript may run any
 from __future__ import annotations
 
 import ast
-import keyword
 from collections.abc import Iterable, Iterator
 
 from riktigrefactor.class_namespaces import origin_of_expression, standard_object
@@ -31,6 +30,7 @@ from riktigrefactor.semantics import (
     Symbol,
     SymbolKind,
 )
+from riktigrefactor.soft_keywords import is_keyword
 from riktigrefactor.workspace import SourceFile
 
 _NUMBERS = (int, float, complex)
@@ -285,7 +285,7 @@ class IndependentExpressions:
             return annotation.value is None or (
                 isinstance(annotation.value, str)
                 and annotation.value.isidentifier()
-                and not keyword.iskeyword(annotation.value)
+                and not is_keyword(annotation.value)
             )
         if isinstance(annotation, (ast.Name, ast.Attribute)):
             name = self._typing_name(file, annotation)

@@ -1,6 +1,17 @@
-"""`keyword.softkwlist`, which is empty before Python 3.10 and new in 3.9."""
+"""The keywords of the Python that the workspace is checked against."""
 
-import keyword
+from riktigrefactor import names_of_the_running_python
+from riktigrefactor.probe_client import PROBE, is_moved
 
-SOFT_KEYWORDS = frozenset({*getattr(keyword, "softkwlist", []), "_", "case", "match"})
+_KEYWORDS = names_of_the_running_python.KEYWORDS
+_SOFT_KEYWORDS = names_of_the_running_python.SOFT_KEYWORDS
+if PROBE is not None and is_moved("keywords"):
+    _KEYWORDS = PROBE.keywords
+    _SOFT_KEYWORDS = PROBE.soft_keywords
+
+SOFT_KEYWORDS = _SOFT_KEYWORDS | {"_", "case", "match"}
 """Also refused where they are ordinary names yet, because the program may move to a later Python."""
+
+
+def is_keyword(name: str) -> bool:
+    return name in _KEYWORDS

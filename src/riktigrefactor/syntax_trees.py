@@ -15,6 +15,10 @@ import tokenize
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypeVar, overload
 
+from riktigrefactor.compiler_of_the_running_python import (
+    DoesNotParseError,
+    digest_of_tree,
+)
 from riktigrefactor.f_string_positions import (
     POSITIONS_MAY_BE_WRONG,
     correct_positions,
@@ -23,6 +27,7 @@ from riktigrefactor.import_positions import (
     IMPORTED_NAMES_HAVE_NO_POSITIONS,
     add_positions_of_imported_names,
 )
+from riktigrefactor.probe_client import PROBE, cannot_answer, is_moved
 from riktigrefactor.syntax_trees_before_python_3_8 import (
     IS_BEFORE_PYTHON_3_8,
     as_before_python_3_6,
@@ -64,7 +69,7 @@ def parse(
     text: str | bytes, *, filename: str = "<unknown>", mode: str = "exec"
 ) -> ast.AST:
     """Raises SyntaxError or ValueError. Bytes are only for looking at names: their positions are those of Python."""
-    tree: ast.AST = ast.parse(text, filename=filename, mode=mode)
+    tree = _parsed_as_by_the_target(text, filename, mode)
     source = text if isinstance(text, str) else None
     if IS_BEFORE_PYTHON_3_8:
         tree = as_in_python_3_8(tree, source, mode)
@@ -74,6 +79,29 @@ def parse(
         add_positions_of_imported_names(tree, source)
     if IS_BEFORE_PYTHON_3_9:
         _AsInPython39(source).visit(tree)
+    return tree
+
+
+def _parsed_as_by_the_target(text: str | bytes, filename: str, mode: str) -> ast.AST:
+    if PROBE is None or not is_moved("parse"):
+        return ast.parse(text, filename=filename, mode=mode)
+    compiler = "compiler_of_the_running_python"
+    try:
+        digest = PROBE.ask(compiler, "tree_digest", filename, text, mode)
+    except DoesNotParseError as error:
+        raise SyntaxError(
+            str(error), (filename, error.lineno, error.offset, None)
+        ) from error
+    try:
+        tree: ast.AST = ast.parse(text, filename=filename, mode=mode)
+    except (SyntaxError, ValueError) as error:
+        raise cannot_answer(
+            f"it parses {filename}, and the Python that runs riktig-py does not: {error}"
+        ) from error
+    if digest_of_tree(tree) != digest:
+        raise cannot_answer(
+            f"it gives {filename} another syntax tree than the Python that runs riktig-py"
+        )
     return tree
 
 
