@@ -1022,6 +1022,12 @@ class _Move:
                 "makes, by which pickle finds the class.",
                 self.source.location_of_node(asking[1]),
             )
+        if ">>>" in (ast.get_docstring(self.member, clean=False) or ""):
+            raise self.refuse(
+                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
+                f"The docstring of {self.name} has an example that doctest runs with the globals of the module that the "
+                "function is in.",
+            )
         start, end = (
             self.source.start_offset(self.member),
             self.source.end_offset(self.member),
