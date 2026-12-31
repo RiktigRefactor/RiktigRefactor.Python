@@ -1,7 +1,7 @@
 """Every refactoring, in the order that `riktig-py --help` lists them.
 
-The command line, batch mode, the tests, and RiktigRefactor.FuzzTesting read this list, so a new refactoring needs only
-its module's `DESCRIPTOR` and an entry here.
+The command line, batch mode, the tests, and RiktigRefactor.FuzzTesting read this list.
+A new refactoring needs more than an entry here: follow .claude/skills/add-a-refactoring/SKILL.md.
 """
 
 from __future__ import annotations
