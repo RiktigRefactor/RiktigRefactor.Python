@@ -250,16 +250,22 @@ def test_a_refusal_without_a_marker_shows_what_to_add(tmp_path):
     assert dedent(module) == _MARKER
 
 
+def _write(directory: Path, files: dict[str, str]) -> None:
+    """With the same line ends on every system, since positions and results are compared."""
+    for path, text in files.items():
+        (directory / path).parent.mkdir(parents=True, exist_ok=True)
+        (directory / path).write_bytes(text.encode())
+
+
 def test_a_project_needs_its_import_by_hand_in_one_file_only(tmp_path):
     """As the refusal says."""
-    for path, text in {
+    files = {
         "pyproject.toml": '[project]\nrequires-python = ">=3.7"\n',
         "shop/__init__.py": "from . import price, rate\n",
         "shop/price.py": _ERROR.replace("^", ""),
         "shop/rate.py": _ERROR.replace("^", ""),
-    }.items():
-        (tmp_path / path).parent.mkdir(exist_ok=True)
-        (tmp_path / path).write_text(text)
+    }
+    _write(tmp_path, files)
 
     def result_for(path):
         workspace = Workspace.load(tmp_path)
@@ -270,10 +276,11 @@ def test_a_project_needs_its_import_by_hand_in_one_file_only(tmp_path):
     refused, _ = result_for("shop/price.py")
     first_line, _, module = refused.reasons[0].suggestion.partition("\n")
     statement = first_line.split("`")[1]
-    (tmp_path / "shop" / "_override.py").write_text(dedent(module))
-    (tmp_path / "shop" / "price.py").write_text(
-        f"{statement}\n\n\n" + _ERROR.replace("^", "")
-    )
+    by_hand = {
+        "shop/_override.py": dedent(module),
+        "shop/price.py": f"{statement}\n\n\n" + files["shop/price.py"],
+    }
+    _write(tmp_path, by_hand)
 
     result, workspace = result_for("shop/rate.py")
 
@@ -297,9 +304,7 @@ _SHOP = {
 
 def _import_added(directory: Path, files: dict[str, str]) -> str:
     """The added line, in the file with the cursor at the `^`, or why the tool refuses."""
-    for path, text in files.items():
-        (directory / path).parent.mkdir(parents=True, exist_ok=True)
-        (directory / path).write_text(text.replace("^", ""))
+    _write(directory, {path: text.replace("^", "") for path, text in files.items()})
     [target] = [path for path, text in files.items() if "^" in text]
     workspace = Workspace.load(directory)
     position = workspace.file(target).position_of_offset(files[target].index("^"))
