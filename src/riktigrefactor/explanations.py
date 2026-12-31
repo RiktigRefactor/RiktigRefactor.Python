@@ -253,7 +253,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Start the selection after the docstring.",),
     ),
     "module-variable-visible-elsewhere": Explanation(
-        "Extract Non-capturing Lambda / IIFE: module-level statements assign a variable that a function or another module also uses, or could through `__main__`, and the statements could run code that sees it; or they assign a name that the import system uses (a dunder name, or that of a submodule), or that an annotation kept as text or a string used as a type names.",
+        "Extract Non-capturing Lambda / IIFE: module-level statements assign a variable that a function or another module also uses, or could through `__main__`, and the statements could run code that sees it; or they assign a name that the import system uses (a dunder name, or that of a submodule), that an annotation kept as text or a string used as a type names, or that pickle looks an object up by.",
         ("Select an expression instead, or statements inside a function.",),
     ),
     "syntax-not-supported": Explanation(

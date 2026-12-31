@@ -47,6 +47,7 @@ from riktigrefactor.module_import_effects import (
     workspace_makes_imports_lazy,
 )
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
+from riktigrefactor.names_given_to_factories import string_naming_a_saved_object
 from riktigrefactor.names_in_strings import find_access_by_spelling
 from riktigrefactor.plain_values import holds_only_plain_values
 from riktigrefactor.protocol import (
@@ -2464,8 +2465,8 @@ class Extraction:
                     )
 
     def check_nothing_finds_by_name(self, names: list[str]) -> None:
-        """Code that the statements run could look for a module variable that they assign by its name in an annotation
-        that is a string, as `typing.get_type_hints` does.
+        """Code that the statements run could look for a module variable that they assign by its name: in an annotation
+        that is a string, as `typing.get_type_hints` does, or in the string that names an object for pickle.
         """
         context = self.context
         found = string_annotation_naming(
@@ -2476,6 +2477,11 @@ class Extraction:
             if where is None and name.id in names:
                 where = file.location_of_node(name)
         why = "an annotation that is evaluated by name later"
+        if where is None:
+            string = string_naming_a_saved_object(context, self.file, set(names))
+            if string is not None:
+                where = self.file.location_of_node(string)
+                why = "a string by which pickle looks an object up in the module"
         if where is not None:
             raise RefusalError(
                 Codes.MODULE_VARIABLE_VISIBLE_ELSEWHERE,
