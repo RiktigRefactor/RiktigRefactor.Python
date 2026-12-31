@@ -122,6 +122,14 @@ class Symbol:
     def is_module_global(self) -> bool:
         return self.kind is SymbolKind.BINDING and not self.scope
 
+    @property
+    def is_type_parameter(self) -> bool:
+        return (
+            self.kind is SymbolKind.BINDING
+            and bool(self.scope)
+            and self.scope[-1].kind is ScopeKind.TYPE_PARAMETERS
+        )
+
     def with_name(self, name: str) -> Symbol:
         return Symbol(self.kind, self.module, self.scope, name)
 

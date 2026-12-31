@@ -1830,9 +1830,16 @@ def _refuse_string_annotations(
     """Renaming a global would leave the old spelling in the string (a `NameError` later), or make the string find
     another global that has the new name.
     """
-    global_names = {symbol.name for symbol in symbols if symbol.is_module_global}
-    if global_names:
-        _refuse_annotations_naming(context, global_names | {new_name})
+    names = {symbol.name for symbol in symbols if _is_found_by_its_name(symbol)}
+    if names:
+        _refuse_annotations_naming(context, names | {new_name})
+
+
+def _is_found_by_its_name(symbol: Symbol) -> bool:
+    """A string that is evaluated as a type finds the globals of its module, and the type parameters of its function or
+    class, which `typing.get_type_hints` adds by their names.
+    """
+    return symbol.is_module_global or symbol.is_type_parameter
 
 
 def _refuse_annotations_naming(context: AnalyzedWorkspace, names: set[str]) -> None:
@@ -1853,9 +1860,9 @@ def _refuse_strings_that_may_be_types(
     new_name: str,
     updated_spans: set[tuple[str, int]],
 ) -> None:
-    global_names = {symbol.name for symbol in symbols if symbol.is_module_global}
-    if global_names:
-        _refuse_types_naming(context, global_names | {new_name}, updated_spans)
+    names = {symbol.name for symbol in symbols if _is_found_by_its_name(symbol)}
+    if names:
+        _refuse_types_naming(context, names | {new_name}, updated_spans)
 
 
 def _refuse_types_naming(

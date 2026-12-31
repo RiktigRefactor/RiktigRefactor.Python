@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "U"
+  },
+  "refuse": "string-names-symbol",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python feature: PEP 695 type parameter scopes"
+  ],
+  "notes": "typing.get_type_hints evaluates the string with the type parameters of the function, by their names.",
+  "minimumPythonVersion": "3.12"
+}
