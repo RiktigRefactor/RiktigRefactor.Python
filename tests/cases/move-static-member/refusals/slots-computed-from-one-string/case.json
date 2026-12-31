@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "Target"
+  },
+  "refuse": "class-not-closed",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.3.2.4 __slots__"
+  ],
+  "notes": "The string names LIM among other words, so the class statement of Target would fail with LIM as a class variable."
+}

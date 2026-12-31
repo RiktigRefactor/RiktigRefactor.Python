@@ -868,6 +868,14 @@ class _Move:
                         given[1],
                     )
                 )
+            computed = _computed_list_of_member_names(class_node)
+            if computed is not None:
+                raise self.refuse(
+                    MoveStaticMemberCodes.CLASS_NOT_CLOSED,
+                    f"{class_node.name} computes its __slots__ or __match_args__, so they are not known to leave out "
+                    f"{self.name}.",
+                    file.location_of_node(computed),
+                )
             unsupported: ast.AST | None = unsupported_class_body_statement(class_node)
             if getattr(class_node, "type_params", None):
                 unsupported = class_node
@@ -1560,6 +1568,29 @@ class _Move:
             )
         for path, new_import in imports.items():
             check_is_target(path, new_nodes_of_copies.of(new_import.statement.names[0]))
+
+
+def _computed_list_of_member_names(class_node: ast.ClassDef) -> ast.AST | None:
+    """An assignment in the body to `__slots__` or `__match_args__` whose names are not all written as strings there, as
+    in `__slots__ = "limit rate".split()`; a string that is written out is found as a string.
+    """
+    for statement in class_node.body:
+        targets = [
+            name.id
+            for node in ast.walk(statement)
+            if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load)
+            for name in [node]
+        ]
+        if not {"__slots__", "__match_args__"} & set(targets):
+            continue
+        value = getattr(statement, "value", None)
+        items = value.elts if isinstance(value, (ast.Tuple, ast.List)) else [value]
+        if not all(
+            isinstance(item, ast.Constant) and isinstance(item.value, str)
+            for item in items
+        ):
+            return statement
+    return None
 
 
 def _is_same_symbol(old: Symbol, new: Symbol) -> bool:
