@@ -25,6 +25,7 @@ from typing import Any
 from riktigrefactor.class_families import Family, class_families
 from riktigrefactor.class_namespaces import (
     NAMES_THAT_AN_ENUM_BODY_HAS,
+    attribute_set_later_that_an_annotation_may_find,
     lookup_in_a_class_that_may_be_an_enum,
     lookup_in_a_class_that_may_not_be_plain,
 )
@@ -887,6 +888,16 @@ def _refuse_names_that_a_class_has_without_binding_them(
     context: AnalyzedWorkspace, occurrences: list[Occurrence], new_name: str
 ) -> None:
     names = {new_name, *(occurrence.symbol.name for occurrence in occurrences)}
+    set_later = attribute_set_later_that_an_annotation_may_find(
+        context, occurrences, names
+    )
+    if set_later is not None:
+        raise _refuse(
+            RenameRefusalCodes.BINDING_WOULD_CHANGE,
+            "An annotation in a class reads the name, and looks in the class first when it is evaluated; this sets an "
+            "attribute with the old or the new name, which may be on that class.",
+            set_later,
+        )
     if not names & NAMES_THAT_AN_ENUM_BODY_HAS:
         return
     where = lookup_in_a_class_that_may_be_an_enum(context, occurrences)

@@ -756,7 +756,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Choose names without two leading underscores.",),
     ),
     "binding-would-change": Explanation(
-        "Rename: after the rename a name would refer to something else (a capture, an un-shadowing, or a merge of two variables), the result would not compile, a class-body name is looked up in the class and the global scope, or the old or new name may be a builtin and the global may be unbound when it is read. Also when a class body looks the name up, and the metaclass of the class is not known to run it in a plain namespace (`__prepare__`), or the name is `_generate_next_value_`, which the body of an Enum has.",
+        "Rename: after the rename a name would refer to something else (a capture, an un-shadowing, or a merge of two variables), the result would not compile, a class-body name is looked up in the class and the global scope, or the old or new name may be a builtin and the global may be unbound when it is read. Also when a class body looks the name up, and the metaclass of the class is not known to run it in a plain namespace (`__prepare__`), or the name is `_generate_next_value_`, which the body of an Enum has; and when an annotation in a class reads the name and the workspace sets an attribute with the old or the new name, which the annotation would find on the class.",
         ("Give another new name that nothing near the uses already has.",),
         "# Refused: rename `total` to `price`, which the function already uses.\ndef f(price):\n    total = price * 2\n    return total\n# Choose a name that the function does not use, such as `doubled`.\n",
     ),

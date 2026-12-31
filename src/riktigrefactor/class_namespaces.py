@@ -66,6 +66,34 @@ def lookup_in_a_class_that_may_not_be_plain(
     return None
 
 
+def attribute_set_later_that_an_annotation_may_find(
+    context: AnalyzedWorkspace, occurrences: Iterable[Occurrence], names: set[str]
+) -> Location | None:
+    """Where the workspace sets an attribute with one of the names, when an annotation, type alias, or type parameter in
+    a class reads one of the occurrences: it looks in the class first, when it is evaluated, and so finds what a
+    decorator, `__init_subclass__`, or later code has set on the class by then. What sets the attribute on is not
+    followed, so any object counts.
+    """
+    if not any(
+        occurrence.scope.kind in _SCOPES_THAT_SEE_THE_CLASS_AROUND_THEM
+        and any(
+            scope.kind is ScopeKind.CLASS
+            for scope in occurrence.scope.enclosing_scopes()
+        )
+        for occurrence in occurrences
+    ):
+        return None
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr in names
+                and not isinstance(node.ctx, ast.Load)
+            ):
+                return file.location_of_node(node)
+    return None
+
+
 NAMES_THAT_AN_ENUM_BODY_HAS = frozenset({"_generate_next_value_"})
 """What the mapping of an `Enum` body holds before the body runs, so a read of it there does not reach a global."""
 

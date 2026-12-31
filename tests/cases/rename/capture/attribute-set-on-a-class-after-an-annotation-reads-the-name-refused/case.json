@@ -1,0 +1,13 @@
+{
+  "options": {
+    "newName": "late"
+  },
+  "refuse": "binding-would-change",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §4.2.2 Resolution of names",
+    "Python feature: PEP 649 deferred evaluation of annotations"
+  ],
+  "notes": "The annotation is evaluated when it is read, and looks in the class first, which has the attribute late by then.",
+  "minimumPythonVersion": "3.14"
+}
