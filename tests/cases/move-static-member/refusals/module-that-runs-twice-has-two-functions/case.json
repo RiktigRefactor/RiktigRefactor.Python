@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "b.Target"
+  },
+  "refuse": "member-not-movable",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §5.4 The import system"
+  ],
+  "notes": "main.py runs as the script and again when user.py imports it, so each run has its own Source.f with its own attributes."
+}

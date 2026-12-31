@@ -822,25 +822,16 @@ class _Move:
     def _check_source_module_runs_once(
         self, references: list[tuple[SourceFile, ast.Name]]
     ) -> None:
-        """A module that is both the script and imported has two classes, each with its own value of the attribute."""
+        """A module that is both the script and imported has two classes, each with its own member."""
         module_key = self.source.module_key
         runs_twice = module_may_run_as_main(
             self.context, module_key
         ) and module_key in imported_module_keys(self.context)
-        if not runs_twice or not isinstance(self.member, ast.Assign):
-            return
-        is_rebound = any(
-            isinstance(attribute, ast.Attribute)
-            and not isinstance(attribute.ctx, ast.Load)
-            for attribute in (
-                self.context.parents.of(file, receiver) for file, receiver in references
-            )
-        )
-        if is_rebound:
+        if runs_twice:
             raise self.refuse(
                 MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
-                f"{self.source.path} may run both as the script and as an imported module, so {self.name} can have two values "
-                "that change apart from each other.",
+                f"{self.source.path} may run both as the script and as an imported module, so there are two of {self.name}, "
+                "each with its own value and state; in the target there would be one.",
             )
 
     def _check_classes_are_closed(self, target_class: ast.ClassDef | None) -> None:
