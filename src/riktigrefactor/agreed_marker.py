@@ -382,6 +382,9 @@ class ImportFromModuleOfTheWorkspace:
             or may_be_a_script(workspace, self.file)
         ):
             return f"{path} may run as a script, which finds modules next to it, and not its own package"
+        naming = self._file_that_names_the_path()
+        if naming is not None:
+            return f"{naming} names {path.rpartition('/')[2]}, and may run it as a script, which does not find its own package"
         roots = self.context.bindings.meanings.roots
         around = with_parents(self.file.module_name)
         for importer, imports in imports_of_files(workspace).items():
@@ -390,6 +393,23 @@ class ImportFromModuleOfTheWorkspace:
                 for module in sorted(other & around):
                     return f"{importer} may import {module} by the name {name}"
         return None
+
+    def _file_that_names_the_path(self) -> str | None:
+        """A string with the name of the file, as in `subprocess.run([sys.executable, "shop/report.py"])`."""
+        name = self.file.path.rpartition("/")[2]
+        for other in self.context.workspace.files.values():
+            if name in other.text and any(
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, (str, bytes))
+                and name.encode() in _as_bytes(node.value)
+                for node in ast.walk(other.tree)
+            ):
+                return other.path
+        return None
+
+
+def _as_bytes(text: str | bytes) -> bytes:
+    return text if isinstance(text, bytes) else text.encode("utf-8", "replace")
 
 
 def modules_imported_by(file: SourceFile, statement: ast.stmt) -> list[str]:

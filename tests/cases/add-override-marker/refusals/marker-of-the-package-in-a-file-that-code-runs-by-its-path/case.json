@@ -1,0 +1,8 @@
+{
+  "refuse": "marker-not-available",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §5.5 The Path Based Finder"
+  ],
+  "notes": "Another file imports the file, but a program also runs it by its path, where it does not find its package."
+}
