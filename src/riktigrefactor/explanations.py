@@ -565,7 +565,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Move the function above the class as a separate change.",),
     ),
     "class-not-closed": Explanation(
-        "Convert to Instance Method: the class is not a module-level class bound once, with no base, keyword, decorator, or `__getattribute__`, and used only by calling it (`allowOpenClass` accepts other uses). Extract Object from Arguments and Make Method Static: the method's class is not closed in the same way. Move Static Member: the source or the target class is not closed in the same way, or its name is deleted, or other code, or a star import, may replace it in a file that imports it, or a library visibly gets the class or an object of it (`allowOpenClass` accepts that last one).",
+        "Convert to Instance Method: the class is not a module-level class bound once, with no base, keyword, decorator, or `__getattribute__`, and used only by calling it (`allowOpenClass` accepts other uses). Extract Object from Arguments and Make Method Static: the method's class is not closed in the same way. Move Static Member: the source or the target class is not closed in the same way, or its name is deleted, or other code, or a star import, may replace it in a file that imports it, or a library visibly gets the class or an object of it, which includes a subclass with a base class of Python that looks the member up (`allowOpenClass` accepts that last one).",
         (
             "Choose a class without bases, decorators, or other uses than calls.",
             "After asking the user, `allowOpenClass` accepts some uses, and gives up a guarantee.",
