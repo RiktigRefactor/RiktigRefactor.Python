@@ -381,7 +381,7 @@ See [docs/replace-duplicate-function.md](docs/replace-duplicate-function.md).
 
 ### Move to Module
 
-Moves a module-level function to another module that is already imported, and updates the imports of it.
+Moves a module-level function to another module, which `--create-target` makes, and updates the imports of it and in it.
 See [docs/move-to-module.md](docs/move-to-module.md).
 
 ### Extract Method
