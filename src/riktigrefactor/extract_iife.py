@@ -20,6 +20,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from riktigrefactor import newer_syntax
+from riktigrefactor.callers_module import call_that_asks_which_module_calls
 from riktigrefactor.definite_assignment import (
     READ_ROLES,
     WRITE_ROLES,
@@ -751,6 +752,15 @@ class Extraction:
                     Codes.SYNTAX_NOT_SUPPORTED,
                     f"The selection contains {type(unsupported).__name__}, which is not known to mean the same in a function.",
                 )
+        asking = call_that_asks_which_module_calls(
+            self.context, self.file, (node for root in roots for node in ast.walk(root))
+        )
+        if asking is not None:
+            raise self.refuse(
+                Codes.DYNAMIC_SCOPE_ACCESS,
+                f"The selection calls {asking[0]}, which asks which function calls it for the name of its module; the "
+                "new function can have another one.",
+            )
         selected = self.index.within(self.start, self.end)
         for occurrence in selected:
             symbol = occurrence.symbol

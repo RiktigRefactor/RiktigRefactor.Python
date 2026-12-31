@@ -174,7 +174,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Select the expression inside a method instead of the class body.",),
     ),
     "dynamic-scope-access": Explanation(
-        "Extract Non-capturing Lambda / IIFE: the selection uses `locals`, `vars`, `globals`, `eval`, `exec`, or `dir`; or statements are in a function that uses them; or in a module that uses names by spelling; or the selection can call one of these, or `super`, under another name, or it can call a function of the workspace that reads `f_locals`; or a variable that it shares with a nested function would be copied where code uses `__closure__` or `cell_contents`; or statements assign module variables that code they run could read by spelling.",
+        "Extract Non-capturing Lambda / IIFE: the selection uses `locals`, `vars`, `globals`, `eval`, `exec`, or `dir`; or statements are in a function that uses them; or in a module that uses names by spelling; or the selection can call one of these, or `super`, under another name, or it can call a function of the workspace that reads `f_locals`; or a variable that it shares with a nested function would be copied where code uses `__closure__` or `cell_contents`; or statements assign module variables that code they run could read by spelling; or the selection calls `namedtuple` or another function that asks which function calls it, for the module of the class that it makes.",
         (
             "Leave the call of `locals`, `vars`, `globals`, `eval`, `exec`, or `dir` out of the selection and out of the function around it, or select code in another function.",
         ),
