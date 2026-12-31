@@ -27,6 +27,7 @@ from riktigrefactor.module_import_effects import (
     names_the_file_may_be_imported_as,
 )
 from riktigrefactor.moved_code import moved_code_changed
+from riktigrefactor.name_locations import words_in_text
 from riktigrefactor.names_in_build_files import build_file_mentioning, module_spelling
 from riktigrefactor.names_in_strings import (
     doctests_naming,
@@ -380,6 +381,16 @@ class _MethodExtraction(Extraction):
             raise taken(*set_from_outside)
         for other in self.workspace.files.values():
             for node in ast.walk(other.tree):
+                if (
+                    isinstance(node, ast.Constant)
+                    and isinstance(node.value, bytes)
+                    and name in words_in_text(node.value.decode("latin-1"))
+                ):
+                    raise self.dynamic_access(
+                        f"bytes in {other.path} that spell the name, which may be data that names a global, as a "
+                        "pickle does,",
+                        other.location_of_node(node),
+                    )
                 if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
                     continue
                 if name not in _names_spelled_in_code(node.value):

@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "add"
+  },
+  "refuse": "dynamic-access-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §2.4.1 String and Bytes literals"
+  ],
+  "notes": "The bytes are a pickle that names the global add of the module, which does not exist until the function is added."
+}
