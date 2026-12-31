@@ -1,0 +1,7 @@
+{
+  "refuse": "marker-not-available",
+  "spec": [
+    "Python §8.8 Class definitions"
+  ],
+  "notes": "The project accepts versions of Python that its build decides, which may be older than 3.12."
+}

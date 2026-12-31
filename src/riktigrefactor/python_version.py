@@ -291,15 +291,35 @@ def _minor_versions(specifier: str | None) -> tuple[tuple[int, int], ...]:
 _SETTING_IN_PYPROJECT = "[tool.riktig] python"
 _SETTING_IN_ITS_OWN_FILE = "python"
 _NAMES_OF_SETTINGS = {_SETTING_IN_PYPROJECT, _SETTING_IN_ITS_OWN_FILE}
+_DYNAMIC_IN_PYPROJECT = "[project] dynamic"
 _KEYS_OF_PYPROJECT = {
     _SETTING_IN_PYPROJECT: ("tool", "riktig", "python"),
     "requires-python": ("project", "requires-python"),
     "[tool.poetry.dependencies] python": ("tool", "poetry", "dependencies", "python"),
+    "[tool.flit.metadata] requires-python": (
+        "tool",
+        "flit",
+        "metadata",
+        "requires-python",
+    ),
+    _DYNAMIC_IN_PYPROJECT: ("project", "dynamic"),
 }
 
 
 def _of_pyproject(content: bytes) -> Iterator[tuple[str, object]]:
-    yield from _values_in_toml(content, _KEYS_OF_PYPROJECT, "requires-python")
+    """`dynamic = ["requires-python"]` says that the build decides the versions, so they cannot be read."""
+    for what, value in _values_in_toml(content, _KEYS_OF_PYPROJECT, "requires-python"):
+        if what != _DYNAMIC_IN_PYPROJECT:
+            yield what, value
+        elif _may_list_the_versions(value, content):
+            yield "requires-python", None
+
+
+def _may_list_the_versions(dynamic: object, content: bytes) -> bool:
+    """Where the list is not read, as before Python 3.11, the name in quotes anywhere counts."""
+    if isinstance(dynamic, list):
+        return "requires-python" in dynamic
+    return b'"requires-python"' in content or b"'requires-python'" in content
 
 
 def _of_settings_file(content: bytes) -> Iterator[tuple[str, object]]:
@@ -336,11 +356,12 @@ def _of_setup_cfg(content: bytes) -> Iterator[tuple[str, object]]:
     try:
         parser.read_string(content.decode("utf-8-sig"))
     except (configparser.Error, UnicodeDecodeError):
-        if b"python_requires" in content:
+        if b"python_requires" in content or b"python-requires" in content:
             yield "python_requires", None
         return
-    if parser.has_option("options", "python_requires"):
-        yield "python_requires", parser.get("options", "python_requires")
+    for name in ("python_requires", "python-requires"):  # setuptools takes either
+        if parser.has_option("options", name):
+            yield "python_requires", parser.get("options", name)
 
 
 def _of_setup_py(content: bytes) -> Iterator[tuple[str, object]]:
