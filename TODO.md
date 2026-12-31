@@ -33,7 +33,7 @@
 - Bug: some changes of behavior are still accepted:
   - Remove Unused Import of `from pkg.sub import X` where `vars(pkg)`, `dir(pkg)`, `pkg.__dict__.get("sub")`, or `"sub" in globals()` in the package's `__init__.py` needs the import.
   - Inline Function where `setattr` or a patch replaces the function through a variable, a parameter or a loop variable that holds its module.
-  - Move to Module of a function whose body reads `tb_frame.f_code.co_filename`, or creates a class with `namedtuple(...)` or `Enum(...)`, which records its module.
+  - Move to Module of a function whose body reads `tb_frame.f_code.co_filename`.
 - Bug: Rename of a method crashes with a `TypeError` with Python 3.9 and 3.10 when a hint, a base class or an `isinstance` names a type with arguments of the standard library, which counts as a class there but not for `issubclass`.
   The only one known is `distutils.dist._OptionsList` of setuptools; it should refuse.
 - Rewrite the programs of the corpus so that they reach each builtin by `from builtins import len as Len` and by `builtins.len`, and run the attacks again.
@@ -60,7 +60,54 @@
 - Bug: [decide about a file that the program runs with `exec`](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/109), which Extract Method and Rename can break.
 - The [new random programs](docs/corpus.md#new-random-programs) never got Move Static Member or Make Method Static accepted, so they don't test these yet.
 - Later: [decide whether Extract Method refuses in code that `__del__` runs](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/105).
-- Run a new [adversarial pass](docs/adversarial-pass.md) over the ✅ refactorings (Rename, Extract Non-capturing Lambda / IIFE, Extract Method and Move Static Member) until one is clean: the [pass of 2026-12-25](docs/hazards.md#adversarial-passes) found two problems that were not documented, so [they need one to keep their ✅](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#when-a-behavior-change-turns-up-later).
+- Run a new [adversarial pass](docs/adversarial-pass.md) over each ✅ refactoring (Rename, Extract Non-capturing Lambda / IIFE, Extract Method and Move Static Member) until one is clean: none of the [four passes of 2026-12-30](docs/hazards.md#adversarial-passes) was, so [they need one to keep their ✅](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/hardening.md#when-a-behavior-change-turns-up-later).
+  Give the attacker [effects.md](docs/effects.md), and aim at what it says is left, and at the checkers that are new:
+  - Functions that ask which module calls them, beyond the list in `callers_module.py`: of other packages, of C, and a class of the workspace that is based on `Enum` and called with names.
+  - Other things that a function object has and the code around it lacks: `__globals__` of a function made with `types.FunctionType`, `__code__` given to another function, `__kwdefaults__`, and when the `def` runs.
+  - Observers of a global that is bound later or renamed, in Move Static Member and the experimental refactorings, which do not ask all checkers of that effect yet.
+  - A class that gets names from elsewhere: decorators of other packages, `__init_subclass__` of a base class of Python, `type.__setattr__`, `vars(cls).update` through a proxy.
+  - Listing files by means outside `listed_files.py`: `subprocess` with `ls` or `find`, `zipimport`, a path given to another package.
+  - Base classes of Python that the derived table has, with a name that the table lacks.
+- Open decisions from the passes of 2026-12-30, each with the attacks that show it (directories under `passes/` of the session; the programs are in the [corpus](docs/corpus.md) with a `limitation:` line that names this entry):
+  - An annotation kept as text is evaluated in the globals of another module: a dataclass field that a subclass in another module inherits (`py-rename-2026-12-30/break-it-python-r32/3265_dc_init_natural_2`), `__annotations__` copied by a decorator or `functools.wraps` (`3181`, `3274`), and a `TypedDict` base (`3183`).
+    Rename then changes the text in one module, and the other module has no such name, or another one.
+    - ⭐ O1: Refuse to rename a global that such an annotation names when the workspace shows a way to evaluate it elsewhere: a class with the annotation has a subclass in another module, or anything spells `__annotations__`, `wraps`, `update_wrapper` or `__wrapped__`.
+    - ❌ O2: Refuse every rename of a global that an annotation names in a file with the future import. Sound without a search, but it refuses most classes of typed code.
+    - ❌ O3: Document it as a limitation. The `TypedDict` case changes a result without an error.
+  - State kept on a moved function when its module is loaded twice in another way than as the script and by import: by `runpy`, by two paths, or after it is dropped from `sys.modules` (`py-move-2026-12-30/break-it-python-r26/1222_state_double_path`, `1223_state_fresh_import`).
+    The script that is also imported is refused now, for every member.
+    - ⭐ O4: Document it as a limitation: a module that is loaded twice on purpose has two of everything, and nothing in a plain import shows it.
+    - ❌ O5: Refuse a move to another module wherever the workspace uses `runpy`, `importlib` to load a file, or deletes from `sys.modules`. It refuses every project with a plugin loader.
+  - Extract Method refuses every selection in a workspace that spells `__builtins__`, since a function keeps the builtins that its module has when its `def` runs.
+    - ⭐ O6: Keep it: the word is rare, and nothing narrower is proven.
+    - ❌ O7: Refuse only where a statement of the module binds it. `lib.__builtins__ = {}` from another file, and `globals()["__builtins__"]`, then need their own search.
+    - ❌ O8: Document it as a limitation. The program then runs with builtins that its author replaced on purpose, as a sandbox does.
+  - Rename refuses every global of a workspace where anything assigns `__class__`, since the object may be a module, whose class answers names before its globals.
+    - ⭐ O9: Keep it until the model can tell that the object is no module.
+    - ❌ O10: Refuse only where the workspace also spells `sys.modules` or `ModuleType`. A module object comes by other ways too, such as `import lib; lib.__class__ = Conf`, which this would catch, and `importlib.import_module`, which it would not.
+- Bug: behavior changes that the passes of 2026-12-30 found and that are still accepted (in the corpus with a `limitation:` line that names this entry):
+  - Extract Non-capturing Lambda / IIFE: `type(super())()` in the selection, where `super` comes through an object (`py-iife-2026-12-30/break-it-python-r26/453_bi_super_type`, `454`).
+    `uses_of` does not follow a function through `type(x)`.
+  - Extract Method: `isinstance(o, P)` with a protocol that is not runtime-checkable, in a function whose `__module__` is set to `abc` or `functools`, which `typing` exempts (`py-method-2026-12-30/break-it-python-r18/0039_mod_protocol`).
+  - Move Static Member: a class or function that the moved body defines records the module, and pickle finds it by a `__qualname__` that the program set (`py-move-2026-12-30/break-it-python-r26/0246_pickle2_exception`, `0247`); Move to Module refuses every such body.
+  - Move Static Member: a class that a method of the workspace returns to a library, as a loader's `create_module` does (`1044_cb_07_S` and 9 more), `namedtuple._make` and `types.new_class` (`hook_nt_make`, `hook_types_new`), and a method of a base class of Python called with an object of another class, as `json.JSONEncoder.encode(Source())` (`0967_duck_unbound_json_src` and 3 more).
+    `objects_given_to_libraries.py` follows arguments, and not what a method returns to its caller in a library.
+  - Move Static Member: the namespace of a module through `inspect.getmembers(function)`, `builtins.globals()` and `inspect.getmodule(function)` in the file of both classes (`0292_sideways_20`, `1200_ns_05`, `1214_ns_19`).
+  - Move Static Member: the text of an annotation that names the member changes, which `__annotations__` shows under the future import, and `annotationlib` as a string (`0046_future_annot_text_printed`, `0047`, `0992`, `0996`, `0997`); the attacker took it for a limitation, and it is not documented.
+- Missing refusals that only the check after the edit caught (`internal-verification-failed`), found by the passes of 2026-12-30:
+  - Extract Method: a function with `from pkg import sub` and `import pkg.sub.deep`, where `pkg/sub/__init__.py` runs a statement (`py-method-2026-12-30/break-it-python-r18/4131_impm_print_only`).
+  - Extract Method: a selection inside 200 nested parentheses, to which the call adds one (`1867_parens200`).
+  - Move Static Member: a file that imports the target class and binds its name again at module level, as `for Target in (1,): pass` does (`py-move-2026-12-30/break-it-python-r26/0333_use_rebind`).
+- One checker for each [effect](docs/effects.md), which the passes of 2026-12-30 showed is missing:
+  - "A global of a module is bound later, or under another name" is still four modules that each refactoring calls one by one.
+    Make one function that answers who can find a global by its name, and let Rename, Extract Non-capturing Lambda / IIFE, the moves and Inline Function ask only that.
+    Move Static Member does not ask about pickle (`check_no_saved_name`) or annotations kept as text; `NOT_ASKED_YET` in [test_effects_are_checked.py](tests/test_effects_are_checked.py) lists these.
+  - A string names a member when it is equal to the name in some checks, and when it has the name as a word in others (`words_in_text`).
+    Use the word everywhere, and equality only where a proof needs it; Move Static Member refuses computed `__slots__` and `__match_args__` instead for now.
+  - The semantic model takes a name at module level or in a class body for the binding of that scope.
+    Let an occurrence there say that it may also be a global, a builtin, or an attribute that the class or the module gets later, so that every refactoring sees it; now Rename and the extractions each check for it.
+  - Write the assumptions of each safety argument about where code runs as a list with a checker or a limitation for each line, starting with the table in effects.md, and derive `callers_module.py` and `listed_files.py` from the running Python as far as its source shows them.
+- Options, found by the pass on Rename: `allowImportModuleAccess` lifts every use of a module as a value, such as `attrgetter("total")(lib)`, and not only `import_module`; and `allowOpenClass` accepts a method that is used as a default value without the warning `open-class`.
 - The npm launcher ignores a `.venv` that is not activated and uses `python3` from `PATH`, so Move to Module can create a module that hides an installed package.
 - [The Python version](docs/command-line.md#the-python-version) is asked for where it could be known:
   - A project that is only a test fixture, such as `tests/data/app/pyproject.toml`, counts as one of the workspace.
@@ -72,6 +119,8 @@
   The reasons: `dynamic-access-possible` for `from m import *`, `inspect.getmembers`, `exec` and `getattr` anywhere in the workspace, even when only a test uses it; `binding-would-change` for a class body that looks the name up when the metaclass is not known, and for the builtin check.
   Pendulum (12,333 lines in `src/`) is the only project of 10,000 lines or more where a class used in several files passes; it is the 10k project.
 - Refusals that are not needed, found by an adversarial pass:
+  - Move Static Member refuses `import a` with `a.Source.f(1)` (`reference-not-movable`), though the specification asks for references through the name of the module, and a function that uses `math` when both modules import it, also with `allowImportChanges`.
+  - The checks of 2026-12-30 are broad on purpose: Extract Method refuses every selection where the workspace spells `__builtins__`, the extractions and moves every call of `namedtuple`, `Enum`, `TypeVar` and their relatives, `createTarget` every workspace that lists files, Rename a local that an annotation names under the future import, also in a function, where nothing reads it, and Extract Non-capturing Lambda / IIFE every module variable that any annotation or type string of the workspace names.
   - Extract Method takes `class _:` for a class that mangles private names, an async generator expression for `await`, a class wholly inside the selection whose method calls `super()` for a class cell, and `global G` with its assignment wholly inside the selection for a write of a global; it refuses a nested `def` that captures a parameter that never changes (`declaration-escapes`) where the lambda form is accepted.
   - One file of the workspace that does not parse, such as a Python 2 script, stops every refactoring.
   - Every refactoring that adds or renames a module-level name refuses every name of a module where any file of the workspace mentions `__path__`, as a plugin loader that runs `pkgutil.iter_modules(pkg.__path__)` does, and a name that a data file of the package's directory starts with, such as `rates.txt`.

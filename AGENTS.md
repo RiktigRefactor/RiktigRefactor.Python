@@ -61,6 +61,10 @@ Edits are text-span replacements computed from `ast` positions, so trivia outsid
 - `strings_as_types.py`: strings that are evaluated by name as types, such as string annotations.
 - `spelled_names.py`: whether anything in the workspace spells a name; `star_imports.py`: where a star import takes a global; `dunder_all.py`: the one place that decides whether anything but the statements of a module may set its `__all__`; `function_uses.py`: uses of a function that cannot call it; `literals.py`: literals of immutable types.
 - `names_given_to_factories.py`: names that an object gets as a string, by which pickle finds it.
+- `callers_module.py`: the functions of Python that ask which module calls them, such as `namedtuple`; every refactoring that moves code to another function or module asks it.
+- `listed_files.py`: code that lists files or modules, which finds a file that a refactoring adds.
+- [docs/effects.md](docs/effects.md): what a refactoring does to a program (a name is bound later, code runs in another function, a class gets a name, a file is added), and the one checker of each effect.
+  Fix a behavior change in the checker of its effect, for every refactoring that has the effect, and not in the refactoring that showed it; `tests/test_effects_are_checked.py` holds the table.
 - `own_scope.py`: the code that a function runs itself, which includes the headers of the functions and classes in it.
 - `context_managers.py`: which `with` statements certainly let every exception go on.
 - `plain_values.py`: expressions that certainly give a value of an immutable builtin type, whose end nothing can see, and variables that hold only these; the two extractions leave such a variable out when it is unread, and Remove Unused Returned Value removes one.
