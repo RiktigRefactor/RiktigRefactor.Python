@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "shown"
+  },
+  "refuse": "dynamic-scope-access",
+  "spec": [
+    "Python \u00a74.2.5 Builtins and restricted execution"
+  ],
+  "notes": "Since Python 3.10 a function keeps the builtins that the module has when its def runs: m gets those of safe.py, and a function defined above the class would get the real ones. Before 3.10 a frame takes them from the frame that calls it.",
+  "minimumPythonVersion": "3.10"
+}

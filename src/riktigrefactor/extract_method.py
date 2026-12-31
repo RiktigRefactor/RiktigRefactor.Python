@@ -20,7 +20,7 @@ from riktigrefactor.dynamic_access import (
     find_dynamic_access,
     find_uses_of_the_spelling_outside_the_binding_model,
 )
-from riktigrefactor.extract_iife import Extraction, Plan
+from riktigrefactor.extract_iife import Codes, Extraction, Plan
 from riktigrefactor.module_import_effects import (
     imports_that_may_reach_by_another_module_name,
     names_of_submodules,
@@ -206,6 +206,23 @@ class _MethodExtraction(Extraction):
             )
         self.check_no_private_names()
         self.check_name_is_free()
+
+    def plan(self) -> Plan:
+        plan = super().plan()
+        self.check_builtins_are_those_of_the_enclosing_function()
+        return plan
+
+    def check_builtins_are_those_of_the_enclosing_function(self) -> None:
+        """A function keeps the builtins that its module has when its `def` runs, and the new one's runs at another time
+        than that of the function around the selection. Only a workspace that spells `__builtins__` nowhere is known
+        not to replace them.
+        """
+        if not is_spelled_nowhere(self.workspace, "__builtins__"):
+            raise self.refuse(
+                Codes.DYNAMIC_SCOPE_ACCESS,
+                "The workspace spells __builtins__, so a module may replace its builtins; the new function is defined at "
+                "another time than the code that it holds, and could get other ones.",
+            )
 
     def check_no_string_becomes_the_docstring(self) -> None:
         if not self.is_statements:
