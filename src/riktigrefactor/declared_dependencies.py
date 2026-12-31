@@ -32,14 +32,19 @@ _COMPARISONS = {
 
 
 def is_always_installed(
-    workspace_root: str | Path, file: str, package: str, lowest: tuple[int, ...]
+    workspace_root: str | Path,
+    file: str,
+    package: str,
+    lowest: tuple[int, ...],
+    python: tuple[int, int] | None = None,
 ) -> bool:
-    """Whether the project of the file certainly requires the package, in this version or a later one, on every Python that
-    it accepts. An extra or a group of dependencies does not count.
+    """Whether the project of the file certainly requires the package, in this version or a later one, on the given Python,
+    or else on every one that it accepts. An extra or a group of dependencies does not count.
     """
     root = Path(workspace_root).resolve()
+    versions = (versions_declared(root, file) or ()) if python is None else (python,)
     return any(
-        _certainly_requires(text, package, lowest, versions_declared(root, file) or ())
+        _certainly_requires(text, package, lowest, versions)
         for text in _dependencies((root / file).parent, root)
     )
 
