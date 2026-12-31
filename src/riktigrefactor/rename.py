@@ -898,6 +898,14 @@ def _refuse_names_that_a_class_has_without_binding_them(
             "attribute with the old or the new name, which may be on that class.",
             set_later,
         )
+    replaced = _where_an_object_gets_another_class(context)
+    if replaced is not None and any(o.symbol.is_module_global for o in occurrences):
+        raise _refuse(
+            RenameRefusalCodes.BINDING_WOULD_CHANGE,
+            "This gives an object another class, and the object may be a module, whose class then answers the names that "
+            "it has, such as a property, before the globals of the module.",
+            replaced,
+        )
     if not names & NAMES_THAT_AN_ENUM_BODY_HAS:
         return
     where = lookup_in_a_class_that_may_be_an_enum(context, occurrences)
@@ -907,6 +915,19 @@ def _refuse_names_that_a_class_has_without_binding_them(
             f"This class body looks the name up, and the body of an Enum already has {min(names & NAMES_THAT_AN_ENUM_BODY_HAS)}.",
             where,
         )
+
+
+def _where_an_object_gets_another_class(context: AnalyzedWorkspace) -> Location | None:
+    """`sys.modules[__name__].__class__ = Settings`; which object it is, is not worked out."""
+    for file in context.workspace.files.values():
+        for node in ast.walk(file.tree):
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr == "__class__"
+                and not isinstance(node.ctx, ast.Load)
+            ):
+                return file.location_of_node(node)
+    return None
 
 
 def _refuse_ambiguous_class_lookups(
